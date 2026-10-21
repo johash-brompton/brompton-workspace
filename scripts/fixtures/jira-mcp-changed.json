@@ -1,0 +1,14 @@
+{
+  "cloudId": "test-cloud",
+  "tickets": {
+    "BS-99998": {
+      "issueUpdated": "2026-10-02T10:00:00.000+0000",
+      "summary": "Verify ticket",
+      "description": "Desc v1",
+      "acceptanceCriteria": "AC v2 changed",
+      "storyNotes": "Notes v1",
+      "comments": []
+    }
+  },
+  "epics": {}
+}

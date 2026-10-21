@@ -16,7 +16,7 @@ Always output this banner first:
 Copy and track this checklist:
 ```markdown
 - [ ] Step 1: Scan all ticket folders in `.scratch/work/*/` (read `manifest.json`) and any legacy root ticket folders (`BS-*`)
-- [ ] Step 1b: Jira updates — run `node dashboard/jira-sync.mjs check --slot-aware` (one Jira call set per morning/afternoon/night slot; a slot that already ran makes zero calls). Without `.env` access, just read `jiraSync` from each manifest. Never edit documents here.
+- [ ] Step 1b: Jira updates — run `node dashboard/jira-sync.mjs check --slot-aware` (one Cursor CLI + Atlassian MCP read per morning/afternoon/night slot; a slot that already ran makes zero calls). If the CLI is missing or the check errors, read `jiraSync` from each manifest and mention `lastError` from `node dashboard/jira-sync.mjs status`. Never edit documents here.
 - [ ] Step 2: Read `.wiki/INDEX.md` and the latest 3 entries in `.wiki/LOG.md`
 - [ ] Step 3: Check if live repositories (`brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`) are present in workspace
 - [ ] Step 4: Output the 4-Part Colleague Bearings Digest

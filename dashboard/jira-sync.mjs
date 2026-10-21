@@ -1,5 +1,5 @@
 // Read-only Jira drift detector for the Brompton workspace.
-// Zero dependencies. Only ever sends HTTP GET requests to Jira.
+// Zero npm dependencies. Reads Jira via Cursor CLI + Atlassian MCP (no Jira API token).
 //
 // Used by dashboard/server.mjs (3x-daily scheduler + API) and by agents via the CLI:
 //   node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX]
@@ -13,20 +13,26 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawn, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const WORKSPACE_ROOT = path.resolve(path.dirname(__filename), '..');
 const SCRATCH_WORK_DIR = path.join(WORKSPACE_ROOT, '.scratch', 'work');
 const SCHEDULE_FILE = path.join(SCRATCH_WORK_DIR, '_jira-schedule.json');
+const LOCK_FILE = path.join(SCRATCH_WORK_DIR, '_jira-check.lock');
+const PROMPT_TEMPLATE = path.join(path.dirname(__filename), 'jira-mcp-read.md');
 
 const DEFAULT_SLOTS = '09:00,14:00,20:00';
 const SLOT_NAMES = ['morning', 'afternoon', 'night'];
-const FIELD_AC = 'customfield_11163';
-const FIELD_NOTES = 'customfield_11161';
-const FIELD_EPIC_FEATURE = 'customfield_11145';
-
 const TARGETS_ALL = ['brief.md', 'po-questions.md', 'jira-tech-analysis.md', 'agent-tech-spec.md'];
+
+const MCP_TIMEOUT_MS = 4 * 60 * 1000;
+const MCP_RETRY_DELAY_MS = 15 * 60 * 1000;
+const MCP_MAX_RETRIES_PER_SLOT = 3;
+
+let cachedAgentBin = null;
+let cachedAgentBinKey = null;
 
 // ---------------------------------------------------------------------------
 // Config (.env) and schedule helpers
@@ -42,18 +48,17 @@ export function loadEnvConfig() {
       env[m[1]] = m[2].replace(/^["']|["']$/g, '');
     }
   } catch {
-    // no .env is fine: Jira checks simply stay unconfigured
+    // no .env is fine
   }
   const get = (k, d = '') => process.env[k] || env[k] || d;
-  const baseUrl = get('JIRA_BASE_URL', 'https://brompton.atlassian.net').replace(/\/+$/, '');
-  const email = get('JIRA_EMAIL');
-  const token = get('JIRA_API_TOKEN');
+  const agentBin = resolveAgentBinSync(get('CURSOR_AGENT_BIN', ''));
+  const testFixture = process.env.BROMPTON_TEST_MCP_JSON;
   return {
-    baseUrl,
-    email,
-    token,
-    configured: Boolean(email && token),
+    agentBin,
+    configured: Boolean(agentBin) || Boolean(testFixture && fs.existsSync(testFixture)),
     slots: parseSlots(get('JIRA_CHECK_SLOTS', DEFAULT_SLOTS)),
+    /** Cursor CLI --model for headless Jira reads (lightweight default; override in .env). */
+    agentModel: get('JIRA_CHECK_AGENT_MODEL', 'composer-2.5').trim(),
   };
 }
 
@@ -94,7 +99,7 @@ export async function readSchedule() {
   try {
     return JSON.parse(await fsp.readFile(SCHEDULE_FILE, 'utf8'));
   } catch {
-    return { lastCompletedSlot: null, lastCheckedAt: null, lastResult: null };
+    return { lastCompletedSlot: null, lastCheckedAt: null, lastResult: null, lastError: null, slotRetry: null };
   }
 }
 
@@ -110,102 +115,324 @@ export async function getScheduleStatus() {
   const next = getNextSlot(cfg.slots, now);
   return {
     configured: cfg.configured,
+    agentBin: cfg.agentBin || null,
+    agentModel: cfg.agentModel || null,
     slots: cfg.slots.map((s) => ({ name: s.name, time: s.time })),
     activeSlotKey: active?.key || null,
     lastCompletedSlot: schedule.lastCompletedSlot,
     lastCheckedAt: schedule.lastCheckedAt,
+    lastError: schedule.lastError || null,
+    slotRetry: schedule.slotRetry || null,
     nextSlot: { name: next.name, time: next.time, day: next.day },
     upToDateForSlot: Boolean(active && schedule.lastCompletedSlot === active.key),
   };
 }
 
 // ---------------------------------------------------------------------------
-// Jira REST (GET only)
+// Cursor CLI + Atlassian MCP batch read
 // ---------------------------------------------------------------------------
 
-async function jiraGet(cfg, pathAndQuery) {
-  const auth = Buffer.from(`${cfg.email}:${cfg.token}`).toString('base64');
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 20000);
-  try {
-    const res = await fetch(`${cfg.baseUrl}${pathAndQuery}`, {
-      method: 'GET',
-      headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) throw new Error(`Jira returned ${res.status} for ${pathAndQuery.split('?')[0]}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
+function windowsCursorAgentCandidates() {
+  const localAppData = process.env.LOCALAPPDATA;
+  if (!localAppData) return [];
+  const base = path.join(localAppData, 'cursor-agent');
+  return ['agent.cmd', 'cursor-agent.cmd', 'agent.ps1', 'cursor-agent.ps1'].map((name) =>
+    path.join(base, name)
+  );
 }
 
-const hash = (value) =>
+function pickExistingAgentPath(candidates) {
+  for (const candidate of candidates) {
+    const trimmed = String(candidate || '').trim();
+    if (trimmed && fs.existsSync(trimmed)) return trimmed;
+  }
+  return null;
+}
+
+/** Resolves the Cursor CLI binary (agent). Honors CURSOR_AGENT_BIN from process.env and workspace .env. */
+export function resolveAgentBinSync(cursorAgentBinFromEnvFile = '') {
+  const cacheKey = `${process.env.CURSOR_AGENT_BIN || ''}|${cursorAgentBinFromEnvFile || ''}|${process.platform}`;
+  if (cachedAgentBinKey === cacheKey) return cachedAgentBin;
+
+  const fromEnv = pickExistingAgentPath([
+    process.env.CURSOR_AGENT_BIN,
+    cursorAgentBinFromEnvFile,
+  ]);
+  if (fromEnv) {
+    cachedAgentBin = fromEnv;
+    cachedAgentBinKey = cacheKey;
+    return cachedAgentBin;
+  }
+
+  try {
+    const out = execSync(process.platform === 'win32' ? 'where agent' : 'which agent', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const line = out.split(/\r?\n/).find((l) => l.trim());
+    const fromPath = line ? pickExistingAgentPath([line.trim()]) : null;
+    if (fromPath) {
+      cachedAgentBin = fromPath;
+      cachedAgentBinKey = cacheKey;
+      return cachedAgentBin;
+    }
+  } catch {
+    // PATH lookup failed; try well-known install locations below
+  }
+
+  if (process.platform === 'win32') {
+    const fromWindowsInstall = pickExistingAgentPath(windowsCursorAgentCandidates());
+    if (fromWindowsInstall) {
+      cachedAgentBin = fromWindowsInstall;
+      cachedAgentBinKey = cacheKey;
+      return cachedAgentBin;
+    }
+  }
+
+  cachedAgentBin = null;
+  cachedAgentBinKey = cacheKey;
+  return cachedAgentBin;
+}
+
+export const hash = (value) =>
   value == null || value === ''
     ? null
     : crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex').slice(0, 12);
-
-/** Plain text from Jira rich text (ADF) for notification previews. */
-function adfToText(node) {
-  if (node == null) return '';
-  if (typeof node === 'string') return node;
-  if (node.type === 'text') return node.text || '';
-  const inner = Array.isArray(node.content) ? node.content.map(adfToText).join(node.type === 'doc' ? '\n' : ' ') : '';
-  return inner;
-}
 
 const preview = (text, n = 140) => {
   const t = String(text).replace(/\s+/g, ' ').trim();
   return t.length > n ? `${t.slice(0, n - 1)}...` : t;
 };
 
-/** Fetches the live fingerprint of a ticket (and its parent Epic's Feature Descriptions). */
-export async function fetchFingerprint(cfg, ticketId, parentEpicId) {
-  const fields = `summary,description,updated,comment,${FIELD_AC},${FIELD_NOTES}`;
-  const issue = await jiraGet(cfg, `/rest/api/3/issue/${ticketId}?fields=${fields}`);
-  const f = issue.fields || {};
-  const comments = f.comment?.comments || [];
+/** Converts MCP JSON payload for one ticket into the internal fingerprint shape. */
+export function buildFingerprintFromMcpPayload(ticketId, ticketRaw, epicRaw) {
+  if (!ticketRaw) throw new Error(`Missing ticket ${ticketId} in MCP response`);
+  const comments = (ticketRaw.comments || []).map((c) => ({
+    id: String(c.id),
+    author: c.author || 'Unknown',
+    created: c.created,
+    updated: c.updated || c.created,
+    text: preview(c.text || ''),
+  }));
   const last = comments.reduce(
-    (acc, c) => (!acc || new Date(c.updated || c.created) > new Date(acc.updated || acc.created) ? c : acc),
+    (acc, c) => (!acc || new Date(c.updated) > new Date(acc.updated) ? c : acc),
     null
   );
-
-  let epicHash = null;
-  let epicUpdated = null;
-  if (parentEpicId) {
-    try {
-      const epic = await jiraGet(cfg, `/rest/api/3/issue/${parentEpicId}?fields=updated,${FIELD_EPIC_FEATURE}`);
-      epicHash = hash(epic.fields?.[FIELD_EPIC_FEATURE]);
-      epicUpdated = epic.fields?.updated || null;
-    } catch {
-      // Epic read failures must not hide story changes
-    }
-  }
-
+  const epicFeature = epicRaw?.featureDescriptions ?? null;
   return {
-    issueUpdated: f.updated || null,
-    parentEpicUpdated: epicUpdated,
+    issueUpdated: ticketRaw.issueUpdated || null,
+    parentEpicUpdated: epicRaw?.epicUpdated || null,
     commentCount: comments.length,
     lastCommentId: last?.id || null,
-    lastCommentAuthor: last?.author?.displayName || null,
-    lastCommentUpdated: last ? last.updated || last.created : null,
-    lastCommentPreview: last ? preview(adfToText(last.body)) : null,
-    comments: comments.map((c) => ({
-      id: c.id,
-      author: c.author?.displayName || 'Unknown',
-      created: c.created,
-      updated: c.updated || c.created,
-      text: preview(adfToText(c.body)),
-    })),
+    lastCommentAuthor: last?.author || null,
+    lastCommentUpdated: last ? last.updated : null,
+    lastCommentPreview: last ? last.text : null,
+    comments,
     fieldsHash: {
-      summary: hash(f.summary),
-      description: hash(f.description),
-      acceptanceCriteria: hash(f[FIELD_AC]),
-      storyNotes: hash(f[FIELD_NOTES]),
-      epicFeatureDescriptions: epicHash,
+      summary: hash(ticketRaw.summary),
+      description: hash(ticketRaw.description),
+      acceptanceCriteria: hash(ticketRaw.acceptanceCriteria),
+      storyNotes: hash(ticketRaw.storyNotes),
+      epicFeatureDescriptions: epicRaw ? hash(epicFeature) : null,
     },
   };
 }
+
+/** Extracts the tickets/epics JSON object from Cursor CLI stdout. */
+export function parseAgentMcpPayload(stdout) {
+  const text = String(stdout || '').trim();
+  if (!text) throw new Error('Cursor CLI returned empty output');
+
+  const tryParse = (s) => {
+    const obj = JSON.parse(s);
+    if (obj?.tickets && typeof obj.tickets === 'object') return obj;
+    if (obj?.result && typeof obj.result === 'string') {
+      try {
+        const parsedInner = JSON.parse(obj.result);
+        if (parsedInner?.tickets) return parsedInner;
+      } catch {
+        const inner = extractJsonObject(obj.result);
+        if (inner?.tickets) return inner;
+      }
+    }
+    if (typeof obj?.result === 'object' && obj.result?.tickets) return obj.result;
+    throw new Error('Parsed JSON missing tickets object');
+  };
+
+  try {
+    return tryParse(text);
+  } catch {
+    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenced) return tryParse(fenced[1].trim());
+    const extracted = extractJsonObject(text);
+    if (extracted) return extracted;
+    throw new Error('Could not parse MCP JSON from Cursor CLI output');
+  }
+}
+
+function extractJsonObject(text) {
+  let idx = text.indexOf('{"tickets"');
+  if (idx < 0) idx = text.indexOf('{ "tickets"');
+  if (idx < 0) idx = text.indexOf('{');
+  if (idx < 0) return null;
+  let depth = 0;
+  for (let i = idx; i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    else if (text[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return JSON.parse(text.slice(idx, i + 1));
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function buildPrompt(descriptors) {
+  const template = fs.readFileSync(PROMPT_TEMPLATE, 'utf8');
+  const rows = descriptors
+    .map((d) => `- **${d.ticketId}** | parentEpicId: ${d.parentEpicId || 'null'}`)
+    .join('\n');
+  return template.replace('{{TICKET_TABLE}}', rows || '- (none)');
+}
+
+async function acquireLock() {
+  try {
+    await fsp.writeFile(LOCK_FILE, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }) + '\n', {
+      flag: 'wx',
+    });
+    return true;
+  } catch (err) {
+    if (err.code === 'EEXIST') return false;
+    throw err;
+  }
+}
+
+async function releaseLock() {
+  try {
+    await fsp.unlink(LOCK_FILE);
+  } catch {
+    // ignore
+  }
+}
+
+/** Quote one argument for cmd.exe when using /d /s /c (paths with spaces stay intact). */
+function quoteCmdArg(value) {
+  const s = String(value);
+  if (!/[\s"]/u.test(s)) return s;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function spawnAgentProcess(agentBin, args, options) {
+  if (process.platform !== 'win32') {
+    return spawn(agentBin, args, { ...options, shell: false, windowsHide: true });
+  }
+  const command = [quoteCmdArg(agentBin), ...args.map(quoteCmdArg)].join(' ');
+  return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', command], {
+    ...options,
+    shell: false,
+    windowsHide: true,
+  });
+}
+
+function agentSandboxArgs() {
+  // Cursor sandbox is macOS/Linux only; Windows headless checks use allowlist mode instead.
+  return ['--sandbox', process.platform === 'win32' ? 'disabled' : 'enabled'];
+}
+
+function spawnAgentRead(prompt, agentBin, agentModel = '') {
+  const args = [
+    '-p',
+    '--output-format',
+    'json',
+    '--mode',
+    'ask',
+    '--trust',
+    '--approve-mcps',
+  ];
+  const model = String(agentModel || '').trim();
+  if (model) args.push('--model', model);
+  args.push(...agentSandboxArgs(), '--workspace', WORKSPACE_ROOT, prompt);
+  return new Promise((resolve, reject) => {
+    const child = spawnAgentProcess(agentBin, args, {
+      cwd: WORKSPACE_ROOT,
+      env: { ...process.env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(new Error('Cursor CLI timed out after 4 minutes'));
+    }, MCP_TIMEOUT_MS);
+    child.stdout.on('data', (d) => {
+      stdout += d;
+    });
+    child.stderr.on('data', (d) => {
+      stderr += d;
+    });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        reject(new Error(`Cursor CLI exited ${code}: ${preview(stderr || stdout, 400)}`));
+        return;
+      }
+      resolve(stdout);
+    });
+  });
+}
+
+/** @param {{ ticketId: string, parentEpicId?: string|null }[]} descriptors */
+export async function fetchFingerprintsViaMcp(cfg, descriptors) {
+  if (process.env.BROMPTON_TEST_MCP_JSON) {
+    const payload = JSON.parse(await fsp.readFile(process.env.BROMPTON_TEST_MCP_JSON, 'utf8'));
+    return payloadToFingerprintMap(descriptors, payload);
+  }
+
+  if (!cfg.agentBin) throw new Error('Cursor CLI (agent) not found. Run agent login and ensure agent is on PATH.');
+  if (!descriptors.length) return new Map();
+
+  const locked = await acquireLock();
+  if (!locked) throw new Error('Another Jira MCP check is already running');
+
+  try {
+    const prompt = buildPrompt(descriptors);
+    const stdout = await spawnAgentRead(prompt, cfg.agentBin, cfg.agentModel);
+    const payload = parseAgentMcpPayload(stdout);
+    return payloadToFingerprintMap(descriptors, payload);
+  } finally {
+    await releaseLock();
+  }
+}
+
+function payloadToFingerprintMap(descriptors, payload) {
+  const epics = payload.epics || {};
+  const tickets = payload.tickets || {};
+  const map = new Map();
+  for (const d of descriptors) {
+    const epicRaw = d.parentEpicId ? epics[d.parentEpicId] : null;
+    map.set(d.ticketId, buildFingerprintFromMcpPayload(d.ticketId, tickets[d.ticketId], epicRaw));
+  }
+  return map;
+}
+
+/** @deprecated Single-ticket fetch; prefer batch fetchFingerprintsViaMcp. */
+export async function fetchFingerprint(cfg, ticketId, parentEpicId) {
+  const map = await fetchFingerprintsViaMcp(cfg, [{ ticketId, parentEpicId }]);
+  return map.get(ticketId);
+}
+
+// ---------------------------------------------------------------------------
+// Diff and targets
+// ---------------------------------------------------------------------------
 
 function targetsFor(manifest, kind) {
   const generated = TARGETS_ALL.filter((name) => {
@@ -230,14 +457,12 @@ export function diffFingerprint(manifest, baseline, live) {
       recommendedTargets: targetsFor(manifest, type),
     });
 
-  const knownCommentIds = new Set();
   const baseCount = baseline.commentCount || 0;
   const newComments = live.comments.filter((c) => {
     if (baseline.lastCommentUpdated) return new Date(c.updated) > new Date(baseline.lastCommentUpdated);
     return baseCount === 0 ? true : false;
   });
   for (const c of newComments) {
-    knownCommentIds.add(c.id);
     const isEdit = baseline.lastCommentId && live.commentCount <= baseCount && c.created !== c.updated;
     push(isEdit ? 'EDITED_COMMENT' : 'NEW_COMMENT', `${isEdit ? 'Edited' : 'New'} comment by ${c.author}: ${c.text}`, {
       author: c.author,
@@ -293,14 +518,20 @@ export async function listCheckableTicketIds() {
   return ids.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }
 
-export async function checkTicket(cfg, ticketId, slotKey) {
-  const { path: mPath, data: manifest } = await readManifest(ticketId);
+async function descriptorsForIds(ids) {
+  const descriptors = [];
+  for (const ticketId of ids) {
+    const { data } = await readManifest(ticketId);
+    descriptors.push({ ticketId, parentEpicId: data.parentEpicId || null });
+  }
+  return descriptors;
+}
+
+export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
   const nowIso = new Date().toISOString();
-  const live = await fetchFingerprint(cfg, ticketId, manifest.parentEpicId);
   const existing = manifest.jiraSync;
 
   if (!existing || !existing.lastSyncedAt) {
-    // First check: take the baseline. Comments newer than the last local update count as changes.
     const cutoff = manifest.lastUpdated ? new Date(`${manifest.lastUpdated}T23:59:59`) : null;
     const baseline = baselineFields(live, nowIso, slotKey);
     const late = cutoff ? live.comments.filter((c) => new Date(c.updated) > cutoff) : [];
@@ -313,13 +544,17 @@ export async function checkTicket(cfg, ticketId, slotKey) {
     }));
     manifest.jiraSync = { ...baseline, stale: pendingChanges.length > 0, pendingChanges };
     await saveManifest(mPath, manifest);
-    return { ticketId, stale: pendingChanges.length > 0, changes: pendingChanges, baselineCreated: true };
+    return {
+      ticketId: manifest.ticketId,
+      stale: pendingChanges.length > 0,
+      changes: pendingChanges,
+      baselineCreated: true,
+    };
   }
 
   const changes = diffFingerprint(manifest, existing, live);
   const merged = { ...existing, lastCheckedAt: nowIso, lastCheckedSlot: slotKey || existing.lastCheckedSlot || null };
   if (changes.length > 0) {
-    // Keep earlier unacknowledged changes; add only ones we have not recorded yet.
     const seen = new Set((existing.pendingChanges || []).map((c) => `${c.type}|${c.timestamp}|${c.summary}`));
     const fresh = changes.filter((c) => !seen.has(`${c.type}|${c.timestamp}|${c.summary}`));
     merged.pendingChanges = [...(existing.pendingChanges || []), ...fresh];
@@ -327,7 +562,21 @@ export async function checkTicket(cfg, ticketId, slotKey) {
   }
   manifest.jiraSync = merged;
   await saveManifest(mPath, manifest);
-  return { ticketId, stale: Boolean(merged.stale), changes: merged.pendingChanges || [], baselineCreated: false };
+  return {
+    ticketId: manifest.ticketId,
+    stale: Boolean(merged.stale),
+    changes: merged.pendingChanges || [],
+    baselineCreated: false,
+  };
+}
+
+export async function checkTicket(cfg, ticketId, slotKey, liveCache) {
+  const { path: mPath, data: manifest } = await readManifest(ticketId);
+  let live = liveCache?.get(ticketId);
+  if (!live) {
+    live = await fetchFingerprint(cfg, ticketId, manifest.parentEpicId);
+  }
+  return checkTicketWithLive(manifest, mPath, live, slotKey);
 }
 
 /** Takes the current Jira state as the new baseline and clears the notification. */
@@ -355,32 +604,125 @@ export async function acknowledgeTicket(ticketId) {
   return { ticketId, acknowledged: true, baselineRefreshed: cfg.configured };
 }
 
+function shouldSkipSlot(schedule, active, slotAware, force) {
+  if (!slotAware || force || !active) return { skip: false };
+  if (schedule.lastCompletedSlot === active.key) {
+    const retry = schedule.slotRetry;
+    if (retry?.slotKey === active.key && retry.count > 0 && retry.count < MCP_MAX_RETRIES_PER_SLOT) {
+      const nextAt = retry.nextRetryAt ? new Date(retry.nextRetryAt).getTime() : 0;
+      if (Date.now() >= nextAt) return { skip: false, isRetry: true };
+    }
+    return { skip: true, reason: 'slot-already-ran' };
+  }
+  return { skip: false };
+}
+
+async function recordMcpFailure(schedule, active, err) {
+  const slotKey = active?.key || schedule.slotRetry?.slotKey || 'manual';
+  const prev = schedule.slotRetry?.slotKey === slotKey ? schedule.slotRetry.count : 0;
+  const count = prev + 1;
+  const nextRetryAt =
+    count < MCP_MAX_RETRIES_PER_SLOT ? new Date(Date.now() + MCP_RETRY_DELAY_MS).toISOString() : null;
+  await writeSchedule({
+    ...schedule,
+    lastError: err.message,
+    slotRetry: { slotKey, count, nextRetryAt, lastFailedAt: new Date().toISOString() },
+  });
+}
+
+async function clearMcpFailure(schedule, active) {
+  await writeSchedule({
+    ...schedule,
+    lastError: null,
+    slotRetry: null,
+    lastCompletedSlot: active?.key || schedule.lastCompletedSlot,
+    lastCheckedAt: new Date().toISOString(),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Run a check across tickets, honoring the 3x-daily slot rule
 // ---------------------------------------------------------------------------
 
 export async function runCheck({ slotAware = false, force = false, ticketId = null } = {}) {
   const cfg = loadEnvConfig();
-  const status = await getScheduleStatus();
+  const schedule = await readSchedule();
+  let status = await getScheduleStatus();
   if (!cfg.configured) {
-    return { configured: false, skippedBySchedule: false, checkedCount: 0, staleTickets: [], errors: [], schedule: status };
+    return {
+      configured: false,
+      skippedBySchedule: false,
+      checkedCount: 0,
+      staleTickets: [],
+      errors: [],
+      schedule: status,
+    };
   }
 
   const active = getActiveSlot(cfg.slots);
-  if (slotAware && !force) {
-    if (!active) return { configured: true, skippedBySchedule: true, reason: 'before-first-slot', checkedCount: 0, staleTickets: [], errors: [], schedule: status };
-    if (status.lastCompletedSlot === active.key) {
-      return { configured: true, skippedBySchedule: true, reason: 'slot-already-ran', checkedCount: 0, staleTickets: [], errors: [], schedule: status };
-    }
+  const skipInfo = shouldSkipSlot(schedule, active, slotAware, force);
+  if (skipInfo.skip) {
+    return {
+      configured: true,
+      skippedBySchedule: true,
+      reason: skipInfo.reason,
+      checkedCount: 0,
+      staleTickets: [],
+      errors: [],
+      schedule: status,
+    };
+  }
+  if (slotAware && !force && !active) {
+    return {
+      configured: true,
+      skippedBySchedule: true,
+      reason: 'before-first-slot',
+      checkedCount: 0,
+      staleTickets: [],
+      errors: [],
+      schedule: status,
+    };
   }
 
   const ids = ticketId ? [ticketId] : await listCheckableTicketIds();
+  if (!ids.length) {
+    return {
+      configured: true,
+      skippedBySchedule: false,
+      slotKey: active?.key || null,
+      checkedCount: 0,
+      staleTickets: [],
+      errors: [],
+      schedule: status,
+    };
+  }
+
+  let fingerprintMap;
+  try {
+    const descriptors = await descriptorsForIds(ids);
+    fingerprintMap = await fetchFingerprintsViaMcp(cfg, descriptors);
+  } catch (err) {
+    if (!ticketId) await recordMcpFailure(schedule, active, err);
+    return {
+      configured: true,
+      skippedBySchedule: false,
+      slotKey: active?.key || null,
+      checkedCount: 0,
+      staleTickets: [],
+      errors: [{ ticketId: null, error: err.message }],
+      schedule: await getScheduleStatus(),
+    };
+  }
+
   const staleTickets = [];
   const errors = [];
   let checkedCount = 0;
   for (const id of ids) {
     try {
-      const r = await checkTicket(cfg, id, active?.key);
+      const { path: mPath, data: manifest } = await readManifest(id);
+      const live = fingerprintMap.get(id);
+      if (!live) throw new Error(`No fingerprint for ${id}`);
+      const r = await checkTicketWithLive(manifest, mPath, live, active?.key);
       checkedCount += 1;
       if (r.stale) staleTickets.push(id);
     } catch (err) {
@@ -388,14 +730,23 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
     }
   }
 
-  // A full-board check completes the slot. A single-ticket manual check does not.
-  if (!ticketId && errors.length < ids.length) {
+  if (!ticketId && errors.length === 0) {
     await writeSchedule({
-      lastCompletedSlot: active?.key || status.lastCompletedSlot,
+      ...(await readSchedule()),
+      lastError: null,
+      slotRetry: null,
+      lastCompletedSlot: active?.key || schedule.lastCompletedSlot,
       lastCheckedAt: new Date().toISOString(),
       lastResult: { checkedCount, staleTickets, errorCount: errors.length },
     });
+  } else if (!ticketId && errors.length > 0 && errors.length < ids.length) {
+    await clearMcpFailure(schedule, active);
+    await writeSchedule({
+      ...(await readSchedule()),
+      lastResult: { checkedCount, staleTickets, errorCount: errors.length },
+    });
   }
+
   return {
     configured: true,
     skippedBySchedule: false,

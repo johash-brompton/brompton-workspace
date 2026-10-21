@@ -2997,9 +2997,15 @@ function renderNotifications() {
   const nextLine = st?.nextSlot
     ? `Next: ${formatSlotName(st.nextSlot.name)} ${st.nextSlot.time}${st.nextSlot.day === 'tomorrow' ? ' (tomorrow)' : ''}`
     : '';
+  const lastErr =
+    st?.lastError && st.configured !== false
+      ? `<p class="notif-note notif-error">Last check failed: ${escapeHtml(st.lastError)}. ${escapeHtml(
+          jiraCheckFailureHint(st.lastError)
+        )}</p>`
+      : '';
   const unconfigured =
     st && st.configured === false
-      ? `<p class="notif-note">Jira access is not set up for the dashboard. Copy <code>.env.example</code> to <code>.env</code> and add a read-only token. Until then, <code>/bearings</code> in Agent Chat can still run the check.</p>`
+      ? `<p class="notif-note">The dashboard cannot find the Cursor CLI (<code>agent</code>). Install it, run <code>agent login</code>, and connect the Atlassian plugin with read-only access. Optional: set <code>CURSOR_AGENT_BIN</code> in <code>.env</code> if <code>agent</code> is not on PATH.</p>`
       : '';
 
   const cards = items.length
@@ -3058,8 +3064,29 @@ function renderNotifications() {
       }</button>
     </div>
     ${unconfigured}
+    ${lastErr}
     <div class="notif-feed">${cards}</div>
   `;
+}
+
+function jiraCheckFailureHint(message) {
+  const m = String(message || '').toLowerCase();
+  if (/out of usage|usage limit|increase your limit|actionrequirederror|increase limits/.test(m)) {
+    return (
+      'This is a Cursor usage limit on your account, not a Jira or login problem. ' +
+      'Wait for your quota to reset, ask your admin for more usage, or set JIRA_CHECK_AGENT_MODEL=auto (or composer-2.5) in .env and restart the dashboard.'
+    );
+  }
+  if (/sandbox/.test(m) && (/not available|macos|linux/.test(m))) {
+    return 'Restart the dashboard so it runs the Windows-compatible agent settings, then use Check now.';
+  }
+  if (/workspace directory does not exist/.test(m)) {
+    return 'The CLI received a broken workspace path — restart the dashboard after updating, then use Check now.';
+  }
+  if (/not found|login|auth|unauthorized|401|403/.test(m)) {
+    return 'Run agent login, confirm the Atlassian connection is read-only in Cursor, then use Check now.';
+  }
+  return 'Run agent login, confirm the Atlassian connection is read-only in Cursor, then use Check now.';
 }
 
 async function runJiraCheckNow() {
@@ -3074,9 +3101,14 @@ async function runJiraCheckNow() {
     });
     const data = await res.json();
     if (!res.ok) showToast(data.error || 'Jira check failed');
-    else if (!data.configured) showToast('Jira access is not set up. See .env.example.');
-    else if (data.errors?.length) showToast(`Checked ${data.checkedCount} stories, ${data.errors.length} failed`);
-    else showToast(`Checked ${data.checkedCount} stories, ${data.staleTickets.length} updated`);
+    else if (!data.configured) {
+      showToast('Cursor CLI (agent) not found. Run agent login and connect Atlassian MCP.');
+    } else if (data.skippedBySchedule) {
+      showToast('Jira check skipped (already ran for this time slot). Try again after the next slot.');
+    } else if (data.errors?.length) {
+      const detail = data.errors[0]?.error ? `: ${data.errors[0].error}` : '';
+      showToast(`Jira check failed${detail}`);
+    } else showToast(`Checked ${data.checkedCount} stories, ${data.staleTickets.length} updated`);
   } catch {
     showToast('Jira check failed');
   }

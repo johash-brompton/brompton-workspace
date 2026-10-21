@@ -25,7 +25,7 @@ Copy and track this checklist:
 - [ ] Step 4: Write `.scratch/work/<TICKET-ID>/brief.md` (using `_templates/brief.template.md`), then run the Humanizer pass on the prose of sections 1, 2, and 4
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/po-questions.md` (using `_templates/po-questions.template.md`), then run the Humanizer pass on the copy fence only
 - [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`)
-- [ ] Step 7: Baseline the Jira state: run `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later edits and comments raise a notification (without `.env` access, say so in the report)
+- [ ] Step 7: Baseline the Jira state: run `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later edits and comments raise a notification (requires Cursor CLI + read-only Atlassian MCP; if unavailable, say so in the report)
 ```
 
 ---

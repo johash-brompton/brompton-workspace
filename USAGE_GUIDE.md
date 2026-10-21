@@ -35,7 +35,7 @@ Brompton-Workspace/                  # this repository
 │   ├── hooks/                       # guard-shell.mjs (one guard, both hook formats)
 │   ├── mcp.template.json            # Graphify MCP config template
 │   └── graphify-sync.mjs            # Rebuilds the free local Graphify graphs
-├── .env.example                     # Template for optional read-only Jira token and 3x-daily check slots (.env is git-ignored)
+├── .env.example                     # Template for optional Jira check slots and CURSOR_AGENT_BIN (.env is git-ignored)
 ├── brompton-vsf/                    # Your checkout (here or in the parent folder; ignored by git)
 ├── brompton-cornerstone/            # Your checkout (here or in the parent folder; ignored by git)
 └── brompton-integrations/           # Your checkout (here or in the parent folder; ignored by git)
@@ -79,25 +79,25 @@ Rebuild the graph after a large `git pull` with `npm run graph` (or `.\scripts\g
 
 Graphify 0.9.92 treats `.md` files as documents. `--code-only` therefore indexes TypeScript, Vue scripts, JavaScript, JSON, and Terraform, and it skips `.wiki/` pages. That is the split we want: `.wiki/` keeps the business rules, and the graph keeps callers and imports. Vue `<template>` blocks, Stencil `.html` templates, and runtime string keys are still invisible to the graph, so Grep remains required for those three.
 
-### Step 2c: Configure Read-Only Jira Story-Update Notifications (Optional, 3x Daily)
-After you refine or size a story, Product Owners often reply in Jira comments or edit Acceptance Criteria, Story Notes, or the parent Epic's Feature Descriptions. To let the local dashboard check Jira three times a day and alert you without touching your files, copy `.env.example` to `.env` in the workspace root:
+### Step 2c: Jira story-update notifications (Cursor CLI + read-only Atlassian MCP)
+After you refine or size a story, Product Owners often reply in Jira comments or edit Acceptance Criteria, Story Notes, or the parent Epic's Feature Descriptions. The local dashboard can check Jira three times a day and alert you without touching your markdown files.
+
+1. Install the **Cursor CLI** (`agent`) and run `agent login`.
+2. In Cursor, connect the **Atlassian** plugin and grant **read-only** Jira access (the same connection Agent Chat uses).
+3. *(Optional)* Copy `.env.example` to `.env` to override check times or the CLI path:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Open `.env` and fill in your read-only Jira credentials:
-
 ```ini
-JIRA_BASE_URL=https://brompton.atlassian.net
-JIRA_EMAIL=you@brompton.com
-JIRA_API_TOKEN=your_read_only_api_token
 JIRA_CHECK_SLOTS=09:00,14:00,20:00
+# CURSOR_AGENT_BIN=C:/path/to/agent.exe
 ```
 
-- **Strict 3x-daily schedule**: The checker (`dashboard/jira-sync.mjs`) runs at **09:00 (morning)**, **14:00 (afternoon)**, and **20:00 (night)** in your local time and records completed slots in `.scratch/work/_jira-schedule.json` (git-ignored). If your laptop was asleep at 09:00 and you start the dashboard at 09:45, it runs the morning check once and then makes zero Jira calls until 14:00.
-- **100% read-only and non-destructive**: Every Jira call is an HTTP `GET`. When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, or `agent-tech-spec.md`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
-- **Works without `.env` too**: `.env` is git-ignored. If you leave it unconfigured, `/bearings` and `/sync-ticket` still check Jira on demand in Agent Chat through the Atlassian MCP.
+- **Strict 3x-daily schedule**: The checker (`dashboard/jira-sync.mjs`) runs at **09:00 (morning)**, **14:00 (afternoon)**, and **20:00 (night)** in your local time and records completed slots in `.scratch/work/_jira-schedule.json` (git-ignored). If your laptop was asleep at 09:00 and you start the dashboard at 09:45, it runs the morning check once and then stays quiet until 14:00.
+- **Read-only and non-destructive**: Each check is one headless `agent -p` run in **ask** mode that may only call Atlassian **read** tools. When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, or `agent-tech-spec.md`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
+- **No Jira API token**: You do not put Atlassian credentials in `.env`. Revoke any old token you used for this workspace if you still have one in a local `.env` file.
 
 ### Step 3: Launch Your Daily Engineering Dashboard (`http://127.0.0.1:4321`)
 Run this command from the workspace root (or double-click `start-dashboard.cmd`) to start the zero-dependency local web workbench:
@@ -230,8 +230,8 @@ When the Jira issue type is **Bug** (or you need a root-cause breakdown before c
 ### Stage 2c: Keep a Refined Ticket Current With Jira (`/sync-ticket`)
 Product Owners answer questions in Jira comments, and stories get edited after refinement. The workflow notices both and asks you before it changes anything.
 - **Recommended Model**: Tier Standard
-- **How detection works**: The dashboard reads Jira three times a day, at 09:00 (morning), 14:00 (afternoon), and 20:00 (night). It records the result in each ticket's `manifest.json` under `jiraSync`. If you open the dashboard at 09:40, it runs the morning check once and then stays quiet until 14:00. Restarting the dashboard inside the same window makes no extra Jira calls. Change the times with `JIRA_CHECK_SLOTS` in `.env`.
-- **One-time setup**: Copy `.env.example` to `.env` and add a read-only Jira token. Git ignores `.env`. Without it, `/bearings` still reports what the last check found, and `/sync-ticket` can read the ticket through the Atlassian MCP.
+- **How detection works**: The dashboard reads Jira three times a day, at 09:00 (morning), 14:00 (afternoon), and 20:00 (night), via Cursor CLI and the read-only Atlassian MCP. It records the result in each ticket's `manifest.json` under `jiraSync`. If you open the dashboard at 09:40, it runs the morning check once and then stays quiet until 14:00. Restarting the dashboard inside the same window does not start another check in the same slot. Change the times with `JIRA_CHECK_SLOTS` in optional `.env`.
+- **One-time setup**: Install `agent`, run `agent login`, and connect Atlassian with read-only access. `/bearings` and `/sync-ticket` use the same MCP path when you run `node dashboard/jira-sync.mjs check`.
 - **What you see**: A count on the bell icon, a "Jira updated" badge on the ticket in the sidebar, and a "Jira story updated" next step on the ticket itself.
 - **What you do**: Open the bell, read the card, then copy and run:
   ```text
@@ -239,7 +239,7 @@ Product Owners answer questions in Jira comments, and stories get edited after r
   ```
   The skill shows the changes, moves answered questions into Bucket A in `brief.md`, flips resolved `RED` rows to `GREEN`, updates `po-questions.md`, rewrites the Working Fallback in the tech specs if they exist, and resets the Jira baseline so the notification clears.
 - **Safety gate**: `/refine-story`, `/technical-analysis`, and `/implement-ticket` stop and point you to `/sync-ticket` while a ticket has an unread update, so a spec or a change is never built on old requirements.
-- **From a terminal**: `node dashboard/jira-sync.mjs check --slot-aware` runs the same check the dashboard runs. Add a ticket id to check one ticket now, or use `ack BS-XXXX` to take the current Jira state as the baseline. Every Jira request is a read.
+- **From a terminal**: `node dashboard/jira-sync.mjs check --slot-aware` runs the same MCP-backed check the dashboard runs. Add a ticket id to check one ticket now, or use `ack BS-XXXX` to take the current Jira state as the baseline.
 
 ---
 ### Stage 3: Understand a flow (`/teach-me`)

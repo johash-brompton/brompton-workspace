@@ -13,14 +13,14 @@ Aliases: `/sync-jira BS-XXXX` | `/refresh-story BS-XXXX`
 Always output first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Read-Only Product Code & Jira)`
 
 ## 2. How detection works (context)
-- The dashboard checks Jira three times a day (morning 09:00, afternoon 14:00, night 20:00, set by `JIRA_CHECK_SLOTS` in `.env`) and records the result in each `manifest.json` under `jiraSync`. A change sets `jiraSync.stale = true` and lists `jiraSync.pendingChanges`. It never edits the markdown documents.
-- The same checker runs from the shell: `node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX]`. Without `--slot-aware` it checks now. With it, a slot that already ran makes zero Jira calls.
-- `.env` holds the read-only token. When it is missing, use the Atlassian MCP to read the ticket instead and compare by hand against `jiraSync.lastSyncedAt` and `jiraSync.lastCommentUpdated`.
+- The dashboard checks Jira three times a day (morning 09:00, afternoon 14:00, night 20:00, set by optional `JIRA_CHECK_SLOTS` in `.env`) via Cursor CLI and the read-only Atlassian MCP, then records the result in each `manifest.json` under `jiraSync`. A change sets `jiraSync.stale = true` and lists `jiraSync.pendingChanges`. It never edits the markdown documents.
+- The same checker runs from the shell: `node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX]`. Without `--slot-aware` it checks now. With it, a slot that already ran makes zero MCP reads.
+- For delta content during sync, read the live ticket, comments, changelog, and parent Epic Feature Descriptions through the Atlassian MCP (read tools only). Do not post to Jira.
 
 ## 3. Modes
 
 ### Mode 1 — Check only: `/sync-ticket check [BS-XXXX]`
-1. Run `node dashboard/jira-sync.mjs check BS-XXXX` (or MCP fallback).
+1. Run `node dashboard/jira-sync.mjs check BS-XXXX`.
 2. Print the alert: each change (who, when, a one-line preview) and which documents it affects. Do not edit any markdown file.
 
 ### Mode 2 — Delta sync: `/sync-ticket BS-XXXX`
@@ -46,7 +46,7 @@ Always output first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Rea
 ## 5. Manifest and baseline reset
 Update `requirementsSummary`, `openPoQuestionsCount`, `workflowStage` (`BLOCKED_ON_PO` while any row is `RED`, otherwise `READY_FOR_TECH_SPEC`, or keep a later stage), and `lastUpdated`. Then reset the baseline:
 - Preferred: `node dashboard/jira-sync.mjs ack BS-XXXX`. It stores the current Jira fingerprint, sets `jiraSync.stale = false`, and clears `pendingChanges`.
-- Without Jira access: set `jiraSync.stale = false`, `jiraSync.pendingChanges = []`, and `jiraSync.lastSyncedAt` to now by hand.
+- If `ack` fails because the Cursor CLI is unavailable: set `jiraSync.stale = false`, `jiraSync.pendingChanges = []`, and `jiraSync.lastSyncedAt` to now by hand only after you have confirmed the delta through Atlassian MCP reads.
 
 ## 6. Humanizer pass (embedded, scoped)
 Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. Rewrite only prose you changed in `brief.md` sections 1, 2, and 4, the `po-questions.md` fence, and the Jira Technical Analysis fence. Keep headings, tables, code, and `BS-XXXX (Y.Y SP — scope)` strings. Overrides win.

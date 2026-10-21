@@ -122,7 +122,7 @@ Enforced both by instructions and by a shell hook (`scripts/hooks/guard-shell.ps
   - You must **NEVER** run `git commit`, `git push`, `git merge`, `git rebase`, `git reset --hard`, or `gh pr create`.
   - Always generate copy-ready PR descriptions and QA handover notes in `.scratch/work/<TICKET-ID>/pr-and-qa-handover.md`.
 - **Jira Drift Alerts (read-only)**:
-  - The dashboard (and `node dashboard/jira-sync.mjs`) reads Jira three times a day (morning, afternoon, night) and records new comments and story edits in each ticket's `manifest.json` under `jiraSync`. The alert appears in the dashboard notification bell. Detection never edits `brief.md`, `po-questions.md`, or the tech specs.
+  - The dashboard (and `node dashboard/jira-sync.mjs`) reads Jira three times a day (morning, afternoon, night) via Cursor CLI and the read-only Atlassian MCP connection, then records new comments and story edits in each ticket's `manifest.json` under `jiraSync`. The alert appears in the dashboard notification bell. Detection never edits `brief.md`, `po-questions.md`, or the tech specs.
   - Before `/refine-story`, `/technical-analysis`, or `/implement-ticket` continue on a ticket whose `jiraSync.stale` is true, stop and send the user to `/sync-ticket BS-XXXX`.
 - **Postman Collection Sync**:
   - When a ticket modifies or introduces an API endpoint or payload (e.g., `TestRideService`, Randem requests, Lambda endpoints), update the local Postman collection JSON in the repository or include the importable Postman request JSON in `.scratch/work/<TICKET-ID>/`. Never fire mutating requests against live production URLs.

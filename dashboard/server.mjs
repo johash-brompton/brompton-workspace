@@ -1842,7 +1842,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { query: q, results });
     }
 
-    // 9b. Jira drift detection (read-only GETs to Jira; writes only manifest jiraSync)
+    // 9b. Jira drift detection (read-only via Cursor CLI + Atlassian MCP; writes only manifest jiraSync)
     if (req.method === 'GET' && pathname === '/api/jira/status') {
       return sendJson(res, 200, await jiraSync.getScheduleStatus());
     }

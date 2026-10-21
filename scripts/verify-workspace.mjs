@@ -9,11 +9,12 @@
 //      gh PR creation, and Jira write calls while allowing read-only commands in both hook schemas.
 //   4. Ticket Manifest Integrity: Verifies every .scratch/work/BS-*/manifest.json parses cleanly
 //      and has required fields + existing artifact files.
+//   5. Jira MCP sync: parseAgentMcpPayload, baseline + stale diff via BROMPTON_TEST_MCP_JSON fixture.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -212,6 +213,102 @@ if (fs.existsSync(workDir)) {
     }
   }
 }
+
+// 5. Jira MCP drift detector (fixture-backed) ---------------------------------------------
+console.log('\n== 5. Jira MCP sync (dashboard/jira-sync.mjs)');
+const jiraSyncUrl = path.join(WORKSPACE, 'dashboard', 'jira-sync.mjs');
+const verifyTicketId = 'BS-99998';
+const verifyTicketDir = path.join(workDir, verifyTicketId);
+const verifyManifestPath = path.join(verifyTicketDir, 'manifest.json');
+const baselineFixture = path.join(WORKSPACE, 'scripts', 'fixtures', 'jira-mcp-baseline.json');
+const changedFixture = path.join(WORKSPACE, 'scripts', 'fixtures', 'jira-mcp-changed.json');
+
+async function runJiraSyncTests() {
+  let jiraMod;
+  try {
+    jiraMod = await import(pathToFileURL(jiraSyncUrl).href);
+  } catch (err) {
+    fail(`Could not import jira-sync.mjs: ${err.message}`);
+    return;
+  }
+
+  try {
+    const wrapped = jiraMod.parseAgentMcpPayload(
+      JSON.stringify({ result: JSON.stringify(JSON.parse(fs.readFileSync(baselineFixture, 'utf8'))) })
+    );
+    if (wrapped.tickets?.['BS-99998']) pass('parseAgentMcpPayload extracts tickets from CLI JSON wrapper');
+    else fail('parseAgentMcpPayload: missing BS-99998 in wrapped result');
+  } catch (err) {
+    fail(`parseAgentMcpPayload: ${err.message}`);
+  }
+
+  const priorEnv = process.env.BROMPTON_TEST_MCP_JSON;
+  const priorSchedule = fs.existsSync(path.join(workDir, '_jira-schedule.json'))
+    ? fs.readFileSync(path.join(workDir, '_jira-schedule.json'), 'utf8')
+    : null;
+
+  try {
+    fs.mkdirSync(verifyTicketDir, { recursive: true });
+    fs.writeFileSync(
+      verifyManifestPath,
+      `${JSON.stringify(
+        {
+          ticketId: verifyTicketId,
+          title: 'Verify MCP sync',
+          workflowStage: 'REFINING',
+          openPoQuestionsCount: 0,
+          lastUpdated: '2026-09-01',
+          requirementsSummary: { total: 0, green: 0, red: 0 },
+        },
+        null,
+        2
+      )}\n`
+    );
+
+    process.env.BROMPTON_TEST_MCP_JSON = baselineFixture;
+    const first = await jiraMod.runCheck({ force: true, ticketId: verifyTicketId });
+    const m1 = JSON.parse(fs.readFileSync(verifyManifestPath, 'utf8'));
+    if (first.checkedCount === 1 && m1.jiraSync?.lastSyncedAt) {
+      pass('Fixture baseline creates jiraSync on first check');
+    } else {
+      fail(`Fixture baseline: expected checkedCount 1, got ${first.checkedCount}`);
+    }
+
+    process.env.BROMPTON_TEST_MCP_JSON = changedFixture;
+    const second = await jiraMod.runCheck({ force: true, ticketId: verifyTicketId });
+    const m2 = JSON.parse(fs.readFileSync(verifyManifestPath, 'utf8'));
+    if (m2.jiraSync?.stale === true && (m2.jiraSync.pendingChanges || []).some((c) => c.type === 'AC_UPDATED')) {
+      pass('Fixture field change sets jiraSync.stale');
+    } else {
+      fail('Fixture field change did not set stale / AC_UPDATED');
+    }
+
+    process.env.BROMPTON_TEST_MCP_JSON = path.join(WORKSPACE, 'scripts', 'fixtures', 'jira-mcp-invalid.json');
+    fs.writeFileSync(process.env.BROMPTON_TEST_MCP_JSON, '{not-json');
+    const bad = await jiraMod.runCheck({ force: true, ticketId: verifyTicketId });
+    if (bad.errors?.length && bad.checkedCount === 0) {
+      pass('Invalid MCP fixture returns errors and checks zero tickets');
+    } else {
+      fail('Invalid MCP fixture should fail without checking tickets');
+    }
+  } catch (err) {
+    fail(`Jira MCP integration test: ${err.message}`);
+  } finally {
+    if (priorEnv === undefined) delete process.env.BROMPTON_TEST_MCP_JSON;
+    else process.env.BROMPTON_TEST_MCP_JSON = priorEnv;
+    try {
+      fs.rmSync(verifyTicketDir, { recursive: true, force: true });
+      fs.rmSync(path.join(WORKSPACE, 'scripts', 'fixtures', 'jira-mcp-invalid.json'), { force: true });
+    } catch {
+      // ignore
+    }
+    if (priorSchedule != null) {
+      fs.writeFileSync(path.join(workDir, '_jira-schedule.json'), priorSchedule);
+    }
+  }
+}
+
+await runJiraSyncTests();
 
 console.log('');
 if (failures > 0) {
