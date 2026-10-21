@@ -1,0 +1,39 @@
+{
+  "ticketId": "BS-3805",
+  "parentEpicId": "BS-3798",
+  "title": "Send test ride request email to the store",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3805",
+  "ticketType": "STORY",
+  "workflowStage": "READY_FOR_TECH_SPEC",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 3,
+    "green": 3,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationOrder": 8,
+  "implementationPhase": "Wave 3: Submission, Transactional Emails & Confirmation",
+  "dependsOn": [
+    "BS-3802",
+    "BS-3803",
+    "BS-3804"
+  ],
+  "umlLayer": "integrations",
+  "lastUpdated": "2026-10-21",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3805/brief.md",
+    "poQuestions": ".scratch/work/BS-3805/po-questions.md",
+    "jiraTechAnalysis": null,
+    "prAndQaHandover": null,
+    "agentTechSpec": null
+  }
+}

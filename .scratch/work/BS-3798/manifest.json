@@ -1,0 +1,168 @@
+{
+  "ticketId": "BS-3798",
+  "parentEpicId": null,
+  "title": "Test ride a Brompton: online test ride request",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3798",
+  "ticketType": "EPIC",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Grok 4.7 xhigh",
+  "frontierEscalationRecommended": true,
+  "frontierEscalationReason": "15 child stories (BS-3799 to BS-3813) with conflicting acceptance criteria and a 300-mile store-search ceiling.",
+  "targetRepositories": ["brompton-vsf"],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 15,
+    "green": 9,
+    "red": 6
+  },
+  "openPoQuestionsCount": 4,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": null,
+  "implementationPhase": null,
+  "dependsOn": [],
+  "umlLayer": null,
+  "epicRoadmap": [
+    {
+      "ticketId": "BS-3812",
+      "title": "Multi-market VSF config strings and UK English fallback",
+      "implementationOrder": 1,
+      "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
+      "dependsOn": [],
+      "umlLayer": "analytics-config",
+      "statusColor": "GREEN"
+    },
+    {
+      "ticketId": "BS-3799",
+      "title": "Test ride stores: consume participating stores from Salesforce",
+      "implementationOrder": 2,
+      "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
+      "dependsOn": [],
+      "umlLayer": "composables-services",
+      "statusColor": "RED"
+    },
+    {
+      "ticketId": "BS-3800",
+      "title": "Store sorting: nearest first, remove Junction pinning",
+      "implementationOrder": 3,
+      "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
+      "dependsOn": ["BS-3799"],
+      "umlLayer": "composables-services",
+      "statusColor": "RED"
+    },
+    {
+      "ticketId": "BS-3801",
+      "title": "Request page: /find-a-store/test-ride layout and intro",
+      "implementationOrder": 4,
+      "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+      "dependsOn": ["BS-3812"],
+      "umlLayer": "page-form",
+      "statusColor": "GREEN"
+    },
+    {
+      "ticketId": "BS-3802",
+      "title": "Request form: choose model(s) of interest",
+      "implementationOrder": 5,
+      "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+      "dependsOn": ["BS-3801"],
+      "umlLayer": "page-form",
+      "statusColor": "RED"
+    },
+    {
+      "ticketId": "BS-3803",
+      "title": "Request form: location, map and store selection",
+      "implementationOrder": 6,
+      "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+      "dependsOn": ["BS-3799", "BS-3800", "BS-3801"],
+      "umlLayer": "page-form",
+      "statusColor": "GREEN"
+    },
+    {
+      "ticketId": "BS-3804",
+      "title": "Request form: contact details, T&Cs, opt-in and validation",
+      "implementationOrder": 7,
+      "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+      "dependsOn": ["BS-3801", "BS-3802", "BS-3803", "BS-3812"],
+      "umlLayer": "page-form",
+      "statusColor": "GREEN"
+    },
+    {
+      "ticketId": "BS-3805",
+      "title": "Dealer transactional email with models and submission time",
+      "implementationOrder": 8,
+      "implementationPhase": "Wave 3: Submission, Transactional Emails & Confirmation",
+      "dependsOn": ["BS-3802", "BS-3803", "BS-3804"],
+      "umlLayer": "integrations",
+      "statusColor": "GREEN"
+    },
+    {
+      "ticketId": "BS-3806",
+      "title": "Customer acknowledgement email from rides@brompton.com",
+      "implementationOrder": 9,
+      "implementationPhase": "Wave 3: Submission, Transactional Emails & Confirmation",
+      "dependsOn": ["BS-3805"],
+      "umlLayer": "integrations",
+      "statusColor": "GREEN"
+    },
+    {
+      "ticketId": "BS-3807",
+      "title": "Post-submission confirmation panel (Call / Email / Directions)",
+      "implementationOrder": 10,
+      "implementationPhase": "Wave 3: Submission, Transactional Emails & Confirmation",
+      "dependsOn": ["BS-3805", "BS-3812"],
+      "umlLayer": "page-form",
+      "statusColor": "GREEN"
+    },
+    {
+      "ticketId": "BS-3808",
+      "title": "Sticky bottom test-ride bar on Home and articles",
+      "implementationOrder": 11,
+      "implementationPhase": "Wave 4: Site-Wide Discovery Entry Points",
+      "dependsOn": ["BS-3801", "BS-3799"],
+      "umlLayer": "entry-points",
+      "statusColor": "RED"
+    },
+    {
+      "ticketId": "BS-3809",
+      "title": "Minimise and restore sticky bar in sessionStorage",
+      "implementationOrder": 12,
+      "implementationPhase": "Wave 4: Site-Wide Discovery Entry Points",
+      "dependsOn": ["BS-3808"],
+      "umlLayer": "entry-points",
+      "statusColor": "GREEN"
+    },
+    {
+      "ticketId": "BS-3810",
+      "title": "Mid-article inline test-ride card and 80% scroll bar",
+      "implementationOrder": 13,
+      "implementationPhase": "Wave 4: Site-Wide Discovery Entry Points",
+      "dependsOn": ["BS-3808"],
+      "umlLayer": "entry-points",
+      "statusColor": "RED"
+    },
+    {
+      "ticketId": "BS-3811",
+      "title": "Bike PDP test-ride links and above-reviews block",
+      "implementationOrder": 14,
+      "implementationPhase": "Wave 4: Site-Wide Discovery Entry Points",
+      "dependsOn": ["BS-3801", "BS-3802"],
+      "umlLayer": "entry-points",
+      "statusColor": "RED"
+    },
+    {
+      "ticketId": "BS-3813",
+      "title": "PII-free GTM dataLayer events for test-ride journey",
+      "implementationOrder": 15,
+      "implementationPhase": "Wave 5: Analytics & Telemetry",
+      "dependsOn": ["BS-3805", "BS-3807", "BS-3808", "BS-3809", "BS-3810", "BS-3811"],
+      "umlLayer": "analytics-config",
+      "statusColor": "GREEN"
+    }
+  ],
+  "lastUpdated": "2026-10-21",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3798/brief.md",
+    "poQuestions": ".scratch/work/BS-3798/po-questions.md",
+    "prAndQaHandover": null
+  }
+}

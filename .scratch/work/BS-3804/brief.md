@@ -1,0 +1,146 @@
+# BS-3804 — Request form: contact details, T&Cs, opt-in and validation (Colleague Refinement Brief)
+
+> **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
+> **Status**: `READY_FOR_TECH_SPEC` (`6` GREEN / `0` RED Requirements)
+> **Jira**: [BS-3804](https://brompton.atlassian.net/browse/BS-3804) | **Parent Epic**: [BS-3798](https://brompton.atlassian.net/browse/BS-3798)
+> **Verified Codebase**: `brompton-vsf` branch `dev` @ `0a068e28` (`2026-10-21`)
+
+---
+
+## 1. Plain-English Colleague Walkthrough (Zero Manual File-Hunting)
+
+### 1.1 What the Ticket Asks For (Customer & Business Goal)
+
+This story is the contact section on the new test-ride request page, under [BS-3798](https://brompton.atlassian.net/browse/BS-3798). Vue Storefront, the headless shop front also called Alokai, will host that page. The customer has already chosen bikes and a shop. Here they leave a name, an email, and a phone number so the shop can reach them.
+
+David Tidy saved the acceptance criteria that are still live at 16:53 UK time on 9 Oct 2026. The customer sees first name, last name, email, and phone. The phone includes a country code, and that code starts as the one for the storefront they are on. A storefront is one of the eleven regional shops, such as the United Kingdom or Japan. The terms checkbox is required. The marketing checkbox is optional. If they press Send Request with a gap or a bad value, or with the terms unticked, each problem is highlighted, the page moves to the first problem, and the request is not sent.
+
+The terms link opens a panel. The words in that panel come from the VSF config, the Bloomreach document editors already use for market copy. Those words include the security-hold clause and a link to the privacy policy. If they tick marketing, Bloomreach Engage records that consent for the market they are on. Bloomreach Engage is the customer-profile and campaign-email system. The profile is what this story calls the SCV, the single customer view. The bikes they picked are written there as one `bike_type` value, with a comma and a space between names.
+
+The last scenario says the browser fills the fields from details it already remembers once the customer clicks into a field.
+
+The story notes, which were not struck, say Legal must update the terms and the privacy policy, and that phase 1 does not check whether this person already sent a request.
+
+[BS-3801](https://brompton.atlassian.net/browse/BS-3801) builds the page and leaves the form on a store page as it is. [BS-3802](https://brompton.atlassian.net/browse/BS-3802) owns the model control and the string this section sends. [BS-3803](https://brompton.atlassian.net/browse/BS-3803) owns the chosen shop. [BS-3805](https://brompton.atlassian.net/browse/BS-3805) owns the shop email body and the submission time. [BS-3812](https://brompton.atlassian.net/browse/BS-3812) owns the copy keys, including an empty terms body until Legal publishes it. [BS-3813](https://brompton.atlassian.net/browse/BS-3813) owns the new analytics event. This section does not add one.
+
+### 1.2 How the Website Works Today (Codebase Reality)
+
+There is no request page on `dev` @ `0a068e28`. Booking still happens in an overlay on the store page, `StoreFinderBTRF`. That overlay collects first name, last name, an optional phone, email, one bike from a dropdown, a preferred date and time, an optional message, and a marketing tick. It has no terms checkbox and no terms panel.
+
+The phone rule allows a blank value. The error sentence talks about a country code, and the input does not start with one. The shared field component renders a plain input with no `autocomplete` attribute. The registration form turns autofill off for the whole form.
+
+Send on that overlay is disabled while the form checker, vee-validate, says the form is invalid, and also while a request is in flight. A customer cannot press Send on a bad overlay, so that screen never scrolls to the first error.
+
+A valid overlay calls the test-ride middleware. The server check, Joi, still requires a non-empty date and a non-empty time, and it still allows a blank phone. The enquiry number is taken before that check. Bloomreach Engage then receives a customer-profile update with email, first name, last name, phone, and country. That profile update does not include `bike_type`. The enquiry event does include `bike_type`, as the single label from the dropdown. Consent uses three categories when marketing is ticked, and only critical updates when it is not. The country on that consent prefers the storefront's country name.
+
+```mermaid
+flowchart LR
+    A["Store page overlay"] --> B["vee-validate"]
+    B -->|"invalid: Send stays disabled"| C["No request"]
+    B -->|"valid Send"| D["Test-ride middleware"]
+    D --> E["Dealer email"]
+    E -->|"is_valid"| F["Profile, enquiry event, consent"]
+```
+
+#### Key Existing Code Snippets
+
+Phone is optional, and Send cannot be pressed while the form is invalid. `brompton-vsf` @ `0a068e28`, `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue`.
+
+```vue
+<StoreFinderContactFormField
+  :rules="{required: false, regex:/^\+?\d*$/}"
+  label="Caps Phone Number"
+  v-model="testRideForm.phoneNumber"
+  name="phone-number"
+/>
+<!-- line 87 -->
+:disabled="invalid || randemLoading"
+```
+
+The profile update omits `bike_type`. The server still requires a date and a time. `integrations/src/testRide/testRideService.ts`.
+
+```typescript
+properties: {
+  email: params.email,
+  first_name: params.firstName,
+  last_name: params.lastName,
+  phone: params.phone,
+  country: params.country
+}
+// Joi, lines 253-258
+phoneNumber: Joi.string().regex(/^\+?\d*$/).allow('').optional(),
+bikeType: Joi.string().required(),
+testRideDate: Joi.string().required(),
+testRideTime: Joi.string().required()
+```
+
+The consent country prefers the storefront. `composables/useRandem/index.ts:149-160`. The category list is `integrations/src/utils/constants.ts:13`. Each storefront's default search centre already has an ISO country. Global is `GB` (`composables/useStoreFinder/assets/index.ts:53-55`). That record has no dialling code. The marketing label already comes from config (`stores/bloomreachVsfConfig.ts:39`). Account terms are a different label on the same store (`:40`) and point at `/legal/privacy-policy` only inside registration copy.
+
+---
+
+## 2. How to Defend This in Refinement (Your 3-Minute Mental Model)
+
+### 2.1 Your 30-Second Pitch to the Team
+- **Point 1 (What already exists)**: The store-page overlay already collects a name, an email, an optional phone, one bike, and a marketing tick. Bloomreach Engage already stores the consent against the storefront's country. BS-3801 adds the request page and leaves that overlay on the store page.
+- **Point 2 (What we are changing surgically)**: The new page gets its own contact section. First name, last name, email, phone, and the terms tick are required. The phone starts with that storefront's dialling code. The marketing tick stays optional and keeps today's label. Send Request stays pressable when something is wrong, marks every problem, and scrolls to the first one. A valid send writes the chosen bikes onto the customer profile as one comma-separated value, and records marketing consent the way the overlay already does.
+- **Point 3 (What is blocked or needs PO confirmation)**: Product can leave this story as written. David removed the email-typo hint, the blur-only errors, and bot protection on 9 Oct. Legal still publishes the terms text. Until that text is in the config, the panel opens empty and the tick still works.
+
+### 2.2 Why This Design Is the Simplest Surgical Path (Ponytail Ladder)
+- **What we reuse**: This story reuses the existing send methods, the marketing label, the three consent categories, and the storefront country those consents already prefer. The model string is the one BS-3802 formats with a comma and a space. The terms panel uses `SfModal`, the dialog the site already opens for this kind of copy. The scroll helper that already clears the header is `getElementScrollPosition`.
+- **Alternative we rejected & why**: Putting these fields onto the store-page overlay would change a screen BS-3801, edited at 14:14 on 9 Oct, keeps as it is. The dialling code comes from the ISO country already stored on each storefront's default search centre. A fixed map of those eleven countries supplies the codes.
+- **System invariants protected**: Shop search and Salesforce stay on their current path. The overlay's `book_a_test_ride_form` event, including hashed email and phone, stays on the overlay. BS-3813 owns the submission event for the new page. Consent categories stay `products_and_offers`, `surveys_and_research`, and `critical_updates` when the box is ticked, and `critical_updates` alone when it is not. The country on that consent stays the storefront country. All 11 storefronts get a starting dialling code. Global starts at +44 because its default centre is GB. The overlay still sends a date and a time, so an empty appointment is only possible from the new form. A blank terms body stays a missing config key, logged the way BS-3812 already specifies.
+
+### 2.3 Likely Questions in Refinement & Your Ready Answers
+1. **Q: *"Asitha said we can reuse the current form if nothing new is added. Why is this a new section?"***
+   - **Your Answer**: The comment on 13 Oct at 06:42 says to reuse the current form when the new screen adds nothing. David's acceptance criteria, last saved at 16:53 on 9 Oct, add a required terms tick, a terms panel from config, a phone that starts with the storefront code, a scroll to the first problem, browser autofill, and a profile value for more than one bike. The store-page overlay keeps the fields it has today, including the date, because BS-3801 at 14:14 says that screen continues with the existing UI. Its Send button stays disabled while the form is invalid. `StoreFinderBTRF.spec.ts` does not lock that disabled state.
+2. **Q: *"The scenario says Multiples. Is that a choice on the model list?"***
+   - **Your Answer**: BS-3802 stores Any model, or the chosen line names in group order, joined with a comma and a space. Multiples in this scenario is that second case. The profile property `bike_type` receives the same string. One line is sent as that one name, for example `C Line`. Two lines are sent as `C Line, Electric C Line`. Any model is sent as the words Any model. The live overlay still sends one dropdown label, including Not Sure, and the same profile property will receive that label when someone uses the overlay.
+3. **Q: *"Do we still suggest a Gmail typo, show an error on blur, collect a date, or add Turnstile?"***
+   - **Your Answer**: David removed three scenarios from this story at 14:22 on 9 Oct: the email typo suggestion, the error that appears when the customer leaves an invalid email or phone, and bot protection. Feature Descriptions on the parent, saved at 16:34 the same day, drops appointment selection and the Turnstile assumption. The story note says phase 1 does not look for a duplicate request. Invalid email and phone still fail when the customer presses Send Request, which is the scenario that remains. The dealer email's date and time tags are empty on this new form until BS-3805 writes the submission time. The enquiry number is still taken before the server check. Client validation stops an ordinary invalid form from calling the server.
+4. **Q: *"Legal has not written the terms. Can we build the form?"***
+   - **Your Answer**: The panel reads `termsSheetBody` from the config group BS-3812 reserved. The story note already names Legal as the owner of that text, including the security-hold clause and the privacy link. An empty value opens an empty panel. The tick still works, and the reader logs the blank key. Account registration keeps its own terms label.
+
+---
+
+## 3. Requirements Feasibility & Blast-Radius Matrix
+
+> **Epistemic Separation Rule**:
+> - **Requested Behavior (Literal AC)**: Exact story wording.
+> - **Current Codebase Reality**: Verified behavior at `0a068e28`.
+> - **Working Fallback / Colleague Recommendation**: Provisional engineering approach until Product confirms.
+
+| # | Requested Behavior (Literal AC) | Current Codebase Reality | Technical Feasibility | Blast Radius & Shared Callers | Working Fallback / Recommendation | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **AC1** | On Your contact details, the customer sees First name, Last name, Email, Phone with a country code that defaults from the storefront, a required T&Cs checkbox, and an optional marketing opt-in checkbox. | The overlay has first name, last name, optional phone, email, one bike, date and time, optional message, and a marketing tick (`StoreFinderBTRF.vue:28-82`). Phone has no dialling-code default (`:30-36`). There is no terms checkbox. The marketing label is `marketingSignUpCheckboxLabel` (`bloomreachVsfConfig.ts:39`). Default centres carry an ISO country. Global is `GB` (`assets/index.ts:53-55`). No dialling code is stored. | Feasible on the new page section. The eleven dialling codes are a fixed map from those ISO countries. | New section on the page BS-3801 creates. Do not add a terms checkbox or a dialling-code default to `StoreFinderBTRF` or `StoreFinderContactFormField`. Registration keeps `termsAndConditionsCheckboxLabel`. | Require first name, last name, email, phone, and the terms tick. Marketing stays optional. Start the phone with the storefront dialling code: BE +32, FR +33, DE +49, IT +39, JP +81, NL +31, SG +65, ES +34, US +1, and +44 for the United Kingdom and for Global. The code alone is not a valid phone. The customer can replace it. Labels and the one phone error come from the BS-3812 keys. | `GREEN` |
+| **AC2** | If a required field is empty or invalid, or the terms are unticked, Send Request highlights each problem, scrolls to the first problem, and does not send the request. | Send is disabled while vee-validate reports the form invalid (`StoreFinderBTRF.vue:87`), so the overlay never scrolls. `getElementScrollPosition` (`helpers/ui-helpers.ts:31-38`) already clears the header height. Joi still rejects a missing date or time (`testRideService.ts:257-258`) and consumes an enquiry number before that check (`:63-70`). | Feasible. The new button stays enabled when the form is invalid, and it stays disabled only while the shared loading flag is true. | New section and a small Joi change: `testRideDate` and `testRideTime` allow an empty string. The overlay still sends both, so its success path is unchanged. Do not reorder `getNextEnquiryId` here. BS-3805 owns that, and it owns the submission time in the shop email. | On Send Request, validate, mark every invalid field, scroll to the first with `getElementScrollPosition`, and skip the API. A valid send calls the existing methods with an empty date and an empty time. Until BS-3805, those two merge tags in the dealer template are blank. A hand-built request that fails the server check still consumes an enquiry number. | `GREEN` |
+| **AC3** | The terms link opens a sheet whose copy comes from the VSF config, including the security-hold clause and a Privacy Policy link. | There is no terms sheet. `SfModal` is the dialog used elsewhere, for example `components/vue-storefront/NewsletterModal.vue:2`. BS-3812 reserves `termsSheetBody` and leaves it empty until Legal publishes it. The security-hold sentence and the privacy URL are not in the website code. Registration copy links to `/legal/privacy-policy`. | Feasible. The clause and the privacy link are HTML inside the config value. | New panel on the contact section. Do not write a stand-in legal sentence in code. Do not point this checkbox at `termsAndConditionsCheckboxLabel`. | Open `SfModal` from the link in the checkbox label. Render `termsSheetBody` as the panel body. An empty value opens an empty panel and is logged as a missing key. The checkbox can still be ticked. | `GREEN` |
+| **AC4** | If the customer ticks marketing, the request records marketing consent in Bloomreach Engage for that storefront's market. | A ticked box sends `products_and_offers`, `surveys_and_research`, and `critical_updates`. An unticked box sends only `critical_updates` (`constants.ts:13`, `testRideService.ts:196-216`). `useRandem` sets the consent country from the channel metafield `storeCountryName`, and uses the shop country only when that metafield is empty (`useRandem/index.ts:149-160`). | Feasible with the current consent commands. The storefront market is already the country those commands prefer. | Shared `sendTestRideEvent`. The new section passes `marketingOptin` the same way the overlay does. An unticked box still sends `critical_updates`, which this scenario does not withdraw. | Call `sendTestRideEvent` only after the shop email returns `is_valid`, as the overlay does. Keep the category set and the placement `book test ride`. Do not add a second marketing label. | `GREEN` |
+| **AC5** | When the customer selects a bike, or Multiples, the request updates `bike_type` on the customer SCV as a comma-separated value that includes a space, for example `A Line, C Line, P Line`. | The profile command writes email, name, phone, and country, and omits `bike_type` (`testRideService.ts:124-129`). The enquiry event stores one `bike_type` string (`:149`). Joi accepts any non-empty string (`:256`), so `C Line, Electric C Line` already passes. The overlay dropdown cannot select two lines. | Feasible. Engage customer properties accept another field on the command that already runs. | Shared profile command. The overlay's single label, including Not Sure, will also land on `bike_type`. No unit test snapshots that command. The event property stays, so the enquiry history keeps the same string. | Write `bike_type` on the customer properties and keep it on the enquiry event. The value is the BS-3802 string: `Any model`, or the chosen labels joined with `, `. This story does not build the model control. | `GREEN` |
+| **AC6** | When the customer clicks into a field, the browser autofills it from previous data. | `StoreFinderContactFormField.vue:11-19` sets no `autocomplete` attribute. Registration sets `autocomplete="off"` on the form (`pages/Register/Register.vue:15-19`). | Feasible with standard autocomplete tokens on the new inputs. | New inputs only. Leave the shared field component and the registration form unchanged, so the overlay and account creation keep their current autofill behaviour. | Set `given-name`, `family-name`, `email`, and `tel` on the four inputs. Do not set `autocomplete="off"` on this form. | `GREEN` |
+
+---
+
+## 4. 3-Bucket Scenario Triage Summary
+
+### Bucket A — Straightforward & Settled (Silently Resolved — Do Not Ask PO)
+
+- **Email typo suggestion, blur-only errors, and bot protection**: David Tidy removed those three scenarios from Story Acceptance Criteria at 14:22 UK time on 9 Oct 2026 (`customfield_11163`, changelog `1180004`). Feature Descriptions on BS-3798, saved at 16:34 the same day, removes assumption A7, the Turnstile assumption. The epic Story Description still lists A7 and is the creation snapshot. We do not build a typo hint, a blur-only error, or bot protection. Invalid email and phone still fail on Send Request, because that scenario stayed.
+- **No appointment on this form**: Feature Descriptions at 16:34 drops date and time selection for this phase. This story's contact list has no date and no message. The overlay keeps both, because BS-3801 at 14:14 says a test ride from a store page or from Find a Store continues with the existing UI. Joi learns to allow an empty date and time so this form's send can return `is_valid`. The overlay still passes both values. BS-3805 writes the submission time into the shop email and moves the enquiry counter to after the server check. Until that story, the dealer template's date and time tags are blank for this form, and a rejected server call still consumes a number.
+- **No duplicate check**: Story Description note, present since the field was split at 11:42 on 9 Oct and never edited away. Phase 1 sends every valid request. Each send overwrites `bike_type` on the profile with the latest string.
+- **Phone is required on the new section**: The live scenario is titled Required fields. The only control it calls optional is the marketing tick. The terms tick is called required. First name, last name, email, and phone sit in that required set. The phone error BS-3812 catalogued is "Enter your phone number". The overlay phone stays optional (`StoreFinderBTRF.vue:31`), and the server rule stays optional (`testRideService.ts:253`), so the existing form can still send a blank phone.
+- **Country code default**: The acceptance criterion says the code defaults from the storefront. The default search centre already stores the ISO country, and Global is `GB` (`assets/index.ts:53-55`, United Kingdom `:149-151`). The starting values are BE +32, FR +33, DE +49, IT +39, JP +81, NL +31, SG +65, ES +34, US +1, and +44 for the United Kingdom and Global. The customer can change the code. The code alone does not pass validation.
+- **Multiples and Any model**: David added the SCV scenario at 14:27 on 9 Oct (`changelog 1180011`). "Multiples" is more than one line, and the example is `A Line, C Line, P Line` with a space after each comma. BS-3802's string is that format, or the words Any model. This story sends that string. It does not add a choice labelled Multiples.
+- **Marketing consent for the market**: `storeCountryName` is already the country on the consent (`useRandem/index.ts:149-160`). The categories stay the constant at `constants.ts:13`. An unticked box still records `critical_updates` only. The scenario describes the ticked case and does not withdraw the unticked one. The label stays `marketingSignUpCheckboxLabel`.
+- **Terms panel and Legal**: The story note names the Legal dependency. BS-3812 leaves `termsSheetBody` empty until Legal publishes the security-hold clause and the privacy link. `SfModal` is the existing dialog. An empty body opens an empty panel. We do not hardcode `/legal/privacy-policy` into this panel, because the link belongs in the Legal HTML. Registration keeps its own terms label (`bloomreachVsfConfig.ts:40`).
+- **Autofill**: David added this scenario at 16:53 on 9 Oct (`changelog 1180120`). The new inputs use `given-name`, `family-name`, `email`, and `tel`. We do not copy `autocomplete="off"` from `Register.vue:19`.
+- **Reuse comment**: Asitha Navaratne, 13 Oct 2026 06:42, comment `468387`: "If nothing new is added, the current form functionality can be reused here." The criteria above are new, so the contact section is new. The send methods, the consent categories, and the marketing label are the reuse.
+- **Analytics**: This story does not push `book_a_test_ride_form`. That event carries hashed email, hashed phone, and the shop email (`StoreFinderBTRF.vue:242-253`). BS-3813 owns the new submission event, without those fields.
+- **Sheet versus a new component**: The site has `SfModal` and no separate bottom-sheet component. The terms open in `SfModal`.
+
+### Bucket B — Technical Feasibility Mismatches (Escalated in `po-questions.md`)
+
+- None. The profile command can carry `bike_type`. The consent country is already the storefront. The dialling codes follow countries the website already stores. Empty appointment fields are a sequencing note for BS-3805, and Feature Descriptions already dropped appointment selection.
+
+### Bucket C — True Business / Customer Contradictions (Escalated in `po-questions.md`)
+
+- None. The removed scenarios are struck in the changelog. "Multiples" matches the comma-separated example and the BS-3802 string. The store-page overlay and the new section are split by BS-3801's 14:14 edit.

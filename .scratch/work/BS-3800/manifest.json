@@ -1,0 +1,49 @@
+{
+  "ticketId": "BS-3800",
+  "parentEpicId": "BS-3798",
+  "title": "Store sorting: nearest first, remove Junction pinning (form and store finder)",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3800",
+  "ticketType": "STORY",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 4,
+    "green": 3,
+    "red": 1
+  },
+  "openPoQuestionsCount": 1,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": 3,
+  "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
+  "dependsOn": [
+    "BS-3799"
+  ],
+  "umlLayer": "composables-services",
+  "lastUpdated": "2026-10-20",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3800/brief.md",
+    "poQuestions": ".scratch/work/BS-3800/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-3800/jira-tech-analysis.md",
+    "prAndQaHandover": null,
+    "agentTechSpec": ".scratch/work/BS-3800/agent-tech-spec.md"
+  },
+  "devStoryPoints": {
+    "total": 1.5,
+    "tier": "S",
+    "baseScopeSp": 1.0,
+    "uiAndSdkSp": 0.5,
+    "cmsAndExternalSp": 0.0,
+    "ssrAndBlastRadiusSp": 0.0,
+    "rationale": "Working Fallback for Question 1: Junction label on the Find a Store card, the same label on the Closest store card once that section exists, and a distance-then-name compare used only by the request list. Find a Store All Stores order stays Junction-first, so the shared-list factor is zero. If Product chooses nearest-first on Find a Store, ssrAndBlastRadiusSp becomes 0.5 and the total becomes 2.0.",
+    "referenceTickets": [
+      "BS-3430 (1.0 SP — grid position for a list-page component)"
+    ]
+  }
+}

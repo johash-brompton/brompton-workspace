@@ -1,0 +1,50 @@
+{
+  "ticketId": "BS-3801",
+  "parentEpicId": "BS-3798",
+  "title": "Request page: /find-a-store/test-ride layout and intro",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3801",
+  "ticketType": "STORY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 4,
+    "green": 4,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationOrder": 4,
+  "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+  "dependsOn": [
+    "BS-3812"
+  ],
+  "umlLayer": "page-form",
+  "lastUpdated": "2026-10-19",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3801/brief.md",
+    "poQuestions": ".scratch/work/BS-3801/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-3801/jira-tech-analysis.md",
+    "prAndQaHandover": null,
+    "agentTechSpec": ".scratch/work/BS-3801/agent-tech-spec.md"
+  },
+  "devStoryPoints": {
+    "total": 3.0,
+    "tier": "M",
+    "baseScopeSp": 2.5,
+    "uiAndSdkSp": 0.0,
+    "cmsAndExternalSp": 0.5,
+    "ssrAndBlastRadiusSp": 0.0,
+    "rationale": "One new test-ride page, a sibling route, an optional Bloomreach settings group, and unit tests. Half a point above BS-3662 because of that settings group. No Maps SDK and no write to the shared Find a Store results.",
+    "referenceTickets": [
+      "BS-3662 (2.5 SP — Convert Login from popup to dedicated page: new page, new route above the catch-all, header change)",
+      "BS-3679 (2.5 SP — Convert Account Creation from popup to dedicated page: same page-and-route shape)"
+    ]
+  }
+}

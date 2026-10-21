@@ -1,0 +1,47 @@
+{
+  "ticketId": "BS-3799",
+  "parentEpicId": "BS-3798",
+  "title": "Test ride stores: consume participating stores from Salesforce",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3799",
+  "ticketType": "STORY",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 4,
+    "green": 3,
+    "red": 1
+  },
+  "openPoQuestionsCount": 1,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": 2,
+  "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
+  "dependsOn": [],
+  "umlLayer": "composables-services",
+  "lastUpdated": "2026-10-20",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3799/brief.md",
+    "poQuestions": ".scratch/work/BS-3799/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-3799/jira-tech-analysis.md",
+    "prAndQaHandover": null,
+    "agentTechSpec": ".scratch/work/BS-3799/agent-tech-spec.md"
+  },
+  "devStoryPoints": {
+    "total": 1.0,
+    "tier": "S",
+    "baseScopeSp": 1.0,
+    "uiAndSdkSp": 0.0,
+    "cmsAndExternalSp": 0.0,
+    "ssrAndBlastRadiusSp": 0.0,
+    "rationale": "One new participating-shop filter and its unit tests. The request page, the nearby search, and the not-available sentence stay on BS-3801, BS-3803, and BS-3812. The empty-market hide stays on the Working Fallback until Product replies.",
+    "referenceTickets": [
+      "BS-3430 (1.0 SP — grid position for a list-page component)"
+    ]
+  }
+}

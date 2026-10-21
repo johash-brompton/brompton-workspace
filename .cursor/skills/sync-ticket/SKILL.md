@@ -1,0 +1,52 @@
+---
+name: sync-ticket
+description: Applies new Jira comments and story edits to an already-refined ticket. Checks for changes (read-only), shows what changed, then surgically updates brief.md, po-questions.md, jira-tech-analysis.md, agent-tech-spec.md and manifest.json, and resets the Jira baseline. Use when the user invokes /sync-ticket, /sync-jira, /refresh-story, clicks "Copy /sync-ticket" in the dashboard notification panel, or asks to bring a ticket up to date with Jira.
+---
+
+# `/sync-ticket` — Jira Delta Sync Skill
+
+Brings a ticket that has already been refined (and maybe tech-specced) up to date with Jira after a Product Owner reply or a story edit. It reads Jira, shows the delta, then updates only the documents that the delta touches. Scout Mode: product repositories and Jira stay read-only.
+
+Aliases: `/sync-jira BS-XXXX` | `/refresh-story BS-XXXX`
+
+## 1. Model Fit Banner
+Always output first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Read-Only Product Code & Jira)`
+
+## 2. How detection works (context)
+- The dashboard checks Jira three times a day (morning 09:00, afternoon 14:00, night 20:00, set by `JIRA_CHECK_SLOTS` in `.env`) and records the result in each `manifest.json` under `jiraSync`. A change sets `jiraSync.stale = true` and lists `jiraSync.pendingChanges`. It never edits the markdown documents.
+- The same checker runs from the shell: `node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX]`. Without `--slot-aware` it checks now. With it, a slot that already ran makes zero Jira calls.
+- `.env` holds the read-only token. When it is missing, use the Atlassian MCP to read the ticket instead and compare by hand against `jiraSync.lastSyncedAt` and `jiraSync.lastCommentUpdated`.
+
+## 3. Modes
+
+### Mode 1 — Check only: `/sync-ticket check [BS-XXXX]`
+1. Run `node dashboard/jira-sync.mjs check BS-XXXX` (or MCP fallback).
+2. Print the alert: each change (who, when, a one-line preview) and which documents it affects. Do not edit any markdown file.
+
+### Mode 2 — Delta sync: `/sync-ticket BS-XXXX`
+```markdown
+- [ ] Step 1: Read manifest.json (jiraSync), brief.md, po-questions.md, and jira-tech-analysis.md / agent-tech-spec.md if they exist
+- [ ] Step 2: Run the check, then fetch the live ticket, its comments, its changelog, and the parent Epic Feature Descriptions (read-only)
+- [ ] Step 3: Checkpoint — show the delta and the documents it will touch. Continue at once when the user invoked the command for a delta they already saw.
+- [ ] Step 4: Re-triage with `ba-refinement-analyst` (3 buckets, only for the changed content)
+- [ ] Step 5: Update the documents surgically (rules below), then run the Humanizer pass on the rewritten prose
+- [ ] Step 6: Update manifest.json and reset the Jira baseline
+- [ ] Step 7: Report what changed in each file and what is still open
+```
+
+## 4. Update rules (surgical, evidence-first)
+- **Answered PO question**: Remove it from `po-questions.md` (or mark it answered with the author and date). Add it to `brief.md` under Bucket A with the comment author, timestamp, and the decision. Flip the matching `RED` row in the section 3 matrix to `GREEN` and replace the Working Fallback with the confirmed decision.
+- **Edited Acceptance Criteria or Story Notes**: Re-run the ladder for the changed scenarios only. Newer edits and struck-through scenarios override older text. Leave unchanged rows alone.
+- **Parent Epic edit**: Check which child assumptions it affects (for example a dropped assumption) and record it in Bucket A.
+- **Tech specs**: If `jira-tech-analysis.md` or `agent-tech-spec.md` exist, replace the provisional fallback with the confirmed decision, recheck Dev Total SPs, and run `/technical-analysis` section 6 gates on the changed sentences. Ticket text, code evidence, and recommendations stay in separate paragraphs.
+- **Chatter only**: If a comment changes no requirement, say so, change no document, and just reset the baseline.
+- **Never** edit Jira, post comments, or touch product repositories. Keep copy-ready Product Owner questions in `po-questions.md`.
+- File any new code fact back into `.wiki/` per `AGENTS.md` section 4.
+
+## 5. Manifest and baseline reset
+Update `requirementsSummary`, `openPoQuestionsCount`, `workflowStage` (`BLOCKED_ON_PO` while any row is `RED`, otherwise `READY_FOR_TECH_SPEC`, or keep a later stage), and `lastUpdated`. Then reset the baseline:
+- Preferred: `node dashboard/jira-sync.mjs ack BS-XXXX`. It stores the current Jira fingerprint, sets `jiraSync.stale = false`, and clears `pendingChanges`.
+- Without Jira access: set `jiraSync.stale = false`, `jiraSync.pendingChanges = []`, and `jiraSync.lastSyncedAt` to now by hand.
+
+## 6. Humanizer pass (embedded, scoped)
+Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. Rewrite only prose you changed in `brief.md` sections 1, 2, and 4, the `po-questions.md` fence, and the Jira Technical Analysis fence. Keep headings, tables, code, and `BS-XXXX (Y.Y SP — scope)` strings. Overrides win.

@@ -1,0 +1,49 @@
+{
+  "ticketId": "BS-3802",
+  "parentEpicId": "BS-3798",
+  "title": "Request form: choose model(s) of interest",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3802",
+  "ticketType": "STORY",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 7,
+    "green": 4,
+    "red": 3
+  },
+  "openPoQuestionsCount": 1,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": 5,
+  "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+  "dependsOn": [
+    "BS-3801"
+  ],
+  "umlLayer": "page-form",
+  "lastUpdated": "2026-10-20",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3802/brief.md",
+    "poQuestions": ".scratch/work/BS-3802/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-3802/jira-tech-analysis.md",
+    "prAndQaHandover": null,
+    "agentTechSpec": ".scratch/work/BS-3802/agent-tech-spec.md"
+  },
+  "devStoryPoints": {
+    "total": 2.5,
+    "tier": "M",
+    "baseScopeSp": 2.0,
+    "uiAndSdkSp": 0.5,
+    "cmsAndExternalSp": 0.0,
+    "ssrAndBlastRadiusSp": 0.0,
+    "rationale": "Base 2.0 covers the model control, Any model rules, the product-name match, and unit tests. UI 0.5 covers the grouped list. No Bloomreach field, no Randem call, and no shared finder state. BS-3801 is the page shell this section fills and is not the sizing comparison.",
+    "referenceTickets": [
+      "BS-3431 (2.0 SP — logic for list page component display)"
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+# `<TICKET-ID>` — 9-Point AI-Agent Technical Spec (`agent-tech-spec.md`)
+
+> **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact file paths, line ranges, interfaces, and Red-Green verifier steps.
+> **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier S / M / L).
+> **Model Fit**: Prefer **Tier Standard** for single-repo stories; escalate if cross-repo, SSR hydration, or checkout/payment.
+
+---
+
+## 1. Executive Summary
+- **Ticket**: `<TICKET-ID>` — `<Title>`
+- **Target Repository**: `brompton-vsf` | `brompton-cornerstone` | `brompton-integrations`
+- **Verified Against**: branch `dev` / `development` @ commit `<sha>`
+- **Dev Total SPs**: `<X.X>` · **Complexity Tier**: `<S | M | L>`
+- **Specification Basis**: `<Final Agreed Requirements | Working Fallback pending PO reply>`
+- **One-sentence outcome**: <What ships for the customer or editor>
+
+---
+
+## 2. System Invariants & Cross-System Contracts
+List every Brompton invariant this story must not violate. Cite repo, path, lines, and commit SHA.
+
+1. **`<Invariant name>`**: <Plain-English rule>
+   - Evidence: `` `<repo>` @ `<sha>` — `<path>:<lines>` ``
+2. ...
+
+---
+
+## 3. Implementation Approach (Ponytail Minimalism Ladder)
+Document which rungs settled the design before any new logic:
+
+| Rung | Finding |
+| :--- | :--- |
+| 1. History & Sibling Check | <Settled by Epic/sibling edit or comment?> |
+| 2. Wiki → Graph → Code | <Wiki page / Graphify node / file lines> |
+| 3. Existing Composable / Service | <Reuse `useX` / `YService`?> |
+| 4. Platform Native | <Nuxt 2 / Stencil / Lambda primitive?> |
+| 5. Installed Package | <Existing dependency?> |
+| 6. Minimal Extension | <Optional param / small helper?> |
+| 7. New Logic (only if needed) | <Surgical new function + dedicated unit test> |
+
+**Chosen approach**: <Connected paragraph: cause → mechanism → customer effect>
+
+---
+
+## 4. Exact Files to Modify & Create
+For each file: current responsibility, surgical change, exports/callers to preserve, and related `.spec.ts`.
+
+### Modify
+| File | Change | Preserve |
+| :--- | :--- | :--- |
+| `` `<path>` `` | <What to add/change; cite current lines> | <Callers / tests> |
+
+### Create (if any)
+| File | Purpose |
+| :--- | :--- |
+| `` `<path>` `` | <Why needed; keep minimal> |
+
+### Key contracts (interfaces, `ssrRef` keys, env mappings)
+- `` `<symbol or key>` `` — `` `<path>:<lines>` ``
+
+---
+
+## 5. Technical Blockers & Story Dependencies
+| Item | Status | Impact |
+| :--- | :--- | :--- |
+| <Upstream story / API / CMS schema> | <Open / Resolved / N/A> | <Blocks implement? Working Fallback?> |
+
+---
+
+## 6. Blast Radius & 11 Storefronts
+- **Shared callers**: <List routes/components that import touched helpers>
+- **Locking tests**: `` `<path>.spec.ts` `` — <what they assert today>
+- **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts`).
+  - Write the shared behaviour in a sentence, then the differences that matter (usual city, language file, content fallback). Do not write "Same path on" followed by the country list. The country list above is the inventory the implementer must cover, not copy for the Jira field.
+- **Env mapping trap**: <Any `NUXT_ENV_*` that must be listed in `nuxt.config.js` `env: {}`?>
+
+---
+
+## 7. CMS / Env / Config Dependencies
+| Dependency | Owner action | Fallback if missing |
+| :--- | :--- | :--- |
+| <Bloomreach field / metafield / env> | <Who configures> | <Safe default> |
+
+---
+
+## 8. Security / PII / GDPR
+- **PII touched?** Yes / No — <fields>
+- **GTM / analytics**: <No raw or hashed email/phone/name in new `dataLayer` events>
+- **Cookies / consent**: <Cookiebot implications or N/A>
+- **Secrets**: <No credentials in client bundles>
+
+---
+
+## 9. Verifier Loop, Locking Tests & QA Smoke Plan
+
+### Red-Green Verifier Loop (`/implement-ticket`)
+1. **Baseline Green**: Run existing unit tests on untouched shared callers.
+2. **Red**: Add/update the unit test for the new AC; confirm it fails.
+3. **Green**: Implement the minimal change until tests and linters pass.
+4. **Regression**: Re-run locking tests listed in §6.
+
+> Test file naming and commands depend on the repository: `.spec.ts` in `brompton-vsf`, `.spec.js` in `brompton-cornerstone`, `.test.ts` per function folder in `brompton-integrations`. See the command matrix in `/implement-ticket`.
+
+### Unit test cases to add or update
+| Spec file | Case | Expected |
+| :--- | :--- | :--- |
+| `` `<path>.spec.ts` `` | <Scenario> | <Assertion> |
+
+### QA smoke (human)
+- [ ] Happy path: <steps>
+- [ ] Negative / edge: <steps>
+- [ ] Untouched regression: <e.g. Find a Store without Test Ride filters>
+
+### Postman (if API/payload changes)
+- Update collection JSON under the repo or ship importable request JSON in `.scratch/work/<TICKET-ID>/`.
+- Do not fire mutating requests against production.
+
+---
+
+## How to Defend This in Refinement
+- **Why this approach**: <1–2 sentences>
+- **Alternatives rejected**: <What we did not do and why>
+- **Invariants protected**: <Bullet list tied to §2>

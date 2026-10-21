@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "graphify": {
+      "command": "__GRAPHIFY_MCP_EXE__",
+      "args": [
+        "__GRAPH_JSON__"
+      ],
+      "env": {
+        "GRAPHIFY_BACKEND": "none",
+        "GRAPHIFY_NO_CTA": "1",
+        "GRAPHIFY_MAX_CONTEXTS": "8"
+      }
+    }
+  }
+}

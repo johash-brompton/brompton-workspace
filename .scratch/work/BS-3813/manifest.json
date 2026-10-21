@@ -1,0 +1,33 @@
+{
+  "ticketId": "BS-3813",
+  "parentEpicId": "BS-3798",
+  "title": "Analytics: track test ride CTA clicks and request submissions",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3813",
+  "ticketType": "STORY",
+  "workflowStage": "READY_FOR_TECH_SPEC",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": ["brompton-vsf"],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 4,
+    "green": 4,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationOrder": 15,
+  "implementationPhase": "Wave 5: Analytics & Telemetry",
+  "dependsOn": ["BS-3805", "BS-3807", "BS-3808", "BS-3809", "BS-3810", "BS-3811"],
+  "umlLayer": "analytics-config",
+  "lastUpdated": "2026-10-21",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3813/brief.md",
+    "poQuestions": ".scratch/work/BS-3813/po-questions.md",
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "prAndQaHandover": null
+  }
+}

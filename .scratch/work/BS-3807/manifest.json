@@ -1,0 +1,38 @@
+{
+  "ticketId": "BS-3807",
+  "parentEpicId": "BS-3798",
+  "title": "Request sent: confirmation panel",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3807",
+  "ticketType": "STORY",
+  "workflowStage": "READY_FOR_TECH_SPEC",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 4,
+    "green": 4,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationOrder": 10,
+  "implementationPhase": "Wave 3: Submission, Transactional Emails & Confirmation",
+  "dependsOn": [
+    "BS-3805",
+    "BS-3812"
+  ],
+  "umlLayer": "page-form",
+  "lastUpdated": "2026-10-21",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3807/brief.md",
+    "poQuestions": ".scratch/work/BS-3807/po-questions.md",
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "prAndQaHandover": null
+  }
+}

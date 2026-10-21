@@ -1,0 +1,298 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "BromptonTicketWorkspaceManifest",
+  "description": "Standardized JSON contract for the Brompton Local Engineering Dashboard (.scratch/work/<TICKET-ID>/manifest.json)",
+  "type": "object",
+  "required": [
+    "ticketId",
+    "parentEpicId",
+    "title",
+    "jiraUrl",
+    "ticketType",
+    "workflowStage",
+    "recommendedModel",
+    "frontierEscalationRecommended",
+    "targetRepositories",
+    "verifiedCommit",
+    "requirementsSummary",
+    "openPoQuestionsCount",
+    "wikiStowed",
+    "lastUpdated",
+    "artifacts"
+  ],
+  "properties": {
+    "ticketId": {
+      "type": "string",
+      "pattern": "^BS-[0-9]+$"
+    },
+    "parentEpicId": {
+      "type": ["string", "null"]
+    },
+    "title": {
+      "type": "string"
+    },
+    "jiraUrl": {
+      "type": "string",
+      "format": "uri"
+    },
+    "ticketType": {
+      "type": "string",
+      "enum": [
+        "STORY",
+        "BUG",
+        "EPIC",
+        "TASK"
+      ]
+    },
+    "workflowStage": {
+      "type": "string",
+      "enum": [
+        "REFINING",
+        "BLOCKED_ON_PO",
+        "READY_FOR_TECH_SPEC",
+        "READY_TO_IMPLEMENT",
+        "IN_REVIEW",
+        "DONE"
+      ]
+    },
+    "recommendedModel": {
+      "type": "string",
+      "enum": [
+        "Grok 4.7 medium",
+        "Grok 4.7 high",
+        "Grok 4.7 xhigh",
+        "Claude Opus/Sonnet or GPT-5.6"
+      ]
+    },
+    "frontierEscalationRecommended": {
+      "type": "boolean"
+    },
+    "frontierEscalationReason": {
+      "type": ["string", "null"]
+    },
+    "targetRepositories": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "brompton-vsf",
+          "brompton-cornerstone",
+          "brompton-integrations"
+        ]
+      }
+    },
+    "verifiedCommit": {
+      "type": "string"
+    },
+    "requirementsSummary": {
+      "type": "object",
+      "required": ["total", "green", "red"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "green": { "type": "integer", "minimum": 0 },
+        "red": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "openPoQuestionsCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "workingFallbackAvailable": {
+      "type": "boolean"
+    },
+    "wikiStowed": {
+      "type": "boolean"
+    },
+    "bugTriage": {
+      "type": ["object", "null"],
+      "description": "Optional metadata populated by /triage-bug for Jira Bug tickets",
+      "properties": {
+        "failureCategory": {
+          "type": "string",
+          "description": "Failure source e.g. Application Defect, External API / Integration Failure, Environment / Config / Env-Var Trap, Data / CMS Content Issue, Test / Flaky Automation, Duplicate / Working as Designed"
+        },
+        "defectType": {
+          "type": "string",
+          "description": "Defect category e.g. Functional, UI / Layout, SSR / Hydration, Performance, Security / PII / GDPR, Regression"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["P1", "P2", "P3", "P4", "UNKNOWN"]
+        },
+        "rcaConfidence": {
+          "type": "string",
+          "enum": ["HIGH", "MEDIUM", "LOW"]
+        },
+        "disposition": {
+          "type": "string",
+          "description": "Immediate Fix | Schedule in Sprint | Await QA/PO Clarification | Close with Rationale (Duplicate / By Design)"
+        },
+        "duplicateOf": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "devStoryPoints": {
+      "type": ["object", "null"],
+      "description": "Calibrated Dev Total SPs (0.5 increments) from /technical-analysis: Base + UI/SDK + CMS/External + SSR/Blast-Radius. 1 SP ≈ 4h tracked. Tier S = 0.5–1.5, M = 2.0–3.5, L = 4.0+ or cross-repo.",
+      "properties": {
+        "total": { "type": "number", "minimum": 0, "multipleOf": 0.5 },
+        "tier": { "type": "string", "enum": ["S", "M", "L"] },
+        "baseScopeSp": { "type": "number", "minimum": 0, "multipleOf": 0.5 },
+        "uiAndSdkSp": { "type": "number", "minimum": 0, "multipleOf": 0.5 },
+        "cmsAndExternalSp": { "type": "number", "minimum": 0, "multipleOf": 0.5 },
+        "ssrAndBlastRadiusSp": { "type": "number", "minimum": 0, "multipleOf": 0.5 },
+        "rationale": { "type": "string" },
+        "referenceTickets": {
+          "type": "array",
+          "description": "Sizing comparisons. Each entry must include the ticket, its Dev Total SPs, and a short scope phrase, for example \"BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)\". A bare ticket id is invalid.",
+          "items": {
+            "type": "string",
+            "minLength": 12,
+            "pattern": "^BS-[0-9]+ \\([0-9]+(\\.[0-9]+)? SP — .+\\)$"
+          }
+        }
+      }
+    },
+    "implementationOrder": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "1-based chronological build step within the parent Epic (populated by /refine-story for child stories)"
+    },
+    "implementationPhase": {
+      "type": ["string", "null"],
+      "description": "Human-readable implementation wave/phase label within the parent Epic (e.g. Wave 1: Foundation, Config & Store Feed)"
+    },
+    "dependsOn": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^BS-[0-9]+$"
+      },
+      "description": "Prerequisite ticket IDs that should be implemented before this story"
+    },
+    "umlLayer": {
+      "type": ["string", "null"],
+      "enum": [
+        "entry-points",
+        "page-form",
+        "composables-services",
+        "integrations",
+        "analytics-config",
+        null
+      ],
+      "description": "UML component package stereotype for the Epic Architecture diagram"
+    },
+    "epicRoadmap": {
+      "type": "array",
+      "description": "On EPIC manifests: chronological order of all child stories (including unscaffolded ones) for the hierarchical sidebar and Epic/UML diagram",
+      "items": {
+        "type": "object",
+        "required": ["ticketId", "title", "implementationOrder", "implementationPhase"],
+        "properties": {
+          "ticketId": {
+            "type": "string",
+            "pattern": "^BS-[0-9]+$"
+          },
+          "title": { "type": "string" },
+          "implementationOrder": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "implementationPhase": { "type": "string" },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^BS-[0-9]+$"
+            }
+          },
+          "umlLayer": {
+            "type": "string",
+            "enum": [
+              "entry-points",
+              "page-form",
+              "composables-services",
+              "integrations",
+              "analytics-config"
+            ]
+          },
+          "statusColor": {
+            "type": "string",
+            "enum": ["GREEN", "RED", "UNKNOWN"]
+          }
+        }
+      }
+    },
+    "jiraSync": {
+      "type": ["object", "null"],
+      "description": "Read-only Jira baseline snapshot and drift alert state for detecting story edits or new comments after refinement.",
+      "properties": {
+        "lastSyncedAt": { "type": ["string", "null"] },
+        "issueUpdated": { "type": ["string", "null"] },
+        "parentEpicUpdated": { "type": ["string", "null"] },
+        "commentCount": { "type": "integer", "minimum": 0 },
+        "lastCommentId": { "type": ["string", "null"] },
+        "lastCommentAuthor": { "type": ["string", "null"] },
+        "lastCommentUpdated": { "type": ["string", "null"] },
+        "fieldsHash": {
+          "type": ["object", "null"],
+          "properties": {
+            "summary": { "type": ["string", "null"] },
+            "description": { "type": ["string", "null"] },
+            "acceptanceCriteria": { "type": ["string", "null"] },
+            "storyNotes": { "type": ["string", "null"] },
+            "epicFeatureDescriptions": { "type": ["string", "null"] }
+          }
+        },
+        "lastCheckedAt": { "type": ["string", "null"] },
+        "lastCheckedSlot": {
+          "type": ["string", "null"],
+          "description": "Slot key of last check in YYYY-MM-DD:morning|afternoon|night format"
+        },
+        "stale": { "type": "boolean" },
+        "pendingChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "summary"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["NEW_COMMENT", "EDITED_COMMENT", "AC_UPDATED", "NOTES_UPDATED", "DESCRIPTION_UPDATED", "SUMMARY_UPDATED", "EPIC_UPDATED"]
+              },
+              "author": { "type": ["string", "null"] },
+              "timestamp": { "type": ["string", "null"] },
+              "summary": { "type": "string" },
+              "recommendedTargets": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "lastUpdated": {
+      "type": "string"
+    },
+    "artifacts": {
+      "type": "object",
+      "properties": {
+        "brief": { "type": "string" },
+        "poQuestions": { "type": "string" },
+        "jiraTechAnalysis": { "type": "string" },
+        "agentTechSpec": { "type": ["string", "null"] },
+        "prAndQaHandover": { "type": ["string", "null"] },
+        "postmanCollection": {
+          "type": ["string", "null"],
+          "description": "Optional importable Postman request JSON written by /implement-ticket when an endpoint or payload changes. No product repository holds a Postman collection."
+        }
+      }
+    }
+  }
+}

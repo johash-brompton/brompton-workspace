@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brompton Workspace</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Unified Sleek Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-brand">
+        <div class="brand-logo" aria-hidden="true">B</div>
+        <h1 class="brand-title">Brompton Workspace</h1>
+        <span class="live-badge" id="sseStatusBadge" title="Automatically syncs with local files in .scratch/work/ and .wiki/">
+          <span class="live-dot"></span>
+          <span id="sseStatusText">Live</span>
+        </span>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Workspace Views">
+        <button class="nav-tab active" data-view="tickets" role="tab">
+          Tickets
+          <span class="tab-pill" id="navTicketCount">0</span>
+        </button>
+        <button class="nav-tab" data-view="wiki" role="tab">
+          Knowledge Base
+          <span class="tab-pill" id="navWikiCount">0</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="search-box">
+        <input
+          type="search"
+          id="globalSearchInput"
+          placeholder="Search tickets &amp; docs (Ctrl+K)..."
+          autocomplete="off"
+        />
+        <div id="searchResultsDropdown" class="search-dropdown hidden"></div>
+      </div>
+
+      <div class="notif-wrap">
+        <button class="btn btn-icon notif-bell" id="notificationBellBtn" title="Story update notifications" aria-haspopup="true" aria-expanded="false" aria-label="Story update notifications">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="notif-badge hidden" id="notificationBadgeCount">0</span>
+        </button>
+        <div class="notif-panel hidden" id="notificationPanel" role="dialog" aria-label="Story update notifications"></div>
+      </div>
+
+      <button class="btn btn-secondary robot-toggle-btn" id="toggleRobotPodBtn" aria-pressed="true" title="Spawn or hide the 3D agent robot">
+        <span class="robot-toggle-dot" aria-hidden="true"></span>
+        <span id="toggleRobotPodLabel">Agent Bot</span>
+        <span class="tab-pill" id="robotAgentCountBadge">1</span>
+      </button>
+
+      <button class="btn btn-secondary" id="openDrawerBtn" title="Slash commands, repository status, and workspace health">
+        Commands &amp; Status
+      </button>
+      <button class="btn btn-primary" id="newTicketModalBtn">
+        + New Ticket
+      </button>
+      <button class="btn btn-icon" id="themeToggleBtn" title="Toggle Dark / Light Theme">
+        Theme
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main class="workspace-container">
+    <!-- ================================================================== -->
+    <!-- VIEW 1: TICKETS                                                    -->
+    <!-- ================================================================== -->
+    <section id="view-tickets" class="view-panel active">
+      <div class="workbench-grid">
+        <aside class="ticket-sidebar">
+          <div class="sidebar-header">
+            <div class="sidebar-header-left">
+              <h2>Tickets</h2>
+              <span class="tab-pill" id="ticketFilterCount" title="Filtered vs total tickets">0 of 0</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs hidden" id="resetTicketFiltersBtn" title="Clear all ticket filters">
+              Reset
+            </button>
+          </div>
+
+          <div class="sidebar-filters">
+            <div class="sidebar-search">
+              <input
+                type="search"
+                id="ticketFilterSearch"
+                placeholder="Filter by ID or title..."
+                autocomplete="off"
+                aria-label="Filter tickets by ID or title"
+              />
+            </div>
+
+            <div class="type-filter-chips" id="ticketTypeFilterChips" role="group" aria-label="Filter by ticket type">
+              <button type="button" class="type-chip active" data-type="ALL">All</button>
+              <button type="button" class="type-chip" data-type="STORY">Story <span class="chip-count" data-count-for="STORY">0</span></button>
+              <button type="button" class="type-chip" data-type="BUG">Bug <span class="chip-count" data-count-for="BUG">0</span></button>
+              <button type="button" class="type-chip" data-type="EPIC">Epic <span class="chip-count" data-count-for="EPIC">0</span></button>
+              <button type="button" class="type-chip" data-type="TASK">Task <span class="chip-count" data-count-for="TASK">0</span></button>
+            </div>
+
+            <div class="type-filter-chips" id="readinessFilterChips" role="group" aria-label="Filter by readiness">
+              <button type="button" class="type-chip active" data-readiness="ALL">Any status</button>
+              <button type="button" class="type-chip" data-readiness="BLOCKED">Blocked</button>
+              <button type="button" class="type-chip" data-readiness="PO">Has PO Qs</button>
+              <button type="button" class="type-chip" data-readiness="READY">Ready</button>
+            </div>
+
+            <div class="sidebar-view-mode-bar">
+              <button type="button" class="btn btn-secondary btn-xs" id="toggleAdvancedFiltersBtn" aria-expanded="false" title="Show stage, repo, and epic filters">
+                Filters
+              </button>
+              <button type="button" class="btn btn-secondary btn-xs active" id="waveGroupingBtn" aria-pressed="true" title="Group Epic stories by implementation wave">
+                By Wave
+              </button>
+              <button type="button" class="btn btn-secondary btn-xs active" id="roadmapScopeAllBtn" title="Show all roadmap stories under each Epic, including unscaffolded ones">
+                All Roadmap
+              </button>
+              <button type="button" class="btn btn-secondary btn-xs" id="roadmapScopeScaffoldedBtn" title="Show only tickets that already have a .scratch/work folder">
+                Scaffolded
+              </button>
+            </div>
+
+            <div class="filter-grid advanced-filters hidden" id="advancedTicketFilters">
+              <select id="ticketStageFilter" class="select-compact" aria-label="Filter tickets by stage">
+                <option value="ALL">All Stages</option>
+                <option value="REFINING">Refining</option>
+                <option value="BLOCKED_ON_PO">Blocked on PO</option>
+                <option value="READY_FOR_TECH_SPEC">Ready for Tech Spec</option>
+                <option value="READY_TO_IMPLEMENT">Ready to Implement</option>
+                <option value="IN_REVIEW">In Review</option>
+                <option value="DONE">Done</option>
+              </select>
+
+              <select id="ticketRepoFilter" class="select-compact" aria-label="Filter tickets by repository">
+                <option value="ALL">All Repos</option>
+                <option value="brompton-vsf">brompton-vsf</option>
+                <option value="brompton-cornerstone">brompton-cornerstone</option>
+                <option value="brompton-integrations">brompton-integrations</option>
+              </select>
+
+              <select id="ticketEpicFilter" class="select-compact filter-grid-span" aria-label="Filter tickets by parent epic">
+                <option value="ALL">All Epics</option>
+                <option value="NONE">Standalone / No Epic</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="ticketListContainer" class="ticket-list">
+            <!-- Populated by app.js -->
+          </div>
+        </aside>
+
+        <div class="ticket-detail-pane" id="ticketDetailPane">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 2: KNOWLEDGE BASE (.wiki/)                                    -->
+    <!-- ================================================================== -->
+    <section id="view-wiki" class="view-panel">
+      <div class="workbench-grid">
+        <aside class="ticket-sidebar">
+          <div class="sidebar-header">
+            <h2>Documents</h2>
+            <select id="wikiCategoryFilter" class="select-compact" aria-label="Filter documents by section">
+              <option value="ALL">All Sections</option>
+              <option value="index">Index &amp; Activity Log</option>
+              <option value="architecture">Architecture</option>
+              <option value="invariants">System Invariants</option>
+              <option value="domain">Domain Guides</option>
+              <option value="decisions">Decisions (ADRs)</option>
+              <option value="raw">Reference Docs</option>
+            </select>
+          </div>
+          <div class="sidebar-search">
+            <input type="search" id="wikiFilterInput" placeholder="Filter documents..." />
+          </div>
+          <div id="wikiFileListContainer" class="ticket-list">
+            <!-- Populated by app.js -->
+          </div>
+        </aside>
+
+        <div class="ticket-detail-pane" id="wikiDetailPane">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-Over Drawer: Commands & Workspace Status -->
+  <div id="statusDrawer" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-label="Commands and Workspace Status">
+    <div class="drawer-panel">
+      <div class="drawer-header">
+        <div>
+          <h2>Commands &amp; Workspace Status</h2>
+          <p class="drawer-subtitle">Click any command to copy it for Agent Chat</p>
+        </div>
+        <button class="btn-close" id="closeDrawerBtn" aria-label="Close">&times;</button>
+      </div>
+      <div id="drawerBodyContainer" class="drawer-body">
+        <!-- Populated by app.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create New Ticket -->
+  <div id="newTicketModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>New Ticket Workspace</h2>
+        <button class="btn-close" id="closeNewTicketModalBtn" aria-label="Close">&times;</button>
+      </div>
+      <form id="newTicketForm" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="newTicketId">Jira Ticket ID *</label>
+            <input type="text" id="newTicketId" placeholder="BS-3801" required pattern="^BS-[0-9]+$" />
+            <small>Creates <code>.scratch/work/BS-XXXX/</code></small>
+          </div>
+          <div class="form-group">
+            <label for="newParentEpicId">Parent Epic ID</label>
+            <input type="text" id="newParentEpicId" value="" placeholder="BS-3798 (optional)" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newTicketTitle">Story Title *</label>
+          <input type="text" id="newTicketTitle" placeholder="e.g., Test ride request form: layout and store selector" required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="newTicketType">Ticket Type</label>
+            <select id="newTicketType">
+              <option value="STORY" selected>Story</option>
+              <option value="BUG">Bug</option>
+              <option value="EPIC">Epic</option>
+              <option value="TASK">Task</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="newTicketTotalReqs">Acceptance Criteria Count</label>
+            <input type="number" id="newTicketTotalReqs" value="4" min="0" max="30" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newTicketModel">Recommended Model</label>
+          <select id="newTicketModel">
+            <option value="Tier Standard" selected>Tier Standard (Default)</option>
+            <option value="Tier Deep">Tier Deep (Complex / Multi-Story)</option>
+            <option value="Tier Fast">Tier Fast (Quick / Lightweight)</option>
+            <option value="Largest available model">Largest available model (Cross-Repo)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Target Repositories</label>
+          <div class="checkbox-group">
+            <label class="checkbox-pill">
+              <input type="checkbox" name="targetRepo" value="brompton-vsf" checked />
+              <span>brompton-vsf (Storefront / Nuxt 2)</span>
+            </label>
+            <label class="checkbox-pill">
+              <input type="checkbox" name="targetRepo" value="brompton-cornerstone" />
+              <span>brompton-cornerstone (BigCommerce Checkout)</span>
+            </label>
+            <label class="checkbox-pill">
+              <input type="checkbox" name="targetRepo" value="brompton-integrations" />
+              <span>brompton-integrations (AWS Lambda)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelNewTicketBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="newTicketSubmitBtn">Create &amp; Copy <code id="newTicketSubmitSlash">/refine-story</code></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Epic Chronological Map & UML Architecture Diagram -->
+  <div id="epicDiagramModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Epic Map and UML Diagram">
+    <div class="modal-card epic-diagram-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="epicDiagramModalTitle">Epic Map &amp; UML Diagram</h2>
+          <p class="drawer-subtitle" id="epicDiagramModalSubtitle">Chronological implementation order and architecture packages</p>
+        </div>
+        <button class="btn-close" id="closeEpicDiagramModalBtn" aria-label="Close">&times;</button>
+      </div>
+      <div class="epic-diagram-toolbar">
+        <div class="doc-tabs" role="tablist" aria-label="Diagram view">
+          <button type="button" class="doc-tab active" id="epicDiagramViewFlowBtn" data-diagram-view="flow">
+            Implementation Flow
+          </button>
+          <button type="button" class="doc-tab" id="epicDiagramViewUmlBtn" data-diagram-view="uml">
+            UML Architecture
+          </button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="copyEpicMermaidBtn" title="Copy Mermaid source for this diagram">
+          Copy Mermaid
+        </button>
+      </div>
+      <div class="epic-diagram-body">
+        <div id="epicDiagramCanvas" class="epic-diagram-canvas" aria-label="Interactive epic diagram"></div>
+        <aside id="epicDiagramInspector" class="epic-diagram-inspector">
+          <p class="text-muted">Click a story node to inspect prerequisites, dependents, and feasibility notes.</p>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Frameless On-Page 3D Agent Companion: floats directly over the page with a speech bubble -->
+  <aside id="robotCompanionPod" class="robot-companion-overlay hidden" aria-label="3D Agent companion">
+    <!-- Slim status bubble above the robot: appears on hover, while the agent is working, or when the menu is open -->
+    <div class="robot-speech-cloud" id="robotSpeechCloud">
+      <div class="robot-bubble" id="robotPodBubble">Standing by.</div>
+    </div>
+
+    <!-- Transparent 3D Robot Stage directly on the page (no box or panel around it) -->
+    <div class="robot-character-stage" id="robotPodBody">
+      <canvas id="robotPodCanvas" aria-label="3D agent robot. Drag to move across screen, Shift+drag to spin, click to wave and open controls." title="Drag to move · Click for controls · Shift+drag to spin 3D"></canvas>
+      <div class="robot-stage-note hidden" id="robotStageNote"></div>
+    </div>
+
+    <!-- Controls popover: opens when the robot is clicked, closes on outside click or Esc -->
+    <div class="robot-control-menu hidden" id="robotControlMenu" role="dialog" aria-label="Agent controls">
+      <div class="robot-cloud-top" id="robotPodDragHandle" title="Drag to move the robot">
+        <div class="robot-cloud-identity">
+          <span class="robot-pod-name" id="robotPodName">Brommie</span>
+          <span class="robot-role-badge" id="robotPodRole">Lead Liaison</span>
+          <span class="robot-zone-pill" id="robotPodZone">Standby Dock</span>
+          <span class="robot-state-text hidden" id="robotPodState">idle</span>
+        </div>
+        <div class="robot-pod-controls">
+          <button type="button" class="robot-icon-btn" id="robotPodHideBtn" aria-label="Hide robot" title="Hide robot (spawn again from the top bar)">&times;</button>
+        </div>
+      </div>
+
+      <div class="robot-roster" id="robotPodRoster" role="tablist" aria-label="Agent squad"></div>
+      <div class="robot-actions">
+        <button type="button" class="robot-dock-pill" id="robotWaveBtn" title="Make the robot wave">Wave</button>
+        <button type="button" class="robot-dock-pill" id="robotIdleBtn" title="Park agent in Standby Dock">Idle</button>
+        <button type="button" class="robot-dock-pill" id="robotCopyCmdBtn" title="Copy this agent's slash command">Copy Cmd</button>
+      </div>
+
+      <form class="robot-spawn-form hidden" id="robotSpawnForm">
+        <div class="robot-spawn-header">
+          <strong>Dispatch New Agent</strong>
+          <button type="button" class="robot-icon-btn" id="robotSpawnCancelBtn" aria-label="Cancel">&times;</button>
+        </div>
+        <div class="robot-spawn-grid">
+          <label>Task
+            <select id="robotSpawnSkill" class="select-compact"></select>
+          </label>
+          <label>Ticket
+            <input type="text" id="robotSpawnTicket" list="robotSpawnTicketList" placeholder="BS-3799" autocomplete="off" />
+            <datalist id="robotSpawnTicketList"></datalist>
+          </label>
+          <label class="robot-spawn-span">Bot role
+            <select id="robotSpawnRole" class="select-compact"></select>
+          </label>
+        </div>
+        <div class="robot-spawn-buttons">
+          <button type="submit" class="btn btn-primary btn-xs">Spawn &amp; copy command</button>
+        </div>
+      </form>
+    </div>
+  </aside>
+
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" } }
+  </script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

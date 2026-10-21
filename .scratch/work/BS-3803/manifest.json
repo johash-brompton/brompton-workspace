@@ -1,0 +1,51 @@
+{
+  "ticketId": "BS-3803",
+  "parentEpicId": "BS-3798",
+  "title": "Request form: location, map and store selection",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3803",
+  "ticketType": "STORY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 7,
+    "green": 7,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationOrder": 6,
+  "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+  "dependsOn": [
+    "BS-3799",
+    "BS-3800",
+    "BS-3801"
+  ],
+  "umlLayer": "page-form",
+  "lastUpdated": "2026-10-19",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3803/brief.md",
+    "poQuestions": ".scratch/work/BS-3803/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-3803/jira-tech-analysis.md",
+    "prAndQaHandover": null,
+    "agentTechSpec": ".scratch/work/BS-3803/agent-tech-spec.md"
+  },
+  "devStoryPoints": {
+    "total": 5,
+    "tier": "L",
+    "baseScopeSp": 3.5,
+    "uiAndSdkSp": 1,
+    "cmsAndExternalSp": 0.5,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "Vertical slice on the BS-3801 page section: location composable, four-card list, dedicated Google Map, and specs. Maps, Places, and geolocation are the UI/SDK point. Shared finder state stays untouched, so the SSR factor is zero. Re-verified on dev @ 0a068e28 on 19 Oct 2026; the test-ride page file is not on that commit yet.",
+    "referenceTickets": [
+      "BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)"
+    ]
+  }
+}

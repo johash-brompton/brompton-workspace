@@ -1,0 +1,38 @@
+# Brompton Agentic Engineering Workspace
+
+A human-in-the-loop workspace for the Brompton Bicycle e-commerce platform (`brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`). The working rules come from Andrej Karpathy's 5-pillar playbook, the Firstmate pattern (Scout mode for reading, Ship mode for coding), and the Ponytail 7-rung resolution ladder.
+
+Start with [`USAGE_GUIDE.md`](USAGE_GUIDE.md). It covers setup, the daily ticket workflow, the slash commands, and which model to use.
+
+The workflow works the same in Cursor and in Claude Code, and it never learns which one you opened. Clone the repository, put `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` inside the folder or next to it, then run `npm run setup` (or `.\scripts\setup-workspace.ps1`) once. After that, open the folder in either tool. You can use both on the same day, one agent per task. Git ignores the three product repositories, `.env`, and the generated code graphs. It tracks `.wiki/`, the refined `BS-XXXX` ticket folders under `.scratch/work/`, and the ticket templates. To pull workflow, `.wiki/`, and ticket updates from teammates without losing local uncommitted ticket edits, run `npm run update` (or `.\update-workspace.ps1`).
+
+Launch the local engineering dashboard (`http://127.0.0.1:4321`):
+```bash
+npm run dashboard
+```
+On Windows you can also run `.\start-dashboard.ps1` or double-click `start-dashboard.cmd` in Explorer. The server uses built-in Node.js modules only, so there is no `npm install` and no external package to download.
+
+---
+
+## Key architecture
+
+- **Master contract**: [`AGENTS.md`](AGENTS.md). It defines the Senior Brompton Engineering Colleague persona, Karpathy's 8 rules (4 core and 4 multi-step safeguards), the 3-layer wiki schema, host-blind model tiers, the frontier-model escalation check, and the Jira and Git read-only limits.
+- **Dual-host adapters**: [`CLAUDE.md`](CLAUDE.md) imports `AGENTS.md` and the three rules for Claude Code. `.claude/skills/` and `.claude/agents/` are mirrors of the canonical `.cursor/` copies, written by [`scripts/setup-workspace.mjs`](scripts/setup-workspace.mjs) (and its PowerShell wrapper [`scripts/setup-workspace.ps1`](scripts/setup-workspace.ps1)). One cross-platform shell guard, [`scripts/hooks/guard-shell.mjs`](scripts/hooks/guard-shell.mjs), answers both tools' hook formats. Model banners name a tier (Fast, Standard, Deep) instead of a tool.
+- **Always-On Rules (`.cursor/rules/`, imported by `CLAUDE.md`)**:
+  - [`00-core-colleague-and-safety.mdc`](.cursor/rules/00-core-colleague-and-safety.mdc): plain-English prose (every sentence names an action and a result), ticket text kept apart from code evidence and from recommendations, Karpathy's 8 rules, and the safety limits.
+  - [`01-brompton-architecture.mdc`](.cursor/rules/01-brompton-architecture.mdc): how `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` divide the work, plus the 11 storefronts and 7 cross-system limits.
+  - [`02-ba-triage-discipline.mdc`](.cursor/rules/02-ba-triage-discipline.mdc): the 3-bucket question sort (`Bucket A: Auto-Resolved`, `Bucket B: Feasibility Mismatch`, `Bucket C: Business Contradiction`) and bug triage (`/triage-bug` scores severity apart from priority, and keeps a reported symptom apart from a confirmed cause).
+- **Specialized Subagents (`.cursor/agents/`)**:
+  - [`wiki-cartographer.md`](.cursor/agents/wiki-cartographer.md), [`codebase-navigator.md`](.cursor/agents/codebase-navigator.md), [`ba-refinement-analyst.md`](.cursor/agents/ba-refinement-analyst.md), [`blast-radius-auditor.md`](.cursor/agents/blast-radius-auditor.md), [`colleague-teacher.md`](.cursor/agents/colleague-teacher.md).
+  - The navigator, the blast-radius auditor, and the cartographer query the local Graphify code graph (`.scratch/graphify/`, refreshed by [`scripts/graphify-sync.mjs`](scripts/graphify-sync.mjs)) before a wide file scan. Graphify does not replace `.wiki/`. The navigator can also trace a bug symptom along the call chain to a probable cause.
+- **Workflow slash skills (`.cursor/skills/`)**:
+  - `/extract-architecture` | `/refine-story` | `/triage-bug` | `/technical-analysis` | `/teach-me` | `/implement-ticket` | `/senior-review` | `/stow-knowledge` | `/wiki-lint` | `/bearings` | `/sync-ticket` | `/evolve-workflow`
+  - A writing pass in `.cursor/skills/humanizer/` rewrites the Product Owner fence, the Jira Technical Analysis narrative, pull request summaries, the QA "what was built" list, `/teach` explanations, the walkthrough and triage prose in `brief.md`, and the "How to Defend This in Refinement" sections. It is not a slash-command stage. `brompton-overrides.md` in that folder keeps headings, fences, and sizing strings unchanged.
+- **Karpathy 3-Layer Compounding LLM Wiki (`.wiki/`)**:
+  - Day-1 pages: [`INDEX.md`](.wiki/INDEX.md), [`LOG.md`](.wiki/LOG.md), the onboarding baseline ([`onboarding-e-commerce-summary.md`](.wiki/raw/onboarding-e-commerce-summary.md)), repository maps ([`brompton-vsf.md`](.wiki/architecture/brompton-vsf.md), [`brompton-cornerstone.md`](.wiki/architecture/brompton-cornerstone.md), [`brompton-integrations.md`](.wiki/architecture/brompton-integrations.md)), and [`cross-system-contracts.md`](.wiki/invariants/cross-system-contracts.md).
+- **Dashboard-Ready Ticket Workspace (`.scratch/work/`)**:
+  - Refined `BS-XXXX` ticket folders and templates in [`.scratch/work/_templates/`](.scratch/work/_templates/) are tracked in Git so teammates share refined briefs, Product Owner questions, and technical specs on `git pull`.
+  - Two technical-analysis templates: a size-adaptive Tier S/M/L [`jira-tech-analysis.template.md`](.scratch/work/_templates/jira-tech-analysis.template.md) for the Jira field, and a full 9-point [`agent-tech-spec.template.md`](.scratch/work/_templates/agent-tech-spec.template.md) for the implement and review skills, with `devStoryPoints` in [`manifest.schema.json`](.scratch/work/_templates/manifest.schema.json).
+- **Local engineering dashboard (`dashboard/` + `npm run dashboard`)**:
+  - A Node.js workbench at `http://127.0.0.1:4321` with no npm dependencies. It syncs files with server-sent events, groups each Epic's stories by implementation wave, and opens an Epic and UML map. Each ticket shows a six-step lifecycle stepper and a next-step bar with the recommended model tier, and the Overview tab splits `brief.md` into triage cards, requirement cards, and an expandable refinement Q&A. Keyboard shortcuts and an unsaved-edit guard keep the editor safe, and `?` lists every shortcut. Copy buttons cover the fenced Jira, Product Owner, pull request, and QA blocks. The tech-spec tab switches between the Jira spec and the AI agent spec and shows Dev Total SPs and the tier. It also launches the slash command for the current stage, and it includes a second-monitor refinement pitch, a `.wiki/` explorer with full-text search, and meters for the 75-line `.mdc` rule cap. A bell icon in the top bar opens a notification panel. Three times a day (morning, afternoon, night) the dashboard reads Jira and lists any story that gained a comment or an edit since you refined it. Nothing in your documents changes until you run `/sync-ticket BS-XXXX`. The check needs a read-only token in `.env` (copy `.env.example`). A floating 3D robot companion (the `Agent Bot` button in the top bar) shows which zone the agents are working in, based on which files change, and `+ Add Agent` queues another robot with a task and copies its slash command. You can hide the robot at any time. The robot loads Three.js from a CDN and falls back to a flat drawing when it is offline.
+

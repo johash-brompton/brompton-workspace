@@ -1,0 +1,39 @@
+{
+  "ticketId": "BS-3810",
+  "parentEpicId": "BS-3798",
+  "title": "Article: inline test ride card and scroll-triggered bar",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3810",
+  "ticketType": "STORY",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 3,
+    "green": 1,
+    "red": 2
+  },
+  "openPoQuestionsCount": 2,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": 13,
+  "implementationPhase": "Wave 4: Site-Wide Discovery Entry Points",
+  "dependsOn": [
+    "BS-3801",
+    "BS-3808",
+    "BS-3812"
+  ],
+  "umlLayer": "entry-points",
+  "lastUpdated": "2026-10-21",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3810/brief.md",
+    "poQuestions": ".scratch/work/BS-3810/po-questions.md",
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "prAndQaHandover": null
+  }
+}

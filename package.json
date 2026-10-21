@@ -1,0 +1,19 @@
+{
+  "name": "brompton-agentic-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Human-in-the-loop Agentic Engineering Workspace for Brompton Bicycle E-Commerce (Cursor & Claude Code)",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-workspace.mjs",
+    "update": "node scripts/update-workspace.mjs",
+    "dashboard": "node dashboard/server.mjs",
+    "graph": "node scripts/graphify-sync.mjs",
+    "jira:check": "node dashboard/jira-sync.mjs check --slot-aware",
+    "test": "node scripts/verify-workspace.mjs",
+    "export:bundle": "node scripts/export-github-bundle.mjs"
+  }
+}

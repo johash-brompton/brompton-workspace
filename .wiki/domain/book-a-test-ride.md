@@ -1,0 +1,227 @@
+# Domain — Book a Test Ride (shop product page → store details form)
+
+- **Repository**: `brompton-vsf` (form, store search, dealer email) and `brompton-integrations` (enquiry-number counter)
+- **Branch**: `dev`
+- **Last Verified Commit**: `brompton-vsf` @ `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`); `brompton-integrations` @ `edfdf56` (full `edfdf56bea8f68c7b3d14a43c5052f56c5fe42aa`)
+- **Last Updated**: `2026-10-21`
+- **Status**: Live domain slice
+- **Related Pages**: [brompton-vsf.md](../architecture/brompton-vsf.md), [brompton-integrations.md](../architecture/brompton-integrations.md), [cross-system-contracts.md](../invariants/cross-system-contracts.md)
+
+This page records what the code does today. It is not a Jira acceptance-criteria reading and it is not a proposed change.
+
+---
+
+## 1. Plain-English Overview & Business Purpose
+
+The shop product page is the bike page at `/p/:id/:slug/` (`pages/Product/Product.vue`). That page does not contain a Book a Test Ride form. When the customer is looking at a product, the page offers **Find your nearest store**, which navigates to `/find-a-store` and carries no product name, SKU, or bike line with it (`pages/Product/Product.vue:286-293` and `:351-358` on `0a068e28`).
+
+There are two placements of that link on the product page:
+
+- When the product is out of stock, not marked always-in-stock, and the product's category has the BigCommerce channel setting `DISPLAY_STORE_FINDER_CTA_FOR_OOS_PRODUCTS_{country}` set to the string `true`, the link replaces Add to cart. The same link also becomes the sticky bar's primary action (`pages/Product/Product.vue:14-19` and `:889-893`). Channel settings here are BigCommerce metafields stored on the sales channel, so each market can turn that out-of-stock treatment on or off.
+- On an in-stock, non-subscription product, Add to cart stays, and Find your nearest store sits underneath it as a secondary link (`pages/Product/Product.vue:351-358`). Subscription products do not show that secondary link.
+
+Clicking the link pushes a Google Tag Manager event named `store_finder_click` (`pages/Product/Product.vue:1006`). Google Tag Manager is the analytics tag layer. The event has no product fields.
+
+The header Shop menu can also show a merchandising card whose sample Bloomreach content says "Take a test ride" and whose button goes to `/find-a-store` (`tests/__mocks__/bloomreachVsfConfig.mock.ts:220-246`). Bloomreach CMS is the content system that stores that card. The card text is content, not a hardcoded shop-page component.
+
+Booking itself happens after the customer opens a store at `/find-a-store/stores/:id`. The store details panel shows **Book a Test Ride** only when that store's Randem record says it offers test rides and is allowed to show its email on brompton.com (`components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:63-72` and `:127`). Randem Retail is the dealer directory the website searches. Clicking the button opens an overlay form (`StoreFinderBTRF.vue`) on the same page. Submitting the form asks an AWS counter for the next enquiry number, emails that enquiry to the dealer through Bloomreach Engage, and then writes customer and dealer events into Bloomreach Engage. Bloomreach Engage is the customer-profile and campaign-email system. The code still calls it Exponea in several places.
+
+There is no route named `/find-a-store/test-ride`. Store Finder is registered only as `/find-a-store` and `/find-a-store/stores/:id`, and only when `NUXT_ENV_STORE_FINDER_ENABLED` is the string `true` (`nuxt.config.js:238-250`).
+
+### How to Defend This in Refinement
+
+The product page's job is to send the customer to Find a Store. The booking form's job starts on the store details panel, and it only opens for a store that has both `Test_Ride__c` and `Show_Email_on_COM__c`. The dealer email is a Bloomreach Engage campaign, and the enquiry number comes from the `testride` Lambda. Salesforce is not in this path. A change that wants the product page itself to book a ride, or that wants the website to write the enquiry back to Salesforce, is a new contract, not a tweak of this flow.
+
+---
+
+## 2. End-to-End Call Graph & Data Flow
+
+```mermaid
+flowchart TD
+    PDP["Shop product page /p/:id/:slug/"]
+    FAS["Find a Store /find-a-store"]
+    Details["Store details /find-a-store/stores/:id"]
+    Form["Book a Test Ride overlay"]
+    Randem["Randem GET /distance/nearby and GET /location/:id"]
+    MW["VSF testRide middleware"]
+    Counter["testride Lambda POST /test-ride/enquiry"]
+    Engage["Bloomreach Engage dealer email and events"]
+    GTM["GTM dataLayer"]
+
+    PDP -->|"Find your nearest store, event store_finder_click"| FAS
+    FAS -->|"300 mile circle, then filter"| Randem
+    FAS --> Details
+    Details -->|"Book a Test Ride if Test_Ride__c and Show_Email_on_COM__c"| Form
+    Details -->|"cta_click book test ride"| GTM
+    Form --> MW
+    MW --> Counter
+    MW --> Engage
+    Form -->|"book_a_test_ride_form with hashed email and phone"| GTM
+```
+
+The customer path is: product page, then Find a Store, then a store, then the overlay. The product page never calls the test-ride middleware.
+
+---
+
+## 3. Key Modules, Composables & State Keys
+
+Vue Storefront (also called Alokai) is the headless storefront framework. This site runs it on Nuxt 2, which renders the first HTML on the server and then hands the page to the browser.
+
+### 3.1 Shop product page entry
+
+`showStoreFinderOOS` is true only when the variant is not always in stock, stock is zero or below, and some category on the product has `DISPLAY_STORE_FINDER_CTA_FOR_OOS_PRODUCTS_{country}` equal to `'true'`. The country suffix is the second half of the locale, so `en-GB` looks up `DISPLAY_STORE_FINDER_CTA_FOR_OOS_PRODUCTS_GB` (`pages/Product/Product.vue:889-893`).
+
+The link target is the literal path `/find-a-store` in both the out-of-stock button and the in-stock secondary button (`pages/Product/Product.vue:289` and `:354`).
+
+### 3.2 Finding the store
+
+`useStoreFinder` keeps the raw nearby list in an `ssrRef` named `sf_findNearestStoresResponse` and the filtered list in `sf_results` (`composables/useStoreFinder/index.ts:24-25`). `ssrRef` is a reactive value Nuxt serialises from the server render into the browser so the first search is not fetched twice. The first search runs inside `useAsync` (`composables/useStoreFinder/index.ts:63-76`). `useAsync` runs that function during the server render and reuses the result in the browser.
+
+The nearby call is `GET /distance/nearby` with `measure: 'mi'` and `radius: 300` (`composables/useStoreFinder/index.ts:43-49`, sent by `composables/useRandem/index.ts:81-87`). The default centre is one city per storefront, listed in section 5.
+
+The store-type dropdown includes a **Test Rides** choice. That choice is not an accreditation level. `getFilteredStores` treats it as "keep stores whose `Test_Ride__c` attribute is `true`" (`composables/useStoreFinder/helpers/index.ts:75-77`, filter definition at `composables/useStoreFinder/assets/index.ts:227-230`). The default dropdown value is **All Stores**, not Test Rides (`composables/useStoreFinder/assets/index.ts:256`). A customer who arrives from the product page therefore sees every visible store near the default city until they change the filter or search.
+
+Opening `/find-a-store/stores/:id` resolves the store through `findSelectedStoreHook` (`pages/StoreFinder/StoreFinder.vue:143-155`). `useRandem.findStoreByLocationId` loads `GET /location/:id` when the store is not already in the search results (`composables/useRandem/index.ts:96-101`).
+
+### 3.3 The Book a Test Ride button
+
+`checkTestRidesAvailableAtStore` returns true only when both attributes match case-insensitively (`composables/useStoreFinder/helpers/index.ts:49-51` and `:116-119`):
+
+- `Test_Ride__c` equals `true`
+- `Show_Email_on_COM__c` equals `true` (the code name for this attribute is `StoreAttributeName.CONTACTABLE`, `composables/useStoreFinder/types/index.ts:7-10`)
+
+The button click sets `isBookTestRideFormOpen` to true, closes the contact-store form, and pushes `cta_click` with `click_name: 'book test ride'` (`StoreFinderDetails.vue:142-146`, event shape at `composables/useGTM/events/index.ts:304-309`). Leaving the details component closes the form (`StoreFinderDetails.vue:152-155`).
+
+`isBookTestRideFormOpen` lives in a module-level Vue `reactive` object inside `useUiState` (`composables/useUiState/index.ts:20` and `:97-99`). It is not an `ssrRef`. A fresh page load starts with the form closed.
+
+### 3.4 The overlay form
+
+`StoreFinderBTRF` is mounted beside the map on every Store Finder view, including the list page (`pages/StoreFinder/StoreFinder.vue:79-80`). It becomes visible only when the form flag is open **and** `selectedStore.emailAddress` is non-empty (`StoreFinderBTRF.vue:157`).
+
+That is a separate check from the button. The button looks at `Show_Email_on_COM__c`. The overlay looks at the raw `emailAddress` string. A store can show the button and still show no form if the email field is blank.
+
+The form fields are first name, last name, optional phone, email, bike type, preferred date and time, optional message (max 1000 characters), and a marketing checkbox (`StoreFinderBTRF.vue:28-82`). The checkbox label comes from the Bloomreach document `vue-storefront/config`, field `formConfig.marketingSignUpCheckboxLabel` (`stores/bloomreachVsfConfig.ts:39`, loaded in `composables/useBloomreachVsfConfig/index.ts:64`).
+
+Bike options are built by walking the store's `attributes` and keeping names whose **value is exactly the lowercase string `true`** (`attribute.value === 'true'`, so `'TRUE'` is dropped). That is stricter than the store panel, which lowercases the same flags. Matching names are mapped through `ATTRIBUTE_META_CONFIG` to labels such as `C Line` or `Electric C Line`, in attribute-array order, and the list always ends with the string `Not Sure` (`StoreFinderBTRF.vue:158-162`, map at `composables/useStoreFinder/helpers/index.ts:121-127`, labels at `composables/useStoreFinder/types/index.ts:39-53`). The control is one native `<select>` with no `multiple` (`StoreFinderContactFormField.vue:29-39`). The submitted `bikeType` is that label string, not the Salesforce attribute name (`StoreFinderBTRF.vue:199-204`). `Test_Ride__c` itself is typed as a service, so it does not appear in the dropdown. These line flags mean the dealer sells that range. They do not mean a demo bike is in the shop today.
+
+The date control is shared with the Contact Store form (`StoreFinderDateTimePicker.vue`). Time choices are `Morning` and `Afternoon` (`StoreFinderDateTimePicker.vue:161`). Apply either emits the translated string `As soon as possible`, or a string of `{localised date} {translated Morning|Afternoon}` (`StoreFinderDateTimePicker.vue:302-314`). On submit, `As soon as possible` is copied into both date and time. Any other value treats the last whitespace-separated token as the time and the rest as the date (`StoreFinderBTRF.vue:186-197`).
+
+### 3.5 Submit
+
+`useRandem.sendBookTestRideEmail` calls the Nuxt middleware client `$vsf.$testRide.api.sendBookTestRideEmail` (`composables/useRandem/index.ts:127-141`). `useRandem.sendTestRideEvent` calls `$vsf.$testRide.api.sendTestRideEvent` after resolving a country name (`composables/useRandem/index.ts:144-167`). Both methods share one `loading` ref and one `error` object with stock lookups and the contact-store email. The submit button is disabled when vee-validate reports the form invalid, and also while that shared `loading` flag is true (`StoreFinderBTRF.vue:87`). A customer cannot press Send on an invalid overlay, so this screen never scrolls to the first error.
+
+The form calls the event method only when the email method returns `is_valid` (`StoreFinderBTRF.vue:212-228`). It then closes and fires analytics whenever `error.sendBookTestRideEmail` is still null (`StoreFinderBTRF.vue:231-255`). A validation rejection inside the middleware returns `{ is_valid: false }` without throwing, so that error ref stays null. The overlay still closes and the analytics event still fires.
+
+### 3.6 Contact-field limits on the overlay
+
+Verified on `dev` @ `0a068e28` while refining BS-3804. These limits belong to the store-page overlay. They are not a description of a future request page.
+
+The phone input is optional. Its rule is `{ required: false, regex: /^\+?\d*$/ }` (`StoreFinderBTRF.vue:30-36`). The error sentence mentions a country code. The input does not start with a dialling code, and there is no country-code control. `StoreFinderContactFormField.vue:11-19` renders a plain `<input>` with no `autocomplete` attribute. The registration form sets `autocomplete="off"` on the whole form (`pages/Register/Register.vue:15-19`).
+
+There is no terms checkbox and no terms sheet. The only checkbox is the marketing tick.
+
+The customer-profile command writes `email`, `first_name`, `last_name`, `phone`, and `country`. It does not write `bike_type` (`integrations/src/testRide/testRideService.ts:124-129`). `bike_type` is a property of the `test_ride_enquiry` event (`testRideService.ts:149`). Joi still requires `testRideDate` and `testRideTime` as non-empty strings, and it still allows a blank phone (`testRideService.ts:253-258`).
+
+Each storefront's default search centre already carries an ISO country, including Global as `GB` (`composables/useStoreFinder/assets/index.ts:53-55` and `:149-167`). That record does not include a dialling code.
+
+### 3.7 Shop-card phone, directions, and the missing confirmation
+
+Verified on `dev` @ `0a068e28` while refining BS-3807.
+
+The shop card shows a phone link only when `selectedStore.phone` is non-empty. The href is `tel:` with spaces removed (`components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:27-36`). `BrLink` treats a string that does not start with `/` or `#` as external and renders a plain anchor (`components/brompton/atoms/BrLink/BrLink.vue:15-22` and `:43`).
+
+Directions open `https://www.google.com/maps/dir/?api=1&destination={latitude},{longitude}` in a new tab (`StoreFinderDetails.vue:84-93` and `:132-134`). `StoreFinderDetails.spec.ts:103-112` locks that href. `RandemLocationInformation.mapUrl` exists on the type (`composables/useRandem/types/index.ts:66`). No Vue or TypeScript file reads `.mapUrl`.
+
+The shop email is not a `mailto` link. A non-empty `emailAddress` shows Contact Store, which opens the in-page contact form (`StoreFinderDetails.vue:74-82`).
+
+A successful Book a Test Ride submit closes the overlay when `error.sendBookTestRideEmail` is still null (`StoreFinderBTRF.vue:231-255`). `closeHandler` only clears the fields and calls `hideBookTestRideForm` (`StoreFinderBTRF.vue:171-184`). The repository has no confirmation panel and no "Request sent" or "Test ride requested" string.
+
+`SfBottomModal` from `@storefront-ui/vue` is used by the country picker (`components/brompton/organisms/CountrySelector/CountrySelector.vue:16-51`). `Header.vue:38` mounts that picker, and `layouts/default.vue:4` mounts the header on the default layout. `isBookTestRideFormOpen` is a field on the module-level `reactive` object in `useUiState` (`composables/useUiState/index.ts:4-21` and `:97-99`). A full page load starts with it closed. A client-side route change keeps the object.
+
+Desktop layout switches use `@include for-desktop`. `nuxt.config.js:284-289` loads the Storefront UI helpers. The locked package is `@storefront-ui/shared@0.13.5` (`yarn.lock:3034`). The Book a Test Ride overlay already changes layout inside that mixin (`StoreFinderBTRF.scss:18-29`).
+
+---
+
+## 4. External API & Cross-System Invariants
+
+### 4.1 What this flow calls
+
+1. **Randem Retail, from the browser.** `GET /distance/nearby` and `GET /location/:id`, with header `x-randem-application-id` (`composables/useRandem/index.ts:9-17`, `:81-87`, `:96-101`). Store flags arrive inside `attributes: { name, value }[]` on the location (`composables/useRandem/types/index.ts:46-68`).
+2. **Test-ride enquiry counter, from VSF middleware.** `POST {testRideApiUrl}/test-ride/enquiry` with header `x-api-key` (`integrations/src/testRide/testRideService.ts:27-34` and `:41-54`). Configuration is `TEST_RIDE_API_URL`, `TEST_RIDE_API_KEY`, and `TEST_RIDE_EMAIL_TEMPLATE_ID` (`middleware.config.js:276-289`). The Nuxt plugin is `integrations/dist/testRide/nuxt/plugin` (`nuxt.config.js:90`).
+3. **`brompton-integrations` `testride` app.** API Gateway `POST /test-ride/enquiry` requires an API key (`testride/template.yaml:46-49` and `:81-86` on `edfdf56`). The Lambda increments DynamoDB key `testRideEnquiryId` on table `key-value-store` (`testride/functions/test-ride/src/functions/testRideEnquiryIdHandler.ts:21-25`, `dynamoDbService.ts:23-39`). The response body field the website reads is `value`, not `enquiryId` (`testRideService.ts:45-50`).
+4. **Bloomreach Engage dealer email.** Campaign name `Try Brompton Test Ride Dealer Email`, recipient `storeEmail` (`testRideService.ts:72-93`, send helper `integrations/src/service/bloomreachEngagementService.ts:25-40`). That is the only `triggerTransactionalEmail` call in this service. `BRETransactionEmailRequestBody` has `campaign_name`, `recipient`, and `email_content` (`integrations/src/service/types.ts:163-180`). There is no reply-to, no BCC, and no second campaign that emails the customer. The later `test_ride_enquiry` batch event is written against the customer's `email_id` (`testRideService.ts:134-154`). It is a profile event, not a second send from this repository.
+5. **Bloomreach Engage batch events**, only after the email method reports `is_valid` (`testRideService.ts:115-239`):
+   - customer properties and `test_ride_enquiry`
+   - dealer properties (`dealer_store: true`) and `test_ride_dealer_request`
+   - consent events. If the marketing box is ticked, categories are `products_and_offers`, `surveys_and_research`, and `critical_updates`. If it is not ticked, only `critical_updates` is sent (`integrations/src/utils/constants.ts:13` and `testRideService.ts:196-216`). The dealer always gets a `critical_updates` consent (`testRideService.ts:218-236`). Placement on these consents is the string `book test ride`.
+
+### 4.2 What this flow cannot do
+
+- It cannot read or update a Salesforce store. `SalesforceService` in this repo only logs in and fetches knowledge articles.
+- It cannot ask Randem whether a whole country has test-ride stores. The search is a 300 mile circle around one point.
+- It does not check live demo-bike stock. Line flags such as `C_Line_Dealer__c` only fill the bike dropdown and the "product availability" list on the store panel.
+- The counter Lambda does not send the dealer email.
+- It cannot set the sender or the subject on the transactional request. The body is `campaign_name`, `recipient` (email, `email_id`, and `language`), and `email_content` (`template_id` plus `params`) (`integrations/src/service/types.ts:163-180`). `language` comes from the storefront locale and falls back to `en` (`integrations/src/service/bloomreachEngagementService.ts:13-27`). A subject line has to be one of those `params`, and the template has to print it. The shop's phone and map point are already on the location the page loaded: `phone` (`composables/useRandem/types/index.ts:62`), a `tel:` link with the spaces removed when the phone is non-empty (`components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:28-31`), and `https://www.google.com/maps/dir/?api=1&destination={latitude},{longitude}` (`StoreFinderDetails.vue:132-134`). The address line on that panel is street, city, zip code, and country (`StoreFinderDetails.vue:9-11`).
+
+### 4.3 Behaviour worth defending before changing it
+
+- **Enquiry number is taken before validation.** `getNextEnquiryId` runs, then Joi checks the body (`testRideService.ts:61-70`). A rejected body has already consumed a counter value. Non-production ids are prefixed with the upper-case environment, for example a non-prod id looks like `DEV-000123`. Production ids are the six-digit number only (`testRideService.ts:49-54`). The environment comes from `NUXT_ENV_NAME` (`middleware.config.js:288`).
+- **Country on the Engage event prefers the channel metafield `storeCountryName`.** The store's own country is used only when that metafield is empty, and it must match a name in `countryList` (`composables/useRandem/index.ts:149-160`). `storeCountry` on the event payload remains the store record's country (`StoreFinderBTRF.vue:219-222`).
+- **Analytics on success include customer identifiers.** `book_a_test_ride_form` sends SHA-256 `hashed_phone_no` and `hashed_em`, plus the raw `dealer_email` (`StoreFinderBTRF.vue:231-253`). If the marketing box is ticked, Northbeam also receives the hashed email with source `book_test_ride` (`StoreFinderBTRF.vue:237-239`). New events should not copy this payload. See invariant 7. There is no `pages/TestRide/TestRide.vue`. Vue and TypeScript on this commit have no `page_type`, `impression`, or `minimise` analytics keys. `@nuxtjs/gtm` sends `page_view` and the module runs only when `NODE_ENV === 'production'` (`nuxt.config.js:277-283`). `DataLayerGTM` accepts any extra keys (`types/index.ts:44-47`). The active market name is `storefrontConfig.name` (`composables/useStoreFinder/index.ts:10`). Shop links use `locationInformation.locationId` (`StoreFinderResults.vue:3-6`). `storeExternalId` is a separate field on the same record (`composables/useRandem/types/index.ts:47-48`).
+- **A failed Engage event does not keep the form open.** Only `error.sendBookTestRideEmail` blocks the close. A failure inside `sendTestRideEvent` is a different error key (`composables/useRandem/index.ts:162-164`).
+- **An Engage send error and the method result disagree.** `triggerTransactionalEmail` catches the error, sets `context.res.statusCode` to 500, and returns `{ is_valid: false }` without throwing (`integrations/src/service/bloomreachEngagementService.ts:47-50`). `sendBookTestRideEmail` does not read that return value and still returns `{ is_valid: true }` (`integrations/src/testRide/testRideService.ts:72-95`). The status code is left at 500. A live request was not sent when this was checked.
+- **The shop record has a timezone field, and the nearby mock leaves it empty.** `RandemLocationInformation.timezone` is a string (`composables/useRandem/types/index.ts:50`). `tests/__mocks__/randem/nearest-stores.mock.ts:13` sets it to `null`.
+
+---
+
+## 5. Multi-Market & Environment Rules
+
+All 11 storefronts share this flow: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States. The first search is centred on one city per market (`composables/useStoreFinder/assets/index.ts:4-166`):
+
+| Storefront | Default search centre |
+| :--- | :--- |
+| Belgium | Brussels, Belgium |
+| France | Paris, France |
+| Germany | Berlin, Deutschland |
+| Global | London, UK |
+| Italy | Milano MI, Italia |
+| Japan | 日本、東京都 |
+| Netherlands | Amsterdam, Nederland |
+| Singapore | Singapore |
+| Spain | Valencia, España |
+| United Kingdom | London, UK |
+| United States | New York, NY, USA |
+
+Global has commerce switched off, so the shop product page is not the normal entry there. Its Find a Store default is still London, the same point as the United Kingdom.
+
+Customer-facing strings for **Find your nearest store** and **Book a Test Ride** are in `lang/en.js`, `lang/en-US.js`, `lang/en-SG.js`, `lang/de.js`, `lang/es.js`, `lang/fr.js`, `lang/it.js`, `lang/ja.js`, and `lang/nl.js`. Date and time labels go through the same `$t` lookup. The date parser assumes the time is the last word, which the unit test locks for a Dutch time token such as `Ochtend` (`StoreFinderBTRF.spec.ts:171-175`).
+
+The marketing checkbox has no hardcoded sentence. If a market's Bloomreach `vue-storefront/config` omits `marketingSignUpCheckboxLabel`, the checkbox has an empty label.
+
+The out-of-stock product-page treatment depends on a per-category, per-country metafield. A market can sell a bike online and still hide the out-of-stock store link, or show the link only for some categories.
+
+Store Finder routes disappear entirely when `NUXT_ENV_STORE_FINDER_ENABLED` is not `'true'`. The product-page link would then fall through to the catch-all page.
+
+---
+
+## 6. Locking Unit & E2E Tests
+
+| Test | What it locks |
+| :--- | :--- |
+| `tests/unit/composables/useStoreFinder/helpers.spec.ts:236-267` | The Test Rides filter keeps only stores with `Test_Ride__c` `true`. It does not require `Show_Email_on_COM__c`. |
+| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts:115-153` | The Book a Test Ride button renders when both `Show_Email_on_COM__c` and `Test_Ride__c` are `TRUE`. It is absent if either attribute is missing. The mock uses uppercase `TRUE`, so the case-insensitive compare is part of the lock. |
+| `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts:98-122` | The overlay renders only when the form flag is open and `emailAddress` is non-empty. |
+| `StoreFinderBTRF.spec.ts:125-151` | Cancel, close, and back all call `hideBookTestRideForm`. |
+| `StoreFinderBTRF.spec.ts:153-196` | Date/time splitting, including `As soon as possible` and a translated time word. This block re-implements the split in the test file. It does not call `submitHandler`. |
+| `StoreFinderBTRF.spec.ts:198-207` | Back, submit, and cancel labels go through `$t`. |
+| `brompton-integrations` `testride/functions/test-ride/test/unit/testRideEnquiryIdHandler.test.ts` | The Lambda returns the next counter value for `POST /test-ride/enquiry`. |
+| `e2e/helpers/page-objects/pdp/pdp.ts:174` | The product-page end-to-end helper locates the link by the text "Find your nearest store". |
+| `e2e/spec/storeFinder/storeFinder.spec.ts` | Opens `/find-a-store`. It does not submit a test-ride booking. |
+
+No unit test locks the middleware validation order, the GTM payload, or the "button visible but overlay hidden when email is blank" combination. `helpers.spec.ts` does not call `checkTestRidesAvailableAtStore` directly. The details component spec is the lock for that helper.
+
+### 2026-10-21 note (BS-3811, `dev` @ `0a068e28`)
+
+`pages/Product/Product.vue` has no `Product.spec.ts`. `Product.vue` does not import `useStoreFinder` and has no test-ride string. When `showStoreFinderOOS` is true, both sticky CTAs are `{ text: 'Find your nearest store', link: '/find-a-store' }` and the parent `v-on` object is empty (`Product.vue:14-32`), so those clicks navigate through `BrLink` (`BrLink.vue:45-47`). The in-stock sticky secondary button scrolls to `.product__header` (`Product.vue:30`). The out-of-stock flag is a category config metafield (`getCategoryConfigMetafield`, `useCategory/index.ts:135-137`), not a product `custom_fields` entry.
+
+`search(params, fireStoreSearchEvent = true)` (`useStoreFinder/index.ts:28-32`) clears results when `locationDetails.geometry.location` is missing. It does not call `navigator.geolocation`. That prompt lives only on the Find a Store form (`StoreFinderForm.vue:222-233`). A caller can pass the Test Rides filter (`assets/index.ts:227-230`) and a bike-line attribute such as `StoreAttributeName.C_LINE` together with `storeFinderDefaultLocations[storefront]` and never prompt. Instantiating `useStoreFinder()` still runs the default `useAsync` search (All Stores, All Bike Types, that city, radius 300). `useStoreFinder.spec.ts:90-104` locks the missing-location path. `useStoreFinder.spec.ts:158-172` locks a Test Rides search. `helpers.spec.ts:359-382` locks a non-wildcard bike type to one dealer flag.

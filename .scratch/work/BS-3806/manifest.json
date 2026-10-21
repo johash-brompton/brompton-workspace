@@ -1,0 +1,37 @@
+{
+  "ticketId": "BS-3806",
+  "parentEpicId": "BS-3798",
+  "title": "Send acknowledgement email to the customer",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3806",
+  "ticketType": "STORY",
+  "workflowStage": "READY_FOR_TECH_SPEC",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 3,
+    "green": 3,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationOrder": 9,
+  "implementationPhase": "Wave 3: Submission, Transactional Emails & Confirmation",
+  "dependsOn": [
+    "BS-3805"
+  ],
+  "umlLayer": "integrations",
+  "lastUpdated": "2026-10-21",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3806/brief.md",
+    "poQuestions": ".scratch/work/BS-3806/po-questions.md",
+    "jiraTechAnalysis": null,
+    "prAndQaHandover": null,
+    "agentTechSpec": null
+  }
+}

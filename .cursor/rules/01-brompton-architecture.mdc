@@ -1,0 +1,37 @@
+---
+description: Architectural map across brompton-vsf, brompton-cornerstone, and brompton-integrations, cross-system invariants, 11 storefronts, and testing conventions.
+alwaysApply: true
+---
+
+# 01 — Brompton E-Commerce Architecture & Cross-System Invariants
+
+Always ground technical analysis, refinement, and code changes in the verified architecture of the three Brompton repositories (detailed in `.wiki/INDEX.md`):
+
+## 1. Repository Responsibilities
+- **`brompton-vsf` (Alokai / Vue Storefront 2 + Nuxt 2 SSR)**:
+  - Customer-facing headless storefront for browsing, product pages (PDPs), product listing pages (PLPs), content/guide articles, Store Finder (`/find-a-store`), and Test Ride journeys (`/find-a-store/test-ride`).
+  - Uses Vue 2 Composition API (`@nuxtjs/composition-api`), `useAsync` / `ssrRef` for SSR-to-client state transfer, and server middleware under `integrations/src/` (`TestRideService`, `SalesforceService`, Bloomreach, BigCommerce).
+- **`brompton-cornerstone` (BigCommerce Stencil)**:
+  - Checkout, cart/payment steps (`checkout.js`, `api.js`), specialist bike financing (CycleScheme, JobRad), Adyen payments, Randem retail scripts, address autocomplete, and checkout GTM tracking.
+- **`brompton-integrations` (AWS Lambda + Terraform)**:
+  - Serverless domain microservices (`indexing`, `transactionalemails`, `backinstock`, `sync`, `seo`, `redirect`, `verification`), enquiry counter generation, and background sync with Randem Retail (inventory/subscriptions).
+
+## 2. Critical Cross-System Invariants (Must Never Be Violated)
+1. **Store Data Source Reality (Randem vs. Salesforce)**:
+   - In `brompton-vsf`, `SalesforceService` (`integrations/src/salesforce/salesforceService.ts`) only logs in and fetches Knowledge Articles (`getArticle`). There is **no** Salesforce store-list read or write-back API in `brompton-vsf` or `brompton-integrations`.
+   - All store lists come from **Randem Retail** via `useRandem.findNearestStores` (`GET /distance/nearby` with `latitude`, `longitude`, `radius: 300`, `measure: 'mi'`).
+   - Salesforce store fields arrive inside each Randem store record's `attributes` array (`{ name, value }`), including `Test_Ride__c`, `Show_Email_on_COM__c`, `Show_on_Dealer_Locater__c`, `Level__c`, and bike-line dealer flags (`C_Line_Dealer__c` — which indicate ranges sold, **not** live demo-bike availability).
+2. **300-Mile Point Radius vs. Country Market Queries**:
+   - Randem `GET /distance/nearby` searches a 300-mile circle around a coordinate (defaulting to one city per storefront in `storeFinderDefaultLocations`, e.g., New York for US, London for UK/Global). It cannot natively answer whether an entire country/market has zero flagged stores.
+3. **Store Type Identity (`Level__c` vs. numeric `storeType`)**:
+   - Customer-facing accreditation labels (`Brompton Junction Store`, `Gold Retailer`, `Retailer`, etc.) derive from `Level__c` in `attributes` via `getStoreAccreditationLevel`, **not** the numeric `storeType` property.
+4. **Nuxt 2 SSR State & Logging Boundaries**:
+   - `useStoreFinder` stores the raw nearby response in `ssrRef` (`sf_findNearestStoresResponse`) and exposes the filtered list as `results` (`ssrRef` key `sf_results`). Mutating `getFilteredStores` directly impacts `/find-a-store` and `StoreFinderMap`.
+   - `useLogger` (`composables/useLogger/index.ts`) sets production log level to `error` (dropping `info` and `warn`) and logs to the Node server console during initial `useAsync` SSR and to the visitor's browser console on subsequent client searches. Under `NODE_ENV=test` it maps to `none`, which also silences `Logger.error`, so Jest tests that assert a log must mock `~/composables/useLogger`.
+5. **Environment Variable Mapping Trap**:
+   - Docker/CI injects `NUXT_ENV_*` variables, but client/SSR code reading `process.env.FOO` directly will fall back to hardcoded defaults unless explicitly mapped in `nuxt.config.js` `env: {}` (e.g., `DEFAULT_JUNCTION_PRIORITY_RADIUS` falling back to `40233`).
+6. **11 Storefronts & Bloomreach Config Fallbacks**:
+   - Every UI/copy change must account for all 11 storefronts in `types/storefront/index.ts`: `Belgium`, `France`, `Germany`, `Global`, `Italy`, `Japan`, `Netherlands`, `Singapore`, `Spain`, `United Kingdom`, and `United States`.
+   - `useBloomreachVsfConfig` does not fall back to UK English when a market key is missing, and it must not be changed to do so. The consuming page or component supplies its own UK English fallback and logs the missing key.
+7. **PII, GDPR & GTM Hygiene**:
+   - Never include raw or hashed customer PII (`email`, `phone`, `name`) in new GTM `dataLayer` events (do not copy legacy `book_a_test_ride_form` hashed PII patterns when building `BS-3813`).

@@ -1,0 +1,125 @@
+---
+name: triage-bug
+description: Analyzes a Jira Bug ticket in Scout Mode—classifies failure source, scores Severity vs. Priority separately, traces Symptom to Probable Root Cause Analysis (RCA), applies Bug 3-Bucket Triage, and produces a surgical Fix Plan. Use when the user invokes /triage-bug, /bug-triage, or asks to triage, analyze, or root-cause a Jira bug.
+---
+
+# `/triage-bug` — Bug Triage, Probable RCA & Surgical Fix Plan Skill
+
+Executes Brompton's **Bug Triage & Root Cause Analysis** workflow in **Scout Mode** (100% read-only on product repos and Jira). Turns a Jira Bug into a structured breakdown (classification, Severity vs. Priority, Probable RCA, Disposition) plus a copy-ready Fix Plan—without treating unverified hypotheses as confirmed fact.
+
+Aliases: `/triage-bug BS-XXXX` | `/bug-triage BS-XXXX`
+
+## 1. Model Fit & Frontier Escalation Banner
+Always output this banner first:
+- **Single-Repo Bug**: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Read-Only Product Code & Jira)`
+- **Multi-Repo / Deep Regression**: `🎯 Model Fit: Tier Deep | Operating Mode: Scout (Read-Only Product Code & Jira)`
+- **Frontier Escalation Check**: If the bug spans 2+ repositories, involves Nuxt 2 `ssrRef` hydration, or touches `brompton-cornerstone` checkout/payment (Adyen, CycleScheme, JobRad), display:
+  `⚠️ FRONTIER MODEL ESCALATION RECOMMENDED: Complex hydration, cross-repo, or checkout/payment bug. Use the largest available model.`
+
+## 2. Bug Triage Execution Checklist
+
+Copy and track this checklist:
+```markdown
+- [ ] Step 0 (Jira Drift Gate): If `.scratch/work/<TICKET-ID>/` already holds triage artifacts, check `manifest.json` `jiraSync.stale` (or run `node dashboard/jira-sync.mjs check <TICKET-ID>`). When Jira changed, show the alert and route to `/sync-ticket <TICKET-ID>` instead of rebuilding.
+- [ ] Step 1: Read Jira Bug (summary, steps, expected/actual, environment, comments, attachments, linked issues) + read-only JQL duplicate search
+- [ ] Step 2: Consult `.wiki/INDEX.md`, query Graphify, run `codebase-navigator` Symptom→RCA trace + JIT file-back
+- [ ] Step 3: Classify failure source/type; score Severity vs. Priority separately; build Probable RCA (Symptom, Evidence, Candidate Cause, Confidence, Alternatives, Next Verification Step)
+- [ ] Step 4: Run Bug 3-Bucket Triage + recommend explicit Disposition
+- [ ] Step 5: Write `.scratch/work/<TICKET-ID>/brief.md` from `_templates/bug-brief.template.md`, then run the Humanizer pass on the prose of sections 1, 2, and 4 (not the RCA hypothesis table)
+- [ ] Step 6: Write `po-questions.md` (@QA/@PO clarifications; Humanizer pass on the copy fence only) + dual fix plan (`jira-tech-analysis.md` Tier S/M/L + `agent-tech-spec.md` 9-Point) + Dev Total SPs
+- [ ] Step 7: Write/Update `manifest.json` with `ticketType: "BUG"`, `bugTriage`, and `devStoryPoints`
+- [ ] Step 8: Baseline the Jira state with `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later comments raise a notification
+```
+
+---
+
+## 3. The 8-Stage Bug Triage & RCA Pipeline
+
+### Stage 1 — Intake & Evidence Normalization
+Extract and **preserve raw evidence** (do not replace stack traces/logs with summaries only):
+- Summary, Steps to Reproduce, Expected vs. Actual, Environment/Storefront (11 markets), Device/Browser, Build/Commit, HTTP status, stack traces, screenshots/attachments.
+- **PII/Secret Redaction**: Before writing artifacts, redact emails, phones, tokens, payment data from logs/payloads.
+
+### Stage 2 — Validity, Noise & Duplicate Check
+- Confirm: Is this a real defect? Reproducible? Already tracked?
+- Search Jira (read-only JQL/MCP), `.scratch/work/*/`, and `.wiki/` for similar component + failure signature + status/error message.
+- **Never** merge on generic words alone (`timeout`, `error`, `broken`). Prefer component + evidence + environment + resolution history.
+- If duplicate: set `bugTriage.duplicateOf` and Disposition `Close with Rationale (Duplicate)`.
+
+### Stage 3 — Failure Classification & Component Routing
+Assign:
+- **Failure Source**: `Application Defect` | `External API / Integration Failure` (Randem, Salesforce, BigCommerce, Bloomreach, Adyen, CycleScheme, JobRad) | `Environment / Config / Env-Var Trap` | `Data / CMS Content Issue` | `Test / Flaky Automation` | `Duplicate / Working as Designed`
+- **Defect Category**: `Functional` | `UI / Layout` | `SSR / Hydration` | `Performance` | `Security / PII / GDPR` | `Regression`
+- Route to repo (`brompton-vsf` | `brompton-cornerstone` | `brompton-integrations`) via `.wiki/` + Graphify.
+
+### Stage 4 — Severity vs. Priority (Keep Separate)
+- **Severity** (technical impact): `CRITICAL` (checkout/payment outage, security/PII leak, crash, no workaround) | `HIGH` (major journey broken for a segment/market) | `MEDIUM` (degraded with workaround) | `LOW` (cosmetic/minor UX)
+- **Priority** (business/release urgency): `P1` Immediate/hotfix/release blocker | `P2` Current/next sprint | `P3` Scheduled backlog | `P4` Deferred with rationale
+- Never derive Priority automatically from Severity alone.
+
+### Stage 5 — Symptom vs. Probable Root Cause Analysis (RCA)
+Trace: Observed Symptom → Intermediate Signals (composable / `ssrRef` / middleware) → Candidate Root Cause (file:lines).
+Structured RCA output (hypotheses, not confirmed truth until verified):
+1. Observed Symptom
+2. Supporting Evidence (code citations + logs)
+3. Probable Root Cause Hypothesis
+4. Confidence (`HIGH` / `MEDIUM` / `LOW`)
+5. Alternative Hypotheses
+6. Next Verification Step (what to run/check before `/implement`)
+
+Delegate call-chain tracing to `codebase-navigator` (Symptom-to-RCA protocol).
+
+### Stage 6 — Bug 3-Bucket Triage & Disposition
+Before any `@QA` / `@PO` question, climb the Ponytail ladder and place items in:
+- **Bucket A — Confirmed & Reproducible in Code**: Clear root cause + expected behavior; no blockers. Document in `brief.md` only.
+- **Bucket B — Missing Evidence / Env / Upstream**: Need QA repro logs, storefront/env detail, or vendor fix. Ask in `po-questions.md` + defensive fallback.
+- **Bucket C — Spec vs. UX / Product Decision**: Reported "bug" conflicts with written intent or needs product choice. Crisp Option A vs. B in `po-questions.md`.
+
+**Disposition** (pick one): `Immediate Fix` | `Schedule in Sprint` | `Await QA/PO Clarification` | `Close with Rationale (Duplicate / By Design)`
+
+Delegate Bucket classification to `ba-refinement-analyst` (Bug Triage & RCA Audit Protocol).
+
+### Stage 7 — Surgical Fix Plan (Dual Output + Dev Total SPs)
+Follow the same dual-output contract as `/technical-analysis` (see that skill for the SP rubric and tier rules), with bug-specific framing:
+
+1. **Calculate Dev Total SPs** (`baseScopeSp` + `uiAndSdkSp` + `cmsAndExternalSp` + `ssrAndBlastRadiusSp`) and assign Tier `S` / `M` / `L`.
+2. **`jira-tech-analysis.md`** — Size-adaptive Tier S/M/L Root Cause & Fix Plan for Three Amigos (symptom → probable cause → proposed fix in plain English; no line-number dumps on Tier S/M).
+3. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec with bug framing. Run Section 6 of `/technical-analysis` (Natural-Prose & Clarity Verification Checklist) on both files and rewrite any failing sentence. The nine points are:
+   - Executive Summary (symptom → probable cause → fix target repo)
+   - System Invariants Protected
+   - Implementation Approach (Ponytail Minimalism)
+   - Exact Files to Modify
+   - Blockers / Feasibility Ceilings / Dependencies
+   - Blast Radius & 11 Storefronts
+   - CMS / Env / Config Dependencies
+   - Security / PII / GDPR
+   - Verifier Loop: reproduce with failing test first (**Red**) → surgical fix (**Green**) → QA smoke
+
+### Stage 8 — Human Review Gate & Dashboard Sync
+- Set `manifest.ticketType` = `"BUG"`, fill `bugTriage` and `devStoryPoints`, set `workflowStage` (`BLOCKED_ON_PO` if Bucket B/C open; `READY_FOR_TECH_SPEC` or `READY_TO_IMPLEMENT` if Bucket A and Fix Plan complete).
+- High/Critical severity or Low RCA confidence → recommend human review before `/implement`.
+- Do **not** mutate Jira; only write copy-ready blocks under `.scratch/work/<TICKET-ID>/`.
+
+---
+
+## 4. Mandatory Deliverables in `.scratch/work/<TICKET-ID>/`
+
+1. **`brief.md`** — from `_templates/bug-brief.template.md` (sections 1–4; dashboard-compatible headings).
+2. **`po-questions.md`** — fenced copy block for `@QA` repro requests and/or `@PO` behavior/priority decisions; internal notes below.
+3. **`jira-tech-analysis.md`** — Tier S/M/L copy-ready Root Cause & Fix Plan for Jira.
+4. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec for `/implement-ticket`.
+5. **`manifest.json`** — `ticketType: "BUG"` + `bugTriage` + `devStoryPoints` matching `manifest.schema.json`.
+
+## 5. Humanizer pass (embedded, scoped)
+
+After the draft is written, read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md`. The overrides win on conflict. Return only the final text.
+
+- **`brief.md` prose in sections 1, 2, and 4**: the walkthrough paragraphs, pitch, surgical-path lines, ready answers, and Bucket bullets. Keep every heading. Leave section 3, the RCA hypothesis table (Probable, Confidence, and Alternatives wording stays), code blocks, and Mermaid unchanged.
+- **`po-questions.md` copy fence only.** Leave the internal evidence section unchanged. When no question is open, the fence is one or two sentences (override 12).
+- The Jira fix-plan fence is covered by technical-analysis gate 9, which Stage 7 already runs. Do not run a second pass on `agent-tech-spec.md`.
+
+## 6. Epistemic Separation (Bugs)
+Never mix in one paragraph:
+1. **Observed Symptom** (literal Jira/QA report),
+2. **Verified Code Evidence** (file:line @ commit SHA),
+3. **Probable RCA Hypothesis / Fix Recommendation** (provisional until verification step passes).

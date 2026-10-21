@@ -1,0 +1,40 @@
+{
+  "ticketId": "BS-3804",
+  "parentEpicId": "BS-3798",
+  "title": "Request form: contact details, T&Cs, opt-in and validation",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3804",
+  "ticketType": "STORY",
+  "workflowStage": "READY_FOR_TECH_SPEC",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 6,
+    "green": 6,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationOrder": 7,
+  "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+  "dependsOn": [
+    "BS-3801",
+    "BS-3802",
+    "BS-3803",
+    "BS-3812"
+  ],
+  "umlLayer": "page-form",
+  "lastUpdated": "2026-10-21",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3804/brief.md",
+    "poQuestions": ".scratch/work/BS-3804/po-questions.md",
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "prAndQaHandover": null
+  }
+}

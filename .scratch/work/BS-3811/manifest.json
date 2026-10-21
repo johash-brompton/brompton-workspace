@@ -1,0 +1,33 @@
+{
+  "ticketId": "BS-3811",
+  "parentEpicId": "BS-3798",
+  "title": "PDP: test ride block and link under Add to cart",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3811",
+  "ticketType": "STORY",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": ["brompton-vsf"],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 5,
+    "green": 4,
+    "red": 1
+  },
+  "openPoQuestionsCount": 1,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": 14,
+  "implementationPhase": "Wave 4: Site-Wide Discovery Entry Points",
+  "dependsOn": ["BS-3801", "BS-3802"],
+  "umlLayer": "entry-points",
+  "lastUpdated": "2026-10-21",
+  "artifacts": {
+    "brief": ".scratch/work/BS-3811/brief.md",
+    "poQuestions": ".scratch/work/BS-3811/po-questions.md",
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "prAndQaHandover": null
+  }
+}

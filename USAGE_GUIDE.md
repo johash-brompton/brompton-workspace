@@ -1,0 +1,365 @@
+# Brompton agentic engineering workflow (`USAGE_GUIDE.md`)
+
+This workspace runs the Brompton ticket workflow in Cursor or Claude Code. The workflow does not know which one you opened, and nothing in it picks a tool for you. You can use both on the same day for different tasks. Start only one agent per task so two tools never edit the same ticket folder at once. You work as a Senior Brompton Engineering Colleague on `brompton-vsf` (Alokai / Vue Storefront 2 + Nuxt 2 SSR), `brompton-cornerstone` (BigCommerce Stencil checkout), and `brompton-integrations` (AWS Lambda + Terraform).
+
+It is built on **Andrej Karpathy's 5-Pillar AI Engineering Playbook** (Software 3.0, 3-Layer Compounding LLM Wiki, Spec Invariants, Red-Green Verifier Loops, and the 8 `AGENTS.md` Rules), the **Firstmate Pattern** (Scout Mode vs. Ship Mode), and the **Ponytail 7-Rung Resolution Ladder**.
+
+Eight outputs get a writing pass from `.cursor/skills/humanizer/` before they are saved: the Product Owner question fence, the Jira Technical Analysis narrative, pull request summaries, the QA "what was built" list, `/teach` explanations, the walkthrough and triage prose in `brief.md`, the "How to Defend This in Refinement" sections, and later prose edits to this guide and `README.md`. The pass is not a slash-command stage. `brompton-overrides.md` beside that skill keeps headings, fences, checklists, and sizing strings such as `BS-XXXX (Y.Y SP — scope)` unchanged.
+
+---
+
+## 1. Quick-Start: Starting From Scratch in Your Workspace
+
+### Step 1: Clone the Workflow Repository
+Clone this repository, then put the three product repositories either inside the folder or next to it. The workflow finds them in both places.
+
+```text
+Brompton-Workspace/                  # this repository
+├── AGENTS.md                        # Master colleague contract & Karpathy's 8 rules (canonical)
+├── CLAUDE.md                        # Imports AGENTS.md and the three rules for Claude Code
+├── USAGE_GUIDE.md                   # This guide
+├── README.md                        # Quick architecture overview
+├── package.json                     # Zero-dependency Node scripts (setup, update, dashboard, graph, test)
+├── .cursor/                         # Canonical copies: rules/, agents/, skills/, hooks.json
+├── .claude/                         # settings.json (hook), plus skills/ and agents/ mirrors of .cursor/
+├── .wiki/                           # Karpathy 3-Layer LLM Wiki (tracked in git)
+├── .scratch/
+│   ├── work/_templates/             # Ticket templates (tracked)
+│   ├── work/BS-XXXX/                # Refined ticket briefs, PO questions & tech specs (tracked in git)
+│   └── graphify/                    # Local code graphs (ignored)
+├── dashboard/                       # Zero-dependency local web workbench (localhost:4321) and jira-sync.mjs (read-only Jira checker)
+├── scripts/
+│   ├── setup-workspace.mjs          # Cross-platform setup for both tools (also wrapped by setup-workspace.ps1)
+│   ├── update-workspace.mjs         # Safe team updater: git pull --rebase --autostash + setup sync
+│   ├── verify-workspace.mjs         # Automated rule cap, mirror, guard & manifest verifier (npm test)
+│   ├── hooks/                       # guard-shell.mjs (one guard, both hook formats)
+│   ├── mcp.template.json            # Graphify MCP config template
+│   └── graphify-sync.mjs            # Rebuilds the free local Graphify graphs
+├── .env.example                     # Template for optional read-only Jira token and 3x-daily check slots (.env is git-ignored)
+├── brompton-vsf/                    # Your checkout (here or in the parent folder; ignored by git)
+├── brompton-cornerstone/            # Your checkout (here or in the parent folder; ignored by git)
+└── brompton-integrations/           # Your checkout (here or in the parent folder; ignored by git)
+```
+
+### Step 2: Run the One-Command Setup
+Run this from the workspace root on macOS, Linux, or Windows. It is safe to re-run after a pull or after you edit a skill.
+
+```bash
+npm run setup
+```
+*(On Windows PowerShell, `.\scripts\setup-workspace.ps1` runs the same Node script.)*
+
+It does five things. It mirrors `.cursor/skills/` and `.cursor/agents/` into `.claude/` so Claude Code finds the same skills and subagents. It installs the shell safety hook for Cursor (`.cursor/hooks.json`); Claude Code reads the tracked `.claude/settings.json`, and both run `scripts/hooks/guard-shell.mjs`, which blocks `git commit`, `git push`, `gh pr` writes, and mutating Jira calls. When `.git/` is present, it installs local `post-merge` and `post-checkout` Git hooks so every future `git pull` re-syncs `.claude/` and `.cursor/hooks.json` automatically. It writes the Graphify MCP config for both tools from `scripts/mcp.template.json`, using the paths on your machine. It also reports which product repositories it found. When none are present, the workflow still runs from `.wiki/` alone.
+
+To pull workflow, `.wiki/`, and ticket updates from teammates at any time without losing local uncommitted ticket edits, run:
+
+```bash
+npm run update
+```
+*(Or `.\update-workspace.ps1` in PowerShell. It runs `git pull --rebase --autostash`, syncs `.claude/` mirrors and hooks, and summarizes what changed.)*
+
+Edit skills and subagents only under `.cursor/`, then re-run `npm run setup`. The `.claude/skills/` and `.claude/agents/` copies are overwritten each time.
+
+Claude Code runs the hook from the project folder, so start it from the workspace root. Do not run `graphify install`, `graphify cursor install`, or `graphify claude install`. They write always-on rules or a `CLAUDE.md` block that this workspace deliberately skips.
+
+### Step 2b: Build the Local Code Graph (Graphify Free Tier)
+Graphify is a local code-structure map. It parses the repositories on your machine and does not call a cloud model when you pass `--code-only`. It does not replace `.wiki/`: the wiki holds business rules, and the graph holds callers, imports, and line numbers.
+
+Install once (Python 3.12, because 3.15 has no prebuilt parser wheel on Windows), build the graph, then re-run the setup script so the MCP config picks up the installed tool:
+
+```bash
+uv tool install "graphifyy[mcp,terraform,leiden]" --python 3.12
+npm run graph
+npm run setup
+```
+
+Reload MCP in your tool afterwards. The server is named `graphify`. It serves `.scratch/graphify/workspace/graphify-out/graph.json`. The generated config uses absolute paths, because neither tool puts the uv tool folder on `PATH` and the MCP process does not start in this workspace. The generated `.cursor/mcp.json` and `.mcp.json` are git-ignored because they hold machine-specific paths.
+
+Rebuild the graph after a large `git pull` with `npm run graph` (or `.\scripts\graphify-sync.ps1`). Product repositories stay clean because every graph is written under `.scratch/graphify/`.
+
+Graphify 0.9.92 treats `.md` files as documents. `--code-only` therefore indexes TypeScript, Vue scripts, JavaScript, JSON, and Terraform, and it skips `.wiki/` pages. That is the split we want: `.wiki/` keeps the business rules, and the graph keeps callers and imports. Vue `<template>` blocks, Stencil `.html` templates, and runtime string keys are still invisible to the graph, so Grep remains required for those three.
+
+### Step 2c: Configure Read-Only Jira Story-Update Notifications (Optional, 3x Daily)
+After you refine or size a story, Product Owners often reply in Jira comments or edit Acceptance Criteria, Story Notes, or the parent Epic's Feature Descriptions. To let the local dashboard check Jira three times a day and alert you without touching your files, copy `.env.example` to `.env` in the workspace root:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and fill in your read-only Jira credentials:
+
+```ini
+JIRA_BASE_URL=https://brompton.atlassian.net
+JIRA_EMAIL=you@brompton.com
+JIRA_API_TOKEN=your_read_only_api_token
+JIRA_CHECK_SLOTS=09:00,14:00,20:00
+```
+
+- **Strict 3x-daily schedule**: The checker (`dashboard/jira-sync.mjs`) runs at **09:00 (morning)**, **14:00 (afternoon)**, and **20:00 (night)** in your local time and records completed slots in `.scratch/work/_jira-schedule.json` (git-ignored). If your laptop was asleep at 09:00 and you start the dashboard at 09:45, it runs the morning check once and then makes zero Jira calls until 14:00.
+- **100% read-only and non-destructive**: Every Jira call is an HTTP `GET`. When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, or `agent-tech-spec.md`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
+- **Works without `.env` too**: `.env` is git-ignored. If you leave it unconfigured, `/bearings` and `/sync-ticket` still check Jira on demand in Agent Chat through the Atlassian MCP.
+
+### Step 3: Launch Your Daily Engineering Dashboard (`http://127.0.0.1:4321`)
+Run this command from the workspace root (or double-click `start-dashboard.cmd`) to start the zero-dependency local web workbench:
+
+```powershell
+.\start-dashboard.ps1
+```
+
+- **No `npm install`**: Uses only built-in Node.js modules (`http`, `fs`, `path`, `url`), so it runs on a corporate machine without an npm registry or a proxy. The one outside file is Three.js for the 3D robot, which the browser fetches from a CDN (see the Agent Companion Pod below).
+- **Live SSE sync**: Watches `.scratch/work/`, `.wiki/`, and `.cursor/rules/`. When the agent finishes `/refine-story`, `/technical-analysis`, or `/stow-knowledge`, the browser updates on its own.
+- **Main Views & Slide-Over Command Drawer**:
+  1. **Tickets View**: The sidebar lists each Epic with its child stories grouped under collapsible implementation waves, so a 15-story Epic reads as five short groups instead of one long list. The `By Wave` button switches to a flat step order, and the `Any status`, `Blocked`, `Has PO Qs`, and `Ready` chips isolate the tickets that need attention in one click. Stage, repo, and epic filters sit behind the `Filters` button, and `All Roadmap` versus `Scaffolded` controls whether stories without a ticket folder appear.
+     - The ticket header shows a six-step lifecycle stepper (`Refining`, `Blocked on PO`, `Tech Spec`, `Ready to Build`, `In Review`, `Done`). Clicking a step moves the ticket to that stage. Below the stepper, a next-step bar names the recommended action in plain English, shows the model tier for that step, and carries one primary button that copies the slash command. When the manifest recommends a frontier model, the bar also shows the reason.
+     - The `Overview & Triage` tab shows each part of `brief.md` once. It opens with three triage cards (settled, feasibility mismatch, product contradiction) with item counts, followed by one card per requirement with filters for blocked and ready, the 30-second pitch, the likely refinement questions as expandable answers, and the walkthrough. The raw `brief.md` stays behind a `View raw brief.md` toggle.
+     - Click `+ New Ticket` to scaffold a ticket folder from `.scratch/work/_templates/`. The other tabs are `PO Questions`, `Tech Spec`, and `PR & QA Handover`, each with one-click copy buttons for Jira, Slack, PRs, and `@QA`.
+     - Copy buttons change to `Copied!` for about a second. The dashboard remembers scroll position and which sections are expanded when a file changes on disk, and it holds back live updates while you edit. Leaving an editor with unsaved changes asks for confirmation, and `Ctrl+S` saves from inside the editor.
+     - Keyboard shortcuts: `1` to `4` switch ticket tabs, `[` and `]` (or `Alt+Up` and `Alt+Down`) move to the previous or next ticket, `Ctrl+K` opens search, `Esc` leaves the editor or closes a dialog, and `?` opens the command drawer with the full list.
+  2. **Epic & UML Map**: On any Epic or child story, click **Epic & UML Map** (or the sidebar `Map` button) to open an interactive diagram modal with (a) chronological Implementation Flow swimlanes and dependency arrows, and (b) a UML-style component package view (`entry-points`, `page-form`, `composables-services`, `integrations`, `analytics-config`). Click a node to inspect prerequisites, dependents, and Working Fallback notes; unscaffolded roadmap stories can be scaffolded in one click. Works for any future Epic via `epicRoadmap` / `parentEpicId`. `BS-3798` is the current example.
+  3. **Knowledge Base (`.wiki/`) View**: Browse, search (`Ctrl+K`), and edit Layer 2 `.wiki/` pages while keeping Layer 1 `.wiki/raw/` sources strictly read-only.
+  4. **Notification Bell**: The bell icon in the top bar shows a red count when a story you already refined has a new Jira comment or edit. Click it to open the panel. Each card lists what changed, who changed it, and which documents need updating, with three buttons: copy `/sync-ticket BS-XXXX`, open the ticket, or dismiss the card when the comment needs no document change. **Check now** runs an immediate check.
+  5. **Commands & Status Drawer**: Quick-copy any of the 12 slash commands (including `/triage-bug` for Bug tickets), inspect repository mount status, and monitor the 75-line anti-bloat cap across `.cursor/rules/*.mdc`.
+  6. **Agent Companion Pod (3D robot)**: The `Agent Bot` button in the top bar spawns or hides a small 3D robot named Brommie that floats directly on the page, with no panel around it. By default you see only the robot. A one-line status bubble appears above it while an agent is working or when you hover over it, with the ticket ID as a link that opens that ticket. Clicking the robot makes it wave and opens a small controls menu that holds the squad strip, the `Wave`, `Idle`, and `Copy Cmd` buttons, the zone (`Refinement Studio`, `Codebase Vault`, `Spec Forge`, `Test & Review Arena`, `Wiki Library`, or `Standby Dock`), and the hide button. Click the robot again, click anywhere else, or press `Esc` to close the menu. Drag the robot to turn it, and drag the menu header to move the robot around the page. When you hide the robot, the 3D drawing stops completely and uses no processor time.
+     - **How the robot knows what is happening**: The dashboard server watches `.scratch/work/`, `.wiki/`, and `.cursor/rules/`. When `po-questions.md` changes for `BS-3799`, Brommie moves to the Refinement Studio and starts reading. When `manifest.json` moves a ticket to `BLOCKED_ON_PO`, it tilts its head and its antenna turns amber. When a ticket reaches `DONE`, it spins and celebrates. After 45 seconds with no changes it returns to the Standby Dock. This is a reading of file changes, so it reflects what landed on disk and not what a chat window is thinking.
+     - **`+ Add Agent`**: Pick a task (for example `/refine-story`), a ticket, and optionally a bot role, then choose `Spawn & copy command`. The pod adds a new robot to the squad, places it in the zone for that task, and copies the slash command so you can paste it into Agent Chat. The dashboard does not start a chat for you. Each robot has its own colour and prop (blueprint cube, clipboard, scanner loupe, shield, tome, or pointer). Click a name in the squad strip to look at that robot, or its `×` to remove it. The squad holds up to 8 robots, and Brommie cannot be removed.
+     - **Where the state lives**: `.scratch/agent-sessions.json` (git-ignored) stores the squad, and `GET /api/agents` returns the same data. The planned 3D Isometric World page will read that endpoint and reuse `createAgentRobotMesh()` from `dashboard/public/robot-companion.js`.
+     - **Needs internet once per page load**: The robot is drawn with Three.js loaded from `cdn.jsdelivr.net`. If the CDN cannot be reached, the pod shows a flat 2D robot with the same status text, and everything else keeps working.
+
+---
+
+## 2. Day-1 Setup: Extracting the Live Codebases (`/extract-architecture`)
+
+Once you open this folder alongside your live `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` repositories, run these two commands in agent chat (**Scout mode, read-only on your repos**):
+
+### 2.1 Macro Repository Map (`Tier A`)
+Use **Tier Fast**:
+```text
+/extract-architecture repo-map
+```
+*What it does*: Runs `scripts/graphify-sync.ps1`, seeds `.wiki/architecture/` from the community hubs in `.scratch/graphify/*/graphify-out/GRAPH_REPORT.md`, then confirms `package.json`, `nuxt.config.js`, storefront types, composables, middleware, Stencil checkout scripts, and Lambda handlers. It stamps the latest `git` commit SHAs into `.wiki/architecture/` and updates `.wiki/INDEX.md`.
+
+### 2.2 Deep Feature Slice Extraction (`Tier B`)
+Whenever you start working on a feature area (for example, Store Finder, Test Ride Emails, Bloomreach CMS Config, PDP Sticky Bar, or CycleScheme Checkout), use **Tier Standard**:
+```text
+/extract-architecture composables/useStoreFinder
+```
+or:
+```text
+/extract-architecture integrations/src/testRide
+```
+*What it does*: Traces the vertical slice from Vue components $\rightarrow$ composables/`ssrRef` $\rightarrow$ server middleware $\rightarrow$ external APIs $\rightarrow$ 11-storefront config $\rightarrow$ existing `.spec.ts` unit tests, and files a permanent guide into `.wiki/domain/` and `.wiki/invariants/`.
+
+---
+
+## 3. Your Daily End-to-End Ticket Lifecycle
+
+```mermaid
+flowchart LR
+    A["1. /bearings\n(Check active work + 3x/day Jira slot)"] --> B["2a. /refine-story\n(Story Co-BA Triage)"]
+    A --> B2["2b. /triage-bug\n(Bug RCA + Fix Plan)"]
+    A -.->|"If Jira comment/edit detected"| B3["2c. /sync-ticket\n(Surgical Delta Sync)"]
+    B --> C["3. /teach-me\n(Deep plain-English walkthrough)"]
+    B2 --> C
+    B3 --> D["4. /technical-analysis\n(Tier S/M/L Jira + 9-Point AI Spec + Dev SPs)"]
+    C --> D
+    D --> E["5. /implement-ticket\n(Red-Green Verifier Loop)"]
+    E --> F["6. /senior-review\n(Paged-Senior Diff Audit)"]
+    F --> G["7. /stow-knowledge\n(Compound into .wiki/)"]
+    G -.->|"Periodic Meta-Upgrade"| H["8. /evolve-workflow\n(Audit & Upgrade Layer 3)"]
+```
+
+---
+
+### Stage 1: Orient Yourself at the Start of the Day (`/bearings`)
+- **Recommended Model**: Tier Fast
+- **Prompt**:
+  ```text
+  /bearings
+  ```
+- **What You Get**: Runs the slot-aware Jira drift check (`node dashboard/jira-sync.mjs check --slot-aware`, making zero Jira calls if the current morning, afternoon, or night slot already ran) and opens with a **"Jira Updates Detected (Action Needed)"** callout if any refined ticket has unread Jira comments or edits. Then gives a 30-second summary of all active tickets in `.scratch/work/`, which requirements are `GREEN` vs. `RED` (blocked on Product), `.wiki/` health, and the exact recommended build order.
+
+---
+
+### Stage 2a: Co-BA Dev Refinement & Question Triage (`/refine-story`)
+When a **Story** ticket moves from **Backlog $\rightarrow$ Dev Refinement** without a Business Analyst:
+- **Recommended Model**: Tier Standard (single story) or Tier Deep (multi-story / Epic)
+- **Prompt**:
+  ```text
+  /refine-story BS-3799
+  ```
+- **How It Protects You from Random/Noisy Questions**:
+  1. It climbs the **Ponytail 7-Rung Resolution Ladder** first. It checks Jira field edit timestamps (`Feature Descriptions` vs `Story Description`), struck-through scenarios, tech lead comments, `.wiki/`, and live code.
+  2. It sorts every scenario into **3 Buckets**:
+     - **Bucket A (Straightforward & Settled)**: Resolved from the ticket or the code, then written into `brief.md` with the evidence, so you can answer if a teammate asks. It does not become a Product Owner question.
+     - **Bucket B (Technical Feasibility Mismatch)**: Where the ticket assumes an API or behavior that doesn't exist in code. Translated into a jargon-free PO question with a concrete **Recommended Fallback**.
+     - **Bucket C (True Customer Experience Contradiction)**: Where two active artefacts conflict (e.g., story AC vs. story note). Framed as a crisp **Option A vs. Option B** choice for Product.
+- **Files Generated in `.scratch/work/<TICKET-ID>/`**:
+  - `brief.md`: Connected plain-English walkthrough, embedded code snippets, Mermaid diagram, and your **"How to Defend This in Refinement"** 3-minute mental model.
+  - `po-questions.md`: Clean fenced block ready to copy-paste into Jira/Slack for the PO (zero internal variable names), plus internal fallback notes below.
+  - `manifest.json`: Dashboard status contract (`GREEN` vs `RED` counts) plus the initial `jiraSync` baseline (`node dashboard/jira-sync.mjs ack BS-XXXX`) so future Jira comments or edits trigger a notification. If you run `/refine-story` on a ticket that already has refined artifacts, its Step 0 Jira Drift Gate stops and routes you to `/sync-ticket BS-XXXX` instead of overwriting from scratch.
+
+---
+
+### Stage 2b: Bug Triage, Probable RCA & Fix Plan (`/triage-bug`)
+When the Jira issue type is **Bug** (or you need a root-cause breakdown before coding a defect):
+- **Recommended Model**: Tier Standard (single-repo) or Tier Deep (multi-repo / deep regression). Escalate to the largest available model for Nuxt 2 `ssrRef` hydration bugs or `brompton-cornerstone` checkout/payment defects.
+- **Prompt**:
+  ```text
+  /triage-bug BS-XXXX
+  ```
+  *(Alias: `/bug-triage BS-XXXX`)*
+- **What the 8-Stage Pipeline Does**:
+  1. **Intake & Evidence Normalization**: Preserves raw steps, expected/actual, environment/storefront, stack traces, and redacts PII and secrets.
+  2. **Validity, Noise & Duplicate Check**: Read-only JQL plus `.scratch/work/` and `.wiki/` similarity (component and failure signature, not generic words on their own).
+  3. **Failure Classification & Routing**: Application, external API, env/config, data/CMS, or flaky test, then a route to `brompton-vsf`, `cornerstone`, or `integrations`.
+  4. **Severity vs. Priority (kept separate)**: Severity is technical impact (`CRITICAL` to `LOW`). Priority is business urgency (`P1` to `P4`).
+  5. **Symptom vs. Probable RCA**: A causal chain with Confidence, Alternatives, and a Next Verification Step. The cause stays a hypothesis until that step passes.
+  6. **Bug 3-Bucket Triage & Disposition**: **A** confirmed in code, **B** missing QA, env, or upstream evidence, **C** a bug report that conflicts with the intended experience or needs a priority choice. Disposition: Immediate Fix, Schedule in Sprint, Await Clarification, or Close (Duplicate/By Design).
+  7. **Surgical Fix Plan**: Two files, a size-adaptive Tier S/M/L `jira-tech-analysis.md` and a full 9-point `agent-tech-spec.md`, plus calibrated Dev Total SPs.
+  8. **Human Review Gate**: Dashboard `manifest.json` gets `ticketType: "BUG"`, `bugTriage`, and `devStoryPoints`. Jira stays read-only.
+- **Files Generated in `.scratch/work/<TICKET-ID>/`**:
+  - `brief.md` (from `bug-brief.template.md`): Intake, causal Mermaid, RCA hypothesis table, defendability pitch, fix blast-radius matrix, Bug 3-Bucket summary.
+  - `po-questions.md`: Copy-ready `@QA` repro requests and/or `@PO` behavior/priority questions.
+  - `jira-tech-analysis.md`: Tier S/M/L copy-ready Root Cause & Fix Plan for Jira.
+  - `agent-tech-spec.md`: Full 9-Point AI-Agent Spec for `/implement-ticket`.
+  - `manifest.json`: Includes optional `bugTriage` and `devStoryPoints`.
+- **Dashboard**: Creating a ticket with Type = `Bug` scaffolds the bug brief and recommends `/triage-bug BS-XXXX` automatically.
+
+---
+
+### Stage 2c: Keep a Refined Ticket Current With Jira (`/sync-ticket`)
+Product Owners answer questions in Jira comments, and stories get edited after refinement. The workflow notices both and asks you before it changes anything.
+- **Recommended Model**: Tier Standard
+- **How detection works**: The dashboard reads Jira three times a day, at 09:00 (morning), 14:00 (afternoon), and 20:00 (night). It records the result in each ticket's `manifest.json` under `jiraSync`. If you open the dashboard at 09:40, it runs the morning check once and then stays quiet until 14:00. Restarting the dashboard inside the same window makes no extra Jira calls. Change the times with `JIRA_CHECK_SLOTS` in `.env`.
+- **One-time setup**: Copy `.env.example` to `.env` and add a read-only Jira token. Git ignores `.env`. Without it, `/bearings` still reports what the last check found, and `/sync-ticket` can read the ticket through the Atlassian MCP.
+- **What you see**: A count on the bell icon, a "Jira updated" badge on the ticket in the sidebar, and a "Jira story updated" next step on the ticket itself.
+- **What you do**: Open the bell, read the card, then copy and run:
+  ```text
+  /sync-ticket BS-3799
+  ```
+  The skill shows the changes, moves answered questions into Bucket A in `brief.md`, flips resolved `RED` rows to `GREEN`, updates `po-questions.md`, rewrites the Working Fallback in the tech specs if they exist, and resets the Jira baseline so the notification clears.
+- **Safety gate**: `/refine-story`, `/technical-analysis`, and `/implement-ticket` stop and point you to `/sync-ticket` while a ticket has an unread update, so a spec or a change is never built on old requirements.
+- **From a terminal**: `node dashboard/jira-sync.mjs check --slot-aware` runs the same check the dashboard runs. Add a ticket id to check one ticket now, or use `ack BS-XXXX` to take the current Jira state as the baseline. Every Jira request is a read.
+
+---
+### Stage 3: Understand a flow (`/teach-me`)
+Before a refinement call, or whenever a composable, SSR state (`useAsync`/`ssrRef`), or integration is unfamiliar:
+- **Recommended Model**: Tier Fast (or Tier Standard for deep SSR/cross-repo flows)
+- **Prompt**:
+  ```text
+  /teach-me BS-3799
+  ```
+- **What You Get**:
+  1. **Layer 1 (60-Second Big Picture)**: Plain-English story of what happens for the customer (explaining every Brompton term on first use).
+  2. **Layer 2 (Visual Mermaid Diagram)**: Exact sequence/data flow diagram.
+  3. **Layer 3 (Guided Code Walkthrough)**: Relevant code snippets embedded directly in the chat so you never have to hunt through files manually.
+  4. **Layer 4 ("How to Defend This in Refinement")**: Your 30-second pitch, why we chose this surgical approach, and ready answers to tough questions senior devs might ask.
+
+---
+
+### Stage 4: Dual Technical Analysis + Dev Total SPs (`/technical-analysis`)
+Once you are ready to populate the Jira **Technical Analysis** field (`customfield_11167`) and size the story:
+- **Recommended Model**: Tier Standard
+- **Prompt**:
+  ```text
+  /technical-analysis BS-3799
+  ```
+  You can generate the Technical Analysis while Product questions are still open. The skill writes the provisional Working Fallback and the difference if Product picks the other option. If `manifest.json` has `jiraSync.stale === true` (unread Jira comments or story edits), Step 0 stops and shows the alert so you can run `/sync-ticket BS-3799` before generating the spec.
+- **Dev Total SPs** (`1 SP` ≈ 4 hours tracked coding, unit tests, story testing, and PR):
+  - Formula: Base Scope + UI/SDK + CMS/External + SSR/Blast-Radius (`0.5` increments)
+  - Complexity Tier: **S** (`0.5–1.5`), **M** (`2.0–3.5`), **L** (`4.0+` or cross-repo)
+- **What You Get**:
+  1. **`jira-tech-analysis.md`**: Size-adaptive copy for the Jira field (Tier S concise change card, Tier M standard spec, Tier L deep breakdown). Small and medium stories stay in sentences. Before the skill finishes, the fenced block must pass the natural-prose checklist: full sentences, a customer name for each area, shared market behaviour followed by the differences, and sizing comparisons written as `BS-XXXX (Y.Y SP — what that story was)`.
+  2. **`agent-tech-spec.md`**: Full 9-point spec (invariants, exact files and lines, blast radius, red-green verifier) for `/implement-ticket` and `/senior-review`.
+  3. **`manifest.json` field `devStoryPoints`**: Total, tier, four factor scores, rationale, and reference tickets.
+- **Dashboard**: Tech Spec tab toggles **Jira (Human / Three Amigos)** vs **AI Agent Spec**, and shows the Dev Total SPs + Tier badge with factor breakdown.
+
+---
+
+### Stage 5: Implement with Karpathy's Verifier Loop (`/implement-ticket`)
+When Product answers (or you decide to code against the documented **Working Fallback**):
+- **Recommended Model**: Tier Standard (Single repo). Escalate to the largest available model if the change spans 2 or more repos or a test fails twice.
+- **Prompt**:
+  ```text
+  /implement-ticket BS-3799 using the provisional Working Fallback
+  ```
+- **What It Does (Ship Mode)**:
+  0. **Pre-Implementation Jira Drift & Blocker Gates**: Stops if `manifest.json` has `jiraSync.stale === true` (unread Jira comments or edits) and asks you to run `/sync-ticket BS-XXXX` first so code is never built against stale requirements. If any requirement is still `RED`, asks whether to build against the Working Fallback or `GREEN` items only.
+  1. **Step 1 (Read Before Write)**: Reads target files, types, shared callers, and existing `.spec.ts` files.
+  2. **Step 2 (Baseline Lock)**: Runs existing unit tests to prove untouched callers start `GREEN`.
+  3. **Step 3 (Red Phase)**: Writes the new unit tests for the ticket's Acceptance Criteria first and confirms they fail (`RED`).
+  4. **Step 4 (Green Phase)**: Writes the minimal surgical code until all new and existing unit tests pass (`GREEN`).
+  5. **Step 5 (Lint & Postman Sync)**: Runs ESLint/TypeScript checks and updates Postman collections if API contracts changed.
+  6. **Step 6 (Handover Generation)**: Writes copy-ready PR description and `@QA` handover instructions into `.scratch/work/<TICKET-ID>/pr-and-qa-handover.md`.
+  The agent never runs `git commit` or `git push`. You keep control of Git.
+
+---
+
+### Stage 6: Paged-Senior Code Review (`/senior-review`)
+Before you commit and push your branch:
+- **Recommended Model**: Tier Deep
+- **Prompt**:
+  ```text
+  /senior-review BS-3799
+  ```
+- **What It Audits**: Reviews your local `git diff` plus the full files of untouched shared callers for accidental regressions, `ssrRef` hydration mutations, `NUXT_ENV_*` mapping traps, 11-storefront breaks, and GDPR/PII leaks in GTM `dataLayer`, outputting `🔴 BLOCKER`, `🟡 NIT / SMELL`, or `🟢 VERIFIED SAFE`.
+
+---
+
+### Stage 7: Compound Knowledge & Check Wiki Health (`/stow-knowledge` & `/wiki-lint`)
+After finishing a refinement or implementation:
+- **Recommended Model**: Tier Standard (for `/stow-knowledge`) or Tier Fast (for `/wiki-lint`)
+- **Prompts**:
+  ```text
+  /stow-knowledge BS-3799
+  ```
+  and after pulling `dev`/`development` from teammates:
+  ```text
+  /wiki-lint
+  ```
+- **What They Do**:
+  - `/stow-knowledge` folds new code citations, edge cases, and ADRs from `.scratch/work/<TICKET-ID>/` into `.wiki/` and logs the operation in `.wiki/LOG.md`. When the local graph exists, it also records the verified nodes with `graphify save-result` and `graphify reflect` under `.scratch/graphify/`.
+  - `/wiki-lint` checks `git diff` between the commit SHA recorded in `.wiki/INDEX.md` and `HEAD`, flagging and updating any `.wiki/` page whose underlying source files were modified by teammates. It also compares Graphify `built_at_commit` with those SHAs and surfaces stale graph lessons.
+
+---
+
+### Stage 8: Periodic Workflow Self-Improvement (`/evolve-workflow`)
+Domain pages in `.wiki/` (Layer 2) update during ticket work. The workflow files themselves (Layer 3: `AGENTS.md`, `.cursor/rules/`, `.cursor/skills/`, `.cursor/agents/`, `.scratch/work/_templates/`) stay as they are until you ask for a workflow change.
+- **Recommended Model**: Tier Standard
+- **Three Ways to Use It**:
+  1. **Retrospective Friction Audit (After Finishing a Few Tickets)**:
+     ```text
+     /evolve-workflow retro
+     ```
+  2. **Add a Feature or Optimize the Workflow**:
+     ```text
+     /evolve-workflow add a field for Jira Sprint ID to manifest.schema.json and brief.template.md
+     ```
+  3. **Audit Rule Token Budgets (`75-Line Anti-Bloat Cap`)**:
+     ```text
+     /evolve-workflow lint-rules
+     ```
+
+---
+
+## 4. Model Selection Cheat Sheet (Tiers, Not Tools)
+
+Skills name a capability tier. You pick the concrete model in whichever tool you opened. A suggested mapping:
+
+| Tier | Cursor | Claude Code |
+| :--- | :--- | :--- |
+| **Fast** | A small or medium-effort model | Claude Haiku or Sonnet |
+| **Standard** | A comparable mid-size, high-effort model | Claude Sonnet |
+| **Deep** | The largest or highest-effort model on offer | Claude Opus |
+
+| Workflow Task / Skill | Default Tier | When to Switch to Tier Deep | When to Escalate to the largest available model |
+| :--- | :--- | :--- | :--- |
+| `/bearings`, `/wiki-lint`, `/extract repo-map` | **Fast** | Rarely needed | Not needed |
+| `/teach-me` | **Fast** | Deep multi-composable SSR hydration flows | Complex cross-repo architecture debugging |
+| `/refine-story` | **Standard** | Reconciling 3–9 sibling stories in an Epic | Reconciling **10+ stories** with conflicting prototype & edit histories |
+| `/triage-bug` | **Standard** | Multi-repo regressions or deep blast-radius RCA | Nuxt 2 `ssrRef` hydration bugs, **2+ repos**, or **checkout/payment** (Adyen, CycleScheme, JobRad) defects |
+| `/technical-analysis` | **Standard** | High blast-radius shared composable changes | Specs spanning **2+ repositories** (`vsf` + `cornerstone` + `integrations`) |
+| `/implement-ticket` | **Standard** | Complex mocking in Jest/Vue Test Utils | If a unit test fix **fails twice in a row**, or touches **checkout/payment state machines** (Adyen, CycleScheme, JobRad) |
+| `/senior-review` | **Deep** | Default is Deep | Second-opinion audit on checkout/payment or PII-sensitive endpoints |
+| `/sync-ticket` | **Standard** | Many tickets changed at once | Not needed |
+| `/evolve-workflow` | **Standard** | Full-workspace retrospective across 5+ tickets | Designing a complex new multi-agent sub-pipeline |
