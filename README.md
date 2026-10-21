@@ -2,7 +2,7 @@
 
 A human-in-the-loop workspace for the Brompton Bicycle e-commerce platform (`brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`). The working rules come from Andrej Karpathy's 5-pillar playbook, the Firstmate pattern (Scout mode for reading, Ship mode for coding), and the Ponytail 7-rung resolution ladder.
 
-Start with [`USAGE_GUIDE.md`](USAGE_GUIDE.md). It covers setup, the daily ticket workflow, the slash commands, and which model to use.
+Start with [`USAGE_GUIDE.md`](USAGE_GUIDE.md). It covers setup, the daily ticket workflow, the slash commands, and which model to use. If you are picking up work already in progress, read [`HANDOVER.md`](HANDOVER.md) for the one-time machine setup and the current ticket snapshot.
 
 The workflow works the same in Cursor and in Claude Code, and it never learns which one you opened. Clone the repository, put `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` inside the folder or next to it, then run `npm run setup` (or `.\scripts\setup-workspace.ps1`) once. After that, open the folder in either tool. You can use both on the same day, one agent per task. Git ignores the three product repositories, `.env`, and the generated code graphs. It tracks `.wiki/`, the refined `BS-XXXX` ticket folders under `.scratch/work/`, and the ticket templates. To pull workflow, `.wiki/`, and ticket updates from teammates without losing local uncommitted ticket edits, run `npm run update` (or `.\update-workspace.ps1`).
 
