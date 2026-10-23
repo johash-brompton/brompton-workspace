@@ -37,13 +37,33 @@
   "devStoryPoints": {
     "total": 2.5,
     "tier": "M",
-    "baseScopeSp": 2.0,
+    "baseScopeSp": 2,
     "uiAndSdkSp": 0.5,
-    "cmsAndExternalSp": 0.0,
-    "ssrAndBlastRadiusSp": 0.0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0,
     "rationale": "Base 2.0 covers the model control, Any model rules, the product-name match, and unit tests. UI 0.5 covers the grouped list. No Bloomreach field, no Randem call, and no shared finder state. BS-3801 is the page shell this section fills and is not the sizing comparison.",
     "referenceTickets": [
       "BS-3431 (2.0 SP — logic for list page component display)"
     ]
+  },
+  "jiraSync": {
+    "issueUpdated": null,
+    "parentEpicUpdated": null,
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
+    "fieldsHash": {
+      "summary": null,
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": null,
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-10-23T11:23:02.266Z",
+    "lastCheckedAt": "2026-10-23T11:23:02.266Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
   }
 }

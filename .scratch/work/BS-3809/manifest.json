@@ -33,5 +33,25 @@
     "jiraTechAnalysis": null,
     "agentTechSpec": null,
     "prAndQaHandover": null
+  },
+  "jiraSync": {
+    "issueUpdated": null,
+    "parentEpicUpdated": null,
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
+    "fieldsHash": {
+      "summary": null,
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": null,
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-10-23T11:23:02.279Z",
+    "lastCheckedAt": "2026-10-23T11:23:02.279Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
   }
 }

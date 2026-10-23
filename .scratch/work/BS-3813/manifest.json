@@ -8,7 +8,9 @@
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
-  "targetRepositories": ["brompton-vsf"],
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 4,
@@ -20,7 +22,14 @@
   "wikiStowed": false,
   "implementationOrder": 15,
   "implementationPhase": "Wave 5: Analytics & Telemetry",
-  "dependsOn": ["BS-3805", "BS-3807", "BS-3808", "BS-3809", "BS-3810", "BS-3811"],
+  "dependsOn": [
+    "BS-3805",
+    "BS-3807",
+    "BS-3808",
+    "BS-3809",
+    "BS-3810",
+    "BS-3811"
+  ],
   "umlLayer": "analytics-config",
   "lastUpdated": "2026-10-21",
   "artifacts": {
@@ -29,5 +38,25 @@
     "jiraTechAnalysis": null,
     "agentTechSpec": null,
     "prAndQaHandover": null
+  },
+  "jiraSync": {
+    "issueUpdated": null,
+    "parentEpicUpdated": null,
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
+    "fieldsHash": {
+      "summary": null,
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": null,
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-10-23T11:23:02.296Z",
+    "lastCheckedAt": "2026-10-23T11:23:02.296Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
   }
 }
