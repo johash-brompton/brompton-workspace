@@ -3,9 +3,9 @@
 > **🎯 Model Fit**: Tier Standard | **Operating Mode**: Scout (Read-Only Product Code)
 > **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact file paths, line ranges, interfaces, and Red-Green verifier steps.
 > **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier M).
-> **Specification Basis**: Final Agreed Requirements (4 GREEN / 0 RED, no open product questions)
+> **Specification Basis**: Final Agreed Requirements (3 GREEN / 0 RED, A3 withdrawn 21 Oct 2026, no open product questions)
 
-Verified against `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`). The Bloomreach page document at `/find-a-store/test-ride` is not in git and was not opened.
+Verified against `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`). Synced on 23 Oct 2026 against David Tidy's acceptance-criteria edit (21 Oct 09:53) and Asitha Navaratne's comment (21 Oct 10:21). No code was re-read for this sync, because the delta removes work and adds no new code path.
 
 ---
 
@@ -15,11 +15,11 @@ Verified against `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860d
 - **Verified Against**: branch `dev` @ commit `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`)
 - **Dev Total SPs**: `3.0` · **Complexity Tier**: `M`
 - **Specification Basis**: Final Agreed Requirements
-- **One-sentence outcome**: A customer in a market that has participating stores opens `/find-a-store/test-ride` and sees a hero, a heading, an intro, three empty sections in the order model, Closest store, contact details, and the published hire, subscription, and FAQ content under the form.
+- **One-sentence outcome**: A customer in a market that has participating stores opens `/find-a-store/test-ride` and sees a hero, a heading, an intro, three empty sections in the order model, Closest store, contact details, and nothing after the form except the layout footer.
 
 `brompton-cornerstone` and `brompton-integrations` stay untouched. This shell does not submit a request, does not email a dealer, and does not take an enquiry number. Model choices, store search, contact fields, the empty-market message, and the rest of the test-ride copy catalogue belong to BS-3802, BS-3803, BS-3804, BS-3799, and BS-3812.
 
-The acceptance criteria David Tidy saved at 14:14 UK time on 9 Oct 2026 are the requirements. That edit kept the hire, subscription, and FAQ scenario, removed the line that hid navigation, search, and chat, and kept store-page and Find a Store test-ride actions on today's screen. Asitha Navaratne's 13 Oct comment (an empty form, today's Find a Store visual language, one page for desktop and mobile) matches that split. His note that the prototype ends at Send Request does not withdraw the unstruck content scenario.
+The acceptance criteria David Tidy saved at 09:53 UK time on 21 Oct 2026 are the requirements. That edit deleted the hire, subscription, and FAQ scenario (A3). The earlier 14:14 edit on 9 Oct had already removed the line that hid navigation, search, and chat, and kept store-page and Find a Store test-ride actions on today's screen. Asitha Navaratne's 21 Oct 10:21 comment confirms the page ends after Send Request, and it says the ticket will be split into desktop and mobile with desktop designs to follow. Neither the second ticket nor the designs exist yet. This spec covers the whole page. Until the split lands, the working assumption is that BS-3801 keeps the route, the config group, the shell, and the mobile layout.
 
 ---
 
@@ -46,7 +46,7 @@ The acceptance criteria David Tidy saved at 14:14 UK time on 9 Oct 2026 are the 
 
 | Rung | Finding |
 | :--- | :--- |
-| 1. History & Sibling Check | David Tidy's 9 Oct 2026 14:14 acceptance criteria are the build. BS-3802, BS-3803, and BS-3804 fill the controls. BS-3808 keeps the new Test ride bar off this URL. BS-3799 owns the empty-market message. BS-3812 catalogues the remaining copy keys. |
+| 1. History & Sibling Check | David Tidy's 21 Oct 2026 09:53 acceptance criteria are the build (A3 deleted). Asitha's 21 Oct 10:21 comment ends the page at Send Request and splits desktop from mobile. BS-3802, BS-3803, and BS-3804 fill the controls. BS-3808 keeps the new Test ride bar off this URL. BS-3799 owns the empty-market message. BS-3812 catalogues the remaining copy keys. |
 | 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md` already records the missing route, the missing `<router-view>`, and `dynamic-page-container` on the catch-all. Re-read on `dev` @ `0a068e28` by [codebase navigator](b6814ea3-a250-4fb3-b94a-3a42462e12f4) and [blast-radius auditor](ad3b97c5-893e-4a50-98dc-bf61643bc0bc). No cited wiki line was stale. |
 | 3. Existing Composable / Service | Reuse the layout's existing `load()` of `vue-storefront/config`. Reuse `parseJson` the way bike registration reads a hero. Do not call `useStoreFinder()`, `useRandem`, or `StoreFinderMap`. |
 | 4. Platform Native | One sibling `routes.push` inside the existing `NUXT_ENV_STORE_FINDER_ENABLED === 'true'` block, before `sortRoutes`. Nuxt 2 already filled `routes` from `pages/` before `extendRoutes` runs. |
@@ -54,7 +54,7 @@ The acceptance criteria David Tidy saved at 14:14 UK time on 9 Oct 2026 are the 
 | 6. Minimal Extension | Optional `testRidePageConfig` on the config type, a `| null` store field, one `storeToRefs` entry, and one `?? null` assignment in `load()`. |
 | 7. New Logic (only if needed) | New page `pages/TestRide/TestRide.vue` plus its spec. UK English fallback and the missing-key error log live on that page. |
 
-**Chosen approach**: The address is not a Vue page today, so the catch-all is what a customer sees. Registering a sibling route at `/find-a-store/test-ride`, only while Find a Store is switched on, replaces that catch-all for this path. The new page reads an optional settings group the layout already loads, draws the hero and the three empty sections, and mounts the published content container so the hire, subscription, and FAQ blocks can stay. The page never writes `sf_results`, so a later visit to Find a Store still shows the finder's own search.
+**Chosen approach**: The address is not a Vue page today, so the catch-all is what a customer sees. Registering a sibling route at `/find-a-store/test-ride`, only while Find a Store is switched on, replaces that catch-all for this path. The new page reads an optional settings group the layout already loads, draws the hero and the three empty sections, and ends there with no Bloomreach container under the form. The page never writes `sf_results`, so a later visit to Find a Store still shows the finder's own search.
 
 ---
 
@@ -72,7 +72,7 @@ The acceptance criteria David Tidy saved at 14:14 UK time on 9 Oct 2026 are the 
 ### Create (if any)
 | File | Purpose |
 | :--- | :--- |
-| `pages/TestRide/TestRide.vue` | Hero, heading, intro, three empty sections, map region `#test-ride-map` inside Closest store, then `<br-component component="dynamic-page-container" />`. Reads `testRidePageConfig` with `storeToRefs`. Follows the bike-registration shape: `defineComponent`, `setup()` from `@nuxtjs/composition-api`. |
+| `pages/TestRide/TestRide.vue` | Hero, heading, intro, three empty sections, map region `#test-ride-map` inside Closest store, and nothing after the contact section. No `<br-component>` in the template. Reads `testRidePageConfig` with `storeToRefs`. Follows the bike-registration shape: `defineComponent`, `setup()` from `@nuxtjs/composition-api`. |
 | `pages/TestRide/TestRide.scss` | One responsive column. The map region is a sized empty box inside the Closest store section. |
 | `pages/TestRide/TestRide.spec.ts` | Red-green cases in section 9. |
 
@@ -94,8 +94,9 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDe
 ## 5. Technical Blockers & Story Dependencies
 | Item | Status | Impact |
 | :--- | :--- | :--- |
-| Open product questions | Resolved | None. The 9 Oct 2026 14:14 acceptance criteria are the build. |
-| Bloomreach page at `/find-a-store/test-ride` | Open as a pre-coding content check | The document is not in git. Before coding, open it. Mount `dynamic-page-container` unless the hire, subscription, and FAQ blocks sit in a container with another name. An empty area stays empty until editors publish the blocks. The Vue page is still HTTP 200. |
+| Open product questions | Resolved | None. The 21 Oct 2026 09:53 acceptance criteria are the build. |
+| Desktop and mobile split | Agreed 21 Oct, not yet created | Asitha will split the ticket, and desktop designs will be provided. Working assumption: BS-3801 builds the route, the config group, the shell, and the mobile layout (following today's Find a Store look). The desktop layout waits for the new ticket and its designs. Re-run `/sync-ticket BS-3801` when either appears. |
+| Bloomreach page at `/find-a-store/test-ride` | Resolved, no longer needed | A3 is withdrawn, so the page mounts no container. Anything published at that path stops showing once the route ships. Tell content editors before release. The Vue page is HTTP 200. |
 | `pages/_.vue` 404 | Resolved by the new route | Registering the route stops the catch-all. `pages/_.vue:37-40` will no longer set HTTP 404 for this path. Do not copy that 404 onto the new page. |
 | Layout page model | Resolved, leave it | `layouts/default.vue:3` renders `<br-page>` only when `content` is set. `onSSR` still calls Bloomreach `initialize` for the current path (`101-106`, `128-133`). A successful page model shows the new shell. A null model hides the header and the page together, which is how every route already behaves. |
 | BS-3812 copy catalogue | Does not block this page | This story creates `testRidePageConfig` and the hero, heading, intro, and three section headings. BS-3812 adds the remaining keys on this same object. It should not create a second section. If that story has already added the interface on the branch, extend it. |
@@ -120,7 +121,7 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDe
 | :--- | :--- | :--- |
 | `vue-storefront/config` group `testRidePageConfig` | Editors add the optional group on each channel. `heroImage` is a JSON string with `cdn_url`. `heading` and `intro` are rich text. The three section headings are plain strings. Publish UK English on the United Kingdom channel so the error log is reserved for channels that have not been filled. | The page shows the UK English sentences in section 4 and draws no hero image. |
 | `heroImageAltText` | Editors add alt text with the image. | The image renders with an empty alt. That absence is not an error log. |
-| Page document `/find-a-store/test-ride` | Editors keep hire, subscription, and FAQ in the container the developer mounts (expected name `dynamic-page-container`, confirmed before coding). | The area under the form stays empty. The request page still loads. |
+| Page document `/find-a-store/test-ride` | None. The page mounts no container. Editors should know that anything published at this path stops showing. | Not applicable. |
 | `NUXT_ENV_STORE_FINDER_ENABLED` | Already set to the string `true` in environments where Find a Store is on. No new variable. | The route is absent and the catch-all handles the path. |
 | `lang/*.json` | No new keys. | Not used for this shell. |
 
@@ -145,7 +146,7 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDe
 ### Unit test cases to add or update
 | Spec file | Case | Expected |
 | :--- | :--- | :--- |
-| `pages/TestRide/TestRide.spec.ts` | Mount with `testRidePageConfig` populated | Hero `src` is the parsed `cdn_url`. Heading, intro, and the three section headings render in order. `#test-ride-map` is inside the Closest store section. A `dynamic-page-container` component is present. |
+| `pages/TestRide/TestRide.spec.ts` | Mount with `testRidePageConfig` populated | Hero `src` is the parsed `cdn_url`. Heading, intro, and the three section headings render in order. `#test-ride-map` is inside the Closest store section. No `br-component` is rendered, and the contact section is the last child of the page root. |
 | `pages/TestRide/TestRide.spec.ts` | Module imports | The page module does not import `useStoreFinder`, `StoreFinderMap`, `StoreFinderBTRF`, or `StoreFinder.vue`. |
 | `pages/TestRide/TestRide.spec.ts` | `testRidePageConfig: null` | UK English sentences render. No hero image. `Logger.error` is called for `heroImage`, `heading`, `intro`, and the three section headings. Mock `useLogger`. Jest sets the real logger to `none` (`composables/useLogger/index.ts:15`), so an unmocked logger would hide the assertion. |
 | `pages/TestRide/TestRide.spec.ts` | Missing `heroImageAltText` with a valid image | The image renders with an empty alt. That key is not logged. |
@@ -166,7 +167,7 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDe
 
 ### QA smoke (human)
 - [ ] Happy path: With the store-finder flag on, open `/find-a-store/test-ride` on the UK shop. The hero, heading, intro, and three empty sections appear in order, and the header is present.
-- [ ] Content under the form: Scroll past the empty sections. The content container renders. Hire, subscription, and FAQ appear when that Bloomreach document contains them. An empty area is a content gap to record, including the container name that was mounted.
+- [ ] Page ends after the form: Scroll past the contact section. Only the site footer follows, and no hire, subscription, or FAQ content appears.
 - [ ] Missing settings: On France, while that channel's group is empty, the UK English sentences show and the hero image is absent.
 - [ ] Chrome that must be absent: The booking overlay and the product sticky bar are absent. Search is present, and on Global the search box stays hidden.
 - [ ] Untouched regression: On `/find-a-store/stores/:id`, Book a Test Ride still opens the overlay on that page. `/find-a-store` still shows search, results, and the map.
@@ -179,6 +180,6 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDe
 ---
 
 ## How to Defend This in Refinement
-- **Why this approach**: The acceptance criteria ask for one page at `/find-a-store/test-ride` with a hero, an intro, three sections in a fixed order, and the existing content underneath. A sibling route plus a content container delivers that page and leaves Find a Store's search on its current screen.
+- **Why this approach**: The acceptance criteria ask for one page at `/find-a-store/test-ride` with a hero, an intro, and three sections in a fixed order, and since 21 Oct the page ends after the form. A sibling route delivers that page and leaves Find a Store's search on its current screen. The desktop and mobile split changes the delivery order but leaves the address and the page the same.
 - **Alternatives rejected**: Pointing the URL at `StoreFinder.vue` would show today's search, because any route name other than `store-finder-details` is the finder. Calling `useStoreFinder()` would overwrite `sf_results`. Reusing `StoreFinderMap` unchanged would send a pin click to a store page.
 - **Invariants protected**: Randem stays the dealer directory. The 300-mile search stays a BS-3799 question. `sf_results` stays the Find a Store list. Header and search stay, because the 14:14 edit removed the hide-navigation line. The new page does not copy the overlay's hashed email and phone event.

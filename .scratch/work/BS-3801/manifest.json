@@ -4,7 +4,7 @@
   "title": "Request page: /find-a-store/test-ride layout and intro",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3801",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "READY_FOR_TECH_SPEC",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -13,8 +13,8 @@
   ],
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
-    "total": 4,
-    "green": 4,
+    "total": 3,
+    "green": 3,
     "red": 0
   },
   "openPoQuestionsCount": 0,
@@ -26,7 +26,27 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-19",
+  "lastUpdated": "2026-10-23",
+  "jiraSync": {
+    "issueUpdated": null,
+    "parentEpicUpdated": null,
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
+    "fieldsHash": {
+      "summary": null,
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": null,
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-10-23T11:18:37.634Z",
+    "lastCheckedAt": "2026-10-23T11:23:02.264Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
+  },
   "artifacts": {
     "brief": ".scratch/work/BS-3801/brief.md",
     "poQuestions": ".scratch/work/BS-3801/po-questions.md",
@@ -35,13 +55,13 @@
     "agentTechSpec": ".scratch/work/BS-3801/agent-tech-spec.md"
   },
   "devStoryPoints": {
-    "total": 3.0,
+    "total": 3,
     "tier": "M",
     "baseScopeSp": 2.5,
-    "uiAndSdkSp": 0.0,
+    "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0.5,
-    "ssrAndBlastRadiusSp": 0.0,
-    "rationale": "One new test-ride page, a sibling route, an optional Bloomreach settings group, and unit tests. Half a point above BS-3662 because of that settings group. No Maps SDK and no write to the shared Find a Store results.",
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "One new test-ride page, a sibling route, an optional Bloomreach settings group, and unit tests. Half a point above BS-3662 because of that settings group. No Maps SDK and no write to the shared Find a Store results. Covers the whole page; provisional until the desktop/mobile split agreed on 21 Oct 2026 creates the second ticket.",
     "referenceTickets": [
       "BS-3662 (2.5 SP — Convert Login from popup to dedicated page: new page, new route above the catch-all, header change)",
       "BS-3679 (2.5 SP — Convert Account Creation from popup to dedicated page: same page-and-route shape)"
