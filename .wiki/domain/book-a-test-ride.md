@@ -3,7 +3,7 @@
 - **Repository**: `brompton-vsf` (form, store search, dealer email) and `brompton-integrations` (enquiry-number counter)
 - **Branch**: `dev`
 - **Last Verified Commit**: `brompton-vsf` @ `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`); `brompton-integrations` @ `edfdf56` (full `edfdf56bea8f68c7b3d14a43c5052f56c5fe42aa`)
-- **Last Updated**: `2026-10-21`
+- **Last Updated**: `2026-10-23` (BS-3800 form-sort boundary; overlay code still `0a068e28`)
 - **Status**: Live domain slice
 - **Related Pages**: [brompton-vsf.md](../architecture/brompton-vsf.md), [brompton-integrations.md](../architecture/brompton-integrations.md), [cross-system-contracts.md](../invariants/cross-system-contracts.md)
 
@@ -194,7 +194,7 @@ All 11 storefronts share this flow: Belgium, France, Germany, Global, Italy, Jap
 
 Global has commerce switched off, so the shop product page is not the normal entry there. Its Find a Store default is still London, the same point as the United Kingdom.
 
-Customer-facing strings for **Find your nearest store** and **Book a Test Ride** are in `lang/en.js`, `lang/en-US.js`, `lang/en-SG.js`, `lang/de.js`, `lang/es.js`, `lang/fr.js`, `lang/it.js`, `lang/ja.js`, and `lang/nl.js`. Date and time labels go through the same `$t` lookup. The date parser assumes the time is the last word, which the unit test locks for a Dutch time token such as `Ochtend` (`StoreFinderBTRF.spec.ts:171-175`).
+Customer-facing strings for **Find your nearest store** and **Book a Test Ride** are in `lang/en.js`, `lang/en-US.js`, `lang/en-SG.js`, `lang/de.js`, `lang/es.js`, `lang/fr.js`, `lang/it.js`, `lang/ja.js`, and `lang/nl.js`. Date and time labels go through the same `$t` lookup. The date picker stores a formatted date, a space, then the translated time (`StoreFinderDateTimePicker.vue:311-313`). When that string comes back it splits on a single space and treats the last token as the time (`StoreFinderDateTimePicker.vue:337-341`). Submit splits on any whitespace and does the same (`StoreFinderBTRF.vue:194-196`). The unit test locks a Dutch time token such as `Ochtend` (`StoreFinderBTRF.spec.ts:171-175`). The contact overlay does not pass a dropdown (`StoreFinderCF.vue:27-48`). In `lang/ja.js` the capital-N keys are swapped against the lowercase ones: `First Name` is `姓` and `Last Name` is `名` (`ja.js:83-84`), while `First name` is `名` and `Last name` is `姓` (`ja.js:28-29`). The form labels use the capital-N keys.
 
 The marketing checkbox has no hardcoded sentence. If a market's Bloomreach `vue-storefront/config` omits `marketingSignUpCheckboxLabel`, the checkbox has an empty label.
 
@@ -225,3 +225,5 @@ No unit test locks the middleware validation order, the GTM payload, or the "but
 `pages/Product/Product.vue` has no `Product.spec.ts`. `Product.vue` does not import `useStoreFinder` and has no test-ride string. When `showStoreFinderOOS` is true, both sticky CTAs are `{ text: 'Find your nearest store', link: '/find-a-store' }` and the parent `v-on` object is empty (`Product.vue:14-32`), so those clicks navigate through `BrLink` (`BrLink.vue:45-47`). The in-stock sticky secondary button scrolls to `.product__header` (`Product.vue:30`). The out-of-stock flag is a category config metafield (`getCategoryConfigMetafield`, `useCategory/index.ts:135-137`), not a product `custom_fields` entry.
 
 `search(params, fireStoreSearchEvent = true)` (`useStoreFinder/index.ts:28-32`) clears results when `locationDetails.geometry.location` is missing. It does not call `navigator.geolocation`. That prompt lives only on the Find a Store form (`StoreFinderForm.vue:222-233`). A caller can pass the Test Rides filter (`assets/index.ts:227-230`) and a bike-line attribute such as `StoreAttributeName.C_LINE` together with `storeFinderDefaultLocations[storefront]` and never prompt. Instantiating `useStoreFinder()` still runs the default `useAsync` search (All Stores, All Bike Types, that city, radius 300). `useStoreFinder.spec.ts:90-104` locks the missing-location path. `useStoreFinder.spec.ts:158-172` locks a Test Rides search. `helpers.spec.ts:359-382` locks a non-wildcard bike type to one dealer flag.
+
+The live booking overlay does not sort a shop list. The customer has already opened one shop. BS-3800 owns the nearest-shop compare for the new request form, which is not a route on this commit. That form sorts the participating list from BS-3799 and pre-selects the first shop. It must not call `getFilteredStores`, because that helper is the Find a Store list. The place the form searches from is BS-3803. The rule is [ADR-001](../decisions/ADR-001-nearest-store-order.md).

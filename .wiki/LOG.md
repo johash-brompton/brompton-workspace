@@ -479,3 +479,69 @@
 - **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75)
 - **Safety**: Jira stays read-only and Git stays human-controlled. The guard now also blocks `git -C ... commit/push`, `checkout --`, `restore`, `stash drop/clear`, `branch -D`, and implicit-POST `curl` calls to Jira.
 - **Verified**: guard cases run through the hook payload (deny and allow as intended), `node --check` on both dashboard scripts, and the dashboard API on a temporary port. Jest and the product repositories were not available here.
+
+## [2026-10-22] query-fileback | BS-1461 dictionary inventory
+- **Actor**: codebase-navigator (Scout)
+- **Verified**: `brompton-vsf` `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`)
+- **Filed**: Date-picker last-token split at `StoreFinderDateTimePicker.vue:337-341` (single space) and submit split at `StoreFinderBTRF.vue:194-196`. Contact form passes no dropdown. Store-type `name` is not the `Level__c` string. Bike filter uses `bikeType.value`. `ja.js` capital-N name keys are swapped. `Use my current location` is missing from `en.js`. European `Grid View` / `Map View` / `Store Details` / `Store count` values are still English. Service labels render with no `$t`.
+- **Pages**: `.wiki/domain/find-a-store.md`, `.wiki/domain/book-a-test-ride.md`
+
+## [2026-10-22] query-fileback | BS-1461 Find a Store language lookup
+- **Actor**: refine-story (Scout)
+- **Verified**: `brompton-vsf` `dev` @ `0a068e28`
+- **Filed**: Store-type and bike-type dropdowns print English `name` strings with no `$t`. Booking bike options, including `Not Sure`, use the option text as the value. Belgium `en-BE` loads `en.js`. `fallbackLocale` is `en-GB`. The details headings `Product availability:` and `Services available:` are missing from `lang/en.js`.
+- **Pages**: `.wiki/domain/find-a-store.md`, `.wiki/INDEX.md`
+
+---
+
+## [2026-10-22] evolve | Live agent bot
+- **Mode**: `feature`
+- **Why**: The dashboard robot guessed its pose from file writes, so it sat idle while an agent was reading, thinking, or waiting. The `+ Add Agent` button only copied a slash command.
+- **Code**: `scripts/hooks/agent-telemetry.mjs` posts structural hook events to the dashboard. `guard-scope.mjs` limits scout writes to `.wiki/` and `.scratch/work/`. `guard-mcp.mjs` blocks Jira writes and GitHub mutations. `dashboard/session-model.mjs` maps those events, and the CLI stream, onto one robot per session. `dashboard/agent-runner.mjs` starts `agent -p --output-format stream-json` for `Run here`. Ship mode adds `--force` only after the bot records an authorisation. File watching remains a fallback when no hook event has arrived for a few minutes.
+- **Layer 3**: `scripts/hooks/hooks.json`, `scripts/setup-workspace.mjs` (the script `setup-workspace.ps1` runs), `AGENTS.md` §5, `USAGE_GUIDE.md`, `README.md`, `.gitignore` (`.scratch/agent-runs/`).
+- **Verified**: `node --test dashboard/session-model.test.mjs` and `npm test` (guard decisions, hook registration, a hook event creating a robot, and `/implement-ticket` refusing to start without authorisation). A live `/refine-story` was not started from the bot in this pass, and the Cursor prompt deep link was not clicked.
+- **Safety**: Jira stays read-only. Git commit, push, merge, and rebase stay blocked. `.wiki/raw` stays immutable. Scout bot runs cannot write product repositories.
+
+## [2026-10-23] stow | BS-3800 — Nearest shop first, Junction pin removed once implemented
+- **Pages Updated**: `.wiki/decisions/ADR-001-nearest-store-order.md` (created), `.wiki/domain/find-a-store.md`, `.wiki/domain/book-a-test-ride.md`, `.wiki/invariants/cross-system-contracts.md`, `.wiki/architecture/brompton-vsf.md`, `.wiki/INDEX.md`, `.scratch/work/BS-3800/manifest.json` (`wikiStowed: true`)
+- **Key Knowledge Compounded**: Dave (22 Oct 2026) confirmed nearest-first on Find a Store, then shop name when numeric distances match. That replaces the 9 Oct story note that said to leave Find a Store as it is. On `brompton-vsf` `dev` @ `0a068e28` All Stores still pins Junction shops inside `junctionPriorityRadius`, and a missing metafield still uses `40233`. The card still has no accreditation label. The agreed label is the existing pin alt `Brompton Junction Store`. The request form sorts the BS-3799 participating list with the same compare and does not call `getFilteredStores`. The place comes from BS-3803. The live `StoreFinderBTRF` overlay does not sort a shop list.
+- **Graphify**: Skipped. This stow records a refinement. No product file was added or renamed. `.scratch/graphify/workspace/graphify-out/graph.json` is not present, so `graphify save-result` was not run.
+- **Not verified live**: Randem was not called. The sort facts are the TypeScript on `0a068e28` plus the product answer in the ticket manifest.
+
+## [2026-10-23] feature | Brommie poses and thinking bubble
+- **Why**: The robot's head pitched the wrong way when the pointer moved down the page, and every read, search, and edit shared one scanning pose.
+- **Code**: `dashboard/session-model.mjs` records an `action` and `actionLabel` from the hook or the bot stream. `dashboard/public/robot-companion.js` plays a pose per action, with a hologram in the hand and a folding Brompton inside the Lead Liaison cube. The head pitch follows the pointer downward. `dashboard/public/robot-pod.js` sizes the thinking bubble to the status line and, on a bot run, the latest reply. `?robotPreview=1` cycles the poses.
+- **Verified**: `node --test dashboard/session-model.test.mjs` (11 passing). The dashboard at `http://127.0.0.1:4321/?robotPreview=1` showed the reading document, the editing keyboard, the idle Brompton cube, and a bubble that changed width when the status line changed.
+- **Safety**: Jira stays read-only. Git commit, push, merge, and rebase stay blocked. Scout runs still write only under `.wiki/` and `.scratch/work/`. Hooks still omit thinking text.
+
+## [2026-10-23] sync-ticket | BS-3799 — 22 Oct AC edit applied, 600-mile note superseded
+- **Pages Updated**: none in `.wiki/`. `.scratch/work/BS-3799/` brief, PO questions, Jira Technical Analysis, agent spec, and manifest. `.scratch/work/BS-3799-3803-expanded-empty-state-requirements.md` marked superseded.
+- **Decision recorded**: David Tidy's edit at 16:22 BST on 22 Oct 2026 names Randem Retail as the source, strikes the blank-email exclusion and log, and adds a fixed message for an empty 300-mile search. The request form reuses `checkTestRidesAvailableAtStore` unchanged (already documented in `domain/book-a-test-ride.md:88`). No 600-mile second search. Dev Total SPs stay `1.0`.
+- **Fail loud**: `node dashboard/jira-sync.mjs check` and `ack` both failed with "Another Jira MCP check is already running" (32 retries in slot `2026-10-23:afternoon`). The delta was read through Atlassian MCP and the baseline reset by hand. BS-3803 and BS-3812 still cite the superseded note and need `/sync-ticket`.
+
+## [2026-10-23] evolve | Jira sync Windows launch, stale lock expiry, retry cap
+- **Mode**: `feature`
+- **Why**: A dead `.scratch/work/_jira-check.lock` blocked every scheduled read, and `node dashboard/jira-sync.mjs ack` failed on Windows because `cmd.exe` received the Cursor CLI arguments. A failed slot then started another headless read every minute.
+- **Code**: `dashboard/cursor-cli.mjs` starts `versions\<newest>\node.exe` with `index.js` so quotes and multi-line prompts reach the CLI. `dashboard/jira-sync.mjs` drops a lock whose owner is gone, or whose age is past the four-minute check plus five minutes. It waits out the 15-minute retry and stops after three failures when the slot never completed. A ticket missing from the read is that ticket's error, and the other tickets still update.
+- **Layer 3 Files Updated**: `USAGE_GUIDE.md` (one sentence on stale locks). No skill, rule, or guardrail files.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75)
+- **Verified**: `node --test dashboard/` (20 passing) and `npm test`. Live `ack BS-3801` removed the lock left by pid 13528 and refreshed the baseline. `check` read 18 tickets with no errors, cleared `slotRetry`, and marked `2026-10-23:afternoon` complete.
+- **Safety**: Jira stays read-only. Git commit, push, merge, and rebase stay blocked.
+
+## [2026-10-23] query-fileback | CVE-2026-111497 — Node runtime versions and Brotli decode paths
+- **Actor**: Scout run (read-only product code). Writes limited to `.wiki/` and `.scratch/work/SEC-CVE-2026-111497/`.
+- **Trigger**: CSA alert AL-2026-154. Checked against the Node.js 21 Oct 2026 security release, NVD via Tenable, and the AWS Lambda runtime tables.
+- **Verified**: `brompton-vsf` `dev` @ `0a068e28`, `brompton-cornerstone` `dev` @ `7c4cd041`, `brompton-integrations` `dev` @ `edfdf56`. Library source read at axios `v1.6.4` and `v0.28.0`, `node-fetch` `v2.7.0` and `v3.3.2`, and `body-parser` `1.20.3`.
+- **Pages**: `.wiki/invariants/runtime-versions.md` (created), `.wiki/INDEX.md`
+- **Filed**: Both storefront images use `FROM node:18`, and so does every vsf workflow. Ten `seo` and `indexing` Lambdas run `nodejs18.x`, which AWS deprecated on 1 Sep 2025. Six Lambdas run `nodejs22.x` with the default Auto update mode. `redirect` is a CloudFront Function. Local Node 18.20.8 bundles Brotli 1.1.0, which is inside the NVD range. Customer request bodies are never Brotli-decoded. Partner responses are decoded by axios 1.x in every Lambda and by `node-fetch` in `loginService.ts:180`. No repo has Dependabot or an audit step.
+- **Drift noted**: `brompton-cornerstone` is now `dev` @ `7c4cd041`. `architecture/brompton-cornerstone.md` still cites `25dff781`. Run `/wiki-lint` to restamp.
+- **Not verified live**: AWS runtime versions, the Alokai image digest, the BigCommerce SDK HTTP client, and GitHub organisation security settings. The checklist is in `.scratch/work/SEC-CVE-2026-111497/brief.md` section 5.
+- **Graphify**: Skipped. The facts came from config files, lockfiles and third-party library source, and the graph does not index any of them.
+
+## [2026-10-23] fix | Brommie end-to-end debug: API lock-down, stream assembly, helpers, guards, multi-robot UI
+- **Why**: An end-to-end debug found that any web page could start a CLI run through a `text/plain` POST, that `--stream-partial-output` replies were stored one word per message, that `bot-question` blocks were missed, that subagents appeared as unrelated robots, and that robots for Cursor chats became ghosts after a restart. The guide promised one robot per chat while the page drew one.
+- **Code**: `dashboard/request-guard.mjs` checks the loopback Host and Origin, a JSON body, and a per-launch token in `.scratch/dashboard-token-<port>`. It also issues single-use, ticket-scoped ship grants that expire after 10 minutes. `dashboard/public/api-token.js` signs page requests, and `scripts/hooks/agent-telemetry.mjs` signs hook events. `dashboard/session-model.mjs` joins partial deltas, drops a reply that a reconnect repeated, pauses a run on a `bot-question` block or a trailing question mark the moment the agent keeps going, and links subagent helpers by matching `subagentStart.tool_call_id` to the child's `parent_tool_call_id`. It also parks Cursor robots on hydrate and refuses a ninth live session. `dashboard/agent-runner.mjs` passes `--model` (request, then `BROMPTON_BOT_MODEL`, then the CLI default), flushes the last stream line, stops the CLI tree with `taskkill /T`, ignores output after a stop, and writes the transcript in order. `scripts/hooks/mcp-policy.mjs` allows only Atlassian reads, denies GitHub and Origin writes by verb, and unwraps `CallDynamicTool`. `scripts/hooks/write-scope.mjs` lets normal chats and ship runs write outside the workspace. `scripts/hooks/guard-shell.mjs` blocks branch, stage, reset, install, and product-repo writes from the shell in scout and config runs. `dashboard/public/robot-pod.js` draws one robot per session, with helpers tethered beside their parent.
+- **Captured**: Cursor `2026.10.22-27dcf5f` loads project hooks for `agent -p` runs (`sessionStart` and `afterAgentThought` fired for the CLI chat). Subagent child events carry `parent_tool_call_id`, not `parent_conversation_id`. The CLI emits `connection` and `retry` events and can exit with code 1 and no `result` line ("WritableIterable is closed").
+- **Verified**: `node --test dashboard/ scripts/hooks/` (43 passing) and `npm test`. On a test dashboard at port 4399, a `/bearings` run on `grok-4.7-medium-fast` finished with whole replies. A follow-up paused at "Which ticket should I focus on next?" with two options, the UI answer resumed the same chat, and a double click sent one answer. A scout Write to `brompton-vsf/brommie-probe.txt` was blocked and the run stopped. Cross-site, unsigned, and rebinding POSTs returned 403. Three robots with two tethers rendered for a parent with two helpers.
+- **Not verified live**: Helper robots from a real IDE chat, because the dashboard on port 4321 was still running the old code. The flow was checked with the captured payload shapes in unit tests and on port 4399.
+- **Safety**: Jira stays read-only. Commits, pushes, merges, and rebases stay with the developer.
