@@ -4,11 +4,13 @@
   "title": "Test ride copy controlled in the VSF config file in Bloomreach",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3812",
   "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
-  "targetRepositories": ["brompton-vsf"],
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 3,
@@ -22,12 +24,45 @@
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "analytics-config",
-  "lastUpdated": "2026-10-20",
+  "lastUpdated": "2026-10-23",
   "artifacts": {
     "brief": ".scratch/work/BS-3812/brief.md",
     "poQuestions": ".scratch/work/BS-3812/po-questions.md",
-    "jiraTechAnalysis": null,
-    "agentTechSpec": null,
+    "jiraTechAnalysis": ".scratch/work/BS-3812/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-3812/agent-tech-spec.md",
     "prAndQaHandover": null
+  },
+  "devStoryPoints": {
+    "total": 3.5,
+    "tier": "M",
+    "baseScopeSp": 2,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 1,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "The sentence catalogue, a reader with UK English constants, and a guarded assignment on the shared Bloomreach loader. The screens that show the sentences belong to the sibling stories. The extra half point keeps a document that omits the group from disturbing header and checkout.",
+    "referenceTickets": [
+      "BS-3431 (2.0 SP — logic for list page component display)",
+      "BS-3801 (3.0 SP — test-ride request page shell)"
+    ]
+  },
+  "jiraSync": {
+    "issueUpdated": null,
+    "parentEpicUpdated": null,
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
+    "fieldsHash": {
+      "summary": null,
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": null,
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-10-23T11:23:02.292Z",
+    "lastCheckedAt": "2026-10-23T11:23:02.292Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
   }
 }
