@@ -4,7 +4,7 @@
   "title": "Store sorting: nearest first, remove Junction pinning (form and store finder)",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3800",
   "ticketType": "STORY",
-  "workflowStage": "BLOCKED_ON_PO",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -14,19 +14,25 @@
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 4,
-    "green": 3,
-    "red": 1
+    "green": 4,
+    "red": 0
   },
-  "openPoQuestionsCount": 1,
-  "workingFallbackAvailable": true,
-  "wikiStowed": false,
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "poDecision": {
+    "answeredBy": "Dave",
+    "answeredOn": "2026-10-22",
+    "findAStoreOrder": "nearest-first-then-alphabetical",
+    "supersedesStoryNote": "This should not change current store finder behaviour"
+  },
+  "wikiStowed": true,
   "implementationOrder": 3,
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [
     "BS-3799"
   ],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-20",
+  "lastUpdated": "2026-10-23",
   "artifacts": {
     "brief": ".scratch/work/BS-3800/brief.md",
     "poQuestions": ".scratch/work/BS-3800/po-questions.md",
@@ -35,15 +41,36 @@
     "agentTechSpec": ".scratch/work/BS-3800/agent-tech-spec.md"
   },
   "devStoryPoints": {
-    "total": 1.5,
-    "tier": "S",
-    "baseScopeSp": 1.0,
+    "total": 2,
+    "tier": "M",
+    "baseScopeSp": 1,
     "uiAndSdkSp": 0.5,
-    "cmsAndExternalSp": 0.0,
-    "ssrAndBlastRadiusSp": 0.0,
-    "rationale": "Working Fallback for Question 1: Junction label on the Find a Store card, the same label on the Closest store card once that section exists, and a distance-then-name compare used only by the request list. Find a Store All Stores order stays Junction-first, so the shared-list factor is zero. If Product chooses nearest-first on Find a Store, ssrAndBlastRadiusSp becomes 0.5 and the total becomes 2.0.",
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "Product confirmed nearest-first on Find a Store (Dave, 22 Oct 2026). One shared distance-then-name compare replaces the Junction pin in getFilteredStores for every filter and serves the Closest store section, plus the Junction Store label on the Find a Store result card. Shared sf_results order changes on all 11 storefronts, so three locking tests are rewritten.",
     "referenceTickets": [
+      "BS-3431 (2.0 SP — logic for list page component display)",
       "BS-3430 (1.0 SP — grid position for a list-page component)"
     ]
+  },
+  "jiraSync": {
+    "issueUpdated": null,
+    "parentEpicUpdated": null,
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
+    "fieldsHash": {
+      "summary": null,
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": null,
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-10-23T11:23:02.262Z",
+    "lastCheckedAt": "2026-10-23T11:23:02.262Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
   }
 }
