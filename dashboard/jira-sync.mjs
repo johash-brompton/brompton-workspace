@@ -13,7 +13,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn, execSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
+import { spawnAgentProcess } from './cursor-cli.mjs';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,7 +30,9 @@ const TARGETS_ALL = ['brief.md', 'po-questions.md', 'jira-tech-analysis.md', 'ag
 
 const MCP_TIMEOUT_MS = 4 * 60 * 1000;
 const MCP_RETRY_DELAY_MS = 15 * 60 * 1000;
-const MCP_MAX_RETRIES_PER_SLOT = 3;
+export const MCP_MAX_RETRIES_PER_SLOT = 3;
+/** A lock older than the check timeout plus five minutes is stale even if its pid is still alive. */
+export const LOCK_STALE_AFTER_MS = MCP_TIMEOUT_MS + 5 * 60 * 1000;
 
 let cachedAgentBin = null;
 let cachedAgentBinKey = null;
@@ -59,6 +62,8 @@ export function loadEnvConfig() {
     slots: parseSlots(get('JIRA_CHECK_SLOTS', DEFAULT_SLOTS)),
     /** Cursor CLI --model for headless Jira reads (lightweight default; override in .env). */
     agentModel: get('JIRA_CHECK_AGENT_MODEL', 'composer-2.5').trim(),
+    /** Cursor CLI --model for dashboard bot runs. Empty means the CLI default. */
+    botModel: get('BROMPTON_BOT_MODEL', '').trim(),
   };
 }
 
@@ -300,16 +305,57 @@ function buildPrompt(descriptors) {
   return template.replace('{{TICKET_TABLE}}', rows || '- (none)');
 }
 
-async function acquireLock() {
+function lockOwnerAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
-    await fsp.writeFile(LOCK_FILE, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }) + '\n', {
-      flag: 'wx',
-    });
+    process.kill(pid, 0);
     return true;
   } catch (err) {
-    if (err.code === 'EEXIST') return false;
-    throw err;
+    // EPERM means the process exists and this user cannot signal it.
+    return err.code === 'EPERM';
   }
+}
+
+/** True when the lock file is unreadable, its owner is gone, or it has outlived a check. */
+export function lockRecordIsStale(record, now = Date.now()) {
+  if (!record || typeof record !== 'object') return true;
+  const age = now - new Date(record.at).getTime();
+  if (!Number.isFinite(age) || age > LOCK_STALE_AFTER_MS) return true;
+  return !lockOwnerAlive(Number(record.pid));
+}
+
+async function readLockRecord(lockFile) {
+  try {
+    return JSON.parse(await fsp.readFile(lockFile, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+export async function acquireLock(lockFile = LOCK_FILE) {
+  const payload = `${JSON.stringify({ pid: process.pid, at: new Date().toISOString() })}\n`;
+  const tryCreate = async () => {
+    try {
+      await fsp.writeFile(lockFile, payload, { flag: 'wx' });
+      return true;
+    } catch (err) {
+      if (err.code === 'EEXIST') return false;
+      throw err;
+    }
+  };
+
+  if (await tryCreate()) return true;
+
+  const record = await readLockRecord(lockFile);
+  if (!lockRecordIsStale(record)) return false;
+
+  console.warn(`[jira] removed stale lock from pid ${record?.pid ?? 'unknown'} (${record?.at ?? 'unreadable'})`);
+  try {
+    await fsp.unlink(lockFile);
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  return tryCreate();
 }
 
 async function releaseLock() {
@@ -318,25 +364,6 @@ async function releaseLock() {
   } catch {
     // ignore
   }
-}
-
-/** Quote one argument for cmd.exe when using /d /s /c (paths with spaces stay intact). */
-function quoteCmdArg(value) {
-  const s = String(value);
-  if (!/[\s"]/u.test(s)) return s;
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-function spawnAgentProcess(agentBin, args, options) {
-  if (process.platform !== 'win32') {
-    return spawn(agentBin, args, { ...options, shell: false, windowsHide: true });
-  }
-  const command = [quoteCmdArg(agentBin), ...args.map(quoteCmdArg)].join(' ');
-  return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', command], {
-    ...options,
-    shell: false,
-    windowsHide: true,
-  });
 }
 
 function agentSandboxArgs() {
@@ -398,7 +425,7 @@ export async function fetchFingerprintsViaMcp(cfg, descriptors) {
   }
 
   if (!cfg.agentBin) throw new Error('Cursor CLI (agent) not found. Run agent login and ensure agent is on PATH.');
-  if (!descriptors.length) return new Map();
+  if (!descriptors.length) return { fingerprints: new Map(), errors: [] };
 
   const locked = await acquireLock();
   if (!locked) throw new Error('Another Jira MCP check is already running');
@@ -413,21 +440,36 @@ export async function fetchFingerprintsViaMcp(cfg, descriptors) {
   }
 }
 
-function payloadToFingerprintMap(descriptors, payload) {
+export function payloadToFingerprintMap(descriptors, payload) {
   const epics = payload.epics || {};
   const tickets = payload.tickets || {};
-  const map = new Map();
+  const fingerprints = new Map();
+  const errors = [];
   for (const d of descriptors) {
-    const epicRaw = d.parentEpicId ? epics[d.parentEpicId] : null;
-    map.set(d.ticketId, buildFingerprintFromMcpPayload(d.ticketId, tickets[d.ticketId], epicRaw));
+    const ticketRaw = tickets[d.ticketId];
+    if (!ticketRaw) {
+      errors.push({ ticketId: d.ticketId, error: `Missing ticket ${d.ticketId} in MCP response` });
+      continue;
+    }
+    try {
+      const epicRaw = d.parentEpicId ? epics[d.parentEpicId] : null;
+      fingerprints.set(d.ticketId, buildFingerprintFromMcpPayload(d.ticketId, ticketRaw, epicRaw));
+    } catch (err) {
+      errors.push({ ticketId: d.ticketId, error: err.message });
+    }
   }
-  return map;
+  return { fingerprints, errors };
 }
 
 /** @deprecated Single-ticket fetch; prefer batch fetchFingerprintsViaMcp. */
 export async function fetchFingerprint(cfg, ticketId, parentEpicId) {
-  const map = await fetchFingerprintsViaMcp(cfg, [{ ticketId, parentEpicId }]);
-  return map.get(ticketId);
+  const { fingerprints, errors } = await fetchFingerprintsViaMcp(cfg, [{ ticketId, parentEpicId }]);
+  const live = fingerprints.get(ticketId);
+  if (!live) {
+    const reason = errors.find((entry) => entry.ticketId === ticketId);
+    throw new Error(reason?.error || `Missing ticket ${ticketId} in MCP response`);
+  }
+  return live;
 }
 
 // ---------------------------------------------------------------------------
@@ -604,15 +646,24 @@ export async function acknowledgeTicket(ticketId) {
   return { ticketId, acknowledged: true, baselineRefreshed: cfg.configured };
 }
 
-function shouldSkipSlot(schedule, active, slotAware, force) {
+export function shouldSkipSlot(schedule, active, slotAware, force, now = Date.now()) {
   if (!slotAware || force || !active) return { skip: false };
+  const retry = schedule.slotRetry?.slotKey === active.key ? schedule.slotRetry : null;
+
   if (schedule.lastCompletedSlot === active.key) {
-    const retry = schedule.slotRetry;
-    if (retry?.slotKey === active.key && retry.count > 0 && retry.count < MCP_MAX_RETRIES_PER_SLOT) {
+    if (retry && retry.count > 0 && retry.count < MCP_MAX_RETRIES_PER_SLOT) {
       const nextAt = retry.nextRetryAt ? new Date(retry.nextRetryAt).getTime() : 0;
-      if (Date.now() >= nextAt) return { skip: false, isRetry: true };
+      if (now >= nextAt) return { skip: false, isRetry: true };
     }
     return { skip: true, reason: 'slot-already-ran' };
+  }
+
+  // A failed run never sets lastCompletedSlot, so the cap has to apply here.
+  // Otherwise the one-minute scheduler starts a new headless check on every tick.
+  if (retry) {
+    if (retry.count >= MCP_MAX_RETRIES_PER_SLOT) return { skip: true, reason: 'retry-cap' };
+    const nextAt = retry.nextRetryAt ? new Date(retry.nextRetryAt).getTime() : 0;
+    if (now < nextAt) return { skip: true, reason: 'retry-wait' };
   }
   return { skip: false };
 }
@@ -697,10 +748,10 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
     };
   }
 
-  let fingerprintMap;
+  let fetched;
   try {
     const descriptors = await descriptorsForIds(ids);
-    fingerprintMap = await fetchFingerprintsViaMcp(cfg, descriptors);
+    fetched = await fetchFingerprintsViaMcp(cfg, descriptors);
   } catch (err) {
     if (!ticketId) await recordMcpFailure(schedule, active, err);
     return {
@@ -714,10 +765,12 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
     };
   }
 
+  const fingerprintMap = fetched.fingerprints;
   const staleTickets = [];
-  const errors = [];
+  const errors = [...fetched.errors];
   let checkedCount = 0;
   for (const id of ids) {
+    if (errors.some((entry) => entry.ticketId === id)) continue;
     try {
       const { path: mPath, data: manifest } = await readManifest(id);
       const live = fingerprintMap.get(id);
@@ -730,7 +783,9 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
     }
   }
 
-  if (!ticketId && errors.length === 0) {
+  if (!ticketId && checkedCount === 0 && errors.length > 0) {
+    await recordMcpFailure(schedule, active, new Error(errors[0].error));
+  } else if (!ticketId && errors.length === 0) {
     await writeSchedule({
       ...(await readSchedule()),
       lastError: null,
