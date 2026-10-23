@@ -325,26 +325,41 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Frameless On-Page 3D Agent Companion: floats directly over the page with a speech bubble -->
-  <aside id="robotCompanionPod" class="robot-companion-overlay hidden" aria-label="3D Agent companion">
-    <!-- Slim status bubble above the robot: appears on hover, while the agent is working, or when the menu is open -->
-    <div class="robot-speech-cloud" id="robotSpeechCloud">
-      <div class="robot-bubble" id="robotPodBubble">Standing by.</div>
-    </div>
+  <!-- One robot per live session. robot-pod.js clones the template below into this layer. -->
+  <div id="robotSquadLayer" class="robot-squad-layer hidden" aria-label="Agent robots">
+    <svg id="robotTetherLayer" class="robot-tether-layer" aria-hidden="true"></svg>
+  </div>
+  <template id="robotPodTemplate">
+    <aside class="robot-companion-overlay" aria-label="Agent robot">
+      <!-- Slim status bubble above the robot: appears on hover, while the agent is working, or when the menu is open -->
+      <div class="robot-speech-cloud">
+        <div class="robot-thought">
+          <span class="robot-status-chip hidden"></span>
+          <div class="robot-bubble">Standing by.</div>
+          <p class="robot-reply-snippet hidden"></p>
+          <div class="robot-thinking-dots hidden" aria-hidden="true"><span></span><span></span><span></span></div>
+          <p class="robot-hook-hint hidden">No Cursor hook events received since the dashboard started.</p>
+        </div>
+        <span class="robot-thought-puff robot-thought-puff-a" aria-hidden="true"></span>
+        <span class="robot-thought-puff robot-thought-puff-b" aria-hidden="true"></span>
+      </div>
+      <!-- Transparent 3D Robot Stage directly on the page (no box or panel around it) -->
+      <div class="robot-character-stage">
+        <canvas class="robot-pod-canvas" aria-label="3D agent robot. Drag to move, Shift+drag or right-drag to spin, click to wave and open controls." title="Drag to move · Click for controls · Shift+drag to spin"></canvas>
+        <div class="robot-stage-note hidden"></div>
+      </div>
+    </aside>
+  </template>
 
-    <!-- Transparent 3D Robot Stage directly on the page (no box or panel around it) -->
-    <div class="robot-character-stage" id="robotPodBody">
-      <canvas id="robotPodCanvas" aria-label="3D agent robot. Drag to move across screen, Shift+drag to spin, click to wave and open controls." title="Drag to move · Click for controls · Shift+drag to spin 3D"></canvas>
-      <div class="robot-stage-note hidden" id="robotStageNote"></div>
-    </div>
-
-    <!-- Controls popover: opens when the robot is clicked, closes on outside click or Esc -->
-    <div class="robot-control-menu hidden" id="robotControlMenu" role="dialog" aria-label="Agent controls">
+  <!-- Controls popover: moves into the selected robot, closes on outside click or Esc -->
+  <div class="robot-control-menu hidden" id="robotControlMenu" role="dialog" aria-label="Agent controls">
       <div class="robot-cloud-top" id="robotPodDragHandle" title="Drag to move the robot">
         <div class="robot-cloud-identity">
           <span class="robot-pod-name" id="robotPodName">Brommie</span>
+          <span class="robot-source-badge" id="robotPodSource">Standby</span>
           <span class="robot-role-badge" id="robotPodRole">Lead Liaison</span>
           <span class="robot-zone-pill" id="robotPodZone">Standby Dock</span>
-          <span class="robot-state-text hidden" id="robotPodState">idle</span>
+          <span class="robot-status-badge hidden" id="robotPodStatus"></span>
         </div>
         <div class="robot-pod-controls">
           <button type="button" class="robot-icon-btn" id="robotPodHideBtn" aria-label="Hide robot" title="Hide robot (spawn again from the top bar)">&times;</button>
@@ -354,13 +369,24 @@
       <div class="robot-roster" id="robotPodRoster" role="tablist" aria-label="Agent squad"></div>
       <div class="robot-actions">
         <button type="button" class="robot-dock-pill" id="robotWaveBtn" title="Make the robot wave">Wave</button>
-        <button type="button" class="robot-dock-pill" id="robotIdleBtn" title="Park agent in Standby Dock">Idle</button>
+        <button type="button" class="robot-dock-pill" id="robotIdleBtn" title="Park this robot">Idle</button>
+        <button type="button" class="robot-dock-pill" id="robotStopBtn" title="Stop this bot run">Stop</button>
         <button type="button" class="robot-dock-pill" id="robotCopyCmdBtn" title="Copy this agent's slash command">Copy Cmd</button>
+      </div>
+
+      <div id="robotSessionPanel" class="robot-session-panel hidden">
+        <ol id="robotTimeline" class="robot-timeline"></ol>
+        <div id="robotChat" class="robot-chat hidden"></div>
+        <div id="robotQuestion" class="robot-question hidden"></div>
+        <form id="robotReplyForm" class="robot-reply hidden">
+          <input type="text" id="robotReplyInput" placeholder="Reply to this run" autocomplete="off" />
+          <button type="submit" class="btn btn-primary btn-xs">Send</button>
+        </form>
       </div>
 
       <form class="robot-spawn-form hidden" id="robotSpawnForm">
         <div class="robot-spawn-header">
-          <strong>Dispatch New Agent</strong>
+          <strong>Start a run</strong>
           <button type="button" class="robot-icon-btn" id="robotSpawnCancelBtn" aria-label="Cancel">&times;</button>
         </div>
         <div class="robot-spawn-grid">
@@ -371,16 +397,18 @@
             <input type="text" id="robotSpawnTicket" list="robotSpawnTicketList" placeholder="BS-3799" autocomplete="off" />
             <datalist id="robotSpawnTicketList"></datalist>
           </label>
-          <label class="robot-spawn-span">Bot role
-            <select id="robotSpawnRole" class="select-compact"></select>
+          <label class="robot-spawn-span">Model
+            <select id="robotSpawnModel" class="select-compact"><option value="">Default</option></select>
           </label>
         </div>
+        <p class="robot-ship-note hidden" id="robotShipNote"></p>
         <div class="robot-spawn-buttons">
-          <button type="submit" class="btn btn-primary btn-xs">Spawn &amp; copy command</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="robotOpenCursorBtn">Open in Cursor</button>
+          <button type="button" class="btn btn-primary btn-xs" id="robotRunHereBtn">Run here</button>
+          <button type="button" class="btn btn-primary btn-xs hidden" id="robotAuthoriseBtn">Authorise code changes</button>
         </div>
       </form>
-    </div>
-  </aside>
+  </div>
 
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" } }

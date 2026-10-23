@@ -4,8 +4,9 @@
 //
 // What it does (the workflow stays blind to which agent tool you open it with):
 //   1. Mirrors .cursor/skills and .cursor/agents into .claude/skills and .claude/agents.
-//   2. Installs the shell safety hook for Cursor (.cursor/hooks.json). Claude Code's
-//      .claude/settings.json is tracked in git and points at the same Node guard script.
+//   2. Installs Cursor hooks (.cursor/hooks.json): shell guard, scout write scope,
+//      MCP write guard, and live-bot telemetry. Claude Code's .claude/settings.json
+//      is tracked in git and points at the same shell guard.
 //   3. Installs local Git post-merge and post-checkout hooks (when .git/ exists) so
 //      future `git pull` runs automatically re-sync mirrors and hooks.
 //   4. Writes the Graphify MCP config for both tools (.cursor/mcp.json and .mcp.json) from
@@ -53,21 +54,21 @@ for (const name of ['skills', 'agents']) {
   logInfo(`Synced .claude/${name}`);
 }
 
-// 2. Shell safety hook for Cursor ---------------------------------------------------------
-logStep('Installing the shell safety hook for Cursor');
-const guardPath = path.join(__dirname, 'hooks', 'guard-shell.mjs').replace(/\\/g, '/');
+// 2. Cursor hooks: shell guard, write scope, MCP guard, live-bot telemetry --------
+logStep('Installing Cursor hooks (shell, scope, MCP, telemetry)');
+const hooksDir = path.join(__dirname, 'hooks').replace(/\\/g, '/');
 const hooksTemplatePath = path.join(__dirname, 'hooks', 'hooks.json');
 const hooksTemplate = fs.readFileSync(hooksTemplatePath, 'utf8');
 const hooksJson = hooksTemplate.replace(
-  /node scripts\/hooks\/guard-shell\.mjs|powershell -NoProfile -ExecutionPolicy Bypass -File scripts\/hooks\/guard-shell\.ps1/,
-  `node "${guardPath}"`
+  /node scripts\/hooks\/([A-Za-z0-9._-]+\.mjs)/g,
+  (_match, file) => `node \\"${hooksDir}/${file}\\"`
 );
 fs.writeFileSync(path.join(WORKSPACE, '.cursor', 'hooks.json'), hooksJson, 'utf8');
 const staleCopy = path.join(WORKSPACE, '.cursor', 'hooks');
 if (fs.existsSync(staleCopy)) {
   fs.rmSync(staleCopy, { recursive: true, force: true });
 }
-logInfo(`.cursor/hooks.json now runs node "${guardPath}"`);
+logInfo(`.cursor/hooks.json now runs the hook scripts in ${hooksDir}`);
 logInfo('.claude/settings.json already runs the same script (tracked in git)');
 
 // 3. Local Git post-merge & post-checkout hooks (when .git/ exists) -----------------------

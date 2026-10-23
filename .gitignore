@@ -11,7 +11,10 @@
 # Machine-specific or rebuilt locally
 /.scratch/graphify/
 /.scratch/tmp*
-/.scratch/agent-sessions.json
+/.scratch/agent-sessions*.json
+/.scratch/agent-runs/
+/.scratch/dashboard-token-*
+/.scratch/telemetry-debug*
 /.cursor/mcp.json
 /.mcp.json
 /.claude/settings.local.json

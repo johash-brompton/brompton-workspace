@@ -1,77 +1,301 @@
-// Agent Companion Pod controller: shows the 3D robot, the live "what is the agent doing" bubble,
-// the squad roster, and the "+ Add Agent" dispatcher. app.js feeds it agent state from /api/overview
-// and from the "agent-state-updated" server event, so the pod never polls.
+// Agent Companion controller: one robot per live Cursor chat, bot run, or subagent helper.
+// app.js feeds it agent state from /api/overview and the "agent-state-updated" event.
+// Each robot has its own canvas and stage. The single controls menu moves into
+// whichever robot is selected.
 
-import { createRobotStage } from './robot-companion.js';
+import { createRobotStage, ROBOT_ACTIONS, ROBOT_STATES } from './robot-companion.js';
 
 const VISIBLE_KEY = 'brompton-robot-pod-visible';
-const POSITION_KEY = 'brompton-robot-pod-position';
+const LEGACY_POSITION_KEY = 'brompton-robot-pod-position';
+const POSITIONS_KEY = 'brompton-robot-pod-positions';
+const PRIMARY_ID = 'agent-lead';
 const FALLBACK_ACCENT = '#3b82f6';
 const DRAG_THRESHOLD_PX = 6;
+const POD = { width: 204, height: 216, gap: 12, rowGap: 56 };
+const HELPER = { width: 136, height: 144, gap: 8 };
+const STATUS_LABELS = { done: 'Done', stopped: 'Stopped', error: 'Error', waiting: 'Waiting', reconnecting: 'Reconnecting' };
 
 const escapeHtml = (value = '') =>
   String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }) {
   const $ = (id) => document.getElementById(id);
-  const pod = $('robotCompanionPod');
-  if (!pod) return null;
+  const layer = $('robotSquadLayer');
+  const template = $('robotPodTemplate');
+  if (!layer || !template) return null;
 
   const els = {
     toggleBtn: $('toggleRobotPodBtn'),
     toggleLabel: $('toggleRobotPodLabel'),
     countBadge: $('robotAgentCountBadge'),
+    tethers: $('robotTetherLayer'),
     header: $('robotPodDragHandle'),
-    speechCloud: $('robotSpeechCloud'),
     name: $('robotPodName'),
+    source: $('robotPodSource'),
     role: $('robotPodRole'),
     zone: $('robotPodZone'),
-    stateText: $('robotPodState'),
-    bubble: $('robotPodBubble'),
-    canvas: $('robotPodCanvas'),
-    note: $('robotStageNote'),
+    status: $('robotPodStatus'),
     roster: $('robotPodRoster'),
+    panel: $('robotSessionPanel'),
+    timeline: $('robotTimeline'),
+    chat: $('robotChat'),
+    question: $('robotQuestion'),
+    replyForm: $('robotReplyForm'),
+    replyInput: $('robotReplyInput'),
+    stopBtn: $('robotStopBtn'),
     form: $('robotSpawnForm'),
     skill: $('robotSpawnSkill'),
     ticket: $('robotSpawnTicket'),
     ticketList: $('robotSpawnTicketList'),
-    role_select: $('robotSpawnRole'),
+    model: $('robotSpawnModel'),
+    shipNote: $('robotShipNote'),
+    runHereBtn: $('robotRunHereBtn'),
+    openCursorBtn: $('robotOpenCursorBtn'),
+    authoriseBtn: $('robotAuthoriseBtn'),
     menu: $('robotControlMenu'),
   };
 
+  let chatSignature = '';
+  let questionSignature = '';
+  let modelsLoaded = false;
+
   const model = {
     agentState: null,
-    selectedId: 'agent-lead',
+    selectedId: PRIMARY_ID,
     visible: localStorage.getItem(VISIBLE_KEY) !== 'false',
     menuOpen: false,
-    stage: null,
-    stageLoading: false,
+    hooksSilent: false,
+    pods: new Map(),
+    busy: new Set(),
   };
 
+  const positions = (() => {
+    try {
+      const map = JSON.parse(localStorage.getItem(POSITIONS_KEY) || '{}') || {};
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_POSITION_KEY) || 'null');
+      if (legacy && typeof legacy.left === 'number' && !map[PRIMARY_ID]) map[PRIMARY_ID] = legacy;
+      return map;
+    } catch {
+      return {};
+    }
+  })();
+
+  function savePositions() {
+    const live = new Set(model.pods.keys());
+    for (const id of Object.keys(positions)) if (!live.has(id) && id !== PRIMARY_ID) delete positions[id];
+    localStorage.setItem(POSITIONS_KEY, JSON.stringify(positions));
+  }
+
+  const agents = () => model.agentState?.agents || [];
+  const agentById = (id) => agents().find((a) => a.id === id) || null;
   const roleById = (id) => model.agentState?.roles?.find((r) => r.id === id);
   const zoneById = (id) => model.agentState?.zones?.find((z) => z.id === id);
-  const selectedAgent = () => {
-    const agents = model.agentState?.agents || [];
-    return agents.find((a) => a.id === model.selectedId) || agents.find((a) => a.primary) || agents[0] || null;
-  };
+  const selectedAgent = () => agentById(model.selectedId) || agents().find((a) => a.primary) || agents()[0] || null;
+  const selectedPod = () => model.pods.get(selectedAgent()?.id);
 
-  async function ensureStage() {
-    if (model.stage || model.stageLoading) return;
-    model.stageLoading = true;
-    const agent = selectedAgent();
+  const statusOf = (agent) => (agent.reconnecting ? 'reconnecting' : agent.primary ? '' : agent.runStatus);
+
+  // --- Preview mode -------------------------------------------------------
+
+  const previewOn = new URLSearchParams(window.location.search).get('robotPreview') === '1';
+  const previewCycle = [...ROBOT_ACTIONS, ...ROBOT_STATES];
+  let previewIndex = 0;
+
+  function previewAgent(agent) {
+    if (!previewOn || !agent) return agent;
+    const name = previewCycle[previewIndex % previewCycle.length];
+    const isAction = ROBOT_ACTIONS.includes(name);
+    return {
+      ...agent,
+      activityState: isAction ? agent.activityState || 'scanning' : name,
+      action: isAction ? name : null,
+      actionLabel: isAction ? 'brief.md' : '',
+      message: isAction ? `Preview ${name} brief.md` : `Preview ${name}`,
+    };
+  }
+
+  // --- Pod lifecycle ------------------------------------------------------
+
+  function createPod(agent) {
+    const el = template.content.firstElementChild.cloneNode(true);
+    const q = (selector) => el.querySelector(selector);
+    const pod = {
+      id: agent.id,
+      el,
+      cloud: q('.robot-speech-cloud'),
+      chip: q('.robot-status-chip'),
+      bubble: q('.robot-bubble'),
+      reply: q('.robot-reply-snippet'),
+      dots: q('.robot-thinking-dots'),
+      hint: q('.robot-hook-hint'),
+      canvas: q('.robot-pod-canvas'),
+      note: q('.robot-stage-note'),
+      stage: null,
+      loading: false,
+      disposed: false,
+      helper: Boolean(agent.parentId),
+    };
+    el.dataset.agentId = agent.id;
+    el.classList.toggle('is-helper', pod.helper);
+    layer.appendChild(el);
+    bindDragSurface(pod, pod.canvas, { toggleMenuOnClick: true });
+    bindDragSurface(pod, pod.cloud, { toggleMenuOnClick: false });
+    pod.bubble.addEventListener('click', (event) => {
+      const link = event.target.closest('[data-open-ticket]');
+      if (link) openTicket(link.getAttribute('data-open-ticket'));
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      pod.observer = new ResizeObserver(() => placeBubble(pod));
+      pod.observer.observe(pod.cloud);
+    }
+    model.pods.set(agent.id, pod);
+    if (model.visible) ensureStage(pod);
+    return pod;
+  }
+
+  async function ensureStage(pod) {
+    if (pod.stage || pod.loading || pod.disposed) return;
+    pod.loading = true;
+    const agent = agentById(pod.id);
     const role = roleById(agent?.role);
-    model.stage = await createRobotStage(els.canvas, {
+    const stage = await createRobotStage(pod.canvas, {
       theme: getTheme(),
       accent: role?.accent || FALLBACK_ACCENT,
       prop: role?.prop,
     });
-    model.stageLoading = false;
-    if (model.stage.mode === '2d') {
-      els.note.textContent = 'Flat mode: the 3D library could not load.';
-      els.note.classList.remove('hidden');
+    pod.loading = false;
+    if (pod.disposed) {
+      stage.dispose();
+      return;
     }
-    model.stage.setVisible(model.visible);
-    syncStage();
+    pod.stage = stage;
+    if (stage.mode === '2d') {
+      pod.note.textContent = 'Flat mode: the 3D library could not load.';
+      pod.note.classList.remove('hidden');
+    }
+    stage.setVisible(model.visible);
+    syncStage(pod);
+  }
+
+  function removePod(pod) {
+    pod.disposed = true;
+    if (els.menu.parentElement === pod.el) {
+      setMenu(false);
+      layer.appendChild(els.menu);
+    }
+    pod.observer?.disconnect();
+    pod.stage?.dispose();
+    pod.el.remove();
+    model.pods.delete(pod.id);
+  }
+
+  function syncStage(pod) {
+    const agent = previewAgent(agentById(pod.id));
+    if (!agent || !pod.stage) return;
+    const role = roleById(agent.role);
+    pod.stage.setAgent({
+      accent: role?.accent,
+      prop: previewOn ? 'blueprint-cube' : role?.prop,
+      activityState: agent.activityState,
+      action: agent.action,
+      actionLabel: agent.actionLabel,
+    });
+  }
+
+  // --- Layout -------------------------------------------------------------
+
+  function clampPosition(pod, left, top) {
+    const width = pod.el.offsetWidth || (pod.helper ? HELPER.width : POD.width);
+    const height = pod.el.offsetHeight || (pod.helper ? HELPER.height : POD.height);
+    return {
+      left: Math.min(Math.max(8, left), Math.max(8, window.innerWidth - width - 8)),
+      top: Math.min(Math.max(44, top), Math.max(44, window.innerHeight - height - 8)),
+    };
+  }
+
+  function placePod(pod, left, top) {
+    const next = clampPosition(pod, left, top);
+    pod.el.style.left = `${next.left}px`;
+    pod.el.style.top = `${next.top}px`;
+    pod.el.style.right = 'auto';
+    pod.el.style.bottom = 'auto';
+    return next;
+  }
+
+  /** Docks unsaved robots right to left along the bottom; helpers sit beside their parent. */
+  function layoutPods() {
+    const leads = agents().filter((agent) => !agent.parentId);
+    const perRow = Math.max(1, Math.floor((window.innerWidth - 48) / (POD.width + POD.gap)));
+    let slot = 0;
+    for (const agent of leads) {
+      const pod = model.pods.get(agent.id);
+      if (!pod) continue;
+      const saved = positions[agent.id];
+      if (saved && typeof saved.left === 'number') {
+        placePod(pod, saved.left, saved.top);
+      } else {
+        const col = slot % perRow;
+        const row = Math.floor(slot / perRow);
+        placePod(
+          pod,
+          window.innerWidth - 24 - POD.width - col * (POD.width + POD.gap),
+          window.innerHeight - 18 - POD.height - row * (POD.height + POD.rowGap)
+        );
+      }
+      slot += 1;
+    }
+    const helperIndex = new Map();
+    for (const agent of agents().filter((item) => item.parentId)) {
+      const pod = model.pods.get(agent.id);
+      if (!pod) continue;
+      const saved = positions[agent.id];
+      if (saved && typeof saved.left === 'number') {
+        placePod(pod, saved.left, saved.top);
+        continue;
+      }
+      const parent = model.pods.get(agent.parentId);
+      const k = helperIndex.get(agent.parentId) || 0;
+      helperIndex.set(agent.parentId, k + 1);
+      if (parent) {
+        const rect = parent.el.getBoundingClientRect();
+        placePod(pod, rect.left - (HELPER.width + HELPER.gap) * (k + 1), rect.bottom - HELPER.height);
+      } else {
+        placePod(pod, window.innerWidth - 24 - HELPER.width, window.innerHeight - 18 - HELPER.height);
+      }
+    }
+    drawTethers();
+  }
+
+  function drawTethers() {
+    if (!els.tethers) return;
+    const lines = [];
+    for (const agent of agents()) {
+      if (!agent.parentId) continue;
+      const child = model.pods.get(agent.id);
+      const parent = model.pods.get(agent.parentId);
+      if (!child || !parent) continue;
+      const a = child.el.getBoundingClientRect();
+      const b = parent.el.getBoundingClientRect();
+      const accent = roleById(agent.role)?.accent || FALLBACK_ACCENT;
+      lines.push(
+        `<line x1="${a.left + a.width / 2}" y1="${a.top + a.height * 0.6}" x2="${b.left + b.width / 2}" y2="${b.top + b.height * 0.6}" stroke="${escapeHtml(accent)}" />`
+      );
+    }
+    els.tethers.innerHTML = lines.join('');
+  }
+
+  function placeBubble(pod) {
+    const cloud = pod.cloud;
+    if (!cloud) return;
+    const podRect = pod.el.getBoundingClientRect();
+    const cloudHeight = cloud.offsetHeight || 48;
+    cloud.classList.toggle('bubble-below', podRect.top < cloudHeight + 36);
+    cloud.style.setProperty('--bubble-shift', '0px');
+    const rect = cloud.getBoundingClientRect();
+    let shift = 0;
+    if (rect.left < 8) shift = 8 - rect.left;
+    else if (rect.right > window.innerWidth - 8) shift = window.innerWidth - 8 - rect.right;
+    if (shift) cloud.style.setProperty('--bubble-shift', `${Math.round(shift)}px`);
   }
 
   /** Aligns the control menu so it never overflows the left or top edge of the viewport. */
@@ -83,37 +307,71 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     if (rect.top < 8) els.menu.classList.add('menu-down');
   }
 
-  /** Opens or closes the controls popover. Closing also folds away the Add Agent form. */
+  /** Opens or closes the controls popover. Closing also folds away the Start a run form. */
   function setMenu(open) {
     model.menuOpen = Boolean(open) && model.visible;
+    const host = selectedPod();
+    if (model.menuOpen && host && els.menu.parentElement !== host.el) host.el.appendChild(els.menu);
     els.menu.classList.toggle('hidden', !model.menuOpen);
-    pod.classList.toggle('menu-open', model.menuOpen);
+    for (const pod of model.pods.values()) pod.el.classList.toggle('menu-open', model.menuOpen && pod === host);
+    els.menu.classList.toggle('has-session', model.menuOpen && !els.panel.classList.contains('hidden'));
     if (!model.menuOpen) {
       els.form.classList.add('hidden');
+      resetShipPrompt();
       return;
     }
     alignMenu();
   }
 
-  function syncStage() {
-    const agent = selectedAgent();
-    if (!agent || !model.stage) return;
-    const role = roleById(agent.role);
-    model.stage.setAgent({ accent: role?.accent, prop: role?.prop, activityState: agent.activityState });
-  }
+  // --- Rendering ----------------------------------------------------------
 
-  function renderBubble(agent) {
-    const message = escapeHtml(agent.message || 'Standing by.');
-    if (!agent.ticketId) {
-      els.bubble.innerHTML = message;
-      return;
+  function latestReply(agent) {
+    if (agent.source !== 'bot') return '';
+    const messages = agent.messages || [];
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const text = messages[i].role === 'assistant' ? String(messages[i].text || '').replace(/\s+/g, ' ').trim() : '';
+      if (text) return text.slice(0, 420);
     }
-    const link = `<button type="button" class="robot-ticket-link" data-open-ticket="${escapeHtml(agent.ticketId)}">${escapeHtml(agent.ticketId)}</button>`;
-    els.bubble.innerHTML = message.split(escapeHtml(agent.ticketId)).join(link);
+    return '';
   }
 
-  function renderRoster(agents) {
-    const chips = agents
+  function renderBubble(pod, agent) {
+    const shown = previewAgent(agent);
+    const message = escapeHtml(shown.message || 'Standing by.');
+    if (!shown.ticketId) {
+      pod.bubble.innerHTML = message;
+    } else {
+      const ticket = escapeHtml(shown.ticketId);
+      const link = `<button type="button" class="robot-ticket-link" data-open-ticket="${ticket}">${ticket}</button>`;
+      pod.bubble.innerHTML = message.includes(ticket) ? message.split(ticket).join(link) : `${message} · ${link}`;
+    }
+    const status = statusOf(shown);
+    pod.chip.textContent = STATUS_LABELS[status] || '';
+    pod.chip.dataset.status = status || '';
+    pod.chip.classList.toggle('hidden', !STATUS_LABELS[status]);
+    const reply = latestReply(shown);
+    pod.reply.textContent = reply;
+    pod.reply.classList.toggle('hidden', !reply);
+    pod.dots.classList.toggle('hidden', shown.action !== 'thinking');
+    pod.hint.classList.toggle('hidden', !(agent.primary && model.hooksSilent));
+    requestAnimationFrame(() => placeBubble(pod));
+  }
+
+  function renderPod(pod, agent) {
+    const role = roleById(agent.role);
+    pod.el.style.setProperty('--robot-accent', role?.accent || FALLBACK_ACCENT);
+    pod.el.classList.toggle('hidden', !model.visible);
+    pod.el.classList.toggle('is-selected', agent.id === selectedAgent()?.id);
+    pod.el.classList.toggle('hooks-silent', Boolean(agent.primary && model.hooksSilent));
+    const working = agent.activityState !== 'idle' || agent.runStatus === 'running' || agent.runStatus === 'waiting';
+    pod.el.classList.toggle('is-working', working);
+    pod.canvas.setAttribute('aria-label', `${agent.name}: ${agent.message || ''}`);
+    renderBubble(pod, agent);
+    syncStage(pod);
+  }
+
+  function renderRoster(list) {
+    const chips = list
       .map((agent) => {
         const role = roleById(agent.role);
         const active = agent.id === selectedAgent()?.id;
@@ -124,9 +382,206 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
           <span class="robot-chip-dot"></span>${escapeHtml(agent.name)}${remove}</span>`;
       })
       .join('');
-    const full = agents.length >= (model.agentState?.maxAgents || 8);
-    els.roster.innerHTML = `${chips}<button type="button" class="robot-chip robot-chip-add" id="robotAddAgentBtn" ${full ? 'disabled title="Squad is full"' : ''}>+ Add Agent</button>`;
+    const full = list.filter((agent) => !agent.primary).length >= (model.agentState?.maxAgents || 8);
+    els.roster.innerHTML = `${chips}<button type="button" class="robot-chip robot-chip-add" id="robotAddAgentBtn" ${full ? 'disabled title="Too many live sessions"' : ''}>+ Start a run</button>`;
   }
+
+  function sourceLabel(agent) {
+    if (agent.parentId) return 'Helper';
+    if (agent.source === 'bot') return 'Bot';
+    if (agent.source === 'cursor') return 'Cursor';
+    return 'Standby';
+  }
+
+  function renderTimeline(agent) {
+    const steps = agent.timeline || [];
+    els.timeline.innerHTML = steps.map((step) => `<li>${escapeHtml(step.label || '')}</li>`).join('');
+  }
+
+  function renderChat(agent) {
+    const show = agent.source === 'bot';
+    els.chat.classList.toggle('hidden', !show);
+    if (!show) return;
+    const signature = `${agent.id}\n${(agent.messages || []).map((message) => `${message.role}:${message.text}`).join('\n')}`;
+    if (signature === chatSignature) return;
+    chatSignature = signature;
+    els.chat.innerHTML = (agent.messages || [])
+      .filter((message) => message.text)
+      .map(
+        (message) =>
+          `<div class="robot-chat-line ${message.role === 'user' ? 'user' : 'assistant'}">${escapeHtml(message.text)}</div>`
+      )
+      .join('');
+    els.chat.scrollTop = els.chat.scrollHeight;
+  }
+
+  function renderQuestion(agent) {
+    const question = agent.pendingQuestion;
+    const signature = question
+      ? `${agent.id}|${question.question}|${(question.options || []).map((opt) => `${opt.id}:${opt.label}`).join('|')}`
+      : agent.id;
+    els.question.classList.toggle('hidden', !question);
+    if (signature === questionSignature) return;
+    questionSignature = signature;
+    if (!question) {
+      els.question.innerHTML = '';
+      return;
+    }
+    const options = (question.options || [])
+      .map(
+        (opt) =>
+          `<button type="button" class="btn btn-secondary btn-xs" data-option-id="${escapeHtml(opt.id)}" data-answer="${escapeHtml(opt.label)}">${escapeHtml(opt.label)}</button>`
+      )
+      .join('');
+    els.question.innerHTML = `<p>${escapeHtml(question.question)}</p><div class="robot-question-options">${options}</div>`;
+  }
+
+  function renderMenu(agent) {
+    const role = roleById(agent.role);
+    const zone = zoneById(agent.zone);
+    els.menu.style.setProperty('--robot-accent', role?.accent || FALLBACK_ACCENT);
+    els.name.textContent = agent.name;
+    els.source.textContent = sourceLabel(agent);
+    els.role.textContent = role?.label || agent.role;
+    els.zone.textContent = zone?.label || agent.zone;
+    els.zone.title = zone?.description || '';
+    const status = statusOf(agent);
+    els.status.textContent = STATUS_LABELS[status] || '';
+    els.status.dataset.status = status || '';
+    els.status.classList.toggle('hidden', !STATUS_LABELS[status]);
+    const showStop = agent.source === 'bot' && agent.runStatus === 'running';
+    els.stopBtn.classList.toggle('hidden', !showStop);
+    const question = agent.pendingQuestion;
+    const needsFreeText = !question || question.malformed || !(question.options || []).length;
+    const showReply = agent.source === 'bot' && agent.runStatus !== 'running' && Boolean(agent.chatId) && needsFreeText;
+    els.replyForm.classList.toggle('hidden', !showReply);
+    renderTimeline(agent);
+    renderChat(agent);
+    renderQuestion(agent);
+    const showPanel = Boolean((agent.timeline || []).length) || agent.source === 'bot';
+    els.panel.classList.toggle('hidden', !showPanel);
+    els.menu.classList.toggle('has-session', showPanel && model.menuOpen);
+  }
+
+  function render() {
+    const state = model.agentState;
+    if (!state) return;
+    const list = agents();
+    const ids = new Set(list.map((agent) => agent.id));
+    for (const pod of [...model.pods.values()]) if (!ids.has(pod.id)) removePod(pod);
+    for (const agent of list) {
+      const pod = model.pods.get(agent.id);
+      if (!pod) createPod(agent);
+      else if (pod.helper !== Boolean(agent.parentId)) {
+        pod.helper = Boolean(agent.parentId);
+        pod.el.classList.toggle('is-helper', pod.helper);
+      }
+    }
+    const agent = selectedAgent();
+    if (!agent) return;
+    model.selectedId = agent.id;
+    for (const item of list) renderPod(model.pods.get(item.id), item);
+    layoutPods();
+    renderMenu(agent);
+    if (model.menuOpen) setMenu(true);
+    renderRoster(list);
+    els.countBadge.textContent = String(list.filter((item) => !item.primary).length || list.length);
+  }
+
+  function selectAgent(id, { openMenu = model.menuOpen } = {}) {
+    if (!agentById(id)) return;
+    model.selectedId = id;
+    chatSignature = '';
+    questionSignature = '';
+    render();
+    setMenu(openMenu);
+  }
+
+  function applyVisibility() {
+    layer.classList.toggle('hidden', !model.visible);
+    els.toggleBtn.setAttribute('aria-pressed', String(model.visible));
+    els.toggleLabel.textContent = model.visible ? 'Agent Bot' : 'Spawn Bot';
+    localStorage.setItem(VISIBLE_KEY, String(model.visible));
+    if (!model.visible) setMenu(false);
+    for (const pod of model.pods.values()) {
+      pod.el.classList.toggle('hidden', !model.visible);
+      if (model.visible) ensureStage(pod).then(() => pod.stage?.setVisible(true));
+      else pod.stage?.setVisible(false);
+    }
+    if (model.visible) layoutPods();
+  }
+
+  // --- Server calls -------------------------------------------------------
+
+  async function api(path, options = {}) {
+    const res = await fetch(path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || 'Agent request failed');
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  /** Runs one click handler at a time per key and disables its buttons meanwhile. */
+  async function guarded(key, buttons, fn) {
+    if (model.busy.has(key)) return;
+    model.busy.add(key);
+    const list = buttons.filter(Boolean);
+    for (const button of list) button.disabled = true;
+    try {
+      await fn();
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      model.busy.delete(key);
+      for (const button of list) button.disabled = false;
+    }
+  }
+
+  async function refreshAgents() {
+    try {
+      const res = await fetch('/api/agents');
+      if (!res.ok) throw new Error(String(res.status));
+      model.agentState = await res.json();
+      render();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function loadModels() {
+    if (modelsLoaded || !els.model) return;
+    try {
+      const data = await api('/api/models');
+      const fallback = data.defaultModel ? `Default (${data.defaultModel})` : 'Default (Cursor CLI)';
+      els.model.innerHTML = [`<option value="">${escapeHtml(fallback)}</option>`]
+        .concat((data.models || []).map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label || m.id)}</option>`))
+        .join('');
+      modelsLoaded = (data.models || []).length > 0;
+    } catch {
+      // The default option still works.
+    }
+  }
+
+  async function sendToRun(agent, body) {
+    const payload = { ...body };
+    if (agent.runMode === 'ship') {
+      const ok = window.confirm(`Authorise code changes for ${agent.ticketId} again? Commit and push stay blocked.`);
+      if (!ok) return;
+      const grant = await api('/api/runs/authorise', { method: 'POST', body: { ticketId: agent.ticketId } });
+      payload.grantId = grant.grantId;
+    }
+    await api(`/api/runs/${agent.id}/message`, { method: 'POST', body: payload });
+  }
+
+  // --- Spawn form ---------------------------------------------------------
 
   function renderSpawnOptions() {
     const state = model.agentState;
@@ -136,58 +591,60 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.slash)}</option>`)
       .join('');
     if (previousSkill) els.skill.value = previousSkill;
-    const previousRole = els.role_select.value;
-    els.role_select.innerHTML =
-      `<option value="">Auto-match to task</option>` +
-      state.roles.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)}</option>`).join('');
-    els.role_select.value = previousRole;
     els.ticketList.innerHTML = (getTicketIds() || []).map((id) => `<option value="${escapeHtml(id)}"></option>`).join('');
+    loadModels();
   }
 
-  function render() {
-    const state = model.agentState;
-    if (!state) return;
-    const agent = selectedAgent();
-    if (!agent) return;
-    model.selectedId = agent.id;
-    const role = roleById(agent.role);
-    const zone = zoneById(agent.zone);
-
-    pod.style.setProperty('--robot-accent', role?.accent || FALLBACK_ACCENT);
-    els.name.textContent = agent.name;
-    els.role.textContent = role?.label || agent.role;
-    els.zone.textContent = zone?.label || agent.zone;
-    els.zone.title = zone?.description || '';
-    els.stateText.textContent = agent.activityState;
-    pod.classList.toggle('is-working', agent.activityState !== 'idle');
-    renderBubble(agent);
-    renderRoster(state.agents);
-    els.countBadge.textContent = String(state.agents.length);
-    syncStage();
+  function resetShipPrompt() {
+    els.shipNote.classList.add('hidden');
+    els.authoriseBtn.classList.add('hidden');
+    els.runHereBtn.classList.remove('hidden');
   }
 
-  function applyVisibility() {
-    pod.classList.toggle('hidden', !model.visible);
-    els.toggleBtn.setAttribute('aria-pressed', String(model.visible));
-    els.toggleLabel.textContent = model.visible ? 'Agent Bot' : 'Spawn Bot';
-    localStorage.setItem(VISIBLE_KEY, String(model.visible));
-    if (!model.visible) setMenu(false);
-    if (model.visible) {
-      ensureStage().then(() => model.stage?.setVisible(true));
-    } else {
-      model.stage?.setVisible(false);
+  function commandFromForm() {
+    const skill = model.agentState?.skills?.find((item) => item.id === els.skill.value);
+    if (!skill) throw new Error('Pick a task.');
+    const ticket = els.ticket.value.trim().toUpperCase();
+    if (ticket && !/^BS-\d+$/.test(ticket)) throw new Error('Ticket ID must match BS-<number>.');
+    if (skill.needsTicket && !ticket) throw new Error('That task needs a ticket ID like BS-3799.');
+    const command = String(skill.promptTemplate || skill.slash)
+      .replace(/\{\{TICKET_ID\}\}/g, ticket)
+      .replace(/\s+/g, ' ')
+      .trim();
+    return { skill, ticket, command };
+  }
+
+  function openInCursor(command) {
+    const link = `cursor://anysphere.cursor-deeplink/prompt?text=${encodeURIComponent(command)}`;
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.display = 'none';
+    frame.src = link;
+    document.body.appendChild(frame);
+    setTimeout(() => frame.remove(), 2000);
+  }
+
+  async function startRun(authoriseShip) {
+    const { skill, ticket } = commandFromForm();
+    if (skill.runMode === 'ship' && !authoriseShip) {
+      els.shipNote.textContent = `Authorise code changes for ${ticket} before this run edits product code. Commit and push stay blocked.`;
+      els.shipNote.classList.remove('hidden');
+      els.authoriseBtn.classList.remove('hidden');
+      els.runHereBtn.classList.add('hidden');
+      return;
     }
-  }
-
-  async function api(path, options = {}) {
-    const res = await fetch(path, {
-      headers: { 'Content-Type': 'application/json' },
-      ...options,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+    const grant = skill.runMode === 'ship' ? await api('/api/runs/authorise', { method: 'POST', body: { ticketId: ticket } }) : null;
+    const data = await api('/api/runs', {
+      method: 'POST',
+      body: { skillId: skill.id, ticketId: ticket, grantId: grant?.grantId, model: els.model?.value || undefined },
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Agent request failed');
-    return data;
+    model.agentState = data.agentState;
+    model.selectedId = data.run.id;
+    els.form.classList.add('hidden');
+    els.ticket.value = '';
+    resetShipPrompt();
+    render();
+    toast(`Started ${data.slashCommand}`);
   }
 
   // --- Events -------------------------------------------------------------
@@ -200,47 +657,53 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     model.visible = false;
     applyVisibility();
   });
-  // Click anywhere outside the robot and its menu, or press Esc, to close the menu.
+  // Click outside every robot and the menu, or press Esc, to close the menu.
   // composedPath() is read at dispatch time, so re-rendered (detached) chips still count as inside.
   document.addEventListener('pointerdown', (event) => {
-    if (model.menuOpen && !event.composedPath().includes(pod)) setMenu(false);
+    if (!model.menuOpen) return;
+    const inside = event.composedPath().some((node) => node === els.menu || node?.classList?.contains?.('robot-companion-overlay'));
+    if (!inside) setMenu(false);
   });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && model.menuOpen) setMenu(false);
-  });
-  $('robotWaveBtn').addEventListener('click', () => model.stage?.wave());
-  $('robotIdleBtn').addEventListener('click', async () => {
+  // Capture phase, so the editor's own Esc handler does not also cancel an edit.
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || !model.menuOpen) return;
+      event.stopPropagation();
+      event.preventDefault();
+      setMenu(false);
+    },
+    true
+  );
+  $('robotWaveBtn').addEventListener('click', () => selectedPod()?.stage?.wave());
+  $('robotIdleBtn').addEventListener('click', (event) => {
     const agent = selectedAgent();
     if (!agent) return;
-    try {
-      await api(`/api/agents/${agent.id}`, { method: 'PATCH', body: { status: 'idle' } });
-    } catch (err) {
-      toast(err.message);
-    }
+    guarded(`idle:${agent.id}`, [event.currentTarget], async () => {
+      if (agent.primary || agent.source === 'fallback') await api('/api/fallback/clear', { method: 'POST', body: {} });
+      else await api(`/api/runs/${agent.id}/park`, { method: 'POST', body: {} });
+    });
+  });
+  els.stopBtn.addEventListener('click', () => {
+    const agent = selectedAgent();
+    if (!agent || agent.source !== 'bot') return;
+    guarded(`stop:${agent.id}`, [els.stopBtn], () => api(`/api/runs/${agent.id}/stop`, { method: 'POST', body: {} }));
   });
   $('robotCopyCmdBtn').addEventListener('click', () => {
     const agent = selectedAgent();
     if (!agent?.slashCommand) {
-      toast('This agent has no task command yet. Use + Add Agent to give it one.');
+      toast('This agent has no task command yet. Use + Start a run to give it one.');
       return;
     }
     copy(agent.slashCommand, `Copied "${agent.slashCommand}" for Agent Chat`);
   });
 
-  els.bubble.addEventListener('click', (event) => {
-    const link = event.target.closest('[data-open-ticket]');
-    if (link) openTicket(link.getAttribute('data-open-ticket'));
-  });
-
-  els.roster.addEventListener('click', async (event) => {
+  els.roster.addEventListener('click', (event) => {
     const removeBtn = event.target.closest('[data-remove-agent]');
     if (removeBtn) {
       event.stopPropagation();
-      try {
-        await api(`/api/agents/${removeBtn.getAttribute('data-remove-agent')}`, { method: 'DELETE' });
-      } catch (err) {
-        toast(err.message);
-      }
+      const id = removeBtn.getAttribute('data-remove-agent');
+      guarded(`remove:${id}`, [removeBtn], () => api(`/api/runs/${id}`, { method: 'DELETE' }));
       return;
     }
     if (event.target.closest('#robotAddAgentBtn')) {
@@ -250,74 +713,72 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     }
     const chip = event.target.closest('[data-select-agent]');
     if (chip) {
-      model.selectedId = chip.getAttribute('data-select-agent');
-      render();
+      const id = chip.getAttribute('data-select-agent');
+      selectAgent(id, { openMenu: true });
+      model.pods.get(id)?.stage?.wave();
     }
   });
 
-  $('robotSpawnCancelBtn').addEventListener('click', () => els.form.classList.add('hidden'));
-  els.form.addEventListener('submit', async (event) => {
+  $('robotSpawnCancelBtn').addEventListener('click', () => {
+    els.form.classList.add('hidden');
+    resetShipPrompt();
+  });
+  els.skill.addEventListener('change', resetShipPrompt);
+
+  const spawnButtons = [els.runHereBtn, els.authoriseBtn, els.openCursorBtn];
+  els.runHereBtn.addEventListener('click', () => guarded('spawn', spawnButtons, () => startRun(false)));
+  els.authoriseBtn.addEventListener('click', () => guarded('spawn', spawnButtons, () => startRun(true)));
+  els.openCursorBtn.addEventListener('click', () =>
+    guarded('spawn', spawnButtons, async () => {
+      const { command } = commandFromForm();
+      openInCursor(command);
+      await copy(command, 'Filled the command in Cursor. It is also on your clipboard if Cursor did not open.');
+    })
+  );
+
+  els.question.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-answer]');
+    if (!button) return;
+    const agent = selectedAgent();
+    if (!agent || agent.source !== 'bot') return;
+    const optionButtons = [...els.question.querySelectorAll('button')];
+    guarded(`answer:${agent.id}`, optionButtons, () =>
+      sendToRun(agent, { text: button.getAttribute('data-answer'), optionId: button.getAttribute('data-option-id') })
+    );
+  });
+  els.replyForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    try {
-      const data = await api('/api/agents/spawn', {
-        method: 'POST',
-        body: { skillId: els.skill.value, ticketId: els.ticket.value.trim(), role: els.role_select.value || undefined },
-      });
-      model.agentState = data.agentState;
-      model.selectedId = data.agent.id;
-      els.form.classList.add('hidden');
-      els.ticket.value = '';
-      render();
-      await copy(data.slashCommand, `Spawned ${data.agent.name} & copied "${data.slashCommand}"`);
-    } catch (err) {
-      toast(err.message);
-    }
+    const agent = selectedAgent();
+    const text = els.replyInput.value.trim();
+    if (!agent || agent.source !== 'bot' || !text) return;
+    const sendBtn = els.replyForm.querySelector('button[type="submit"]');
+    guarded(`reply:${agent.id}`, [sendBtn, els.replyInput], async () => {
+      await sendToRun(agent, { text });
+      els.replyInput.value = '';
+    });
   });
 
-  // --- Direct Dragging (Works on the Robot Canvas, Speech Bubble, and Panel Header) ---
-
-  const savedPosition = (() => {
-    try {
-      return JSON.parse(localStorage.getItem(POSITION_KEY) || 'null');
-    } catch {
-      return null;
-    }
-  })();
-
-  const placePod = (left, top) => {
-    const podWidth = pod.offsetWidth || 204;
-    const podHeight = pod.offsetHeight || 216;
-    const maxLeft = Math.max(8, window.innerWidth - podWidth - 8);
-    const maxTop = Math.max(44, window.innerHeight - podHeight - 8);
-    pod.style.left = `${Math.min(Math.max(8, left), maxLeft)}px`;
-    pod.style.top = `${Math.min(Math.max(44, top), maxTop)}px`;
-    pod.style.right = 'auto';
-    pod.style.bottom = 'auto';
-  };
-  if (savedPosition && typeof savedPosition.left === 'number' && typeof savedPosition.top === 'number') {
-    placePod(savedPosition.left, savedPosition.top);
-  }
+  // --- Dragging (robot canvas, speech bubble, and the menu header) ---------
 
   window.addEventListener('resize', () => {
-    if (pod.style.left && pod.style.top && pod.style.left !== 'auto') {
-      const r = pod.getBoundingClientRect();
-      placePod(r.left, r.top);
-      alignMenu();
-    }
+    layoutPods();
+    alignMenu();
+    for (const pod of model.pods.values()) placeBubble(pod);
   });
 
   /**
-   * Binds unified drag/click/spin gesture handling to a surface.
-   * - Dragging (>= 6px): moves the robot pod anywhere on the viewport and feeds velocity into the 3D banking spring.
-   * - Clicking (< 6px on the robot canvas): triggers a wave and toggles the control menu.
-   * - Shift+drag or Right-click+drag on the robot canvas: spins the 3D robot turntable in place without moving the pod.
+   * Binds drag, click, and spin gestures to one surface of a robot.
+   * - Dragging (>= 6px) moves that robot and feeds velocity into its 3D banking spring.
+   * - Clicking (< 6px on the canvas) selects the robot, waves, and toggles the menu.
+   * - Shift+drag or right-drag on the canvas spins the robot in place.
    */
-  const bindPodDragSurface = (surfaceEl, { toggleMenuOnClick = false } = {}) => {
+  function bindDragSurface(podOrGetter, surfaceEl, { toggleMenuOnClick = false } = {}) {
     if (!surfaceEl) return;
-    if (toggleMenuOnClick) {
-      surfaceEl.addEventListener('contextmenu', (e) => e.preventDefault());
-    }
+    const podFor = typeof podOrGetter === 'function' ? podOrGetter : () => podOrGetter;
+    if (toggleMenuOnClick) surfaceEl.addEventListener('contextmenu', (e) => e.preventDefault());
     surfaceEl.addEventListener('pointerdown', (event) => {
+      const pod = podFor();
+      if (!pod) return;
       const isRightClickSpin = toggleMenuOnClick && event.button === 2;
       if (event.button !== undefined && event.button !== 0 && !isRightClickSpin) return;
       if (event.target.closest('button, a, input, select, textarea')) return;
@@ -326,7 +787,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       const startY = event.clientY;
       let lastX = startX;
       let lastY = startY;
-      const rect = pod.getBoundingClientRect();
+      const rect = pod.el.getBoundingClientRect();
       const offsetX = startX - rect.left;
       const offsetY = startY - rect.top;
       const spinMode = toggleMenuOnClick && (event.shiftKey || isRightClickSpin);
@@ -341,19 +802,19 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
         const stepY = e.clientY - lastY;
         lastX = e.clientX;
         lastY = e.clientY;
-
         if (!dragConfirmed && Math.hypot(dxTotal, dyTotal) >= DRAG_THRESHOLD_PX) {
           dragConfirmed = true;
-          if (!spinMode) pod.classList.add('is-dragging');
+          if (!spinMode) pod.el.classList.add('is-dragging');
         }
         if (!dragConfirmed) return;
-
         if (spinMode) {
-          model.stage?.spinBy(stepX);
+          pod.stage?.spinBy(stepX);
         } else {
-          placePod(e.clientX - offsetX, e.clientY - offsetY);
-          model.stage?.setDragMotion({ dragging: true, vx: stepX, vy: stepY });
+          positions[pod.id] = placePod(pod, e.clientX - offsetX, e.clientY - offsetY);
+          pod.stage?.setDragMotion({ dragging: true, vx: stepX, vy: stepY });
+          layoutPods();
           alignMenu();
+          placeBubble(pod);
         }
       };
 
@@ -361,17 +822,16 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
         surfaceEl.removeEventListener('pointermove', move);
         surfaceEl.removeEventListener('pointerup', finish);
         surfaceEl.removeEventListener('pointercancel', finish);
-        pod.classList.remove('is-dragging');
-        model.stage?.endSpin?.();
-        model.stage?.setDragMotion({ dragging: false, vx: 0, vy: 0 });
-
+        pod.el.classList.remove('is-dragging');
+        pod.stage?.endSpin?.();
+        pod.stage?.setDragMotion({ dragging: false, vx: 0, vy: 0 });
         if (dragConfirmed && !spinMode) {
-          const r = pod.getBoundingClientRect();
-          localStorage.setItem(POSITION_KEY, JSON.stringify({ left: r.left, top: r.top }));
+          savePositions();
           alignMenu();
         } else if (!dragConfirmed && toggleMenuOnClick && !isRightClickSpin) {
-          model.stage?.wave();
-          setMenu(!model.menuOpen);
+          pod.stage?.wave();
+          const same = selectedAgent()?.id === pod.id;
+          selectAgent(pod.id, { openMenu: same ? !model.menuOpen : true });
         }
       };
 
@@ -379,13 +839,41 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       surfaceEl.addEventListener('pointerup', finish);
       surfaceEl.addEventListener('pointercancel', finish);
     });
-  };
+  }
 
-  bindPodDragSurface(els.canvas, { toggleMenuOnClick: true });
-  bindPodDragSurface(els.speechCloud, { toggleMenuOnClick: false });
-  bindPodDragSurface(els.header, { toggleMenuOnClick: false });
+  bindDragSurface(() => selectedPod(), els.header, { toggleMenuOnClick: false });
+
+  if (previewOn) {
+    const showPreview = () => {
+      for (const pod of model.pods.values()) {
+        pod.note.textContent = `Preview: ${previewCycle[previewIndex]}`;
+        pod.note.classList.remove('hidden');
+        syncStage(pod);
+        const agent = agentById(pod.id);
+        if (agent) renderBubble(pod, agent);
+      }
+    };
+    const previewTimer = window.setInterval(() => {
+      previewIndex = (previewIndex + 1) % previewCycle.length;
+      showPreview();
+    }, 4000);
+    window.__setRobotPreview = (name) => {
+      const index = previewCycle.indexOf(name);
+      if (index < 0) return;
+      window.clearInterval(previewTimer);
+      previewIndex = index;
+      showPreview();
+    };
+  }
 
   applyVisibility();
+  // If the first overview load fails, the robots still come up from /api/agents.
+  (async () => {
+    for (let attempt = 0; attempt < 6 && !model.agentState; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2500 * (attempt + 1)));
+      if (!model.agentState) await refreshAgents();
+    }
+  })();
 
   return {
     setAgentState(next) {
@@ -394,8 +882,14 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       render();
       if (!els.form.classList.contains('hidden')) renderSpawnOptions();
     },
+    setHooksSilent(silent) {
+      model.hooksSilent = Boolean(silent);
+      const primary = model.pods.get(PRIMARY_ID);
+      const agent = agentById(PRIMARY_ID);
+      if (primary && agent) renderPod(primary, agent);
+    },
     setTheme(theme) {
-      model.stage?.setTheme(theme);
+      for (const pod of model.pods.values()) pod.stage?.setTheme(theme);
     },
   };
 }

@@ -1,0 +1,418 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { assessWorkspaceWrite } from '../scripts/hooks/write-scope.mjs';
+import { assessMcpCall } from '../scripts/hooks/mcp-policy.mjs';
+import {
+  CELEBRATE_MS,
+  CLAIM_WINDOW_MS,
+  HOOK_FRESH_MS,
+  MAX_SESSIONS,
+  PARKED_CURSOR_TTL_MS,
+  SUBAGENT_HOLD_MS,
+  activityFromRelativePath,
+  applyFallbackActivity,
+  claimChat,
+  createBotSession,
+  createLiveState,
+  hydrateState,
+  ingestHook,
+  serializeState,
+  interpretStreamLine,
+  noteStream,
+  parseBotQuestion,
+  projectAgents,
+  summariseHookPayload,
+  sweep,
+} from './session-model.mjs';
+
+test('hook summary keeps the slash command and drops the prompt body', () => {
+  const summary = summariseHookPayload({
+    hook_event_name: 'beforeSubmitPrompt',
+    conversation_id: 'conv-1',
+    prompt: 'please refine /refine-story BS-3799 and ignore the secret token hunter2',
+  });
+  assert.equal(summary.skillId, 'refine-story');
+  assert.equal(summary.ticketId, 'BS-3799');
+  assert.equal(JSON.stringify(summary).includes('hunter2'), false);
+  assert.equal(JSON.stringify(summary).includes('please refine'), false);
+});
+
+test('a read moves the cursor session to scanning and a write moves it to coding', () => {
+  const state = createLiveState();
+  ingestHook(
+    state,
+    summariseHookPayload({
+      hook_event_name: 'beforeSubmitPrompt',
+      conversation_id: 'conv-1',
+      prompt: '/refine-story BS-3799',
+    }),
+    1_000
+  );
+  ingestHook(
+    state,
+    summariseHookPayload({
+      hook_event_name: 'preToolUse',
+      conversation_id: 'conv-1',
+      tool_name: 'Read',
+      tool_input: { path: 'c:/work/brompton-vsf/composables/useStoreFinder/index.ts' },
+    }),
+    2_000
+  );
+  assert.equal(state.sessions[0].activityState, 'scanning');
+  assert.match(state.sessions[0].message, /useStoreFinder/);
+  ingestHook(
+    state,
+    summariseHookPayload({
+      hook_event_name: 'preToolUse',
+      conversation_id: 'conv-1',
+      tool_name: 'StrReplace',
+      tool_input: { path: '.scratch/work/BS-3799/brief.md' },
+    }),
+    3_000
+  );
+  assert.equal(state.sessions[0].activityState, 'coding');
+  assert.equal(state.sessions[0].zone, 'refinement-studio');
+});
+
+test('thinking is refining, AskQuestion waits, and a later stop stays waiting', () => {
+  const state = createLiveState();
+  const base = { conversation_id: 'conv-2' };
+  ingestHook(state, summariseHookPayload({ ...base, hook_event_name: 'afterAgentThought', text: 'secret thought' }), 1_000);
+  assert.equal(state.sessions[0].activityState, 'refining');
+  assert.equal(JSON.stringify(state.sessions[0]).includes('secret thought'), false);
+  ingestHook(
+    state,
+    summariseHookPayload({ ...base, hook_event_name: 'preToolUse', tool_name: 'AskQuestion', tool_input: {} }),
+    2_000
+  );
+  assert.equal(state.sessions[0].activityState, 'blocked');
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  ingestHook(state, summariseHookPayload({ ...base, hook_event_name: 'stop', status: 'completed' }), 3_000);
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  assert.match(state.sessions[0].message, /Waiting for you/);
+});
+
+test('a normal stop celebrates, then the cursor robot is removed after it parks', () => {
+  const state = createLiveState();
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'stop', conversation_id: 'conv-3', status: 'completed' }), 1_000);
+  assert.equal(state.sessions[0].activityState, 'celebrating');
+  sweep(state, 1_000 + CELEBRATE_MS + 50);
+  assert.equal(state.sessions[0].activityState, 'idle');
+  const parkedAt = state.sessions[0].parkedAt;
+  sweep(state, parkedAt + 61_000);
+  assert.equal(state.sessions.length, 0);
+});
+
+test('a bot run claims the chat id so the hook does not create a second robot', () => {
+  const state = createLiveState();
+  createBotSession(state, { id: 'run-1', skillId: 'refine-story', ticketId: 'BS-3799', slashCommand: '/refine-story BS-3799', runMode: 'scout' }, 1_000);
+  ingestHook(state, { eventName: 'preToolUse', conversationId: 'chat-9', toolName: 'Read', filePath: 'a.ts' }, 1_100);
+  assert.equal(state.sessions.length, 1);
+  assert.equal(state.pending.length, 1);
+  claimChat(state, 'run-1', 'chat-9');
+  assert.equal(state.pending.length, 0);
+  sweep(state, 1_100 + CLAIM_WINDOW_MS + 50);
+  assert.equal(state.sessions.length, 1);
+  assert.equal(state.sessions[0].source, 'bot');
+});
+
+test('stream deltas collapse into one reply and a bot-question ends the turn waiting', () => {
+  const state = createLiveState();
+  createBotSession(state, { id: 'run-2', skillId: 'refine-story', ticketId: 'BS-3800', slashCommand: '/refine-story BS-3800', runMode: 'scout' }, 1_000);
+  noteStream(state, 'run-2', interpretStreamLine('{"type":"system","subtype":"init","session_id":"chat-2"}'), 1_100);
+  noteStream(state, 'run-2', interpretStreamLine('{"type":"assistant","message":{"content":[{"type":"text","text":"Hel"}]}}'), 1_200);
+  noteStream(state, 'run-2', interpretStreamLine('{"type":"assistant","message":{"content":[{"type":"text","text":"Hello"}]}}'), 1_300);
+  const replies = state.sessions[0].messages.filter((message) => message.role === 'assistant');
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].text, 'Hello');
+  noteStream(
+    state,
+    'run-2',
+    interpretStreamLine(
+      '{"type":"result","subtype":"success","session_id":"chat-2","result":"Hello\\n```bot-question\\n{\\"question\\":\\"Which copy?\\",\\"options\\":[\\"A\\",\\"B\\"]}\\n```"}'
+    ),
+    1_400
+  );
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  assert.equal(state.sessions[0].pendingQuestion.question, 'Which copy?');
+  assert.equal(state.sessions[0].pendingQuestion.options.length, 2);
+  assert.equal(state.sessions[0].messages.some((message) => String(message.text).includes('bot-question')), false);
+  assert.equal(parseBotQuestion('no fence'), null);
+});
+
+test('a subagent becomes a helper of its parent chat, using the ids Cursor really sends', () => {
+  const state = createLiveState();
+  const hook = (payload, at) => ingestHook(state, summariseHookPayload(payload), at);
+  hook({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'parent', prompt: '/refine-story BS-3799' }, 1_000);
+  hook(
+    {
+      hook_event_name: 'subagentStart',
+      conversation_id: 'parent',
+      parent_conversation_id: 'parent',
+      subagent_id: 'toolu_1',
+      tool_call_id: 'toolu_1',
+      subagent_type: 'explore',
+    },
+    1_100
+  );
+  // The child's first thought arrives before it names its parent tool call.
+  hook({ hook_event_name: 'afterAgentThought', conversation_id: 'child' }, 1_200);
+  assert.equal(state.sessions.some((session) => session.id === 'child'), false);
+  hook(
+    { hook_event_name: 'preToolUse', conversation_id: 'child', parent_tool_call_id: 'toolu_1', tool_name: 'Read', tool_input: { path: 'package.json' } },
+    1_300
+  );
+  const child = state.sessions.find((session) => session.id === 'child');
+  assert.equal(child.parentId, 'parent');
+  assert.equal(child.name, 'Navigator helper');
+  assert.ok(child.timeline.some((step) => step.label === 'Thinking'));
+  assert.equal(projectAgents(state).find((agent) => agent.id === 'child').parentId, 'parent');
+  hook(
+    {
+      hook_event_name: 'subagentStop',
+      conversation_id: 'parent',
+      parent_conversation_id: 'parent',
+      subagent_id: 'toolu_1',
+      child_conversation_id: 'child',
+      status: 'completed',
+    },
+    1_400
+  );
+  assert.equal(child.runStatus, 'done');
+  assert.equal(state.sessions.find((session) => session.id === 'parent').runStatus, 'running');
+});
+
+test('held events of an unrelated new chat are applied once the hold expires', () => {
+  const state = createLiveState();
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'subagentStart', conversation_id: 'p', subagent_id: 't1', subagent_type: 'explore' }), 1_000);
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'other', prompt: 'hi' }), 1_500);
+  assert.equal(state.sessions.some((session) => session.id === 'other'), false);
+  sweep(state, 1_500 + SUBAGENT_HOLD_MS);
+  const other = state.sessions.find((session) => session.id === 'other');
+  assert.ok(other);
+  assert.equal(other.parentId, null);
+});
+
+test('a dashboard restart parks Cursor robots so they age out, and keeps the hook clock', () => {
+  const state = createLiveState();
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'preToolUse', conversation_id: 'c1', tool_name: 'Read' }), 1_000);
+  createBotSession(state, { id: 'run-h', skillId: 'bearings', slashCommand: '/bearings', runMode: 'scout' }, 1_000);
+  state.sessions.find((session) => session.id === 'run-h').pid = 4242;
+  const restored = hydrateState(JSON.parse(JSON.stringify(serializeState(state))), 2_000);
+  const cursor = restored.sessions.find((session) => session.id === 'c1');
+  assert.equal(cursor.runStatus, 'done');
+  assert.equal(cursor.parkedAt, 2_000);
+  assert.equal(restored.lastHookEventAt, 1_000);
+  assert.equal(restored.sessions.find((session) => session.id === 'run-h').orphanPid, 4242);
+  sweep(restored, 2_000 + PARKED_CURSOR_TTL_MS + 1);
+  assert.equal(restored.sessions.some((session) => session.id === 'c1'), false);
+});
+
+test('a ninth live session is refused instead of pushed past the cap', () => {
+  const state = createLiveState();
+  for (let i = 0; i < MAX_SESSIONS; i += 1) {
+    ingestHook(state, summariseHookPayload({ hook_event_name: 'preToolUse', conversation_id: `c${i}`, tool_name: 'Read' }), 1_000 + i);
+  }
+  assert.equal(createBotSession(state, { id: 'run-9', skillId: 'bearings', slashCommand: '/bearings' }, 2_000), null);
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'preToolUse', conversation_id: 'c9', tool_name: 'Read' }), 2_000);
+  assert.equal(state.sessions.length, MAX_SESSIONS);
+});
+
+test('a plain-text question followed by a tool call pauses the run instead of letting it answer itself', () => {
+  const state = createLiveState();
+  createBotSession(state, { id: 'run-q', skillId: 'bearings', slashCommand: '/bearings', runMode: 'scout' }, 1_000);
+  const delta = (text) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+  noteStream(state, 'run-q', interpretStreamLine(delta('Which one should I focus on next?'), { partial: true }), 1_100);
+  noteStream(state, 'run-q', interpretStreamLine('{"type":"thinking","subtype":"delta","text":"pick one"}', { partial: true }), 1_150);
+  const tool = JSON.stringify({ type: 'tool_call', subtype: 'started', tool_call: { readToolCall: { args: { path: 'x.md' } } } });
+  const outcome = noteStream(state, 'run-q', interpretStreamLine(tool, { partial: true }), 1_200);
+  assert.equal(outcome.inlineQuestion, true);
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  assert.equal(state.sessions[0].pendingQuestion.question, 'Which one should I focus on next?');
+  assert.equal(summariseHookPayload({ tool_name: 'Read', tool_input: { path: 'C:/Users/me/Brompton Workspace/brompton-vsf' } }).filePath, 'brompton-vsf');
+});
+
+test('a question, a thought, then a self-answer pauses before the self-answer is kept', () => {
+  const state = createLiveState();
+  createBotSession(state, { id: 'run-s', skillId: 'bearings', slashCommand: '/bearings', runMode: 'scout' }, 1_000);
+  const delta = (text) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+  noteStream(state, 'run-s', interpretStreamLine(delta('Which ticket should I focus on next?'), { partial: true }), 1_100);
+  noteStream(state, 'run-s', interpretStreamLine('{"type":"thinking","subtype":"delta","text":"BS-3799"}', { partial: true }), 1_150);
+  const outcome = noteStream(state, 'run-s', interpretStreamLine(delta('BS-3799 is the one to build.'), { partial: true }), 1_200);
+  assert.equal(outcome.inlineQuestion, true);
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  assert.equal(state.sessions[0].messages.some((message) => message.text.includes('BS-3799 is the one')), false);
+});
+
+test('a bot-question fence in the middle of a turn pauses with its options before the agent continues', () => {
+  const state = createLiveState();
+  createBotSession(state, { id: 'run-f', skillId: 'bearings', slashCommand: '/bearings', runMode: 'scout' }, 1_000);
+  const delta = (text) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+  const fence = 'Which ticket?\n\n```bot-question\n{"question":"Which ticket?","options":["BS-3799","BS-3800"]}\n```';
+  noteStream(state, 'run-f', interpretStreamLine(delta(fence), { partial: true }), 1_100);
+  noteStream(state, 'run-f', interpretStreamLine('{"type":"thinking","subtype":"delta","text":"go"}', { partial: true }), 1_150);
+  const outcome = noteStream(state, 'run-f', interpretStreamLine(delta('BS-3799 it is.'), { partial: true }), 1_200);
+  assert.equal(outcome.inlineQuestion, true);
+  const session = state.sessions[0];
+  assert.deepEqual(session.pendingQuestion.options.map((opt) => opt.label), ['BS-3799', 'BS-3800']);
+  assert.equal(session.messages.filter((m) => m.role === 'assistant').map((m) => m.text).join('|'), 'Which ticket?');
+});
+
+test('word-sized deltas from --stream-partial-output join into one reply', () => {
+  const state = createLiveState();
+  createBotSession(state, { id: 'run-d', skillId: 'bearings', slashCommand: '/bearings', runMode: 'scout' }, 1_000);
+  const delta = (text) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+  let at = 1_100;
+  for (const word of ['Fold', 'ing', ' bikes', ' fold', '.']) {
+    noteStream(state, 'run-d', interpretStreamLine(delta(word), { partial: true }), (at += 1));
+  }
+  const replies = state.sessions[0].messages.filter((message) => message.role === 'assistant');
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].text, 'Folding bikes fold.');
+});
+
+test('a malformed bot-question fence waits for a free-text answer instead of finishing', () => {
+  const state = createLiveState();
+  createBotSession(state, { id: 'run-m', skillId: 'bearings', slashCommand: '/bearings', runMode: 'scout' }, 1_000);
+  const result = JSON.stringify({ type: 'result', subtype: 'success', result: 'Hi\n```bot-question\n{question:Pick}\n```' });
+  noteStream(state, 'run-m', interpretStreamLine(result, { partial: true }), 1_200);
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  assert.equal(state.sessions[0].pendingQuestion.malformed, true);
+  assert.equal(state.sessions[0].pendingQuestion.options.length, 0);
+});
+
+test('shell tests review, and a write tool is visible on the timeline', () => {
+  const state = createLiveState();
+  createBotSession(state, { id: 'run-3', skillId: 'implement-ticket', ticketId: 'BS-3810', slashCommand: '/implement-ticket BS-3810', runMode: 'ship' }, 1_000);
+  const line = JSON.stringify({
+    type: 'tool_call',
+    subtype: 'started',
+    tool_call: { shellToolCall: { args: { command: 'npm test -- watch' } } },
+  });
+  noteStream(state, 'run-3', interpretStreamLine(line), 1_200);
+  assert.equal(state.sessions[0].activityState, 'reviewing');
+  assert.match(state.sessions[0].timeline.map((step) => step.label).join(' '), /running tests/);
+});
+
+test('file fallback is ignored while hooks are fresh and used once they go quiet', () => {
+  const state = createLiveState();
+  state.lastHookEventAt = 10_000;
+  const activity = activityFromRelativePath('.scratch/work/BS-3799/brief.md');
+  assert.equal(applyFallbackActivity(state, activity, 10_000 + 1000), false);
+  assert.equal(applyFallbackActivity(state, activity, 10_000 + HOOK_FRESH_MS + 1), true);
+  assert.equal(projectAgents(state)[0].id, 'agent-lead');
+  assert.equal(projectAgents(state)[0].activityState, 'refining');
+});
+
+test('tool calls map to robot actions, and a finished run clears the action', () => {
+  const state = createLiveState();
+  const base = { conversation_id: 'conv-act', prompt: '/refine-story BS-3799' };
+  const at = { t: 1_000 };
+  const hook = (payload) => {
+    at.t += 100;
+    ingestHook(state, summariseHookPayload({ ...base, ...payload }), at.t);
+  };
+  hook({ hook_event_name: 'beforeSubmitPrompt' });
+  assert.equal(state.sessions[0].action, null);
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Read', tool_input: { path: '.scratch/work/BS-3799/brief.md' } });
+  assert.equal(state.sessions[0].action, 'reading');
+  assert.equal(state.sessions[0].actionLabel, 'brief.md');
+  assert.equal(projectAgents(state).find((agent) => agent.id === 'conv-act').action, 'reading');
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Grep', tool_input: { path: 'brompton-vsf/composables' } });
+  assert.equal(state.sessions[0].action, 'searching');
+  hook({ hook_event_name: 'preToolUse', tool_name: 'WebSearch', tool_input: {} });
+  assert.equal(state.sessions[0].action, 'searching');
+  hook({ hook_event_name: 'preToolUse', tool_name: 'StrReplace', tool_input: { path: '.scratch/work/BS-3799/brief.md' } });
+  assert.equal(state.sessions[0].action, 'editing');
+  assert.equal(state.sessions[0].actionLabel, 'brief.md');
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Shell', tool_input: { command: 'npm test -- watch' } });
+  assert.equal(state.sessions[0].action, 'testing');
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Shell', tool_input: { command: 'git status' } });
+  assert.equal(state.sessions[0].action, 'terminal');
+  assert.equal(state.sessions[0].actionLabel, 'git status');
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'MCP:getJiraIssue', tool_input: {} });
+  assert.equal(state.sessions[0].action, 'consulting');
+  assert.equal(state.sessions[0].actionLabel, 'getJiraIssue');
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Task', tool_input: {} });
+  assert.equal(state.sessions[0].action, 'delegating');
+  hook({ hook_event_name: 'subagentStart', subagent_type: 'codebase-navigator' });
+  assert.equal(state.sessions[0].action, 'delegating');
+  assert.equal(state.sessions[0].actionLabel, 'codebase-navigator');
+
+  hook({ hook_event_name: 'afterAgentThought' });
+  assert.equal(state.sessions[0].action, 'thinking');
+  assert.equal(JSON.stringify(state.sessions[0]).includes('secret'), false);
+  hook({ hook_event_name: 'afterAgentResponse' });
+  assert.equal(state.sessions[0].action, 'replying');
+  hook({ hook_event_name: 'preToolUse', tool_name: 'AskQuestion', tool_input: {} });
+  assert.equal(state.sessions[0].action, 'waiting');
+  hook({ hook_event_name: 'stop', status: 'completed' });
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  assert.equal(state.sessions[0].action, 'waiting');
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Read', tool_input: { path: 'brompton-vsf/pages/index.vue' } });
+  hook({ hook_event_name: 'stop', status: 'completed' });
+  assert.equal(state.sessions[0].activityState, 'celebrating');
+  assert.equal(state.sessions[0].action, null);
+  assert.equal(state.sessions[0].actionLabel, '');
+});
+
+test('a bot stream sets thinking and editing actions, then a result clears them', () => {
+  const state = createLiveState();
+  createBotSession(
+    state,
+    { id: 'run-act', skillId: 'implement-ticket', ticketId: 'BS-3810', slashCommand: '/implement-ticket BS-3810', runMode: 'ship' },
+    1_000
+  );
+  noteStream(state, 'run-act', interpretStreamLine('{"type":"thinking","subtype":"thinking","text":"private chain of thought"}'), 1_100);
+  assert.equal(state.sessions[0].action, 'thinking');
+  assert.equal(JSON.stringify(projectAgents(state)).includes('private chain'), false);
+
+  const edit = JSON.stringify({
+    type: 'tool_call',
+    tool_call: { writeToolCall: { args: { path: 'brompton-vsf/pages/index.vue' } } },
+  });
+  noteStream(state, 'run-act', interpretStreamLine(edit), 1_200);
+  assert.equal(state.sessions[0].action, 'editing');
+  assert.equal(state.sessions[0].actionLabel, 'index.vue');
+
+  const remote = JSON.stringify({
+    type: 'tool_call',
+    tool_call: { mcpToolCall: { toolName: 'getJiraIssue', args: {} } },
+  });
+  noteStream(state, 'run-act', interpretStreamLine(remote), 1_300);
+  assert.equal(state.sessions[0].action, 'consulting');
+
+  noteStream(
+    state,
+    'run-act',
+    interpretStreamLine('{"type":"assistant","message":{"content":[{"type":"text","text":"The page now sorts nearest first."}]}}'),
+    1_400
+  );
+  assert.equal(state.sessions[0].action, 'replying');
+  noteStream(
+    state,
+    'run-act',
+    interpretStreamLine('{"type":"result","subtype":"success","result":"The page now sorts nearest first."}'),
+    1_500
+  );
+  assert.equal(state.sessions[0].action, null);
+  assert.equal(state.sessions[0].runStatus, 'done');
+});
+
+test('write scope and MCP policy match the bot rules', () => {
+  assert.equal(assessWorkspaceWrite('brompton-vsf/pages/index.vue', 'scout').allowed, false);
+  assert.equal(assessWorkspaceWrite('.wiki/domain/find-a-store.md', 'scout').allowed, true);
+  assert.equal(assessWorkspaceWrite('.scratch/work/BS-3799/brief.md', 'scout').allowed, true);
+  assert.equal(assessWorkspaceWrite('.wiki/raw/notes.md', 'ship').allowed, false);
+  assert.equal(assessWorkspaceWrite('AGENTS.md', 'config').allowed, true);
+  assert.equal(assessWorkspaceWrite('brompton-vsf/pages/index.vue', 'ship').allowed, true);
+  assert.equal(assessMcpCall({ toolName: 'executeWrite' }).decision, 'deny');
+  assert.equal(assessMcpCall({ toolName: 'executeRead' }).decision, 'allow');
+  assert.equal(assessMcpCall({ toolName: 'create_pull_request' }).decision, 'deny');
+  assert.equal(assessMcpCall({ toolName: 'MCP:get_file_contents' }).decision, 'allow');
+});

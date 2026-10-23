@@ -1,9 +1,49 @@
 {
   "version": 1,
   "hooks": {
+    "sessionStart": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "sessionEnd": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "beforeSubmitPrompt": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "preToolUse": [
+      { "command": "node scripts/hooks/guard-scope.mjs" },
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "postToolUse": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "postToolUseFailure": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "afterAgentThought": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "afterAgentResponse": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "subagentStart": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "subagentStop": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
+    "stop": [
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+    ],
     "beforeShellExecution": [
       {
         "command": "node scripts/hooks/guard-shell.mjs",
+        "failClosed": true
+      }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": "node scripts/hooks/guard-mcp.mjs",
         "failClosed": true
       }
     ]

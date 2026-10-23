@@ -1,9 +1,30 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as jiraSync from './jira-sync.mjs';
+import { createAgentRunner } from './agent-runner.mjs';
+import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
+import {
+  FALLBACK_IDLE_MS,
+  HOOK_FRESH_MS,
+  MAX_SESSIONS,
+  SKILL_AGENT_PROFILE,
+  activityFromRelativePath,
+  applyFallbackActivity,
+  clearFallback,
+  createLiveState,
+  dismissSession,
+  hydrateState,
+  ingestHook,
+  projectAgents,
+  runModeForSkill,
+  serializeState,
+  summariseHookPayload,
+  sweep,
+} from './session-model.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,6 +37,13 @@ const CURSOR_DIR = path.join(WORKSPACE_ROOT, '.cursor');
 
 const PORT = Number(process.env.PORT || 4321);
 const HOST = process.env.HOST || '127.0.0.1';
+const TOKEN_PATH = path.join(WORKSPACE_ROOT, '.scratch', `dashboard-token-${PORT}`);
+const DASHBOARD_TOKEN = createToken();
+const shipGrants = createShipGrants();
+
+// agent-telemetry.mjs reads this file to sign hook events.
+fs.mkdirSync(path.dirname(TOKEN_PATH), { recursive: true });
+fs.writeFileSync(TOKEN_PATH, DASHBOARD_TOKEN, 'utf8');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -1185,15 +1213,17 @@ async function scaffoldNewTicket(payload) {
 
 // ---------------------------------------------------------------------------
 // Agent Squad & World-Zone Engine
-// One shared state model feeds the dashboard Companion Pod today and the
-// 3D Isometric World page later. State lives in .scratch/agent-sessions.json.
+// One session per live Cursor chat or bot run. Hook events drive the robots.
+// File watching is only a fallback after hooks go quiet. State lives in
+// .scratch/agent-sessions.json.
 // ---------------------------------------------------------------------------
 
-const AGENT_STORE_PATH = path.join(WORKSPACE_ROOT, '.scratch', 'agent-sessions.json');
-const AGENT_IDLE_AFTER_MS = 45_000;
-const AGENT_CELEBRATE_MS = 8_000;
-const MAX_AGENTS = 8;
-const PRIMARY_AGENT_ID = 'agent-lead';
+// A second dashboard on another port (the verify script, a test run) keeps its own sessions.
+const AGENT_STORE_PATH = path.join(
+  WORKSPACE_ROOT,
+  '.scratch',
+  PORT === 4321 ? 'agent-sessions.json' : `agent-sessions-${PORT}.json`
+);
 
 const WORLD_ZONES = [
   { id: 'refinement-studio', label: 'Refinement Studio', defaultRole: 'ba-refinement-analyst', description: 'Refining stories and triaging bugs (brief.md, po-questions.md).' },
@@ -1213,45 +1243,9 @@ const AGENT_ROLES = [
   { id: 'colleague-teacher', label: 'Colleague Teacher', shortName: 'Teacher', accent: '#14b8a6', prop: 'holo-pointer' },
 ];
 
-// Which zone, animation state, and bot role each slash skill maps to.
-const SKILL_AGENT_PROFILE = {
-  'refine-story': { zone: 'refinement-studio', state: 'refining', role: 'ba-refinement-analyst', needsTicket: true },
-  'triage-bug': { zone: 'refinement-studio', state: 'refining', role: 'ba-refinement-analyst', needsTicket: true },
-  'sync-ticket': { zone: 'refinement-studio', state: 'scanning', role: 'ba-refinement-analyst', needsTicket: true },
-  'teach-me': { zone: 'codebase-vault', state: 'scanning', role: 'colleague-teacher', needsTicket: true },
-  'extract-architecture': { zone: 'codebase-vault', state: 'scanning', role: 'codebase-navigator', needsTicket: false },
-  'technical-analysis': { zone: 'spec-forge', state: 'coding', role: 'lead-liaison', needsTicket: true },
-  'implement-ticket': { zone: 'test-arena', state: 'coding', role: 'blast-radius-auditor', needsTicket: true },
-  'senior-review': { zone: 'test-arena', state: 'reviewing', role: 'blast-radius-auditor', needsTicket: true },
-  'stow-knowledge': { zone: 'wiki-library', state: 'stowing', role: 'wiki-cartographer', needsTicket: true },
-  'wiki-lint': { zone: 'wiki-library', state: 'stowing', role: 'wiki-cartographer', needsTicket: false },
-  bearings: { zone: 'codebase-vault', state: 'scanning', role: 'lead-liaison', needsTicket: false },
-  'evolve-workflow': { zone: 'spec-forge', state: 'reviewing', role: 'lead-liaison', needsTicket: false },
-};
-
-const ARTIFACT_ACTIVITY = {
-  'brief.md': { zone: 'refinement-studio', state: 'refining' },
-  'po-questions.md': { zone: 'refinement-studio', state: 'refining' },
-  'jira-tech-analysis.md': { zone: 'spec-forge', state: 'coding' },
-  'agent-tech-spec.md': { zone: 'spec-forge', state: 'coding' },
-  'pr-and-qa-handover.md': { zone: 'test-arena', state: 'reviewing' },
-};
-
-const ACTIVITY_VERBS = {
-  refining: 'Refining',
-  scanning: 'Scanning',
-  coding: 'Drafting',
-  reviewing: 'Reviewing',
-  stowing: 'Saving notes for',
-  celebrating: 'Finished',
-  blocked: 'Waiting on PO for',
-  idle: 'Standing by',
-};
-
-let agentState = { agents: [] };
+let liveState = createLiveState();
 let agentSaveTimer = null;
 let agentBroadcastTimer = null;
-let lastWorkspaceEventAt = 0;
 let jiraSyncDepth = 0;
 let suppressAgentActivityUntil = 0;
 const fileMtimeCache = new Map();
@@ -1283,63 +1277,87 @@ async function isRealWorkspaceWrite(rel) {
   }
 }
 
-function zoneById(id) {
-  return WORLD_ZONES.find((z) => z.id === id) || WORLD_ZONES[WORLD_ZONES.length - 1];
-}
-
-function makePrimaryAgent() {
-  const now = new Date().toISOString();
-  return {
-    id: PRIMARY_AGENT_ID,
-    name: 'Brommie',
-    role: 'lead-liaison',
-    primary: true,
-    ticketId: null,
-    skillId: null,
-    slashCommand: null,
-    zone: 'idle-lounge',
-    activityState: 'idle',
-    message: 'Standing by. Watching the workspace for changes.',
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
 function loadAgentState() {
   try {
     const parsed = JSON.parse(fs.readFileSync(AGENT_STORE_PATH, 'utf8'));
-    if (Array.isArray(parsed.agents)) agentState = { agents: parsed.agents };
+    liveState = hydrateState(parsed);
   } catch {
-    agentState = { agents: [] };
+    liveState = createLiveState();
   }
-  if (!agentState.agents.some((a) => a.id === PRIMARY_AGENT_ID)) {
-    agentState.agents.unshift(makePrimaryAgent());
+  for (const session of liveState.sessions) {
+    if (!session.orphanPid) continue;
+    stopOrphanCli(session.orphanPid);
+    session.orphanPid = null;
   }
 }
 
+/**
+ * Stops a Cursor CLI left running by a previous dashboard process. The PID may
+ * have been reused, so it is killed only when its command line is a stream-json
+ * print run.
+ */
+function stopOrphanCli(pid) {
+  const id = Number(pid);
+  if (!Number.isInteger(id) || id <= 0) return;
+  try {
+    if (process.platform === 'win32') {
+      const probe = spawnSync(
+        'powershell.exe',
+        ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${id}").CommandLine`],
+        { encoding: 'utf8', windowsHide: true, timeout: 8000 }
+      );
+      if (!/stream-json/.test(probe.stdout || '')) return;
+      spawnSync('taskkill', ['/PID', String(id), '/T', '/F'], { windowsHide: true, timeout: 8000 });
+      return;
+    }
+    const cmdline = fs.readFileSync(`/proc/${id}/cmdline`, 'utf8');
+    if (cmdline.includes('stream-json')) process.kill(id, 'SIGTERM');
+  } catch {
+    // The process is already gone.
+  }
+}
+
+let agentSaving = Promise.resolve();
+
 function saveAgentStateSoon() {
   if (agentSaveTimer) clearTimeout(agentSaveTimer);
-  agentSaveTimer = setTimeout(async () => {
-    try {
-      await fsp.mkdir(path.dirname(AGENT_STORE_PATH), { recursive: true });
-      await fsp.writeFile(AGENT_STORE_PATH, JSON.stringify(agentState, null, 2) + '\n', 'utf8');
-    } catch {
-      // Persistence is best effort; the live state still works from memory.
-    }
+  agentSaveTimer = setTimeout(() => {
+    agentSaving = agentSaving.then(async () => {
+      const tmp = `${AGENT_STORE_PATH}.${process.pid}.tmp`;
+      try {
+        await fsp.mkdir(path.dirname(AGENT_STORE_PATH), { recursive: true });
+        await fsp.writeFile(tmp, `${JSON.stringify(serializeState(liveState), null, 2)}\n`, 'utf8');
+        await fsp.rename(tmp, AGENT_STORE_PATH);
+      } catch {
+        // Persistence is best effort; the live state still works from memory.
+        await fsp.rm(tmp, { force: true }).catch(() => {});
+      }
+    });
   }, 300);
 }
 
 function getAgentState() {
   return {
-    agents: agentState.agents,
+    agents: projectAgents(liveState),
     zones: WORLD_ZONES,
     roles: AGENT_ROLES,
-    skills: Object.entries(SKILL_AGENT_PROFILE).map(([id, p]) => {
-      const catalog = SKILL_CATALOG.find((s) => s.id === id);
-      return { id, label: catalog?.label || id, slash: catalog?.slash || `/${id}`, needsTicket: p.needsTicket, zone: p.zone, role: p.role };
+    skills: Object.entries(SKILL_AGENT_PROFILE).map(([id, profile]) => {
+      const catalog = SKILL_CATALOG.find((skill) => skill.id === id);
+      return {
+        id,
+        label: catalog?.label || id,
+        slash: catalog?.slash || `/${id}`,
+        needsTicket: profile.needsTicket,
+        zone: profile.zone,
+        role: profile.role,
+        promptTemplate: catalog?.promptTemplate || `/${id} {{TICKET_ID}}`,
+        runMode: runModeForSkill(id),
+      };
     }),
-    maxAgents: MAX_AGENTS,
-    idleAfterSeconds: AGENT_IDLE_AFTER_MS / 1000,
+    maxAgents: MAX_SESSIONS,
+    idleAfterSeconds: FALLBACK_IDLE_MS / 1000,
+    hooksFresh: Boolean(liveState.lastHookEventAt) && Date.now() - liveState.lastHookEventAt < HOOK_FRESH_MS,
+    lastHookEventAt: liveState.lastHookEventAt ? new Date(liveState.lastHookEventAt).toISOString() : null,
   };
 }
 
@@ -1356,189 +1374,45 @@ function broadcastAgentState() {
   }, 120);
 }
 
-function buildAgentMessage(state, ticketId, detail) {
-  const verb = ACTIVITY_VERBS[state] || 'Working on';
-  const target = ticketId || 'the workspace';
-  return detail ? `${verb} ${target} — ${detail}` : `${verb} ${target}`;
-}
-
-/** Applies a zone, animation state, and message to one agent. Primary bot morphs to the zone's default role. */
-function applyAgentActivity(agent, { zone, state, ticketId, detail }) {
-  agent.zone = zone;
-  agent.activityState = state;
-  if (ticketId !== undefined) {
-    if (agent.primary) agent.ticketId = ticketId || null;
-    else if (ticketId) agent.ticketId = ticketId;
-  }
-  if (agent.primary) agent.role = zoneById(zone).defaultRole;
-  agent.message = buildAgentMessage(state, agent.ticketId, detail);
-  agent.updatedAt = new Date().toISOString();
-}
-
-/**
- * Turns a changed workspace path into an agent update.
- * `rel` is workspace-relative with forward slashes, for example `.scratch/work/BS-3799/brief.md`.
- */
-async function classifyWorkspaceActivity(rel) {
-  if (jiraSyncDepth > 0 || Date.now() < suppressAgentActivityUntil) return;
-  const normalized = String(rel || '').replace(/\\/g, '/');
-  if (normalized === '.scratch/work/_jira-schedule.json' || normalized.startsWith('.wiki/raw/')) return;
-  let activity = null;
-  let ticketId = null;
-  let detail = '';
-
-  const ticketMatch = normalized.match(/^\.scratch\/work\/(BS-\d+)\/([^/]+)$/i);
-  if (ticketMatch) {
-    ticketId = ticketMatch[1].toUpperCase();
-    const fileName = ticketMatch[2];
-    detail = `updating ${fileName}`;
-    if (fileName === 'manifest.json') {
-      const manifestRaw = await readSafeText(path.join(SCRATCH_WORK_DIR, ticketId, 'manifest.json'));
-      let stage = '';
-      try {
-        stage = JSON.parse(manifestRaw).workflowStage || '';
-      } catch {
-        stage = '';
-      }
-      if (stage === 'DONE') activity = { zone: 'idle-lounge', state: 'celebrating' };
-      else if (stage === 'BLOCKED_ON_PO') activity = { zone: 'refinement-studio', state: 'blocked' };
-      else if (stage === 'READY_TO_IMPLEMENT') activity = { zone: 'test-arena', state: 'coding' };
-      else if (stage === 'IN_REVIEW') activity = { zone: 'test-arena', state: 'reviewing' };
-      else if (stage === 'READY_FOR_TECH_SPEC') activity = { zone: 'spec-forge', state: 'coding' };
-      else activity = { zone: 'refinement-studio', state: 'refining' };
-      detail = stage ? `stage is now ${stage}` : detail;
-    } else {
-      activity = ARTIFACT_ACTIVITY[fileName] || null;
-    }
-  } else if (normalized.startsWith('.wiki/')) {
-    activity = { zone: 'wiki-library', state: 'stowing' };
-    detail = `updating ${normalized.replace(/^\.wiki\//, '')}`;
-  } else if (normalized.startsWith('.cursor/rules/')) {
-    activity = { zone: 'wiki-library', state: 'scanning' };
-    detail = `checking ${path.basename(normalized)}`;
-  }
-
-  if (!activity) return;
-  lastWorkspaceEventAt = Date.now();
-
-  const primary = agentState.agents.find((a) => a.primary);
-  const target =
-    (ticketId && agentState.agents.find((a) => !a.primary && a.ticketId === ticketId)) || primary;
-  if (!target) return;
-
-  applyAgentActivity(target, { zone: activity.zone, state: activity.state, ticketId, detail });
-  broadcastAgentState();
-}
-
-/** Sends quiet agents back to the Standby Dock and ends celebrations. */
-function sweepIdleAgents() {
-  const now = Date.now();
-  let changed = false;
-  for (const agent of agentState.agents) {
-    const age = now - new Date(agent.updatedAt).getTime();
-    if (agent.activityState === 'celebrating' && age > AGENT_CELEBRATE_MS) {
-      agent.zone = 'idle-lounge';
-      agent.activityState = 'idle';
-      if (agent.primary) {
-        agent.role = 'lead-liaison';
-        agent.ticketId = null;
-      }
-      agent.message = 'Standing by. Watching the workspace for changes.';
-      agent.updatedAt = new Date().toISOString();
-      changed = true;
-    } else if (
-      !['idle', 'blocked', 'celebrating'].includes(agent.activityState) &&
-      age > AGENT_IDLE_AFTER_MS
-    ) {
-      const lastTicketId = agent.ticketId;
-      agent.zone = 'idle-lounge';
-      agent.activityState = 'idle';
-      if (agent.primary) {
-        agent.role = 'lead-liaison';
-        agent.ticketId = null;
-      }
-      agent.message = lastTicketId ? `Parked after ${lastTicketId}. Waiting for the next change.` : 'Standing by.';
-      agent.updatedAt = new Date().toISOString();
-      changed = true;
-    }
-  }
-  if (changed) broadcastAgentState();
-}
-
 function buildSlashCommand(skillId, ticketId) {
-  const catalog = SKILL_CATALOG.find((s) => s.id === skillId);
+  const catalog = SKILL_CATALOG.find((skill) => skill.id === skillId);
   const template = catalog?.promptTemplate || `/${skillId}`;
   return template.replace(/\{\{TICKET_ID\}\}/g, ticketId || '').replace(/\s+/g, ' ').trim();
 }
 
-function spawnAgent({ role, ticketId, skillId }) {
-  const profile = SKILL_AGENT_PROFILE[skillId];
-  if (!profile) throw new Error(`Unknown skill: ${skillId}`);
-  const cleanTicket = ticketId ? String(ticketId).trim().toUpperCase() : null;
-  if (cleanTicket && !/^BS-\d+$/.test(cleanTicket)) throw new Error('Ticket ID must match BS-<number>.');
-  if (profile.needsTicket && !cleanTicket) throw new Error(`/${skillId} needs a ticket ID.`);
-  if (agentState.agents.length >= MAX_AGENTS) throw new Error(`The squad is full (${MAX_AGENTS} agents). Remove one first.`);
-  const chosenRole = AGENT_ROLES.some((r) => r.id === role) ? role : profile.role;
-  const roleInfo = AGENT_ROLES.find((r) => r.id === chosenRole);
-  const sameRoleCount = agentState.agents.filter((a) => a.role === chosenRole && !a.primary).length;
-  const now = new Date().toISOString();
-  const agent = {
-    id: `agent-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
-    name: `${roleInfo.shortName}-${sameRoleCount + 1}`,
-    role: chosenRole,
-    primary: false,
-    ticketId: cleanTicket,
-    skillId,
-    slashCommand: buildSlashCommand(skillId, cleanTicket),
-    zone: profile.zone,
-    activityState: profile.state,
-    message: '',
-    createdAt: now,
-    updatedAt: now,
-  };
-  agent.message = buildAgentMessage(profile.state, cleanTicket, `ready for ${agent.slashCommand}`);
-  agentState.agents.push(agent);
-  broadcastAgentState();
-  return agent;
-}
-
-function patchAgent(id, patch) {
-  const agent = agentState.agents.find((a) => a.id === id);
-  if (!agent) return null;
-  if (patch.skillId) {
-    const profile = SKILL_AGENT_PROFILE[patch.skillId];
-    if (!profile) throw new Error(`Unknown skill: ${patch.skillId}`);
-    const ticket = patch.ticketId ? String(patch.ticketId).trim().toUpperCase() : agent.ticketId;
-    if (profile.needsTicket && !/^BS-\d+$/.test(ticket || '')) throw new Error(`/${patch.skillId} needs a ticket ID.`);
-    agent.skillId = patch.skillId;
-    agent.ticketId = ticket || null;
-    agent.slashCommand = buildSlashCommand(patch.skillId, agent.ticketId);
-    if (!agent.primary) agent.role = AGENT_ROLES.some((r) => r.id === patch.role) ? patch.role : profile.role;
-    applyAgentActivity(agent, { zone: profile.zone, state: profile.state, detail: `ready for ${agent.slashCommand}` });
-  } else if (patch.status === 'idle') {
-    applyAgentActivity(agent, { zone: 'idle-lounge', state: 'idle', ticketId: agent.primary ? null : undefined });
-    if (agent.primary) agent.role = 'lead-liaison';
-    agent.message = 'Standing by.';
-  } else if (patch.status === 'done') {
-    applyAgentActivity(agent, { zone: 'idle-lounge', state: 'celebrating' });
-  } else if (patch.status === 'working') {
-    const profile = SKILL_AGENT_PROFILE[agent.skillId] || { zone: 'refinement-studio', state: 'refining' };
-    applyAgentActivity(agent, { zone: profile.zone, state: profile.state });
-  } else {
-    throw new Error('Nothing to update. Send status (idle, working, done) or skillId.');
+/**
+ * File-watch fallback. Hook events within the last few minutes own the robots,
+ * so a brief.md write does not override a live Cursor chat.
+ */
+async function classifyWorkspaceActivity(rel) {
+  if (jiraSyncDepth > 0 || Date.now() < suppressAgentActivityUntil) return;
+  let stage = '';
+  const normalized = String(rel || '').replace(/\\/g, '/');
+  const ticketMatch = normalized.match(/^\.scratch\/work\/(BS-\d+)\/manifest\.json$/i);
+  if (ticketMatch) {
+    const manifestRaw = await readSafeText(path.join(SCRATCH_WORK_DIR, ticketMatch[1].toUpperCase(), 'manifest.json'));
+    try {
+      stage = JSON.parse(manifestRaw).workflowStage || '';
+    } catch {
+      stage = '';
+    }
   }
-  broadcastAgentState();
-  return agent;
+  const activity = activityFromRelativePath(normalized, stage);
+  if (activity && applyFallbackActivity(liveState, activity, Date.now())) broadcastAgentState();
 }
 
-function removeAgent(id) {
-  if (id === PRIMARY_AGENT_ID) throw new Error('The primary agent cannot be removed. Hide the pod instead.');
-  const before = agentState.agents.length;
-  agentState.agents = agentState.agents.filter((a) => a.id !== id);
-  if (agentState.agents.length === before) return false;
-  broadcastAgentState();
-  return true;
+function sweepLiveSessions() {
+  if (sweep(liveState, Date.now())) broadcastAgentState();
 }
+
+const agentRunner = createAgentRunner({
+  workspaceRoot: WORKSPACE_ROOT,
+  getState: () => liveState,
+  onChange: () => broadcastAgentState(),
+  resolveAgentBin: () => jiraSync.loadEnvConfig().agentBin,
+  resolveDefaultModel: () => jiraSync.loadEnvConfig().botModel,
+  port: PORT,
+});
 
 // ---------------------------------------------------------------------------
 // Server-Sent Events (SSE) Live Watcher
@@ -1607,6 +1481,7 @@ function readJsonBody(req) {
       body += chunk;
       if (body.length > 5 * 1024 * 1024) {
         reject(new Error('Payload too large'));
+        req.destroy();
       }
     });
     req.on('end', () => {
@@ -1631,6 +1506,8 @@ const server = http.createServer(async (req, res) => {
   try {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = parsedUrl.pathname;
+    const verdict = checkRequest({ method: req.method, pathname, headers: req.headers, port: PORT, token: DASHBOARD_TOKEN, bindHost: HOST });
+    if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.error });
 
     // 1. SSE Live Reload Stream
     if (req.method === 'GET' && pathname === '/api/events') {
@@ -1662,39 +1539,110 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 2b. Agent Squad & World Zones
+    // 2b. Live agent sessions (Cursor hooks + bot runs)
     if (req.method === 'GET' && pathname === '/api/agents') {
       return sendJson(res, 200, getAgentState());
     }
 
-    if (req.method === 'POST' && pathname === '/api/agents/spawn') {
+    if (req.method === 'GET' && pathname === '/api/models') {
+      const models = await agentRunner.listModels();
+      return sendJson(res, 200, { models, defaultModel: jiraSync.loadEnvConfig().botModel || null });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/agent-events') {
+      const body = await readJsonBody(req);
+      const event = body?.eventName ? body : summariseHookPayload(body);
+      if (ingestHook(liveState, event, Date.now())) broadcastAgentState();
+      return sendJson(res, 202, { ok: true });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/fallback/clear') {
+      if (clearFallback(liveState)) broadcastAgentState();
+      return sendJson(res, 200, { agentState: getAgentState() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/runs/authorise') {
+      const body = await readJsonBody(req);
+      const ticketId = String(body.ticketId || '').trim().toUpperCase();
+      if (!/^BS-\d+$/.test(ticketId)) return sendJson(res, 400, { error: 'Ticket ID must match BS-<number>.' });
+      const grant = shipGrants.issue(ticketId);
+      return sendJson(res, 201, { grantId: grant.id, ticketId, expiresAt: new Date(grant.expiresAt).toISOString() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/runs') {
       const body = await readJsonBody(req);
       try {
-        const agent = spawnAgent({ role: body.role, ticketId: body.ticketId, skillId: body.skillId });
-        return sendJson(res, 201, { agent, slashCommand: agent.slashCommand, agentState: getAgentState() });
+        const skillId = String(body.skillId || '');
+        const profile = SKILL_AGENT_PROFILE[skillId];
+        if (!profile) return sendJson(res, 400, { error: `Unknown skill: ${skillId}` });
+        const ticketId = body.ticketId ? String(body.ticketId).trim().toUpperCase() : '';
+        if (ticketId && !/^BS-\d+$/.test(ticketId)) return sendJson(res, 400, { error: 'Ticket ID must match BS-<number>.' });
+        if (profile.needsTicket && !ticketId) return sendJson(res, 400, { error: `/${skillId} needs a ticket ID.` });
+        const runMode = runModeForSkill(skillId);
+        let authorisedAt = null;
+        if (runMode === 'ship') {
+          const used = shipGrants.consume(body.grantId, ticketId);
+          if (!used.ok) return sendJson(res, 403, { error: used.error });
+          authorisedAt = new Date(used.grant.issuedAt).toISOString();
+        }
+        const model = agentRunner.resolveModel(body.model);
+        if (model.error) return sendJson(res, 400, { error: model.error });
+        const slashCommand = buildSlashCommand(skillId, ticketId);
+        const session = agentRunner.start({
+          id: `run-${Date.now().toString(36)}`,
+          skillId,
+          ticketId: ticketId || null,
+          slashCommand,
+          runMode,
+          authorisedAt,
+          model: model.model,
+        });
+        return sendJson(res, 201, { run: session, slashCommand, agentState: getAgentState() });
       } catch (err) {
         return sendJson(res, 400, { error: err.message });
       }
     }
 
-    const agentMatch = pathname.match(/^\/api\/agents\/([a-z0-9-]+)$/i);
-    if (agentMatch && req.method === 'PATCH') {
-      const patch = await readJsonBody(req);
-      try {
-        const agent = patchAgent(agentMatch[1], patch);
-        if (!agent) return sendJson(res, 404, { error: `Agent ${agentMatch[1]} not found` });
-        return sendJson(res, 200, { agent, agentState: getAgentState() });
-      } catch (err) {
-        return sendJson(res, 400, { error: err.message });
-      }
+    const runActionMatch = pathname.match(/^\/api\/runs\/([a-zA-Z0-9-]+)(?:\/(message|stop|park))?$/);
+    if (runActionMatch && req.method === 'GET' && !runActionMatch[2]) {
+      const session = liveState.sessions.find((item) => item.id === runActionMatch[1]);
+      if (!session) return sendJson(res, 404, { error: 'That run does not exist.' });
+      return sendJson(res, 200, { run: session });
     }
-    if (agentMatch && req.method === 'DELETE') {
-      try {
-        if (!removeAgent(agentMatch[1])) return sendJson(res, 404, { error: `Agent ${agentMatch[1]} not found` });
-        return sendJson(res, 200, { ok: true, agentState: getAgentState() });
-      } catch (err) {
-        return sendJson(res, 400, { error: err.message });
+    if (runActionMatch && req.method === 'POST' && runActionMatch[2] === 'message') {
+      const body = await readJsonBody(req);
+      const text = String(body.text || '').trim();
+      if (!text) return sendJson(res, 400, { error: 'Message text is required.' });
+      const target = liveState.sessions.find((item) => item.id === runActionMatch[1]);
+      if (target?.runMode === 'ship' && !agentRunner.isActive(target.id)) {
+        const used = shipGrants.consume(body.grantId, target.ticketId);
+        if (!used.ok) return sendJson(res, 403, { error: used.error, needsGrant: true });
       }
+      const result = agentRunner.message(runActionMatch[1], text);
+      if (result.error) return sendJson(res, result.status || 400, { error: result.error });
+      return sendJson(res, 200, { run: result.session, agentState: getAgentState() });
+    }
+    if (runActionMatch && req.method === 'POST' && runActionMatch[2] === 'stop') {
+      agentRunner.stop(runActionMatch[1]);
+      return sendJson(res, 200, { ok: true, agentState: getAgentState() });
+    }
+    if (runActionMatch && req.method === 'POST' && runActionMatch[2] === 'park') {
+      const session = liveState.sessions.find((item) => item.id === runActionMatch[1]);
+      if (!session) return sendJson(res, 404, { error: 'That run does not exist.' });
+      if (session.source === 'bot' && session.runStatus === 'running') agentRunner.stop(session.id);
+      session.activityState = 'idle';
+      session.zone = 'idle-lounge';
+      session.runStatus = session.runStatus === 'running' ? 'stopped' : session.runStatus;
+      session.message = 'Parked.';
+      session.updatedAt = new Date().toISOString();
+      broadcastAgentState();
+      return sendJson(res, 200, { agentState: getAgentState() });
+    }
+    if (runActionMatch && req.method === 'DELETE' && !runActionMatch[2]) {
+      if (agentRunner.isActive(runActionMatch[1])) agentRunner.stop(runActionMatch[1]);
+      if (!dismissSession(liveState, runActionMatch[1])) return sendJson(res, 404, { error: 'That run does not exist.' });
+      broadcastAgentState();
+      return sendJson(res, 200, { ok: true, agentState: getAgentState() });
     }
 
     // 3. Single Ticket Details
@@ -1878,7 +1826,15 @@ const server = http.createServer(async (req, res) => {
     if (safeStaticPath.startsWith(PUBLIC_DIR) && fs.existsSync(safeStaticPath) && fs.statSync(safeStaticPath).isFile()) {
       const ext = path.extname(safeStaticPath).toLowerCase();
       const mime = MIME_TYPES[ext] || 'application/octet-stream';
-      const content = await fsp.readFile(safeStaticPath);
+      let content = await fsp.readFile(safeStaticPath);
+      if (path.basename(safeStaticPath) === 'index.html') {
+        content = content
+          .toString('utf8')
+          .replace('<head>', `<head>\n  <meta name="brommie-token" content="${DASHBOARD_TOKEN}" />`);
+        res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+        res.end(content);
+        return;
+      }
       res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-cache' });
       res.end(content);
       return;
@@ -1892,7 +1848,8 @@ const server = http.createServer(async (req, res) => {
 
 loadAgentState();
 setupWatchers();
-setInterval(sweepIdleAgents, 5000);
+setInterval(sweepLiveSessions, 1000);
+setTimeout(() => agentRunner.listModels().catch(() => {}), 1500).unref();
 
 // 3x-daily Jira check (morning, afternoon, night). The clock is read once a minute, but Jira is
 // only called when the current slot has not completed yet, so a restart never causes extra calls.

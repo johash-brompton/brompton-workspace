@@ -1,5 +1,6 @@
 // Brompton Workspace — Clean Document-First Frontend Application
 
+import './api-token.js';
 import { initRobotPod } from './robot-pod.js';
 
 let robotPod = null; // 3D agent companion pod, created in init()
@@ -888,6 +889,10 @@ function renderMarkdown(md = '') {
 // API Fetching & Live State Sync
 // ---------------------------------------------------------------------------
 
+function applyHookHint(agentState) {
+  robotPod?.setHooksSilent(!agentState?.lastHookEventAt);
+}
+
 async function fetchOverview() {
   const res = await fetch('/api/overview');
   if (!res.ok) throw new Error('Failed to load workspace overview');
@@ -898,6 +903,7 @@ async function fetchOverview() {
   }
   renderAll();
   robotPod?.setAgentState(state.overview.agentState);
+  applyHookHint(state.overview.agentState);
 }
 
 async function updateTicketManifest(ticketId, patch) {
@@ -3451,6 +3457,7 @@ function connectSseLiveReload() {
       const payload = JSON.parse(event.data);
       if (payload.type === 'agent-state-updated') {
         robotPod?.setAgentState(payload.agentState);
+        applyHookHint(payload.agentState);
       } else if (payload.type === 'workspace-updated') {
         // Never re-render underneath an open editor: the user's text lives in the textarea.
         if (!isEditingAnything()) {
@@ -3495,8 +3502,21 @@ function connectSseLiveReload() {
       renderTicketDetail();
     },
   });
-  await fetchOverview();
-  fetchJiraStatus();
-  await loadWikiFile('.wiki/INDEX.md');
   connectSseLiveReload();
+  let loaded = false;
+  for (let attempt = 0; !loaded && attempt < 5; attempt += 1) {
+    try {
+      await fetchOverview();
+      loaded = true;
+    } catch (err) {
+      showToast(`The dashboard could not load (${err.message}). Retrying.`);
+      await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)));
+    }
+  }
+  fetchJiraStatus();
+  try {
+    await loadWikiFile('.wiki/INDEX.md');
+  } catch {
+    // The wiki view shows its own empty state.
+  }
 })();

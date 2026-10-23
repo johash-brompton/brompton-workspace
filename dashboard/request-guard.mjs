@@ -1,0 +1,88 @@
+// Request checks for the local dashboard API.
+// A web page in the same browser can send a "simple" POST (text/plain, no
+// preflight) to 127.0.0.1. The token header forces a preflight, which this
+// server never answers, and the Origin and Host checks stop DNS rebinding.
+
+import crypto from 'node:crypto';
+
+export const TOKEN_HEADER = 'x-brommie-token';
+export const SHIP_GRANT_TTL_MS = 10 * 60 * 1000;
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+export function createToken() {
+  return crypto.randomBytes(24).toString('hex');
+}
+
+function allowedHosts(port, bindHost) {
+  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
+  if (bindHost && bindHost !== '0.0.0.0' && bindHost !== '::') hosts.add(`${String(bindHost).toLowerCase()}:${port}`);
+  return hosts;
+}
+
+function sameToken(a, b) {
+  const left = Buffer.from(String(a || ''));
+  const right = Buffer.from(String(b || ''));
+  return left.length > 0 && left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+/**
+ * Returns { ok: true } or { ok: false, status, error }.
+ * Every request needs a loopback Host. Mutating /api/ requests also need a
+ * loopback Origin (when the browser sends one), a JSON content type, and the token.
+ */
+export function checkRequest({ method, pathname, headers = {}, port, token, bindHost }) {
+  const hosts = allowedHosts(port, bindHost);
+  const host = String(headers.host || '').toLowerCase();
+  if (!hosts.has(host)) return { ok: false, status: 403, error: 'This dashboard only answers on 127.0.0.1 or localhost.' };
+  if (!MUTATING.has(String(method || '').toUpperCase()) || !String(pathname || '').startsWith('/api/')) {
+    return { ok: true };
+  }
+  const origin = headers.origin ? String(headers.origin).toLowerCase() : '';
+  if (origin) {
+    let originHost = '';
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      originHost = '';
+    }
+    if (!hosts.has(originHost)) return { ok: false, status: 403, error: 'Requests from other websites are blocked.' };
+  }
+  const type = String(headers['content-type'] || '').toLowerCase();
+  if (!type.startsWith('application/json')) {
+    return { ok: false, status: 415, error: 'Send JSON with Content-Type: application/json.' };
+  }
+  if (!sameToken(headers[TOKEN_HEADER], token)) {
+    return { ok: false, status: 403, error: 'The dashboard token is missing or stale. Reload the page.' };
+  }
+  return { ok: true };
+}
+
+/** Single-use, ticket-scoped authorisation for ship (/implement-ticket) runs. */
+export function createShipGrants({ ttlMs = SHIP_GRANT_TTL_MS } = {}) {
+  const grants = new Map();
+
+  function prune(now) {
+    for (const [id, grant] of grants) if (grant.expiresAt <= now) grants.delete(id);
+  }
+
+  return {
+    issue(ticketId, now = Date.now()) {
+      prune(now);
+      const id = crypto.randomBytes(16).toString('hex');
+      const grant = { id, ticketId: String(ticketId || '').toUpperCase(), issuedAt: now, expiresAt: now + ttlMs };
+      grants.set(id, grant);
+      return grant;
+    },
+    /** Uses up the grant. Returns { ok, error }. */
+    consume(id, ticketId, now = Date.now()) {
+      prune(now);
+      const grant = grants.get(String(id || ''));
+      if (!grant) return { ok: false, error: 'Authorise code changes again. The authorisation is missing or expired.' };
+      if (grant.ticketId !== String(ticketId || '').toUpperCase()) {
+        return { ok: false, error: `That authorisation was for ${grant.ticketId}, not ${ticketId}.` };
+      }
+      grants.delete(grant.id);
+      return { ok: true, grant };
+    },
+  };
+}

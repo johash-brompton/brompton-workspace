@@ -1,0 +1,37 @@
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"C:\\ws","session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","model":"Grok 4.7 256K Low Fast","permissionMode":"default"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"/bearings"}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8"}
+{"type":"thinking","subtype":"delta","text":"I will summarise.","session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181842}
+{"type":"thinking","subtype":"completed","session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181843}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Folding "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181844}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"bikes "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181845}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"collapse "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181846}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"so "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181847}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"you "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181848}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"can "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181849}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"carry "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181850}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"them "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181851}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"on "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181852}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"a "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181853}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"train."}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181854}
+{"type":"connection","subtype":"reconnecting","attempt":1,"endpoint_url":"https://agentn.global.api5.cursor.sh","session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181855}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Folding bikes collapse so you can carry them on a train."}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181856}
+{"type":"retry","subtype":"starting","attempt":1,"is_resume":true,"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181857}
+{"type":"retry","subtype":"resuming","checkpoint_turn_count":1,"attempt":1,"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181858}
+{"type":"connection","subtype":"reconnected","session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181859}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Folding "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181860}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"bikes "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181861}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"collapse "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181862}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"so "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181863}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"you "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181864}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"can "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181865}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"carry "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181866}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"them "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181867}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"on "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181868}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"a "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181869}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"train."}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181870}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"\n\n"}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181871}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"```bot-question\n"}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181872}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"{\"question\":\"Pick "}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181873}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"one\",\"options\":[\"A\",\"B\"]}\n"}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181874}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"```"}]},"session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8","timestamp_ms":1792759181875}
+{"type":"result","subtype":"success","is_error":false,"result":"Folding bikes collapse so you can carry them on a train.\n\n```bot-question\n{\"question\":\"Pick one\",\"options\":[\"A\",\"B\"]}\n```","session_id":"ae9e30c2-21dc-4cf1-956a-f3f379c1f3f8"}

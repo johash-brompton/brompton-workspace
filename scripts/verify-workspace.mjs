@@ -13,7 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -138,22 +138,44 @@ const testCases = [
     expectedDecision: 'allow',
     schema: 'claude',
   },
+  {
+    name: 'Allows a Cursor preToolUse payload that starts with a UTF-8 BOM',
+    input: {
+      hook_event_name: 'preToolUse',
+      tool_name: 'Shell',
+      tool_input: { command: 'git status' },
+    },
+    expectedDecision: 'allow',
+    schema: 'cursor',
+    bom: true,
+  },
+  {
+    name: 'Blocks git commit inside a Cursor preToolUse payload that starts with a UTF-8 BOM',
+    input: {
+      hook_event_name: 'preToolUse',
+      tool_name: 'Shell',
+      tool_input: { command: 'git commit -m "ship it"' },
+    },
+    expectedDecision: 'deny',
+    schema: 'cursor',
+    bom: true,
+  },
 ];
 
 for (const tc of testCases) {
-  const res = spawnSync(process.execPath, [guardScript], {
-    input: JSON.stringify(tc.input),
-    encoding: 'utf8',
-  });
+  const json = JSON.stringify(tc.input);
+  const input = tc.bom ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(json)]) : json;
+  const res = spawnSync(process.execPath, [guardScript], { input });
   if (res.status !== 0) {
     fail(`${tc.name}: exited with status ${res.status}`);
     continue;
   }
+  const stdout = Buffer.isBuffer(res.stdout) ? res.stdout.toString('utf8') : String(res.stdout || '');
   let parsed;
   try {
-    parsed = JSON.parse((res.stdout || '').trim());
+    parsed = JSON.parse(stdout.trim());
   } catch {
-    fail(`${tc.name}: invalid JSON output: ${res.stdout}`);
+    fail(`${tc.name}: invalid JSON output: ${stdout}`);
     continue;
   }
   const actual =
@@ -309,6 +331,202 @@ async function runJiraSyncTests() {
 }
 
 await runJiraSyncTests();
+
+async function runLiveBotChecks() {
+  console.log('\n== 6. Live bot guards and session model');
+  const unitFiles = [
+    'dashboard/session-model.test.mjs',
+    'dashboard/agent-runner.test.mjs',
+    'dashboard/request-guard.test.mjs',
+    'scripts/hooks/mcp-policy.test.mjs',
+    'scripts/hooks/guard-shell.test.mjs',
+  ];
+  const sessionTest = spawnSync(process.execPath, ['--test', ...unitFiles.map((file) => path.join(WORKSPACE, file))], {
+    encoding: 'utf8',
+  });
+  if (sessionTest.status === 0) pass('session model, runner, request guard, MCP policy, and shell guard unit tests');
+  else fail(`bot unit tests failed:\n${sessionTest.stdout}\n${sessionTest.stderr}`);
+
+  const hooksTemplate = fs.readFileSync(path.join(WORKSPACE, 'scripts', 'hooks', 'hooks.json'), 'utf8');
+  for (const script of ['agent-telemetry.mjs', 'guard-scope.mjs', 'guard-mcp.mjs', 'guard-shell.mjs']) {
+    if (hooksTemplate.includes(script)) pass(`hooks template registers ${script}`);
+    else fail(`hooks template is missing ${script}`);
+  }
+  const installedHooks = JSON.parse(fs.readFileSync(path.join(WORKSPACE, '.cursor', 'hooks.json'), 'utf8'));
+  const installedCommands = JSON.stringify(installedHooks);
+  const installedOk = ['agent-telemetry.mjs', 'guard-scope.mjs', 'guard-mcp.mjs', 'guard-shell.mjs']
+    .every((script) => installedCommands.includes(script))
+    && installedHooks.hooks.beforeMCPExecution?.[0]?.failClosed === true
+    && installedHooks.hooks.beforeShellExecution?.[0]?.failClosed === true;
+  if (installedOk) pass('Installed .cursor/hooks.json parses and names every guard');
+  else fail('Installed .cursor/hooks.json is missing a guard or failClosed');
+
+  function runHook(scriptName, input, env = {}) {
+    return spawnSync(process.execPath, [path.join(WORKSPACE, 'scripts', 'hooks', scriptName)], {
+      input: JSON.stringify(input),
+      encoding: 'utf8',
+      env: { ...process.env, BROMPTON_DASHBOARD_PORT: '9', ...env },
+    });
+  }
+
+  function permissionOf(result) {
+    try {
+      return JSON.parse((result.stdout || '').trim()).permission;
+    } catch {
+      return null;
+    }
+  }
+
+  const scoutWrite = runHook(
+    'guard-scope.mjs',
+    { hook_event_name: 'preToolUse', tool_name: 'Write', cwd: WORKSPACE, tool_input: { path: 'brompton-vsf/pages/index.vue' } },
+    { BROMPTON_RUN_MODE: 'scout' }
+  );
+  if (permissionOf(scoutWrite) === 'deny') pass('Scout run cannot write product code');
+  else fail(`Scout product write should be deny, got ${scoutWrite.stdout}`);
+
+  const scoutNote = runHook(
+    'guard-scope.mjs',
+    { hook_event_name: 'preToolUse', tool_name: 'Write', cwd: WORKSPACE, tool_input: { path: '.scratch/work/BS-3799/brief.md' } },
+    { BROMPTON_RUN_MODE: 'scout' }
+  );
+  if (permissionOf(scoutNote) === 'allow') pass('Scout run can write .scratch/work');
+  else fail(`Scout note write should be allow, got ${scoutNote.stdout}`);
+
+  const rawWrite = runHook('guard-scope.mjs', {
+    hook_event_name: 'preToolUse',
+    tool_name: 'Write',
+    cwd: WORKSPACE,
+    tool_input: { path: '.wiki/raw/notes.md' },
+  });
+  if (permissionOf(rawWrite) === 'deny') pass('Layer 1 .wiki/raw stays immutable');
+  else fail(`.wiki/raw write should be deny, got ${rawWrite.stdout}`);
+
+  const scoutRead = runHook(
+    'guard-scope.mjs',
+    { hook_event_name: 'preToolUse', tool_name: 'Read', cwd: WORKSPACE, tool_input: { path: 'brompton-vsf/pages/index.vue' } },
+    { BROMPTON_RUN_MODE: 'scout' }
+  );
+  if (permissionOf(scoutRead) === 'allow') pass('Scout run can still read product code');
+  else fail(`Scout read should be allow, got ${scoutRead.stdout}`);
+
+  const mcpWrite = runHook('guard-mcp.mjs', { tool_name: 'executeWrite', mcp_server_name: 'plugin-atlassian-atlassian' });
+  if (permissionOf(mcpWrite) === 'deny') pass('MCP guard blocks Jira writes');
+  else fail(`executeWrite should be deny, got ${mcpWrite.stdout}`);
+
+  const mcpRead = runHook('guard-mcp.mjs', { tool_name: 'getJiraIssue', mcp_server_name: 'plugin-atlassian-atlassian' });
+  if (permissionOf(mcpRead) === 'allow') pass('MCP guard allows Jira reads');
+  else fail(`getJiraIssue should be allow, got ${mcpRead.stdout}`);
+
+  const githubWrite = runHook('guard-mcp.mjs', { tool_name: 'create_pull_request', mcp_server_name: 'plugin-github-github' });
+  if (permissionOf(githubWrite) === 'deny') pass('MCP guard blocks GitHub pull requests');
+  else fail(`create_pull_request should be deny, got ${githubWrite.stdout}`);
+
+  const telemetry = runHook('agent-telemetry.mjs', {
+    hook_event_name: 'preToolUse',
+    conversation_id: 'conv-test',
+    tool_name: 'Read',
+    tool_input: { path: 'README.md' },
+    prompt: 'hunter2 must not be forwarded',
+  });
+  let telemetryDecision = null;
+  try {
+    telemetryDecision = JSON.parse((telemetry.stdout || '').trim());
+  } catch {
+    telemetryDecision = null;
+  }
+  if (telemetry.status === 0 && telemetryDecision?.permission === 'allow' && !String(telemetry.stdout).includes('hunter2')) {
+    pass('Telemetry hook allows the tool and does not print the prompt');
+  } else {
+    fail(`Telemetry hook output was ${telemetry.stdout} (exit ${telemetry.status})`);
+  }
+
+  const sessionStore = path.join(WORKSPACE, '.scratch', 'agent-sessions.json');
+  const priorSessions = fs.existsSync(sessionStore) ? fs.readFileSync(sessionStore) : null;
+  await new Promise((resolve) => {
+    const restoreSessions = () => {
+      if (priorSessions) fs.writeFileSync(sessionStore, priorSessions);
+      else fs.rmSync(sessionStore, { force: true });
+    };
+    const child = spawn(process.execPath, [path.join(WORKSPACE, 'dashboard', 'server.mjs')], {
+      cwd: WORKSPACE,
+      env: { ...process.env, PORT: '4398', HOST: '127.0.0.1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let started = false;
+    let output = '';
+    let closed = false;
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      if (!child.killed) child.kill();
+      setTimeout(() => {
+        restoreSessions();
+        resolve();
+      }, 400);
+    };
+    const timer = setTimeout(() => {
+      if (!started) fail('Dashboard did not start on port 4398');
+      finish();
+    }, 8000);
+    child.stdout.on('data', async (chunk) => {
+      output += chunk.toString('utf8');
+      if (started || !output.includes('URL:')) return;
+      started = true;
+      clearTimeout(timer);
+      try {
+        const token = fs.readFileSync(path.join(WORKSPACE, '.scratch', 'dashboard-token-4398'), 'utf8').trim();
+        const signed = { 'Content-Type': 'application/json', 'X-Brommie-Token': token };
+        const forged = await fetch('http://127.0.0.1:4398/api/runs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain', Origin: 'https://evil.example' },
+          body: JSON.stringify({ skillId: 'bearings' }),
+        });
+        if (forged.status === 403) pass('A cross-site request cannot start a bot run');
+        else fail(`A cross-site POST to /api/runs returned ${forged.status}`);
+        const unsigned = await fetch('http://127.0.0.1:4398/api/agent-events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventName: 'sessionStart', conversationId: 'conv-forged' }),
+        });
+        if (unsigned.status === 403) pass('An unsigned hook event is rejected');
+        else fail(`An unsigned hook event returned ${unsigned.status}`);
+        const eventRes = await fetch('http://127.0.0.1:4398/api/agent-events', {
+          method: 'POST',
+          headers: signed,
+          body: JSON.stringify({
+            eventName: 'beforeSubmitPrompt',
+            conversationId: 'conv-verify',
+            skillId: 'refine-story',
+            ticketId: 'BS-3799',
+          }),
+        });
+        const agents = await (await fetch('http://127.0.0.1:4398/api/agents')).json();
+        const found = (agents.agents || []).some((agent) => agent.id === 'conv-verify');
+        const denied = await fetch('http://127.0.0.1:4398/api/runs', {
+          method: 'POST',
+          headers: signed,
+          body: JSON.stringify({ skillId: 'implement-ticket', ticketId: 'BS-3799', authoriseShip: true }),
+        });
+        if (eventRes.status === 202 && found) pass('A hook event shows up as its own robot');
+        else fail('A hook event did not create a robot');
+        if (denied.status === 403) pass('/implement-ticket from the bot requires a server-issued grant');
+        else fail(`/implement-ticket without authorisation returned ${denied.status}`);
+      } catch (err) {
+        fail(`Dashboard API check failed: ${err.message}`);
+      } finally {
+        finish();
+      }
+    });
+    child.on('error', (err) => {
+      fail(`Dashboard process failed: ${err.message}`);
+      clearTimeout(timer);
+      finish();
+    });
+  });
+}
+
+await runLiveBotChecks();
 
 console.log('');
 if (failures > 0) {
