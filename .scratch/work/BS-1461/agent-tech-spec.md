@@ -1,0 +1,214 @@
+# `BS-1461` — 9-Point AI-Agent Technical Spec (`agent-tech-spec.md`)
+
+> **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact file paths, line ranges, interfaces, and Red-Green verifier steps.
+> **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier S).
+> **Model Fit**: Tier Standard. Single repository, no checkout or payment state machine.
+
+---
+
+## 1. Executive Summary
+- **Ticket**: `BS-1461` — Add missing translations to VSF language file for find a store
+- **Target Repository**: `brompton-vsf`
+- **Verified Against**: branch `dev` @ commit `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`)
+- **Dev Total SPs**: `1.5` · **Complexity Tier**: `S`
+- **Specification Basis**: Working Fallback pending PO reply on Question 1. On 22 October 2026 the developer instructed this spec to build **Option A** (sheet labels only). The question in `po-questions.md` stays open. Section 5 records what to reopen if a later concern says the page is not fully translated.
+- **One-sentence outcome**: The six non-English shops show the sheet's finder labels, the bike-type names and "Not Sure" are translated on screen, and search plus the dealer email keep the English values they already store.
+
+---
+
+## 2. System Invariants & Cross-System Contracts
+
+1. **Vue i18n fallback**: Vue i18n is the lookup that turns a phrase key into the sentence for the current shop. A missing key falls back to UK English (`en-GB`), and if that file also lacks the key the customer sees the key text.
+   - Evidence: `brompton-vsf` @ `0a068e28` — `i18n.config.ts:41-45` (Belgium `en-BE` loads `en.js`) and `i18n.config.ts:63` (`fallbackLocale: 'en-GB'`).
+2. **Result line stays two lookups**: The bold count and the nearby phrase are separate, then the address is appended. Sindujan Krishnamoorthy asked for that split on 7 July 2026 because the two parts are styled differently.
+   - Evidence: `pages/StoreFinder/StoreFinder.vue:28-30` and `:53-56`.
+3. **Search identity**: The store-type option value is the English `name`. Submit finds the filter object by that name. The bike-type option value is the attribute id (`C_Line_Dealer__c` or `*`), and `getFilteredStores` matches that id, not the visible words.
+   - Evidence: `StoreFinderForm.vue:52-73` and `:137-143`. `composables/useStoreFinder/assets/index.ts:314-356`. `composables/useStoreFinder/helpers/index.ts:75-84` and `:109-111`.
+4. **Booking identity**: The booking bike list submits the English label (`C Line` or `Not Sure`) to the dealer email and to `book_a_test_ride_form.bike_type`. That contract belongs to parked `BS-2503` and stays English in this story.
+   - Evidence: `StoreFinderBTRF.vue:45-52`, `:158-162`, `:204`, `:249`.
+5. **Date token**: Morning and Afternoon are English keys internally. The picker emits the translated word, and submit treats the last whitespace-separated word as the time. "As soon as possible" is compared as the whole translated string before that split.
+   - Evidence: `StoreFinderDateTimePicker.vue:161`, `:302-313`, `:337-341`. `StoreFinderBTRF.vue:190-197`.
+6. **Bloomreach is a separate store**: Bloomreach is the content system that stores page articles separately from these dictionaries. The article under the map and the marketing tick box do not read the language files.
+   - Evidence: `StoreFinder.vue:85` (`find-a-store-page-container`). `StoreFinderBTRF.vue:68-80` and `StoreFinderCF.vue:50-63` (`marketingSignUpCheckboxLabel` via `v-html`).
+7. **No new customer data in analytics**: This story adds no `dataLayer` field. `store_search` keeps the English store-type name and the bike attribute id. The booking event already sends hashed email and phone. Do not add a new field, and do not let a translated label become `bike_type`.
+
+---
+
+## 3. Implementation Approach (Ponytail Minimalism Ladder)
+
+| Rung | Finding |
+| :--- | :--- |
+| 1. History & Sibling Check | Acceptance criteria of 1 September 2026 name six shops. `BS-1544` (store accreditation labels) was parked on 9 September 2026. Sindujan's 7 July 2026 comment keeps the bold count separate from "available near" and records that "Try Brompton" was not found on the page. |
+| 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md` already cites the dropdowns, the Belgium locale, and the fallback. Live read on `0a068e28` confirmed the dictionary gaps and the sheet at the Google link in the current Jira Technical Analysis field. |
+| 3. Existing Composable / Service | Reuse `$t` / `$tc`. Do not add a translation helper. |
+| 4. Platform Native | Vue i18n message files and `$tc` plural interpolation. A value of `{n}` with no pipe is used for every count. |
+| 5. Installed Package | `@nuxtjs/i18n` is already installed. No new dependency. |
+| 6. Minimal Extension | Pass the visible bike-type name and the booking option through `$t`. Keep `:value` as the English id or the English option string. |
+| 7. New Logic (only if needed) | None. No new function. |
+
+**Chosen approach**: The sheet is the wording source, and the templates already call most of these keys, so the six dictionaries take the sheet cells that match an existing key or a key this story adds for a label the template already prints. Two templates start calling `$t` for text that is currently printed raw. Filter values and the submitted bike name stay English, so `getFilteredStores` and the dealer email keep their current contracts. The store-type dropdown is left for `BS-1544`.
+
+---
+
+## 4. Exact Files to Modify & Create
+
+### Modify
+
+| File | Change | Preserve |
+| :--- | :--- | :--- |
+| `lang/de.js`, `lang/fr.js`, `lang/es.js`, `lang/it.js`, `lang/nl.js`, `lang/ja.js` | Apply the key table below. Use the code key spelling, not the sheet's lowercase label. Trim trailing whitespace and line breaks from Spanish cells. Do not write a key when the sheet cell is blank. | `en.js`, `en-US.js`, `en-SG.js`. Morning, Afternoon, First Name, Last Name, Message. Do not clear a Japanese key. |
+| `components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue` (`:65-72`) | Visible bike-type text becomes `{{ $t(bikeType.name) }}`. `:value` stays `bikeType.value`. `:key` stays `bikeType.name`. | Store-type options at `:52-59` keep `{{ storeType.name }}` and `:value="storeType.name"`. Submit at `:137-143` stays an English filter object plus the bike attribute id. |
+| `components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue` (`:39`) | `<option v-for="option in options" :key="option" :value="option">{{ $t(option) }}</option>`. | The contact form (`StoreFinderCF.vue:27-48`) never passes `inputType="dropdown"`. The label stays `$t(label)`. The input event still emits `$event.target.value`. |
+
+### Create (if any)
+
+| File | Purpose |
+| :--- | :--- |
+| `tests/unit/lang/findAStoreCopy.spec.ts` | Lock the six dictionaries for the keys this story adds or changes. There is no existing language-file spec to extend. |
+
+### Key table (sheet → code key)
+
+`LEAVE` means the file already matches the sheet. Do not touch that key. `ADD` means the key is absent today, including from `en.js`, so the customer currently sees the key text.
+
+| Code key | de | fr | es | it | nl | ja |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `Store count` | `{n}` | `{n}` | `{n}` | `{n}` | `{n}` | `{n}` |
+| `available near` | ADD `Händler in der Nähe` | ADD `Magasins à proximité` | ADD `Tiendas disponibles cerca` | ADD `Negozi disponibili nelle vicinanze` | ADD `Nabije beschikbare winkels` | UPDATE `お近くの店舗` (today `近くの在庫あり` at `ja.js` around `:408`) |
+| `Bike Type` | LEAVE `Bike Modell` | LEAVE `Type de vélo` | LEAVE `Tipo de bicicleta` | UPDATE `Modello di bici` | UPDATE `Fietstype` | UPDATE `モデル選択` |
+| `Preferred Date and Time` | UPDATE `Bevorzugtes Datum & Zeit` | UPDATE `Date et horaire souhaités` | UPDATE `Fecha y horario preferidos` | UPDATE `Data e orario desiderati` | UPDATE `Voorkeursdatum en -tijd` | LEAVE `希望日時` |
+| `Book a Test Ride` | UPDATE `Probefahrt buchen` | UPDATE `Réserver un essai` | UPDATE `Agenda una prueba de manejo` | UPDATE `Prenota un test ride` | UPDATE `Boek een testrit` | LEAVE `試乗を予約する` |
+| `As soon as possible` | LEAVE `Sobald wie möglich` | LEAVE `Dès que possible` | LEAVE `Lo antes posible` | LEAVE `Appena possibile` | LEAVE `Zo snel mogelijk` | UPDATE `最短でのご案内を希望` |
+| `Apply` | LEAVE `Anfragen` | UPDATE `Confirmer` | UPDATE `Confirmar` | UPDATE `Confermare` | UPDATE `Bevestig` | LEAVE `申し込む` |
+| `Time` | LEAVE `Zeit` | UPDATE `Horaire` | LEAVE `Hora` | UPDATE `Orario` | LEAVE `Tijd` | LEAVE `時間` |
+| `Morning` | LEAVE | LEAVE | LEAVE | LEAVE | LEAVE `Ochtend` | LEAVE |
+| `Afternoon` | LEAVE | LEAVE `Après-midi` | LEAVE | LEAVE | LEAVE `Middag` | LEAVE |
+| `All Bike Types` | ADD `Alle Bike Typen` | ADD `Tous les modèles` | ADD `Todos modelos de bicicletas` | ADD `Tutti modelli di bici` | ADD `Alle fietstypes` | ADD `すべてのモデル` |
+| `Not Sure` | ADD `Nicht sicher` | ADD `Je ne sais pas` | ADD `No estoy seguro` | ADD `Non sono sicuro` | ADD `Onzeker` | ADD `未定` |
+| `Product availability:` | ADD `Produktverfügbarkeit` | ADD `Disponibilité des produits` | ADD `Disponibilidad del producto` | ADD `Disponibilità del prodotto` | ADD `Product beschikbaarheid` | ADD `取扱モデル` |
+| `Services available:` | ADD `Verfügbare Dienstleistungen` | ADD `Services disponibles` | ADD `Servicios disponibles` | ADD `Servizi disponibili` | ADD `Diensten beschikbaar` | ADD `サービス内容` |
+
+The colon is part of the code key for the two headings (`StoreFinderDetails.vue:40` and `:54`). The sheet sentences do not include a colon. Store the sheet sentence as the value.
+
+Do not add keys for `A Line`, `C Line`, `P Line`, `T Line`, `G Line`, or the electric line names. The sheet keeps those English names, and the Japanese cells for A Line and the electric lines are blank. `$t('C Line')` then falls back to the key text, so the customer still sees "C Line". `storeFinderBikeTypes` names are those strings (`assets/index.ts:314-355`). The booking list uses the same English labels from `ATTRIBUTE_META_CONFIG` (`types/index.ts:39-49`) plus the literal `Not Sure` (`StoreFinderBTRF.vue:158-162`).
+
+`As soon as possible` on the Japanese shop changes the string stored as preferred date and preferred time, because submit copies `i18n.t('As soon as possible')` when that choice is selected (`StoreFinderBTRF.vue:190-192`). The Japanese sheet cell has no spaces, and the equality check runs before the last-word split, so the date parser still treats it as one choice. Morning and Afternoon stay single tokens. French `Après-midi` is one token. Do not edit those keys.
+
+### Key contracts (interfaces, `ssrRef` keys, env mappings)
+
+- `sf_results`, `sf_findNearestStoresResponse`, `sf_selectedStoreType`, `sf_selectedBikeType` — `composables/useStoreFinder/index.ts:20-26`. Do not read or write them in this story.
+- `storeFinderBikeTypes[].value` — attribute id or `*`. `storeFinderBikeTypes[].name` — English display key.
+- `testRideForm.bikeType` — English option string after `:value="option"`.
+- No `NUXT_ENV_*` change. `nuxt.config.js` has no `env` block to update.
+
+---
+
+## 5. Technical Blockers & Story Dependencies
+
+| Item | Status | Impact |
+| :--- | :--- | :--- |
+| Question 1 in `po-questions.md` (sheet labels vs the whole page) | Open. Developer instructed on 22 October 2026 to build Option A and keep this note. | Does not block Option A. This is not a Product confirmation. |
+| `BS-1544` Translate store accreditation levels | Parked 9 September 2026. No acceptance criteria. | Do not wrap `storeType.name` in `$t`. |
+| `BS-2503` dealer-email translation | Parked. | `:value="option"` keeps the English bike name in the email and in `bike_type`. |
+| Bloomreach article `find-a-store-page-container` | Not read in refinement. | A dictionary edit cannot change it. |
+| Sheet cells that are wrong or blank | Known. Listed in the future-reference note below. | Do not paste them in this story. |
+
+### Future reference if a concern is raised later
+
+Option A was chosen so development can start. The acceptance criteria say the copy is entirely in the local language. The sheet and the parked store-type story do not cover that. If Product, QA, or a reviewer later says the page is still partly in English, compare their example with this list before changing the spec.
+
+Left in place on purpose:
+
+- The store-type dropdown, including All Stores, Test Rides, Junction, Service Only, Electric Bike Retailers, Gold, Retailer, and Brompton Bike Hire Dock. That list is `BS-1544`.
+- Map, Grid, and Store Details. The sheet has no line. Five of the language files still have the English words. Japanese already has グリッドビュー, マップビュー, and 店舗情報.
+- Service row text `Test rides` and `Workshop and servicing` (`types/index.ts:51-52`, rendered raw at `StoreFinderDetails.vue:56-58`).
+- Bike model names left in English on the sheet, and blank Japanese model cells.
+- The article under the map, and the marketing tick box, both in Bloomreach.
+- The country list (`storeFinderCountries`, printed with no `$t` at `StoreFinderForm.vue:6-12`).
+- The missing key `Use my current location` (button `aria-label` only). The image `alt` is the hardcoded English word Location.
+- The hardcoded sentence `* indicates a required field` (`StoreFinderBTRF.vue:21`) and the close button `aria-label` `Book test ride close form` (`StoreFinderBTRF.vue:15`).
+- The fallback option text `No options available` (`StoreFinderContactFormField.vue:38`).
+- "Try Brompton". It is not a label on the page. The only repository match is the Engage campaign name `Try Brompton Test Ride Dealer Email`. The Japanese sheet cell is still the English words.
+- Japanese `First Name` = 姓 and `Last Name` = 名 (`lang/ja.js` around `:83-84`). The account screens use the same keys (`ProfileUpdateForm.vue`, `ShippingAddressForm.vue`). The sheet does not include them.
+- Japanese `Message` is the 1000-character warning, not a field label (`lang/ja.js` around `:447`). The sheet does not include it.
+
+Sheet cells that must not be pasted as they stand, if Option B is approved later:
+
+- Dutch All Stores is `Namiddag`, the Dutch word for afternoon.
+- Dutch Electric Bike Retailers is `Electric Only`, which is a different accreditation value and is not a dropdown row.
+- Italian Electric Bike Retailers is `Rivendiri Electric`.
+- German, Italian, Dutch, and Japanese Service Only cells are still the English words.
+- Japanese A Line and the Japanese electric model cells are blank.
+- Brompton Bike Hire Dock is in the dropdown (`assets/index.ts:235-238`) and in `BS-1544`, and it is absent from this sheet.
+- Several English USA store-type cells are blank. Do not let a blank USA cell wipe `en-US.js`.
+
+---
+
+## 6. Blast Radius & 11 Storefronts
+
+- **Shared callers**: `pages/StoreFinder/StoreFinder.vue` is the only parent of `StoreFinderForm`. `StoreFinderBTRF.vue` is the only dropdown parent of `StoreFinderContactFormField`. `StoreFinderCF.vue` uses that field for text inputs and a message box. `StoreFinderDetails.vue`, `StoreFinderMap`, and `StoreFinderResults` render the filtered list and do not format these labels. `First Name` and `Last Name` are also `$t` keys on the account screens, which is why this story does not edit them.
+- **Locking tests**: See the table in section 9. Option A should not require edits to `helpers.spec.ts`, `useStoreFinder.spec.ts`, `StoreFinderDetails.spec.ts`, `StoreFinderDateTimePicker.spec.ts`, or `StoreFinderBTRF.spec.ts`.
+- **11 storefronts**: All eleven shops render the same Find a Store templates. Germany, France, Spain, Italy, the Netherlands, and Japan load `de.js`, `fr.js`, `es.js`, `it.js`, `nl.js`, and `ja.js`. The United Kingdom loads `en.js` as `en-GB`. Belgium loads that same `en.js` as `en-BE`. Global is `en-GB`, so it loads `en.js` too. The United States loads `en-US.js`. Singapore loads `en-SG.js`. This story does not edit the three English files. Localhost defaults to the US locale unless `LOCALHOST_ISO_CODE` is set (`storefronts.config.ts:214-216`).
+- **Env mapping trap**: None for this story. The existing `DEFAULT_JUNCTION_PRIORITY_RADIUS` fallback stays where it is.
+
+`StoreFinderForm.spec.ts` asserts the store-type option text `Test Rides` and `Brompton Bike Hire Dock` via `.text()` (`:89-143`). Leaving `storeType.name` untranslated keeps those assertions green. A mock that translates every `$t` key must not be allowed to change those two rows.
+
+---
+
+## 7. CMS / Env / Config Dependencies
+
+| Dependency | Owner action | Fallback if missing |
+| :--- | :--- | :--- |
+| Translation sheet `1IXFv6a4EZ2QvtHNvPtR9n2MFSVPPtunEzC4o2unh0Vo`, gid 0 | Already the wording source. Implement from the key table in section 4, which was copied from that sheet on 22 October 2026. | Do not invent a sentence. If the sheet has moved, stop and re-read it. |
+| Bloomreach `find-a-store-page-container` | No edit in this story. | The article stays whatever that shop's content document already shows. |
+| Bloomreach `marketingSignUpCheckboxLabel` | No edit in this story. | A missing tick-box label does not fall back to the UK sentence inside that loader. |
+| `NUXT_ENV_*` | No new variable. | Not applicable. |
+
+---
+
+## 8. Security / PII / GDPR
+
+- **PII touched?** No new field. The booking form already sends name, email, and phone to the dealer email.
+- **GTM / analytics**: No new `dataLayer` event. `bike_type` on `book_a_test_ride_form` stays the English option string when the option has `:value="option"`. If `:value` is omitted, Vue submits the translated text, including a translated "Not Sure", to the dealer email, to Engage, and to analytics. That is the failure the explicit value prevents. `store_search` and `filter_click` keep the English store-type name and the bike attribute id. Do not copy the legacy hashed email or phone pattern into any new event.
+- **Cookies / consent**: No Cookiebot change.
+- **Secrets**: No credentials in client bundles.
+
+---
+
+## 9. Verifier Loop, Locking Tests & QA Smoke Plan
+
+### Red-Green Verifier Loop (`/implement-ticket`)
+
+1. **Baseline Green**: Run `StoreFinderForm.spec.ts`, `StoreFinderContactFormField.spec.ts`, `StoreFinderDateTimePicker.spec.ts`, `StoreFinderBTRF.spec.ts`, `StoreFinderDetails.spec.ts`, and `tests/unit/composables/useStoreFinder/helpers.spec.ts`.
+2. **Red**: Add the dictionary spec and the two component cases below. Confirm they fail because `available near` is missing, `Store count` is still the English plural, the bike option text is the raw English name, and the booking option has no separate English value.
+3. **Green**: Apply the key table and the two template edits until those tests and the linters pass.
+4. **Regression**: Re-run the baseline files. `StoreFinderDateTimePicker.spec.ts` mocks Ochtend and Middag and must stay green without an edit to `nl.js` Morning or Afternoon.
+
+> `brompton-vsf` unit tests are Jest `.spec.ts` files. Use the command matrix in `/implement-ticket`.
+
+### Unit test cases to add or update
+
+| Spec file | Case | Expected |
+| :--- | :--- | :--- |
+| `tests/unit/lang/findAStoreCopy.spec.ts` | Import `de.js`, `fr.js`, `es.js`, `it.js`, `nl.js`, `ja.js` | `Store count` is `{n}`. `available near` matches the table. `All Bike Types`, `Not Sure`, `Product availability:`, and `Services available:` match the table. `ja.js` `As soon as possible` is `最短でのご案内を希望`. `nl.js` Morning is `Ochtend` and Afternoon is `Middag`. No key in the table is an empty string. |
+| `StoreFinderForm.spec.ts` | Mock `$t('C Line')` to a fake translated sentence, and mock `$t('Test Rides')` to a different fake sentence | The bike option text is the fake C Line sentence and its value attribute is `C_Line_Dealer__c`. The Test Rides option text and value both remain `Test Rides`. |
+| `StoreFinderContactFormField.spec.ts` | Mount with `inputType="dropdown"`, `options: ['Not Sure']`, and `$t('Not Sure')` returning a fake sentence | The option text is the fake sentence, the value attribute is `Not Sure`, and the input event emits `Not Sure`. The existing input and textarea cases still pass. |
+
+### QA smoke (human)
+
+- [ ] Happy path: On the German shop, search Find a Store and confirm a bold number, then "Händler in der Nähe", then the address. The bike-type list shows "Alle Bike Typen". C Line still filters C Line shops.
+- [ ] Booking value: On the German booking form, choose "Nicht sicher" and submit a test request. The dealer email and `bike_type` still say "Not Sure".
+- [ ] Dutch edge: Morning is "Ochtend", Afternoon is "Middag", and the store-type list still begins with "All Stores".
+- [ ] Japanese edge: The bold count is a number, the nearby words are "お近くの店舗", and "As soon as possible" reads "最短でのご案内を希望". A Line still reads "A Line".
+- [ ] Untouched regression: The UK shop, including Belgium which shares that English file, keeps today's English finder labels. The contact-the-store form has no translated dropdown. Map and Grid stay as they are today on the German shop.
+
+### Postman (if API/payload changes)
+
+- No request payload changes. The booking email body still sends the English bike name. Do not add a Postman request.
+
+---
+
+## How to Defend This in Refinement
+
+- **Why this approach**: The translation sheet already holds the sentences, and Find a Store already looks most of them up, so the change is the six language files plus two places that print a name with no lookup. The search value and the booking value stay the English strings the filter and the dealer email already compare.
+- **Alternatives rejected**: One combined result sentence would drop the bold count the page styles on its own. Translating the store-type list here would build the parked accreditation story, and the Dutch All Stores cell is the Dutch word for afternoon.
+- **Invariants protected**: Shop search still matches the English store-type name and the bike-type attribute id. The dealer email and the booking analytics field keep the English bike name. The United Kingdom, the United States, Singapore, Belgium, and Global stay on their English files. This story adds no analytics field for a customer email, phone, or name.

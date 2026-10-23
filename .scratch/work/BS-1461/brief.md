@@ -1,0 +1,155 @@
+# `BS-1461` — Add missing translations to VSF language file for find a store (Colleague Refinement Brief)
+
+> **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
+> **Status**: `BLOCKED_ON_PO` (`0` GREEN / `6` RED Requirements)
+> **Spec basis (22 October 2026)**: Technical analysis builds the Working Fallback, Option A (sheet labels only). The product question stays open. If a later review asks for the whole page, the leftover list is in `agent-tech-spec.md` section 5.
+> **Jira**: [`BS-1461`](https://brompton.atlassian.net/browse/BS-1461) | **Parent Epic**: [`BS-1443`](https://brompton.atlassian.net/browse/BS-1443)
+> **Verified Codebase**: `brompton-vsf` branch `dev` @ `0a068e28` (`2026-10-14`)
+
+---
+
+## 1. Plain-English Colleague Walkthrough (Zero Manual File-Hunting)
+
+### 1.1 What the Ticket Asks For (Customer & Business Goal)
+
+BS-1461 is the translation story for Find a Store. The story description, written as the admin's request, says each country shop should show its fields in that shop's own language so the customer can read the page. David Tidy added the acceptance criteria on 1 September 2026. A customer on the German, French, Italian, Japanese, Dutch, or Spanish shop should see the copy entirely in that language. The United Kingdom, the United States, Singapore, Belgium, and Global are not in those criteria.
+
+The parent feature, BS-1443 Find a Store Improvements, describes the dealer search and the test-ride journey. Its feature description does not contain a translation list. The words for this story sit in the translation sheet linked from the ticket's technical notes. Those notes, updated by Sindujan Krishnamoorthy on 7 July 2026, say to update the website language files from that sheet. On the same day he wrote that he could not find "Try Brompton" anywhere on the page, and that the result line is two separately styled pieces, a bold store count and the words "available near", so those two pieces should stay separate. Udana Rathnayaka and Asitha Navaratne both asked for acceptance criteria before the 1 September wording was added. Nobody replied on the "Try Brompton" thread after that.
+
+A sibling story, BS-1544 Translate store accreditation levels, lists the store-type choices (All stores, Test rides, Junction, bike-hire docks, Service only, Electric dealers, Gold, Retailer). Kamil Stepien moved BS-1544 to the parking lot on 9 September 2026. It has no acceptance criteria.
+
+### 1.2 How the Website Works Today (Codebase Reality)
+
+The customer website (`brompton-vsf`, the Vue Storefront shop) keeps one dictionary file per language. Vue i18n is the lookup that turns a phrase key into the sentence for the current shop. The Belgium shop is configured as English: locale `en-BE` loads `en.js`, the same file as the UK shop. The United States and Singapore have their own English files. Global uses UK English. When a phrase is missing, the lookup falls back to UK English (`fallbackLocale: 'en-GB'`). The customer then sees the English sentence. If UK English has no entry either, the page shows the key itself.
+
+The heading, the search labels, the empty-state sentence, the booking-form labels, and the result count already go through that lookup. The result count is a bold plural, then the phrase "available near", then the address. German, French, Spanish, Italian, and Dutch still store the English plural `{n} Store | {n} Stores`, and they have no "available near" entry, so that half of the line falls back to English. Japanese does have an entry, and it currently says the words for stock nearby. Japanese "Store count" is the words for "store count" and does not include the number, so the bold part does not show "131".
+
+The store-type list and the bike-type list print the English name stored with the filter. They do not ask the dictionary. The booking form's bike list does the same for names such as "C Line" and for "Not Sure". That option text is also the value the form submits, so the dealer email and the analytics event store the English bike name. Morning and Afternoon already match the sheet in all six language files. The date picker treats the last word of the chosen value as the time, and each of those sheet words is a single word.
+
+"Try Brompton" does not appear in the page templates. The only match in this repository is the name of the dealer email campaign, `Try Brompton Test Ride Dealer Email`, which the customer does not see. The article under the map is a Bloomreach content block (Bloomreach is the content system that stores page articles separately from these dictionaries). This refinement did not open that article. The marketing tick box on the booking form is also a Bloomreach field for that shop, and a missing tick-box label does not fall back to the UK sentence inside that loader.
+
+```mermaid
+flowchart LR
+  A["Shop locale"] --> B["Vue i18n dictionary"]
+  B --> C["Headings, search, booking labels, result count"]
+  A --> D["English filter names"]
+  D --> E["Store-type and bike-type dropdowns"]
+  A --> F["Bloomreach content block"]
+  F --> G["Article under the map"]
+```
+
+#### Key Existing Code Snippets
+
+The result line is two lookups. The address is appended after them.
+
+```28:30:brompton-vsf/pages/StoreFinder/StoreFinder.vue
+                <b>{{ $tc('Store count', storeFinderResults.length, { n: storeFinderResults.length }) }}</b>
+                <span>{{ $t('available near') }} {{ selectedLocation.formatted_address }}</span>
+```
+
+The dropdowns print the stored English name. The bike-type value sent to search is the filter id, not the visible name.
+
+```52:59:brompton-vsf/components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue
+      <select v-model="storeTypeSelected" id="store-finder-store-type" :disabled="geolocating">
+        <option
+          v-for="storeType in filteredStoreTypes"
+          :key="storeType.name"
+          :value="storeType.name"
+        >
+          {{ storeType.name }}
+        </option>
+```
+
+```65:72:brompton-vsf/components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue
+      <select v-model="bikeTypeSelected" id="store-finder-bike-type" :disabled="geolocating">
+        <option
+          v-for="bikeType in storeFinderBikeTypes"
+          :key="bikeType.name"
+          :value="bikeType.value"
+        >
+          {{ bikeType.name }}
+        </option>
+```
+
+The booking bike list uses the option text as both the label and the submitted value.
+
+```39:39:brompton-vsf/components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue
+            <option v-for="option in options" :key="option">{{ option }}</option>
+```
+
+Belgium loads the English dictionary, and a missing phrase falls back to UK English.
+
+```41:45:brompton-vsf/i18n.config.ts
+    { // Belgium
+      code: 'en-BE',
+      file: 'en.js',
+      iso: 'en-BE'
+    },
+```
+
+```63:63:brompton-vsf/i18n.config.ts
+    fallbackLocale: 'en-GB',
+```
+
+---
+
+## 2. How to Defend This in Refinement (Your 3-Minute Mental Model)
+
+### 2.1 Your 30-Second Pitch to the Team
+
+- **Point 1 (What already exists)**: The six shops already have dictionary files, and a large part of the booking form is already translated. Morning and Afternoon already match the sheet in every file, which is the pair the date-picker unit test locks with the Dutch words Ochtend and Middag.
+- **Point 2 (What we are changing surgically)**: The fallback updates the six dictionary files where the sheet and the existing phrase keys disagree, keeps the result count as a bold number plus the sheet's nearby phrase, and shows the bike-type names and "Not Sure" through the same lookup while the stored filter value and the submitted bike name stay English.
+- **Point 3 (What is blocked or needs PO confirmation)**: The acceptance criteria say the copy is entirely in the local language. The sheet leaves some labels in English, it has no line for Map, Grid, or Store Details, and the store-type list belongs to BS-1544, which was parked on 9 September 2026. The article under the map lives in Bloomreach, so a dictionary edit cannot change it.
+
+### 2.2 Why This Design Is the Simplest Surgical Path (Ponytail Ladder)
+
+- **What we reuse**: We keep the existing phrase keys, including the split between "Store count" and "available near", and we keep the filter ids that search already compares.
+- **Alternative we rejected & why**: Pasting the sheet into one new sentence would throw away the bold count Sindujan asked to preserve on 7 July 2026, and translating the store-type list inside this story would build BS-1544 while that story sits in the parking lot. The Dutch sheet cell for All Stores is the Dutch word for afternoon, so a blind paste would put the wrong word on the page.
+- **System invariants protected**: Search still filters on the English store-type name and the bike-type id. The dealer email and the analytics bike-type field keep the English option value, so this story does not take over BS-2503, the parked dealer-email translation. UK, US, Singapore, Belgium, and Global stay on their English files. No customer email, phone, or name is added to a new analytics event.
+
+### 2.3 Likely Questions in Refinement & Your Ready Answers
+
+1. **Q: *"Why is the result line still two phrases when the sheet has one sentence, Stores available near?"***
+   - **Your Answer**: The page already renders a bold count and a second phrase, then the address. Sindujan asked on 7 July 2026 to keep that split because the two parts are styled differently. The fallback puts `{n}` in the bold part and the sheet's nearby phrase in the second part, so a German customer sees a bold number and then "Händler in der Nähe" before the address.
+2. **Q: *"Will the German shop be entirely in German when this is done?"***
+   - **Your Answer**: With the fallback, the labels the sheet covers become German, including the booking form, the result line, the bike-type list, and the product and services headings. The store-type list, Map, Grid, and Store Details stay as they are today. Service item names under the heading, and any word the sheet left in English, stay in English. The article under the map is content in Bloomreach, and this story does not edit it. If Product wants the whole page in this story, that is Option B in the question, and they need to send the missing lines first.
+
+---
+
+## 3. Requirements Feasibility & Blast-Radius Matrix
+
+> **Epistemic Separation Rule**:
+> - **Requested Behavior (Literal AC)**: Exact story wording.
+> - **Current Codebase Reality**: Verified behavior at `0a068e28`.
+> - **Working Fallback / Colleague Recommendation**: Provisional engineering approach until Product confirms.
+
+| # | Requested Behavior (Literal AC) | Current Codebase Reality | Technical Feasibility | Blast Radius & Shared Callers | Working Fallback / Recommendation | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **AC1** | Given a customer on Find a Store in Germany, when they view the copy, the copy is entirely in German. | Many booking labels are already German and several differ from the sheet (for example "Book a Test Ride" is "Probefahrt Buchen", while the sheet says "Probefahrt buchen"). The result count is still the English plural, and "available near" is missing, so it falls back to English. Store-type and bike-type names are printed in English with no dictionary lookup. "Grid View", "Map View", and "Store Details" are still the English words. The details headings use the keys `Product availability:` and `Services available:`, which are missing, so the English key is what the customer sees. Service items "Test rides" and "Workshop and servicing" are English labels in code. The article under the map is a Bloomreach block and was not opened. | Dictionary rows that match an existing key can be updated. The bike-type name can be passed through the lookup without changing the search id. The store-type list, the missing sheet lines, and the Bloomreach article cannot be made German from the sheet alone. | `lang/de.js`. Display-only `$t` on the bike-type option in `StoreFinderForm.vue` and on booking options in `StoreFinderContactFormField.vue`. Filter values stay English. The date-picker spec locks Morning and Afternoon, which already match the sheet, so those keys stay. | Apply the German column to the keys the page already looks up, using the code's key spelling (`Preferred Date and Time`, `Book a Test Ride`, `Product availability:`, `Services available:`). Bold count becomes `{n}`. "available near" becomes "Händler in der Nähe". Show bike-type names and "Not Sure" through the lookup, and keep the submitted value English. Leave the store-type list, Map, Grid, Store Details, service item names, and the Bloomreach article unchanged. | `RED` |
+| **AC2** | Given a customer on Find a Store in France, when they view the copy, the copy is entirely in French. | The same split as Germany. "Apply" is "Appliquer" and the sheet says "Confirmer". "Time" is "Heure" and the sheet says "Horaire". "Book a Test Ride" is "Réserver un Essai" and the sheet says "Réserver un essai". Morning and Afternoon already match. | Same ceiling as AC1. The French store-type column is filled, but that list is the parked story. | `lang/fr.js` and the same two display lookups. Shared component `StoreFinderContactFormField.vue` is also used by the contact form, which does not pass a dropdown, so a translated option label does not change the contact form. | Same fallback. Nearby phrase: "Magasins à proximité". | `RED` |
+| **AC3** | Given a customer on Find a Store in Italy, when they view the copy, the copy is entirely in Italian. | "Bike Type" is "Tipo di bici" and the sheet says "Modello di bici". "Apply" is "Inscriviti" and the sheet says "Confermare". "Book a Test Ride" is "Prenota una Prova" and the sheet says "Prenota un test ride". The result count is still English. | Same ceiling as AC1. | `lang/it.js` and the same display lookups. | Same fallback. Nearby phrase: "Negozi disponibili nelle vicinanze". | `RED` |
+| **AC4** | Given a customer on Find a Store in Japan, when they view the copy, the copy is entirely in Japanese. | "available near" is "近くの在庫あり" (stock nearby). "Store count" is "店舗数" and does not include the number. "As soon as possible" is "できるだけ早く" and the sheet says "最短でのご案内を希望". "Bike Type" is "ラインナップ" and the sheet says "モデル選択". Map, Grid, and Store Details are already Japanese. The sheet leaves "Try Brompton" in English and leaves several bike-model cells blank. | Same ceiling as AC1. Blank bike-model cells can keep showing the English product name through the missing-key fallback. "Try Brompton" has nowhere to land on the page. | `lang/ja.js` and the same display lookups. Do not clear a key when the sheet cell is blank. | Same fallback. Nearby phrase: "お近くの店舗". Bold count becomes `{n}` so the number is visible. Leave the swapped First Name and Last Name keys alone. They are not in the sheet. | `RED` |
+| **AC5** | Given a customer on Find a Store in the Netherlands, when they view the copy, the copy is entirely in Dutch. | "Bike Type" is "Type fiets" and the sheet says "Fietstype". "Apply" is "Toepassen" and the sheet says "Bevestig". "Book a Test Ride" is "Proefrit Boeken" and the sheet says "Boek een testrit". Morning is already "Ochtend" and Afternoon is already "Middag", which the date-picker spec locks. The sheet's All Stores cell is "Namiddag", the Dutch word for afternoon. | Same ceiling as AC1. Pasting the store-type column would show the wrong word for All Stores. | `lang/nl.js` and the same display lookups. `StoreFinderDateTimePicker.spec.ts` expects Ochtend and Middag from a mock, and the files already match, so those two keys are not edited. | Same fallback. Nearby phrase: "Nabije beschikbare winkels". Do not paste "Namiddag". | `RED` |
+| **AC6** | Given a customer on Find a Store in Spain, when they view the copy, the copy is entirely in Spanish. | "Apply" is "Aplicar" and the sheet says "Confirmar". "Book a Test Ride" is "Reservar una Prueba" and the sheet says "Agenda una prueba de manejo". "Preferred Date and Time" is "Fecha y hora" and the sheet says "Fecha y horario preferidos". The result count is still English. | Same ceiling as AC1. | `lang/es.js` and the same display lookups. | Same fallback. Nearby phrase: "Tiendas disponibles cerca". | `RED` |
+
+---
+
+## 4. 3-Bucket Scenario Triage Summary
+
+### Bucket A — Straightforward & Settled (Silently Resolved — Do Not Ask PO)
+
+- **Settled Item 1**: The United Kingdom, the United States, Singapore, Belgium, and Global stay in English. The acceptance criteria added on 1 September 2026 name six shops and stop there. Belgium locale `en-BE` loads `en.js` (`i18n.config.ts:41-45`). Global uses UK English (`storefronts.config.ts:178-184`, `i18nLocaleCode: StorefrontLocale.GB`). The sheet's English USA column repeats the English column where it is filled, and its blank cells are not a separate American wording. `en.js`, `en-US.js`, and `en-SG.js` stay as they are.
+- **Settled Item 2**: "Try Brompton" is not a label on the page. Sindujan asked where it renders on 7 July 2026, and the acceptance criteria added later do not mention it. The only repository match is the dealer email campaign name at `integrations/src/testRide/testRideService.ts:73`. We do not add a dictionary key for it. The Japanese sheet cell is still the English words, which confirms there is no Japanese page string to place.
+- **Settled Item 3**: The result count stays two phrases. Sindujan's 7 July 2026 comment asks for that, because the number is bold and the nearby words are not. The sheet's one sentence is the wording for the second phrase. The bold part becomes `{n}` so the number still shows, including on the Japanese shop, where today's "店舗数" hides the number.
+- **Settled Item 4**: Morning and Afternoon already match the sheet in all six files, including Dutch Ochtend and Middag. The date picker takes the last word as the time, and these sheet values are single words. `StoreFinderDateTimePicker.spec.ts` locks that Dutch pair. Those keys stay as they are.
+- **Settled Item 5**: Bike model names stay the English product names where the sheet kept "A Line", "C Line", and the electric line names. A blank Japanese cell does not become an empty label. A missing key falls back to the key text, so the customer still sees "A Line".
+- **Settled Item 6**: Two Japanese defects are outside this sheet. "First Name" is "姓" and "Last Name" is "名" (`lang/ja.js:83-84`), which swaps family name and given name. The "Message" label is the long validation sentence (`lang/ja.js:447`). Neither row is in the sheet, so this story leaves them for a separate defect.
+- **Settled Item 7**: The marketing tick box is a Bloomreach field per shop, loaded by `useBloomreachVsfConfig`. The country dropdown is a fixed English list in `storeFinderCountries`, and "Use my current location" has no dictionary entry. None of those strings are in the sheet.
+
+### Bucket B — Technical Feasibility Mismatches (Escalated in `po-questions.md`)
+
+- **Gap 1**: The acceptance criteria say the customer views the copy and it is entirely in the local language. The article under the map is the Bloomreach block `find-a-store-page-container` (`StoreFinder.vue:85`). A language-file edit cannot change that article, and this refinement did not open the live content, so we cannot claim it is already in German or French. The recommended fallback leaves that article as the content system already has it, and this story stops at the finder labels the sheet covers. That choice is Option A in the question below.
+
+### Bucket C — True Business / Customer Contradictions (Escalated in `po-questions.md`)
+
+- **Conflict 1**: Reading A is the acceptance criteria of 1 September 2026: the copy the customer views is entirely in the local language, and the sheet attached to this story includes the store-type list. Reading B is BS-1544, parked on 9 September 2026, which owns that same store-type list, together with the sheet cells that were left in English and the labels the sheet never listed (Map, Grid, Store Details, and the service item names). The fallback follows Reading B for the store-type list and follows the sheet for every other label the page can already show. Option A in the question is that fallback. Option B is the full page, which needs new copy before anyone builds it, including a replacement for the Dutch All Stores cell "Namiddag".

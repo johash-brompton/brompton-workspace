@@ -1,0 +1,62 @@
+{
+  "ticketId": "BS-1461",
+  "parentEpicId": "BS-1443",
+  "title": "Add missing translations to VSF language file for find a store",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-1461",
+  "ticketType": "STORY",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "requirementsSummary": {
+    "total": 6,
+    "green": 0,
+    "red": 6
+  },
+  "openPoQuestionsCount": 1,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": 1,
+  "implementationPhase": "Finder copy in the language files",
+  "dependsOn": [],
+  "umlLayer": "page-form",
+  "jiraSync": {
+    "lastSyncedAt": "2026-10-22T11:30:00.000Z",
+    "issueUpdated": "2026-10-22T09:49:23.865+0100",
+    "parentEpicUpdated": "2026-09-09T10:41:13.976+0100",
+    "commentCount": 3,
+    "lastCommentId": "459743",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-08-13T07:18:31.730+0100",
+    "lastCheckedAt": "2026-10-23T11:23:02.252Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "lastUpdated": "2026-10-22",
+  "devStoryPoints": {
+    "total": 1.5,
+    "tier": "S",
+    "baseScopeSp": 1.5,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "Option A, recorded 22 October 2026 while Question 1 stays open. Six dictionary files, two display lookups, and unit tests. The whole-page leftovers are listed in agent-tech-spec.md section 5 for a later concern.",
+    "referenceTickets": [
+      "BS-3430 (1.0 SP — grid position for a list-page component)",
+      "BS-3431 (2.0 SP — logic for list page component display)"
+    ]
+  },
+  "artifacts": {
+    "brief": ".scratch/work/BS-1461/brief.md",
+    "poQuestions": ".scratch/work/BS-1461/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-1461/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-1461/agent-tech-spec.md",
+    "prAndQaHandover": null,
+    "postmanCollection": null
+  }
+}
