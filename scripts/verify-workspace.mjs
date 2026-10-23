@@ -360,6 +360,13 @@ async function runLiveBotChecks() {
     && installedHooks.hooks.beforeShellExecution?.[0]?.failClosed === true;
   if (installedOk) pass('Installed .cursor/hooks.json parses and names every guard');
   else fail('Installed .cursor/hooks.json is missing a guard or failClosed');
+  if (hooksTemplate.includes('afterAgentThought') || installedCommands.includes('afterAgentThought')) {
+    fail(
+      'afterAgentThought is registered. The headless CLI hook race ends in "WritableIterable is closed" because the hook reply lands after the agent stream closes.'
+    );
+  } else {
+    pass('afterAgentThought is not registered, so the headless CLI cannot hit the stream-close race');
+  }
 
   function runHook(scriptName, input, env = {}) {
     return spawnSync(process.execPath, [path.join(WORKSPACE, 'scripts', 'hooks', scriptName)], {

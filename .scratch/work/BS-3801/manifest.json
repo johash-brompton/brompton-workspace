@@ -4,7 +4,7 @@
   "title": "Request page: /find-a-store/test-ride layout and intro",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3801",
   "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -42,8 +42,8 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-10-23T11:18:37.634Z",
-    "lastCheckedAt": "2026-10-23T11:23:02.264Z",
-    "lastCheckedSlot": "2026-10-23:afternoon",
+    "lastCheckedAt": "2026-10-23T14:31:34.372Z",
+    "lastCheckedSlot": "2026-10-23:night",
     "stale": false,
     "pendingChanges": []
   },

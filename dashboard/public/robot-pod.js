@@ -53,6 +53,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     openCursorBtn: $('robotOpenCursorBtn'),
     authoriseBtn: $('robotAuthoriseBtn'),
     menu: $('robotControlMenu'),
+    hideBtn: $('robotPodHideBtn'),
   };
 
   let chatSignature = '';
@@ -222,28 +223,74 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     return next;
   }
 
-  /** Docks unsaved robots right to left along the bottom; helpers sit beside their parent. */
+  function rectsOverlap(a, b) {
+    const pad = 8;
+    return a.left < b.right + pad && b.left < a.right + pad && a.top < b.bottom + pad && b.top < a.bottom + pad;
+  }
+
+  function podBox(pod, left, top) {
+    const width = pod.el.offsetWidth || (pod.helper ? HELPER.width : POD.width);
+    const height = pod.el.offsetHeight || (pod.helper ? HELPER.height : POD.height);
+    return { left, top, right: left + width, bottom: top + height };
+  }
+
+  function dockOrigin(col, row) {
+    return {
+      left: window.innerWidth - 24 - POD.width - col * (POD.width + POD.gap),
+      top: window.innerHeight - 18 - POD.height - row * (POD.height + POD.rowGap),
+    };
+  }
+
+  /** First bottom-right dock cell that does not cover a robot already placed. */
+  function freeDockSlot(pod, occupied) {
+    const perRow = Math.max(1, Math.floor((window.innerWidth - 48) / (POD.width + POD.gap)));
+    for (let slot = 0; slot < perRow * 8; slot += 1) {
+      const origin = dockOrigin(slot % perRow, Math.floor(slot / perRow));
+      const clamped = clampPosition(pod, origin.left, origin.top);
+      if (!occupied.some((other) => rectsOverlap(podBox(pod, clamped.left, clamped.top), other))) return clamped;
+    }
+    const fallback = dockOrigin(0, 8);
+    return clampPosition(pod, fallback.left, fallback.top);
+  }
+
+  /**
+   * Places saved leads first (Brommie last). A saved Brommie spot that covers another
+   * robot is given up, and each unsaved lead is pinned to a free dock cell so later
+   * squad changes do not slide robots that are already on screen.
+   */
   function layoutPods() {
     const leads = agents().filter((agent) => !agent.parentId);
-    const perRow = Math.max(1, Math.floor((window.innerWidth - 48) / (POD.width + POD.gap)));
-    let slot = 0;
-    for (const agent of leads) {
+    const ordered = [
+      ...leads.filter((agent) => agent.id !== PRIMARY_ID),
+      ...leads.filter((agent) => agent.id === PRIMARY_ID),
+    ];
+    const occupied = [];
+    const unsaved = [];
+    for (const agent of ordered) {
       const pod = model.pods.get(agent.id);
       if (!pod) continue;
       const saved = positions[agent.id];
-      if (saved && typeof saved.left === 'number') {
-        placePod(pod, saved.left, saved.top);
-      } else {
-        const col = slot % perRow;
-        const row = Math.floor(slot / perRow);
-        placePod(
-          pod,
-          window.innerWidth - 24 - POD.width - col * (POD.width + POD.gap),
-          window.innerHeight - 18 - POD.height - row * (POD.height + POD.rowGap)
-        );
+      if (!(saved && typeof saved.left === 'number')) {
+        unsaved.push(pod);
+        continue;
       }
-      slot += 1;
+      const placed = placePod(pod, saved.left, saved.top);
+      const box = podBox(pod, placed.left, placed.top);
+      if (agent.id === PRIMARY_ID && occupied.some((other) => rectsOverlap(box, other))) {
+        unsaved.push(pod);
+        continue;
+      }
+      occupied.push(box);
     }
+    let pinned = false;
+    for (const pod of unsaved) {
+      const origin = freeDockSlot(pod, occupied);
+      const placed = placePod(pod, origin.left, origin.top);
+      positions[pod.id] = { left: placed.left, top: placed.top };
+      occupied.push(podBox(pod, placed.left, placed.top));
+      pinned = true;
+    }
+    if (pinned) savePositions();
     const helperIndex = new Map();
     for (const agent of agents().filter((item) => item.parentId)) {
       const pod = model.pods.get(agent.id);
@@ -449,6 +496,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     els.status.textContent = STATUS_LABELS[status] || '';
     els.status.dataset.status = status || '';
     els.status.classList.toggle('hidden', !STATUS_LABELS[status]);
+    els.hideBtn.classList.toggle('hidden', Boolean(agent.primary));
     const showStop = agent.source === 'bot' && agent.runStatus === 'running';
     els.stopBtn.classList.toggle('hidden', !showStop);
     const question = agent.pendingQuestion;
@@ -463,12 +511,42 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     els.menu.classList.toggle('has-session', showPanel && model.menuOpen);
   }
 
+  /** The first new lead inherits Brommie's on-screen spot when the standby robot leaves. */
+  function claimDepartingSpot(list, liveIds) {
+    if (!model.pods.has(PRIMARY_ID) || liveIds.has(PRIMARY_ID)) return false;
+    const incoming = list.find(
+      (agent) =>
+        !agent.parentId &&
+        !model.pods.has(agent.id) &&
+        !(positions[agent.id] && typeof positions[agent.id].left === 'number')
+    );
+    if (!incoming) return false;
+    const pod = model.pods.get(PRIMARY_ID);
+    const left = parseFloat(pod.el.style.left);
+    const top = parseFloat(pod.el.style.top);
+    if (Number.isFinite(left) && Number.isFinite(top)) {
+      positions[incoming.id] = { left, top };
+      return true;
+    }
+    const rect = pod.el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    positions[incoming.id] = { left: rect.left, top: rect.top };
+    return true;
+  }
+
   function render() {
     const state = model.agentState;
     if (!state) return;
     const list = agents();
     const ids = new Set(list.map((agent) => agent.id));
-    for (const pod of [...model.pods.values()]) if (!ids.has(pod.id)) removePod(pod);
+    const handedOff = claimDepartingSpot(list, ids);
+    let removed = false;
+    for (const pod of [...model.pods.values()]) {
+      if (!ids.has(pod.id)) {
+        removePod(pod);
+        removed = true;
+      }
+    }
     for (const agent of list) {
       const pod = model.pods.get(agent.id);
       if (!pod) createPod(agent);
@@ -478,10 +556,14 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       }
     }
     const agent = selectedAgent();
-    if (!agent) return;
+    if (!agent) {
+      if (handedOff || removed) savePositions();
+      return;
+    }
     model.selectedId = agent.id;
     for (const item of list) renderPod(model.pods.get(item.id), item);
     layoutPods();
+    if (handedOff || removed) savePositions();
     renderMenu(agent);
     if (model.menuOpen) setMenu(true);
     renderRoster(list);
@@ -653,9 +735,17 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     model.visible = !model.visible;
     applyVisibility();
   });
-  $('robotPodHideBtn').addEventListener('click', () => {
-    model.visible = false;
-    applyVisibility();
+  /** Removes one run. Brommie has no close button; the top-bar toggle still hides the whole squad. */
+  function closeAgent(id, button) {
+    const agent = agentById(id);
+    if (!agent || agent.primary) return;
+    if (agent.runStatus === 'running' && !window.confirm(`Close ${agent.name}? This stops the run.`)) return;
+    guarded(`remove:${id}`, [button].filter(Boolean), () => api(`/api/runs/${id}`, { method: 'DELETE' }));
+  }
+
+  els.hideBtn.addEventListener('click', () => {
+    const agent = selectedAgent();
+    if (agent) closeAgent(agent.id, els.hideBtn);
   });
   // Click outside every robot and the menu, or press Esc, to close the menu.
   // composedPath() is read at dispatch time, so re-rendered (detached) chips still count as inside.
@@ -702,8 +792,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     const removeBtn = event.target.closest('[data-remove-agent]');
     if (removeBtn) {
       event.stopPropagation();
-      const id = removeBtn.getAttribute('data-remove-agent');
-      guarded(`remove:${id}`, [removeBtn], () => api(`/api/runs/${id}`, { method: 'DELETE' }));
+      closeAgent(removeBtn.getAttribute('data-remove-agent'), removeBtn);
       return;
     }
     if (event.target.closest('#robotAddAgentBtn')) {

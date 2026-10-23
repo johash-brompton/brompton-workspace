@@ -4,7 +4,7 @@
   "title": "Request form: choose model(s) of interest",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3802",
   "ticketType": "STORY",
-  "workflowStage": "BLOCKED_ON_PO",
+  "workflowStage": "REFINING",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -26,7 +26,7 @@
     "BS-3801"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-20",
+  "lastUpdated": "2026-10-23",
   "artifacts": {
     "brief": ".scratch/work/BS-3802/brief.md",
     "poQuestions": ".scratch/work/BS-3802/po-questions.md",
@@ -61,8 +61,8 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-10-23T11:23:02.266Z",
-    "lastCheckedAt": "2026-10-23T11:23:02.266Z",
-    "lastCheckedSlot": "2026-10-23:afternoon",
+    "lastCheckedAt": "2026-10-23T14:31:34.374Z",
+    "lastCheckedSlot": "2026-10-23:night",
     "stale": false,
     "pendingChanges": []
   }

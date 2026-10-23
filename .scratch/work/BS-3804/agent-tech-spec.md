@@ -1,0 +1,153 @@
+# BS-3804 — 9-Point AI-Agent Technical Spec (`agent-tech-spec.md`)
+
+> **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact file paths, line ranges, interfaces, and Red-Green verifier steps.
+> **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier L).
+> **Model Fit**: Tier Standard (single repository `brompton-vsf`, including its `integrations/` server middleware). No cross-repo change, no checkout/payment state machine, so no frontier escalation.
+
+---
+
+## 1. Executive Summary
+- **Ticket**: BS-3804 — Request form: contact details, T&Cs, opt-in and validation
+- **Target Repository**: `brompton-vsf` (storefront app plus `integrations/src/` server middleware in the same repo)
+- **Verified Against**: branch `dev` @ `0a068e28`
+- **Dev Total SPs**: `4.0` · **Complexity Tier**: `L`
+- **Specification Basis**: Final Agreed Requirements (6 GREEN / 0 RED)
+- **One-sentence outcome**: The test-ride request page built by BS-3801 gains a "Your contact details" section with name, email, a dialling-code-prefixed phone, a required terms tick with a config-driven panel, an optional marketing tick, Send-Request validation that scrolls to the first error, browser autofill, and a profile write of the chosen bikes.
+
+---
+
+## 2. System Invariants & Cross-System Contracts
+This story must not violate the following. Each is cited at `brompton-vsf` @ `0a068e28`.
+
+1. **Shared send service isolation (Invariant 4 — shared caller isolation)**: The new form reuses `sendBookTestRideEmail` and `sendTestRideEvent`; the Joi relaxation and the new `bike_type` property must leave the shop-page overlay's success path unchanged.
+   - Evidence: `` `brompton-vsf` @ `0a068e28` — `integrations/src/testRide/testRideService.ts:63-70,124-129,196-216,253-258` `` and the overlay caller `` `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue:87,212-228` ``
+2. **Enquiry counter ceiling (Invariant 8)**: `getNextEnquiryId` runs before Joi validation, so a rejected body still consumes a counter value. This story must NOT reorder `getNextEnquiryId`; BS-3805 owns that move.
+   - Evidence: `` `integrations/src/testRide/testRideService.ts:61-70,41-54` ``
+3. **Consent country prefers the storefront (Invariant 7 — multi-market)**: Marketing consent country stays `storeCountryName`, and the category set stays the constant. An unticked box still sends `critical_updates` only.
+   - Evidence: `` `composables/useRandem/index.ts:149-160` ``, `` `integrations/src/utils/constants.ts:13` ``, `` `testRideService.ts:196-216` ``
+4. **GTM/PII hygiene (Invariant 7 — GDPR)**: This story adds NO analytics event. The overlay's `book_a_test_ride_form` with `hashed_em`/`hashed_phone_no` stays on the overlay; BS-3813 owns the new page's event.
+   - Evidence: `` `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue:242-253` ``
+5. **No UK missing-key fallback in config loader (Invariant 7 — Bloomreach config)**: `useBloomreachVsfConfig` does not fall back to UK English. The new section supplies its own UK-English fallback for each BS-3812 key and logs the missing key.
+   - Evidence: `` `composables/useBloomreachVsfConfig/index.ts:35-48,70-77` ``
+6. **Store data source unchanged (Invariant 1)**: This story reads no Salesforce store API and writes nothing back to Salesforce. The chosen shop comes from BS-3803's selection.
+   - Evidence: `` `integrations/src/salesforce/salesforceService.ts:61-128` ``
+
+---
+
+## 3. Implementation Approach (Ponytail Minimalism Ladder)
+
+| Rung | Finding |
+| :--- | :--- |
+| 1. History & Sibling Check | Settled. David Tidy's AC @ 16:53 UK 9 Oct 2026; removed scenarios (typo hint, blur errors, bot protection) struck @ 14:22; parent Feature Descriptions @ 16:34 drop appointment + Turnstile. Asitha's reuse comment (13 Oct 06:42) satisfied by reusing the send methods, not the overlay UI. |
+| 2. Wiki → Graph → Code | `.wiki/domain/book-a-test-ride.md` (profile omits `bike_type`; enquiry event includes it; phone optional, no dialling default, no autocomplete). `.wiki/invariants/cross-system-contracts.md` invariants 4, 7, 8. |
+| 3. Existing Composable / Service | Reuse `sendBookTestRideEmail`, `sendTestRideEvent` (`StoreFinderBTRF.vue:212-228`), the marketing label `marketingSignUpCheckboxLabel` (`stores/bloomreachVsfConfig.ts:39`), `getElementScrollPosition` (`helpers/ui-helpers.ts:31-38`), and the ISO country on `storeFinderDefaultLocations` (`composables/useStoreFinder/assets/index.ts:53-55,149-151`). |
+| 4. Platform Native | Vue 2 / `vee-validate` for field rules; `SfModal` (Storefront UI dialog, used by `components/vue-storefront/NewsletterModal.vue:2`) for the terms panel; standard HTML `autocomplete` tokens. |
+| 5. Installed Package | No phone-number package in `package.json`; dialling codes come from a fixed country→code map, not a library. |
+| 6. Minimal Extension | Add `bike_type` to the existing customer-properties command; relax `testRideDate`/`testRideTime` Joi rules to allow an empty string. |
+| 7. New Logic (only if needed) | A new contact-section component on the BS-3801 page, a fixed ISO-country→dialling-code map, and a Send-Request handler that validates, scrolls to the first invalid field, and calls the existing send methods. Each backed by a dedicated unit test. |
+
+**Chosen approach**: Because BS-3801 keeps the shop-page overlay as it is and builds a separate request page, the contact fields become a new section on that page rather than an edit to `StoreFinderBTRF`. The section reuses the overlay's proven send path, so a valid Send Request calls `sendBookTestRideEmail` and then `sendTestRideEvent` only on `is_valid`, exactly as today, while the new behaviour (a required terms tick, a dialling-code-prefixed phone, a scroll-to-first-error button, browser autofill, and a `bike_type` profile write) lives entirely in the new section and a two-line Joi relaxation. The customer therefore gets the richer request form without any change to the shop-page overlay or account registration.
+
+---
+
+## 4. Exact Files to Modify & Create
+
+### Modify
+| File | Change | Preserve |
+| :--- | :--- | :--- |
+| `` `integrations/src/testRide/testRideService.ts` `` | At the Joi schema (`:253-258`), change `testRideDate`/`testRideTime` from `Joi.string().required()` to `Joi.string().allow('').optional()`. At the customer-properties command (`:124-129`), add `bike_type: params.bikeType` so the profile stores the chosen bikes. Keep `bike_type` on the enquiry event (`:149`). | Do NOT reorder `getNextEnquiryId` (`:61-70`) — BS-3805 owns that. Keep `phoneNumber` optional (`:253`). Keep consent categories/country (`:196-216`). The overlay still sends non-empty date/time, so its success path is unchanged. |
+| `` `<page file created by BS-3801>` `` | Mount the new contact section in the request-page layout. Confirm the exact page path when BS-3801 lands. | Do not alter BS-3802's model control or BS-3803's shop selection. |
+
+### Create
+| File | Purpose |
+| :--- | :--- |
+| `` `components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.vue` `` (final name per BS-3801 page conventions) | The "Your contact details" section: first/last name, email, phone with dialling-code default, required terms checkbox + `SfModal` panel, optional marketing checkbox, and the Send Request button. Validates on submit, marks every invalid field, scrolls to the first with `getElementScrollPosition`, and calls `sendBookTestRideEmail`/`sendTestRideEvent`. Element id `test-ride-contact`. |
+| `` `components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.spec.ts` `` | Locks the dialling-code default per storefront, the required terms tick, scroll-without-submit on invalid, the four `autocomplete` tokens, and the terms panel opening (including empty body). |
+| `` `<a small dialling-code map module>` `` (e.g. alongside the component, or in `composables/useStoreFinder/assets` neighbourhood keyed by ISO country) | Maps each storefront's default-centre ISO country to a dialling code. BE +32, FR +33, DE +49, IT +39, JP +81, NL +31, SG +65, ES +34, US +1, GB +44 (UK and Global). |
+
+### Key contracts (interfaces, `ssrRef` keys, env mappings)
+- `` `getElementScrollPosition` `` — `` `helpers/ui-helpers.ts:31-38` `` (header-aware scroll target)
+- `` `marketingSignUpCheckboxLabel` `` — `` `stores/bloomreachVsfConfig.ts:39` `` (reuse; do NOT reuse `termsAndConditionsCheckboxLabel` at `:40`)
+- `` `termsSheetBody` and the BS-3812 label/phone-error keys `` — read via `useBloomreachVsfConfig` with a local UK-English fallback per key
+- Default-centre ISO country: `` `composables/useStoreFinder/assets/index.ts:53-55` `` (Global = GB), `` `:149-151` `` (United Kingdom)
+- No new `NUXT_ENV_*` mapping is required.
+
+---
+
+## 5. Technical Blockers & Story Dependencies
+| Item | Status | Impact |
+| :--- | :--- | :--- |
+| BS-3801 (request page shell + page route) | Open (sibling, Wave 2) | This section needs the page to mount on. Confirm the final page path and layout slot when BS-3801 lands. |
+| BS-3802 (bike control + comma-separated string) | Open (sibling) | Supplies the `bike_type` string this section writes to the profile. This story consumes the string; it does not build the control. |
+| BS-3803 (selected shop) | Open (sibling) | Supplies the chosen shop the request is sent to. |
+| BS-3812 (copy keys: labels, phone error, `termsSheetBody`) | Open (sibling) | Supplies Bloomreach config keys. An empty `termsSheetBody` is acceptable (empty panel + logged missing key). |
+| BS-3805 (submission time + enquiry-counter reorder) | Open, NOT a blocker | Date/time merge tags in the dealer email stay blank for this form until BS-3805. A rejected server call still consumes an enquiry number until then. |
+| BS-3813 (new analytics event) | Open, NOT a blocker | This story adds no analytics event. |
+| Legal terms wording | External | Delivered through BS-3812 config. Empty value = empty panel, tick still works. |
+
+---
+
+## 6. Blast Radius & 11 Storefronts
+- **Shared callers**: `integrations/src/testRide/testRideService.ts` is called by the overlay `StoreFinderBTRF.vue` (`:212-228`) and will be called by the new section. The Joi relaxation and the new `bike_type` property are the only shared-service edits.
+- **Locking tests**: `StoreFinderBTRF.spec.ts` does not lock the disabled Send state and does not snapshot the customer-properties command (per brief recon). Run the test-ride service tests and overlay tests as the regression baseline; confirm no spec asserts `testRideDate`/`testRideTime` as required before relaxing them.
+- **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts`). Every storefront renders the same section and validation; each starts the phone box with its own dialling code from the fixed map, and Global starts at +44 because its default centre is GB. Labels and the phone error read each market's Bloomreach copy with a local UK-English fallback. A market with no published `termsSheetBody` opens an empty panel and logs the missing key.
+- **Env mapping trap**: None. No new `process.env`/`NUXT_ENV_*` value is read, so no `nuxt.config.js` `env: {}` entry is needed.
+
+---
+
+## 7. CMS / Env / Config Dependencies
+| Dependency | Owner action | Fallback if missing |
+| :--- | :--- | :--- |
+| BS-3812 field labels + single phone error (Bloomreach `vue-storefront/config`) | Market editors publish per channel | Local UK-English string in the component; log the missing key |
+| `termsSheetBody` (Bloomreach) | Legal publishes the security-hold clause + privacy link as HTML | Empty panel; tick still works; missing key logged |
+| `marketingSignUpCheckboxLabel` (`bloomreachVsfConfig.ts:39`) | Already populated | Existing default |
+| Dialling-code map | Code-owned fixed map | N/A (deterministic constant) |
+
+---
+
+## 8. Security / PII / GDPR
+- **PII touched?** Yes — first name, last name, email, phone are collected by the new section and sent through the existing send path. No new storage or new sink is introduced.
+- **GTM / analytics**: No new `dataLayer` event. No raw or hashed email/phone/name is added anywhere. The overlay's hashed-PII event stays on the overlay; BS-3813 owns the new page's event.
+- **Cookies / consent**: Marketing consent is recorded through the existing `sendTestRideEvent` path only when the box is ticked, with category and country unchanged. An unticked box records `critical_updates` only.
+- **Secrets**: None. No credentials enter the client bundle.
+
+---
+
+## 9. Verifier Loop, Locking Tests & QA Smoke Plan
+
+### Red-Green Verifier Loop (`/implement-ticket`)
+1. **Baseline Green**: Run the existing `testRideService` tests and `StoreFinderBTRF.spec.ts`; confirm green and confirm no spec asserts `testRideDate`/`testRideTime` as required.
+2. **Red**: Add the new contact-section spec cases below and confirm they fail.
+3. **Green**: Implement the section, the dialling-code map, the Joi relaxation, and the `bike_type` property until tests and linters pass.
+4. **Regression**: Re-run the overlay and service specs listed in §6.
+
+> Test file naming: `.spec.ts` in `brompton-vsf`. The `integrations/` middleware uses per-function test files; match the existing `testRideService` test location.
+
+### Unit test cases to add or update
+| Spec file | Case | Expected |
+| :--- | :--- | :--- |
+| `` `<TestRideRequestContact>.spec.ts` `` | Phone default per storefront | UK/Global → `+44`; DE → `+49`; JP → `+81`; US → `+1` (etc.) |
+| `` `<TestRideRequestContact>.spec.ts` `` | Required terms unticked on Send | Terms field marked invalid; no send call fires |
+| `` `<TestRideRequestContact>.spec.ts` `` | Invalid form on Send | Every invalid field marked; `getElementScrollPosition` targets the first; API not called |
+| `` `<TestRideRequestContact>.spec.ts` `` | Autofill tokens | Inputs carry `given-name`, `family-name`, `email`, `tel`; no `autocomplete="off"` on the form |
+| `` `<TestRideRequestContact>.spec.ts` `` | Terms panel | Link opens `SfModal` with `termsSheetBody`; empty body opens an empty panel and logs the missing key (mock `~/composables/useLogger`) |
+| `` `<TestRideRequestContact>.spec.ts` `` | Valid send writes bikes | Profile receives `bike_type` as the BS-3802 comma-space string; a two-line value such as `C Line, Electric C Line` is passed |
+| `` `testRideService` test file `` | Empty date/time accepted | `testRideDate`/`testRideTime` empty strings pass Joi; non-empty still passes (overlay unchanged) |
+| `` `testRideService` test file `` | `bike_type` on profile | Customer-properties command now includes `bike_type`; enquiry event still includes it |
+
+### QA smoke (human)
+- [ ] Happy path: UK shop, fill all fields, tick terms, Send Request with no date entered → request goes through; phone started at +44.
+- [ ] Negative / edge: Send with terms unticked and a blank email → both marked, page scrolls to the first problem, nothing sent.
+- [ ] Market check: Germany shop → phone starts +49; open terms link → panel shows DE wording or opens empty where Legal has not published.
+- [ ] Profile check: choose two bike lines, send → profile records both as one comma-space value.
+- [ ] Untouched regression: open the shop-page test-ride pop-up → still works with its date and time fields and greyed-out Send.
+
+### Postman (if API/payload changes)
+- The request body to the test-ride middleware now permits empty `testRideDate`/`testRideTime` and the profile command carries `bike_type`. Update the local test-ride collection request (or ship importable request JSON under `.scratch/work/BS-3804/`) to include an empty-date variant. Do not fire mutating requests against production.
+
+---
+
+## How to Defend This in Refinement
+- **Why this approach**: The new form reuses the shop pop-up's proven send path, so a valid Send Request still emails the dealer and then updates Engage only on `is_valid`, while everything new (terms tick, dialling-code phone, scroll-to-first-error, autofill, and the chosen-bikes profile write) stays in a new section plus a two-line server change. That keeps the risky parts small and leaves the existing pop-up and account registration untouched.
+- **Alternatives rejected**: Putting these fields onto the shop-page overlay would change a screen BS-3801 deliberately keeps as it is, and pulling a dialling code from a phone library is impossible because the storefront ships none, so a fixed country-to-code map is the simplest path.
+- **Invariants protected**: The shared send service stays isolated so the overlay's success path is unchanged (Invariant 4); the enquiry counter order is left for BS-3805 (Invariant 8); marketing consent keeps its category set and storefront country (Invariant 7); no new event carries PII (Invariant 7 GDPR); and no Salesforce store read or write-back is introduced (Invariant 1).

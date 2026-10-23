@@ -46,7 +46,7 @@ Always output first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Rea
 ## 5. Manifest and baseline reset
 Update `requirementsSummary`, `openPoQuestionsCount`, `workflowStage` (`BLOCKED_ON_PO` while any row is `RED`, otherwise `READY_FOR_TECH_SPEC`, or keep a later stage), and `lastUpdated`. Then reset the baseline:
 - Preferred: `node dashboard/jira-sync.mjs ack BS-XXXX`. It stores the current Jira fingerprint, sets `jiraSync.stale = false`, and clears `pendingChanges`.
-- If `ack` fails because the Cursor CLI is unavailable: set `jiraSync.stale = false`, `jiraSync.pendingChanges = []`, and `jiraSync.lastSyncedAt` to now by hand only after you have confirmed the delta through Atlassian MCP reads.
+- If `ack` fails, leave `jiraSync` unchanged and say that the Jira check failed. A hand-written baseline is allowed only when a direct Jira read supplied a non-null `issueUpdated`, a `fieldsHash` for the summary, the description, the acceptance criteria, the story notes, and the epic Feature Descriptions, and the comment list. A round `lastSyncedAt` without those hashes is not a baseline.
 
 ## 6. Humanizer pass (embedded, scoped)
 Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. Rewrite only prose you changed in `brief.md` sections 1, 2, and 4, the `po-questions.md` fence, and the Jira Technical Analysis fence. Keep headings, tables, code, and `BS-XXXX (Y.Y SP — scope)` strings. Overrides win.

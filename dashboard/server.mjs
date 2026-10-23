@@ -413,6 +413,15 @@ function getRecommendedAction(manifest) {
 function computeRecommendedAction(manifest) {
   const id = manifest.ticketId;
   const isBug = (manifest.ticketType || 'STORY') === 'BUG';
+  if (manifest.jiraSync?.lastError && manifest.jiraSync?.stale !== true) {
+    return {
+      slashCommand: null,
+      secondaryCommand: `/teach-me ${id}`,
+      model: manifest.recommendedModel || 'Tier Standard',
+      label: `Jira check failed for ${id}`,
+      guidance: `${manifest.jiraSync.lastError} Fix the Atlassian CLI login, then use Check now.`,
+    };
+  }
   if (manifest.jiraSync?.stale === true) {
     return {
       slashCommand: `/sync-ticket ${id}`,

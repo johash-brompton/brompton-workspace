@@ -4,7 +4,7 @@
   "title": "Request form: contact details, T&Cs, opt-in and validation",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3804",
   "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -29,12 +29,26 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-21",
+  "lastUpdated": "2026-10-23",
+  "devStoryPoints": {
+    "total": 4.0,
+    "tier": "L",
+    "baseScopeSp": 2.5,
+    "uiAndSdkSp": 0.5,
+    "cmsAndExternalSp": 0.5,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "New 'Your contact details' section on the BS-3801 request page (name, email, dialling-code phone, required terms tick with SfModal panel, optional marketing tick, scroll-to-first-error Send), plus a two-line Joi relaxation and a bike_type profile field in the shared testRideService. Base 2.5 (3-5 files, moderate validation/send logic) + UI 0.5 (terms panel, scroll helper, phone prefix) + CMS/External 0.5 (BS-3812 config keys + Engage profile bike_type) + SSR/Blast 0.5 (shared send service isolation so the shop-page overlay is unchanged).",
+    "referenceTickets": [
+      "BS-3813 (1.0 SP — single new analytics event, no form)",
+      "BS-3801 (2.5-class SP — builds the request page shell this section drops into)",
+      "BS-3429 (5.5 SP — Store Finder Google Maps and marker vertical slice)"
+    ]
+  },
   "artifacts": {
     "brief": ".scratch/work/BS-3804/brief.md",
     "poQuestions": ".scratch/work/BS-3804/po-questions.md",
-    "jiraTechAnalysis": null,
-    "agentTechSpec": null,
+    "jiraTechAnalysis": ".scratch/work/BS-3804/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-3804/agent-tech-spec.md",
     "prAndQaHandover": null
   },
   "jiraSync": {
@@ -51,9 +65,9 @@
       "storyNotes": null,
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.270Z",
-    "lastCheckedAt": "2026-10-23T11:23:02.270Z",
-    "lastCheckedSlot": "2026-10-23:afternoon",
+    "lastSyncedAt": "2026-10-23T14:42:41.124Z",
+    "lastCheckedAt": "2026-10-23T14:42:41.124Z",
+    "lastCheckedSlot": "2026-10-23:night",
     "stale": false,
     "pendingChanges": []
   }

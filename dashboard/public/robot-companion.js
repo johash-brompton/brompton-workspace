@@ -1386,10 +1386,11 @@ export function createAgentRobotMesh(THREE, config = {}) {
         if (typeof pose.gaze === 'object') gazePoint.set(pose.gaze.x, pose.gaze.y, pose.gaze.z);
         else if (holos[pose.gaze]) gazePoint.copy(holos[pose.gaze].position);
         const dx = gazePoint.x;
-        const dy = gazePoint.y - 1.55;
+        const dy = gazePoint.y - 1.6;
         const dz = Math.max(0.15, gazePoint.z);
         const dist = Math.hypot(dx, dz);
-        gazeYaw = clamp(-Math.atan2(dx, dz), -0.6, 0.6);
+        // rotation.y = θ faces (sin θ, cos θ), so positive atan2 turns the head toward +x.
+        gazeYaw = clamp(Math.atan2(dx, dz), -0.6, 0.6);
         gazePitch = clamp(Math.atan2(-dy, dist), -0.42, 0.5);
         usingGaze = true;
       }
@@ -1546,7 +1547,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
       if (usingGaze) {
         const microX = expression === 'coding' || expression === 'terminal' ? Math.sin(t * 11) * 0.01 : 0;
         const readingDy = expression === 'reading' ? eyeOy : 0;
-        eyeOx = -gazeYaw * 0.07 + microX;
+        eyeOx = gazeYaw * 0.07 + microX;
         eyeOy = -gazePitch * 0.04 + readingDy;
       }
 

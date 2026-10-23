@@ -313,7 +313,7 @@ test('tool calls map to robot actions, and a finished run clears the action', ()
     ingestHook(state, summariseHookPayload({ ...base, ...payload }), at.t);
   };
   hook({ hook_event_name: 'beforeSubmitPrompt' });
-  assert.equal(state.sessions[0].action, null);
+  assert.equal(state.sessions[0].action, 'thinking');
 
   hook({ hook_event_name: 'preToolUse', tool_name: 'Read', tool_input: { path: '.scratch/work/BS-3799/brief.md' } });
   assert.equal(state.sessions[0].action, 'reading');
@@ -402,6 +402,59 @@ test('a bot stream sets thinking and editing actions, then a result clears them'
   );
   assert.equal(state.sessions[0].action, null);
   assert.equal(state.sessions[0].runStatus, 'done');
+});
+
+test('the robot infers thinking between a prompt and the next tool, and after the last tool finishes', () => {
+  const state = createLiveState();
+  const base = { conversation_id: 'conv-think' };
+  const at = { t: 1_000 };
+  const hook = (payload) => {
+    at.t += 100;
+    ingestHook(state, summariseHookPayload({ ...base, ...payload }), at.t);
+  };
+  const session = () => state.sessions[0];
+
+  hook({ hook_event_name: 'beforeSubmitPrompt', prompt: '/refine-story BS-3804' });
+  assert.equal(session().action, 'thinking');
+  assert.equal(session().actionLabel, '');
+  assert.equal(session().timeline.some((step) => step.label === 'Thinking'), false);
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Read', tool_input: { path: 'dashboard/session-model.mjs' } });
+  assert.equal(session().action, 'reading');
+  hook({ hook_event_name: 'postToolUse', tool_name: 'Read', tool_input: { path: 'dashboard/session-model.mjs' } });
+  assert.equal(session().action, 'thinking');
+  assert.equal(session().toolsInFlight, 0);
+  assert.notEqual(session().timeline[session().timeline.length - 1].label, 'Thinking');
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Read', tool_input: { path: 'dashboard/session-model.mjs' } });
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Grep', tool_input: { path: 'dashboard' } });
+  assert.equal(session().action, 'searching');
+  assert.equal(session().toolsInFlight, 2);
+  hook({ hook_event_name: 'postToolUse', tool_name: 'Read', tool_input: { path: 'dashboard/session-model.mjs' } });
+  assert.equal(session().toolsInFlight, 1);
+  assert.equal(session().action, 'searching');
+  hook({ hook_event_name: 'postToolUse', tool_name: 'Grep', tool_input: { path: 'dashboard' } });
+  assert.equal(session().action, 'thinking');
+  assert.equal(session().toolsInFlight, 0);
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'Shell', tool_input: { command: 'npm test' } });
+  hook({ hook_event_name: 'postToolUseFailure', tool_name: 'Shell', tool_input: { command: 'npm test' } });
+  assert.equal(session().action, 'thinking');
+  assert.equal(session().runStatus, 'running');
+
+  hook({ hook_event_name: 'preToolUse', tool_name: 'AskQuestion', tool_input: {} });
+  assert.equal(session().action, 'waiting');
+  assert.equal(session().runStatus, 'waiting');
+  hook({ hook_event_name: 'postToolUse', tool_name: 'AskQuestion', tool_input: {} });
+  assert.equal(session().runStatus, 'waiting');
+  assert.equal(session().action, 'waiting');
+
+  hook({ hook_event_name: 'afterAgentResponse' });
+  assert.equal(session().action, 'replying');
+  hook({ hook_event_name: 'stop', status: 'completed' });
+  assert.equal(session().runStatus, 'waiting');
+  assert.equal(session().action, 'waiting');
+  assert.equal(session().toolsInFlight, 0);
 });
 
 test('write scope and MCP policy match the bot rules', () => {

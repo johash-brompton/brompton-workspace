@@ -329,6 +329,7 @@ function blankSession(id, source, now) {
     activityState: 'scanning',
     action: null,
     actionLabel: '',
+    toolsInFlight: 0,
     message: 'Session started',
     timeline: [],
     runStatus: 'running',
@@ -493,6 +494,12 @@ function applyEventToSession(session, event, now) {
 
   session.activityState = activity;
   session.message = describe(activity, session.ticketId, detail);
+  // The afterAgentThought hook is not registered: a late reply races the CLI
+  // stream close. Thinking is the gap after a prompt, or after the last tool.
+  if (name === 'preToolUse') session.toolsInFlight = (session.toolsInFlight || 0) + 1;
+  else if (name === 'postToolUse' || name === 'postToolUseFailure') {
+    session.toolsInFlight = Math.max(0, (session.toolsInFlight || 0) - 1);
+  } else if (name === 'stop' || name === 'sessionEnd') session.toolsInFlight = 0;
   let nextAction = null;
   let nextLabel = '';
   if (name === 'afterAgentThought') nextAction = 'thinking';
@@ -500,10 +507,18 @@ function applyEventToSession(session, event, now) {
   else if (name === 'subagentStart') {
     nextAction = 'delegating';
     nextLabel = event.subagentType || 'a subagent';
-  } else if (name === 'preToolUse' || name === 'postToolUse') {
+  } else if (name === 'preToolUse') {
     nextAction = actionForTool(event.toolName, event.commandSummary);
     nextLabel = actionLabelFromEvent(event);
   } else if (session.runStatus === 'waiting') nextAction = 'waiting';
+  const betweenTools = name === 'beforeSubmitPrompt' || name === 'postToolUse' || name === 'postToolUseFailure' || name === 'subagentStop';
+  if (session.runStatus === 'running' && (session.toolsInFlight || 0) === 0 && betweenTools) {
+    nextAction = 'thinking';
+    nextLabel = '';
+  } else if (betweenTools && (session.toolsInFlight || 0) > 0 && session.action) {
+    nextAction = session.action;
+    nextLabel = session.actionLabel;
+  }
   setAction(session, nextAction, nextLabel);
   pushTimeline(session, detail || session.message, now);
   touch(session, now);

@@ -20,6 +20,9 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const WORKSPACE_ROOT = path.resolve(path.dirname(__filename), '..');
 const SCRATCH_WORK_DIR = path.join(WORKSPACE_ROOT, '.scratch', 'work');
+function scratchDir() {
+  return process.env.BROMPTON_TEST_SCRATCH_DIR || SCRATCH_WORK_DIR;
+}
 const SCHEDULE_FILE = path.join(SCRATCH_WORK_DIR, '_jira-schedule.json');
 const LOCK_FILE = path.join(SCRATCH_WORK_DIR, '_jira-check.lock');
 const PROMPT_TEMPLATE = path.join(path.dirname(__filename), 'jira-mcp-read.md');
@@ -243,6 +246,47 @@ export function buildFingerprintFromMcpPayload(ticketId, ticketRaw, epicRaw) {
   };
 }
 
+/** A fingerprint can be stored only when Jira actually returned an update time and some field text. */
+export function isUsableFingerprint(fp) {
+  if (!fp || typeof fp.issueUpdated !== 'string' || !fp.issueUpdated.trim()) return false;
+  if (fp.issueUpdated.includes('ISO-8601')) return false;
+  const hashes = fp.fieldsHash || {};
+  const values = Object.values(hashes);
+  if (!values.length || values.every((value) => value == null)) return false;
+  return true;
+}
+
+export function baselineIsMissing(baseline) {
+  if (!baseline || typeof baseline.issueUpdated !== 'string' || !baseline.issueUpdated.trim()) return true;
+  const hashes = baseline.fieldsHash;
+  if (!hashes || typeof hashes !== 'object') return true;
+  return Object.values(hashes).every((value) => value == null);
+}
+
+function rejectCollectorFailure(obj) {
+  if (obj && typeof obj.error === 'string') throw new Error(obj.error);
+  if (obj?.collectionStatus === 'failed') {
+    throw new Error(obj.collectionReason || 'Jira collector reported collectionStatus failed');
+  }
+}
+
+function assertLivePayload(payload) {
+  const tickets = payload.tickets || {};
+  for (const [key, ticket] of Object.entries(tickets)) {
+    if (key.includes('XXXX') || key.includes('YYYY')) {
+      throw new Error('MCP payload echoed the prompt template');
+    }
+    const updated = ticket?.issueUpdated;
+    if (typeof updated !== 'string' || !updated.trim() || updated.includes('ISO-8601')) {
+      throw new Error(`MCP payload has no Jira updated time for ${key}`);
+    }
+  }
+  if (payload.cloudId != null && String(payload.cloudId).trim() === '') {
+    throw new Error('MCP payload has an empty cloudId');
+  }
+  return payload;
+}
+
 /** Extracts the tickets/epics JSON object from Cursor CLI stdout. */
 export function parseAgentMcpPayload(stdout) {
   const text = String(stdout || '').trim();
@@ -250,51 +294,33 @@ export function parseAgentMcpPayload(stdout) {
 
   const tryParse = (s) => {
     const obj = JSON.parse(s);
-    if (obj?.tickets && typeof obj.tickets === 'object') return obj;
+    rejectCollectorFailure(obj);
+    if (obj?.tickets && typeof obj.tickets === 'object') return assertLivePayload(obj);
     if (obj?.result && typeof obj.result === 'string') {
+      let parsedInner;
       try {
-        const parsedInner = JSON.parse(obj.result);
-        if (parsedInner?.tickets) return parsedInner;
+        parsedInner = JSON.parse(obj.result);
       } catch {
-        const inner = extractJsonObject(obj.result);
-        if (inner?.tickets) return inner;
+        throw new Error('Cursor CLI result has trailing text after the collector output');
       }
+      rejectCollectorFailure(parsedInner);
+      if (parsedInner?.tickets && typeof parsedInner.tickets === 'object') return assertLivePayload(parsedInner);
     }
-    if (typeof obj?.result === 'object' && obj.result?.tickets) return obj.result;
+    if (typeof obj?.result === 'object' && obj.result) {
+      rejectCollectorFailure(obj.result);
+      if (obj.result.tickets && typeof obj.result.tickets === 'object') return assertLivePayload(obj.result);
+    }
     throw new Error('Parsed JSON missing tickets object');
   };
 
   try {
     return tryParse(text);
-  } catch {
+  } catch (err) {
+    if (err.message && !/JSON|tickets object|Unexpected/.test(err.message)) throw err;
     const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
     if (fenced) return tryParse(fenced[1].trim());
-    const extracted = extractJsonObject(text);
-    if (extracted) return extracted;
     throw new Error('Could not parse MCP JSON from Cursor CLI output');
   }
-}
-
-function extractJsonObject(text) {
-  let idx = text.indexOf('{"tickets"');
-  if (idx < 0) idx = text.indexOf('{ "tickets"');
-  if (idx < 0) idx = text.indexOf('{');
-  if (idx < 0) return null;
-  let depth = 0;
-  for (let i = idx; i < text.length; i += 1) {
-    if (text[i] === '{') depth += 1;
-    else if (text[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        try {
-          return JSON.parse(text.slice(idx, i + 1));
-        } catch {
-          return null;
-        }
-      }
-    }
-  }
-  return null;
 }
 
 function buildPrompt(descriptors) {
@@ -417,6 +443,46 @@ function spawnAgentRead(prompt, agentBin, agentModel = '') {
   });
 }
 
+function runAgentCapture(agentBin, args, timeoutMs = MCP_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    const child = spawnAgentProcess(agentBin, args, {
+      cwd: WORKSPACE_ROOT,
+      env: { ...process.env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(new Error(`Cursor CLI timed out after ${Math.round(timeoutMs / 1000)} seconds`));
+    }, timeoutMs);
+    child.stdout.on('data', (d) => {
+      stdout += d;
+    });
+    child.stderr.on('data', (d) => {
+      stderr += d;
+    });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        reject(new Error(`Cursor CLI exited ${code}: ${preview(stderr || stdout, 400)}`));
+        return;
+      }
+      resolve({ stdout, stderr });
+    });
+  });
+}
+
+function atlassianMcpIsReady(stdout) {
+  return String(stdout || '')
+    .split(/\r?\n/)
+    .some((line) => /atlassian/i.test(line) && /ready/i.test(line) && !/needsAuth/i.test(line));
+}
+
 /** @param {{ ticketId: string, parentEpicId?: string|null }[]} descriptors */
 export async function fetchFingerprintsViaMcp(cfg, descriptors) {
   if (process.env.BROMPTON_TEST_MCP_JSON) {
@@ -426,6 +492,13 @@ export async function fetchFingerprintsViaMcp(cfg, descriptors) {
 
   if (!cfg.agentBin) throw new Error('Cursor CLI (agent) not found. Run agent login and ensure agent is on PATH.');
   if (!descriptors.length) return { fingerprints: new Map(), errors: [] };
+
+  const listed = await runAgentCapture(cfg.agentBin, ['mcp', 'list'], 60_000);
+  if (!atlassianMcpIsReady(listed.stdout)) {
+    throw new Error(
+      'Jira check failed: the Cursor CLI has no ready Atlassian MCP server. Run agent mcp login atlassian.'
+    );
+  }
 
   const locked = await acquireLock();
   if (!locked) throw new Error('Another Jira MCP check is already running');
@@ -453,7 +526,15 @@ export function payloadToFingerprintMap(descriptors, payload) {
     }
     try {
       const epicRaw = d.parentEpicId ? epics[d.parentEpicId] : null;
-      fingerprints.set(d.ticketId, buildFingerprintFromMcpPayload(d.ticketId, ticketRaw, epicRaw));
+      const fp = buildFingerprintFromMcpPayload(d.ticketId, ticketRaw, epicRaw);
+      if (!isUsableFingerprint(fp)) {
+        errors.push({
+          ticketId: d.ticketId,
+          error: `Jira payload for ${d.ticketId} had no updated time or field text`,
+        });
+        continue;
+      }
+      fingerprints.set(d.ticketId, fp);
     } catch (err) {
       errors.push({ ticketId: d.ticketId, error: err.message });
     }
@@ -487,9 +568,12 @@ function targetsFor(manifest, kind) {
   return generated;
 }
 
-/** Compares a live fingerprint with the stored baseline and returns the change list. */
+/** Compares a live fingerprint with the stored baseline. An empty change list is clean only when baselineMissing is false. */
 export function diffFingerprint(manifest, baseline, live) {
   const changes = [];
+  if (baselineIsMissing(baseline)) {
+    return { changes, baselineMissing: true };
+  }
   const push = (type, summary, extra = {}) =>
     changes.push({
       type,
@@ -524,7 +608,13 @@ export function diffFingerprint(manifest, baseline, live) {
   for (const [key, type, summary] of pairs) {
     if (bh[key] !== undefined && bh[key] !== lh[key]) push(type, summary);
   }
-  return changes;
+  if (baseline.issueUpdated && live.issueUpdated && baseline.issueUpdated !== live.issueUpdated && changes.length === 0) {
+    push(
+      'ISSUE_UPDATED',
+      'Jira updated the issue and none of the hashed fields explain it. Review the ticket history.'
+    );
+  }
+  return { changes, baselineMissing: false };
 }
 
 function baselineFields(live, nowIso, slotKey) {
@@ -537,7 +627,7 @@ function baselineFields(live, nowIso, slotKey) {
 // ---------------------------------------------------------------------------
 
 async function readManifest(ticketId) {
-  const p = path.join(SCRATCH_WORK_DIR, ticketId, 'manifest.json');
+  const p = path.join(scratchDir(), ticketId, 'manifest.json');
   return { path: p, data: JSON.parse(await fsp.readFile(p, 'utf8')) };
 }
 
@@ -546,7 +636,7 @@ async function saveManifest(p, data) {
 }
 
 export async function listCheckableTicketIds() {
-  const entries = await fsp.readdir(SCRATCH_WORK_DIR, { withFileTypes: true });
+  const entries = await fsp.readdir(scratchDir(), { withFileTypes: true });
   const ids = [];
   for (const e of entries) {
     if (!e.isDirectory() || e.name.startsWith('_') || !/^BS-\d+$/.test(e.name)) continue;
@@ -569,9 +659,67 @@ async function descriptorsForIds(ids) {
   return descriptors;
 }
 
+async function stampReadFailure(manifest, mPath, message) {
+  const nowIso = new Date().toISOString();
+  const existing = manifest.jiraSync;
+  manifest.jiraSync = {
+    ...(existing || {}),
+    lastError: message,
+    lastErrorAt: nowIso,
+    lastCheckedAt: nowIso,
+  };
+  await saveManifest(mPath, manifest);
+}
+
+function changesAfterCutoff(manifest, live, nowIso) {
+  const cutoff = manifest.lastUpdated ? new Date(`${manifest.lastUpdated}T23:59:59`) : null;
+  const late = cutoff ? live.comments.filter((c) => new Date(c.updated) > cutoff) : live.comments;
+  const pendingChanges = late.map((c) => ({
+    type: 'NEW_COMMENT',
+    author: c.author,
+    timestamp: c.updated,
+    summary: `New comment by ${c.author}: ${c.text}`,
+    recommendedTargets: targetsFor(manifest, 'NEW_COMMENT'),
+  }));
+  if (cutoff && new Date(live.issueUpdated) > cutoff) {
+    pendingChanges.push({
+      type: 'ISSUE_UPDATED',
+      author: null,
+      timestamp: live.issueUpdated,
+      summary:
+        'Jira updated this issue after the docs were last saved, and the stored baseline was empty so the field diff could not run.',
+      recommendedTargets: targetsFor(manifest, 'ISSUE_UPDATED'),
+    });
+  }
+  pendingChanges.unshift({
+    type: 'NO_BASELINE',
+    author: null,
+    timestamp: nowIso,
+    summary: `Jira check failed to keep a baseline for ${manifest.ticketId}. Review the ticket before treating it as unchanged.`,
+    recommendedTargets: targetsFor(manifest, 'NO_BASELINE'),
+  });
+  return pendingChanges;
+}
+
 export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
   const nowIso = new Date().toISOString();
   const existing = manifest.jiraSync;
+  if (!isUsableFingerprint(live)) {
+    const message = `Jira check failed for ${manifest.ticketId}: the read had no updated time or field text`;
+    await stampReadFailure(manifest, mPath, message);
+    return {
+      ticketId: manifest.ticketId,
+      stale: Boolean(existing?.stale),
+      changes: existing?.pendingChanges || [],
+      baselineCreated: false,
+      failed: true,
+      error: message,
+    };
+  }
+  if (existing?.lastError) {
+    delete existing.lastError;
+    delete existing.lastErrorAt;
+  }
 
   if (!existing || !existing.lastSyncedAt) {
     const cutoff = manifest.lastUpdated ? new Date(`${manifest.lastUpdated}T23:59:59`) : null;
@@ -594,7 +742,14 @@ export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
     };
   }
 
-  const changes = diffFingerprint(manifest, existing, live);
+  const diff = diffFingerprint(manifest, existing, live);
+  if (diff.baselineMissing) {
+    const pendingChanges = changesAfterCutoff(manifest, live, nowIso);
+    manifest.jiraSync = { ...baselineFields(live, nowIso, slotKey), stale: true, pendingChanges };
+    await saveManifest(mPath, manifest);
+    return { ticketId: manifest.ticketId, stale: true, changes: pendingChanges, baselineCreated: true };
+  }
+  const changes = diff.changes;
   const merged = { ...existing, lastCheckedAt: nowIso, lastCheckedSlot: slotKey || existing.lastCheckedSlot || null };
   if (changes.length > 0) {
     const seen = new Set((existing.pendingChanges || []).map((c) => `${c.type}|${c.timestamp}|${c.summary}`));
@@ -628,22 +783,26 @@ export async function acknowledgeTicket(ticketId) {
   const nowIso = new Date().toISOString();
   if (cfg.configured) {
     const live = await fetchFingerprint(cfg, ticketId, manifest.parentEpicId);
+    if (!isUsableFingerprint(live)) {
+      throw new Error(`Jira check failed for ${ticketId}: the read had no updated time or field text`);
+    }
     const active = getActiveSlot(cfg.slots);
     manifest.jiraSync = {
       ...baselineFields(live, nowIso, active?.key),
       stale: false,
       pendingChanges: [],
     };
-  } else {
-    manifest.jiraSync = {
-      ...(manifest.jiraSync || {}),
-      lastSyncedAt: nowIso,
-      stale: false,
-      pendingChanges: [],
-    };
+    await saveManifest(mPath, manifest);
+    return { ticketId, acknowledged: true, baselineRefreshed: true };
   }
+  manifest.jiraSync = {
+    ...(manifest.jiraSync || {}),
+    lastSyncedAt: nowIso,
+    stale: false,
+    pendingChanges: [],
+  };
   await saveManifest(mPath, manifest);
-  return { ticketId, acknowledged: true, baselineRefreshed: cfg.configured };
+  return { ticketId, acknowledged: true, baselineRefreshed: false };
 }
 
 export function shouldSkipSlot(schedule, active, slotAware, force, now = Date.now()) {
@@ -678,16 +837,6 @@ async function recordMcpFailure(schedule, active, err) {
     ...schedule,
     lastError: err.message,
     slotRetry: { slotKey, count, nextRetryAt, lastFailedAt: new Date().toISOString() },
-  });
-}
-
-async function clearMcpFailure(schedule, active) {
-  await writeSchedule({
-    ...schedule,
-    lastError: null,
-    slotRetry: null,
-    lastCompletedSlot: active?.key || schedule.lastCompletedSlot,
-    lastCheckedAt: new Date().toISOString(),
   });
 }
 
@@ -770,21 +919,49 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
   const errors = [...fetched.errors];
   let checkedCount = 0;
   for (const id of ids) {
-    if (errors.some((entry) => entry.ticketId === id)) continue;
+    const fetchError = errors.find((entry) => entry.ticketId === id);
+    if (fetchError) {
+      try {
+        const { path: mPath, data: manifest } = await readManifest(id);
+        const message = fetchError.error.startsWith('Jira check failed')
+          ? fetchError.error
+          : `Jira check failed for ${id}: ${fetchError.error}`;
+        await stampReadFailure(manifest, mPath, message);
+        fetchError.error = message;
+        fetchError.failed = true;
+      } catch {
+        fetchError.failed = true;
+      }
+      continue;
+    }
     try {
       const { path: mPath, data: manifest } = await readManifest(id);
       const live = fingerprintMap.get(id);
       if (!live) throw new Error(`No fingerprint for ${id}`);
       const r = await checkTicketWithLive(manifest, mPath, live, active?.key);
+      if (r.failed) {
+        errors.push({ ticketId: id, error: r.error, failed: true });
+        continue;
+      }
       checkedCount += 1;
       if (r.stale) staleTickets.push(id);
     } catch (err) {
-      errors.push({ ticketId: id, error: err.message });
+      errors.push({ ticketId: id, error: err.message, failed: true });
     }
   }
 
+  const failedTickets = [...new Set(errors.map((entry) => entry.ticketId).filter(Boolean))];
+  const failureSummary = failedTickets.length
+    ? `Jira check failed for ${failedTickets.join(', ')}`
+    : errors[0]?.error || 'Jira check failed';
+
   if (!ticketId && checkedCount === 0 && errors.length > 0) {
-    await recordMcpFailure(schedule, active, new Error(errors[0].error));
+    await recordMcpFailure(schedule, active, new Error(failureSummary));
+    const latest = await readSchedule();
+    await writeSchedule({
+      ...latest,
+      lastResult: { checkedCount, staleTickets, errorCount: errors.length, failedTickets },
+    });
   } else if (!ticketId && errors.length === 0) {
     await writeSchedule({
       ...(await readSchedule()),
@@ -792,13 +969,16 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
       slotRetry: null,
       lastCompletedSlot: active?.key || schedule.lastCompletedSlot,
       lastCheckedAt: new Date().toISOString(),
-      lastResult: { checkedCount, staleTickets, errorCount: errors.length },
+      lastResult: { checkedCount, staleTickets, errorCount: 0, failedTickets: [] },
     });
-  } else if (!ticketId && errors.length > 0 && errors.length < ids.length) {
-    await clearMcpFailure(schedule, active);
+  } else if (!ticketId && errors.length > 0) {
     await writeSchedule({
       ...(await readSchedule()),
-      lastResult: { checkedCount, staleTickets, errorCount: errors.length },
+      lastError: failureSummary,
+      slotRetry: null,
+      lastCompletedSlot: active?.key || schedule.lastCompletedSlot,
+      lastCheckedAt: new Date().toISOString(),
+      lastResult: { checkedCount, staleTickets, errorCount: errors.length, failedTickets },
     });
   }
 

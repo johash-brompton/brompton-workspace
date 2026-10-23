@@ -6,7 +6,13 @@ import test from 'node:test';
 import {
   LOCK_STALE_AFTER_MS,
   MCP_MAX_RETRIES_PER_SLOT,
+  acknowledgeTicket,
   acquireLock,
+  buildFingerprintFromMcpPayload,
+  checkTicketWithLive,
+  diffFingerprint,
+  isUsableFingerprint,
+  parseAgentMcpPayload,
   payloadToFingerprintMap,
   shouldSkipSlot,
 } from './jira-sync.mjs';
@@ -156,4 +162,316 @@ test('a missing ticket is reported on its own and the rest are fingerprinted', (
   assert.equal(errors.length, 1);
   assert.equal(errors[0].ticketId, 'BS-1461');
   assert.match(errors[0].error, /Missing ticket BS-1461/);
+});
+
+function sampleTicket(overrides = {}) {
+  return {
+    issueUpdated: '2026-10-21T10:00:00.000+0000',
+    summary: 'Title',
+    description: 'Description',
+    acceptanceCriteria: 'AC',
+    storyNotes: 'Notes',
+    comments: [],
+    ...overrides,
+  };
+}
+
+const epicRaw = { epicUpdated: '2026-10-21T09:00:00.000+0000', featureDescriptions: 'Epic text' };
+
+function fingerprint(ticketId, raw, epic = epicRaw) {
+  return buildFingerprintFromMcpPayload(ticketId, raw, epic);
+}
+
+const liveFixture = fingerprint('BS-3804', sampleTicket({ issueUpdated: '2026-10-13T06:42:38.014+0100' }));
+
+test('a null skeleton is rejected and is not a fingerprint', () => {
+  const { fingerprints, errors } = payloadToFingerprintMap(
+    [{ ticketId: 'BS-3804', parentEpicId: 'BS-3798' }],
+    {
+      cloudId: '',
+      tickets: {
+        'BS-3804': {
+          issueUpdated: null,
+          summary: null,
+          description: null,
+          acceptanceCriteria: null,
+          storyNotes: null,
+          comments: [],
+        },
+      },
+      epics: { 'BS-3798': { epicUpdated: null, featureDescriptions: null } },
+    }
+  );
+  assert.equal(fingerprints.size, 0);
+  assert.equal(errors[0].ticketId, 'BS-3804');
+  assert.equal(isUsableFingerprint({ issueUpdated: null, fieldsHash: { summary: null } }), false);
+});
+
+test('empty strings are rejected and are not a fingerprint', () => {
+  const { fingerprints, errors } = payloadToFingerprintMap(
+    [{ ticketId: 'BS-3801', parentEpicId: null }],
+    {
+      tickets: {
+        'BS-3801': {
+          issueUpdated: '',
+          summary: '',
+          description: '',
+          acceptanceCriteria: '',
+          storyNotes: '',
+          comments: [],
+        },
+      },
+      epics: {},
+    }
+  );
+  assert.equal(fingerprints.size, 0);
+  assert.equal(errors[0].ticketId, 'BS-3801');
+});
+
+test('a collector failure is rejected', () => {
+  assert.throws(
+    () =>
+      parseAgentMcpPayload(
+        JSON.stringify({
+          collectionStatus: 'failed',
+          collectionReason: 'Atlassian MCP unavailable',
+          tickets: { 'BS-3804': { issueUpdated: '2026-10-13T06:42:38.014+0100' } },
+        })
+      ),
+    /Atlassian MCP unavailable/
+  );
+  assert.throws(
+    () => parseAgentMcpPayload(JSON.stringify({ error: 'Atlassian MCP unavailable' })),
+    /Atlassian MCP unavailable/
+  );
+});
+
+test('trailing prose after a result JSON is rejected', () => {
+  const skeleton = JSON.stringify({
+    cloudId: 'abc',
+    tickets: {
+      'BS-3804': {
+        issueUpdated: '2026-10-13T06:42:38.014+0100',
+        summary: 'Title',
+        description: 'Description',
+        acceptanceCriteria: 'AC',
+        storyNotes: 'Notes',
+        comments: [],
+      },
+    },
+    epics: {},
+  });
+  const envelope = JSON.stringify({ result: `${skeleton}\n\nI could not read Jira.` });
+  assert.throws(() => parseAgentMcpPayload(envelope), /trailing text/);
+});
+
+test('a prompt template echo is rejected', () => {
+  assert.throws(
+    () =>
+      parseAgentMcpPayload(
+        JSON.stringify({
+          cloudId: 'abc',
+          tickets: {
+            'BS-XXXX': {
+              issueUpdated: '2026-10-13T06:42:38.014+0100',
+              summary: 's',
+              description: 'd',
+              acceptanceCriteria: 'a',
+              storyNotes: 'n',
+              comments: [],
+            },
+          },
+        })
+      ),
+    /template/
+  );
+  assert.throws(
+    () =>
+      parseAgentMcpPayload(
+        JSON.stringify({
+          cloudId: 'abc',
+          tickets: {
+            'BS-3804': {
+              issueUpdated: 'ISO-8601 from Jira',
+              summary: 's',
+              description: 'd',
+              acceptanceCriteria: 'a',
+              storyNotes: 'n',
+              comments: [],
+            },
+          },
+        })
+      ),
+    /updated time/
+  );
+});
+
+test('a stored null baseline is not a clean diff', () => {
+  const diff = diffFingerprint(
+    { ticketId: 'BS-3804', lastUpdated: '2026-10-21' },
+    { issueUpdated: null, commentCount: 0, fieldsHash: { summary: null } },
+    liveFixture
+  );
+  assert.equal(diff.baselineMissing, true);
+  assert.equal(diff.changes.length, 0);
+});
+
+test('a baseline with timestamps and no fieldsHash is not a clean diff', () => {
+  const diff = diffFingerprint(
+    { ticketId: 'BS-3799', lastUpdated: '2026-10-22' },
+    { issueUpdated: '2026-10-22T16:22:17.352+0100', commentCount: 0 },
+    liveFixture
+  );
+  assert.equal(diff.baselineMissing, true);
+});
+
+test('a new comment and an AC edit are both reported after a valid baseline', () => {
+  const manifest = { ticketId: 'BS-3804', lastUpdated: '2026-10-21' };
+  const baseRaw = sampleTicket({
+    comments: [
+      {
+        id: '1',
+        author: 'A',
+        created: '2026-10-20T10:00:00.000Z',
+        updated: '2026-10-20T10:00:00.000Z',
+        text: 'First',
+      },
+    ],
+  });
+  const validBaseline = fingerprint('BS-3804', baseRaw);
+  const liveWithNewComment = fingerprint(
+    'BS-3804',
+    sampleTicket({
+      comments: [
+        ...baseRaw.comments,
+        {
+          id: '2',
+          author: 'B',
+          created: '2026-10-22T10:00:00.000Z',
+          updated: '2026-10-22T10:00:00.000Z',
+          text: 'Second',
+        },
+      ],
+    })
+  );
+  const commentDiff = diffFingerprint(manifest, validBaseline, liveWithNewComment);
+  assert.equal(commentDiff.baselineMissing, false);
+  assert.ok(commentDiff.changes.some((change) => change.type === 'NEW_COMMENT'));
+
+  const acDiff = diffFingerprint(
+    manifest,
+    validBaseline,
+    fingerprint('BS-3804', sampleTicket({ acceptanceCriteria: 'AC edited', comments: baseRaw.comments }))
+  );
+  assert.ok(acDiff.changes.some((change) => change.type === 'AC_UPDATED'));
+});
+
+test('an issueUpdated change with the same hashes is reported', () => {
+  const manifest = { ticketId: 'BS-3811', lastUpdated: '2026-10-21' };
+  const baseline = fingerprint('BS-3811', sampleTicket());
+  const live = fingerprint('BS-3811', sampleTicket({ issueUpdated: '2026-10-22T10:37:00.000+0000' }));
+  const diff = diffFingerprint(manifest, baseline, live);
+  assert.equal(diff.baselineMissing, false);
+  assert.ok(diff.changes.some((change) => change.type === 'ISSUE_UPDATED'));
+});
+
+test('a null baseline is rebuilt and surfaces an issue update with no new comment', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jira-rebuild-'));
+  const manifestPath = path.join(dir, 'manifest.json');
+  const manifest = {
+    ticketId: 'BS-3811',
+    lastUpdated: '2026-10-21',
+    jiraSync: {
+      lastSyncedAt: '2026-10-23T11:23:02.000Z',
+      issueUpdated: null,
+      commentCount: 0,
+      fieldsHash: {
+        summary: null,
+        description: null,
+        acceptanceCriteria: null,
+        storyNotes: null,
+        epicFeatureDescriptions: null,
+      },
+      stale: false,
+      pendingChanges: [],
+    },
+  };
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const live = fingerprint(
+    'BS-3811',
+    sampleTicket({ issueUpdated: '2026-10-22T10:37:00.000+0000', summary: 'Technical analysis edited' })
+  );
+  try {
+    const result = await checkTicketWithLive(manifest, manifestPath, live, '2026-10-23:night');
+    assert.equal(result.stale, true);
+    assert.ok(result.changes.some((change) => change.type === 'NO_BASELINE'));
+    assert.ok(result.changes.some((change) => change.type === 'ISSUE_UPDATED'));
+    const saved = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(saved.jiraSync.issueUpdated, '2026-10-22T10:37:00.000+0000');
+    assert.equal(typeof saved.jiraSync.fieldsHash.summary, 'string');
+    assert.equal(saved.jiraSync.stale, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ack refuses an empty payload and leaves a good baseline', async () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'jira-ack-'));
+  const ticketDir = path.join(scratch, 'BS-3804');
+  fs.mkdirSync(ticketDir);
+  const manifestPath = path.join(ticketDir, 'manifest.json');
+  const manifest = {
+    ticketId: 'BS-3804',
+    parentEpicId: 'BS-3798',
+    lastUpdated: '2026-10-21',
+    workflowStage: 'REFINING',
+    jiraSync: {
+      lastSyncedAt: '2026-10-22T11:30:00.000Z',
+      issueUpdated: '2026-10-13T06:42:38.014+0100',
+      commentCount: 1,
+      fieldsHash: {
+        summary: 'abc123abc123',
+        description: 'def456def456',
+        acceptanceCriteria: 'ghi789ghi789',
+        storyNotes: 'jkl012jkl012',
+        epicFeatureDescriptions: 'mno345mno345',
+      },
+      stale: true,
+      pendingChanges: [{ type: 'NEW_COMMENT', summary: 'keep me' }],
+    },
+  };
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const before = fs.readFileSync(manifestPath);
+  const fixture = path.join(scratch, 'empty.json');
+  fs.writeFileSync(
+    fixture,
+    JSON.stringify({
+      cloudId: '',
+      tickets: {
+        'BS-3804': {
+          issueUpdated: null,
+          summary: null,
+          description: null,
+          acceptanceCriteria: null,
+          storyNotes: null,
+          comments: [],
+        },
+      },
+      epics: { 'BS-3798': { epicUpdated: null, featureDescriptions: null } },
+    })
+  );
+  const prevScratch = process.env.BROMPTON_TEST_SCRATCH_DIR;
+  const prevFixture = process.env.BROMPTON_TEST_MCP_JSON;
+  process.env.BROMPTON_TEST_SCRATCH_DIR = scratch;
+  process.env.BROMPTON_TEST_MCP_JSON = fixture;
+  try {
+    await assert.rejects(() => acknowledgeTicket('BS-3804'));
+    assert.deepEqual(fs.readFileSync(manifestPath), before);
+  } finally {
+    if (prevScratch === undefined) delete process.env.BROMPTON_TEST_SCRATCH_DIR;
+    else process.env.BROMPTON_TEST_SCRATCH_DIR = prevScratch;
+    if (prevFixture === undefined) delete process.env.BROMPTON_TEST_MCP_JSON;
+    else process.env.BROMPTON_TEST_MCP_JSON = prevFixture;
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
 });

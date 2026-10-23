@@ -20,9 +20,6 @@
     "postToolUseFailure": [
       { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
     ],
-    "afterAgentThought": [
-      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
-    ],
     "afterAgentResponse": [
       { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
     ],

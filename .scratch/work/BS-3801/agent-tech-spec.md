@@ -5,7 +5,7 @@
 > **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier M).
 > **Specification Basis**: Final Agreed Requirements (3 GREEN / 0 RED, A3 withdrawn 21 Oct 2026, no open product questions)
 
-Verified against `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`). Synced on 23 Oct 2026 against David Tidy's acceptance-criteria edit (21 Oct 09:53) and Asitha Navaratne's comment (21 Oct 10:21). No code was re-read for this sync, because the delta removes work and adds no new code path.
+Verified against `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`). Synced on 23 Oct 2026 against David Tidy's acceptance-criteria edit (21 Oct 09:53) and Asitha Navaratne's comment (21 Oct 10:21). On 23 Oct 2026 `/technical-analysis` re-checked `dev` (still `0a068e28`, no newer commits) and re-read the edit targets in `nuxt.config.js`, `VueStorefrontConfigBR.ts`, `stores/bloomreachVsfConfig.ts`, and `useBloomreachVsfConfig/index.ts`. Every cited range still matches.
 
 ---
 
@@ -63,7 +63,7 @@ The acceptance criteria David Tidy saved at 09:53 UK time on 21 Oct 2026 are the
 ### Modify
 | File | Change | Preserve |
 | :--- | :--- | :--- |
-| `nuxt.config.js` | Inside `extendRoutes`, before `sortRoutes` at `253`. Always remove the file-generated route whose component is `pages/TestRide/TestRide.vue`, so that folder does not publish a second address. Inside the existing flag at `238-250`, push `{ name: 'test-ride-request', path: '/find-a-store/test-ride', component: pages/TestRide/TestRide.vue }` as a sibling of `store-finder`, not as a child. | Catch-all `/*` at `232-235`. Finder routes at `238-250`. HTTP cache `matchRoute` at `125-132`. No new `env` key. |
+| `nuxt.config.js` | Inside `extendRoutes`, before `sortRoutes` at `253`. Inside the existing flag at `238-250`, push `{ name: 'test-ride-request', path: '/find-a-store/test-ride', component: pages/TestRide/TestRide.vue }` as a sibling of `store-finder`, not as a child. Leave Nuxt's automatic route for the `pages/TestRide/` folder in place: `extendRoutes` (`150-254`) never filters file routes, and `pages/StoreFinder/`, `pages/Login/`, and `pages/BikeRegistration/` keep theirs. | Catch-all `/*` at `232-235`. Finder routes at `238-250`. HTTP cache `matchRoute` at `125-132`. No new `env` key. |
 | `types/bloomreach/VueStorefrontConfigBR.ts` | Add optional `testRidePageConfig?` on `VueStorefrontConfigBR` (`125-135`) and interface `VueStorefrontTestRidePageConfigBR`. | Existing required sections stay required. `types/bloomreach/index.ts:12` already re-exports this file. |
 | `stores/bloomreachVsfConfig.ts` | Add `testRidePageConfig: VueStorefrontTestRidePageConfigBR \| null` to the state interface (`14-24`) and initialise it to `null` (`27-36`). | Getters at `38-49`. No other page reads this field. |
 | `composables/useBloomreachVsfConfig/index.ts` | Add `testRidePageConfig` to the `storeToRefs` list (`24-34`). In `load()`, assign `testRidePageConfig.value = document.testRidePageConfig ?? null` beside the existing copies (`53-69`). | No UK fallback in this function. Checkbox sanitizing at `63-66` stays. 502/503 warn at `70-76` stays. |
@@ -76,7 +76,7 @@ The acceptance criteria David Tidy saved at 09:53 UK time on 21 Oct 2026 are the
 | `pages/TestRide/TestRide.scss` | One responsive column. The map region is a sized empty box inside the Closest store section. |
 | `pages/TestRide/TestRide.spec.ts` | Red-green cases in section 9. |
 
-Do not create `pages/find-a-store/test-ride.vue`. A file at that path would publish `/find-a-store/test-ride` from Nuxt's file routes even when the flag is not the string `true` (`nuxt.config.js:150` runs after `pages/` is scanned).
+Do not create `pages/find-a-store/test-ride.vue`. A file at that path would publish `/find-a-store/test-ride` from Nuxt's file routes even when the flag is not the string `true` (`nuxt.config.js:150` runs after `pages/` is scanned). The `pages/TestRide/` folder also gets an automatic `/TestRide/TestRide` route regardless of the flag, the same way `pages/StoreFinder/` gets one today. That side address is existing site-wide behaviour, and closing it is out of scope for this story.
 
 Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDetails.vue`, `StoreFinderMap.vue`, `StoreFinderBTRF.vue`, `composables/useStoreFinder/**`, `pages/_.vue`, `layouts/default.vue`, `Header.vue`, `pages/Product/Product.vue`, and `lang/*.json`.
 

@@ -1016,6 +1016,7 @@ function renderStageStepperHtml(m) {
 function renderNextActionBarHtml(m, rec, ticketType) {
   const primary =
     rec.slashCommand || (ticketType === 'BUG' ? `/triage-bug ${m.ticketId}` : `/refine-story ${m.ticketId}`);
+  const showPrimary = Boolean(rec.slashCommand);
   const secondary = rec.secondaryCommand || '';
   const frontier = rec.frontierEscalationRecommended
     ? `
@@ -1042,11 +1043,15 @@ function renderNextActionBarHtml(m, rec, ticketType) {
               )}">Copy <code>${escapeHtml(secondary.split(' ')[0])}</code></button>`
             : ''
         }
-        <button type="button" class="btn btn-primary btn-sm" id="copyPrimarySlashBtn" data-copy-label="Copy Prompt: ${escapeHtml(
-          primary.split(' ').slice(0, 2).join(' ')
-        )}" title="${escapeHtml(primary)}">
+        ${
+          showPrimary
+            ? `<button type="button" class="btn btn-primary btn-sm" id="copyPrimarySlashBtn" data-copy-label="Copy Prompt: ${escapeHtml(
+                primary.split(' ').slice(0, 2).join(' ')
+              )}" title="${escapeHtml(primary)}">
           Copy Prompt: <code>${escapeHtml(primary.split(' ').slice(0, 2).join(' '))}</code>
-        </button>
+        </button>`
+            : ''
+        }
       </div>
       ${frontier}
     </div>`;
@@ -2953,9 +2958,14 @@ function toggleDrawer(open) {
 const notifState = { open: false, status: null, checking: false };
 
 function getJiraNotifications() {
-  return (state.overview?.tickets || [])
-    .filter((t) => t.manifest.jiraSync?.stale === true)
-    .map((t) => ({ manifest: t.manifest, sync: t.manifest.jiraSync }));
+  return (state.overview?.tickets || []).flatMap((t) => {
+    const sync = t.manifest.jiraSync;
+    if (!sync) return [];
+    const rows = [];
+    if (sync.stale === true) rows.push({ manifest: t.manifest, sync, kind: 'stale' });
+    if (sync.lastError) rows.push({ manifest: t.manifest, sync, kind: 'failed' });
+    return rows;
+  });
 }
 
 async function fetchJiraStatus() {
@@ -3016,7 +3026,20 @@ function renderNotifications() {
 
   const cards = items.length
     ? items
-        .map(({ manifest: m, sync }) => {
+        .map(({ manifest: m, sync, kind }) => {
+          if (kind === 'failed') {
+            return `
+          <div class="notif-card notif-card-failed" data-ticket-id="${escapeHtml(m.ticketId)}">
+            <div class="notif-card-head">
+              <span class="ticket-id-badge">${escapeHtml(m.ticketId)}</span>
+              <span class="notif-card-title">Jira check failed for ${escapeHtml(m.ticketId)}</span>
+            </div>
+            <p class="notif-note notif-error">${escapeHtml(sync.lastError || '')}</p>
+            <div class="notif-actions">
+              <button type="button" class="btn btn-secondary btn-xs" data-notif-open="${escapeHtml(m.ticketId)}">Open ticket</button>
+            </div>
+          </div>`;
+          }
           const changes = sync.pendingChanges || [];
           const targets = [...new Set(changes.flatMap((c) => c.recommendedTargets || []))];
           return `
@@ -3054,9 +3077,13 @@ function renderNotifications() {
           </div>`;
         })
         .join('')
-    : `<div class="notif-empty">All refined stories are up to date with Jira.${
-        nextLine ? `<br/><span class="text-muted">${escapeHtml(nextLine)}</span>` : ''
-      }</div>`;
+    : st?.lastError
+      ? `<div class="notif-empty">The Jira check failed, so these stories were not compared with Jira.${
+          nextLine ? `<br/><span class="text-muted">${escapeHtml(nextLine)}</span>` : ''
+        }</div>`
+      : `<div class="notif-empty">All refined stories are up to date with Jira.${
+          nextLine ? `<br/><span class="text-muted">${escapeHtml(nextLine)}</span>` : ''
+        }</div>`;
 
   panel.innerHTML = `
     <div class="notif-panel-head">
