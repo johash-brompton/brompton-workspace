@@ -18,6 +18,16 @@
     "red": 0
   },
   "openPoQuestionsCount": 0,
+  "requirementDelta": {
+    "capturedAt": "2026-10-22",
+    "artifact": ".scratch/work/BS-3799-3803-expanded-empty-state-requirements.md",
+    "supersedes": "BS-3803 empty participating list clears cards and shows not-available only",
+    "pairedStories": [
+      "BS-3799",
+      "BS-3812"
+    ]
+  },
+  "lastUpdated": "2026-10-22",
   "workingFallbackAvailable": false,
   "wikiStowed": false,
   "implementationOrder": 6,
@@ -28,7 +38,6 @@
     "BS-3801"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-19",
   "artifacts": {
     "brief": ".scratch/work/BS-3803/brief.md",
     "poQuestions": ".scratch/work/BS-3803/po-questions.md",
@@ -47,5 +56,25 @@
     "referenceTickets": [
       "BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)"
     ]
+  },
+  "jiraSync": {
+    "issueUpdated": null,
+    "parentEpicUpdated": null,
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
+    "fieldsHash": {
+      "summary": null,
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": null,
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-10-23T11:23:02.268Z",
+    "lastCheckedAt": "2026-10-23T11:23:02.268Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
   }
 }

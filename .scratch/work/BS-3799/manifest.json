@@ -4,7 +4,7 @@
   "title": "Test ride stores: consume participating stores from Salesforce",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3799",
   "ticketType": "STORY",
-  "workflowStage": "BLOCKED_ON_PO",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -14,17 +14,26 @@
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 4,
-    "green": 3,
-    "red": 1
+    "green": 4,
+    "red": 0
   },
-  "openPoQuestionsCount": 1,
-  "workingFallbackAvailable": true,
+  "openPoQuestionsCount": 0,
+  "requirementDelta": {
+    "capturedAt": "2026-10-23",
+    "artifact": "Jira BS-3799 Story Acceptance Criteria, David Tidy 2026-10-22T16:22:17+01:00 (changelog 1187555)",
+    "supersedes": ".scratch/work/BS-3799-3803-expanded-empty-state-requirements.md (600-mile expanded search, saved 2026-10-22 13:17 IST)",
+    "pairedStories": [
+      "BS-3803",
+      "BS-3812"
+    ]
+  },
+  "workingFallbackAvailable": false,
   "wikiStowed": false,
   "implementationOrder": 2,
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-20",
+  "lastUpdated": "2026-10-23",
   "artifacts": {
     "brief": ".scratch/work/BS-3799/brief.md",
     "poQuestions": ".scratch/work/BS-3799/po-questions.md",
@@ -33,15 +42,29 @@
     "agentTechSpec": ".scratch/work/BS-3799/agent-tech-spec.md"
   },
   "devStoryPoints": {
-    "total": 1.0,
+    "total": 1,
     "tier": "S",
-    "baseScopeSp": 1.0,
-    "uiAndSdkSp": 0.0,
-    "cmsAndExternalSp": 0.0,
-    "ssrAndBlastRadiusSp": 0.0,
-    "rationale": "One new participating-shop filter and its unit tests. The request page, the nearby search, and the not-available sentence stay on BS-3801, BS-3803, and BS-3812. The empty-market hide stays on the Working Fallback until Product replies.",
+    "baseScopeSp": 1,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "One new participating-shop filter that reuses checkTestRidesAvailableAtStore, its unit tests, and the empty-list contract for the 300-mile message (scenario 5, 22 Oct edit) plus its story test. The email check and exclusion log were removed when scenario 3 was struck. No 600-mile second search. The request page, the message render, and the copy stay on BS-3801, BS-3803, and BS-3812.",
     "referenceTickets": [
       "BS-3430 (1.0 SP — grid position for a list-page component)"
     ]
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-10-22T16:22:17.352+0100",
+    "parentEpicUpdated": "2026-10-13T07:16:03.134+0100",
+    "commentCount": 6,
+    "lastCommentId": "469800",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-10-21T10:17:12.553+0100",
+    "lastCommentPreview": "Will be using RR for this than Salesforce. @David Tidy will be amending the ticket",
+    "lastSyncedAt": "2026-10-23T09:30:00.000Z",
+    "lastCheckedAt": "2026-10-23T11:23:02.261Z",
+    "lastCheckedSlot": "2026-10-23:afternoon",
+    "stale": false,
+    "pendingChanges": []
   }
 }

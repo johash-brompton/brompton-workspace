@@ -9,12 +9,18 @@
 ````markdown
 ## Questions for Product (BS-3803)
 
-No open questions. On 15 Oct 2026 Product confirmed that the form asks the customer for location permission, and that the browser prompt is presented. That answer also closes question 5 on the parent feature.
+Expanded-radius empty state is fully specified in `.scratch/work/BS-3799-3803-expanded-empty-state-requirements.md`. No open PO questions on this story.
+
+Location permission (15 Oct 2026) remains settled: the form presents the browser location prompt on open.
 ````
 
 ---
 
 ## Internal Engineering Evidence & Fallback Notes (Do Not Copy into Jira)
+
+### Expanded empty state (22 Oct 2026)
+
+See `.scratch/work/BS-3799-3803-expanded-empty-state-requirements.md` and the copy-ready block on BS-3799 `po-questions.md`. This story owns UI wiring, loading state, map/cards reuse, and selection on `/find-a-store/test-ride`.
 
 ### Product decision recorded (15 Oct 2026)
 
