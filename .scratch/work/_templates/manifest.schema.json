@@ -287,6 +287,10 @@
         "poQuestions": { "type": "string" },
         "jiraTechAnalysis": { "type": "string" },
         "agentTechSpec": { "type": ["string", "null"] },
+        "engineeringManagerBrief": {
+          "type": ["string", "null"],
+          "description": "Presentation-ready Engineering Manager Brief written by /technical-analysis and /triage-bug. It is derived from agent-tech-spec.md and checked by scripts/audit-manager-brief.mjs."
+        },
         "prAndQaHandover": { "type": ["string", "null"] },
         "postmanCollection": {
           "type": ["string", "null"],

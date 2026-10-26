@@ -12,6 +12,16 @@ metadata:
 
 > **Brompton workspace:** Before rewriting any text in this workspace, also read [brompton-overrides.md](brompton-overrides.md) in this folder. Those overrides win when they conflict with a pattern below.
 
+## Selective reference loading
+
+Do not load every reference for every artifact. Use the smallest relevant set:
+
+- For factual technical prose, read [`references/technical-prose-signals.md`](references/technical-prose-signals.md) and [`references/editorial-strategies.md`](references/editorial-strategies.md).
+- For narrative inside a Jira Technical Analysis copy fence, also read [`references/jira-quality-standard.md`](references/jira-quality-standard.md).
+- For informal, creative, or general prose, use this file unless the calling skill names another reference.
+
+The references add structural and corpus-level checks. This file remains the source of truth for sentence-level AI tells.
+
 # Humanizer: remove AI writing patterns
 
 Rewrite AI-sounding text so it reads like the writer, not a chatbot. Keep what it says. Do not make anything up.

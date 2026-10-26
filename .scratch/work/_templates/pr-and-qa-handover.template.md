@@ -31,6 +31,7 @@ Commit: feat(<TICKET-ID>): <concise summary of surgical change>
 - [ ] Baseline locking tests passed: `<list spec files>`
 - [ ] New unit tests added & passing: `<list spec files>`
 - [ ] Linter & TypeScript checks passed.
+- [ ] Local browser smoke (Step 5b): `<PASS, FAIL, or SKIPPED>` (`<locale keys and URLs, or the skip reason>`)
 ````
 
 ---
@@ -45,6 +46,9 @@ Commit: feat(<TICKET-ID>): <concise summary of surgical change>
 
 **Environment / Config / Bloomreach Dependencies:**
 - ...
+
+**Local browser smoke (dev machine):**
+- `<PASS, FAIL, or SKIPPED>`. URL `<http://localhost:3000/...>`. Locale key `<DE>` (loads `<de-DE>`). Seen: `<what was on the page, or why this check was skipped or left for a person (no browser on this run, payment, financing, or a dealer email that sends)>`.
 
 **How to Test (Step-by-Step Smoke Check):**
 1. **Happy Path**: ...

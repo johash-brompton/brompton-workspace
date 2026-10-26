@@ -4,7 +4,7 @@ This workspace runs the Brompton ticket workflow in Cursor or Claude Code. The w
 
 It is built on **Andrej Karpathy's 5-Pillar AI Engineering Playbook** (Software 3.0, 3-Layer Compounding LLM Wiki, Spec Invariants, Red-Green Verifier Loops, and the 8 `AGENTS.md` Rules), the **Firstmate Pattern** (Scout Mode vs. Ship Mode), and the **Ponytail 7-Rung Resolution Ladder**.
 
-Eight outputs get a writing pass from `.cursor/skills/humanizer/` before they are saved: the Product Owner question fence, the Jira Technical Analysis narrative, pull request summaries, the QA "what was built" list, `/teach` explanations, the walkthrough and triage prose in `brief.md`, the "How to Defend This in Refinement" sections, and later prose edits to this guide and `README.md`. The pass is not a slash-command stage. `brompton-overrides.md` beside that skill keeps headings, fences, checklists, and sizing strings such as `BS-XXXX (Y.Y SP — scope)` unchanged.
+Eight outputs get a writing pass from `.cursor/skills/humanizer/` before they are saved: the Product Owner question fence, the Jira Technical Analysis narrative, pull request summaries, the QA "what was built" list, `/teach` explanations, the walkthrough and triage prose in `brief.md`, the "How to Defend This in Refinement" sections, and later prose edits to this guide and `README.md`. Jira analysis loads focused references for technical-prose signals, structural editing, and Three Amigos reader order. It also compares sibling stories and runs a read-only prose audit before the artifact is complete. `brompton-overrides.md` keeps headings, fences, checklists, and sizing strings such as `BS-XXXX (Y.Y SP — scope)` unchanged.
 
 ---
 
@@ -32,6 +32,7 @@ Brompton-Workspace/                  # this repository
 │   ├── setup-workspace.mjs          # Cross-platform setup for both tools (also wrapped by setup-workspace.ps1)
 │   ├── update-workspace.mjs         # Safe team updater: git pull --rebase --autostash + setup sync
 │   ├── verify-workspace.mjs         # Automated rule cap, mirror, guard & manifest verifier (npm test)
+│   ├── audit-jira-prose.mjs         # Read-only Jira fence checks and cross-story repetition warnings
 │   ├── hooks/                       # guard-shell.mjs (one guard, both hook formats)
 │   ├── mcp.template.json            # Graphify MCP config template
 │   └── graphify-sync.mjs            # Rebuilds the free local Graphify graphs
@@ -96,7 +97,7 @@ JIRA_CHECK_SLOTS=09:00,14:00,20:00
 ```
 
 - **Strict 3x-daily schedule**: The checker (`dashboard/jira-sync.mjs`) runs at **09:00 (morning)**, **14:00 (afternoon)**, and **20:00 (night)** in your local time and records completed slots in `.scratch/work/_jira-schedule.json` (git-ignored). If your laptop was asleep at 09:00 and you start the dashboard at 09:45, it runs the morning check once and then stays quiet until 14:00.
-- **Read-only and non-destructive**: Each check is one headless `agent -p` run in **ask** mode that may only call Atlassian **read** tools. When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, or `agent-tech-spec.md`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
+- **Read-only and non-destructive**: Each check is one headless `agent -p` run in **ask** mode that may only call Atlassian **read** tools. When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, `agent-tech-spec.md`, or `engineering-manager-brief.md`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
 - **No Jira API token**: You do not put Atlassian credentials in `.env`. Revoke any old token you used for this workspace if you still have one in a local `.env` file.
 
 If a check stops before it deletes `.scratch/work/_jira-check.lock`, the next check removes the file when the process that wrote it is gone, or when the file is older than the four-minute check limit plus five minutes.
@@ -126,7 +127,7 @@ Run this command from the workspace root (or double-click `start-dashboard.cmd`)
      - **Start a run**: Open the robot menu and choose `Start a run`. Pick a task, a ticket, and optionally a model, then choose `Run here` or `Open in Cursor`. The model list comes from `agent --list-models`. Leaving it on `Default` uses `BROMPTON_BOT_MODEL` from `.env`, or the Cursor CLI default when that is empty. `Run here` starts the Cursor CLI in the background. Scout tasks write notes under `.wiki/` and `.scratch/work/`, and the project hooks block any other write before it happens. In a scout run the shell guard also blocks commands that switch branches, stage or reset files, install packages, or write into a product repository. `/implement-ticket` asks you to authorise code changes for that ticket first. The dashboard then issues a single-use authorisation for that ticket that expires after 10 minutes, and a follow-up message to a ship run asks you to authorise again. Commit and push stay blocked. If the agent needs a decision, the menu shows only the choices, and your answer resumes the same chat. The bot pauses the run as soon as the agent asks, even when the agent keeps going in the same turn, and a reply that ends in a plain question mark also pauses the run and waits for your answer. A free-text reply box appears when the run has finished, has stopped, or asked a question the bot could not read. If the CLI loses its connection, the chip shows `Reconnecting`, and a repeated reply after the retry is dropped. If the CLI exits without finishing, the robot shows the CLI's error and you can send a follow-up to retry. `Open in Cursor` opens the app with the slash command filled in, and copies the command if the app does not open. Click a name in the squad strip to select that robot, or its `×` to remove it. Open the dashboard with `?robotPreview=1` to cycle every pose every 4 seconds. In that mode, `window.__setRobotPreview('reading')` in the browser console holds one pose.
      - **Local API protection**: Each dashboard start writes a random token to `.scratch/dashboard-token-<port>` (git-ignored) and puts it in the page. Every POST, PUT, PATCH, and DELETE under `/api/` needs that token, a JSON body, and a page on `127.0.0.1` or `localhost`, so another website open in your browser cannot start a run or move a robot. The telemetry hook reads the same file. After restarting the dashboard, reload the page to pick up the new token.
      - **Where the state lives**: `.scratch/agent-sessions.json` (git-ignored) stores the live sessions, and `.scratch/agent-runs/` stores bot transcripts. A dashboard on another port keeps its own `agent-sessions-<port>.json`. After a restart, robots for Cursor chats park and disappear within a minute, and a bot run that was mid-stream shows that it stopped, while its leftover CLI process is ended. `GET /api/agents` returns the session list, including each session's `action`, `actionLabel`, `parentId` for helpers, `model`, and `reconnecting`. `GET /api/models` returns the model list. The planned 3D Isometric World page will read that endpoint and reuse `createAgentRobotMesh()` from `dashboard/public/robot-companion.js`.
-     - **Needs internet once per page load**: The robot is drawn with Three.js loaded from `cdn.jsdelivr.net`. If the CDN cannot be reached, the pod shows a flat 2D robot with the same status text, and everything else keeps working.
+     - **Three.js stays on this machine**: Run `yarn` once. The dashboard then serves Three.js r186 from `/vendor/three/`, and that route does not expose the rest of `node_modules`. The selected robot uses the full model, at up to twice the screen's pixel density and 60 frames per second, with a small glow on the eyes and status lamp. Each other lead robot draws at 30 frames per second without that glow. A helper robot uses the simpler model at the screen's native pixel density. If the operating system asks for reduced motion, the robot holds one pose and draws again only when its state, theme, size, or a direct action such as wave, drag, or spin changes. `?robotPreview=1` cycles the poses. `?robotFrozen=1` holds the current pose still. `?robotBench=8` places eight robots so you can check the frame cost. If WebGL cannot start, the pod draws a flat robot in the same shell, visor, and brass colours, and the status text and controls keep working.
 
 ---
 
@@ -218,13 +219,14 @@ When the Jira issue type is **Bug** (or you need a root-cause breakdown before c
   4. **Severity vs. Priority (kept separate)**: Severity is technical impact (`CRITICAL` to `LOW`). Priority is business urgency (`P1` to `P4`).
   5. **Symptom vs. Probable RCA**: A causal chain with Confidence, Alternatives, and a Next Verification Step. The cause stays a hypothesis until that step passes.
   6. **Bug 3-Bucket Triage & Disposition**: **A** confirmed in code, **B** missing QA, env, or upstream evidence, **C** a bug report that conflicts with the intended experience or needs a priority choice. Disposition: Immediate Fix, Schedule in Sprint, Await Clarification, or Close (Duplicate/By Design).
-  7. **Surgical Fix Plan**: Two files, a size-adaptive Tier S/M/L `jira-tech-analysis.md` and a full 9-point `agent-tech-spec.md`, plus calibrated Dev Total SPs.
+  7. **Surgical Fix Plan**: Three files, a size-adaptive Tier S/M/L `jira-tech-analysis.md`, a full 9-point `agent-tech-spec.md`, and an `engineering-manager-brief.md` that states the probable cause, how confident we are, and the next check, plus calibrated Dev Total SPs.
   8. **Human Review Gate**: Dashboard `manifest.json` gets `ticketType: "BUG"`, `bugTriage`, and `devStoryPoints`. Jira stays read-only.
 - **Files Generated in `.scratch/work/<TICKET-ID>/`**:
   - `brief.md` (from `bug-brief.template.md`): Intake, causal Mermaid, RCA hypothesis table, defendability pitch, fix blast-radius matrix, Bug 3-Bucket summary.
   - `po-questions.md`: Copy-ready `@QA` repro requests and/or `@PO` behavior/priority questions.
   - `jira-tech-analysis.md`: Tier S/M/L copy-ready Root Cause & Fix Plan for Jira.
   - `agent-tech-spec.md`: Full 9-Point AI-Agent Spec for `/implement-ticket`.
+  - `engineering-manager-brief.md`: One-page fix plan for the engineering manager, derived from the agent spec.
   - `manifest.json`: Includes optional `bugTriage` and `devStoryPoints`.
 - **Dashboard**: Creating a ticket with Type = `Bug` scaffolds the bug brief and recommends `/triage-bug BS-XXXX` automatically.
 
@@ -240,7 +242,7 @@ Product Owners answer questions in Jira comments, and stories get edited after r
   ```text
   /sync-ticket BS-3799
   ```
-  The skill shows the changes, moves answered questions into Bucket A in `brief.md`, flips resolved `RED` rows to `GREEN`, updates `po-questions.md`, rewrites the Working Fallback in the tech specs if they exist, and resets the Jira baseline so the notification clears.
+  The skill shows the changes, moves answered questions into Bucket A in `brief.md`, flips resolved `RED` rows to `GREEN`, updates `po-questions.md`, rewrites the Working Fallback in the tech specs if they exist, rebuilds the Engineering Manager Brief from the updated agent spec, and resets the Jira baseline so the notification clears.
 - **Safety gate**: `/refine-story`, `/technical-analysis`, and `/implement-ticket` stop and point you to `/sync-ticket` while a ticket has an unread update, so a spec or a change is never built on old requirements.
 - **From a terminal**: `node dashboard/jira-sync.mjs check --slot-aware` runs the same MCP-backed check the dashboard runs. Add a ticket id to check one ticket now, or use `ack BS-XXXX` to take the current Jira state as the baseline.
 
@@ -260,7 +262,7 @@ Before a refinement call, or whenever a composable, SSR state (`useAsync`/`ssrRe
 
 ---
 
-### Stage 4: Dual Technical Analysis + Dev Total SPs (`/technical-analysis`)
+### Stage 4: Technical Analysis, Engineering Manager Brief, and Dev Total SPs (`/technical-analysis`)
 Once you are ready to populate the Jira **Technical Analysis** field (`customfield_11167`) and size the story:
 - **Recommended Model**: Tier Standard
 - **Prompt**:
@@ -272,16 +274,18 @@ Once you are ready to populate the Jira **Technical Analysis** field (`customfie
   - Formula: Base Scope + UI/SDK + CMS/External + SSR/Blast-Radius (`0.5` increments)
   - Complexity Tier: **S** (`0.5–1.5`), **M** (`2.0–3.5`), **L** (`4.0+` or cross-repo)
 - **What You Get**:
-  1. **`jira-tech-analysis.md`**: Size-adaptive copy for the Jira field (Tier S concise change card, Tier M standard spec, Tier L deep breakdown). Small and medium stories stay in sentences. Before the skill finishes, the fenced block must pass the natural-prose checklist: full sentences, a customer name for each area, shared market behaviour followed by the differences, and sizing comparisons written as `BS-XXXX (Y.Y SP — what that story was)`.
-  2. **`agent-tech-spec.md`**: Full 9-point spec (invariants, exact files and lines, blast radius, red-green verifier) for `/implement-ticket` and `/senior-review`.
-  3. **`manifest.json` field `devStoryPoints`**: Total, tier, four factor scores, rationale, and reference tickets.
-- **Dashboard**: Tech Spec tab toggles **Jira (Human / Three Amigos)** vs **AI Agent Spec**, and shows the Dev Total SPs + Tier badge with factor breakdown.
+  1. **`jira-tech-analysis.md`**: Size-adaptive copy for the Jira field (Tier S concise change card, Tier M standard spec, Tier L deep breakdown). The skill first removes repeated context and puts the customer outcome before implementation detail. It then applies the Humanizer, compares sibling stories, and runs `node scripts/audit-jira-prose.mjs BS-XXXX`. Internal paths and sizing arithmetic fail the audit; rhythm, nominalisation, and long catalog sentences remain editorial warnings that require judgment.
+  2. **`agent-tech-spec.md`**: Full 9-point spec (invariants, exact files and lines, blast radius, red-green verifier) for `/implement-ticket` and `/senior-review`. Each unit-test row names the input, the result the story requires, and the changed line that test must catch.
+  3. **`engineering-manager-brief.md`**: One page for the engineering manager in the Technical Analysis meeting. It says how we will build the story, which files change and why, how we keep the change contained, how we prove nothing else breaks, and which decisions are still open. It has a small flow diagram and short answers to the questions a manager usually asks. The skill writes it from `agent-tech-spec.md` and `manifest.json`, so it never says more than the agent spec does, and it leaves out line numbers. `node scripts/audit-manager-brief.mjs BS-XXXX` fails the brief when a file, the estimate, the tier, the commit, or the specification basis disagrees with those two sources, or when an open decision is missing.
+  4. **`manifest.json` field `devStoryPoints`**: Total, tier, four factor scores, rationale, and reference tickets. `artifacts.engineeringManagerBrief` points at the brief.
+- **Dashboard**: The Tech Spec tab has three modes: **Manager Brief**, **Jira (Human / Three Amigos)**, and **AI Agent Spec**. It opens on Manager Brief when the ticket has one and on Jira when it does not, so older tickets look the same as before. Manager Brief mode has **Present**, which opens the brief in a wide dialog you can share on a call or print, and **Copy Manager Brief**. The tab also shows the Dev Total SPs and Tier badge with the factor breakdown.
+- **Older tickets**: Tickets refined before this brief existed do not get one automatically. Run `/technical-analysis BS-XXXX` again when you want one for a meeting. `npm run brief:audit` checks every ticket that has a brief.
 
 ---
 
 ### Stage 5: Implement with Karpathy's Verifier Loop (`/implement-ticket`)
 When Product answers (or you decide to code against the documented **Working Fallback**):
-- **Recommended Model**: Tier Standard (Single repo). Escalate to the largest available model if the change spans 2 or more repos or a test fails twice.
+- **Recommended Model**: Tier Standard (Single repo). Escalate to the largest available model if the change spans 2 or more repos, or a behavior check fails twice. One repair of a test that does not compile stays on Tier Standard.
 - **Prompt**:
   ```text
   /implement-ticket BS-3799 using the provisional Working Fallback
@@ -290,10 +294,12 @@ When Product answers (or you decide to code against the documented **Working Fal
   0. **Pre-Implementation Jira Drift & Blocker Gates**: Stops if `manifest.json` has `jiraSync.stale === true` (unread Jira comments or edits) and asks you to run `/sync-ticket BS-XXXX` first so code is never built against stale requirements. If any requirement is still `RED`, asks whether to build against the Working Fallback or `GREEN` items only.
   1. **Step 1 (Read Before Write)**: Reads target files, types, shared callers, and existing `.spec.ts` files.
   2. **Step 2 (Baseline Lock)**: Runs existing unit tests to prove untouched callers start `GREEN`.
-  3. **Step 3 (Red Phase)**: Writes the new unit tests for the ticket's Acceptance Criteria first and confirms they fail (`RED`).
-  4. **Step 4 (Green Phase)**: Writes the minimal surgical code until all new and existing unit tests pass (`GREEN`).
-  5. **Step 5 (Lint & Postman Sync)**: Runs ESLint/TypeScript checks and updates Postman collections if API contracts changed.
-  6. **Step 6 (Handover Generation)**: Writes copy-ready PR description and `@QA` handover instructions into `.scratch/work/<TICKET-ID>/pr-and-qa-handover.md`.
+  3. **Step 3 (Red Phase)**: Writes one behavior per new test, checks that spec for type errors, and confirms the test fails because the product behavior is missing (`RED`). The expected value comes from the spec.
+  4. **Step 4 (Green Phase)**: Writes the minimal surgical code until the new and existing unit tests pass (`GREEN`). A test that fails to compile gets one repair. A behavior check that fails twice stops the loop.
+  5. **Step 4b (Changed-line check)**: Reverts each changed logic line or template binding in turn. The new test must fail, and it must pass again when the line is restored. When the spec does not require that line, the run stops and asks you.
+  6. **Step 5 (Lint & Postman Sync)**: Runs ESLint/TypeScript checks and updates Postman collections if API contracts changed.
+  7. **Step 5b (Local browser smoke)**: After the linters pass, a chat that has browser tools opens the local storefront and runs the visible checks from the QA smoke list in `agent-tech-spec.md`. It writes pass or fail into `pr-and-qa-handover.md` with the URL, the locale, and what was on the page. `LOCALHOST_ISO_CODE` is a shop key such as `DE` or `JP`, which loads `de-DE` or `ja-JP`. A locale string such as `de-DE` leaves the page on US English. Restart the dev server to change language. One server runs one language, and the Windows hosts file can stay as it is. Do not submit a form that emails a dealer, takes a payment, or places an order. On a booking story, read the outgoing field and stop before send. Payment, financing, and a dealer email that actually sends stay with the person testing. A dashboard Run here job starts `agent -p` with no browser attached, so the handover says the page was not opened. The check looks at the copy this story changes. The map article, the store-type list, and a parked story can stay in English. On `localhost:3000` the shop name stays United States, and a foreign city or the American default city still passes.
+  8. **Step 6 (Handover Generation)**: Writes the pull request description, the `@QA` steps, and the Step 5b smoke record into `.scratch/work/<TICKET-ID>/pr-and-qa-handover.md`.
   The agent never runs `git commit` or `git push`. You keep control of Git.
 
 ---
@@ -305,7 +311,7 @@ Before you commit and push your branch:
   ```text
   /senior-review BS-3799
   ```
-- **What It Audits**: Reviews your local `git diff` plus the full files of untouched shared callers for accidental regressions, `ssrRef` hydration mutations, `NUXT_ENV_*` mapping traps, 11-storefront breaks, and GDPR/PII leaks in GTM `dataLayer`, outputting `🔴 BLOCKER`, `🟡 NIT / SMELL`, or `🟢 VERIFIED SAFE`.
+- **What It Audits**: Reviews your local `git diff` plus the full files of untouched shared callers for accidental regressions, `ssrRef` hydration mutations, `NUXT_ENV_*` mapping traps, 11-storefront breaks, and GDPR/PII leaks in GTM `dataLayer`. It also checks that each new test asserts one behavior from the spec and would fail if that changed line were removed. The verdict is `🔴 BLOCKER`, `🟡 NIT / SMELL`, or `🟢 VERIFIED SAFE`.
 
 ---
 
@@ -362,7 +368,7 @@ Skills name a capability tier. You pick the concrete model in whichever tool you
 | `/refine-story` | **Standard** | Reconciling 3–9 sibling stories in an Epic | Reconciling **10+ stories** with conflicting prototype & edit histories |
 | `/triage-bug` | **Standard** | Multi-repo regressions or deep blast-radius RCA | Nuxt 2 `ssrRef` hydration bugs, **2+ repos**, or **checkout/payment** (Adyen, CycleScheme, JobRad) defects |
 | `/technical-analysis` | **Standard** | High blast-radius shared composable changes | Specs spanning **2+ repositories** (`vsf` + `cornerstone` + `integrations`) |
-| `/implement-ticket` | **Standard** | Complex mocking in Jest/Vue Test Utils | If a unit test fix **fails twice in a row**, or touches **checkout/payment state machines** (Adyen, CycleScheme, JobRad) |
+| `/implement-ticket` | **Standard** | Complex mocking in Jest/Vue Test Utils | If a behavior check **fails twice in a row**, or the change touches **checkout/payment state machines** (Adyen, CycleScheme, JobRad). One repair of a test that does not compile stays on Standard |
 | `/senior-review` | **Deep** | Default is Deep | Second-opinion audit on checkout/payment or PII-sensitive endpoints |
 | `/sync-ticket` | **Standard** | Many tickets changed at once | Not needed |
 | `/evolve-workflow` | **Standard** | Full-workspace retrospective across 5+ tickets | Designing a complex new multi-agent sub-pipeline |

@@ -21,7 +21,7 @@ Choose **exactly one** tier structure below for the fenced block (delete the unu
 - **Target Repository**: `brompton-vsf` | `brompton-cornerstone` | `brompton-integrations`
 - **Verified Against**: `dev` @ `<commit-sha>`
 - **Complexity Tier**: `<S Concise Change Card | M Standard Three-Amigos Spec | L Deep Feature Breakdown>`
-- **Dev Total SPs**: `<X.X> SP` (~`<X.X>` tracked developer days; `1 SP` ≈ 4 hours coding, unit tests, story testing, and PR)
+- **Dev Total SPs**: `<X.X> SP`
 - **Specification Basis**: `<Final Agreed Requirements | Working Fallback pending PO reply on Question #>`
 
 ---
@@ -30,10 +30,10 @@ Choose **exactly one** tier structure below for the fenced block (delete the unu
 <!-- Use when the change is 1–2 files, no new architecture, and fits in ~1.5 tracked days. -->
 
 ## Summary and approach
-<Two or three complete sentences: what the customer or admin can do after this change, and how we deliver it. Explain any platform name the first time you use it.>
+<Two or three complete sentences: lead with what the customer or editor can do after this change, then include only the mechanism needed to understand the outcome. Explain a platform only when its role changes this story.>
 
 ## What we will change
-- <If a content system, admin setting, or external service changes, say who changes it and what the customer sees. If nothing outside the code changes, write a full sentence: "This story does not add a content field, an environment variable, or a new external call.">
+- <If a content system, admin setting, or external service changes, say who changes it and what the customer sees. If the story is code-only, describe the relevant boundary in story-specific language or omit this bullet. Never use a stock disclaimer.>
 - <Area the customer or editor sees>: <what is added or changed, in one complete sentence>
 - <Second area, if needed>: <what is added or changed, in one complete sentence>
 
@@ -47,14 +47,14 @@ Choose **exactly one** tier structure below for the fenced block (delete the unu
 ## 1. What the customer sees today, and what changes
 - **Today**: <Complete sentences describing what the site or integration does now.>
 - **After this story**: <Complete sentences describing the new journey for the customer or editor.>
-- **Open assumption**: <The assumption and what we will build if Product does not reply, or "There is no open assumption. The written criteria and the later Product confirmation agree.">
+- **Open assumption**: <State the assumption and fallback. If Product has settled everything, say which requirement or later decision settles this story in one context-specific sentence; do not use a stock "There is no open assumption" opener.>
 
 ## 2. Content, admin, and external systems
-- <For each Bloomreach, BigCommerce, Randem, or Engage change, write who edits it, what the field says, and what happens when a market has not filled it in. If the story is code-only, write that as a full sentence.>
+- <Include only systems this story changes or depends on. Say who edits each relevant value and what the customer sees. For code-only work, describe the story-specific boundary or state that no external setup is required without listing generic exclusions.>
 
 ## 3. Where the work lands
-- **`<repo>` / `<customer-facing area>`**: <What is added, modified, or reused. Group by area. Do not dump line numbers. A file name is allowed after the area has been named in plain English.>
-- **`<repo>` / `<customer-facing area>`**: <What is added, modified, or reused.>
+- **<Customer-facing area>**: <What is added, modified, or reused. Keep file paths, component names, state keys, and configuration namespaces in `agent-tech-spec.md`.>
+- **<Second customer-facing area, when needed>**: <What is added, modified, or reused.>
 
 ## 4. What stays as it is, and what QA should try
 - **Stays as it is**: <Complete sentences naming the shared pages or flows that must keep today's behaviour.>
@@ -64,8 +64,8 @@ Choose **exactly one** tier structure below for the fenced block (delete the unu
   - <One market that behaves differently, if any: the action, then the result.>
 
 ## 5. Estimated effort
-- **Dev Total SPs**: `<X.X> SP` (~`<X.X>` tracked developer days)
-- **Why this size**: Base `<X>` (what that covers) + UI and browser SDKs `<X>` (what that covers) + content and external systems `<X>` (what that covers) + server render and shared-page risk `<X>` (what that covers)
+- **Dev Total SPs**: `<X.X> SP`
+- **Why this size**: <One plain-English sentence naming the work and the main risk. Keep factor arithmetic in the calculation table below the fence.>
 
 <!-- ========== TIER L (4.0+ SP or cross-repo) — Deep Feature & Integration ========== -->
 <!-- Use for multi-component vertical slices, Maps/SDK work, or multi-repo changes. -->
@@ -73,7 +73,7 @@ Choose **exactly one** tier structure below for the fenced block (delete the unu
 ## 1. What the customer sees today, and what changes
 - **Today**: <Complete sentences.>
 - **After this story**: <Complete sentences naming each customer-facing area the first time it appears.>
-- **Open assumption**: <The assumption and what we will build if Product does not reply, or "There is no open assumption. The written criteria and the later Product confirmation agree.">
+- **Open assumption**: <State the assumption and fallback. If Product has settled everything, say which requirement or later decision settles this story in one context-specific sentence; do not use a stock "There is no open assumption" opener.>
 
 ## 2. How the journey runs
 1. <What the customer does, and what the page shows before any shop data exists.>
@@ -84,8 +84,8 @@ Choose **exactly one** tier structure below for the fenced block (delete the unu
 - <Plain-English sentences for each content field, admin setting, or API we reuse. Say the fallback when a market has not filled a sentence in.>
 
 ## 4. Where the work lands
-- **`<repo>` / `<customer-facing area>`**: <Role in the journey and the surgical change. Do not lead with an internal section slug.>
-- **`<repo>` / `<customer-facing area>`**: <Role in the journey and the surgical change.>
+- **<Customer-facing area>**: <Role in the journey and the surgical change. Keep file paths, component names, state keys, and configuration namespaces in `agent-tech-spec.md`.>
+- **<Second customer-facing area, when needed>**: <Role in the journey and the surgical change.>
 
 ## 5. Limits, markets, and stories we depend on
 - **What the platform cannot do**: <Complete sentences. Name who acts, what the search or service actually returns, and what the customer therefore does not see. Example shape: "When a customer declines the location prompt, the page searches a 300-mile circle around that market's usual city, so shops outside that circle stay hidden until the customer types a place.">
@@ -98,8 +98,8 @@ Choose **exactly one** tier structure below for the fenced block (delete the unu
   - <Each bullet is one scenario: action, then expected result. Cover allow, decline, and timeout as separate sentences if those paths exist. Do not write a bare noun list.>
 
 ## 7. Estimated effort
-- **Dev Total SPs**: `<X.X> SP` (~`<X.X>` tracked developer days)
-- **Why this size**: Base `<X>` (what that covers) + UI and browser SDKs `<X>` + content and external systems `<X>` + server render and shared-page risk `<X>`
+- **Dev Total SPs**: `<X.X> SP`
+- **Why this size**: <One plain-English sentence naming the work and the main risk. Keep factor arithmetic in the calculation table below the fence.>
 - **Whether to split**: <If the total is 5.0 or more, say whether the team should keep one story or ship it as two pull requests, and why the pieces you would not split apart belong together.>
 ````
 
@@ -107,7 +107,7 @@ Choose **exactly one** tier structure below for the fenced block (delete the unu
 
 ## Dev Total SPs Calculation & Benchmark Breakdown (Do Not Paste into Jira)
 
-> Brompton rule: **`1.0 SP` ≈ 1 developer day ≈ 4 hours** of tracked coding, unit tests, story testing, and PR creation. Sprint capacity ≈ **9 SP** per developer per 2-week sprint.
+> Brompton rule: **`1.0 SP` ≈ 4 hours** of tracked coding, unit tests, story testing, and PR creation. Sprint capacity is approximately **9 SP** per developer per 2-week sprint.
 
 | Factor | Value (SP) | Evidence |
 | :--- | :--- | :--- |

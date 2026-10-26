@@ -102,9 +102,12 @@ For each file: current responsibility, surgical change, exports/callers to prese
 > Test file naming and commands depend on the repository: `.spec.ts` in `brompton-vsf`, `.spec.js` in `brompton-cornerstone`, `.test.ts` per function folder in `brompton-integrations`. See the command matrix in `/implement-ticket`.
 
 ### Unit test cases to add or update
-| Spec file | Case | Expected |
-| :--- | :--- | :--- |
-| `` `<path>.spec.ts` `` | <Scenario> | <Assertion> |
+
+Each row is one behavior. The oracle comes from the acceptance criteria or the approved fallback. It does not come from the implementation this spec is about to ask for. Name the exact input, including a boundary value when the code compares one. Name the one changed line the test must fail on if that line is reverted or flipped.
+
+| Spec file | Scenario and exact input | Oracle | Target mutant killed |
+| :--- | :--- | :--- | :--- |
+| `` `<path>.spec.ts` `` | <One behavior. Include the boundary value when the code compares one.> | <Expected result from the AC or the approved fallback> | <The line or binding this test fails on if reverted, for example a missing `:value`> |
 
 ### QA smoke (human)
 - [ ] Happy path: <steps>

@@ -230,6 +230,19 @@ if (fs.existsSync(workDir)) {
       if (artifactsOk) {
         pass(`${dirName}: valid (${m.workflowStage})`);
       }
+      if (fs.existsSync(path.join(workDir, dirName, 'engineering-manager-brief.md'))) {
+        const { auditTicket } = await import(
+          pathToFileURL(path.join(WORKSPACE, 'scripts', 'audit-manager-brief.mjs')).href
+        );
+        const audit = auditTicket(dirName, workDir);
+        if (audit.errors.length) {
+          fail(
+            `${dirName}: Engineering Manager Brief audit: ${audit.errors.map((e) => `${e.code} ${e.message}`).join('; ')}`
+          );
+        } else {
+          pass(`${dirName}: Engineering Manager Brief matches agent-tech-spec.md and manifest.json`);
+        }
+      }
     } catch (err) {
       fail(`${dirName}/manifest.json: JSON parse error (${err.message})`);
     }
@@ -336,15 +349,21 @@ async function runLiveBotChecks() {
   console.log('\n== 6. Live bot guards and session model');
   const unitFiles = [
     'dashboard/session-model.test.mjs',
+    'dashboard/ticket-artifacts.test.mjs',
+    'scripts/audit-manager-brief.test.mjs',
     'dashboard/agent-runner.test.mjs',
     'dashboard/request-guard.test.mjs',
+    'dashboard/robot-render-policy.test.mjs',
+    'dashboard/robot-companion.test.mjs',
+    'dashboard/three-vendor.test.mjs',
+    'dashboard/robot-contrast.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
   ];
   const sessionTest = spawnSync(process.execPath, ['--test', ...unitFiles.map((file) => path.join(WORKSPACE, file))], {
     encoding: 'utf8',
   });
-  if (sessionTest.status === 0) pass('session model, runner, request guard, MCP policy, and shell guard unit tests');
+  if (sessionTest.status === 0) pass('session model, ticket artifact, manager brief audit, runner, request guard, MCP policy, and shell guard unit tests');
   else fail(`bot unit tests failed:\n${sessionTest.stdout}\n${sessionTest.stderr}`);
 
   const hooksTemplate = fs.readFileSync(path.join(WORKSPACE, 'scripts', 'hooks', 'hooks.json'), 'utf8');

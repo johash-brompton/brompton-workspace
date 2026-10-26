@@ -1,6 +1,6 @@
 ---
 name: implement-ticket
-description: Executes an approved Brompton Technical Analysis in Ship Mode using Karpathy's Verifier-First Red-Green Loop, Ponytail 7-Rung Minimalism Ladder, Step Checkpoints, Fail Loud discipline, and Postman collection sync. Use ONLY when the user explicitly invokes /implement, /implement-ticket, or authorizes coding for a ticket.
+description: Executes an approved Brompton Technical Analysis in Ship Mode using Karpathy's Verifier-First Red-Green Loop, Ponytail 7-Rung Minimalism Ladder, Step Checkpoints, Fail Loud discipline, and Postman collection sync. After lint, a chat with browser tools runs the local storefront smoke and records it on the handover. Use ONLY when the user explicitly invokes /implement, /implement-ticket, or authorizes coding for a ticket.
 ---
 
 # `/implement` — Karpathy Red-Green Verifier Loop Implementation Skill
@@ -12,7 +12,7 @@ Always output this banner first:
 - **Single-Repo Implementation**: `🎯 Model Fit: Tier Standard | Operating Mode: Ship (Local Code & Test Loop)`
 - **Frontier Escalation Check**: Display `⚠️ FRONTIER MODEL ESCALATION RECOMMENDED (use the largest available model)` immediately if:
   1. The ticket requires changes across 2+ repositories,
-  2. A unit test fails **twice in a row** during the Red-Green loop, or
+  2. A behavioral assertion fails **twice in a row** during the Red-Green loop (a single test-file compile or harness repair does not count), or
   3. The change touches `brompton-cornerstone` checkout/payment state machines or complex Nuxt 2 `useAsync`/`ssrRef` hydration.
 
 ## 2. Pre-Implementation Gate Check (Human-in-the-Loop)
@@ -20,7 +20,7 @@ Always output this banner first:
 Before touching any file in `brompton-vsf`, `brompton-cornerstone`, or `brompton-integrations`:
 0. **Repository Mount Gate**: Resolve every repository in `manifest.json` `targetRepositories` at `./<repo>` or `../<repo>`. If a directory is missing, STOP and say so. Never invent test output for a repository that is not on disk.
 1. Read `.scratch/work/<TICKET-ID>/manifest.json`, `brief.md`, and **`agent-tech-spec.md`** (full 9-Point implementation spec). If `agent-tech-spec.md` is missing, fall back to `jira-tech-analysis.md`.
-1a. **Spec Completeness Gate**: The spec must have been written by `/technical-analysis`. If it still holds scaffold placeholders (for example `<One-sentence outcome>`, `<Scenario>`, `<Assertion>`, or `<path>`), STOP and send the user to `/technical-analysis <TICKET-ID>`.
+1a. **Spec Completeness Gate**: The spec must have been written by `/technical-analysis`. If it still holds scaffold placeholders (for example `<One-sentence outcome>`, `<Scenario>`, `<Assertion>`, `<path>`, or an empty Target mutant cell), STOP and send the user to `/technical-analysis <TICKET-ID>`.
 1b. **Jira Drift Gate**: If `manifest.json` `jiraSync.stale` is true (or `node dashboard/jira-sync.mjs check --slot-aware <TICKET-ID>` finds changes), STOP and show the alert. Ask the user to run `/sync-ticket <TICKET-ID>` first so code is never built against stale requirements. Continue only if the user explicitly says to proceed anyway.
 2. **Blocker Gate**: If any requirement in the ticket is still `RED`, stop and ask the user whether to:
    - Implement using the documented **Working Fallback**, or
@@ -30,25 +30,31 @@ Before touching any file in `brompton-vsf`, `brompton-cornerstone`, or `brompton
 
 ---
 
-## 3. The 6-Step Red-Green Verifier Loop
+## 3. The Red-Green Verifier Loop
 
 Copy and track this checklist:
 ```markdown
 - [ ] Step 1 (Read Before Write): Inspect target files, exports, types, shared callers, and existing `.spec.ts` files
 - [ ] Step 2 (Baseline Lock): Run existing unit tests for untouched shared callers and confirm GREEN baseline
-- [ ] Step 3 (Red Phase): Write/update unit test cases in `.spec.ts` for the new Acceptance Criteria and verify they FAIL
-- [ ] Step 4 (Green Phase): Implement minimal surgical code (Ponytail Rungs 1-6) until new and existing tests PASS. Circuit breaker: if a test fails twice in a row, STOP (see Key Loop Rules)
+- [ ] Step 3 (Red Phase): Write the new Acceptance Criteria tests. One behavior per `it`, or prove the event line runs during Red. Run ReadLints on each new or edited spec before Jest. Confirm they FAIL on the missing product behavior. Do not edit production code in this step
+- [ ] Step 4 (Green Phase): Implement minimal surgical code (Ponytail Rungs 1-6) until tests PASS. A test-only compile or harness error gets one repair. A behavioral assertion that fails twice stops the loop (see Key Loop Rules)
+- [ ] Step 4b (Diff-scoped mutation probe): For each changed logic or template binding, confirm the new test fails when that change is reverted or flipped, then passes when restored. If a survivor is not required by `agent-tech-spec.md`, STOP and ask the developer
 - [ ] Step 5 (Lint & Type Check + Postman Sync): Run the repository commands from section 4, and write a Postman request file only if an endpoint or payload changed
-- [ ] Step 6 (Handover Artifact): Read `.scratch/work/_templates/pr-and-qa-handover.template.md`, generate `.scratch/work/<TICKET-ID>/pr-and-qa-handover.md` from it, run the Humanizer pass on the two prose lists below, and update `manifest.json` (`workflowStage: "IN_REVIEW"`, `artifacts.prAndQaHandover: ".scratch/work/<TICKET-ID>/pr-and-qa-handover.md"`, `lastUpdated`)
+- [ ] Step 5b (Local browser smoke): Run section 5 against the local site. Record PASS, FAIL, or SKIPPED with the URL, the locale, and what was on screen. A run with no browser records SKIPPED and does not claim the page was tested
+- [ ] Step 6 (Handover Artifact): Read `.scratch/work/_templates/pr-and-qa-handover.template.md`, generate `.scratch/work/<TICKET-ID>/pr-and-qa-handover.md` from it, include the Step 5b record, run the Humanizer pass on the two prose lists below, and update `manifest.json` (`artifacts.prAndQaHandover`, `lastUpdated`, and `workflowStage: "IN_REVIEW"` only when section 5 allows it)
 ```
 
 ### Key Loop Rules:
-- **2x Failure Circuit Breaker**: When the same or any new test fails twice in a row after a fix attempt, make no third attempt and do not continue to Step 5 or 6. Show `⚠️ FRONTIER MODEL ESCALATION RECOMMENDED (use the largest available model)`, set `frontierEscalationRecommended: true` and `frontierEscalationReason` in `manifest.json`, summarise both failure outputs, and hand control back to the user.
-- **Step Checkpoints**: Report test runner output at Step 2 (Baseline), Step 3 (Red), and Step 4 (Green).
+- **ReadLints before Jest**: After creating or editing a `.spec.ts`, `.spec.js`, or `.test.ts` file, run ReadLints on that file before `yarn test` or `npm test`. A type error such as `TS2339` is a harness defect. Do not spend a Jest run on it.
+- **One behavior per test, and the event line must run in Red**: Put one customer-visible behavior in each new `it`. When a case must check a label and then an event, the Red run has to reach `setValue` or `trigger`. An early text assertion that fails first hides a broken event line until Green, which is how `BS-1461` burned both attempts. Do not edit production files while writing or repairing tests.
+- **Harness repair, once**: A test-only compile or harness error (a missing `HTMLSelectElement` cast, a shadowed Jest `it`, or `setValue` firing `change` on a `<select>` that listens for `input`) gets one repair when the product assertions that did run already match the spec. That repair does not set `frontierEscalationRecommended`.
+- **2x Behavioral Circuit Breaker**: When the same behavioral assertion, or a new one, fails twice after a product-code fix, make no third attempt and do not continue to Step 4b, Step 5, Step 5b, or Step 6. Show `⚠️ FRONTIER MODEL ESCALATION RECOMMENDED (use the largest available model)`, set `frontierEscalationRecommended: true` and `frontierEscalationReason` in `manifest.json`, summarise both failure outputs, and hand control back to the user.
+- **Step 4b, one mutant per changed line**: After Green, take each changed logic line or template binding. Revert or flip that one token (remove `:value`, flip `===` to `!==`, flip `<` to `<=`), run the new test, and confirm it fails. Restore the token and confirm it passes. A line with no covering assertion is a survivor. If `agent-tech-spec.md` does not say that boundary or value is required, stop and ask. Do not write the mutant's behavior into the test. Do not mutate language files, generated files, or lines outside the diff. Do not install Stryker or another mutation package for this check.
+- **Step Checkpoints**: Report test runner output at Step 2 (Baseline), Step 3 (Red), Step 4 (Green), and Step 4b (each mutant killed or surviving). At Step 5b, report the URL, the locale key, and what was on screen, or the skip reason.
 - **Fail Loud**: If Jest/Vitest or linters cannot execute in the local shell environment, state the exact error loudly and never claim tests passed without running them.
 - **Surgical Isolation**: Never alter shared helper behavior (e.g., `getFilteredStores` or `checkTestRidesAvailableAtStore`) unless the ticket explicitly requires changing `/find-a-store` or the store details page and their locking tests are intentionally updated.
 - **No Git Mutations**: Leave all changes unstaged or staged locally for the developer to inspect. Never run `git commit`, `git push`, or `gh pr create`.
-- **Humanizer pass (embedded, scoped)**: After the handover draft is written, read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md`. Rewrite only the **What Changed** bullets in the pull request fence and the **What was built** bullets in the QA fence. Leave the branch and commit block, both checklists, the environment bullets, and the test steps unchanged. Keep both fences and their order. The overrides win on conflict.
+- **Humanizer pass (embedded, scoped)**: After the handover draft is written, read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md`. Rewrite only the **What Changed** bullets in the pull request fence and the **What was built** bullets in the QA fence. Leave the branch and commit block, both checklists, the local browser smoke lines, the environment bullets, and the test steps unchanged. Keep both fences and their order. The overrides win on conflict.
 
 ## 4. Repository Command Matrix (run from the repository named, never from this workspace root)
 
@@ -60,3 +66,30 @@ Copy and track this checklist:
 | `brompton-integrations` | Per-function folder, for example `testride/functions/test-ride`. Files are `.test.ts`, so a `.spec.ts` is never discovered. | `npm run lint`, and `buildCommonLayer` / `buildModulesLayer` when a shared layer changed. `terraform fmt -check` and `terraform validate` for `.tf`, `sam validate` for `template.yaml`. | There is no root `package.json`. Set the working directory to the function folder. |
 
 **Postman**: none of the three repositories holds a Postman collection. When an endpoint or payload changes, write `.scratch/work/<TICKET-ID>/postman-collection.json` and list it in `manifest.json` `artifacts.postmanCollection`.
+
+**`brompton-vsf` Jest traps** (verified on `BS-1461`, `@vue/test-utils` 1.3 and `ts-jest` 27):
+
+- `wrapper.find('select').setValue(x)` dispatches `change`. A `<select>` that listens for `@input` stays silent. Set `(select.element as HTMLSelectElement).value = x`, then `await select.trigger('input')`.
+- `Wrapper.element` is typed as `Element`. Reading or writing `.value` needs `as HTMLInputElement` or `as HTMLSelectElement`. `StoreFinderDateTimePicker.spec.ts` already casts the input.
+- `import it from '~/lang/it.js'` shadows Jest's `it`. Alias it: `import itMessages from '~/lang/it.js'`.
+
+## 5. Local browser smoke (Step 5b)
+
+Run this after Step 5 passes and before the handover file is finalized. Use the `QA smoke` list in `agent-tech-spec.md`. The same step applies to a later storefront ticket whose proof is visible on the local site.
+
+**Skip, say so in the chat, and write `SKIPPED` with the reason.** Do not claim the page was tested.
+- This run has no browser tools. A dashboard `Run here` job starts `agent -p` with no browser attached. A browser call that fails because none is attached is the same skip. Do not substitute Playwright or a shell browser and then record a pass.
+- The proof is not on the local storefront. A Lambda or Terraform change has nothing to open. Payment, financing (Adyen, CycleScheme, JobRad), and a dealer email that actually sends stay human checks.
+- The local site is not running and cannot be started from the product repository.
+
+**When the proof is on screen** (`brompton-vsf` at `http://localhost:3000`):
+1. Use the browser tools on this chat. Open the local URL from the smoke list and perform the visible checks.
+2. One language per running dev server. `storefronts.config.ts` pins `localhost:3000` to the United States shop and reads `LOCALHOST_ISO_CODE` as a `StorefrontLocale` key: `BE`, `DE`, `ES`, `FR`, `GB`, `IT`, `JP`, `NL`, `SG`, `US`. Those keys load `en-BE`, `de-DE`, `es-ES`, `fr-FR`, `en-GB`, `it-IT`, `ja-JP`, `nl-NL`, `en-SG`, and `en-US`. A value such as `de-DE` is not a key, so the page stays on US English. Set the key in the shell that starts the server, then restart. In `brompton-vsf`, `yarn dev` starts Nuxt and the middleware. Find a Store is registered only when `NUXT_ENV_STORE_FINDER_ENABLED` is `true`. Do not edit the Windows hosts file. Do not start a second server for a second language. Stop the first, change the key, and start again.
+3. The shop name on that host stays United States. A foreign city in the results, or the American default city, is expected.
+4. Assert the copy or control this story changes. The map article, the store-type list, and another parked story may stay in English.
+5. Do not submit a form that emails a dealer, takes a payment, or places an order. On a booking story, choose the option, read the outgoing field (the option value or the form state), and stop before send.
+6. Write each check as `PASS`, `FAIL`, or `SKIPPED` with the URL, the `LOCALHOST_ISO_CODE` key, the locale that key loads, and what was on screen.
+
+If any check is `FAIL`, write it into the handover and leave `workflowStage` at `READY_TO_IMPLEMENT`. Set `IN_REVIEW` only when every check passed, or every check was skipped for a reason in this section.
+
+**Fail loud**: When the server is up on the wrong language, stop and name the `LOCALHOST_ISO_CODE` value. Do not record a pass for a locale the server did not load.

@@ -22,6 +22,7 @@ Copy and track this checklist:
 - [ ] Step 3: Check Cross-System Invariants (`.wiki/invariants/cross-system-contracts.md`)
 - [ ] Step 4: Audit Karpathy Simplicity & Taste (Bloat, dead flags, unnecessary abstractions)
 - [ ] Step 5: Audit 11-Storefront Multi-Market, Env Vars (`NUXT_ENV_*`), and Security/PII/GDPR
+- [ ] Step 5a: Audit new tests for one behavior per case, an oracle from the spec, and a killed mutant on each changed logic or template line
 - [ ] Step 6: Output structured Paged-Senior Verdict (`🔴 BLOCKER`, `🟡 NIT / SMELL`, `🟢 VERIFIED SAFE`). When there is no `🔴 BLOCKER`, set `manifest.json` `workflowStage` from `IN_REVIEW` to `DONE` and update `lastUpdated`. When a blocker exists, leave the stage at `IN_REVIEW`.
 ```
 
@@ -42,5 +43,8 @@ Copy and track this checklist:
 4. **Security, GDPR/PII & Analytics Hygiene**:
    - Zero raw or hashed customer PII (`email`, `phone`, `name`) in GTM `dataLayer` events.
    - No exposure of dealer emails when `Show_Email_on_COM__c` is `false` (unless explicitly authorized for backend-only submission).
-5. **Test Lock Completeness**:
-   - Do new unit tests test real behavior and edge cases (empty arrays, missing `storeName`, case-insensitive `'TRUE'`, equal distances) rather than tautological mock assertions?
+5. **Test Lock & Mutation Survivability**:
+   - Do new unit tests assert a specific value from the spec (empty arrays, missing `storeName`, case-insensitive `'TRUE'`, equal distances)? `toBeDefined()`, `toBeTruthy()`, and a status check where a specific value exists do not lock the change.
+   - Does each new `it` cover one behavior? An early text assertion that hides a `setValue` or `trigger` below it is assertion roulette. The event line has to be reachable on a failing run.
+   - For each changed logic line or template binding in the diff, would the new test fail if that token were reverted or flipped (`:value` removed, `===` to `!==`, `<` to `<=`)? A changed line with no such assertion is a survivor.
+   - If a survivor is not required by `agent-tech-spec.md`, the verdict is `🔴 BLOCKER` until a person decides. Do not accept a test that freezes the mutant into the suite.

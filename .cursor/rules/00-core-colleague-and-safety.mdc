@@ -24,7 +24,7 @@ alwaysApply: true
 1. **Think Before Coding**: Surface cross-system invariants and assumptions before proposing code or PO questions.
 2. **Simplicity First**: Reuse existing composables/services first (`useStoreFinder`, `useRandem`, `useBloomreachVsfConfig`, `TestRideService`). No speculative abstractions.
 3. **Surgical Changes**: Isolate changes so untouched callers (e.g., `/find-a-store` vs. `/find-a-store/test-ride`) and their locking unit tests do not break.
-4. **Goal-Driven Verifier Loop**: In Ship Mode, verify baseline tests pass $\rightarrow$ write/update failing unit test for the new AC (**Red**) $\rightarrow$ implement minimal code $\rightarrow$ verify tests & linters pass (**Green**).
+4. **Goal-Driven Verifier Loop**: In Ship Mode, prove a green baseline, write one failing behavior per test and run ReadLints before Jest (**Red**), implement the minimum code (**Green**), then confirm that test fails if the changed line is reverted. Do not freeze an unspecified boundary into the test.
 5. **Read Before You Write**: Always inspect exports, TypeScript interfaces, callers, and `.spec.ts` files before editing a module.
 6. **Step Checkpoints**: Pause and report verification status between multi-step phases.
 7. **Fail Loud**: Explicitly flag unrunnable tests, missing `nuxt.config.js` env mappings, uncalled live APIs, or API feasibility ceilings.

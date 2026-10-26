@@ -26,8 +26,8 @@ Copy and track this checklist:
 - [ ] Step 3: Classify failure source/type; score Severity vs. Priority separately; build Probable RCA (Symptom, Evidence, Candidate Cause, Confidence, Alternatives, Next Verification Step)
 - [ ] Step 4: Run Bug 3-Bucket Triage + recommend explicit Disposition
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/brief.md` from `_templates/bug-brief.template.md`, then run the Humanizer pass on the prose of sections 1, 2, and 4 (not the RCA hypothesis table)
-- [ ] Step 6: Write `po-questions.md` (@QA/@PO clarifications; Humanizer pass on the copy fence only) + dual fix plan (`jira-tech-analysis.md` Tier S/M/L + `agent-tech-spec.md` 9-Point) + Dev Total SPs
-- [ ] Step 7: Write/Update `manifest.json` with `ticketType: "BUG"`, `bugTriage`, and `devStoryPoints`
+- [ ] Step 6: Write `po-questions.md` (@QA/@PO clarifications; Humanizer pass on the copy fence only) + fix plan (`jira-tech-analysis.md` Tier S/M/L + `agent-tech-spec.md` 9-Point + derived `engineering-manager-brief.md`) + Dev Total SPs
+- [ ] Step 7: Write/Update `manifest.json` with `ticketType: "BUG"`, `bugTriage`, `devStoryPoints`, and the artifact paths, then run `node scripts/audit-manager-brief.mjs <TICKET-ID>`
 - [ ] Step 8: Baseline the Jira state with `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later comments raise a notification
 ```
 
@@ -84,7 +84,7 @@ Follow the same dual-output contract as `/technical-analysis` (see that skill fo
 
 1. **Calculate Dev Total SPs** (`baseScopeSp` + `uiAndSdkSp` + `cmsAndExternalSp` + `ssrAndBlastRadiusSp`) and assign Tier `S` / `M` / `L`.
 2. **`jira-tech-analysis.md`** — Size-adaptive Tier S/M/L Root Cause & Fix Plan for Three Amigos (symptom → probable cause → proposed fix in plain English; no line-number dumps on Tier S/M).
-3. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec with bug framing. Run Section 6 of `/technical-analysis` (Natural-Prose & Clarity Verification Checklist) on both files and rewrite any failing sentence. The nine points are:
+3. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec with bug framing. Run the ordered editorial pipeline in Section 6 of `/technical-analysis`, including the Jira reference set, sibling-story comparison, and `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every audit error and high-confidence repetition warning before the manifest is updated. The nine points are:
    - Executive Summary (symptom → probable cause → fix target repo)
    - System Invariants Protected
    - Implementation Approach (Ponytail Minimalism)
@@ -94,6 +94,7 @@ Follow the same dual-output contract as `/technical-analysis` (see that skill fo
    - CMS / Env / Config Dependencies
    - Security / PII / GDPR
    - Verifier Loop: reproduce with failing test first (**Red**) → surgical fix (**Green**) → QA smoke
+4. **`engineering-manager-brief.md`** — Derive it from the finished bug `agent-tech-spec.md` with `_templates/engineering-manager-brief.template.md` and the source map in `/technical-analysis` Section 4D. The approach states the Probable cause, its Confidence, and the Next Verification Step until that step has passed. Write a confirmed cause only for a Bucket A bug. Run `node scripts/audit-manager-brief.mjs <TICKET-ID>` and resolve every error.
 
 ### Stage 8 — Human Review Gate & Dashboard Sync
 - Set `manifest.ticketType` = `"BUG"`, fill `bugTriage` and `devStoryPoints`, set `workflowStage` (`BLOCKED_ON_PO` if Bucket B/C open; `READY_FOR_TECH_SPEC` or `READY_TO_IMPLEMENT` if Bucket A and Fix Plan complete).
@@ -108,7 +109,8 @@ Follow the same dual-output contract as `/technical-analysis` (see that skill fo
 2. **`po-questions.md`** — fenced copy block for `@QA` repro requests and/or `@PO` behavior/priority decisions; internal notes below.
 3. **`jira-tech-analysis.md`** — Tier S/M/L copy-ready Root Cause & Fix Plan for Jira.
 4. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec for `/implement-ticket`.
-5. **`manifest.json`** — `ticketType: "BUG"` + `bugTriage` + `devStoryPoints` matching `manifest.schema.json`.
+5. **`engineering-manager-brief.md`** — One-page brief for the engineering manager, derived from `agent-tech-spec.md`.
+6. **`manifest.json`** — `ticketType: "BUG"` + `bugTriage` + `devStoryPoints` + `artifacts.engineeringManagerBrief` matching `manifest.schema.json`.
 
 ## 5. Humanizer pass (embedded, scoped)
 
@@ -116,7 +118,7 @@ After the draft is written, read `.cursor/skills/humanizer/SKILL.md` and `.curso
 
 - **`brief.md` prose in sections 1, 2, and 4**: the walkthrough paragraphs, pitch, surgical-path lines, ready answers, and Bucket bullets. Keep every heading. Leave section 3, the RCA hypothesis table (Probable, Confidence, and Alternatives wording stays), code blocks, and Mermaid unchanged.
 - **`po-questions.md` copy fence only.** Leave the internal evidence section unchanged. When no question is open, the fence is one or two sentences (override 12).
-- The Jira fix-plan fence is covered by technical-analysis gate 9, which Stage 7 already runs. Do not run a second pass on `agent-tech-spec.md`.
+- The Jira fix-plan fence, the `engineering-manager-brief.md` fence, and `## How to Defend This in Refinement` prose are covered once by the technical-analysis editorial pipeline in Stage 7. The remaining `agent-tech-spec.md` prose receives gates 1–8 but no separate Humanizer rewrite.
 
 ## 6. Epistemic Separation (Bugs)
 Never mix in one paragraph:
