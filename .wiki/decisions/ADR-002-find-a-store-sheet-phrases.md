@@ -1,0 +1,38 @@
+# ADR-002 — Find a Store sheet phrases, with English filter and booking values
+
+- **Status**: Accepted as developer scope on 26 Oct 2026. This is not a Product confirmation. The 1 Sep 2026 acceptance criteria still say the copy is entirely in the local language. Present in the `brompton-vsf` working tree on top of `dev` @ `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`). Not committed.
+- **Ticket**: [BS-1461](https://brompton.atlassian.net/browse/BS-1461)
+- **Parent**: [BS-1443](https://brompton.atlassian.net/browse/BS-1443)
+- **Leaves parked**: [BS-1544](https://brompton.atlassian.net/browse/BS-1544) (store-type labels, parking lot 9 Sep 2026), [BS-2503](https://brompton.atlassian.net/browse/BS-2503) (dealer-email translation)
+
+## Context
+
+Vue i18n is the lookup that turns a phrase key into the sentence for the current shop. Belgium locale `en-BE` loads `en.js`, and a missing key falls back to `en-GB` (`i18n.config.ts:41-45` and `:63` on `0a068e28`). If UK English also lacks the key, the customer sees the key text.
+
+On `0a068e28` the result line is two lookups, a bold `$tc('Store count')` and `$t('available near')`, then the address (`pages/StoreFinder/StoreFinder.vue:28-30` and `:54-55`). Sindujan Krishnamoorthy asked on 7 Jul 2026 to keep that split, because the count is bold and the nearby words are not. The same comment records that "Try Brompton" was not found on the page. The only repository match is the Bloomreach Engage campaign name `Try Brompton Test Ride Dealer Email` (`integrations/src/testRide/testRideService.ts:73`).
+
+The store-type option value is the English `name`, and submit finds the filter object by that name. The bike-type option value is the attribute id (`C_Line_Dealer__c` or `*`). `getFilteredStores` matches that id. The booking list submits the English label (`C Line` or `Not Sure`) to the dealer email and to `book_a_test_ride_form.bike_type`.
+
+The translation sheet covers Germany, France, Italy, Japan, the Netherlands, and Spain. It leaves some labels in English, and some cells are wrong or blank. The Dutch All Stores cell is `Namiddag`, the Dutch word for afternoon.
+
+## Decision
+
+1. This story updates the phrases the translation sheet already lists, on `lang/de.js`, `lang/fr.js`, `lang/es.js`, `lang/it.js`, `lang/nl.js`, and `lang/ja.js`. The code key spelling wins over a lowercase sheet label. A blank sheet cell is not written. `en.js`, `en-US.js`, and `en-SG.js` stay as they are. The United Kingdom, the United States, Singapore, Belgium, and Global stay on those English files.
+2. `Store count` becomes `{n}` with no plural pipe. `available near` becomes the sheet's nearby phrase: DE `Händler in der Nähe`, FR `Magasins à proximité`, ES `Tiendas disponibles cerca`, IT `Negozi disponibili nelle vicinanze`, NL `Nabije beschikbare winkels`, JA `お近くの店舗`. The result line stays two lookups.
+3. The bike-type option shows `$t(bikeType.name)` and keeps `:value` as `bikeType.value`. The booking option shows `$t(option)` and keeps `:value="option"`, so the dealer email and `bike_type` stay the English label. Omitting `:value` would submit the translated sentence.
+4. The store-type dropdown stays `{{ storeType.name }}` with `:value="storeType.name"`. That list belongs to parked BS-1544. Do not paste the sheet's store-type column. Dutch All Stores `Namiddag`, Dutch Electric Bike Retailers `Electric Only`, and Italian `Rivendiri Electric` are bad cells.
+5. Morning and Afternoon stay as they already match the sheet, including Dutch `Ochtend` and `Middag`. The date picker treats the last word of the chosen value as the time. Japanese `As soon as possible` becomes `最短でのご案内を希望`. Submit copies `i18n.t('As soon as possible')` into preferred date and preferred time before the last-word split, so that dictionary value is what the enquiry stores.
+6. Line names such as `C Line` are not added as keys. A missing key falls back to the key text, so a blank Japanese model cell still shows the English product name. Japanese `First Name` / `Last Name` (swapped at `ja.js:83-84`) and the `Message` warning sentence stay, because they are not in the sheet and the account screens share the name keys.
+7. Map, Grid, Store Details, the service labels `Test rides` and `Workshop and servicing`, the Bloomreach article `find-a-store-page-container`, the marketing tick box, the country list, and the missing `Use my current location` key stay as they are. This story adds no `dataLayer` field.
+
+## Consequences
+
+- Working-tree citations, until the developer commits: `brompton-vsf` @ `0a068e28` + working tree (BS-1461) — `StoreFinderForm.vue:66-71`, `StoreFinderContactFormField.vue:39`, `lang/de.js:437-438` and `:514-517`, `lang/ja.js:408`, `:443`, and `:504`. The lock is `tests/unit/lang/findAStoreCopy.spec.ts`.
+- A later request to translate the whole page starts from the leftover list in `.scratch/work/BS-1461/agent-tech-spec.md` section 5. It needs replacement copy before the store-type list is wrapped in `$t`.
+- Changing Japanese `As soon as possible` changes the string stored on the enquiry, not only the label.
+
+## Evidence
+
+- Developer scope close: 26 Oct 2026, recorded in `.scratch/work/BS-1461/brief.md` section 2.3 and `po-questions.md`.
+- Local smoke on `http://localhost:3000` passed for `DE`, `NL`, `JP`, and `GB` without sending a booking (`pr-and-qa-handover.md`).
+- Code on `0a068e28` for the fallback, the result line, and the Engage campaign name, as cited in Context.

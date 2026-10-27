@@ -3,7 +3,7 @@
 - **Repository**: `brompton-vsf`
 - **Branch**: `dev`
 - **Last Verified Commit**: `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`)
-- **Last Updated**: `2026-10-14`
+- **Last Updated**: `2026-10-26` (BS-1461 working-tree copy trap; commit citations still `0a068e28`)
 - **Status**: Live repo-map (replaces the onboarding baseline)
 - **Related Pages**: [brompton-cornerstone.md](brompton-cornerstone.md), [brompton-integrations.md](brompton-integrations.md), [cross-system-contracts.md](../invariants/cross-system-contracts.md)
 
@@ -108,3 +108,5 @@ JobRad is registered as a middleware integration at `middleware.config.js:220-22
 5. **Global is a real storefront with commerce switched off.** `eCommDisabled: true` and locale `en-GB` (`storefronts.config.ts:178-185`). Localhost defaults to the United States (`storefronts.config.ts:214-216`).
 
 6. **Production logs drop info and warn.** `useLogger` (`composables/useLogger/index.ts:21-23`, `:56-63`).
+
+7. **Find a Store sheet phrases (working tree, not on this commit).** [ADR-002](../decisions/ADR-002-find-a-store-sheet-phrases.md) updates six language files and two display lookups. The store-type value and the booking bike value stay English. Cite `brompton-vsf` @ `0a068e28` + working tree (BS-1461) — `StoreFinderForm.vue:66-71` and `StoreFinderContactFormField.vue:39`. Do not attribute those lines to `0a068e28`.

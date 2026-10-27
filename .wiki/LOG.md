@@ -555,3 +555,114 @@
 - **Verified**: `npm test` passed, including the new inference tests. The headless probe used the same flags as the Jira check and did not call Jira.
 - **Not done**: `node dashboard/jira-sync.mjs check BS-3804` was not run. A successful check writes `jiraSync` on the ticket manifest, and this change does not ack baselines or edit manifests. The CLI still treats a late exec reply after `turnEnded` as a server error. That bug is Cursor's, and `probe-cli-session.log` is the evidence to send them.
 - **Safety**: Jira stays read-only. Git commit, push, merge, and rebase stay blocked. No product repository was edited.
+
+## [2026-10-26] evolve | Local browser smoke step in /implement-ticket
+- **Mode**: `feature`
+- **Why**: `/implement-ticket` ended at lint, so a visible storefront change such as the Find a Store copy on BS-1461 stayed a human checklist. Step 5b opens the local site when the chat has browser tools. A dashboard Run here job records that the page was not opened.
+- **Layer 3 Files Updated**: `.cursor/skills/implement-ticket/SKILL.md` (Step 5b), `.scratch/work/_templates/pr-and-qa-handover.template.md`, `.cursor/skills/humanizer/brompton-overrides.md`, `USAGE_GUIDE.md` Stage 5. `.claude/skills/` was mirrored with `scripts/setup-workspace.ps1`. `AGENTS.md` and `README.md` still match their skill lists.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75). No `.mdc` file was edited.
+- **Behavior**: After lint, the skill runs the QA smoke from `agent-tech-spec.md` on `http://localhost:3000`. `LOCALHOST_ISO_CODE` is a `StorefrontLocale` key (`DE` loads `de-DE`; `de-DE` leaves the page on US English). One language runs per dev server. A form that emails a dealer, takes a payment, or places an order is not submitted. A failed check leaves `workflowStage` at `READY_TO_IMPLEMENT`.
+- **Verified**: `npm test` passed, including the 75-line cap and `.cursor/` to `.claude/` mirror parity.
+- **Safety**: Jira stays read-only. Commit, push, merge, rebase, and pull request creation stay with the developer. No product repository was edited. BS-1461 was not implemented.
+
+## [2026-10-26] evolve | Mutation-aware verifier loop
+- **Mode**: `feature`
+- **Why**: The BS-1461 booking test stacked three checks in one case, so the broken `setValue` line never ran during Red. The second failure was a missing `HTMLSelectElement` cast, and the two-failure stop treated that compile error as a product bug. A green test still does not show that removing the changed binding would fail the test.
+- **Layer 3 Files Updated**: `.cursor/skills/implement-ticket/SKILL.md` (ReadLints before Jest, one behavior per test, one harness repair, Step 4b changed-line check, Vue Test Utils traps), `.cursor/skills/technical-analysis/SKILL.md`, `.scratch/work/_templates/agent-tech-spec.template.md` (oracle and target mutant columns), `.cursor/skills/senior-review/SKILL.md` (dimension 5), `AGENTS.md` rule 4, `.cursor/rules/00-core-colleague-and-safety.mdc` rule 4, `USAGE_GUIDE.md` stages 4–6 and the model table. `.claude/skills/` mirrored by `scripts/setup-workspace.ps1`.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75)
+- **Behavior**: Red tests isolate one behavior and pass the editor type check before Jest. A test-only compile or harness error gets one repair and does not raise the frontier flag. A behavior check that fails twice still stops the loop. After Green, each changed logic line or template binding is reverted once. The new test must fail, then pass when the line is restored. A survivor the spec does not require stops the run. No mutation package is installed.
+- **Safety**: Jira stays read-only. Commit, push, merge, rebase, and pull request creation stay with the developer.
+
+## [2026-10-26] implement | BS-1461 booking-option test repaired
+- **Why**: The booking test compiled after the select element was cast to `HTMLSelectElement`. Removing `:value="option"` made that test expect `Not Sure` and receive nothing. Removing `$t(bikeType.name)` made the bike-type test expect the translated label and receive `C Line`. Both lines were restored.
+- **Verified**: 7 suites, 94 tests passed. `yarn lint` on the changed Vue, spec, and language paths passed with `--max-warnings 0`. ReadLints reported no errors on the three spec files.
+- **Not verified on screen**: `http://localhost:3000` did not answer within 5 seconds. The handover records Step 5b as `SKIPPED`. No dealer email was sent.
+- **Safety**: Nothing was committed or pushed. Jira was not edited.
+
+## [2026-10-26] evolve | Premium Jira Technical Analysis prose
+- **Mode**: `feature`
+- **Why**: Ten Jira analyses showed repeated disclaimers, platform explanations, QA sentence shapes, and sizing prose even after the existing Humanizer pass. The template also described one story point as both one developer day and four tracked hours.
+- **Layer 3 Files Updated**: `.cursor/skills/humanizer/` (three selective references, skill routing, Brompton overrides), `.cursor/skills/technical-analysis/SKILL.md`, `.cursor/skills/triage-bug/SKILL.md`, `.cursor/skills/sync-ticket/SKILL.md`, `.scratch/work/_templates/jira-tech-analysis.template.md`, `scripts/audit-jira-prose.mjs`, `scripts/audit-jira-prose.test.mjs`, `package.json`, `AGENTS.md`, `README.md`, and `USAGE_GUIDE.md`. `.claude/skills/` was mirrored with `scripts/setup-workspace.ps1`.
+- **Pilot Artifacts Updated**: `BS-3812`, `BS-3803`, and `BS-1461` Jira Technical Analysis fences now use customer-facing area names, plain-English sizing reasons, shorter story-specific context, and no SP-to-days conversion.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75). No `.mdc` file was edited.
+- **Verified**: `npm test` passed, including mirror parity and safety guards. `npm run test:prose-audit` passed 4 tests. The three pilot analyses passed the prose audit with 0 errors and 0 warnings.
+- **Source**: The new references adapt useful structural checks from Brylie Christopher Oxley's Apache-2.0 `ai-humanizer` references. Brompton excludes forced idioms, visceral wording, punctuation injection, and perplexity targets because Jira technical prose must remain precise.
+- **Safety**: Jira stayed read-only. Git commit, push, merge, rebase, and pull request creation stayed with the developer. No product repository was edited.
+
+---
+
+## [2026-10-26] stow | BS-1461 — Find a Store sheet phrases
+- **Pages Updated**: `.wiki/decisions/ADR-002-find-a-store-sheet-phrases.md` (created), `.wiki/domain/find-a-store.md`, `.wiki/domain/book-a-test-ride.md`, `.wiki/invariants/cross-system-contracts.md`, `.wiki/architecture/brompton-vsf.md`, `.wiki/INDEX.md`. `wikiStowed` set on `.scratch/work/BS-1461/manifest.json`.
+- **Key Knowledge Compounded**: Developer scope on 26 Oct 2026, not a Product confirmation. Six language files take the sheet phrases. `Store count` is `{n}` and `available near` is the nearby phrase. The bike-type label and the booking option go through Vue i18n. Search keeps `bikeType.value`. The booking `:value` stays the English label, so the dealer email and `bike_type` stay English. The store-type list stays with parked BS-1544. Japanese `As soon as possible` (`最短でのご案内を希望`) is the string submit stores. Citations are `brompton-vsf` @ `0a068e28` + working tree (BS-1461). The phrases are not on the commit.
+- **Graphify**: `scripts/graphify-sync.ps1` refreshed the workspace graph (7830 nodes). `lang/de.js` and the other dictionary files yielded no symbols. `tests/unit/lang/findAStoreCopy.spec.ts` is node `vsf::tests_unit_lang_findastorecopy_spec`. `save-result` and `reflect` wrote `.scratch/graphify/workspace/graphify-out/memory/` and `reflections/LESSONS.md`.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. `.wiki/raw/` was not touched.
+
+---
+
+## [2026-10-26] query-fileback | Brommie design-lab renderer
+- **Pages Updated**: `.wiki/architecture/dashboard-robot.md` (created), `.wiki/INDEX.md`.
+- **What changed**: The dashboard robot now loads Three.js r186 from `/vendor/three/` (`three@0.186.1`). Selected, lead, helper, and static tiers live in `dashboard/public/robot-render-policy.js`. The shell is powder coat, the joints are brass, and the visor is smoked glass. Role colour stays on the eyes, chest lamp, and active hologram.
+- **Measured on this machine**: One selected robot with the small glow was about 1.1 to 2.1 ms p95. Eight mixed robots summed to about 4.7 ms of per-robot p95. A direct scene is about 72 to 85 draw calls. The glow stayed on for the selected robot only.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-26] query-fileback | Brommie highlight tune
+- **Pages Updated**: `.wiki/architecture/dashboard-robot.md`, `.wiki/INDEX.md`.
+- **What changed**: The dashboard robot no longer runs a bloom pass. Eyes, the status lamp, and the hologram stay emissive, with a soft radial sprite and circular eye glints. Selected and lead robots both cap the pixel ratio at 2. Helpers stay at 1.
+- **Measured with the tab visible**: Selected robot about 1.2 ms p95 at 1x and about 1.7 ms p95 at 2x. A full-size robot that is not selected was about 3 ms p95 at 2x, with a 408×432 canvas. Helper canvas stayed 136×144.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-26] query-fileback | Brommie data ritual
+- **Pages Updated**: `.wiki/architecture/dashboard-robot.md`.
+- **What changed**: Reading, searching, and consulting now run an arrive, inspect, file, and rest packet loop in `dashboard/public/robot-companion.js`. The head follows the packet instead of a fixed point. Thinking looks down at the chest. A nearby pointer pulls the packet and the gaze a bounded amount. Clicking during a ritual pulses the chest lamp through `stage.acknowledge()` (wired in `dashboard/public/robot-pod.js`).
+- **Measured with the tab visible**: With `?robotBench=3`, the selected, helper, and lead robots ran at 1.1 to 1.8 ms p95 with 76 draw calls each. Reduced motion dropped to the static tier.
+- **Verified**: `node --test dashboard/` passed 75 tests, including new ritual phase, transition, pointer-reach, and nearness tests.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+
+---
+
+## [2026-10-26] evolve | Engineering Manager Brief for Technical Analysis meetings
+- **Mode**: `feature`
+- **Why**: The developer presented each technical solution to the engineering manager by talking through the Jira Technical Analysis on a call. That text is written for the Jira field and the Three Amigos, and it does not show which files change, how the change stays contained, or how we prove nothing else breaks. The new brief answers those questions on one page with a small flow diagram.
+- **Layer 3 Files Updated**:
+  - **New**: `.scratch/work/_templates/engineering-manager-brief.template.md`, `scripts/audit-manager-brief.mjs`, `scripts/audit-manager-brief.test.mjs`, `dashboard/ticket-artifacts.mjs`, `dashboard/ticket-artifacts.test.mjs`, `dashboard/public/tech-spec-mode.js`
+  - **Updated**: `.cursor/skills/technical-analysis/SKILL.md` (Step 8b, section 4D source map, Phase C scope), `.cursor/skills/triage-bug/SKILL.md` (Stage 7 brief with probable cause, confidence, and next check), `.cursor/skills/sync-ticket/SKILL.md` (rebuild the brief from the agent spec, audit before `ack`), `.cursor/skills/humanizer/brompton-overrides.md` (protected brief headings, labels, columns, and Mermaid), `.scratch/work/_templates/manifest.schema.json` (`artifacts.engineeringManagerBrief`), `dashboard/server.mjs`, `dashboard/public/app.js`, `dashboard/public/index.html`, `dashboard/public/styles.css`, `dashboard/jira-sync.mjs` (`targetsFor` exported, brief listed when present), `dashboard/session-model.mjs` (brief edits map to Spec Forge), `dashboard/jira-sync.test.mjs`, `dashboard/session-model.test.mjs`, `scripts/verify-workspace.mjs`, `package.json` (`brief:audit`, `test:brief-audit`), `AGENTS.md`, `README.md`, `USAGE_GUIDE.md`. `.claude/skills/` was mirrored with `npm run setup`.
+- **Source of truth**: `agent-tech-spec.md` and `manifest.json` stay canonical. The brief is derived from them and carries no line numbers. The audit fails a brief whose files, estimate, tier, commit, repositories, or specification basis disagree with those sources, or that hides an open decision.
+- **Dashboard behavior**: The Tech Spec tab gains a Manager Brief mode. It is the default when the brief exists and falls back to the Jira view for older tickets. Present opens a wide dialog that can be printed, and Copy Manager Brief copies the fenced block.
+- **Smoke Artifacts**: `BS-3799` (Tier S, 1.0 SP) and `BS-3800` (Tier M, 2.0 SP) received real briefs and manifest pointers, and both passed the audit. A temporary copy of the `BS-3800` brief with one file row removed and a changed estimate failed with `MISSING_FILE` and `ESTIMATE_MISMATCH`. No other historical ticket was given a brief.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75). No `.mdc` rule was added or edited for this feature.
+- **Verified**: `npm test` passed, including mirror parity, the manager brief audit on both smoke tickets, and the new ticket artifact and audit unit tests. A local dashboard check on port 4399 showed Manager Brief as the default on `BS-3800`, the Jira fallback with "Manager Brief (not generated)" on `BS-1461`, a working Present dialog at full width, and Escape closing it.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] evolve | Closed Product Owner fences are checked
+- **Mode**: `feature`
+- **Why**: On 22 Oct 2026 the BS-3800 question file was rewritten as a confirmation note after Dave answered. The zero-question rule already required one or two sentences, and no check read the saved fence, so the note stayed in the copy block.
+- **Layer 3 Files Updated**: `scripts/audit-po-questions.mjs`, `scripts/audit-po-questions.test.mjs`, `.cursor/skills/refine-story/SKILL.md`, `.cursor/skills/triage-bug/SKILL.md`, `.cursor/skills/sync-ticket/SKILL.md`, `.scratch/work/_templates/po-questions.template.md`, `scripts/verify-workspace.mjs`, `package.json` (`po:audit`, `test:po-audit`), `README.md`, `USAGE_GUIDE.md`. `.claude/skills/` was mirrored with `npm run setup`.
+- **Behavior**: When `openPoQuestionsCount` is 0, the audit fails a heading, a list, options, a confirmation note, an internal path, more than two sentences, or a second sentence that restates the decision. A second sentence may name Legal, Engage, Google Tag Manager, Engineering, designs, or another ticket. The count is saved before the audit, and the audit runs before the Jira baseline. Open questions stay in their existing fences.
+- **Artifacts**: Closed fences on BS-1461, BS-3795, BS-3800, BS-3801, BS-3803, BS-3804, BS-3805, BS-3806, BS-3807, BS-3809, BS-3812, and BS-3813 now match that shape. BS-3800's copy fence is the closed sentence. BS-3803's copy fence is the closed sentence, and the internal notes still hold the empty-state path and the 15 Oct location decision.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75). No `.mdc` file was edited.
+- **Verified**: The auditor's 7 unit tests passed, including the original BS-3800 confirmation block. `npm run po:audit` passed every ticket fence. `npm test` passed, including mirror parity, the safety guards, and the new fence check.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] evolve | Implementation Blueprint diagram
+- **Mode**: `feature`
+- **Why**: The Technical Analysis meeting needed one view that shows the whole implementation, including files, external systems, and the proof, without calling the page an engineering-manager brief.
+- **Layer 3 Files Updated**:
+  - **New**: `.scratch/work/_templates/implementation-plan.schema.json`, `scripts/spec-projection.mjs`, `scripts/audit-implementation-blueprint.mjs`, `scripts/audit-implementation-blueprint.test.mjs`, `scripts/implementation-plan.test.mjs`, `scripts/migrate-implementation-blueprint.mjs`, `scripts/build-blueprint-vendor.mjs`, `dashboard/public/blueprint-model.js`, `dashboard/blueprint-rete/entry.js`, `dashboard/public/vendor/implementation-blueprint.js`
+  - **Renamed**: `implementation-blueprint.template.md` replaces the old brief template. The old audit script and template were removed.
+  - **Updated**: `.cursor/skills/technical-analysis/SKILL.md`, `.cursor/skills/triage-bug/SKILL.md`, `.cursor/skills/sync-ticket/SKILL.md`, `.cursor/skills/humanizer/brompton-overrides.md`, `.scratch/work/_templates/manifest.schema.json`, `dashboard/server.mjs`, `dashboard/public/app.js`, `dashboard/public/index.html`, `dashboard/public/styles.css`, `dashboard/public/tech-spec-mode.js`, `dashboard/ticket-artifacts.mjs`, `dashboard/jira-sync.mjs`, `dashboard/session-model.mjs`, their tests, `scripts/verify-workspace.mjs`, `package.json`, `AGENTS.md`, `README.md`, `USAGE_GUIDE.md`. `.claude/skills/` was mirrored with `npm run setup`.
+- **Behavior**: `agent-tech-spec.md` stays the source for `/implement-ticket`. `implementation-plan.json` and `implementation-blueprint.md` are projections of that spec. The Tech Spec tab opens on the read-only diagram. The written blueprint, the Jira analysis, and the agent spec stay as the other modes. A missing or invalid plan shows an empty state and is not rebuilt from the markdown.
+- **Artifacts**: BS-1461, BS-3795, BS-3799, BS-3800, BS-3801, BS-3802, BS-3803, BS-3804, and BS-3812 now have both files. Existing written prose on BS-1461, BS-3799, and BS-3800 was renamed and kept. A second migration run reported the workspace already up to date.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75). No `.mdc` file was edited.
+- **Verified**: `npm test` passed, including mirror parity and the blueprint audit on every ticket that has one. The audit reported 0 errors and 6 warnings. On `http://127.0.0.1:4401`, BS-3800 opened on the diagram with 13 nodes, 12 edges, and 5 lanes. Search, lane filters, arrow keys, fit, reset, the inspector, light and dark backgrounds, the written document, Present, and print all worked. Print showed the five lane headings and hid the live canvas. BS-3798, which has no plan, showed the empty state. No visible label said Engineering Manager Brief.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] evolve | Adaptive interactive Implementation Blueprint
+- **Mode**: `feature`
+- **Why**: The first blueprint used one generic layout, split the plan across JSON and Markdown, and made the implementation flow difficult to explain. The replacement adapts its runtime path and numbered build steps to each story, while keeping evidence available without crowding the main canvas.
+- **Contract**: `implementation-plan.json` is the only blueprint artifact. Version 2 requires story-specific runtime nodes and edges, numbered build steps attached to that runtime path, role metadata, display-only statuses, structured evidence, open decisions, source-backed snippets, affected files, tests, and systems. The generated `implementation-blueprint.md` artifact and its template were removed.
+- **Dashboard behavior**: The Tech Spec view renders a runtime spine with attached implementation steps. Product, Developer, QA, and Risks presets change the visible emphasis. Search, Previous and Next navigation, expand and collapse, pan and zoom, a minimap, an evidence drawer, dark and light themes, and presentation mode keep the plan explorable without changing its saved statuses.
+- **Artifacts migrated**: BS-1461, BS-3795, BS-3799, BS-3800, BS-3801, BS-3802, BS-3803, BS-3804, and BS-3812 now use version 2 plans. Obsolete blueprint Markdown files and manifest references were removed.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75).
+- **Verified**: `npm run brief:audit` passed all nine plans with 0 errors and 0 warnings. `npm test`, focused blueprint tests, JavaScript syntax checks, `npm run blueprint:build`, and `git diff --check` passed. Browser smoke checks on BS-3800 covered the Developer preset, build-step collapse and expansion, presentation mode, its evidence drawer, and dark and light themes.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
