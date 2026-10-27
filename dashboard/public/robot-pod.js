@@ -18,6 +18,35 @@ const STATUS_LABELS = { done: 'Done', stopped: 'Stopped', error: 'Error', waitin
 const escapeHtml = (value = '') =>
   String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
+function benchState(count) {
+  const roles = [
+    { id: 'lead-liaison', label: 'Lead Liaison', accent: '#3b82f6', prop: 'blueprint-cube' },
+    { id: 'ba-refinement-analyst', label: 'BA Refinement Analyst', accent: '#f59e0b', prop: 'holo-clipboard' },
+    { id: 'codebase-navigator', label: 'Codebase Navigator', accent: '#06b6d4', prop: 'scanner-loupe' },
+    { id: 'blast-radius-auditor', label: 'Blast-Radius Auditor', accent: '#10b981', prop: 'hex-shield' },
+    { id: 'wiki-cartographer', label: 'Wiki Cartographer', accent: '#a855f7', prop: 'knowledge-tome' },
+    { id: 'colleague-teacher', label: 'Colleague Teacher', accent: '#14b8a6', prop: 'holo-pointer' },
+  ];
+  const agents = [];
+  for (let i = 0; i < count; i += 1) {
+    const helper = i % 2 === 1;
+    agents.push({
+      id: i === 0 ? PRIMARY_ID : `bench-${i}`,
+      name: i === 0 ? 'Brommie' : `Bench ${i}`,
+      primary: i === 0,
+      parentId: helper ? agents[i - 1].id : null,
+      role: roles[i % roles.length].id,
+      zone: 'idle-lounge',
+      activityState: i === 0 ? 'idle' : 'scanning',
+      action: null,
+      message: 'Bench',
+      source: i === 0 ? 'fallback' : 'cursor',
+      runStatus: 'idle',
+    });
+  }
+  return { agents, roles, zones: [{ id: 'idle-lounge', label: 'Standby Dock' }], skills: [], maxAgents: 8 };
+}
+
 export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }) {
   const $ = (id) => document.getElementById(id);
   const layer = $('robotSquadLayer');
@@ -29,6 +58,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     toggleLabel: $('toggleRobotPodLabel'),
     countBadge: $('robotAgentCountBadge'),
     tethers: $('robotTetherLayer'),
+    live: $('robotLiveStatus'),
     header: $('robotPodDragHandle'),
     name: $('robotPodName'),
     source: $('robotPodSource'),
@@ -98,7 +128,11 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
 
   // --- Preview mode -------------------------------------------------------
 
-  const previewOn = new URLSearchParams(window.location.search).get('robotPreview') === '1';
+  const query = new URLSearchParams(window.location.search);
+  const previewOn = query.get('robotPreview') === '1';
+  const frozenPreview = query.get('robotFrozen') === '1';
+  const benchCount = Math.max(0, Math.min(8, Number(query.get('robotBench') || 0) || 0));
+  const statsOn = query.get('robotStats') === '1' || benchCount > 0;
   const previewCycle = [...ROBOT_ACTIONS, ...ROBOT_STATES];
   let previewIndex = 0;
 
@@ -140,6 +174,13 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     el.classList.toggle('is-helper', pod.helper);
     layer.appendChild(el);
     bindDragSurface(pod, pod.canvas, { toggleMenuOnClick: true });
+    pod.canvas.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      pod.stage?.acknowledge();
+      const same = selectedAgent()?.id === pod.id;
+      selectAgent(pod.id, { openMenu: same ? !model.menuOpen : true });
+    });
     bindDragSurface(pod, pod.cloud, { toggleMenuOnClick: false });
     pod.bubble.addEventListener('click', (event) => {
       const link = event.target.closest('[data-open-ticket]');
@@ -163,6 +204,9 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       theme: getTheme(),
       accent: role?.accent || FALLBACK_ACCENT,
       prop: role?.prop,
+      frozen: frozenPreview,
+      detail: pod.helper ? 'simple' : 'full',
+      presentation: { selected: pod.id === model.selectedId, helper: pod.helper },
     });
     pod.loading = false;
     if (pod.disposed) {
@@ -200,6 +244,10 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       activityState: agent.activityState,
       action: agent.action,
       actionLabel: agent.actionLabel,
+    });
+    pod.stage.setPresentation?.({
+      selected: agent.id === (selectedAgent()?.id || model.selectedId),
+      helper: Boolean(agent.parentId),
     });
   }
 
@@ -356,18 +404,29 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
 
   /** Opens or closes the controls popover. Closing also folds away the Start a run form. */
   function setMenu(open) {
+    const wasOpen = model.menuOpen;
     model.menuOpen = Boolean(open) && model.visible;
     const host = selectedPod();
     if (model.menuOpen && host && els.menu.parentElement !== host.el) host.el.appendChild(els.menu);
     els.menu.classList.toggle('hidden', !model.menuOpen);
-    for (const pod of model.pods.values()) pod.el.classList.toggle('menu-open', model.menuOpen && pod === host);
+    for (const pod of model.pods.values()) {
+      pod.el.classList.toggle('menu-open', model.menuOpen && pod === host);
+      pod.canvas?.setAttribute('aria-expanded', String(model.menuOpen && pod === host));
+    }
     els.menu.classList.toggle('has-session', model.menuOpen && !els.panel.classList.contains('hidden'));
     if (!model.menuOpen) {
       els.form.classList.add('hidden');
       resetShipPrompt();
+      const trigger = model.menuTrigger;
+      model.menuTrigger = null;
+      if (wasOpen && trigger?.isConnected) trigger.focus();
       return;
     }
     alignMenu();
+    if (!wasOpen) {
+      model.menuTrigger = document.activeElement;
+      queueMicrotask(() => $('robotWaveBtn')?.focus());
+    }
   }
 
   // --- Rendering ----------------------------------------------------------
@@ -412,7 +471,8 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     pod.el.classList.toggle('hooks-silent', Boolean(agent.primary && model.hooksSilent));
     const working = agent.activityState !== 'idle' || agent.runStatus === 'running' || agent.runStatus === 'waiting';
     pod.el.classList.toggle('is-working', working);
-    pod.canvas.setAttribute('aria-label', `${agent.name}: ${agent.message || ''}`);
+    pod.canvas.setAttribute('aria-label', `${agent.name}: ${agent.message || 'Standing by'}`);
+    pod.canvas.setAttribute('aria-expanded', String(model.menuOpen && agent.id === selectedAgent()?.id));
     renderBubble(pod, agent);
     syncStage(pod);
   }
@@ -425,8 +485,8 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
         const remove = agent.primary
           ? ''
           : `<button type="button" class="robot-chip-remove" data-remove-agent="${escapeHtml(agent.id)}" aria-label="Remove ${escapeHtml(agent.name)}" title="Remove agent">&times;</button>`;
-        return `<span class="robot-chip ${active ? 'active' : ''}" role="tab" aria-selected="${active}" data-select-agent="${escapeHtml(agent.id)}" style="--robot-accent:${escapeHtml(role?.accent || FALLBACK_ACCENT)}" title="${escapeHtml(agent.message || '')}">
-          <span class="robot-chip-dot"></span>${escapeHtml(agent.name)}${remove}</span>`;
+        return `<span class="robot-chip-wrap"><button type="button" class="robot-chip ${active ? 'active' : ''}" role="tab" aria-selected="${active}" data-select-agent="${escapeHtml(agent.id)}" style="--robot-accent:${escapeHtml(role?.accent || FALLBACK_ACCENT)}" title="${escapeHtml(agent.message || '')}">
+          <span class="robot-chip-dot"></span>${escapeHtml(agent.name)}</button>${remove}</span>`;
       })
       .join('');
     const full = list.filter((agent) => !agent.primary).length >= (model.agentState?.maxAgents || 8);
@@ -568,6 +628,12 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     if (model.menuOpen) setMenu(true);
     renderRoster(list);
     els.countBadge.textContent = String(list.filter((item) => !item.primary).length || list.length);
+    const liveSig = `${agent.id}|${statusOf(agent)}|${agent.action || ''}|${agent.message || ''}`;
+    if (els.live && liveSig !== model.liveSignature) {
+      model.liveSignature = liveSig;
+      const label = STATUS_LABELS[statusOf(agent)] || 'Standing by';
+      els.live.textContent = `${agent.name}. ${label}. ${agent.message || ''}`;
+    }
   }
 
   function selectAgent(id, { openMenu = model.menuOpen } = {}) {
@@ -918,7 +984,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
           savePositions();
           alignMenu();
         } else if (!dragConfirmed && toggleMenuOnClick && !isRightClickSpin) {
-          pod.stage?.wave();
+          pod.stage?.acknowledge();
           const same = selectedAgent()?.id === pod.id;
           selectAgent(pod.id, { openMenu: same ? !model.menuOpen : true });
         }
@@ -955,8 +1021,17 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     };
   }
 
+  if (benchCount > 0) {
+    model.visible = true;
+    model.agentState = benchState(benchCount);
+  }
   applyVisibility();
-  // If the first overview load fails, the robots still come up from /api/agents.
+  if (benchCount > 0) render();
+  if (statsOn) {
+    window.__brommieStats = () =>
+      [...model.pods.values()].map((pod) => ({ id: pod.id, helper: pod.helper, ...(pod.stage?.getStats?.() || { mode: 'loading' }) }));
+  }
+
   (async () => {
     for (let attempt = 0; attempt < 6 && !model.agentState; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 2500 * (attempt + 1)));
@@ -966,7 +1041,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
 
   return {
     setAgentState(next) {
-      if (!next) return;
+      if (benchCount > 0 || !next) return;
       model.agentState = next;
       render();
       if (!els.form.classList.contains('hidden')) renderSpawnOptions();

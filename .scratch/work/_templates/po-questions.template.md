@@ -6,7 +6,7 @@
 
 ## Copy-Ready Block for Jira / Product Owner
 
-> **When no question is open** (`openPoQuestionsCount` is 0), replace the whole fenced block below with one or two sentences: no product decision is open on `<TICKET-ID>`, plus any dependency that is not Product's (for example Legal copy or an Engage template edit). Do not restate the acceptance criteria to the Product Owner.
+> **When no question is open** (`openPoQuestionsCount` is 0), replace the whole fenced block below with one or two sentences of plain prose. The first sentence says no product decision is open on `<TICKET-ID>`. A second sentence may name a dependency that is not Product's, such as Legal copy, an Engage template edit, Google Tag Manager, or another ticket. Do not add a heading, a list, options, or an optional confirmation comment. Do not restate the acceptance criteria to the Product Owner. Save the count in `manifest.json`, then `node scripts/audit-po-questions.mjs <TICKET-ID>` fails the file when this shape is missed.
 
 ````markdown
 ## Questions for Product (<TICKET-ID>)

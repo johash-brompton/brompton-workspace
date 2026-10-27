@@ -2,6 +2,18 @@
 
 import './api-token.js';
 import { initRobotPod } from './robot-pod.js';
+import { resolveTechSpecMode, techSpecArtifactKey } from './tech-spec-mode.js';
+import {
+  ROLE_PRESETS,
+  adjacentSequenceId,
+  allItems,
+  layoutBlueprint,
+  matchingItemIds,
+  moveSelection,
+  sequenceBoundary,
+  structuralProblems,
+  visiblePlan,
+} from './blueprint-model.js';
 
 let robotPod = null; // 3D agent companion pod, created in init()
 
@@ -10,7 +22,13 @@ const state = {
   activeView: 'tickets',
   activeTicketId: null,
   activeTicketSubTab: 'overview', // 'overview' | 'po' | 'techspec' | 'prqa'
-  activeTechSpecMode: 'jira', // 'jira' | 'agent'
+  activeTechSpecMode: null, // null opens the Implementation Blueprint | 'blueprint' | 'jira' | 'agent'
+  blueprintPresentOpen: false,
+  blueprintQuery: '',
+  blueprintSelectedId: null,
+  blueprintRole: 'overview',
+  blueprintHiddenStepIds: [],
+  blueprintDrawerOpen: true,
   isEditingTicketArtifact: false,
   showTicketProperties: false,
   acFilter: 'ALL', // 'ALL' | 'RED' | 'GREEN' (requirement cards on Overview)
@@ -80,6 +98,7 @@ const ARTIFACT_FILENAMES = {
   poQuestions: 'po-questions.md',
   jiraTechAnalysis: 'jira-tech-analysis.md',
   agentTechSpec: 'agent-tech-spec.md',
+  implementationPlan: 'implementation-plan.json',
   prAndQaHandover: 'pr-and-qa-handover.md',
 };
 
@@ -89,8 +108,20 @@ const TIER_LABELS = {
   L: 'Tier L: Deep Slice',
 };
 
-function getTechSpecArtifactKey() {
-  return state.activeTechSpecMode === 'agent' ? 'agentTechSpec' : 'jiraTechAnalysis';
+function getTechSpecArtifactKey(ticket) {
+  return techSpecArtifactKey(resolveTechSpecMode(state.activeTechSpecMode, ticket));
+}
+
+let blueprintMount = null;
+let presentBlueprintMount = null;
+let blueprintGeneration = 0;
+let blueprintOpenSection = 'what-happens';
+let blueprintOpenSectionItemId = null;
+
+function destroyBlueprintMount() {
+  blueprintGeneration += 1;
+  blueprintMount?.destroy?.();
+  blueprintMount = null;
 }
 
 function formatDevSpBadge(devStoryPoints) {
@@ -1386,13 +1417,253 @@ function renderUnscaffoldedPreviewHtml(child) {
   `;
 }
 
+function statusLabel(status) {
+  return {
+    ready: 'Ready',
+    blocked: 'Blocked',
+    depends_on: 'Depends on',
+    complete: 'Complete',
+  }[status] || status;
+}
+
+function activeBlueprintView(plan) {
+  return visiblePlan(plan, state.blueprintRole);
+}
+
+function renderSnippet(snippet) {
+  return `
+    <article class="bp-snippet">
+      <header>
+        <span class="bp-snippet-kind">${escapeHtml(snippet.kind === 'verified' ? 'Verified current code' : 'Proposed change')}</span>
+        <span>${escapeHtml(snippet.title || snippet.sourceSection || '')}</span>
+      </header>
+      <pre><code>${escapeHtml(snippet.code || '')}</code></pre>
+    </article>`;
+}
+
+function openBlueprintSection(itemId) {
+  if (blueprintOpenSectionItemId !== itemId) {
+    blueprintOpenSectionItemId = itemId;
+    blueprintOpenSection = 'what-happens';
+  }
+  return blueprintOpenSection;
+}
+
+function renderBlueprintSection(id, title, body, openSection) {
+  return `
+    <details class="bp-accordion-item" data-bp-section="${escapeHtml(id)}"${openSection === id ? ' open' : ''}>
+      <summary>${escapeHtml(title)}</summary>
+      <div class="bp-accordion-body">${body}</div>
+    </details>`;
+}
+
+function renderInspector(plan, prefix = 'blueprint') {
+  const view = activeBlueprintView(plan);
+  const items = allItems(view).filter((item) => !state.blueprintHiddenStepIds.includes(item.id));
+  const selected = items.find((item) => item.id === state.blueprintSelectedId) || items[0] || null;
+  state.blueprintSelectedId = selected?.id || null;
+  if (!selected) return '<p class="text-muted">No step matches the current filters.</p>';
+  const info = selected.evidence || {};
+  const list = (entries, renderItem) =>
+    entries?.length ? `<ul>${entries.map((item) => `<li>${renderItem(item)}</li>`).join('')}</ul>` : '<p class="text-muted">None in this step.</p>';
+  const boundary = sequenceBoundary(plan, selected.id, state.blueprintRole);
+  const openSection = openBlueprintSection(selected.id);
+  const section = (id, title, body) => renderBlueprintSection(id, title, body, openSection);
+  return `
+    <div class="bp-inspector-nav">
+      <button type="button" class="btn btn-secondary btn-xs" id="${prefix}PreviousBtn"${boundary.atStart ? ' disabled' : ''}>Previous</button>
+      <button type="button" class="btn btn-secondary btn-xs" id="${prefix}NextBtn"${boundary.atEnd ? ' disabled' : ''}>Next</button>
+      <button type="button" class="btn btn-secondary btn-xs" id="${prefix}DrawerCloseBtn">Hide details</button>
+    </div>
+    <div class="bp-inspector-scroll">
+      <p class="bp-kicker">${selected.itemType === 'step' ? `Build step ${selected.number}` : `Runtime ${selected.order}`}</p>
+      <h3>${escapeHtml(selected.title)}</h3>
+      <span class="bp-status" data-status="${escapeHtml(selected.status)}">${escapeHtml(statusLabel(selected.status))}</span>
+      <p>${escapeHtml(selected.outcome)}</p>
+      <div class="bp-accordion">
+        ${section('what-happens', 'What happens', `<p>${escapeHtml(info.narrative || '')}</p>`)}
+        ${section('files', 'Files', list(info.files, (file) => `<code>${escapeHtml(file.path)}</code> — ${escapeHtml(file.detail || file.change || '')}`))}
+        ${section('code', 'Code', info.snippets?.length ? info.snippets.map(renderSnippet).join('') : '<p class="text-muted">The specification does not quote code for this step.</p>')}
+        ${section('contracts', 'Contracts', list(info.contracts, (item) => escapeHtml(item)))}
+        ${section('dependencies', 'Dependencies', list(info.dependencies, (item) => escapeHtml(item)))}
+        ${section('decisions', 'Decisions', list(info.decisions, (item) => `${escapeHtml(item.status)}: ${escapeHtml(item.summary)}`))}
+        ${section('tests', 'Tests', list(info.tests, (item) => `<code>${escapeHtml(item.specFile)}</code> — ${escapeHtml(item.scenario)} Expected: ${escapeHtml(item.oracle)}`))}
+        ${section('markets', 'Markets', `<p>${escapeHtml(info.markets || 'The specification does not name a market difference for this step.')}</p>`)}
+        ${section('customer-data', 'Customer data', `<p>${escapeHtml(info.security || 'No new customer data is named for this step.')}</p>`)}
+        ${section('sources', 'Source in the specification', list(info.sources, (item) => `Section ${escapeHtml(item.section)}: ${escapeHtml(item.note)}`))}
+      </div>
+    </div>
+  `;
+}
+
+function wireBlueprintAccordion(inspector) {
+  const items = [...(inspector?.querySelectorAll('.bp-accordion-item') || [])];
+  let syncing = false;
+  items.forEach((item) => {
+    item.addEventListener('toggle', () => {
+      if (syncing) return;
+      if (item.open) {
+        blueprintOpenSection = item.getAttribute('data-bp-section') || 'what-happens';
+        syncing = true;
+        items.forEach((other) => {
+          if (other !== item) other.open = false;
+        });
+        syncing = false;
+        return;
+      }
+      if (!items.some((other) => other.open)) blueprintOpenSection = '';
+    });
+  });
+}
+
+function wireBlueprintInspector(ticket, root = document, prefix = 'blueprint', mount = blueprintMount) {
+  const inspectorId = prefix === 'presentBlueprint' ? 'blueprintPresentInspector' : 'blueprintInspector';
+  wireBlueprintAccordion(root.querySelector?.(`#${inspectorId}`));
+  root.querySelector?.(`#${prefix}PreviousBtn`)?.addEventListener('click', () => {
+    const next = adjacentSequenceId(ticket.implementationPlan, state.blueprintSelectedId, 'previous', state.blueprintRole);
+    if (next) selectBlueprintItem(ticket, next, { root, prefix, mount: mount || (prefix === 'presentBlueprint' ? presentBlueprintMount : blueprintMount) });
+  });
+  root.querySelector?.(`#${prefix}NextBtn`)?.addEventListener('click', () => {
+    const next = adjacentSequenceId(ticket.implementationPlan, state.blueprintSelectedId, 'next', state.blueprintRole);
+    if (next) selectBlueprintItem(ticket, next, { root, prefix, mount: mount || (prefix === 'presentBlueprint' ? presentBlueprintMount : blueprintMount) });
+  });
+  root.querySelector?.(`#${prefix}DrawerCloseBtn`)?.addEventListener('click', () => {
+    if (prefix === 'presentBlueprint') {
+      root.querySelector?.('#blueprintPresentStage')?.classList.add('drawer-closed');
+      const inspector = root.querySelector?.('#blueprintPresentInspector');
+      if (inspector) inspector.hidden = true;
+    } else {
+      state.blueprintDrawerOpen = false;
+      renderTicketDetail();
+    }
+  });
+}
+
+function selectBlueprintItem(ticket, id, { root = document, prefix = 'blueprint', mount = blueprintMount } = {}) {
+  state.blueprintSelectedId = id;
+  mount?.setSelected(id);
+  const inspector = root.querySelector?.(`#${prefix === 'presentBlueprint' ? 'blueprintPresentInspector' : 'blueprintInspector'}`);
+  if (inspector) {
+    inspector.innerHTML = renderInspector(ticket.implementationPlan, prefix);
+    wireBlueprintInspector(ticket, root, prefix, mount);
+  }
+}
+
+function renderBlueprintPanel(ticket) {
+  if (!ticket.implementationPlan) {
+    return `<div class="blueprint-empty"><p>No adaptive implementation plan yet. Run <code>/technical-analysis</code> to author <code>implementation-plan.json</code> from the AI Agent Spec.</p></div>`;
+  }
+  const problems = ticket.implementationPlanError
+    ? [ticket.implementationPlanError]
+    : structuralProblems(ticket.implementationPlan);
+  if (problems.length) {
+    return `<div class="blueprint-empty"><p>The implementation plan cannot be shown.</p><ul>${problems
+      .map((problem) => `<li>${escapeHtml(problem)}</li>`)
+      .join('')}</ul></div>`;
+  }
+  const plan = ticket.implementationPlan;
+  const roleButtons = ROLE_PRESETS.map(
+    (role) =>
+      `<button type="button" class="btn btn-xs ${state.blueprintRole === role.id ? 'btn-primary' : 'btn-secondary'}" data-blueprint-role="${role.id}">${escapeHtml(role.label)}</button>`
+  )
+    .join('');
+  const visibleSteps = activeBlueprintView(plan).buildSteps || [];
+  const allStepsHidden = visibleSteps.length > 0 && visibleSteps.every((step) => state.blueprintHiddenStepIds.includes(step.id));
+  return `
+    <div class="blueprint-shell">
+      <header class="blueprint-summary">
+        <div>
+          <p class="bp-kicker">${escapeHtml(plan.ticketId)} · ${escapeHtml(String(plan.estimate?.total ?? 'Unsized'))} SP · Tier ${escapeHtml(plan.estimate?.tier || '?')}</p>
+          <h3>${escapeHtml(plan.title)}</h3>
+          <p>${escapeHtml(plan.summary)}</p>
+        </div>
+      </header>
+      <div class="blueprint-toolbar">
+        <input type="search" id="blueprintSearch" placeholder="Search steps, files, systems" value="${escapeHtml(
+          state.blueprintQuery
+        )}" aria-label="Search the implementation plan">
+        <button type="button" class="btn btn-secondary btn-xs" id="blueprintFitBtn">Fit</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="blueprintToggleStepsBtn">${allStepsHidden ? 'Expand build steps' : 'Collapse build steps'}</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="blueprintDrawerToggleBtn">${state.blueprintDrawerOpen ? 'Hide details' : 'Show details'}</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="blueprintResetBtn">Reset</button>
+        <div class="bp-legend">
+          <span class="edge-runtime">Runtime flow</span>
+          <span class="edge-build">Build link</span>
+        </div>
+      </div>
+      <div class="bp-role-presets" role="tablist" aria-label="Blueprint audience view">${roleButtons}</div>
+      <div class="blueprint-stage ${state.blueprintDrawerOpen ? '' : 'drawer-closed'}">
+        <div id="blueprintCanvas" class="blueprint-canvas"></div>
+        <aside id="blueprintInspector" class="blueprint-inspector" aria-live="polite" ${state.blueprintDrawerOpen ? '' : 'hidden'}>${renderInspector(plan)}</aside>
+      </div>
+    </div>`;
+}
+
+function blueprintPrintOutline(plan) {
+  const runtime = [...(plan.runtimeNodes || [])]
+    .sort((a, b) => a.order - b.order)
+    .map((node) => `<article><h4>${node.order}. ${escapeHtml(node.title)}</h4><p>${escapeHtml(node.outcome)}</p></article>`)
+    .join('');
+  const steps = [...(plan.buildSteps || [])]
+    .sort((a, b) => a.number - b.number)
+    .map((step) => `<article><h4>Build ${step.number}. ${escapeHtml(step.title)}</h4><p>${escapeHtml(step.outcome)}</p></article>`)
+    .join('');
+  return `<section><h3>How the finished change runs</h3>${runtime}</section><section><h3>How we will build it</h3>${steps}</section>`;
+}
+
+async function mountActiveBlueprint() {
+  const canvas = document.getElementById('blueprintCanvas');
+  const ticket = state.overview?.tickets?.find((item) => item.manifest.ticketId === state.activeTicketId);
+  if (!canvas || !ticket?.implementationPlan || structuralProblems(ticket.implementationPlan).length) return;
+  const generation = blueprintGeneration;
+  const plan = activeBlueprintView(ticket.implementationPlan);
+  if (!plan.runtimeNodes.length) {
+    canvas.innerHTML = '<p class="blueprint-empty">No steps match the current filters.</p>';
+    return;
+  }
+  try {
+    const module = await import('/vendor/implementation-blueprint.js');
+    if (generation !== blueprintGeneration) return;
+    const layout = layoutBlueprint(ticket.implementationPlan, {
+      role: state.blueprintRole,
+      collapsedStepIds: state.blueprintHiddenStepIds,
+    });
+    blueprintMount = await module.mountBlueprint(canvas, plan, {
+      selectedId: state.blueprintSelectedId,
+      role: state.blueprintRole,
+      hiddenStepIds: state.blueprintHiddenStepIds,
+      highlightIds: matchingItemIds(plan, state.blueprintQuery),
+      onSelect(id) {
+        selectBlueprintItem(ticket, id);
+      },
+      onKey(direction, currentId) {
+        const next = moveSelection(allItems(layout.view), layout.positions, currentId, direction);
+        selectBlueprintItem(ticket, next);
+      },
+    });
+    if (generation !== blueprintGeneration) {
+      blueprintMount?.destroy?.();
+      blueprintMount = null;
+    }
+  } catch (error) {
+    if (generation !== blueprintGeneration) return;
+    canvas.innerHTML = `<p class="blueprint-empty">The diagram could not be opened. ${escapeHtml(
+      error.message || 'Unknown error'
+    )}</p>`;
+  }
+}
+
 function renderTicketDetail() {
+  destroyBlueprintMount();
   const pane = document.getElementById('ticketDetailPane');
   if (!pane) return;
   const key = [
     state.activeTicketId,
     state.activeTicketSubTab,
     state.activeTechSpecMode,
+    state.blueprintRole,
+    state.blueprintHiddenStepIds.join(','),
+    state.blueprintDrawerOpen,
     state.previewRoadmapChild?.ticketId || '',
     state.isEditingTicketArtifact,
   ].join('|');
@@ -1401,6 +1672,7 @@ function renderTicketDetail() {
   applyPersistedDetails(pane);
   pane.scrollTop = keepScroll;
   lastDetailKey = key;
+  void mountActiveBlueprint();
 }
 
 function renderTicketDetailInner() {
@@ -1435,7 +1707,7 @@ function renderTicketDetailInner() {
   const stages = Object.keys(STAGE_LABELS);
   const currentArtifactKey =
     state.activeTicketSubTab === 'techspec'
-      ? getTechSpecArtifactKey()
+      ? getTechSpecArtifactKey(ticket)
       : TAB_TO_ARTIFACT_KEY[state.activeTicketSubTab] || 'brief';
   const currentFileName = ARTIFACT_FILENAMES[currentArtifactKey];
   const dsp = m.devStoryPoints || null;
@@ -1585,48 +1857,53 @@ function renderTicketDetailInner() {
       </div>
     `;
   } else if (state.activeTicketSubTab === 'techspec') {
-    const isAgentMode = state.activeTechSpecMode === 'agent';
+    const mode = resolveTechSpecMode(state.activeTechSpecMode);
     const jiraBody = copy.jiraTechAnalysisBlock || ticket.rawArtifacts?.jiraTechAnalysis || '';
     const agentBody = copy.agentTechSpecBlock || ticket.rawArtifacts?.agentTechSpec || '';
+    const modeCopy = {
+      blueprint: {
+        title: 'Implementation Blueprint',
+        subtitle: 'The finished runtime path with the numbered implementation sequence attached',
+        copyButton: `<button class="btn btn-secondary" id="presentBlueprintBtn">Present</button>`,
+        body: renderBlueprintPanel(ticket),
+      },
+      jira: {
+        title: 'Jira Technical Analysis',
+        subtitle: 'Size-adaptive Tier S / M / L copy for the Jira Technical Analysis field (Three Amigos)',
+        copyButton: `<button class="btn btn-primary" id="copyJiraTechBlockBtn">Copy for Jira</button>`,
+        body: renderMarkdown(jiraBody || '_No Jira Technical Analysis yet._'),
+      },
+      agent: {
+        title: 'AI Agent Technical Spec',
+        subtitle: 'Full 9-Point implementation detail for /implement-ticket and /senior-review',
+        copyButton: `<button class="btn btn-primary" id="copyAgentTechBlockBtn">Copy AI Spec</button>`,
+        body: renderMarkdown(agentBody || '_No AI Agent Spec yet. Run `/technical-analysis` to generate `agent-tech-spec.md`._'),
+      },
+    }[mode];
+    const modeButton = (id, label) =>
+      `<button type="button" class="tech-spec-mode-btn ${mode === id ? 'active' : ''}" data-tech-mode="${id}">${label}</button>`;
     documentBodyHtml = `
       <div class="doc-surface">
         ${renderDevSpCardHtml(dsp)}
         <div class="tech-spec-mode-toggle" role="tablist" aria-label="Tech Spec view mode">
-          <button type="button" class="tech-spec-mode-btn ${
-            !isAgentMode ? 'active' : ''
-          }" data-tech-mode="jira">Jira Technical Analysis (Human / Three Amigos)</button>
-          <button type="button" class="tech-spec-mode-btn ${
-            isAgentMode ? 'active' : ''
-          }" data-tech-mode="agent">AI Agent Spec (9-Point Implementation)</button>
+          ${modeButton('blueprint', 'Implementation Blueprint')}
+          ${modeButton('jira', 'Jira Technical Analysis (Human / Three Amigos)')}
+          ${modeButton('agent', 'AI Agent Spec (9-Point Implementation)')}
         </div>
         <div class="doc-action-bar">
           <div>
-            <h3 class="doc-section-title">${
-              isAgentMode ? 'AI Agent Technical Spec' : 'Jira Technical Analysis'
-            }</h3>
-            <p class="doc-section-subtitle">${
-              isAgentMode
-                ? 'Full 9-Point implementation detail for /implement-ticket and /senior-review'
-                : 'Size-adaptive Tier S / M / L copy for the Jira Technical Analysis field (Three Amigos)'
-            }</p>
+            <h3 class="doc-section-title">${modeCopy.title}</h3>
+            <p class="doc-section-subtitle">${modeCopy.subtitle}</p>
           </div>
           <div class="doc-action-buttons">
             <button class="btn btn-secondary btn-slash-quick" data-cmd="/technical-analysis ${escapeHtml(m.ticketId)}">
               Copy <code>/technical-analysis</code>
             </button>
             <button class="btn btn-secondary" id="toggleEditArtifactBtn">Edit</button>
-            ${
-              isAgentMode
-                ? `<button class="btn btn-primary" id="copyAgentTechBlockBtn">Copy AI Spec</button>`
-                : `<button class="btn btn-primary" id="copyJiraTechBlockBtn">Copy for Jira</button>`
-            }
+            ${modeCopy.copyButton}
           </div>
         </div>
-        ${
-          isAgentMode
-            ? renderMarkdown(agentBody || '_No AI Agent Spec yet. Run `/technical-analysis` to generate `agent-tech-spec.md`._')
-            : renderMarkdown(jiraBody || '_No Jira Technical Analysis yet._')
-        }
+        ${modeCopy.body}
       </div>
     `;
   } else if (state.activeTicketSubTab === 'prqa') {
@@ -1859,6 +2136,48 @@ function renderTicketDetailInner() {
       `Copied AI Agent Spec for ${m.ticketId}`
     );
   });
+  document.getElementById('presentBlueprintBtn')?.addEventListener('click', () => {
+    openBlueprintPresentation(ticket);
+  });
+  document.getElementById('blueprintSearch')?.addEventListener('input', (event) => {
+    state.blueprintQuery = event.target.value;
+    const caret = event.target.selectionStart;
+    renderTicketDetail();
+    const again = document.getElementById('blueprintSearch');
+    if (again) {
+      again.focus();
+      again.setSelectionRange(caret, caret);
+    }
+  });
+  document.getElementById('blueprintFitBtn')?.addEventListener('click', () => {
+    void blueprintMount?.fit?.();
+  });
+  document.getElementById('blueprintToggleStepsBtn')?.addEventListener('click', () => {
+    const steps = activeBlueprintView(ticket.implementationPlan).buildSteps || [];
+    const allHidden = steps.length > 0 && steps.every((step) => state.blueprintHiddenStepIds.includes(step.id));
+    state.blueprintHiddenStepIds = allHidden ? [] : steps.map((step) => step.id);
+    renderTicketDetail();
+  });
+  document.getElementById('blueprintDrawerToggleBtn')?.addEventListener('click', () => {
+    state.blueprintDrawerOpen = !state.blueprintDrawerOpen;
+    renderTicketDetail();
+  });
+  document.getElementById('blueprintResetBtn')?.addEventListener('click', () => {
+    state.blueprintQuery = '';
+    state.blueprintRole = 'overview';
+    state.blueprintHiddenStepIds = [];
+    state.blueprintDrawerOpen = true;
+    state.blueprintSelectedId = null;
+    renderTicketDetail();
+  });
+  pane.querySelectorAll('[data-blueprint-role]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.blueprintRole = button.getAttribute('data-blueprint-role') || 'overview';
+      state.blueprintSelectedId = null;
+      renderTicketDetail();
+    });
+  });
+  wireBlueprintInspector(ticket);
   pane.querySelectorAll('[data-tech-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.activeTechSpecMode = btn.getAttribute('data-tech-mode') || 'jira';
@@ -2150,6 +2469,103 @@ function closeEpicDiagramModal() {
   state.epicDiagramEpicId = null;
   state.epicDiagramSelectedId = null;
   document.getElementById('epicDiagramModal')?.classList.add('hidden');
+}
+
+function openBlueprintPresentation(ticket) {
+  const modal = document.getElementById('blueprintPresentModal');
+  const live = document.getElementById('blueprintPresentLive');
+  const inspector = document.getElementById('blueprintPresentInspector');
+  const controls = document.getElementById('blueprintPresentControls');
+  const stage = document.getElementById('blueprintPresentStage');
+  const outline = document.getElementById('blueprintPrintOutline');
+  if (!modal || !live || !inspector || !controls || !stage || !outline) return;
+  document.getElementById('blueprintPresentTitle').textContent = `Implementation Blueprint · ${ticket.manifest.ticketId}`;
+  if (!ticket.implementationPlan || structuralProblems(ticket.implementationPlan).length) return;
+  state.blueprintPresentOpen = true;
+  document.body.classList.add('blueprint-presenting');
+  modal.classList.remove('hidden');
+  stage.classList.remove('drawer-closed');
+  inspector.hidden = false;
+  inspector.innerHTML = renderInspector(ticket.implementationPlan, 'presentBlueprint');
+  outline.innerHTML = blueprintPrintOutline(ticket.implementationPlan);
+  const roleButtons = ROLE_PRESETS.map(
+    (role) =>
+      `<button type="button" class="btn btn-xs ${state.blueprintRole === role.id ? 'btn-primary' : 'btn-secondary'}" data-present-blueprint-role="${role.id}">${escapeHtml(role.label)}</button>`
+  ).join('');
+  controls.innerHTML = `
+    <div class="bp-role-presets">${roleButtons}</div>
+    <div class="blueprint-present-actions">
+      <button type="button" class="btn btn-secondary btn-xs" id="presentBlueprintFitBtn">Fit</button>
+      <button type="button" class="btn btn-secondary btn-xs" id="presentBlueprintToggleStepsBtn">Toggle build steps</button>
+      <button type="button" class="btn btn-secondary btn-xs" id="presentBlueprintShowDrawerBtn">Show details</button>
+    </div>`;
+  presentBlueprintMount?.destroy?.();
+  presentBlueprintMount = null;
+  const plan = activeBlueprintView(ticket.implementationPlan);
+  const layout = layoutBlueprint(ticket.implementationPlan, {
+    role: state.blueprintRole,
+    collapsedStepIds: state.blueprintHiddenStepIds,
+  });
+  import('/vendor/implementation-blueprint.js')
+    .then((module) => module.mountBlueprint(live, plan, {
+      role: state.blueprintRole,
+      hiddenStepIds: state.blueprintHiddenStepIds,
+      selectedId: state.blueprintSelectedId,
+      highlightIds: matchingItemIds(plan, state.blueprintQuery),
+      onSelect(id) {
+        selectBlueprintItem(ticket, id, {
+          root: modal,
+          prefix: 'presentBlueprint',
+          mount: presentBlueprintMount,
+        });
+      },
+      onKey(direction, currentId) {
+        const next = moveSelection(allItems(layout.view), layout.positions, currentId, direction);
+        selectBlueprintItem(ticket, next, {
+          root: modal,
+          prefix: 'presentBlueprint',
+          mount: presentBlueprintMount,
+        });
+      },
+    }))
+    .then((mount) => {
+      if (!state.blueprintPresentOpen) {
+        mount?.destroy?.();
+        return;
+      }
+      presentBlueprintMount = mount;
+    })
+    .catch((error) => {
+      live.innerHTML = `<p class="blueprint-empty">The diagram could not be opened. ${escapeHtml(error.message || '')}</p>`;
+    });
+  controls.querySelectorAll('[data-present-blueprint-role]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.blueprintRole = button.getAttribute('data-present-blueprint-role') || 'overview';
+      state.blueprintSelectedId = null;
+      openBlueprintPresentation(ticket);
+    });
+  });
+  document.getElementById('presentBlueprintFitBtn')?.addEventListener('click', () => void presentBlueprintMount?.fit?.());
+  document.getElementById('presentBlueprintToggleStepsBtn')?.addEventListener('click', () => {
+    const steps = activeBlueprintView(ticket.implementationPlan).buildSteps || [];
+    const allHidden = steps.length && steps.every((step) => state.blueprintHiddenStepIds.includes(step.id));
+    state.blueprintHiddenStepIds = allHidden ? [] : steps.map((step) => step.id);
+    openBlueprintPresentation(ticket);
+  });
+  document.getElementById('presentBlueprintShowDrawerBtn')?.addEventListener('click', () => {
+    stage.classList.remove('drawer-closed');
+    inspector.hidden = false;
+  });
+  wireBlueprintInspector(ticket, modal, 'presentBlueprint', presentBlueprintMount);
+  document.getElementById('closeBlueprintPresentBtn')?.focus();
+}
+
+function closeBlueprintPresentation() {
+  state.blueprintPresentOpen = false;
+  document.body.classList.remove('blueprint-presenting');
+  presentBlueprintMount?.destroy?.();
+  presentBlueprintMount = null;
+  document.getElementById('blueprintPresentModal')?.classList.add('hidden');
 }
 
 function buildEpicMermaidSource(hierarchy, view) {
@@ -3268,6 +3684,12 @@ function setupEventListeners() {
     });
   });
 
+  document.getElementById('closeBlueprintPresentBtn')?.addEventListener('click', closeBlueprintPresentation);
+  document.getElementById('blueprintPresentModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'blueprintPresentModal') closeBlueprintPresentation();
+  });
+  document.getElementById('printBlueprintBtn')?.addEventListener('click', () => window.print());
+
   document.getElementById('closeEpicDiagramModalBtn')?.addEventListener('click', closeEpicDiagramModal);
   document.getElementById('epicDiagramModal')?.addEventListener('click', (e) => {
     if (e.target.id === 'epicDiagramModal') closeEpicDiagramModal();
@@ -3327,6 +3749,7 @@ function setupEventListeners() {
       dropdown?.classList.add('hidden');
       document.getElementById('newTicketModal')?.classList.add('hidden');
       if (state.epicDiagramOpen) closeEpicDiagramModal();
+      if (state.blueprintPresentOpen) closeBlueprintPresentation();
       toggleDrawer(false);
       // An open overlay consumes Escape; otherwise it may leave the editor.
       if (hadOverlay) return;

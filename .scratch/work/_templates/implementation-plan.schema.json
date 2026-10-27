@@ -1,0 +1,214 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "BromptonAdaptiveImplementationPlan",
+  "description": "Adaptive, presentation-ready implementation map derived from agent-tech-spec.md. The agent spec remains canonical.",
+  "type": "object",
+  "required": [
+    "version",
+    "ticketId",
+    "title",
+    "summary",
+    "specificationBasis",
+    "verifiedCommit",
+    "estimate",
+    "runtimeNodes",
+    "runtimeEdges",
+    "buildSteps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 2 },
+    "ticketId": { "type": "string", "pattern": "^[A-Z]+-[0-9]+$" },
+    "title": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string", "minLength": 20 },
+    "specificationBasis": { "enum": ["FINAL", "FALLBACK"] },
+    "verifiedCommit": { "type": "string", "minLength": 7 },
+    "estimate": {
+      "type": "object",
+      "required": ["total", "tier"],
+      "additionalProperties": false,
+      "properties": {
+        "total": { "type": "number", "minimum": 0, "multipleOf": 0.5 },
+        "tier": { "enum": ["S", "M", "L"] }
+      }
+    },
+    "runtimeNodes": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/definitions/runtimeNode" }
+    },
+    "runtimeEdges": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/runtimeEdge" }
+    },
+    "buildSteps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/buildStep" }
+    }
+  },
+  "definitions": {
+    "role": {
+      "enum": ["overview", "product", "developer", "qa", "risks"]
+    },
+    "status": {
+      "enum": ["ready", "blocked", "depends_on", "complete"]
+    },
+    "runtimeNode": {
+      "type": "object",
+      "required": ["id", "title", "outcome", "order", "category", "status", "roles", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "title": { "type": "string", "minLength": 8, "maxLength": 90 },
+        "outcome": { "type": "string", "minLength": 20, "maxLength": 320 },
+        "order": { "type": "integer", "minimum": 1 },
+        "category": {
+          "enum": ["customer", "interface", "application", "external", "result", "decision", "verification"]
+        },
+        "status": { "$ref": "#/definitions/status" },
+        "roles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/role" }
+        },
+        "evidence": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "runtimeEdge": {
+      "type": "object",
+      "required": ["id", "from", "to", "label", "roles"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "label": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "roles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/role" }
+        }
+      }
+    },
+    "buildStep": {
+      "type": "object",
+      "required": ["id", "number", "title", "outcome", "status", "runtimeNodeIds", "roles", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^step-[1-9][0-9]*-[a-z][a-z0-9-]*$" },
+        "number": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "minLength": 8, "maxLength": 100 },
+        "outcome": { "type": "string", "minLength": 20, "maxLength": 400 },
+        "status": { "$ref": "#/definitions/status" },
+        "runtimeNodeIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string" }
+        },
+        "roles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/role" }
+        },
+        "evidence": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "narrative",
+        "files",
+        "snippets",
+        "contracts",
+        "dependencies",
+        "decisions",
+        "tests",
+        "markets",
+        "security",
+        "sources"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "narrative": { "type": "string" },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "change", "detail"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string", "minLength": 3 },
+              "change": { "enum": ["modify", "create", "unchanged"] },
+              "detail": { "type": "string", "minLength": 8 }
+            }
+          }
+        },
+        "snippets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "kind", "language", "title", "code", "sourceSection"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "kind": { "enum": ["verified", "proposed"] },
+              "language": { "type": "string" },
+              "title": { "type": "string" },
+              "code": { "type": "string" },
+              "sourceSection": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "contracts": { "type": "array", "items": { "type": "string" } },
+        "dependencies": { "type": "array", "items": { "type": "string" } },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "status", "summary"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "status": { "enum": ["open", "settled"] },
+              "summary": { "type": "string" }
+            }
+          }
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["specFile", "scenario", "oracle"],
+            "additionalProperties": false,
+            "properties": {
+              "specFile": { "type": "string" },
+              "scenario": { "type": "string" },
+              "oracle": { "type": "string" }
+            }
+          }
+        },
+        "markets": { "type": "string" },
+        "security": { "type": "string" },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["section", "note"],
+            "additionalProperties": false,
+            "properties": {
+              "section": { "type": "string" },
+              "note": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

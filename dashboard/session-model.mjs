@@ -77,6 +77,7 @@ const ARTIFACT_ACTIVITY = {
   'po-questions.md': { zone: 'refinement-studio', activityState: 'refining' },
   'jira-tech-analysis.md': { zone: 'spec-forge', activityState: 'coding' },
   'agent-tech-spec.md': { zone: 'spec-forge', activityState: 'coding' },
+  'implementation-plan.json': { zone: 'spec-forge', activityState: 'coding' },
   'pr-and-qa-handover.md': { zone: 'test-arena', activityState: 'reviewing' },
 };
 

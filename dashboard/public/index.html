@@ -321,12 +321,34 @@
     </div>
   </div>
 
+  <!-- Adaptive Implementation Blueprint presentation -->
+  <div id="blueprintPresentModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="blueprintPresentTitle">
+    <div class="modal-card manager-present-card blueprint-present-card">
+      <div class="modal-header manager-present-header">
+        <h2 id="blueprintPresentTitle">Implementation Blueprint</h2>
+        <div class="doc-action-buttons">
+          <button type="button" class="btn btn-secondary btn-sm" id="printBlueprintBtn">Print</button>
+          <button class="btn-close" id="closeBlueprintPresentBtn" aria-label="Close presentation">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body manager-present-body">
+        <div id="blueprintPresentControls" class="blueprint-present-controls"></div>
+        <div id="blueprintPresentStage" class="blueprint-stage blueprint-present-stage">
+          <div id="blueprintPresentLive" class="blueprint-present-live"></div>
+          <aside id="blueprintPresentInspector" class="blueprint-inspector" aria-live="polite"></aside>
+        </div>
+        <div id="blueprintPrintOutline" class="blueprint-print-outline"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Frameless On-Page 3D Agent Companion: floats directly over the page with a speech bubble -->
   <!-- One robot per live session. robot-pod.js clones the template below into this layer. -->
   <div id="robotSquadLayer" class="robot-squad-layer hidden" aria-label="Agent robots">
+    <p id="robotLiveStatus" class="robot-live" aria-live="polite"></p>
     <svg id="robotTetherLayer" class="robot-tether-layer" aria-hidden="true"></svg>
   </div>
   <template id="robotPodTemplate">
@@ -345,14 +367,14 @@
       </div>
       <!-- Transparent 3D Robot Stage directly on the page (no box or panel around it) -->
       <div class="robot-character-stage">
-        <canvas class="robot-pod-canvas" aria-label="3D agent robot. Drag to move, Shift+drag or right-drag to spin, click to wave and open controls." title="Drag to move · Click for controls · Shift+drag to spin"></canvas>
+        <canvas class="robot-pod-canvas" role="button" tabindex="0" aria-expanded="false" aria-controls="robotControlMenu" aria-label="3D agent robot. Drag to move, Shift+drag or right-drag to spin, click or press Enter to wave and open controls." title="Drag to move · Click or Enter for controls · Shift+drag to spin"></canvas>
         <div class="robot-stage-note hidden"></div>
       </div>
     </aside>
   </template>
 
   <!-- Controls popover: moves into the selected robot, closes on outside click or Esc -->
-  <div class="robot-control-menu hidden" id="robotControlMenu" role="dialog" aria-label="Agent controls">
+  <div class="robot-control-menu hidden" id="robotControlMenu" role="dialog" aria-modal="false" aria-label="Agent controls">
       <div class="robot-cloud-top" id="robotPodDragHandle" title="Drag to move the robot">
         <div class="robot-cloud-identity">
           <span class="robot-pod-name" id="robotPodName">Brommie</span>
@@ -411,7 +433,12 @@
   </div>
 
   <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" } }
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/addons/"
+      }
+    }
   </script>
   <script type="module" src="/app.js"></script>
 </body>

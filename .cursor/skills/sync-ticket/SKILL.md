@@ -1,6 +1,6 @@
 ---
 name: sync-ticket
-description: Applies new Jira comments and story edits to an already-refined ticket. Checks for changes (read-only), shows what changed, then surgically updates brief.md, po-questions.md, jira-tech-analysis.md, agent-tech-spec.md, engineering-manager-brief.md and manifest.json, and resets the Jira baseline. Use when the user invokes /sync-ticket, /sync-jira, /refresh-story, clicks "Copy /sync-ticket" in the dashboard notification panel, or asks to bring a ticket up to date with Jira.
+description: Applies new Jira comments and story edits to an already-refined ticket. Checks for changes (read-only), shows what changed, then surgically updates brief.md, po-questions.md, jira-tech-analysis.md, agent-tech-spec.md, implementation-plan.json and manifest.json, and resets the Jira baseline. Use when the user invokes /sync-ticket, /sync-jira, /refresh-story, clicks "Copy /sync-ticket" in the dashboard notification panel, or asks to bring a ticket up to date with Jira.
 ---
 
 # `/sync-ticket` — Jira Delta Sync Skill
@@ -25,21 +25,21 @@ Always output first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Rea
 
 ### Mode 2 — Delta sync: `/sync-ticket BS-XXXX`
 ```markdown
-- [ ] Step 1: Read manifest.json (jiraSync), brief.md, po-questions.md, and jira-tech-analysis.md / agent-tech-spec.md / engineering-manager-brief.md if they exist
+- [ ] Step 1: Read manifest.json (jiraSync), brief.md, po-questions.md, and jira-tech-analysis.md / agent-tech-spec.md / implementation-plan.json if they exist
 - [ ] Step 2: Run the check, then fetch the live ticket, its comments, its changelog, and the parent Epic Feature Descriptions (read-only)
 - [ ] Step 3: Checkpoint — show the delta and the documents it will touch. Continue at once when the user invoked the command for a delta they already saw.
 - [ ] Step 4: Re-triage with `ba-refinement-analyst` (3 buckets, only for the changed content)
 - [ ] Step 5: Update the documents surgically (rules below), then run the Humanizer pass and the relevant editorial references on the rewritten prose
-- [ ] Step 6: Update manifest.json, run `node scripts/audit-manager-brief.mjs BS-XXXX` when the brief exists and resolve every error, then reset the Jira baseline
+- [ ] Step 6: Update manifest.json, including `openPoQuestionsCount`. Run `node scripts/audit-po-questions.mjs BS-XXXX` and resolve every error. Run `node scripts/audit-implementation-blueprint.mjs BS-XXXX` when the blueprint exists and resolve every error, then reset the Jira baseline
 - [ ] Step 7: Report what changed in each file and what is still open
 ```
 
 ## 4. Update rules (surgical, evidence-first)
-- **Answered PO question**: Remove it from `po-questions.md` (or mark it answered with the author and date). Add it to `brief.md` under Bucket A with the comment author, timestamp, and the decision. Flip the matching `RED` row in the section 3 matrix to `GREEN` and replace the Working Fallback with the confirmed decision.
+- **Answered PO question**: Remove it from the copy fence. When none remain, replace the whole fence with the closed sentence in the template. Record the author, date, and decision in `brief.md` under Bucket A and in the internal notes. Do not leave a confirmation comment in the fence. Flip the matching `RED` row in the section 3 matrix to `GREEN` and replace the Working Fallback with the confirmed decision.
 - **Edited Acceptance Criteria or Story Notes**: Re-run the ladder for the changed scenarios only. Newer edits and struck-through scenarios override older text. Leave unchanged rows alone.
 - **Parent Epic edit**: Check which child assumptions it affects (for example a dropped assumption) and record it in Bucket A.
 - **Tech specs**: If `jira-tech-analysis.md` or `agent-tech-spec.md` exist, replace the provisional fallback with the confirmed decision, recheck Dev Total SPs, and run the complete `/technical-analysis` Section 6 editorial pipeline on the changed sections. If the Jira fence changes, compare it with sibling analyses and run `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every error and high-confidence repetition warning. Ticket text, code evidence, and recommendations stay in separate paragraphs.
-- **Engineering Manager Brief**: If `engineering-manager-brief.md` exists, regenerate every section whose source changed, using the source map in `/technical-analysis` Section 4D. That includes `agent-tech-spec.md`, Dev Total SPs or tier, target repositories, blockers, the Working Fallback or Specification Basis, open questions, and the QA plan. Derive the new text from the updated agent spec, never from the Jira comment directly. If the ticket has an agent spec but no brief yet, write the brief now from the template. Leave the brief untouched when no source section changed.
+- **Implementation Blueprint**: If `implementation-plan.json` exists, regenerate every runtime node, edge, build step, or evidence block whose source changed, using `/technical-analysis` Section 4D. That includes `agent-tech-spec.md`, Dev Total SPs or tier, blockers, the Working Fallback or Specification Basis, open questions, and the QA plan. Derive the new plan from the updated agent spec, never from the Jira comment directly. If the ticket has an agent spec but no plan yet, author the adaptive plan now. Leave it untouched when no source section changed.
 - **Chatter only**: If a comment changes no requirement, say so, change no document, and just reset the baseline.
 - **Never** edit Jira, post comments, or touch product repositories. Keep copy-ready Product Owner questions in `po-questions.md`.
 - File any new code fact back into `.wiki/` per `AGENTS.md` section 4.
@@ -50,4 +50,4 @@ Update `requirementsSummary`, `openPoQuestionsCount`, `workflowStage` (`BLOCKED_
 - If `ack` fails, leave `jiraSync` unchanged and say that the Jira check failed. A hand-written baseline is allowed only when a direct Jira read supplied a non-null `issueUpdated`, a `fieldsHash` for the summary, the description, the acceptance criteria, the story notes, and the epic Feature Descriptions, and the comment list. A round `lastSyncedAt` without those hashes is not a baseline.
 
 ## 6. Humanizer pass (embedded, scoped)
-Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. For a changed Jira Technical Analysis fence, also read `references/technical-prose-signals.md`, `references/editorial-strategies.md`, and `references/jira-quality-standard.md`. Rewrite only prose you changed in `brief.md` sections 1, 2, and 4, the `po-questions.md` fence, the Jira Technical Analysis fence, the changed prose in the `engineering-manager-brief.md` fence, and `## How to Defend This in Refinement` when the decision changes that section. Keep headings, tables, code, and `BS-XXXX (Y.Y SP — scope)` strings. Overrides win.
+Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. For a changed Jira Technical Analysis fence, also read `references/technical-prose-signals.md`, `references/editorial-strategies.md`, and `references/jira-quality-standard.md`. Rewrite only prose you changed in `brief.md` sections 1, 2, and 4, the `po-questions.md` fence, the Jira Technical Analysis fence, user-facing titles/outcomes/narratives in `implementation-plan.json`, and `## How to Defend This in Refinement` when the decision changes that section. Keep IDs, paths, snippets, source references, headings, tables, code, and `BS-XXXX (Y.Y SP — scope)` strings. Overrides win.

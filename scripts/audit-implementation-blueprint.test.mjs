@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import { analyzePlan, auditTicket, planTicketIds } from './audit-implementation-blueprint.mjs';
+import { emptyEvidence } from './spec-projection.mjs';
+
+const manifest = {
+  ticketId: 'BS-1',
+  verifiedCommit: 'brompton-vsf dev @ abcdef01',
+  openPoQuestionsCount: 0,
+  requirementsSummary: { red: 0 },
+  devStoryPoints: { total: 1, tier: 'S' },
+};
+
+const agentSpec = [
+  '## 2. System Invariants & Cross-System Contracts',
+  'Bloomreach supplies the market copy.',
+  '## 4. Exact Files to Modify & Create',
+  '### Modify',
+  '| File | Change |',
+  '| :--- | :--- |',
+  '| `pages/Example.vue` | Render the copy. |',
+  '## 9. Verifier Loop, Locking Tests & QA Smoke Plan',
+  '| Spec file | Scenario | Oracle |',
+  '| :--- | :--- | :--- |',
+  '| `tests/Example.spec.ts` | Render | The copy appears. |',
+].join('\n');
+
+function validPlan() {
+  const common = emptyEvidence('1', 'Outcome');
+  const change = emptyEvidence('4', 'File and test coverage');
+  change.files = [{ path: 'pages/Example.vue', change: 'modify', detail: 'Render the market copy.' }];
+  change.tests = [{ specFile: 'tests/Example.spec.ts', scenario: 'Render', oracle: 'The copy appears.' }];
+  change.dependencies = ['Bloomreach supplies the market copy.'];
+  return {
+    version: 2,
+    ticketId: 'BS-1',
+    title: 'Render market copy',
+    summary: 'Customers see the configured market copy on the example page.',
+    specificationBasis: 'FINAL',
+    verifiedCommit: manifest.verifiedCommit,
+    estimate: { total: 1, tier: 'S' },
+    runtimeNodes: [
+      {
+        id: 'page-loads-market-copy',
+        title: 'Example page loads market copy',
+        outcome: 'The page requests the phrase configured for the current market.',
+        order: 1,
+        category: 'interface',
+        status: 'ready',
+        roles: ['overview', 'product', 'developer'],
+        evidence: common,
+      },
+      {
+        id: 'configured-copy-appears',
+        title: 'Configured copy appears on the page',
+        outcome: 'The customer sees the approved phrase without another page changing.',
+        order: 2,
+        category: 'result',
+        status: 'ready',
+        roles: ['overview', 'product', 'qa'],
+        evidence: common,
+      },
+    ],
+    runtimeEdges: [
+      {
+        id: 'copy-loads-into-page',
+        from: 'page-loads-market-copy',
+        to: 'configured-copy-appears',
+        label: 'renders the Bloomreach phrase',
+        roles: ['overview', 'product', 'developer', 'qa'],
+      },
+    ],
+    buildSteps: [
+      {
+        id: 'step-1-render-market-copy',
+        number: 1,
+        title: 'Render the configured phrase',
+        outcome: 'The page reads the existing config and the test locks the visible result.',
+        status: 'ready',
+        runtimeNodeIds: ['page-loads-market-copy', 'configured-copy-appears'],
+        roles: ['overview', 'developer', 'qa'],
+        evidence: change,
+      },
+    ],
+  };
+}
+
+const codes = (result) => result.errors.map(({ code }) => code);
+
+test('accepts an adaptive plan that covers the canonical spec', () => {
+  assert.deepEqual(analyzePlan({ plan: validPlan(), agentSpec, manifest }).errors, []);
+});
+
+test('rejects a generic label, missing file, missing test, and metadata drift', () => {
+  const plan = validPlan();
+  plan.runtimeNodes[0].title = 'Where the customer starts';
+  plan.buildSteps[0].evidence.files = [];
+  plan.buildSteps[0].evidence.tests = [];
+  plan.estimate.total = 2;
+  const result = analyzePlan({ plan, agentSpec, manifest });
+  assert.equal(codes(result).includes('GENERIC_LABEL'), true);
+  assert.equal(codes(result).includes('PLAN_MISSING_FILE'), true);
+  assert.equal(codes(result).includes('PLAN_MISSING_TEST'), true);
+  assert.equal(codes(result).includes('PLAN_ESTIMATE'), true);
+});
+
+test('rejects open Product work that is hidden from evidence', () => {
+  const result = analyzePlan({
+    plan: validPlan(),
+    agentSpec,
+    manifest: { ...manifest, openPoQuestionsCount: 1 },
+  });
+  assert.equal(codes(result).includes('PLAN_OPEN_DECISION'), true);
+});
+
+test('audits plan-only ticket folders and reports invalid JSON', () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adaptive-blueprint-'));
+  try {
+    const dir = path.join(workDir, 'BS-1');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+    fs.writeFileSync(path.join(dir, 'agent-tech-spec.md'), agentSpec);
+    fs.writeFileSync(path.join(dir, 'implementation-plan.json'), JSON.stringify(validPlan()));
+    assert.deepEqual(planTicketIds(workDir), ['BS-1']);
+    assert.deepEqual(auditTicket('BS-1', workDir).errors, []);
+    fs.writeFileSync(path.join(dir, 'implementation-plan.json'), '{');
+    assert.equal(codes(auditTicket('BS-1', workDir)).includes('PLAN_JSON'), true);
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('reports a missing plan without requiring a markdown blueprint', () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adaptive-blueprint-missing-'));
+  try {
+    const dir = path.join(workDir, 'BS-1');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+    fs.writeFileSync(path.join(dir, 'agent-tech-spec.md'), agentSpec);
+    assert.equal(codes(auditTicket('BS-1', workDir)).includes('MISSING_PLAN'), true);
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});

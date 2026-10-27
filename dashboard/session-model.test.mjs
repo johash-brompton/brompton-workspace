@@ -294,6 +294,14 @@ test('shell tests review, and a write tool is visible on the timeline', () => {
   assert.match(state.sessions[0].timeline.map((step) => step.label).join(' '), /running tests/);
 });
 
+test('a blueprint edit puts the lead in the Spec Forge', () => {
+  const activity = activityFromRelativePath('.scratch/work/BS-3799/implementation-plan.json');
+  assert.deepEqual(
+    { zone: activity?.zone, activityState: activity?.activityState },
+    { zone: 'spec-forge', activityState: 'coding' }
+  );
+});
+
 test('file fallback is ignored while hooks are fresh and used once they go quiet', () => {
   const state = createLiveState();
   state.lastHookEventAt = 10_000;

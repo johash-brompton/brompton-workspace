@@ -33,6 +33,7 @@ Brompton-Workspace/                  # this repository
 │   ├── update-workspace.mjs         # Safe team updater: git pull --rebase --autostash + setup sync
 │   ├── verify-workspace.mjs         # Automated rule cap, mirror, guard & manifest verifier (npm test)
 │   ├── audit-jira-prose.mjs         # Read-only Jira fence checks and cross-story repetition warnings
+│   ├── audit-po-questions.mjs       # Checks a closed Product Owner fence against the saved question count
 │   ├── hooks/                       # guard-shell.mjs (one guard, both hook formats)
 │   ├── mcp.template.json            # Graphify MCP config template
 │   └── graphify-sync.mjs            # Rebuilds the free local Graphify graphs
@@ -97,7 +98,7 @@ JIRA_CHECK_SLOTS=09:00,14:00,20:00
 ```
 
 - **Strict 3x-daily schedule**: The checker (`dashboard/jira-sync.mjs`) runs at **09:00 (morning)**, **14:00 (afternoon)**, and **20:00 (night)** in your local time and records completed slots in `.scratch/work/_jira-schedule.json` (git-ignored). If your laptop was asleep at 09:00 and you start the dashboard at 09:45, it runs the morning check once and then stays quiet until 14:00.
-- **Read-only and non-destructive**: Each check is one headless `agent -p` run in **ask** mode that may only call Atlassian **read** tools. When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, `agent-tech-spec.md`, or `engineering-manager-brief.md`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
+- **Read-only and non-destructive**: Each check is one headless `agent -p` run in **ask** mode that may only call Atlassian **read** tools. When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, `agent-tech-spec.md`, or `implementation-plan.json`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
 - **No Jira API token**: You do not put Atlassian credentials in `.env`. Revoke any old token you used for this workspace if you still have one in a local `.env` file.
 
 If a check stops before it deletes `.scratch/work/_jira-check.lock`, the next check removes the file when the process that wrote it is gone, or when the file is older than the four-minute check limit plus five minutes.
@@ -199,7 +200,7 @@ When a **Story** ticket moves from **Backlog $\rightarrow$ Dev Refinement** with
      - **Bucket C (True Customer Experience Contradiction)**: Where two active artefacts conflict (e.g., story AC vs. story note). Framed as a crisp **Option A vs. Option B** choice for Product.
 - **Files Generated in `.scratch/work/<TICKET-ID>/`**:
   - `brief.md`: Connected plain-English walkthrough, embedded code snippets, Mermaid diagram, and your **"How to Defend This in Refinement"** 3-minute mental model.
-  - `po-questions.md`: Clean fenced block ready to copy-paste into Jira/Slack for the PO (zero internal variable names), plus internal fallback notes below.
+  - `po-questions.md`: Clean fenced block ready to copy-paste into Jira/Slack for the PO (zero internal variable names), plus internal fallback notes below. When no question is open, the fence is one or two plain sentences. Save `openPoQuestionsCount`, then `node scripts/audit-po-questions.mjs BS-XXXX` fails a heading, a list, a restated decision, or a confirmation note.
   - `manifest.json`: Dashboard status contract (`GREEN` vs `RED` counts) plus the initial `jiraSync` baseline (`node dashboard/jira-sync.mjs ack BS-XXXX`) so future Jira comments or edits trigger a notification. If you run `/refine-story` on a ticket that already has refined artifacts, its Step 0 Jira Drift Gate stops and routes you to `/sync-ticket BS-XXXX` instead of overwriting from scratch.
 
 ---
@@ -219,14 +220,14 @@ When the Jira issue type is **Bug** (or you need a root-cause breakdown before c
   4. **Severity vs. Priority (kept separate)**: Severity is technical impact (`CRITICAL` to `LOW`). Priority is business urgency (`P1` to `P4`).
   5. **Symptom vs. Probable RCA**: A causal chain with Confidence, Alternatives, and a Next Verification Step. The cause stays a hypothesis until that step passes.
   6. **Bug 3-Bucket Triage & Disposition**: **A** confirmed in code, **B** missing QA, env, or upstream evidence, **C** a bug report that conflicts with the intended experience or needs a priority choice. Disposition: Immediate Fix, Schedule in Sprint, Await Clarification, or Close (Duplicate/By Design).
-  7. **Surgical Fix Plan**: Three files, a size-adaptive Tier S/M/L `jira-tech-analysis.md`, a full 9-point `agent-tech-spec.md`, and an `engineering-manager-brief.md` that states the probable cause, how confident we are, and the next check, plus calibrated Dev Total SPs.
+  7. **Surgical Fix Plan**: Three files, a size-adaptive Tier S/M/L `jira-tech-analysis.md`, a full 9-point `agent-tech-spec.md`, and an Implementation Blueprint with its diagram that states the probable cause, how confident we are, and the next check, plus calibrated Dev Total SPs.
   8. **Human Review Gate**: Dashboard `manifest.json` gets `ticketType: "BUG"`, `bugTriage`, and `devStoryPoints`. Jira stays read-only.
 - **Files Generated in `.scratch/work/<TICKET-ID>/`**:
   - `brief.md` (from `bug-brief.template.md`): Intake, causal Mermaid, RCA hypothesis table, defendability pitch, fix blast-radius matrix, Bug 3-Bucket summary.
   - `po-questions.md`: Copy-ready `@QA` repro requests and/or `@PO` behavior/priority questions.
   - `jira-tech-analysis.md`: Tier S/M/L copy-ready Root Cause & Fix Plan for Jira.
   - `agent-tech-spec.md`: Full 9-Point AI-Agent Spec for `/implement-ticket`.
-  - `engineering-manager-brief.md`: One-page fix plan for the engineering manager, derived from the agent spec.
+  - `implementation-plan.json`: The adaptive interactive fix plan derived from the agent spec.
   - `manifest.json`: Includes optional `bugTriage` and `devStoryPoints`.
 - **Dashboard**: Creating a ticket with Type = `Bug` scaffolds the bug brief and recommends `/triage-bug BS-XXXX` automatically.
 
@@ -242,7 +243,7 @@ Product Owners answer questions in Jira comments, and stories get edited after r
   ```text
   /sync-ticket BS-3799
   ```
-  The skill shows the changes, moves answered questions into Bucket A in `brief.md`, flips resolved `RED` rows to `GREEN`, updates `po-questions.md`, rewrites the Working Fallback in the tech specs if they exist, rebuilds the Engineering Manager Brief from the updated agent spec, and resets the Jira baseline so the notification clears.
+  The skill shows the changes, moves answered questions into Bucket A in `brief.md`, flips resolved `RED` rows to `GREEN`, and replaces a closed Product Owner fence with one or two plain sentences. It saves the question count, runs `node scripts/audit-po-questions.mjs BS-XXXX`, rewrites the Working Fallback in the tech specs if they exist, rebuilds the Implementation Blueprint and its diagram from the updated agent spec, and resets the Jira baseline so the notification clears.
 - **Safety gate**: `/refine-story`, `/technical-analysis`, and `/implement-ticket` stop and point you to `/sync-ticket` while a ticket has an unread update, so a spec or a change is never built on old requirements.
 - **From a terminal**: `node dashboard/jira-sync.mjs check --slot-aware` runs the same MCP-backed check the dashboard runs. Add a ticket id to check one ticket now, or use `ack BS-XXXX` to take the current Jira state as the baseline.
 
@@ -262,7 +263,7 @@ Before a refinement call, or whenever a composable, SSR state (`useAsync`/`ssrRe
 
 ---
 
-### Stage 4: Technical Analysis, Engineering Manager Brief, and Dev Total SPs (`/technical-analysis`)
+### Stage 4: Technical Analysis, Implementation Blueprint, and Dev Total SPs (`/technical-analysis`)
 Once you are ready to populate the Jira **Technical Analysis** field (`customfield_11167`) and size the story:
 - **Recommended Model**: Tier Standard
 - **Prompt**:
@@ -276,10 +277,10 @@ Once you are ready to populate the Jira **Technical Analysis** field (`customfie
 - **What You Get**:
   1. **`jira-tech-analysis.md`**: Size-adaptive copy for the Jira field (Tier S concise change card, Tier M standard spec, Tier L deep breakdown). The skill first removes repeated context and puts the customer outcome before implementation detail. It then applies the Humanizer, compares sibling stories, and runs `node scripts/audit-jira-prose.mjs BS-XXXX`. Internal paths and sizing arithmetic fail the audit; rhythm, nominalisation, and long catalog sentences remain editorial warnings that require judgment.
   2. **`agent-tech-spec.md`**: Full 9-point spec (invariants, exact files and lines, blast radius, red-green verifier) for `/implement-ticket` and `/senior-review`. Each unit-test row names the input, the result the story requires, and the changed line that test must catch.
-  3. **`engineering-manager-brief.md`**: One page for the engineering manager in the Technical Analysis meeting. It says how we will build the story, which files change and why, how we keep the change contained, how we prove nothing else breaks, and which decisions are still open. It has a small flow diagram and short answers to the questions a manager usually asks. The skill writes it from `agent-tech-spec.md` and `manifest.json`, so it never says more than the agent spec does, and it leaves out line numbers. `node scripts/audit-manager-brief.mjs BS-XXXX` fails the brief when a file, the estimate, the tier, the commit, or the specification basis disagrees with those two sources, or when an open decision is missing.
-  4. **`manifest.json` field `devStoryPoints`**: Total, tier, four factor scores, rationale, and reference tickets. `artifacts.engineeringManagerBrief` points at the brief.
-- **Dashboard**: The Tech Spec tab has three modes: **Manager Brief**, **Jira (Human / Three Amigos)**, and **AI Agent Spec**. It opens on Manager Brief when the ticket has one and on Jira when it does not, so older tickets look the same as before. Manager Brief mode has **Present**, which opens the brief in a wide dialog you can share on a call or print, and **Copy Manager Brief**. The tab also shows the Dev Total SPs and Tier badge with the factor breakdown.
-- **Older tickets**: Tickets refined before this brief existed do not get one automatically. Run `/technical-analysis BS-XXXX` again when you want one for a meeting. `npm run brief:audit` checks every ticket that has a brief.
+  3. **`implementation-plan.json`**: The adaptive map for the Technical Analysis meeting. Its main spine shows how the finished change runs, while numbered build steps attach to the runtime areas they modify. Each ticket gets its own topology and concrete labels. The evidence drawer carries exact files, external systems, tests, decisions, market rules, security constraints, and any spec-backed code excerpts. `node scripts/audit-implementation-blueprint.mjs BS-XXXX` rejects generic labels and fails when the plan disagrees with the agent spec or manifest.
+  4. **`manifest.json` field `devStoryPoints`**: Total, tier, four factor scores, rationale, and reference tickets. `artifacts.implementationPlan` points at the adaptive plan.
+- **Dashboard**: The Tech Spec tab opens on **Implementation Blueprint**. Role presets switch between Overview, Product, Developer, QA, and Risks without changing the saved plan. Selecting a runtime node or build step opens its evidence, and Previous/Next follows the implementation sequence. Present keeps the large canvas and collapsible evidence drawer available during a call. Jira Technical Analysis and AI Agent Spec remain separate modes.
+- **Older tickets**: After an adaptive version 2 plan is authored and passes its audit, `npm run blueprint:migrate` removes the obsolete markdown blueprint and manifest key. It does not generate generic graph content.
 
 ---
 

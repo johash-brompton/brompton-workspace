@@ -13,7 +13,30 @@
     "dashboard": "node dashboard/server.mjs",
     "graph": "node scripts/graphify-sync.mjs",
     "jira:check": "node dashboard/jira-sync.mjs check --slot-aware",
+    "prose:audit": "node scripts/audit-jira-prose.mjs --all",
+    "test:prose-audit": "node --test scripts/audit-jira-prose.test.mjs",
+    "po:audit": "node scripts/audit-po-questions.mjs --all",
+    "test:po-audit": "node --test scripts/audit-po-questions.test.mjs",
+    "brief:audit": "node scripts/audit-implementation-blueprint.mjs --all",
+    "test:brief-audit": "node --test scripts/audit-implementation-blueprint.test.mjs",
+    "blueprint:build": "node scripts/build-blueprint-vendor.mjs",
+    "blueprint:migrate": "node scripts/migrate-implementation-blueprint.mjs",
     "test": "node scripts/verify-workspace.mjs",
     "export:bundle": "node scripts/export-github-bundle.mjs"
+  },
+  "packageManager": "yarn@1.22.22+sha1.ac34549e6aa8e7ead463a7407e1c7390f61a6610",
+  "dependencies": {
+    "@retejs/lit-plugin": "^2.0.8",
+    "elkjs": "^0.12.0",
+    "lit": "^3.3.3",
+    "rete": "^2.0.6",
+    "rete-area-plugin": "^2.3.2",
+    "rete-auto-arrange-plugin": "^2.0.2",
+    "rete-minimap-plugin": "^2.0.3",
+    "rete-render-utils": "^2.0.3",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

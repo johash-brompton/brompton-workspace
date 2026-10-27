@@ -1,30 +1,29 @@
-// Brompton Agent Robot — High-polish procedural 3D mech with exact filleted armor geometry,
-// collision-free ZYX articulated arms, expressive LED visor eyes, spring-damper drag physics,
-// task-specific choreography, and frameless transparent WebGL stage.
-//
-// Two exports:
-//   1. createAgentRobotMesh(THREE, config)  - reusable 3D character factory (shared with Phase 2 Isometric World).
-//   2. createRobotStage(canvas, options)    - frameless transparent WebGL stage for the on-page companion.
+// Brompton design-lab companion. Powder-coated shell, machined metal, brazed brass,
+// and a smoked visor. createAgentRobotMesh() stays reusable for a later isometric world.
+// createRobotStage() draws one frameless robot and degrades to a flat canvas when WebGL
+// or the local Three.js build is unavailable.
 
-const THREE_CDN_FALLBACK = 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+import { MOTION, cappedPixelRatio, roleUpdatePlan, selectRenderTier, tierBudget } from './robot-render-policy.js';
 
 const PALETTE = {
   dark: {
-    shell: 0x3b4963,      // bright gunmetal blue-slate (catches studio highlights clearly)
-    plate: 0x64748b,      // brushed titanium secondary armor plates
-    trim: 0x94a3b8,       // machined silver trim
-    shellEmissive: 0x0f172a,
+    shell: 0x3e4a5c,
+    plate: 0x313c4e,
+    trim: 0x9aa6b8,
+    rubber: 0x1a1f29,
+    gap: 0x070b12,
   },
   light: {
-    shell: 0xe2e8f0,      // pearl ceramic shell
-    plate: 0xcbd5e1,      // satin silver secondary armor
-    trim: 0x64748b,       // dark slate trim
-    shellEmissive: 0x1e293b,
+    shell: 0xd5dce6,
+    plate: 0xb7c2d0,
+    trim: 0x5d6d82,
+    rubber: 0x3d4a5c,
+    gap: 0x101722,
   },
-  brass: 0xf59e0b,        // signature Brompton brazed gold-brass
-  brassDark: 0xb45309,    // aged bronze inner joints
-  obsidian: 0x050811,     // deep glossy visor glass
-  amber: 0xf59e0b,
+  brass: 0xb8883a,
+  brassDark: 0x8a6230,
+  obsidian: 0x0b1220,
+  amber: 0xc4842a,
 };
 
 export const ROBOT_STATES = [
@@ -51,6 +50,25 @@ export const ROBOT_ACTIONS = [
   'replying',
 ];
 
+export const HANDLED_EXPRESSIONS = [
+  'idle',
+  'drag',
+  'reading',
+  'refining',
+  'scanning',
+  'coding',
+  'reviewing',
+  'stowing',
+  'terminal',
+  'consulting',
+  'delegating',
+  'thinking',
+  'waiting',
+  'replying',
+  'blocked',
+  'celebrating',
+];
+
 const ACTION_EXPRESSION = {
   reading: 'reading',
   searching: 'scanning',
@@ -64,15 +82,70 @@ const ACTION_EXPRESSION = {
   replying: 'replying',
 };
 
+/** Actions that run the data ritual: a work packet arrives, is inspected, then filed into the chest. */
+export const RITUAL_ACTIONS = ['reading', 'searching', 'consulting'];
+export const RITUAL_PHASES = ['arrive', 'inspect', 'file', 'rest'];
+export const RITUAL_TIMING = { arrive: 0.5, inspect: 1.8, file: 0.55, rest: 0.35 };
+export const RITUAL_CYCLE = RITUAL_PHASES.reduce((sum, phase) => sum + RITUAL_TIMING[phase], 0);
+export const PACKET_POINTER_REACH = 0.12;
+
+const clampTo = (v, min, max) => Math.max(min, Math.min(max, v));
+
+/** Phase and 0..1 progress of the looping ritual. Quiet rendering holds the settled inspect pose. */
+export function ritualPhase(elapsed, quiet = false) {
+  if (quiet) return { phase: 'inspect', progress: 1 };
+  const local = ((Math.max(0, elapsed) % RITUAL_CYCLE) + RITUAL_CYCLE) % RITUAL_CYCLE;
+  let edge = 0;
+  for (const phase of RITUAL_PHASES) {
+    const span = RITUAL_TIMING[phase];
+    if (local < edge + span) return { phase, progress: (local - edge) / span };
+    edge += span;
+  }
+  return { phase: 'rest', progress: 1 };
+}
+
+/**
+ * Ritual start time after a setAgent call. A repeated action keeps its start. A new action
+ * starts a packet now. A new label on the same action files the current packet first, so the
+ * next packet arrives on the following cycle instead of the hologram jumping.
+ */
+export function nextRitualStart({ action, label = '', nextAction, nextLabel = '', start, now }) {
+  if (nextAction === action && nextLabel === label) return start;
+  if (nextAction !== action || !RITUAL_ACTIONS.includes(nextAction)) return now;
+  const { phase } = ritualPhase(now - start);
+  if (phase === 'arrive' || phase === 'inspect') return now - (RITUAL_TIMING.arrive + RITUAL_TIMING.inspect);
+  return start;
+}
+
+/** How far a nearby pointer pulls the inspected packet, in robot units. Never more than the reach. */
+export function packetPointerOffset(lookX, lookY, near) {
+  const pull = clampTo(Number(near) || 0, 0, 1) * PACKET_POINTER_REACH;
+  return { x: clampTo(Number(lookX) || 0, -1, 1) * pull, y: -clampTo(Number(lookY) || 0, -1, 1) * pull };
+}
+
+/** 1 when the pointer is over the robot, fading to 0 about 1.5 canvas widths from its centre. */
+export function pointerNearness(distancePx, canvasWidth = 204) {
+  const inner = Math.max(1, canvasWidth) * 0.35;
+  const outer = Math.max(1, canvasWidth) * 1.5;
+  return clampTo(1 - (Math.max(0, distancePx) - inner) / (outer - inner), 0, 1);
+}
+
 function makeSpring(value) {
   return { value, v: 0 };
 }
 
-function stepJoint(spring, target, dt, omega = 18) {
-  const accel = omega * omega * (target - spring.value) - 2 * omega * spring.v;
+export function stepJoint(spring, target, dt, omega = MOTION.jointOmega) {
+  const zeta = 0.72;
+  const accel = omega * omega * (target - spring.value) - 2 * zeta * omega * spring.v;
   spring.v += accel * dt;
   spring.value += spring.v * dt;
   return spring.value;
+}
+
+function snapJoint(spring, target) {
+  spring.value = target;
+  spring.v = 0;
+  return target;
 }
 
 /** Shared arm defaults. Callers override the joints a pose actually uses. */
@@ -109,18 +182,21 @@ const STATE_POSES = {
       rSX: -0.58 + Math.sin(t * 2.2) * 0.04 * amp,
       propY: 1 + Math.sin(t * 2.6) * 0.045 * amp,
     }),
-  celebrating: (t, amp) =>
-    armPose({
+  celebrating: (t, amp, age = 0) => {
+    const settle = age < 1.6 ? 1 : Math.max(0, 1 - (age - 1.6) / 0.45);
+    const lift = Math.sin(t * 8) * 0.12 * amp * settle;
+    return armPose({
       lSX: -1.05,
-      lSZ: -0.68 - Math.sin(t * 8) * 0.12 * amp,
+      lSZ: -0.68 - lift,
       lEX: -0.95,
       rSX: -1.05,
-      rSZ: 0.68 + Math.sin(t * 8) * 0.12 * amp,
+      rSZ: 0.68 + lift,
       rEX: -0.95,
       propX: 0,
-      propY: 1.65 + Math.sin(t * 5) * 0.06 * amp,
+      propY: 1.65 + Math.sin(t * 5) * 0.06 * amp * settle,
       propZ: 0.68,
-    }),
+    });
+  },
   coding: (t, amp) =>
     armPose({
       lSX: -0.56,
@@ -311,7 +387,7 @@ const ACTION_POSES = {
       rEX: -1.28,
       rHX: 0.35,
       rHZ: 0.18 + Math.sin(t * 1.8) * 0.05 * amp,
-      gaze: { x: 0.46, y: 2.25, z: 0.7 },
+      gaze: { x: 0.12, y: 0.98, z: 1.15 },
       showProp: false,
     }),
   waiting: () =>
@@ -343,14 +419,21 @@ const ACTION_POSES = {
 
 let threePromise = null;
 
-/** Loads Three.js once. Resolves to the module, or null when offline. */
+/** Loads the local Three.js build once. Resolves to null when that module cannot be imported. */
 export function loadThree() {
-  if (!threePromise) {
-    threePromise = import('three')
-      .catch(() => import(THREE_CDN_FALLBACK))
-      .catch(() => null);
-  }
+  if (!threePromise) threePromise = import('three').catch(() => null);
   return threePromise;
+}
+
+export function getRobotPoseContract() {
+  return {
+    states: [...ROBOT_STATES],
+    actions: [...ROBOT_ACTIONS],
+    statePoses: Object.keys(STATE_POSES),
+    actionPoses: Object.keys(ACTION_POSES),
+    actionExpressions: { ...ACTION_EXPRESSION },
+    expressions: [...HANDLED_EXPRESSIONS],
+  };
 }
 
 /**
@@ -405,60 +488,72 @@ function createStudioEnvironment(THREE, renderer) {
   try {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x1e293b);
-
+    envScene.background = new THREE.Color(0x1b2330);
     const lightMat = (hex) => new THREE.MeshBasicMaterial({ color: hex });
-    // Top softbox
-    const topBox = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), lightMat(0xffffff));
-    topBox.position.set(0, 7, 0);
-    topBox.rotation.x = Math.PI / 2;
-    envScene.add(topBox);
-
-    // Front-left warm key panel
-    const keyPanel = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), lightMat(0xfffbeb));
-    keyPanel.position.set(6, 2, 6);
-    keyPanel.lookAt(0, 0, 0);
-    envScene.add(keyPanel);
-
-    // Front-right cool cyan fill panel
-    const fillPanel = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), lightMat(0x7dd3fc));
-    fillPanel.position.set(-6, 1, 5);
-    fillPanel.lookAt(0, 0, 0);
-    envScene.add(fillPanel);
-
-    // Back rim highlight
-    const rimPanel = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), lightMat(0x93c5fd));
-    rimPanel.position.set(0, 4, -7);
-    rimPanel.lookAt(0, 0, 0);
-    envScene.add(rimPanel);
-
-    // Bottom warm bounce
-    const floorBox = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), lightMat(0x334155));
-    floorBox.position.set(0, -6, 0);
-    floorBox.rotation.x = -Math.PI / 2;
-    envScene.add(floorBox);
-
+    const panel = (w, h, hex, x, y, z) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lightMat(hex));
+      mesh.position.set(x, y, z);
+      mesh.lookAt(0, 0, 0);
+      envScene.add(mesh);
+    };
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), lightMat(0xf8fafc));
+    top.position.set(0, 6, 0);
+    top.rotation.x = Math.PI / 2;
+    envScene.add(top);
+    panel(6, 4, 0xfff7ed, 4.2, 2.4, 4);
+    panel(5, 3, 0xdbe4ff, -4, 1.5, 3.4);
+    panel(2.4, 1.6, 0xf0c27a, -0.8, 3.1, -4.6);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), lightMat(0x2a3344));
+    floor.position.set(0, -4, 0);
+    floor.rotation.x = -Math.PI / 2;
+    envScene.add(floor);
     const target = pmrem.fromScene(envScene, 0.04);
+    envScene.traverse((obj) => {
+      obj.geometry?.dispose();
+      obj.material?.dispose?.();
+    });
     pmrem.dispose();
-    return target.texture;
+    return target;
   } catch {
     return null;
   }
 }
 
-/**
- * Builds a radial soft-glow sprite texture in memory for eyes, chest core, and antenna.
- */
-function createGlowTexture(THREE, hexColor = '#38bdf8') {
+/** Soft radial falloff. Sprite colours tint it, so a role change does not allocate a new texture. */
+function createGlowTexture(THREE) {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const mid = size / 2;
+  const grad = ctx.createRadialGradient(mid, mid, 0, mid, mid, mid);
+  grad.addColorStop(0, 'rgba(255,255,255,0.42)');
+  grad.addColorStop(0.22, 'rgba(255,255,255,0.16)');
+  grad.addColorStop(0.55, 'rgba(255,255,255,0.04)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  if (THREE.LinearSRGBColorSpace) tex.colorSpace = THREE.LinearSRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createContactTexture(THREE) {
   const size = 128;
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
   const ctx = c.getContext('2d');
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.28, hexColor);
-  grad.addColorStop(0.65, hexColor + '44');
+  const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size * 0.48);
+  grad.addColorStop(0, 'rgba(0,0,0,0.42)');
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -484,113 +579,138 @@ export function createAgentRobotMesh(THREE, config = {}) {
     return obj;
   };
 
+  const detail = config.detail === 'simple' ? 'simple' : 'full';
   const p = PALETTE[theme];
-  const shellMat = track(
-    new THREE.MeshStandardMaterial({
-      color: p.shell,
-      emissive: p.shellEmissive,
-      emissiveIntensity: 0.24,
-      metalness: 0.52,
-      roughness: 0.25,
-    })
+  const propAccentMats = [];
+  const accentMaterials = [];
+  const rememberAccent = (mat) => {
+    accentMaterials.push(mat);
+    return mat;
+  };
+  const finish = (spec) => {
+    if (detail === 'simple') {
+      return track(
+        new THREE.MeshStandardMaterial({
+          color: spec.color,
+          roughness: spec.roughness ?? 0.5,
+          metalness: spec.metalness ?? 0,
+          emissive: spec.emissive,
+          emissiveIntensity: spec.emissiveIntensity,
+        })
+      );
+    }
+    return track(new THREE.MeshPhysicalMaterial(spec));
+  };
+  const shellMat = finish({
+    color: p.shell,
+    roughness: 0.48,
+    metalness: 0.04,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.62,
+  });
+  const plateMat = finish({
+    color: p.plate,
+    roughness: 0.64,
+    metalness: 0.05,
+    clearcoat: 0.08,
+    clearcoatRoughness: 0.72,
+  });
+  const trimMat = finish({
+    color: p.trim,
+    roughness: 0.34,
+    metalness: 0.88,
+    anisotropy: 0.6,
+    anisotropyRotation: Math.PI / 2,
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.4,
+  });
+  const brassMat = finish({
+    color: PALETTE.brass,
+    roughness: 0.4,
+    metalness: 0.8,
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.46,
+  });
+  const bronzeMat = finish({
+    color: PALETTE.brassDark,
+    roughness: 0.48,
+    metalness: 0.72,
+  });
+  const glassMat = finish({
+    color: PALETTE.obsidian,
+    roughness: 0.06,
+    metalness: 0.02,
+    clearcoat: 1,
+    clearcoatRoughness: 0.06,
+  });
+  const rubberMat = track(new THREE.MeshStandardMaterial({ color: p.rubber, roughness: 0.92, metalness: 0 }));
+  const gapMat = track(new THREE.MeshStandardMaterial({ color: p.gap, roughness: 0.84, metalness: 0 }));
+  const accentMat = rememberAccent(
+    track(
+      new THREE.MeshStandardMaterial({
+        color: accent,
+        emissive: accent,
+        emissiveIntensity: 1.15,
+        metalness: 0,
+        roughness: 0.38,
+      })
+    )
   );
-  const plateMat = track(
-    new THREE.MeshStandardMaterial({
-      color: p.plate,
-      emissive: p.shellEmissive,
-      emissiveIntensity: 0.16,
-      metalness: 0.58,
-      roughness: 0.22,
-    })
-  );
-  const trimMat = track(
-    new THREE.MeshStandardMaterial({
-      color: p.trim,
-      metalness: 0.72,
-      roughness: 0.2,
-    })
-  );
-  const brassMat = track(
-    new THREE.MeshStandardMaterial({
-      color: PALETTE.brass,
-      emissive: 0x78350f,
-      emissiveIntensity: 0.22,
-      metalness: 0.82,
-      roughness: 0.2,
-    })
-  );
-  const bronzeMat = track(
-    new THREE.MeshStandardMaterial({
-      color: PALETTE.brassDark,
-      metalness: 0.74,
-      roughness: 0.3,
-    })
-  );
-  const glassMat = track(
-    new THREE.MeshStandardMaterial({
-      color: PALETTE.obsidian,
-      metalness: 0.25,
-      roughness: 0.05,
-    })
-  );
-  const accentMat = track(
+  const statusMat = track(
     new THREE.MeshStandardMaterial({
       color: accent,
       emissive: accent,
-      emissiveIntensity: 2.1,
-      metalness: 0.1,
-      roughness: 0.2,
+      emissiveIntensity: 1.15,
+      metalness: 0,
+      roughness: 0.32,
     })
   );
   const eyeHighlightMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.46,
+      depthWrite: false,
+      toneMapped: false,
     })
   );
   const scanBeamMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.75,
-    })
-  );
-  const holoMat = track(
-    new THREE.MeshStandardMaterial({
-      color: accent,
-      emissive: accent,
-      emissiveIntensity: 1.5,
-      transparent: true,
-      opacity: 0.38,
+      opacity: 0.2,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      toneMapped: false,
     })
   );
-  const ringMat = track(
-    new THREE.MeshBasicMaterial({
-      color: accent,
-      transparent: true,
-      opacity: 0.88,
-    })
+  const holoMat = rememberAccent(
+    track(
+      new THREE.MeshStandardMaterial({
+        color: accent,
+        emissive: accent,
+        emissiveIntensity: 0.62,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    )
   );
-  const ringOuterMat = track(
-    new THREE.MeshBasicMaterial({
-      color: accent,
-      transparent: true,
-      opacity: 0.48,
-    })
+  const glowTex = track(createGlowTexture(THREE));
+  const spriteShared = {
+    map: glowTex,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    alphaTest: 0.03,
+  };
+  const eyeSpriteMat = rememberAccent(
+    track(new THREE.SpriteMaterial({ ...spriteShared, color: accent, opacity: 0.26 }))
   );
-  const glowTex = track(createGlowTexture(THREE, accentHex));
-  const spriteMat = track(
-    new THREE.SpriteMaterial({
-      map: glowTex,
-      color: accent,
-      transparent: true,
-      opacity: 0.72,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
+  const statusSpriteMat = track(new THREE.SpriteMaterial({ ...spriteShared, color: accent, opacity: 0.16 }));
+  const thrusterSpriteMat = track(
+    new THREE.SpriteMaterial({ ...spriteShared, color: 0xd6b48a, opacity: 0.1 })
   );
 
   const mesh = (geo, mat, x = 0, y = 0, z = 0, parent = group) => {
@@ -600,57 +720,53 @@ export function createAgentRobotMesh(THREE, config = {}) {
     parent.add(m);
     return m;
   };
+  const instanceDummy = new THREE.Object3D();
+  const instances = (geo, mat, parent, count) => {
+    track(geo);
+    const instanced = new THREE.InstancedMesh(geo, mat, count);
+    disposables.push(instanced);
+    parent.add(instanced);
+    return instanced;
+  };
+  const writeInstance = (instanced, index, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    instanceDummy.position.set(x, y, z);
+    instanceDummy.rotation.set(rx, ry, rz);
+    instanceDummy.scale.set(sx, sy, sz);
+    instanceDummy.updateMatrix();
+    instanced.setMatrixAt(index, instanceDummy.matrix);
+    instanceDummy.rotation.set(0, 0, 0);
+    instanceDummy.scale.set(1, 1, 1);
+  };
 
-  // --- Hover Repulsor Base & Concentric Energy Rings -----------------------
+  // --- Hover base, one mechanical inner ring, one outer ring -----------------
   const baseGroup = new THREE.Group();
   baseGroup.position.y = 0.05;
   group.add(baseGroup);
 
-  // Pelvis / lower hip unit
-  mesh(createRoundedBoxGeometry(THREE, 0.56, 0.18, 0.4, 0.055, 4), plateMat, 0, 0.28, 0, baseGroup);
-  // Machined brass thruster collar
+  mesh(createRoundedBoxGeometry(THREE, 0.56, 0.18, 0.4, 0.04, 4), plateMat, 0, 0.28, 0, baseGroup);
   mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.12, 20), brassMat, 0, 0.16, 0, baseGroup);
-  // Thruster nozzle cone
-  mesh(new THREE.CylinderGeometry(0.26, 0.16, 0.18, 20), shellMat, 0, 0.04, 0, baseGroup);
-  // Glowing plasma thruster core
-  const thrusterCore = mesh(new THREE.CylinderGeometry(0.15, 0.08, 0.08, 20), accentMat, 0, -0.04, 0, baseGroup);
+  mesh(new THREE.CylinderGeometry(0.26, 0.16, 0.18, 20), rubberMat, 0, 0.04, 0, baseGroup);
+  const thrusterCore = mesh(new THREE.CylinderGeometry(0.15, 0.08, 0.08, 20), bronzeMat, 0, -0.04, 0, baseGroup);
 
-  // Counter-rotating hover rings + orbital notches
   const ringInnerGroup = new THREE.Group();
   ringInnerGroup.position.y = -0.14;
   baseGroup.add(ringInnerGroup);
-  mesh(new THREE.TorusGeometry(0.52, 0.022, 12, 64), ringMat, 0, 0, 0, ringInnerGroup).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 4; i++) {
+  mesh(new THREE.TorusGeometry(0.52, 0.028, 12, 64), brassMat, 0, 0, 0, ringInnerGroup).rotation.x = Math.PI / 2;
+  const notchGeo = new THREE.BoxGeometry(0.08, 0.025, 0.04);
+  const notches = instances(notchGeo, brassMat, ringInnerGroup, 4);
+  for (let i = 0; i < 4; i += 1) {
     const a = (i * Math.PI) / 2;
-    mesh(
-      new THREE.BoxGeometry(0.08, 0.025, 0.04),
-      brassMat,
-      Math.cos(a) * 0.52,
-      0,
-      Math.sin(a) * 0.52,
-      ringInnerGroup
-    ).rotation.y = -a;
+    writeInstance(notches, i, Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52, 0, -a, 0);
   }
+  notches.instanceMatrix.needsUpdate = true;
 
   const ringOuterGroup = new THREE.Group();
   ringOuterGroup.position.y = -0.22;
   baseGroup.add(ringOuterGroup);
-  mesh(new THREE.TorusGeometry(0.78, 0.016, 10, 72), ringOuterMat, 0, 0, 0, ringOuterGroup).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    mesh(
-      new THREE.SphereGeometry(0.032, 10, 10),
-      accentMat,
-      Math.cos(a) * 0.78,
-      0,
-      Math.sin(a) * 0.78,
-      ringOuterGroup
-    );
-  }
+  mesh(new THREE.TorusGeometry(0.78, 0.02, 10, 72), trimMat, 0, 0, 0, ringOuterGroup).rotation.x = Math.PI / 2;
 
-  // Soft thruster glow sprite under nozzle
-  const thrusterGlow = new THREE.Sprite(spriteMat);
-  thrusterGlow.scale.set(1.55, 0.55, 1);
+  const thrusterGlow = new THREE.Sprite(thrusterSpriteMat);
+  thrusterGlow.scale.set(0.72, 0.22, 1);
   thrusterGlow.position.set(0, -0.15, 0);
   baseGroup.add(thrusterGlow);
 
@@ -659,195 +775,160 @@ export function createAgentRobotMesh(THREE, config = {}) {
   torso.position.y = 0.8;
   group.add(torso);
 
-  // Waist spine + hydraulic brass pistons
   mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.24, 16), bronzeMat, 0, -0.34, 0, torso);
-  [-1, 1].forEach((s) => {
-    mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.24, 10), brassMat, s * 0.19, -0.33, 0.08, torso);
-  });
+  const pistonGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.24, 10);
+  const pistons = instances(pistonGeo, brassMat, torso, 2);
+  [-1, 1].forEach((s, index) => writeInstance(pistons, index, s * 0.19, -0.33, 0.08));
+  pistons.instanceMatrix.needsUpdate = true;
 
-  // Main sculpted torso block (exact outer dimensions: 0.80 x 0.64 x 0.50)
-  mesh(createRoundedBoxGeometry(THREE, 0.8, 0.64, 0.5, 0.11, 5), shellMat, 0, 0, 0, torso);
-  // Front layered chest armor breastplate
-  mesh(createRoundedBoxGeometry(THREE, 0.66, 0.42, 0.08, 0.035, 4), plateMat, 0, 0.04, 0.24, torso);
-  // Upper collar plate
-  mesh(createRoundedBoxGeometry(THREE, 0.54, 0.1, 0.42, 0.035, 4), trimMat, 0, 0.33, 0, torso);
+  mesh(createRoundedBoxGeometry(THREE, 0.8, 0.64, 0.5, 0.12, 5), shellMat, 0, 0, 0, torso);
+  mesh(createRoundedBoxGeometry(THREE, 0.66, 0.42, 0.08, 0.04, 4), plateMat, 0, 0.04, 0.22, torso);
+  mesh(createRoundedBoxGeometry(THREE, 0.54, 0.1, 0.42, 0.04, 4), trimMat, 0, 0.33, 0, torso);
 
-  // Central Brompton Arc-Reactor Core Gauge
   const coreGroup = new THREE.Group();
-  coreGroup.position.set(0, 0.04, 0.29);
+  coreGroup.position.set(0, 0.02, 0.28);
   torso.add(coreGroup);
-  mesh(new THREE.TorusGeometry(0.15, 0.026, 12, 28), brassMat, 0, 0, 0, coreGroup);
-  const coreDisc = mesh(new THREE.CylinderGeometry(0.128, 0.128, 0.03, 24), accentMat, 0, 0, -0.01, coreGroup);
-  coreDisc.rotation.x = Math.PI / 2;
+  const hingePin = mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.3, 12), brassMat, 0, 0, 0, coreGroup);
+  hingePin.rotation.z = Math.PI / 2;
+  mesh(createRoundedBoxGeometry(THREE, 0.07, 0.12, 0.07, 0.02, 3), plateMat, -0.09, 0, 0, coreGroup);
+  mesh(createRoundedBoxGeometry(THREE, 0.07, 0.12, 0.07, 0.02, 3), plateMat, 0.09, 0, 0, coreGroup);
   const coreSpinner = new THREE.Group();
   coreGroup.add(coreSpinner);
-  for (let i = 0; i < 3; i++) {
-    const blade = mesh(new THREE.BoxGeometry(0.2, 0.02, 0.02), brassMat, 0, 0, 0.01, coreSpinner);
-    blade.rotation.z = (i * Math.PI) / 3;
-  }
-  const coreHalo = new THREE.Sprite(spriteMat);
-  coreHalo.scale.set(0.54, 0.54, 1);
-  coreHalo.position.set(0, 0, 0.03);
+  const race = mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 20), brassMat, 0, 0, 0, coreSpinner);
+  race.rotation.y = Math.PI / 2;
+  const statusLamp = mesh(new THREE.SphereGeometry(0.034, 16, 12), statusMat, 0, 0, 0.07, coreGroup);
+  const coreHalo = new THREE.Sprite(statusSpriteMat);
+  coreHalo.scale.set(0.18, 0.18, 1);
+  coreHalo.position.set(0, 0, 0.08);
   coreGroup.add(coreHalo);
 
-  // Back fold-spine detail (Brompton hinge nod)
-  [-1, 1].forEach((s) => {
-    mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.48, 10), brassMat, s * 0.17, 0.02, -0.26, torso);
+  const spineGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.46, 8);
+  const spines = instances(spineGeo, trimMat, torso, 4);
+  [-1, 1].forEach((s, index) => {
+    writeInstance(spines, index, s * 0.17, 0.02, -0.26);
+    writeInstance(spines, index + 2, s * 0.3, 0.02, 0.16, 0, 0, s * 0.22);
   });
+  spines.instanceMatrix.needsUpdate = true;
 
-  // Floating holographic keyboard deck in front of chest (visible during 'coding' state)
   const holoKeyDeck = new THREE.Group();
   holoKeyDeck.position.set(0, -0.14, 0.52);
   holoKeyDeck.rotation.x = 0.35;
   holoKeyDeck.visible = false;
   torso.add(holoKeyDeck);
   mesh(createRoundedBoxGeometry(THREE, 0.66, 0.02, 0.26, 0.008, 3), holoMat, 0, 0, 0, holoKeyDeck);
-  for (let row = -1; row <= 1; row++) {
-    for (let col = -3; col <= 3; col++) {
-      mesh(
-        new THREE.BoxGeometry(0.065, 0.012, 0.048),
-        accentMat,
-        col * 0.082,
-        0.012,
-        row * 0.068,
-        holoKeyDeck
-      );
+  if (detail === 'full') {
+    const keyGeo = new THREE.BoxGeometry(0.065, 0.012, 0.048);
+    const keys = instances(keyGeo, accentMat, holoKeyDeck, 21);
+    let keyIndex = 0;
+    for (let row = -1; row <= 1; row += 1) {
+      for (let col = -3; col <= 3; col += 1) {
+        writeInstance(keys, keyIndex, col * 0.082, 0.012, row * 0.068);
+        keyIndex += 1;
+      }
     }
+    keys.instanceMatrix.needsUpdate = true;
   }
 
-  // Neck joint with machined brass folding clamp ring (cleanly visible between torso y=1.12 and head y=1.25)
   mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.18, 20), bronzeMat, 0, 1.19, 0);
   mesh(new THREE.TorusGeometry(0.155, 0.022, 10, 28), brassMat, 0, 1.19, 0).rotation.x = Math.PI / 2;
 
-  // --- Sculpted Head, Recessed Glowing Visor & Expressive Eyes -------------
   const head = new THREE.Group();
   head.position.y = 1.6;
   group.add(head);
 
-  // Main chamfered helmet (exact 1.00 x 0.68 x 0.78, smooth 0.16 corner fillets)
-  mesh(createRoundedBoxGeometry(THREE, 1.0, 0.68, 0.78, 0.16, 5), shellMat, 0, 0, 0, head);
-  // Top crown armor crest
-  mesh(createRoundedBoxGeometry(THREE, 0.66, 0.09, 0.62, 0.035, 4), plateMat, 0, 0.35, -0.02, head);
-  // Sculpted brow hood over the visor
-  const brow = mesh(createRoundedBoxGeometry(THREE, 0.9, 0.085, 0.16, 0.03, 4), trimMat, 0, 0.23, 0.33, head);
+  mesh(createRoundedBoxGeometry(THREE, 0.92, 0.64, 0.78, 0.13, 5), shellMat, 0, 0, 0, head);
+  mesh(createRoundedBoxGeometry(THREE, 0.58, 0.08, 0.56, 0.03, 4), plateMat, 0, 0.33, -0.02, head);
+  const brow = mesh(createRoundedBoxGeometry(THREE, 0.8, 0.07, 0.14, 0.03, 4), trimMat, 0, 0.22, 0.33, head);
   brow.rotation.x = 0.08;
-  // Side cheek armor plates
   [-1, 1].forEach((s) => {
-    mesh(createRoundedBoxGeometry(THREE, 0.06, 0.42, 0.5, 0.025, 3), plateMat, s * 0.5, -0.02, 0.02, head);
+    mesh(createRoundedBoxGeometry(THREE, 0.05, 0.38, 0.46, 0.02, 3), plateMat, s * 0.45, -0.02, 0.02, head);
   });
 
-  // Glowing accent bezel framing the visor
-  mesh(createRoundedBoxGeometry(THREE, 0.84, 0.44, 0.05, 0.09, 4), accentMat, 0, -0.02, 0.375, head);
-  // Deep glossy obsidian visor glass
-  mesh(createRoundedBoxGeometry(THREE, 0.8, 0.4, 0.05, 0.08, 4), glassMat, 0, -0.02, 0.39, head);
+  mesh(createRoundedBoxGeometry(THREE, 0.74, 0.4, 0.04, 0.08, 4), gapMat, 0, -0.02, 0.36, head);
+  mesh(createRoundedBoxGeometry(THREE, 0.68, 0.34, 0.045, 0.07, 4), glassMat, 0, -0.02, 0.39, head);
 
-  // Visor horizontal laser scan beam (visible during 'scanning' and 'reviewing')
-  const visorScanBeam = mesh(new THREE.PlaneGeometry(0.72, 0.022), scanBeamMat, 0, -0.02, 0.426, head);
+  const visorScanBeam = mesh(new THREE.PlaneGeometry(0.6, 0.018), scanBeamMat, 0, -0.02, 0.422, head);
   visorScanBeam.visible = false;
 
-  // Dual Expressive LED Eyes + Specular Glints + Crescent Arc + Articulated Brow Shutter
   const eyes = [-1, 1].map((side) => {
     const eye = new THREE.Group();
-    eye.position.set(side * 0.19, -0.02, 0.42);
+    eye.position.set(side * 0.16, -0.02, 0.42);
     head.add(eye);
-
-    const bar = mesh(createRoundedBoxGeometry(THREE, 0.19, 0.155, 0.018, 0.042, 4), accentMat, 0, 0, 0, eye);
-    // Primary + secondary white specular glints so the eyes look alive
-    const glint = mesh(new THREE.PlaneGeometry(0.048, 0.034), eyeHighlightMat, side * 0.04, 0.036, 0.012, eye);
-    const glintSub = mesh(new THREE.PlaneGeometry(0.02, 0.02), eyeHighlightMat, -side * 0.042, -0.035, 0.012, eye);
-    // Happy crescent arc (^ ^)
-    const arc = mesh(new THREE.TorusGeometry(0.078, 0.022, 10, 24, Math.PI), accentMat, 0, -0.025, 0.005, eye);
+    const bar = mesh(createRoundedBoxGeometry(THREE, 0.16, 0.13, 0.016, 0.04, 4), accentMat, 0, 0, 0, eye);
+    const glint = mesh(new THREE.CircleGeometry(0.011, 12), eyeHighlightMat, side * 0.03, 0.03, 0.012, eye);
+    const glintSub = mesh(new THREE.CircleGeometry(0.005, 10), eyeHighlightMat, -side * 0.034, -0.028, 0.012, eye);
+    const arc = mesh(new THREE.TorusGeometry(0.066, 0.018, 8, 18, Math.PI), accentMat, 0, -0.02, 0.005, eye);
     arc.visible = false;
-
-    // Articulated upper brow bar for sharp emotional expressions
     const browShutter = mesh(
-      createRoundedBoxGeometry(THREE, 0.21, 0.032, 0.022, 0.01, 3),
+      createRoundedBoxGeometry(THREE, 0.18, 0.028, 0.02, 0.01, 3),
       glassMat,
       0,
-      0.092,
+      0.084,
       0.008,
       eye
     );
-
-    const eyeGlow = new THREE.Sprite(spriteMat);
-    eyeGlow.scale.set(0.42, 0.34, 1);
+    const eyeGlow = new THREE.Sprite(eyeSpriteMat);
+    eyeGlow.scale.set(0.2, 0.14, 1);
     eyeGlow.position.set(0, 0, 0.01);
     eye.add(eyeGlow);
-
     return { group: eye, bar, glint, glintSub, arc, browShutter, eyeGlow, side };
   });
 
-  // Machined Brass Ear-Hubs with Glowing Rings (positioned cleanly outside the 1.00-wide helmet)
   [-1, 1].forEach((s) => {
     const earGroup = new THREE.Group();
-    earGroup.position.set(s * 0.54, 0, -0.01);
+    earGroup.position.set(s * 0.5, 0, -0.01);
     head.add(earGroup);
-
-    const cyl = mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.1, 24), brassMat, 0, 0, 0, earGroup);
+    const cyl = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 20), brassMat, 0, 0, 0, earGroup);
     cyl.rotation.z = Math.PI / 2;
-    const cap = mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 20), trimMat, 0, 0, 0, earGroup);
+    const cap = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 16), trimMat, 0, 0, 0, earGroup);
     cap.rotation.z = Math.PI / 2;
-    const earRing = mesh(new THREE.TorusGeometry(0.115, 0.015, 10, 28), accentMat, s * 0.055, 0, 0, earGroup);
+    const earRing = mesh(new THREE.TorusGeometry(0.095, 0.012, 8, 24), brassMat, s * 0.045, 0, 0, earGroup);
     earRing.rotation.y = Math.PI / 2;
   });
 
-  // Forehead Sensor Pod & Top Brass Telemetry Antenna
-  mesh(createRoundedBoxGeometry(THREE, 0.22, 0.08, 0.15, 0.025, 3), brassMat, 0, 0.37, 0.16, head);
-  mesh(new THREE.SphereGeometry(0.034, 14, 14), accentMat, 0, 0.37, 0.24, head);
-
-  mesh(new THREE.CylinderGeometry(0.058, 0.078, 0.08, 16), brassMat, 0, 0.41, -0.04, head);
-  mesh(new THREE.CylinderGeometry(0.02, 0.028, 0.24, 12), trimMat, 0, 0.55, -0.04, head);
-  const beaconMat = track(
-    new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 2.4 })
-  );
-  mesh(new THREE.SphereGeometry(0.06, 16, 16), beaconMat, 0, 0.69, -0.04, head);
-  const beaconHalo = new THREE.Sprite(spriteMat);
-  beaconHalo.scale.set(0.38, 0.38, 1);
-  beaconHalo.position.set(0, 0.69, -0.04);
+  mesh(createRoundedBoxGeometry(THREE, 0.18, 0.06, 0.12, 0.02, 3), brassMat, 0, 0.35, 0.16, head);
+  mesh(new THREE.SphereGeometry(0.026, 12, 12), brassMat, 0, 0.35, 0.22, head);
+  mesh(new THREE.CylinderGeometry(0.05, 0.068, 0.06, 14), brassMat, 0, 0.38, -0.04, head);
+  mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.14, 10), trimMat, 0, 0.48, -0.04, head);
+  mesh(new THREE.SphereGeometry(0.045, 14, 14), statusMat, 0, 0.57, -0.04, head);
+  const beaconHalo = new THREE.Sprite(statusSpriteMat);
+  beaconHalo.scale.set(0.14, 0.14, 1);
+  beaconHalo.position.set(0, 0.57, -0.04);
   head.add(beaconHalo);
 
-  // --- Articulated Multi-Joint Arms (Shoulder -> Elbow -> Forearm -> Hand) --
-  // ZYX rotation order guarantees that rotation.z abducts the arm outward away from the helmet
-  // before rotation.x lifts the arm forward/upward, eliminating any head/arm self-intersection.
+  const fingerGeo = new THREE.BoxGeometry(0.03, 0.08, 0.032);
+  track(fingerGeo);
   const makeArticulatedArm = (side) => {
     const shoulderPivot = new THREE.Group();
     shoulderPivot.rotation.order = 'ZYX';
-    shoulderPivot.position.set(side * 0.55, 1.0, 0);
+    shoulderPivot.position.set(side * 0.6, 1.02, 0);
     group.add(shoulderPivot);
-
-    // Shoulder pauldron & brass ball joint
-    mesh(createRoundedBoxGeometry(THREE, 0.2, 0.18, 0.24, 0.045, 4), plateMat, side * 0.05, 0.03, 0, shoulderPivot);
+    mesh(createRoundedBoxGeometry(THREE, 0.24, 0.16, 0.24, 0.04, 4), plateMat, side * 0.06, 0.03, 0, shoulderPivot);
     mesh(new THREE.SphereGeometry(0.105, 16, 16), brassMat, 0, 0, 0, shoulderPivot);
-
-    // Upper arm strut
     mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.26, 14), bronzeMat, side * 0.03, -0.17, 0, shoulderPivot);
 
-    // Elbow pivot
     const elbowPivot = new THREE.Group();
     elbowPivot.rotation.order = 'ZYX';
     elbowPivot.position.set(side * 0.04, -0.32, 0);
     shoulderPivot.add(elbowPivot);
-
     const elbowJoint = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.13, 16), brassMat, 0, 0, 0, elbowPivot);
     elbowJoint.rotation.z = Math.PI / 2;
-
-    // Forearm guard with glowing accent strip
     mesh(createRoundedBoxGeometry(THREE, 0.16, 0.26, 0.18, 0.04, 4), shellMat, 0, -0.16, 0.03, elbowPivot);
-    mesh(new THREE.BoxGeometry(0.036, 0.16, 0.02), accentMat, side * 0.075, -0.16, 0.07, elbowPivot);
-    // Brass wrist cuff
+    mesh(new THREE.BoxGeometry(0.028, 0.14, 0.016), brassMat, side * 0.07, -0.16, 0.07, elbowPivot);
     mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.055, 14), brassMat, 0, -0.31, 0.03, elbowPivot);
 
-    // Hand + 3 articulated fingers
     const handGroup = new THREE.Group();
     handGroup.rotation.order = 'XYZ';
     handGroup.position.set(0, -0.38, 0.04);
     elbowPivot.add(handGroup);
-    mesh(createRoundedBoxGeometry(THREE, 0.13, 0.095, 0.13, 0.028, 3), trimMat, 0, 0, 0, handGroup);
-    [-0.038, 0.038].forEach((fx) => {
-      mesh(new THREE.BoxGeometry(0.03, 0.085, 0.032), brassMat, fx, -0.075, 0.028, handGroup);
-    });
-    mesh(new THREE.BoxGeometry(0.03, 0.075, 0.032), brassMat, -side * 0.05, -0.055, -0.02, handGroup);
-
+    mesh(createRoundedBoxGeometry(THREE, 0.13, 0.095, 0.13, 0.02, 3), rubberMat, 0, 0, 0, handGroup);
+    const fingers = new THREE.InstancedMesh(fingerGeo, brassMat, 3);
+    disposables.push(fingers);
+    handGroup.add(fingers);
+    writeInstance(fingers, 0, -0.038, -0.07, 0.028);
+    writeInstance(fingers, 1, 0.038, -0.07, 0.028);
+    writeInstance(fingers, 2, -side * 0.05, -0.05, -0.02, 0, 0, 0, 1, 0.9, 1);
+    fingers.instanceMatrix.needsUpdate = true;
     return { shoulderPivot, elbowPivot, handGroup, side };
   };
 
@@ -865,6 +946,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
     propHolder.clear();
     propDisposables.forEach((d) => d.dispose && d.dispose());
     propDisposables = [];
+    propAccentMats.length = 0;
     bikeSpinner = null;
 
     const add = (geo, mat, x = 0, y = 0, z = 0) => {
@@ -880,6 +962,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
         new THREE.LineBasicMaterial({ color: accent })
       );
       propDisposables.push(e.geometry, e.material);
+      propAccentMats.push(e.material);
       propHolder.add(e);
       return e;
     };
@@ -916,7 +999,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
       case 'holo-pointer': {
         add(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 10), brassMat, 0, -0.04, 0);
         add(new THREE.OctahedronGeometry(0.085), accentMat, 0, 0.22, 0);
-        add(new THREE.TorusGeometry(0.15, 0.014, 8, 28), ringMat, 0, 0.22, 0).rotation.x = Math.PI / 2;
+        add(new THREE.TorusGeometry(0.15, 0.014, 8, 28), accentMat, 0, 0.22, 0).rotation.x = Math.PI / 2;
         break;
       }
       case 'blueprint-cube':
@@ -954,10 +1037,15 @@ export function createAgentRobotMesh(THREE, config = {}) {
         };
         const wheel = (x, y) => {
           addBike(new THREE.TorusGeometry(0.046, 0.008, 8, 18), accentMat, x, y, 0);
+          if (detail !== 'full') return;
+          const spokeGeo = new THREE.BoxGeometry(0.004, 0.084, 0.004);
+          const spokes = new THREE.InstancedMesh(spokeGeo, brassMat, 4);
+          propDisposables.push(spokeGeo, spokes);
+          bikeSpinner.add(spokes);
           for (let spoke = 0; spoke < 4; spoke += 1) {
-            const bar = addBike(new THREE.BoxGeometry(0.004, 0.084, 0.004), brassMat, x, y, 0);
-            bar.rotation.z = (spoke * Math.PI) / 4;
+            writeInstance(spokes, spoke, x, y, 0, 0, 0, (spoke * Math.PI) / 4);
           }
+          spokes.instanceMatrix.needsUpdate = true;
         };
         const rear = { x: -0.072, y: -0.05, z: 0 };
         const front = { x: 0.078, y: -0.05, z: 0 };
@@ -1085,6 +1173,20 @@ export function createAgentRobotMesh(THREE, config = {}) {
   radarCone.rotation.x = Math.PI / 2;
   mesh(new THREE.TorusGeometry(0.1, 0.01, 8, 20), accentMat, 0, 0, 0, radarHolo);
 
+  const packet = new THREE.Group();
+  packet.visible = false;
+  group.add(packet);
+  mesh(new THREE.PlaneGeometry(0.16, 0.2), holoMatFor(), 0, 0, 0, packet);
+  panelEdges(packet, 0.16, 0.2);
+  [0.04, -0.01, -0.06].forEach((y, index) =>
+    mesh(new THREE.BoxGeometry(0.1 - index * 0.02, 0.012, 0.01), accentMat, 0, y, 0.008, packet)
+  );
+  const BUBBLE_DOOR = new THREE.Vector3(-0.78, 2.5, 0.4);
+  const CHEST_SLOT = new THREE.Vector3(0, 0.82, 0.34);
+  const inspectSpot = new THREE.Vector3();
+  const ritualGaze = new THREE.Vector3();
+  const pointerGaze = new THREE.Vector3();
+
   const holos = {
     doc: docHolo,
     code: codeHolo,
@@ -1099,11 +1201,6 @@ export function createAgentRobotMesh(THREE, config = {}) {
   const palmWorld = new THREE.Vector3();
   const gazePoint = new THREE.Vector3();
   const amberColor = new THREE.Color(PALETTE.amber);
-
-  // Dedicated front face/chest point light so the robot is always bright
-  const accentLight = new THREE.PointLight(accent, 2.2, 5);
-  accentLight.position.set(0, 1.2, 1.3);
-  group.add(accentLight);
 
   // --- Animation & Physics State Machine -----------------------------------
   let state = 'idle';
@@ -1133,8 +1230,14 @@ export function createAgentRobotMesh(THREE, config = {}) {
   };
   let actionName = null;
   let actionLabel = '';
+  let lastPoseKey = '';
+  let poseStarted = 0;
   let holoShown = null;
   let holoShownAt = 0;
+  let ritualStart = 0;
+  let ritualPhaseShown = '';
+  let pulseAt = -10;
+  let pointerNear = 0;
   const motionQuery =
     typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduceMotion = Boolean(motionQuery && motionQuery.matches);
@@ -1158,20 +1261,21 @@ export function createAgentRobotMesh(THREE, config = {}) {
       stateStart = now;
     },
     setRole(role = {}) {
-      if (role.accent) {
+      const plan = roleUpdatePlan({ accent: accentHex, prop: propName }, role);
+      if (plan.recolor) {
         accentHex = role.accent;
         accent = new THREE.Color(role.accent);
-        [accentMat, holoMat, ringMat, ringOuterMat, beaconMat].forEach((m) => {
-          m.color.copy(accent);
-          if (m.emissive) m.emissive.copy(accent);
+        accentMaterials.forEach((material) => {
+          material.color.copy(accent);
+          if (material.emissive) material.emissive.copy(accent);
         });
-        spriteMat.color.copy(accent);
-        accentLight.color.copy(accent);
+        propAccentMats.forEach((material) => material.color.copy(accent));
+        statusMat.color.copy(accent);
+        statusMat.emissive.copy(accent);
+        statusSpriteMat.color.copy(accent);
       }
-      if (role.prop && role.prop !== propName) {
+      if (plan.rebuildProp) {
         propName = role.prop;
-        buildProp(propName);
-      } else if (role.accent) {
         buildProp(propName);
       }
     },
@@ -1179,76 +1283,109 @@ export function createAgentRobotMesh(THREE, config = {}) {
       theme = next === 'light' ? 'light' : 'dark';
       const tp = PALETTE[theme];
       shellMat.color.setHex(tp.shell);
-      shellMat.emissive.setHex(tp.shellEmissive);
       plateMat.color.setHex(tp.plate);
-      plateMat.emissive.setHex(tp.shellEmissive);
       trimMat.color.setHex(tp.trim);
+      rubberMat.color.setHex(tp.rubber);
+      gapMat.color.setHex(tp.gap);
       const remembered = paintedLabel;
       paintedLabel = '';
       paintDocLabel(remembered || actionLabel || 'Document');
     },
     setAction(name, label) {
       const resolved = ROBOT_ACTIONS.includes(name) ? name : null;
+      const nextLabel = label || '';
+      ritualStart = nextRitualStart({
+        action: actionName,
+        label: actionLabel,
+        nextAction: resolved,
+        nextLabel,
+        start: ritualStart,
+        now,
+      });
       if (resolved !== actionName) {
         actionName = resolved;
         holoShown = null;
         holoShownAt = now;
       }
-      actionLabel = label || '';
-      paintDocLabel(actionLabel || 'Document');
+      actionLabel = nextLabel;
+      // A ritual repaints the label when the next packet arrives, not while one is being filed.
+      if (!RITUAL_ACTIONS.includes(actionName)) paintDocLabel(actionLabel || 'Document');
+    },
+    get ritual() {
+      return RITUAL_ACTIONS.includes(actionName) ? ritualPhase(now - ritualStart, reduceMotion) : null;
     },
     wave() {
       waveStart = now;
       waveUntil = now + 1.85;
     },
-    lookAt(x, y) {
+    /** Chest pulse that acknowledges a click while a packet ritual runs. */
+    stamp() {
+      pulseAt = now;
+    },
+    lookAt(x, y, near = 0) {
+      if (reduceMotion) {
+        look.x = 0;
+        look.y = 0;
+        pointerNear = 0;
+        return;
+      }
       look.x = clamp(x, -1, 1);
       look.y = clamp(y, -1, 1);
+      pointerNear = clamp(near, 0, 1);
     },
     setDragMotion({ dragging = false, vx = 0, vy = 0 } = {}) {
       dragState.active = Boolean(dragging);
       dragState.vx = clamp(vx, -40, 40);
       dragState.vy = clamp(vy, -40, 40);
     },
-    update(t, dt) {
+    update(t, dt, flags = {}) {
       now = t;
-      const stepDt = Math.max(0.001, Math.min(dt, 0.05));
-      const k = 1 - Math.exp(-stepDt * 11);
+      const quiet = reduceMotion || Boolean(flags.frozen);
+      const stepDt = Math.max(0.001, Math.min(dt || 0.016, 0.05));
+      const k = quiet ? 1 : 1 - Math.exp(-stepDt * 8);
       const age = t - stateStart;
       const waving = t < waveUntil;
 
-      // --- 1. Spring-Damper Banking Physics (reacts when dragged across screen) ---
-      const targetBankZ = dragState.active ? clamp(-dragState.vx * 0.016, -0.36, 0.36) : 0;
-      const targetPitchX = dragState.active ? clamp(dragState.vy * 0.012, -0.26, 0.26) : 0;
-      const stiffness = 150;
-      const damping = 16;
-      bankSpring.vx += (targetPitchX - bankSpring.rx) * stiffness * stepDt;
-      bankSpring.vz += (targetBankZ - bankSpring.rz) * stiffness * stepDt;
-      bankSpring.vx *= Math.exp(-damping * stepDt);
-      bankSpring.vz *= Math.exp(-damping * stepDt);
-      bankSpring.rx += bankSpring.vx * stepDt;
-      bankSpring.rz += bankSpring.vz * stepDt;
+      if (quiet && !dragState.active) {
+        bankSpring.rx = 0;
+        bankSpring.rz = 0;
+        bankSpring.vx = 0;
+        bankSpring.vz = 0;
+      } else {
+        const targetBankZ = dragState.active ? clamp(-dragState.vx * 0.016, -0.36, 0.36) : 0;
+        const targetPitchX = dragState.active ? clamp(dragState.vy * 0.012, -0.26, 0.26) : 0;
+        const stiffness = 150;
+        const damping = 16;
+        bankSpring.vx += (targetPitchX - bankSpring.rx) * stiffness * stepDt;
+        bankSpring.vz += (targetBankZ - bankSpring.rz) * stiffness * stepDt;
+        bankSpring.vx *= Math.exp(-damping * stepDt);
+        bankSpring.vz *= Math.exp(-damping * stepDt);
+        bankSpring.rx += bankSpring.vx * stepDt;
+        bankSpring.rz += bankSpring.vz * stepDt;
+      }
 
-      // Hover bob, counter-rotating rings, thruster boost, and core turbine spin
       let jump = 0;
-      const bobSpeed = state === 'coding' ? 3.4 : state === 'scanning' ? 2.8 : 2.2;
-      const bobAmp = dragState.active ? 0.025 : 0.05;
-      group.position.y = 0.06 + Math.sin(t * bobSpeed) * bobAmp;
+      if (quiet) {
+        group.position.y = state === 'blocked' ? -0.02 : 0.04;
+      } else {
+        const bobSpeed = state === 'coding' ? 2.4 : state === 'scanning' ? 2.1 : 1.6;
+        const bobAmp = dragState.active ? 0.012 : state === 'idle' ? 0.016 : 0.028;
+        group.position.y = 0.04 + Math.sin(t * bobSpeed) * bobAmp;
+        if (state === 'blocked') group.position.y -= 0.05;
+        ringInnerGroup.rotation.y += stepDt * 0.45 * (dragState.active ? 1.5 : 1);
+        ringOuterGroup.rotation.y -= stepDt * 0.28;
+        coreSpinner.rotation.x += stepDt * (state === 'coding' ? 1.8 : 0.55);
+      }
+      statusLamp.material.emissiveIntensity = quiet ? 1.05 : 1.12;
 
-      const ringSpeedMult = dragState.active ? 2.4 : state === 'idle' ? 1.0 : 1.75;
-      ringInnerGroup.rotation.y += stepDt * 1.6 * ringSpeedMult;
-      ringOuterGroup.rotation.y -= stepDt * 1.0 * ringSpeedMult;
-      coreSpinner.rotation.z -= stepDt * (state === 'coding' ? 6.5 : state === 'idle' ? 1.8 : 3.8);
-      coreDisc.material.emissiveIntensity = 1.85 + Math.sin(t * 3.8) * 0.45;
+      const thrusterScale = dragState.active ? 1.35 : 1.05;
+      thrusterGlow.scale.set(thrusterScale, dragState.active ? 0.42 : 0.32, 1);
+      thrusterCore.scale.y = dragState.active ? 1.25 : 1;
 
-      const thrusterScale = dragState.active ? 2.1 : 1.55 + Math.sin(t * 6) * 0.12;
-      thrusterGlow.scale.set(thrusterScale, dragState.active ? 0.78 : 0.55, 1);
-      thrusterCore.scale.y = dragState.active ? 1.6 : 1.0;
-
-      if (state === 'celebrating' && age < 1.5) {
+      if (!quiet && state === 'celebrating' && age < 1.5) {
         const pAge = age / 1.5;
         group.rotation.y = pAge * Math.PI * 2;
-        jump = Math.sin(pAge * Math.PI) * 0.34;
+        jump = Math.sin(pAge * Math.PI) * 0.22;
       } else {
         group.rotation.y = lerp(group.rotation.y % (Math.PI * 2), 0, k);
       }
@@ -1256,13 +1393,25 @@ export function createAgentRobotMesh(THREE, config = {}) {
       group.rotation.x = bankSpring.rx;
       group.rotation.z = bankSpring.rz;
 
-      // --- Pose: action overrides the activity state. Drag and wave override both. ---
-      const motionAmp = reduceMotion ? 0.5 : 1;
+      const motionAmp = quiet
+        ? 0
+        : !actionName && state === 'idle' && !dragState.active && !waving
+          ? MOTION.idleAmplitude
+          : MOTION.expressiveAmplitude;
       const expression = dragState.active
         ? 'drag'
         : actionName && ACTION_EXPRESSION[actionName]
           ? ACTION_EXPRESSION[actionName]
           : state;
+      const poseKey = `${dragState.active}|${waving}|${actionName || ''}|${state}`;
+      if (poseKey !== lastPoseKey) {
+        lastPoseKey = poseKey;
+        poseStarted = t;
+      }
+      const poseAge = Math.max(0, t - poseStarted);
+      const omega = poseAge < MOTION.anticipationSeconds ? 7 : MOTION.jointOmega;
+      const applyJoint = (spring, target) =>
+        quiet ? snapJoint(spring, target) : stepJoint(spring, target, stepDt, omega);
       let pose;
       if (dragState.active) {
         pose = armPose({
@@ -1292,25 +1441,24 @@ export function createAgentRobotMesh(THREE, config = {}) {
           showProp: false,
         });
       } else if (actionName && ACTION_POSES[actionName]) {
-        pose = ACTION_POSES[actionName](t, motionAmp);
+        pose = ACTION_POSES[actionName](t, motionAmp, poseAge);
       } else {
-        pose = (STATE_POSES[state] || STATE_POSES.idle)(t, motionAmp);
+        pose = (STATE_POSES[state] || STATE_POSES.idle)(t, motionAmp, poseAge);
       }
 
-      const jointDt = stepDt;
-      leftArm.shoulderPivot.rotation.x = stepJoint(joints.lSX, pose.lSX, jointDt);
-      leftArm.shoulderPivot.rotation.z = stepJoint(joints.lSZ, pose.lSZ, jointDt);
-      leftArm.elbowPivot.rotation.x = stepJoint(joints.lEX, pose.lEX, jointDt);
-      leftArm.handGroup.rotation.x = stepJoint(joints.lHX, pose.lHX, jointDt);
-      leftArm.handGroup.rotation.y = stepJoint(joints.lHY, pose.lHY, jointDt);
-      leftArm.handGroup.rotation.z = stepJoint(joints.lHZ, pose.lHZ, jointDt);
-      rightArm.shoulderPivot.rotation.x = stepJoint(joints.rSX, pose.rSX, jointDt);
-      rightArm.shoulderPivot.rotation.z = stepJoint(joints.rSZ, pose.rSZ, jointDt);
-      rightArm.elbowPivot.rotation.x = stepJoint(joints.rEX, pose.rEX, jointDt);
-      rightArm.elbowPivot.rotation.z = stepJoint(joints.rEZ, pose.rEZ, jointDt);
-      rightArm.handGroup.rotation.x = stepJoint(joints.rHX, pose.rHX, jointDt);
-      rightArm.handGroup.rotation.y = stepJoint(joints.rHY, pose.rHY, jointDt);
-      rightArm.handGroup.rotation.z = stepJoint(joints.rHZ, pose.rHZ, jointDt);
+      leftArm.shoulderPivot.rotation.x = applyJoint(joints.lSX, pose.lSX);
+      leftArm.shoulderPivot.rotation.z = applyJoint(joints.lSZ, pose.lSZ);
+      leftArm.elbowPivot.rotation.x = applyJoint(joints.lEX, pose.lEX);
+      leftArm.handGroup.rotation.x = applyJoint(joints.lHX, pose.lHX);
+      leftArm.handGroup.rotation.y = applyJoint(joints.lHY, pose.lHY);
+      leftArm.handGroup.rotation.z = applyJoint(joints.lHZ, pose.lHZ);
+      rightArm.shoulderPivot.rotation.x = applyJoint(joints.rSX, pose.rSX);
+      rightArm.shoulderPivot.rotation.z = applyJoint(joints.rSZ, pose.rSZ);
+      rightArm.elbowPivot.rotation.x = applyJoint(joints.rEX, pose.rEX);
+      rightArm.elbowPivot.rotation.z = applyJoint(joints.rEZ, pose.rEZ);
+      rightArm.handGroup.rotation.x = applyJoint(joints.rHX, pose.rHX);
+      rightArm.handGroup.rotation.y = applyJoint(joints.rHY, pose.rHY);
+      rightArm.handGroup.rotation.z = applyJoint(joints.rHZ, pose.rHZ);
 
       group.updateMatrixWorld(true);
       leftArm.handGroup.getWorldPosition(palmWorld);
@@ -1324,7 +1472,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
         holoShown = pose.hologram;
         holoShownAt = t;
       }
-      const holoGrow = !pose.hologram || reduceMotion ? 1 : Math.min(1, (t - holoShownAt) / 0.35);
+      const holoGrow = !pose.hologram || quiet ? 1 : Math.min(1, (t - holoShownAt) / 0.35);
       Object.entries(holos).forEach(([key, holo]) => {
         const on = key === pose.hologram;
         holo.visible = on;
@@ -1379,12 +1527,84 @@ export function createAgentRobotMesh(THREE, config = {}) {
         }
       }
 
+      // --- Data ritual: a packet arrives from the speech bubble, is inspected, then filed ----
+      const ritualOn =
+        !dragState.active && !waving && RITUAL_ACTIONS.includes(actionName) && Boolean(pose.hologram);
+      const ritual = ritualOn ? ritualPhase(t - ritualStart, quiet) : null;
+      packet.visible = false;
+      if (ritual) {
+        const holo = holos[pose.hologram];
+        // The radar stays in hand as the tool; reading and consulting unfold the packet into their hologram.
+        const unfolds = pose.hologram !== 'radar';
+        inspectSpot.copy(holo.position);
+        if (!unfolds) inspectSpot.set(holo.position.x - 0.04, holo.position.y + 0.1, holo.position.z + 0.34);
+        const pull = packetPointerOffset(look.x, look.y, quiet ? 0 : pointerNear);
+        inspectSpot.x += pull.x;
+        inspectSpot.y += pull.y;
+        if (unfolds) holo.position.copy(inspectSpot);
+        const ease = (p) => p * p * (3 - 2 * p);
+        const p = ritual.progress;
+        if ((ritual.phase === 'arrive' || quiet) && paintedLabel !== (actionLabel || 'Document')) {
+          paintDocLabel(actionLabel || 'Document');
+        }
+        if (ritual.phase === 'arrive') {
+          const travel = ease(Math.min(1, p / 0.75));
+          packet.position.lerpVectors(BUBBLE_DOOR, inspectSpot, travel);
+          packet.position.y += Math.sin(travel * Math.PI) * 0.18;
+          packet.rotation.set(-0.3, (1 - travel) * Math.PI, (1 - travel) * 0.6);
+          const unfold = unfolds ? Math.max(0, (p - 0.75) / 0.25) : 0;
+          packet.scale.setScalar(1 - unfold * 0.9);
+          packet.visible = true;
+          if (unfolds) {
+            holo.visible = unfold > 0;
+            holo.scale.setScalar(0.08 + ease(unfold) * 0.92);
+          }
+        } else if (ritual.phase === 'inspect') {
+          if (unfolds) {
+            holo.visible = true;
+            holo.scale.setScalar(1);
+          } else {
+            packet.visible = true;
+            packet.scale.setScalar(1);
+            packet.position.copy(inspectSpot);
+            packet.rotation.set(-0.3, quiet ? 0 : Math.sin(t * 1.8) * 0.35, 0);
+          }
+        } else if (ritual.phase === 'file') {
+          const fold = Math.min(1, p / 0.35);
+          if (unfolds) {
+            holo.visible = fold < 1;
+            holo.scale.setScalar(Math.max(0.08, 1 - ease(fold) * 0.92));
+          }
+          const travel = ease(unfolds ? Math.max(0, (p - 0.25) / 0.75) : p);
+          packet.position.lerpVectors(inspectSpot, CHEST_SLOT, travel);
+          packet.rotation.set(-0.3 + travel * 0.3, 0, 0);
+          packet.scale.setScalar(unfolds ? (0.1 + fold * 0.9) * (1 - travel * 0.65) : 1 - travel * 0.65);
+          packet.visible = !unfolds || fold > 0.2;
+        } else if (unfolds) {
+          holo.visible = false;
+        }
+        if (ritual.phase === 'rest' && ritualPhaseShown === 'file' && !quiet) pulseAt = t;
+        ritualPhaseShown = ritual.phase;
+
+        if (ritual.phase === 'inspect') ritualGaze.copy(unfolds ? holo.position : packet.position);
+        else if (ritual.phase === 'rest') ritualGaze.copy(CHEST_SLOT);
+        else ritualGaze.copy(packet.position);
+      } else {
+        ritualPhaseShown = '';
+      }
+
       let usingGaze = false;
       let gazeYaw = 0;
       let gazePitch = 0;
-      if (!dragState.active && !waving && pose.gaze) {
-        if (typeof pose.gaze === 'object') gazePoint.set(pose.gaze.x, pose.gaze.y, pose.gaze.z);
+      if (!dragState.active && !waving && (ritual || pose.gaze)) {
+        if (ritual) gazePoint.copy(ritualGaze);
+        else if (typeof pose.gaze === 'object') gazePoint.set(pose.gaze.x, pose.gaze.y, pose.gaze.z);
         else if (holos[pose.gaze]) gazePoint.copy(holos[pose.gaze].position);
+        if (!quiet && pointerNear > 0 && (ritual?.phase === 'inspect' || actionName === 'thinking')) {
+          // A nearby pointer earns a glance, but the work stays the main subject.
+          pointerGaze.set(look.x * 1.4, 1.6 - look.y * 0.9, 1.6);
+          gazePoint.lerp(pointerGaze, 0.28 * pointerNear);
+        }
         const dx = gazePoint.x;
         const dy = gazePoint.y - 1.6;
         const dz = Math.max(0.15, gazePoint.z);
@@ -1447,7 +1667,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
             eyeSx = 1.08;
             eyeSy = 1.06;
             eyeOx = Math.sin(t * 2.8) * 0.065;
-            headPan = Math.sin(t * 1.6) * 0.22;
+            headPan = Math.sin(t * 1.6) * 0.1;
             showScanBeam = true;
             break;
           }
@@ -1551,17 +1771,43 @@ export function createAgentRobotMesh(THREE, config = {}) {
         eyeOy = -gazePitch * 0.04 + readingDy;
       }
 
-      visorScanBeam.visible = showScanBeam;
+      if (ritual?.phase === 'inspect') {
+        showScanBeam = true;
+        browVisible = true;
+        browY = 0.082;
+      }
+
+      if (quiet) {
+        showScanBeam = false;
+        if (waving) {
+          happy = true;
+          eyeOx = 0;
+          eyeOy = 0;
+        } else {
+          happy = false;
+          eyeSx = 1;
+          eyeSy = 1;
+          eyeRz = 0;
+          eyeOx = 0;
+          eyeOy = 0;
+          headPan = 0;
+          headNod = expression === 'blocked' ? 0.08 : 0;
+          headTiltZ = expression === 'blocked' ? 0.16 : expression === 'thinking' ? 0.12 : 0;
+          browVisible = expression === 'blocked' || expression === 'thinking';
+        }
+      }
+
+      visorScanBeam.visible = showScanBeam && !quiet;
       if (showScanBeam) {
         visorScanBeam.position.y = -0.02 + Math.sin(t * 4.8) * 0.14;
-        scanBeamMat.opacity = 0.45 + Math.abs(Math.cos(t * 4.8)) * 0.4;
+        scanBeamMat.opacity = 0.12 + Math.abs(Math.cos(t * 4.8)) * 0.1;
       }
 
       if (t > blinkAt) {
         blinkUntil = t + 0.11;
         blinkAt = t + 2.7 + Math.random() * 2.6;
       }
-      const blinking = t < blinkUntil && !happy && !dragState.active;
+      const blinking = !quiet && t < blinkUntil && !happy && !dragState.active;
 
       eyes.forEach((eye) => {
         const isBlocked = expression === 'blocked' && !dragState.active && !waving;
@@ -1596,29 +1842,32 @@ export function createAgentRobotMesh(THREE, config = {}) {
           Math.min(1, k * 2.4)
         );
         eye.group.rotation.z = lerp(eye.group.rotation.z, rz, k);
-        eye.group.position.x = lerp(eye.group.position.x, eye.side * 0.19 + eyeOx, k);
+        eye.group.position.x = lerp(eye.group.position.x, eye.side * 0.16 + eyeOx, k);
         eye.group.position.y = lerp(eye.group.position.y, -0.02 + eyeOy, k);
       });
 
       // --- 3. Head Tracking & Torso Twist ----------------------------------
       const idleLook =
-        !usingGaze && expression === 'idle' && !dragState.active ? Math.sin(t * 0.55) * 0.15 : usingGaze ? 0 : headPan;
+        !quiet && !usingGaze && expression === 'idle' && !dragState.active ? Math.sin(t * 0.45) * 0.08 : usingGaze ? 0 : headPan;
       head.rotation.y = lerp(head.rotation.y, usingGaze ? gazeYaw : look.x * 0.42 + idleLook, k);
       head.rotation.x = lerp(head.rotation.x, usingGaze ? gazePitch : look.y * 0.24 + headNod, k);
       head.rotation.z = lerp(head.rotation.z, headTiltZ, k);
       torso.rotation.y = lerp(
         torso.rotation.y,
-        usingGaze ? gazeYaw * 0.28 : expression === 'scanning' ? Math.sin(t * 1.6) * 0.12 : look.x * 0.12,
+        usingGaze ? gazeYaw * 0.28 : expression === 'scanning' ? Math.sin(t * 1.6) * 0.05 : look.x * 0.12,
         k
       );
 
-      // Antenna beacon pulse
-      beaconMat.emissiveIntensity =
-        state === 'idle' ? 1.8 + Math.sin(t * 2.2) * 0.5 : 2.6 + Math.sin(t * 8) * 1.1;
-      const beaconColor = !dragState.active && (expression === 'waiting' || state === 'blocked') ? amberColor : accent;
-      beaconMat.color.copy(beaconColor);
-      beaconMat.emissive.copy(beaconColor);
-      accentMat.emissiveIntensity = expression === 'replying' ? 2.1 + Math.sin(t * 6) * 0.7 : 2.1;
+      const statusColor = !dragState.active && (expression === 'waiting' || state === 'blocked') ? amberColor : accent;
+      statusMat.color.copy(statusColor);
+      statusMat.emissive.copy(statusColor);
+      statusSpriteMat.color.copy(statusColor);
+      statusMat.emissiveIntensity = quiet || expression === 'waiting' || state === 'blocked' ? 1.08 : 1.16;
+      const pulse = quiet ? 0 : Math.max(0, 1 - (t - pulseAt) / 0.6);
+      statusMat.emissiveIntensity += pulse * 1.6;
+      coreHalo.scale.setScalar(0.18 * (1 + pulse * 1.4));
+      statusSpriteMat.opacity = 0.16 + pulse * 0.4;
+      accentMat.emissiveIntensity = !quiet && expression === 'replying' ? 1.15 + Math.sin(t * 4) * 0.12 : 1.15;
 
       // Role prop follows the pose. Arm joints were already sprung above.
       holoKeyDeck.visible = pose.showKeyDeck && !waving && !dragState.active;
@@ -1626,14 +1875,17 @@ export function createAgentRobotMesh(THREE, config = {}) {
       propHolder.position.x = lerp(propHolder.position.x, pose.propX, k);
       propHolder.position.y = lerp(propHolder.position.y, pose.propY, k);
       propHolder.position.z = lerp(propHolder.position.z, pose.propZ, k);
-      if (bikeSpinner) {
-        propHolder.rotation.y = Math.sin(t * 0.45) * 0.35;
-        bikeSpinner.rotation.y = Math.sin(t * 0.7) * 0.45;
+      if (quiet) {
+        propHolder.rotation.x = 0;
+        if (bikeSpinner) bikeSpinner.rotation.y = 0.35;
+      } else if (bikeSpinner) {
+        propHolder.rotation.y = Math.sin(t * 0.45) * 0.2;
+        bikeSpinner.rotation.y = Math.sin(t * 0.7) * 0.28;
       } else {
-        const propSpin = state === 'idle' ? 0.85 : 2.1;
+        const propSpin = state === 'idle' ? 0.35 : 0.9;
         propHolder.rotation.y += propSpin * stepDt;
       }
-      propHolder.rotation.x = Math.sin(t * 1.6) * 0.14 * motionAmp;
+      if (!quiet) propHolder.rotation.x = Math.sin(t * 1.2) * 0.06 * motionAmp;
     },
     dispose() {
       motionQuery?.removeEventListener?.('change', onMotionChange);
@@ -1651,64 +1903,111 @@ export async function createRobotStage(canvas, options = {}) {
   const THREE = await loadThree();
   if (!THREE) return createFallbackStage(canvas, options);
   try {
-    return createWebglStage(THREE, canvas, options);
+    return await createWebglStage(THREE, canvas, options);
   } catch {
     return createFallbackStage(canvas, options);
   }
 }
 
-function createWebglStage(THREE, canvas, options) {
+async function createWebglStage(THREE, canvas, options) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: true,
     powerPreference: 'high-performance',
   });
-  renderer.setClearColor(0x000000, 0); // 100% transparent background so robot floats on the page
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
 
   const scene = new THREE.Scene();
-  const envMap = createStudioEnvironment(THREE, renderer);
-  if (envMap) scene.environment = envMap;
-
-  // Framed with generous headroom above the antenna (y=2.29) and below the hover rings (y=-0.17)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
   camera.position.set(0, 1.06, 5.35);
   camera.lookAt(0, 1.04, 0);
 
-  // Bright studio lighting rig
-  scene.add(new THREE.AmbientLight(0xdbeafe, 1.15));
-  scene.add(new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 1.25));
+  const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.42);
+  const key = new THREE.DirectionalLight(0xfff8ef, 2.25);
+  key.position.set(3.2, 5.4, 4);
+  const fill = new THREE.DirectionalLight(0xdbe4ff, 0.4);
+  fill.position.set(-3.6, 2.1, 3.4);
+  const rim = new THREE.DirectionalLight(0xf0c27a, 0.7);
+  rim.position.set(-0.8, 3.4, -4.2);
+  scene.add(hemi, key, fill, rim);
 
-  const key = new THREE.DirectionalLight(0xfff7ed, 2.8);
-  key.position.set(3.5, 4.5, 4.5);
-  scene.add(key);
-
-  const fill = new THREE.DirectionalLight(0x7dd3fc, 1.85);
-  fill.position.set(-3.5, 2.0, 3.5);
-  scene.add(fill);
-
-  const rim = new THREE.DirectionalLight(0xfbbf24, 2.0);
-  rim.position.set(0, 3.5, -4.0);
-  scene.add(rim);
+  const contactTex = createContactTexture(THREE);
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 1.7),
+    new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false, toneMapped: false, opacity: 0.4 })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = -0.24;
 
   let theme = options.theme === 'light' ? 'light' : 'dark';
-  const robot = createAgentRobotMesh(THREE, {
-    theme,
-    accent: options.accent,
-    prop: options.prop,
-  });
+  let accent = options.accent;
+  let prop = options.prop;
+  let activityState = 'idle';
+  let action = null;
+  let actionLabel = '';
+  const frozen = Boolean(options.frozen);
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reduceMotion = Boolean(motionQuery && motionQuery.matches);
+  let presentation = {
+    selected: options.presentation?.selected !== false,
+    helper: Boolean(options.presentation?.helper || options.detail === 'simple'),
+    quality: options.presentation?.quality,
+  };
+  let envTarget = null;
+  let robot = null;
+  let builtDetail = '';
   const pivot = new THREE.Group();
-  pivot.rotation.y = -0.18; // slight heroic 3/4 angle toward the page content
-  pivot.add(robot.group);
+  pivot.add(shadow);
   scene.add(pivot);
 
+  const applyExposure = () => {
+    const lightTheme = theme === 'light';
+    renderer.toneMappingExposure = lightTheme ? 1.02 : 1.12;
+    hemi.intensity = lightTheme ? 0.62 : 0.38;
+    key.intensity = lightTheme ? 1.85 : 2.2;
+    fill.intensity = lightTheme ? 0.32 : 0.4;
+    rim.intensity = lightTheme ? 0.45 : 0.68;
+  };
+
+  const restingTier = () =>
+    selectRenderTier({ ...presentation, visible: true, documentHidden: false, reduceMotion: false, frozen: false });
+  const activeTier = () =>
+    selectRenderTier({ ...presentation, visible, documentHidden: document.hidden, reduceMotion, frozen });
+
+  function mountRobot(detail) {
+    const previousState = robot?.state;
+    if (robot) {
+      pivot.remove(robot.group);
+      robot.dispose();
+    }
+    robot = createAgentRobotMesh(THREE, { theme, accent, prop, detail });
+    if (previousState) robot.setState(previousState);
+    robot.setAction(action, actionLabel);
+    builtDetail = detail;
+    pivot.add(robot.group);
+  }
+
+  function syncEnvironment(want) {
+    if (want && !envTarget) {
+      envTarget = createStudioEnvironment(THREE, renderer);
+      scene.environment = envTarget?.texture || null;
+    } else if (!want && envTarget) {
+      scene.environment = null;
+      envTarget.dispose();
+      envTarget = null;
+    }
+  }
+
   let visible = true;
-  let rafId = 0;
-  let last = performance.now();
-  let clock = 0;
+  let looping = false;
+  let dirty = true;
+  let lastRender = 0;
+  const frameSamples = [];
+  const timer = new THREE.Timer();
+  timer.connect(document);
   let yaw = -0.18;
   let yawVelocity = 0;
   let spinning = false;
@@ -1716,98 +2015,203 @@ function createWebglStage(THREE, canvas, options) {
   const resize = () => {
     const w = canvas.clientWidth || 204;
     const h = canvas.clientHeight || 216;
+    renderer.setPixelRatio(cappedPixelRatio(window.devicePixelRatio, restingTier()));
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    camera.aspect = w / Math.max(h, 1);
     camera.updateProjectionMatrix();
   };
-  const resizeObserver =
-    typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
-  resizeObserver?.observe(canvas);
-  resize();
 
-  // Track mouse movement across the whole window subtly so the robot feels alive on the page
-  const onWindowMove = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / 420));
-    const ny = Math.max(-1, Math.min(1, (e.clientY - cy) / 420));
-    robot.lookAt(nx, ny);
-  };
-  window.addEventListener('pointermove', onWindowMove, { passive: true });
-
-  const frame = (ts) => {
-    rafId = 0;
-    if (!visible || document.hidden) return;
-    const dt = Math.min((ts - last) / 1000, 0.05);
-    last = ts;
-    clock += dt;
+  function renderScene(ts) {
+    const started = performance.now();
+    if (typeof ts === 'number') timer.update(ts);
+    else timer.update();
+    const dt = Math.min(timer.getDelta(), 0.05);
+    const elapsed = frozen ? 1.25 : timer.getElapsed();
     if (!spinning) {
       yaw += yawVelocity;
       yawVelocity *= 0.9;
-      yaw += (-0.18 - yaw) * 0.03; // gently ease back to heroic 3/4 stance
+      yaw += (-0.18 - yaw) * 0.03;
     }
     pivot.rotation.y = yaw;
-    robot.update(clock, dt);
+    robot.update(elapsed, frozen || reduceMotion ? 0 : dt, { frozen });
+    const lift = Math.max(0, robot.group.position.y - 0.04);
+    shadow.scale.setScalar(1 + lift * 1.1);
+    shadow.material.opacity = Math.max(0.16, 0.42 - lift * 0.35);
     renderer.render(scene, camera);
-    rafId = requestAnimationFrame(frame);
+    dirty = false;
+    frameSamples.push(performance.now() - started);
+    if (frameSamples.length > 180) frameSamples.shift();
+  }
+
+  const frame = (ts) => {
+    const budget = tierBudget(activeTier());
+    if (!budget.continuous) {
+      renderer.setAnimationLoop(null);
+      looping = false;
+      return;
+    }
+    if (budget.fps > 0 && lastRender && ts - lastRender < 1000 / budget.fps - 0.75) return;
+    lastRender = ts;
+    renderScene(ts);
   };
 
-  const start = () => {
-    if (rafId || !visible) return;
-    last = performance.now();
-    rafId = requestAnimationFrame(frame);
+  function syncLoop() {
+    const budget = tierBudget(activeTier());
+    if (budget.continuous && visible && !document.hidden) {
+      if (!looping) {
+        looping = true;
+        renderer.setAnimationLoop(frame);
+      }
+    } else if (looping) {
+      looping = false;
+      renderer.setAnimationLoop(null);
+    }
+    if (!budget.continuous && dirty) renderScene();
+  }
+
+  function applyTier() {
+    applyExposure();
+    resize();
+    const resting = tierBudget(restingTier());
+    const detail = resting.detail === 'simple' ? 'simple' : 'full';
+    syncEnvironment(resting.pmrem);
+    if (detail !== builtDetail) mountRobot(detail);
+    dirty = true;
+    syncLoop();
+  }
+
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { resize(); dirty = true; syncLoop(); }) : null;
+  resizeObserver?.observe(canvas);
+  const onWindowMove = (event) => {
+    if (reduceMotion || frozen || !robot) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const dx = event.clientX - (rect.left + rect.width / 2);
+    const dy = event.clientY - (rect.top + rect.height / 2);
+    robot.lookAt(
+      Math.max(-1, Math.min(1, dx / 420)),
+      Math.max(-1, Math.min(1, dy / 420)),
+      pointerNearness(Math.hypot(dx, dy), rect.width)
+    );
+  };
+  const onMotion = (event) => {
+    reduceMotion = Boolean(event.matches);
+    dirty = true;
+    applyTier();
   };
   const onVisibility = () => {
-    if (!document.hidden) start();
+    dirty = true;
+    syncLoop();
   };
+  window.addEventListener('pointermove', onWindowMove, { passive: true });
+  motionQuery?.addEventListener?.('change', onMotion);
   document.addEventListener('visibilitychange', onVisibility);
+  applyTier();
+  if (renderer.compileAsync) {
+    try { await renderer.compileAsync(scene, camera); } catch { /* the first frame compiles whatever is left */ }
+  }
+
+  const mark = () => {
+    dirty = true;
+    if (!tierBudget(activeTier()).continuous) renderScene();
+  };
 
   return {
     mode: 'webgl',
-    setAgent({ accent, prop, activityState, action, actionLabel } = {}) {
-      if (accent || prop) robot.setRole({ accent, prop });
-      if (activityState) robot.setState(activityState);
+    setAgent({ accent: nextAccent, prop: nextProp, activityState: nextState, action: nextAction, actionLabel: nextLabel } = {}) {
+      if (nextAccent) accent = nextAccent;
+      if (nextProp) prop = nextProp;
+      if (nextAccent || nextProp) robot.setRole({ accent: nextAccent, prop: nextProp });
+      if (nextState) {
+        activityState = nextState;
+        robot.setState(nextState);
+      }
+      action = nextAction;
+      actionLabel = nextLabel || '';
       robot.setAction(action, actionLabel);
+      mark();
     },
     setTheme(next) {
       theme = next === 'light' ? 'light' : 'dark';
       robot.setTheme(theme);
+      applyExposure();
+      mark();
     },
-    wave: () => robot.wave(),
+    setPresentation(next = {}) {
+      const resolved = {
+        selected: Boolean(next.selected),
+        helper: Boolean(next.helper),
+        quality: next.quality,
+      };
+      if (resolved.selected === presentation.selected && resolved.helper === presentation.helper && resolved.quality === presentation.quality) return;
+      presentation = resolved;
+      applyTier();
+    },
+    wave() {
+      robot.wave();
+      mark();
+    },
+    /** Click response: stamps the packet during a ritual so the work is not interrupted, otherwise waves. */
+    acknowledge() {
+      if (robot.ritual) robot.stamp();
+      else robot.wave();
+      mark();
+    },
     spinBy(dx) {
       spinning = true;
       yaw += dx * 0.015;
       yawVelocity = dx * 0.015;
+      mark();
     },
     endSpin() {
       spinning = false;
+      mark();
     },
     setDragMotion(motion) {
       robot.setDragMotion(motion);
+      mark();
     },
     resize,
     setVisible(next) {
       visible = Boolean(next);
-      if (visible) {
-        resize();
-        start();
-      } else if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      dirty = true;
+      if (visible) resize();
+      syncLoop();
+    },
+    getStats() {
+      const sorted = frameSamples.slice().sort((a, b) => a - b);
+      const index = sorted.length ? Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1) : 0;
+      return {
+        mode: 'webgl',
+        tier: activeTier(),
+        restingTier: restingTier(),
+        bloom: false,
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        programs: renderer.info.programs?.length || 0,
+        frameMsP95: sorted[index] || 0,
+        frames: sorted.length,
+      };
     },
     dispose() {
       visible = false;
-      if (rafId) cancelAnimationFrame(rafId);
+      renderer.setAnimationLoop(null);
+      timer.dispose?.();
       resizeObserver?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pointermove', onWindowMove);
-      envMap?.dispose?.();
-      robot.dispose();
+      motionQuery?.removeEventListener?.('change', onMotion);
+      if (envTarget) {
+        scene.environment = null;
+        envTarget.dispose();
+      }
+      shadow.geometry.dispose();
+      shadow.material.dispose();
+      contactTex.dispose();
+      robot?.dispose();
       renderer.dispose();
-      // dispose() keeps the WebGL context; browsers cap live contexts at about 16.
       renderer.forceContextLoss?.();
     },
   };
@@ -1839,8 +2243,15 @@ function createFallbackStage(canvas, options) {
     replying: 'idle',
   };
 
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reduceMotion = Boolean(motionQuery && motionQuery.matches);
+  const onMotionChange = (event) => {
+    reduceMotion = Boolean(event.matches);
+  };
+  motionQuery?.addEventListener?.('change', onMotionChange);
+
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = reduceMotion ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = (canvas.clientWidth || 204) * dpr;
     canvas.height = (canvas.clientHeight || 216) * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1850,72 +2261,69 @@ function createFallbackStage(canvas, options) {
   const draw = (ts) => {
     rafId = 0;
     if (!visible || document.hidden) return;
-    const t = ts / 1000;
+    const t = reduceMotion ? 0 : ts / 1000;
     const w = canvas.clientWidth || 204;
     const h = canvas.clientHeight || 216;
-    const shell = theme === 'light' ? '#cbd5e1' : '#475569';
+    const shell = theme === 'light' ? '#d5dce6' : '#3e4a5c';
+    const plate = theme === 'light' ? '#b7c2d0' : '#313c4e';
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-    ctx.translate(w / 2, h * 0.62 + Math.sin(t * 2) * 4);
-    if (dragMotion.dragging) {
-      ctx.rotate(Math.max(-0.25, Math.min(0.25, -dragMotion.vx * 0.01)));
-    }
+    ctx.translate(w / 2, h * 0.62);
+    if (dragMotion.dragging) ctx.rotate(Math.max(-0.25, Math.min(0.25, -dragMotion.vx * 0.01)));
     const s = Math.min(w, h) / 228;
     ctx.scale(s, s);
 
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
-    ctx.ellipse(0, 56, 48, 11, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.ellipse(0, 62, 46, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.fillStyle = shell;
+    ctx.fillStyle = plate;
     ctx.beginPath();
     ctx.roundRect(-34, -8, 68, 54, 10);
     ctx.fill();
-
-    ctx.fillStyle = accent;
+    ctx.fillStyle = '#b8883a';
     ctx.beginPath();
-    ctx.arc(0, 18, 9, 0, Math.PI * 2);
+    ctx.arc(0, 16, 7, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = shell;
     ctx.beginPath();
-    ctx.roundRect(-44, -74, 88, 58, 14);
+    ctx.roundRect(-40, -74, 80, 56, 14);
     ctx.fill();
-
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(-52, -52, 8, 20);
-    ctx.fillRect(44, -52, 8, 20);
-    ctx.fillStyle = '#050811';
+    ctx.fillStyle = '#b8883a';
+    ctx.fillRect(-46, -50, 7, 16);
+    ctx.fillRect(39, -50, 7, 16);
+    ctx.fillStyle = '#0b1220';
     ctx.beginPath();
-    ctx.roundRect(-34, -62, 68, 36, 8);
+    ctx.roundRect(-28, -60, 56, 30, 8);
     ctx.fill();
-
     ctx.fillStyle = accent;
-    const sweep = state === 'refining' || state === 'scanning' ? Math.sin(t * 3) * 6 : 0;
-    ctx.fillRect(-22 + sweep, -50, 14, 13);
-    ctx.fillRect(8 + sweep, -50, 14, 13);
+    ctx.fillRect(-16, -50, 10, 8);
+    ctx.fillRect(6, -50, 10, 8);
 
-    const waving = t * 1000 < waveUntil;
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(-56, 12, 14, 18);
+    const waving = performance.now() < waveUntil;
+    ctx.fillStyle = '#b8883a';
+    ctx.fillRect(-50, 12, 12, 16);
     if (waving) {
       ctx.save();
-      ctx.translate(61, -28);
-      ctx.rotate(Math.sin(t * 11) * 0.55);
-      ctx.fillRect(-7, -18, 14, 18);
+      ctx.translate(54, -24);
+      if (!reduceMotion) ctx.rotate(Math.sin(t * 8) * 0.4);
+      ctx.fillRect(-6, -16, 12, 16);
       ctx.restore();
     } else {
-      ctx.fillRect(44, 12 + Math.sin(t * 2) * 3, 14, 18);
+      ctx.fillRect(38, 12, 12, 16);
     }
     ctx.restore();
-    rafId = requestAnimationFrame(draw);
+    if (!reduceMotion && visible && !document.hidden) rafId = requestAnimationFrame(draw);
+    else rafId = 0;
   };
   const start = () => {
-    if (!rafId && visible) rafId = requestAnimationFrame(draw);
+    if (rafId || !visible) return;
+    rafId = requestAnimationFrame(draw);
   };
-  start();
+  if (reduceMotion) draw(0);
+  else start();
 
   return {
     mode: '2d',
@@ -1923,32 +2331,45 @@ function createFallbackStage(canvas, options) {
       if (nextAccent) accent = nextAccent;
       if (action && actionState[action]) state = actionState[action];
       else if (activityState) state = activityState;
+      if (reduceMotion) draw(0);
     },
     setTheme(next) {
       theme = next === 'light' ? 'light' : 'dark';
+      if (reduceMotion) draw(0);
     },
+    setPresentation() {},
     wave() {
       waveUntil = performance.now() + 1600;
+      if (reduceMotion) draw(0);
+    },
+    acknowledge() {
+      this.wave();
     },
     spinBy() {},
     endSpin() {},
     setDragMotion(motion = {}) {
       dragMotion = motion;
+      if (reduceMotion) draw(0);
     },
     resize,
     setVisible(next) {
       visible = Boolean(next);
       if (visible) {
         resize();
-        start();
+        if (reduceMotion) draw(0);
+        else start();
       } else if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
     },
+    getStats() {
+      return { mode: '2d', tier: 'static', bloom: false, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, frameMsP95: 0, frames: 0 };
+    },
     dispose() {
       visible = false;
       if (rafId) cancelAnimationFrame(rafId);
+      motionQuery?.removeEventListener?.('change', onMotionChange);
     },
   };
 }

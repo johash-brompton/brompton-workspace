@@ -6,7 +6,7 @@
 //   node dashboard/jira-sync.mjs ack BS-XXXX
 //   node dashboard/jira-sync.mjs status
 //
-// A change never rewrites brief.md, po-questions.md or the tech specs. It only sets
+// A change never rewrites brief.md, po-questions.md, the tech specs, or the Implementation Blueprint. It only sets
 // manifest.json jiraSync.stale and jiraSync.pendingChanges so a human can run /sync-ticket.
 
 import fs from 'node:fs';
@@ -29,7 +29,13 @@ const PROMPT_TEMPLATE = path.join(path.dirname(__filename), 'jira-mcp-read.md');
 
 const DEFAULT_SLOTS = '09:00,14:00,20:00';
 const SLOT_NAMES = ['morning', 'afternoon', 'night'];
-const TARGETS_ALL = ['brief.md', 'po-questions.md', 'jira-tech-analysis.md', 'agent-tech-spec.md'];
+const TARGETS_ALL = [
+  'brief.md',
+  'po-questions.md',
+  'jira-tech-analysis.md',
+  'agent-tech-spec.md',
+  'implementation-plan.json',
+];
 
 const MCP_TIMEOUT_MS = 4 * 60 * 1000;
 const MCP_RETRY_DELAY_MS = 15 * 60 * 1000;
@@ -557,10 +563,10 @@ export async function fetchFingerprint(cfg, ticketId, parentEpicId) {
 // Diff and targets
 // ---------------------------------------------------------------------------
 
-function targetsFor(manifest, kind) {
+export function targetsFor(manifest, kind) {
   const generated = TARGETS_ALL.filter((name) => {
     if (name === 'brief.md' || name === 'po-questions.md') return true;
-    return fs.existsSync(path.join(SCRATCH_WORK_DIR, manifest.ticketId, name));
+    return fs.existsSync(path.join(scratchDir(), manifest.ticketId, name));
   });
   if (kind === 'NEW_COMMENT' && !(manifest.openPoQuestionsCount > 0)) {
     return generated.filter((n) => n !== 'po-questions.md').concat(['po-questions.md']);

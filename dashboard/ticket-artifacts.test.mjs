@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  ARTIFACT_TEMPLATES,
+  TICKET_ARTIFACT_FILES,
+  extractCopyBlocks,
+  fillTemplate,
+} from './ticket-artifacts.mjs';
+import { hasImplementationPlan, resolveTechSpecMode, techSpecArtifactKey } from './public/tech-spec-mode.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TEMPLATES_DIR = path.join(ROOT, '.scratch', 'work', '_templates');
+
+test('the adaptive plan is the only Implementation Blueprint artifact', () => {
+  assert.equal(TICKET_ARTIFACT_FILES.implementationPlan, 'implementation-plan.json');
+  assert.equal('implementationBlueprint' in TICKET_ARTIFACT_FILES, false);
+  assert.equal('implementationBlueprint' in ARTIFACT_TEMPLATES, false);
+  for (const file of Object.values(ARTIFACT_TEMPLATES)) {
+    assert.equal(fs.existsSync(path.join(TEMPLATES_DIR, file)), true, `${file} is missing`);
+  }
+});
+
+test('the manifest schema declares only the adaptive blueprint path', () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(TEMPLATES_DIR, 'manifest.schema.json'), 'utf8'));
+  assert.equal('implementationBlueprint' in schema.properties.artifacts.properties, false);
+  assert.deepEqual(schema.properties.artifacts.properties.implementationPlan.type, ['string', 'null']);
+});
+
+test('copy-block extraction keeps Jira and agent documents independent of the blueprint', () => {
+  const blocks = extractCopyBlocks({
+    jiraTechAnalysis: '````markdown\nJira copy\n````',
+    agentTechSpec: '# Agent spec',
+  });
+  assert.equal(blocks.jiraTechAnalysisBlock, 'Jira copy');
+  assert.equal(blocks.agentTechSpecBlock, '# Agent spec');
+  assert.equal('implementationBlueprintBlock' in blocks, false);
+});
+
+test('remaining editor templates still fill ticket metadata', () => {
+  const tpl = fs.readFileSync(path.join(TEMPLATES_DIR, ARTIFACT_TEMPLATES.jiraTechAnalysis), 'utf8');
+  const filled = fillTemplate(tpl, { ticketId: 'BS-42', title: 'Show nearby shops' });
+  assert.equal(filled.includes('BS-42'), true);
+});
+
+test('the Tech Spec tab opens the version 2 blueprint first', () => {
+  const ticket = { implementationPlan: { version: 2 } };
+  assert.equal(hasImplementationPlan(ticket), true);
+  assert.equal(resolveTechSpecMode(null), 'blueprint');
+  assert.equal(techSpecArtifactKey('blueprint'), 'implementationPlan');
+});
+
+test('invalid and removed modes fall back safely', () => {
+  assert.equal(hasImplementationPlan({ implementationPlan: { version: 1 } }), false);
+  assert.equal(resolveTechSpecMode('document'), 'blueprint');
+  assert.equal(resolveTechSpecMode('agent'), 'agent');
+  assert.equal(resolveTechSpecMode('jira'), 'jira');
+  assert.equal(techSpecArtifactKey('agent'), 'agentTechSpec');
+  assert.equal(techSpecArtifactKey('unknown'), 'jiraTechAnalysis');
+});

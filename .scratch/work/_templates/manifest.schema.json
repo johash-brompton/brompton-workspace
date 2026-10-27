@@ -287,9 +287,9 @@
         "poQuestions": { "type": "string" },
         "jiraTechAnalysis": { "type": "string" },
         "agentTechSpec": { "type": ["string", "null"] },
-        "engineeringManagerBrief": {
+        "implementationPlan": {
           "type": ["string", "null"],
-          "description": "Presentation-ready Engineering Manager Brief written by /technical-analysis and /triage-bug. It is derived from agent-tech-spec.md and checked by scripts/audit-manager-brief.mjs."
+          "description": "Version 2 adaptive Implementation Blueprint map authored from agent-tech-spec.md and checked by scripts/audit-implementation-blueprint.mjs."
         },
         "prAndQaHandover": { "type": ["string", "null"] },
         "postmanCollection": {

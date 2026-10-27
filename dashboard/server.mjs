@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import * as jiraSync from './jira-sync.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
+import { resolveThreeVendor } from './three-vendor.mjs';
+import { ARTIFACT_TEMPLATES, TICKET_ARTIFACT_FILES, extractCopyBlocks, fillTemplate } from './ticket-artifacts.mjs';
 import {
   FALLBACK_IDLE_MS,
   HOOK_FRESH_MS,
@@ -30,6 +32,15 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WORKSPACE_ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const THREE_BUILD_DIR = path.join(WORKSPACE_ROOT, 'node_modules', 'three', 'build');
+const THREE_ADDONS_DIR = path.join(WORKSPACE_ROOT, 'node_modules', 'three', 'examples', 'jsm');
+const VENDOR_MIME = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.cjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+};
 const SCRATCH_WORK_DIR = path.join(WORKSPACE_ROOT, '.scratch', 'work');
 const TEMPLATES_DIR = path.join(SCRATCH_WORK_DIR, '_templates');
 const WIKI_DIR = path.join(WORKSPACE_ROOT, '.wiki');
@@ -167,64 +178,6 @@ const SKILL_CATALOG = [
     promptTemplate: '/evolve-workflow retro',
   },
 ];
-
-// ---------------------------------------------------------------------------
-// Markdown & Fenced Copy-Block Extraction Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Extracts fenced blocks wrapped in ````markdown ... ```` or ```text ... ```
- */
-function extractFourBacktickBlocks(markdown = '') {
-  const blocks = [];
-  const regex = /````(?:markdown|text|[a-zA-Z0-9_-]*)?\r?\n([\s\S]*?)````/g;
-  let match;
-  while ((match = regex.exec(markdown)) !== null) {
-    blocks.push(match[1].trim());
-  }
-  return blocks;
-}
-
-/** First fenced block (3+ backticks, any language tag) after a heading. */
-function extractThreeBacktickBlockAfterHeading(markdown = '', headingSubstring = '') {
-  const idx = markdown.toLowerCase().indexOf(headingSubstring.toLowerCase());
-  const slice = idx >= 0 ? markdown.slice(idx) : markdown;
-  const match = slice.match(/(`{3,})[^\r\n]*\r?\n([\s\S]*?)\r?\n\1/);
-  return match ? match[2].trim() : '';
-}
-
-function extractCopyBlocks({
-  poQuestions = '',
-  jiraTechAnalysis = '',
-  agentTechSpec = '',
-  prAndQaHandover = '',
-}) {
-  const poBlocks = extractFourBacktickBlocks(poQuestions);
-  const techBlocks = extractFourBacktickBlocks(jiraTechAnalysis);
-  const agentBlocks = extractFourBacktickBlocks(agentTechSpec);
-  const prQaBlocks = extractFourBacktickBlocks(prAndQaHandover);
-  const branchAndCommit = extractThreeBacktickBlockAfterHeading(
-    prAndQaHandover,
-    'Suggested Branch & Commit Message'
-  );
-
-  // Fallback when an agent used 3-backtick fences: read the fence under each numbered heading.
-  const blockUnder = (heading) =>
-    prAndQaHandover.toLowerCase().includes(heading.toLowerCase())
-      ? extractThreeBacktickBlockAfterHeading(prAndQaHandover, heading)
-      : '';
-  const prBlock = prQaBlocks[0] || blockUnder('Copy-Ready Pull Request Description');
-  const qaBlock = prQaBlocks[1] || blockUnder('Copy-Ready Jira @QA Handover');
-
-  return {
-    poQuestionsBlock: poBlocks[0] || '',
-    jiraTechAnalysisBlock: techBlocks[0] || '',
-    agentTechSpecBlock: agentBlocks[0] || agentTechSpec || '',
-    branchAndCommitBlock: branchAndCommit || '',
-    prDescriptionBlock: prBlock,
-    qaHandoverBlock: qaBlock,
-  };
-}
 
 /**
  * Parses `brief.md` into structured sections for the UI (Defendability Pitch, Feasibility Matrix, 3-Bucket Triage)
@@ -566,26 +519,6 @@ function normalizeTicketType(manifest, briefMarkdown = '') {
 // Matches .wiki/INDEX.md. The older c95612fb snapshot was retired because two of its claims were wrong.
 const DEFAULT_VERIFIED_COMMIT = 'dev @ 0a068e281f008dd6860dc5165d2b8417fcaded02';
 
-const ARTIFACT_TEMPLATES = {
-  jiraTechAnalysis: 'jira-tech-analysis.template.md',
-  agentTechSpec: 'agent-tech-spec.template.md',
-  prAndQaHandover: 'pr-and-qa-handover.template.md',
-};
-
-/** Fills the scaffold placeholders of a template from a ticket manifest. */
-function fillTemplate(tpl = '', manifest = {}) {
-  const title = manifest.title || 'Untitled Story';
-  return tpl
-    .replace(/<TICKET-ID>/g, manifest.ticketId || '')
-    .replace(/<EPIC-ID>/g, manifest.parentEpicId || 'BS-3798')
-    .replace(/<Story Title>/g, title)
-    .replace(/<repo>/g, (manifest.targetRepositories || []).join(', '))
-    .replace(/<branch>/g, 'dev')
-    .replace(/<commit-sha>/g, '0a068e281f008dd6860dc5165d2b8417fcaded02')
-    .replace(/YYYY-MM-DD/g, new Date().toISOString().slice(0, 10))
-    .replace(/<short-kebab-slug>/g, title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40));
-}
-
 async function loadTicket(ticketId, includeFullArtifacts = false) {
   const ticketDir = path.join(SCRATCH_WORK_DIR, ticketId);
   const manifestPath = path.join(ticketDir, 'manifest.json');
@@ -593,38 +526,38 @@ async function loadTicket(ticketId, includeFullArtifacts = false) {
   if (!rawManifest) return null;
 
   const manifest = JSON.parse(rawManifest);
-  const brief = await readSafeText(path.join(ticketDir, 'brief.md'));
-  const poQuestions = await readSafeText(path.join(ticketDir, 'po-questions.md'));
-  const jiraTechAnalysis = await readSafeText(path.join(ticketDir, 'jira-tech-analysis.md'));
-  const agentTechSpec = await readSafeText(path.join(ticketDir, 'agent-tech-spec.md'));
-  const prAndQaHandover = await readSafeText(path.join(ticketDir, 'pr-and-qa-handover.md'));
+  const artifacts = {};
+  for (const [key, file] of Object.entries(TICKET_ARTIFACT_FILES)) {
+    artifacts[key] = await readSafeText(path.join(ticketDir, file));
+  }
+  const { brief } = artifacts;
 
   manifest.ticketType = normalizeTicketType(manifest, brief);
 
-  const copyBlocks = extractCopyBlocks({
-    poQuestions,
-    jiraTechAnalysis,
-    agentTechSpec,
-    prAndQaHandover,
-  });
+  const copyBlocks = extractCopyBlocks(artifacts);
   const briefStructured = parseBriefSections(brief);
   const recommendedAction = getRecommendedAction(manifest);
+  let implementationPlan = null;
+  let implementationPlanError = '';
+  if (artifacts.implementationPlan) {
+    try {
+      implementationPlan = JSON.parse(artifacts.implementationPlan);
+    } catch {
+      implementationPlanError = 'The implementation plan is not valid JSON.';
+    }
+  }
 
   const result = {
     manifest,
     copyBlocks,
     briefStructured,
     recommendedAction,
+    implementationPlan,
+    implementationPlanError,
   };
 
   if (includeFullArtifacts) {
-    result.rawArtifacts = {
-      brief,
-      poQuestions,
-      jiraTechAnalysis,
-      agentTechSpec,
-      prAndQaHandover,
-    };
+    result.rawArtifacts = artifacts;
     // Templates for artifacts that no skill has generated yet, so the editor can still start from one.
     result.templateArtifacts = {};
     for (const [key, file] of Object.entries(ARTIFACT_TEMPLATES)) {
@@ -1199,6 +1132,7 @@ async function scaffoldNewTicket(payload) {
       poQuestions: `.scratch/work/${ticketId}/po-questions.md`,
       jiraTechAnalysis: null,
       agentTechSpec: null,
+      implementationPlan: null,
       prAndQaHandover: null,
     },
   };
@@ -1237,7 +1171,7 @@ const AGENT_STORE_PATH = path.join(
 const WORLD_ZONES = [
   { id: 'refinement-studio', label: 'Refinement Studio', defaultRole: 'ba-refinement-analyst', description: 'Refining stories and triaging bugs (brief.md, po-questions.md).' },
   { id: 'codebase-vault', label: 'Codebase Vault', defaultRole: 'codebase-navigator', description: 'Reading the repositories and walking through code.' },
-  { id: 'spec-forge', label: 'Spec Forge', defaultRole: 'lead-liaison', description: 'Writing Technical Analysis and agent specs.' },
+  { id: 'spec-forge', label: 'Spec Forge', defaultRole: 'lead-liaison', description: 'Writing Technical Analysis, agent specs, and Implementation Blueprints.' },
   { id: 'test-arena', label: 'Test & Review Arena', defaultRole: 'blast-radius-auditor', description: 'Implementing, testing, and reviewing changes.' },
   { id: 'wiki-library', label: 'Wiki Library', defaultRole: 'wiki-cartographer', description: 'Saving knowledge into .wiki/ and linting it.' },
   { id: 'idle-lounge', label: 'Standby Dock', defaultRole: 'lead-liaison', description: 'Waiting for the next task.' },
@@ -1722,19 +1656,12 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, updated);
     }
 
-    // 6. Save Ticket Markdown Artifact (brief, poQuestions, jiraTechAnalysis, prAndQaHandover)
+    // 6. Save Ticket Markdown Artifact (any key in TICKET_ARTIFACT_FILES)
     const artifactMatch = pathname.match(/^\/api\/tickets\/(BS-\d+)\/artifact\/([a-zA-Z]+)$/i);
     if (req.method === 'PUT' && artifactMatch) {
       const ticketId = artifactMatch[1].toUpperCase();
       const artifactKey = artifactMatch[2];
-      const fileMap = {
-        brief: 'brief.md',
-        poQuestions: 'po-questions.md',
-        jiraTechAnalysis: 'jira-tech-analysis.md',
-        agentTechSpec: 'agent-tech-spec.md',
-        prAndQaHandover: 'pr-and-qa-handover.md',
-      };
-      const fileName = fileMap[artifactKey];
+      const fileName = TICKET_ARTIFACT_FILES[artifactKey];
       if (!fileName) return sendJson(res, 400, { error: `Invalid artifact key: ${artifactKey}` });
 
       const ticketDir = path.join(SCRATCH_WORK_DIR, ticketId);
@@ -1827,6 +1754,19 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         return sendJson(res, 502, { error: `Could not acknowledge ${ticketId}: ${err.message}` });
       }
+    }
+
+    // 9c. Pinned local Three.js r186. Nothing else under node_modules is exposed.
+    if (req.method === 'GET' && pathname.startsWith('/vendor/three/')) {
+      const resolved = resolveThreeVendor(pathname, { buildRoot: THREE_BUILD_DIR, addonsRoot: THREE_ADDONS_DIR });
+      if (!resolved.file || !fs.existsSync(resolved.file) || !fs.statSync(resolved.file).isFile()) {
+        return sendJson(res, 404, { error: 'Not Found' });
+      }
+      const content = await fsp.readFile(resolved.file);
+      const mime = VENDOR_MIME[path.extname(resolved.file).toLowerCase()] || 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-cache' });
+      res.end(content);
+      return;
     }
 
     // 10. Static Files from dashboard/public/

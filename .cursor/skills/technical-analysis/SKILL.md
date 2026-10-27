@@ -1,14 +1,14 @@
 ---
 name: technical-analysis
-description: Generates Technical Analysis artifacts in Scout Mode—(1) a size-adaptive Tier S/M/L Jira Technical Analysis for Three Amigos (PO/QA/Dev), (2) a full 9-Point AI-Agent Spec, and (3) a presentation-ready Engineering Manager Brief derived from that spec—plus calibrated 0.5-increment Dev Total SPs. Use when the user invokes /tech-spec, /technical-analysis, asks to write the Jira Technical Analysis field for a story, or asks for a manager brief for the Technical Analysis meeting.
+description: Generates Technical Analysis artifacts in Scout Mode—(1) a size-adaptive Tier S/M/L Jira Technical Analysis for Three Amigos (PO/QA/Dev), (2) a full 9-Point AI-Agent Spec, and (3) an adaptive interactive Implementation Blueprint derived from that spec—plus calibrated 0.5-increment Dev Total SPs. Use when the user invokes /tech-spec, /technical-analysis, asks to write the Jira Technical Analysis field for a story, or asks for an implementation blueprint for the Technical Analysis meeting.
 ---
 
-# `/tech-spec` — Technical Analysis (Jira + AI Agent + Engineering Manager Brief) & Dev Total SPs
+# `/tech-spec` — Technical Analysis (Jira + AI Agent + Implementation Blueprint) & Dev Total SPs
 
 Produces three artifacts under `.scratch/work/<TICKET-ID>/`:
 1. **`jira-tech-analysis.md`** — Size-adaptive **Tier S / M / L** copy for the Jira **Technical Analysis** field (`customfield_11167`). Readable by PO, Delivery Lead, QA, and Dev (Three Amigos). Depth scales with complexity—never paste line-number dumps for small stories.
 2. **`agent-tech-spec.md`** — Full **9-Point AI-Agent Spec** for `/implement-ticket` and `/senior-review` (exact files, line ranges, `ssrRef` keys, locking tests, Red-Green cases). This file is canonical.
-3. **`engineering-manager-brief.md`** — One-page brief for the engineering manager in the Technical Analysis meeting: how we build it, a solution flow diagram, the files we touch, how we contain the change, and how we prove nothing else breaks. It is a projection of `agent-tech-spec.md` and `manifest.json`, never a second investigation.
+3. **`implementation-plan.json`** — The adaptive interactive blueprint for the Technical Analysis meeting. It is a story-specific projection of `agent-tech-spec.md` and `manifest.json`, never a second investigation or a fixed node template.
 
 Also calculates **Dev Total SPs** (`0.5` increments) using Brompton's rule (**`1 SP` ≈ 4 hours** tracked coding, unit tests, story testing, and PR) and writes `devStoryPoints` into `manifest.json`.
 
@@ -31,8 +31,8 @@ Always output this banner first:
 - [ ] Step 6: Draft `jira-tech-analysis.md` using the **matching tier** from `_templates/jira-tech-analysis.template.md`
 - [ ] Step 7: Draft `agent-tech-spec.md` from `_templates/agent-tech-spec.template.md` (always full 9 points)
 - [ ] Step 8: Run the ordered editorial pipeline in Section 6. The structural edit happens before sentence-level Humanizer changes.
-- [ ] Step 8b: Derive `engineering-manager-brief.md` from the finished `agent-tech-spec.md` with `_templates/engineering-manager-brief.template.md` and the source map in Section 4D. Run the Section 6 Phase C Humanizer pass on its scoped prose, then run `node scripts/audit-manager-brief.mjs <TICKET-ID>` and resolve every error.
-- [ ] Step 9: Run `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every error and each high-confidence repetition warning, then update `manifest.json` (`devStoryPoints`, `artifacts.jiraTechAnalysis`, `artifacts.agentTechSpec`, `artifacts.engineeringManagerBrief`). Write `devStoryPoints` before the brief audit runs, because the audit compares the brief with it. Move `workflowStage` from `READY_FOR_TECH_SPEC` to `READY_TO_IMPLEMENT` when `openPoQuestionsCount` is 0 (`/implement-ticket` still asks about any `RED` row). Leave `BLOCKED_ON_PO` as it is when a question is open. Each `referenceTickets` entry is `BS-XXXX (Y.Y SP — what that story was)`, never a bare id.
+- [ ] Step 8b: Author `implementation-plan.json` from `_templates/implementation-plan.schema.json` and the adaptive rules in Section 4D. Design the runtime flow and numbered build sequence for this ticket; never call a fixed graph generator. Run `node scripts/audit-implementation-blueprint.mjs <TICKET-ID>` and resolve every error.
+- [ ] Step 9: Run `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every error and each high-confidence repetition warning, then update `manifest.json` (`devStoryPoints`, `artifacts.jiraTechAnalysis`, `artifacts.agentTechSpec`, `artifacts.implementationPlan`). Write `devStoryPoints` before the blueprint audit runs, because the audit compares the plan with it. Move `workflowStage` from `READY_FOR_TECH_SPEC` to `READY_TO_IMPLEMENT` when `openPoQuestionsCount` is 0 (`/implement-ticket` still asks about any `RED` row). Leave `BLOCKED_ON_PO` as it is when a question is open. Each `referenceTickets` entry is `BS-XXXX (Y.Y SP — what that story was)`, never a bare id.
 ```
 
 ---
@@ -103,29 +103,21 @@ Follow `_templates/agent-tech-spec.template.md` regardless of tier:
 "artifacts": {
   "jiraTechAnalysis": ".scratch/work/<TICKET-ID>/jira-tech-analysis.md",
   "agentTechSpec": ".scratch/work/<TICKET-ID>/agent-tech-spec.md",
-  "engineeringManagerBrief": ".scratch/work/<TICKET-ID>/engineering-manager-brief.md"
+  "implementationPlan": ".scratch/work/<TICKET-ID>/implementation-plan.json"
 }
 ```
 
-### 4D. `engineering-manager-brief.md` (Engineering Manager — derived, one page)
-Follow `_templates/engineering-manager-brief.template.md`. Write it only after `agent-tech-spec.md` is complete and has passed its gates. Do not run Graphify, Grep, or a subagent for it. Every fact comes from these sources:
+### 4D. Adaptive `implementation-plan.json`
+Follow `_templates/implementation-plan.schema.json`. Write the plan only after `agent-tech-spec.md` is complete and has passed its gates. Do not investigate product code again. Every fact comes from the agent spec or manifest, and every snippet is an exact verified or proposed excerpt from the spec.
 
-| Brief section | Source |
-| :--- | :--- |
-| Metadata bullets | `manifest.json` `ticketId`, `targetRepositories`, `verifiedCommit`, `devStoryPoints.total`, `devStoryPoints.tier`; Specification Basis from agent spec section 1 |
-| At a glance | Agent spec section 1, One-sentence outcome |
-| How we will build it | Agent spec section 3, Chosen approach |
-| Solution flow | Agent spec sections 3 and 4, as a three-to-six node Mermaid flowchart |
-| Files we will touch | Every path in the agent spec section 4 Modify and Create tables, with no line numbers |
-| How we contain the change | Agent spec sections 2 and 6 |
-| How we prove it is safe | Agent spec section 9 (baseline, new tests, locking tests, QA smoke) |
-| Dependencies, risks, and open decisions | Agent spec sections 5 and 7, `openPoQuestionsCount`, and `requirementsSummary.red` |
-| Likely manager questions | Agent spec `How to Defend This in Refinement` |
+1. Draw the ticket's real runtime path from the customer's action through the page, application logic, external systems, and visible result. Use concrete titles such as `Test-ride page requests location`; never use `Entry`, `Change`, `Files`, `Where the customer starts`, or other reusable headings.
+2. Add the smallest numbered build sequence that implements that path. Attach each step to the runtime nodes it changes. A step groups cohesive files and tests; it is not automatically one step per file.
+3. Derive each display-only status from the approved spec: `blocked` for a hard unresolved blocker, `depends_on` for a named prerequisite, `complete` only for already-delivered work, and `ready` otherwise.
+4. Assign role visibility deliberately. `overview` shows the complete runtime story. `product` emphasizes customer outcomes and decisions. `developer` includes files, contracts, and code. `qa` includes tests and expected results. `risks` includes blockers, dependencies, security, and blast radius.
+5. Put exact paths, snippets, decisions, tests, market rules, security constraints, and source sections in evidence. Keep node titles and outcomes concise enough to understand on the canvas.
+6. When the agent spec changes, regenerate only affected nodes, edges, steps, and evidence, then rerun the complete audit.
 
-- The brief may name repository paths, because the manager asks which files change. Line numbers, state keys, and test mutants stay in the agent spec.
-- When the agent spec changes, regenerate the affected brief sections from it. Never edit the brief to say something the agent spec does not.
-- Tier S may drop `Dependencies, risks, and open decisions` only when nothing is open. Tier M and L keep every section.
-- `node scripts/audit-manager-brief.mjs <TICKET-ID>` must report zero errors. It checks metadata against the manifest, the file list against agent spec section 4, the headings, the diagram, open decisions, placeholders, line numbers, and customer data. An `OLDER_THAN_SPEC` warning means the agent spec changed later; regenerate the brief or confirm the change did not touch a source section.
+`node scripts/audit-implementation-blueprint.mjs <TICKET-ID>` must report zero errors. It checks metadata, concrete labels, runtime structure, step links, files, tests, external systems, open decisions, snippet provenance, and customer-data safety. A `PLAN_OLDER_THAN_SPEC` warning means the source changed later and requires a deliberate regeneration check.
 
 ---
 
@@ -156,6 +148,6 @@ Run gates 1–8 on the fenced Jira block and on every prose sentence in `agent-t
 
 ### Phase C — Humanizer and corpus check
 1. Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. In embedded mode, rewrite narrative sentences inside the Jira fence and the prose under `## How to Defend This in Refinement` in `agent-tech-spec.md`. Leave tier headings, metadata, the SP table, and all other agent-spec prose unchanged.
-1b. Rewrite the prose sentences in the `engineering-manager-brief.md` fence the same way: At a glance, the approach lines, the What changes cells, and the bullets under containment, proof, risks, and manager questions. Leave its headings, metadata bullets, bold labels, file paths, and Mermaid unchanged. Gate 8 for this brief means an engineering manager can explain the change from the fence alone. The sibling comparison in step 2 does not apply to it; the manager audit replaces it.
+1b. Rewrite user-facing `implementation-plan.json` titles, outcomes, narratives, decision summaries, and test scenarios in embedded mode. Leave IDs, paths, snippets, contracts, source references, and JSON structure unchanged. A cold reader must understand the implementation from the interactive blueprint alone.
 2. Compare the Jira fence with sibling `jira-tech-analysis.md` files. Fixed headings and contractual wording may repeat. Remove or replace copied explanations, disclaimers, glossary sentences, QA cadence, and sizing prose with story-specific evidence. Do not rotate boilerplate through synonyms.
 3. Rerun gates 1–8, then run `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every error and every high-confidence repetition warning. Other warnings require a deliberate read, not mechanical vocabulary changes.

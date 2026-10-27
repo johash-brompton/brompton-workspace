@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  PACKET_POINTER_REACH,
+  RITUAL_ACTIONS,
+  RITUAL_CYCLE,
+  RITUAL_TIMING,
+  getRobotPoseContract,
+  nextRitualStart,
+  packetPointerOffset,
+  pointerNearness,
+  ritualPhase,
+  stepJoint,
+} from './public/robot-companion.js';
+
+test('every state and action has a pose and a handled expression', () => {
+  const contract = getRobotPoseContract();
+  for (const state of contract.states) assert.ok(contract.statePoses.includes(state), state);
+  for (const action of contract.actions) {
+    assert.ok(contract.actionPoses.includes(action), action);
+    assert.ok(contract.expressions.includes(contract.actionExpressions[action]), action);
+  }
+  for (const expression of Object.values(contract.actionExpressions)) {
+    assert.ok(contract.expressions.includes(expression), expression);
+  }
+});
+
+test('ritual actions are real robot actions', () => {
+  const { actions } = getRobotPoseContract();
+  for (const action of RITUAL_ACTIONS) assert.ok(actions.includes(action), action);
+});
+
+test('joints settle on the requested pose', () => {
+  const spring = { value: 0, v: 0 };
+  for (let frame = 0; frame < 300; frame += 1) stepJoint(spring, 1, 1 / 60, 12);
+  assert.ok(Number.isFinite(spring.value));
+  assert.ok(Math.abs(spring.value - 1) < 0.05, String(spring.value));
+});
+
+test('a packet arrives, is inspected, is filed, rests, then the next packet arrives', () => {
+  const { arrive, inspect, file } = RITUAL_TIMING;
+  assert.equal(ritualPhase(0).phase, 'arrive');
+  assert.equal(ritualPhase(arrive + 0.01).phase, 'inspect');
+  assert.equal(ritualPhase(arrive + inspect + 0.01).phase, 'file');
+  assert.equal(ritualPhase(arrive + inspect + file + 0.01).phase, 'rest');
+  assert.equal(ritualPhase(RITUAL_CYCLE + 0.01).phase, 'arrive');
+  const mid = ritualPhase(arrive + inspect / 2);
+  assert.ok(Math.abs(mid.progress - 0.5) < 1e-9, String(mid.progress));
+});
+
+test('reduced motion holds the settled inspect pose at any time', () => {
+  for (const elapsed of [0, 0.7, 2.6, 9.3]) assert.deepEqual(ritualPhase(elapsed, true), { phase: 'inspect', progress: 1 });
+});
+
+test('a repeated setAgent keeps the ritual running instead of restarting it', () => {
+  const same = { action: 'reading', label: 'brief.md', nextAction: 'reading', nextLabel: 'brief.md', start: 4, now: 5.2 };
+  assert.equal(nextRitualStart(same), 4);
+});
+
+test('a new action starts a packet now', () => {
+  assert.equal(nextRitualStart({ action: 'reading', label: 'a', nextAction: 'searching', nextLabel: 'a', start: 4, now: 5.2 }), 5.2);
+  assert.equal(nextRitualStart({ action: null, nextAction: 'reading', nextLabel: 'brief.md', start: 0, now: 3 }), 3);
+});
+
+test('a new file during inspection files the current packet before the next arrives', () => {
+  const now = 5;
+  const start = now - RITUAL_TIMING.arrive - 0.4;
+  const next = nextRitualStart({ action: 'reading', label: 'a.md', nextAction: 'reading', nextLabel: 'b.md', start, now });
+  assert.equal(next, now - (RITUAL_TIMING.arrive + RITUAL_TIMING.inspect));
+  assert.equal(ritualPhase(now - next + 0.001).phase, 'file');
+});
+
+test('a new file while filing does not interrupt the current packet', () => {
+  const now = 5;
+  const start = now - RITUAL_TIMING.arrive - RITUAL_TIMING.inspect - 0.2;
+  assert.equal(nextRitualStart({ action: 'reading', label: 'a.md', nextAction: 'reading', nextLabel: 'b.md', start, now }), start);
+});
+
+test('pointer pull on the packet never exceeds its reach and fades with distance', () => {
+  const far = packetPointerOffset(1, 1, 0);
+  assert.equal(far.x, 0);
+  assert.equal(Math.abs(far.y), 0);
+  const extreme = packetPointerOffset(9, -9, 4);
+  assert.equal(extreme.x, PACKET_POINTER_REACH);
+  assert.equal(extreme.y, PACKET_POINTER_REACH);
+  const half = packetPointerOffset(-1, 0, 0.5);
+  assert.equal(half.x, -PACKET_POINTER_REACH / 2);
+});
+
+test('pointer nearness is full over the robot and zero well away from it', () => {
+  assert.equal(pointerNearness(0, 204), 1);
+  assert.equal(pointerNearness(204 * 1.5, 204), 0);
+  assert.equal(pointerNearness(2000, 204), 0);
+  const between = pointerNearness(204 * 0.9, 204);
+  assert.ok(between > 0 && between < 1, String(between));
+});

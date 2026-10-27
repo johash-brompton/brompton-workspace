@@ -9,6 +9,7 @@
 //      gh PR creation, and Jira write calls while allowing read-only commands in both hook schemas.
 //   4. Ticket Manifest Integrity: Verifies every .scratch/work/BS-*/manifest.json parses cleanly
 //      and has required fields + existing artifact files.
+//   4b. Product Owner fences: a closed fence stays plain prose of one or two sentences.
 //   5. Jira MCP sync: parseAgentMcpPayload, baseline + stale diff via BROMPTON_TEST_MCP_JSON fixture.
 
 import fs from 'node:fs';
@@ -230,22 +231,37 @@ if (fs.existsSync(workDir)) {
       if (artifactsOk) {
         pass(`${dirName}: valid (${m.workflowStage})`);
       }
-      if (fs.existsSync(path.join(workDir, dirName, 'engineering-manager-brief.md'))) {
+      if (fs.existsSync(path.join(workDir, dirName, 'implementation-plan.json'))) {
         const { auditTicket } = await import(
-          pathToFileURL(path.join(WORKSPACE, 'scripts', 'audit-manager-brief.mjs')).href
+          pathToFileURL(path.join(WORKSPACE, 'scripts', 'audit-implementation-blueprint.mjs')).href
         );
         const audit = auditTicket(dirName, workDir);
         if (audit.errors.length) {
           fail(
-            `${dirName}: Engineering Manager Brief audit: ${audit.errors.map((e) => `${e.code} ${e.message}`).join('; ')}`
+            `${dirName}: Implementation Blueprint audit: ${audit.errors.map((e) => `${e.code} ${e.message}`).join('; ')}`
           );
         } else {
-          pass(`${dirName}: Engineering Manager Brief matches agent-tech-spec.md and manifest.json`);
+          pass(`${dirName}: Implementation Blueprint matches agent-tech-spec.md and manifest.json`);
         }
       }
     } catch (err) {
       fail(`${dirName}/manifest.json: JSON parse error (${err.message})`);
     }
+  }
+}
+
+// 4b. Closed Product Owner fences --------------------------------------------------------
+console.log('\n== 4b. Checking Product Owner fences against openPoQuestionsCount');
+const { auditTickets } = await import(
+  pathToFileURL(path.join(WORKSPACE, 'scripts', 'audit-po-questions.mjs')).href
+);
+for (const result of auditTickets(['--all'])) {
+  if (result.errors.length) {
+    fail(
+      `${result.ticketId}: Product Owner fence: ${result.errors.map((error) => `${error.code} ${error.message}`).join('; ')}`
+    );
+  } else {
+    pass(`${result.ticketId}: Product Owner fence matches openPoQuestionsCount`);
   }
 }
 
@@ -350,7 +366,9 @@ async function runLiveBotChecks() {
   const unitFiles = [
     'dashboard/session-model.test.mjs',
     'dashboard/ticket-artifacts.test.mjs',
-    'scripts/audit-manager-brief.test.mjs',
+    'scripts/audit-implementation-blueprint.test.mjs',
+    'scripts/implementation-plan.test.mjs',
+    'scripts/audit-po-questions.test.mjs',
     'dashboard/agent-runner.test.mjs',
     'dashboard/request-guard.test.mjs',
     'dashboard/robot-render-policy.test.mjs',
@@ -363,7 +381,7 @@ async function runLiveBotChecks() {
   const sessionTest = spawnSync(process.execPath, ['--test', ...unitFiles.map((file) => path.join(WORKSPACE, file))], {
     encoding: 'utf8',
   });
-  if (sessionTest.status === 0) pass('session model, ticket artifact, manager brief audit, runner, request guard, MCP policy, and shell guard unit tests');
+  if (sessionTest.status === 0) pass('session model, ticket artifact, blueprint audit, Product Owner fence audit, runner, request guard, MCP policy, and shell guard unit tests');
   else fail(`bot unit tests failed:\n${sessionTest.stdout}\n${sessionTest.stderr}`);
 
   const hooksTemplate = fs.readFileSync(path.join(WORKSPACE, 'scripts', 'hooks', 'hooks.json'), 'utf8');

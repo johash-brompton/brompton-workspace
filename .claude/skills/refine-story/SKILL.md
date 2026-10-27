@@ -24,7 +24,8 @@ Copy and track this checklist:
 - [ ] Step 3: Run `ba-refinement-analyst` 7-Rung Resolution Ladder & 3-Bucket Scenario Triage
 - [ ] Step 4: Write `.scratch/work/<TICKET-ID>/brief.md` (using `_templates/brief.template.md`), then run the Humanizer pass on the prose of sections 1, 2, and 4
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/po-questions.md` (using `_templates/po-questions.template.md`), then run the Humanizer pass on the copy fence only
-- [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`)
+- [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`), including `openPoQuestionsCount`
+- [ ] Step 6b: Run `node scripts/audit-po-questions.mjs <TICKET-ID>` and resolve every error before the Jira baseline
 - [ ] Step 7: Baseline the Jira state: run `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later edits and comments raise a notification (requires Cursor CLI + read-only Atlassian MCP; if unavailable, say so in the report)
 ```
 
@@ -74,4 +75,4 @@ Always read the templates in `.scratch/work/_templates/` first and generate:
 After the draft is written, read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md`, then rewrite in embedded mode. Return only the final text. The overrides win when a pattern conflicts with a Brompton rule.
 
 - **`brief.md` prose in sections 1, 2, and 4**: the walkthrough paragraphs, the three pitch points, the reuse / rejected-alternative / invariants lines, the ready answers, and the Bucket bullets. Keep every `##` and `###` heading exactly (`## 1.` to `## 4.`, `### 2.1`–`### 2.3`, `### Bucket A`–`### Bucket C`). Do not touch section 3, code blocks, or Mermaid.
-- **`po-questions.md` copy fence only**: the opening paragraph, each option, the decision paragraph, and the fallback. Keep the four-backtick fence, the bold template labels, and the internal evidence section unchanged. When no question is open, the fence is one or two sentences (see `brompton-overrides.md` override 12).
+- **`po-questions.md` copy fence only**: the opening paragraph, each option, the decision paragraph, and the fallback. Keep the four-backtick fence, the bold template labels, and the internal evidence section unchanged. When no question is open, replace the whole fence with one or two plain sentences (see `brompton-overrides.md` override 12). Do not add a heading, a list, or a confirmation comment. Save `openPoQuestionsCount` first, then `node scripts/audit-po-questions.mjs <TICKET-ID>` checks that fence.

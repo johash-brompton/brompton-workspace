@@ -15,6 +15,7 @@ import {
   parseAgentMcpPayload,
   payloadToFingerprintMap,
   shouldSkipSlot,
+  targetsFor,
 } from './jira-sync.mjs';
 
 function deadPid() {
@@ -30,6 +31,29 @@ function deadPid() {
 
 const active = { key: '2026-10-23:afternoon', name: 'afternoon', minutes: 14 * 60, time: '14:00' };
 const now = Date.parse('2026-10-23T12:00:00.000Z');
+
+test('drift notifications name the blueprint only when it exists', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jira-targets-'));
+  const prior = process.env.BROMPTON_TEST_SCRATCH_DIR;
+  process.env.BROMPTON_TEST_SCRATCH_DIR = dir;
+  try {
+    const manifest = { ticketId: 'BS-1', openPoQuestionsCount: 0 };
+    fs.mkdirSync(path.join(dir, 'BS-1'));
+    fs.writeFileSync(path.join(dir, 'BS-1', 'agent-tech-spec.md'), '# Spec');
+    assert.equal(targetsFor(manifest, 'AC_UPDATED').includes('implementation-plan.json'), false);
+    fs.writeFileSync(path.join(dir, 'BS-1', 'implementation-plan.json'), '{}');
+    assert.deepEqual(targetsFor(manifest, 'AC_UPDATED'), [
+      'brief.md',
+      'po-questions.md',
+      'agent-tech-spec.md',
+      'implementation-plan.json',
+    ]);
+  } finally {
+    if (prior === undefined) delete process.env.BROMPTON_TEST_SCRATCH_DIR;
+    else process.env.BROMPTON_TEST_SCRATCH_DIR = prior;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('a lock from a dead process is replaced', async () => {
   const lockFile = path.join(os.tmpdir(), `jira-lock-dead-${process.pid}.json`);
