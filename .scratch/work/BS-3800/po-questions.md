@@ -1,21 +1,13 @@
 # BS-3800 — Product Owner Questions (`po-questions.md`)
 
-> **Dashboard Copy Block**: No open Product Owner questions. Dave confirmed nearest-first on Find a Store (22 Oct 2026). Optional Jira comment below records the decision for the ticket history.
+> **Dashboard Copy Block**: No open Product Owner questions. The fenced sentence says the decision is closed.
 
 ---
 
-## Copy-Ready Block for Jira / Product Owner (Optional confirmation note)
+## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## BS-3800 — Find a Store sort order (confirmed)
-
-Thanks Dave — noted for the team:
-
-- **Find a Store** lists the **nearest shop first** (Junction shops are **not** pinned above closer retailers).
-- When two shops are the **same distance**, order is **alphabetical by shop name** (A–Z).
-- The **test ride form** uses the same nearest-first, then name rule for participating shops.
-
-We will implement against this and update the Technical Analysis estimate to include the shared Find a Store list change.
+No product decision is open on BS-3800.
 ````
 
 ---

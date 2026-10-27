@@ -1,0 +1,251 @@
+{
+  "version": 2,
+  "ticketId": "BS-3795",
+  "title": "Restore Austrian checkout and verified German subscription addresses",
+  "summary": "German checkout resolves two-letter and three-letter country codes consistently so Austrian customers can continue and verified German subscription addresses reach payment.",
+  "specificationBasis": "FALLBACK",
+  "verifiedCommit": "brompton-cornerstone dev @ 25dff781; brompton-integrations dev @ edfdf56; brompton-vsf dev @ 0a068e28",
+  "estimate": {"total": 2.5, "tier": "M"},
+  "runtimeNodes": [
+    {
+      "id": "customer-enters-german-checkout",
+      "title": "Customer enters checkout on the German shop",
+      "outcome": "An Austrian ordinary basket or a subscription basket with a verified German address reaches the browser checkout theme.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": ["overview", "product", "qa"],
+      "evidence": {
+        "narrative": "The bug affects Austrian country selection and the subscription address gate on the German shop.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Non-subscription baskets must not enter the identity-check address lock."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "The reported customer failures are on the German shop; UK CycleScheme and other storefront checkout paths remain regression boundaries.",
+        "security": "The verified identity-check address contains customer name and address and must not be logged.",
+        "sources": [{"section": "1", "note": "Customer failures"}, {"section": "2", "note": "Checkout boundaries"}, {"section": "8", "note": "PII constraint"}]
+      }
+    },
+    {
+      "id": "bigcommerce-supplies-country-lists",
+      "title": "BigCommerce supplies shipping and billing country lists",
+      "outcome": "The theme receives the German Channel Locations allow-list for shipping and the store country list for billing.",
+      "order": 2,
+      "category": "external",
+      "status": "blocked",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The live German allow-list and billing countries must be read before anyone decides where Austria is missing.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["BigCommerce channel metafield Channel Locations / allowedShippingCountries drives the shipping list.", "The theme cannot invent a billing country that BigCommerce did not render.", "Randem Retail, Salesforce, and Bloomreach do not participate in this checkout runtime path.", "Google Tag Manager receives no new dataLayer event."],
+        "dependencies": ["Read the live German allowedShippingCountries metafield.", "Read the German store billing countries."],
+        "decisions": [{"id": "austria-list-owner", "status": "open", "summary": "The live configuration must show whether Austria is missing from shipping, billing, or both before the admin data is changed."}],
+        "tests": [{"specFile": "manual-smoke", "scenario": "Inspect shipping and billing country lists on the German shop.", "oracle": "Austria appears in each list after the missing live configuration is corrected."}],
+        "markets": "Changing the German allow-list also affects My Account shipping on the German channel; no other market configuration should change.",
+        "security": "The configuration inspection must not copy customer address data into logs or artifacts.",
+        "sources": [{"section": "3", "note": "Mandatory live-list check"}, {"section": "5", "note": "Platform ceiling"}, {"section": "7", "note": "BigCommerce configuration dependency"}, {"section": "9", "note": "Country-list smoke check"}]
+      }
+    },
+    {
+      "id": "onfido-provides-verified-country",
+      "title": "Onfido address record provides a three-letter country code",
+      "outcome": "The subscription checkout receives the saved identity-check country unchanged, including DEU for Germany.",
+      "order": 3,
+      "category": "external",
+      "status": "complete",
+      "roles": ["overview", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The identity-check service already stores the three-letter country, and this story does not rewrite historical records or its webhook.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Onfido country remains a three-letter code such as DEU or GBR.", "The brompton-integrations Onfido unit test expecting GBR stays green."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [{"specFile": "brompton-integrations Onfido unit test", "scenario": "Run the existing identity-check country test.", "oracle": "The stored country remains GBR because this story makes no integrations change."}],
+        "markets": "The stored country format is shared; the reported failure is the German checkout comparison.",
+        "security": "The saved identity-check address is PII and must not enter analytics or console logs.",
+        "sources": [{"section": "2", "note": "Onfido country contract"}, {"section": "8", "note": "Identity-check PII"}, {"section": "9", "note": "Existing integrations regression"}]
+      }
+    },
+    {
+      "id": "resolver-matches-country-codes",
+      "title": "Checkout resolves verified countries against allowed rows",
+      "outcome": "The shared resolver matches iso3 first, accepts two-letter stored values, and maps known three-letter storefront codes when iso3 is absent.",
+      "order": 4,
+      "category": "application",
+      "status": "depends_on",
+      "roles": ["overview", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "One country resolver supplies the form value, summary name, and subscription warning comparison.",
+        "files": [
+          {"path": "brompton-cornerstone/assets/js/theme/custom/subscriptionValidate.js", "change": "modify", "detail": "Export one resolver and reuse it in address population plus verified-address comparison."},
+          {"path": "brompton-cornerstone/assets/js/theme/checkout.js", "change": "modify", "detail": "Use the shared resolver only in handleSubscriptionCheckout's warning branch."}
+        ],
+        "snippets": [],
+        "contracts": ["Resolution order is iso3, then an already two-letter stored code, then the explicit three-to-two-letter market map.", "Unknown three-letter codes fail closed.", "limitShippingCountries, addJobRadPayment, and addCycleSchemePayment remain unchanged."],
+        "dependencies": ["The live German country rows must be inspected before implementation."],
+        "decisions": [],
+        "tests": [
+          {"specFile": "brompton-cornerstone/assets/js/test-unit/theme/custom/subscriptionValidate.spec.js", "scenario": "Resolve DEU against a Germany row containing iso DE.", "oracle": "The resolver returns the Germany row."},
+          {"specFile": "brompton-cornerstone/assets/js/test-unit/theme/custom/subscriptionValidate.spec.js", "scenario": "Resolve a row that already contains iso3 DEU, plus GBR and AUT fallbacks.", "oracle": "Known countries resolve and an unknown three-letter code does not resolve."}
+        ],
+        "markets": "The fallback map covers Germany, Austria, Belgium, France, Italy, Japan, the Netherlands, Singapore, Spain, the United Kingdom, and the United States. Global follows the United Kingdom code unless a live row contains iso3.",
+        "security": "The resolver compares country codes only and must never log the surrounding customer address.",
+        "sources": [{"section": "3", "note": "Resolver order"}, {"section": "4", "note": "Surgical files"}, {"section": "6", "note": "Market blast radius"}, {"section": "9", "note": "Resolver tests"}]
+      }
+    },
+    {
+      "id": "checkout-populates-verified-address",
+      "title": "Checkout populates the verified subscription address",
+      "outcome": "The theme selects the matching country, checks same as billing, disables that control, and allows the verified address to reach payment.",
+      "order": 5,
+      "category": "interface",
+      "status": "depends_on",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The theme checks same as billing before disabling it so checkout can compare two copies of the verified address.",
+        "files": [{"path": "brompton-cornerstone/assets/js/theme/custom/subscriptionValidate.js", "change": "modify", "detail": "Populate country through the resolver, then check and disable same as billing."}],
+        "snippets": [],
+        "contracts": ["A disabled unchecked field may not post, so the control must be checked first."],
+        "dependencies": ["Country-code resolver implementation.", "A stage subscription with a DEU address for end-to-end verification."],
+        "decisions": [],
+        "tests": [{"specFile": "brompton-cornerstone/assets/js/test-unit/theme/custom/subscriptionValidate.spec.js", "scenario": "Populate a verified address with same as billing available.", "oracle": "The control ends checked and disabled, and the matching country is selected."}],
+        "markets": "The helper is shared by subscription checkout, while the reported path is Germany.",
+        "security": "Tests use synthetic addresses and production code does not log identity-check PII.",
+        "sources": [{"section": "3", "note": "Same-as-billing sequence"}, {"section": "4", "note": "Address population change"}, {"section": "9", "note": "Control-state test and stage smoke"}]
+      }
+    },
+    {
+      "id": "german-warning-copy-explains-mismatch",
+      "title": "German checkout shows localized country warnings when needed",
+      "outcome": "A genuine country mismatch uses German warning text with the existing country replacement token, while valid German addresses show no warning.",
+      "order": 6,
+      "category": "result",
+      "status": "depends_on",
+      "roles": ["overview", "product", "developer", "qa"],
+      "evidence": {
+        "narrative": "The existing English warning keys receive German values without changing warning behavior.",
+        "files": [{"path": "brompton-cornerstone/lang/de.json", "change": "modify", "detail": "Add checkout.countryWarning and checkout.subscriptionCountryWarning while preserving /country/."}],
+        "snippets": [],
+        "contracts": ["The /country/ token remains available for runtime replacement."],
+        "dependencies": ["Country resolution determines whether the warning is valid."],
+        "decisions": [],
+        "tests": [{"specFile": "manual-smoke", "scenario": "Continue with a valid DEU subscription address on stage.", "oracle": "Checkout reaches billing and payment without showing the country warning."}],
+        "markets": "Only the German checkout language file changes.",
+        "security": "Warning text contains a country name, not customer name, street, email, or phone.",
+        "sources": [{"section": "4", "note": "German language file"}, {"section": "7", "note": "Warning keys"}, {"section": "9", "note": "Stage subscription smoke"}]
+      }
+    },
+    {
+      "id": "payment-rules-remain-unchanged",
+      "title": "JobRad and CycleScheme keep their existing payment rules",
+      "outcome": "Austrian production addresses still hide JobRad, ordinary German checkout continues, and UK CycleScheme remains on its current gate.",
+      "order": 7,
+      "category": "verification",
+      "status": "depends_on",
+      "roles": ["overview", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The checkout.js edit stays inside the subscription warning branch because payment eligibility is outside this bug.",
+        "files": [{"path": "brompton-cornerstone/assets/js/theme/checkout.js", "change": "modify", "detail": "Keep the diff inside handleSubscriptionCheckout and leave payment functions unchanged."}],
+        "snippets": [],
+        "contracts": ["Production display_jobrad_for_austrian_addresses remains false.", "JobRad and CycleScheme functions are unchanged."],
+        "dependencies": ["Run the complete cornerstone unit suite and checkout smoke checks."],
+        "decisions": [],
+        "tests": [
+          {"specFile": "brompton-cornerstone/assets/js/test-unit/", "scenario": "Run the existing cornerstone unit suite.", "oracle": "All existing checkout-theme tests remain green."},
+          {"specFile": "manual-smoke", "scenario": "Check Austrian JobRad, ordinary German checkout, and UK CycleScheme.", "oracle": "JobRad remains hidden for Austrian production addresses, German checkout continues, and CycleScheme is unchanged."}
+        ],
+        "markets": "Germany and Austria receive focused smoke coverage; the United Kingdom protects CycleScheme.",
+        "security": "No new endpoint, dataLayer push, raw PII, hashed PII, or credential is introduced.",
+        "sources": [{"section": "2", "note": "Payment invariants"}, {"section": "6", "note": "Shared checkout blast radius"}, {"section": "8", "note": "Analytics and PII"}, {"section": "9", "note": "Regression smoke"}]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {"id": "checkout-requests-country-lists", "from": "customer-enters-german-checkout", "to": "bigcommerce-supplies-country-lists", "label": "loads shipping and billing countries", "roles": ["overview", "developer", "qa", "risks"]},
+    {"id": "checkout-reads-verified-country", "from": "customer-enters-german-checkout", "to": "onfido-provides-verified-country", "label": "reads the saved identity-check country", "roles": ["overview", "developer", "qa", "risks"]},
+    {"id": "lists-enter-resolver", "from": "bigcommerce-supplies-country-lists", "to": "resolver-matches-country-codes", "label": "provides allowed country rows", "roles": ["overview", "developer", "qa"]},
+    {"id": "verified-code-enters-resolver", "from": "onfido-provides-verified-country", "to": "resolver-matches-country-codes", "label": "provides DEU or another stored code", "roles": ["overview", "developer", "qa"]},
+    {"id": "resolver-populates-address", "from": "resolver-matches-country-codes", "to": "checkout-populates-verified-address", "label": "returns the matching country row", "roles": ["overview", "developer", "qa"]},
+    {"id": "address-controls-warning", "from": "checkout-populates-verified-address", "to": "german-warning-copy-explains-mismatch", "label": "shows a warning only for mismatch", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "resolved-address-preserves-payments", "from": "german-warning-copy-explains-mismatch", "to": "payment-rules-remain-unchanged", "label": "continues under existing payment rules", "roles": ["overview", "developer", "qa", "risks"]}
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-verify-live-country-configuration",
+      "number": 1,
+      "title": "Verify the live German shipping and billing country configuration",
+      "outcome": "The team identifies which list omits Austria and confirms the country-row shape before changing data or code.",
+      "status": "blocked",
+      "runtimeNodeIds": ["bigcommerce-supplies-country-lists"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Read the live Channel Locations metafield and BigCommerce billing-country settings, then add Austria only where it is absent.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Prefer an iso3 value on the German country row when the live schema supports it."],
+        "dependencies": ["Access to the live German channel metafield and store country settings."],
+        "decisions": [{"id": "live-country-shape", "status": "open", "summary": "The live data must determine the missing list and whether the rows already carry iso3."}],
+        "tests": [{"specFile": "manual-smoke", "scenario": "Open German shipping and billing country selectors after the configuration change.", "oracle": "Austria is available in both selectors."}],
+        "markets": "Only German channel configuration should change, though German My Account shipping reads the same allow-list.",
+        "security": "Inspect configuration without recording customer addresses.",
+        "sources": [{"section": "3", "note": "First implementation step"}, {"section": "5", "note": "Live-data blocker"}, {"section": "7", "note": "Metafield dependency"}]
+      }
+    },
+    {
+      "id": "step-2-build-country-resolver-and-address-flow",
+      "number": 2,
+      "title": "Build the country resolver and verified-address flow",
+      "outcome": "German subscription checkout matches DEU to DE, selects the verified address, and retains fail-closed behavior for unknown codes.",
+      "status": "depends_on",
+      "runtimeNodeIds": ["resolver-matches-country-codes", "checkout-populates-verified-address"],
+      "roles": ["overview", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Add one resolver, reuse it at all three country comparisons, and test resolver order plus the same-as-billing state.",
+        "files": [
+          {"path": "brompton-cornerstone/assets/js/theme/custom/subscriptionValidate.js", "change": "modify", "detail": "Add and reuse the country resolver, then check same as billing before disabling it."},
+          {"path": "brompton-cornerstone/assets/js/theme/checkout.js", "change": "modify", "detail": "Use the resolver in the subscription warning branch only."},
+          {"path": "brompton-cornerstone/assets/js/test-unit/theme/custom/subscriptionValidate.spec.js", "change": "create", "detail": "Cover DEU, iso3, GBR, AUT, unknown codes, and same-as-billing state."}
+        ],
+        "snippets": [],
+        "contracts": ["Do not alter limitShippingCountries, JobRad, CycleScheme, or the Onfido webhook."],
+        "dependencies": ["Step 1 must confirm the live row shape first."],
+        "decisions": [],
+        "tests": [
+          {"specFile": "brompton-cornerstone/assets/js/test-unit/theme/custom/subscriptionValidate.spec.js", "scenario": "Resolve all specified country shapes and populate the verified address.", "oracle": "Known codes resolve, unknown codes fail closed, and same as billing ends checked and disabled."},
+          {"specFile": "brompton-cornerstone/assets/js/test-unit/", "scenario": "Run the full existing cornerstone unit suite.", "oracle": "All existing tests remain green."}
+        ],
+        "markets": "The explicit map covers the storefront countries plus Austria; German checkout is the primary path.",
+        "security": "Country matching must not log or emit the verified address.",
+        "sources": [{"section": "3", "note": "Resolver algorithm"}, {"section": "4", "note": "JavaScript and test files"}, {"section": "8", "note": "PII rules"}, {"section": "9", "note": "Red-Green cases"}]
+      }
+    },
+    {
+      "id": "step-3-localize-warnings-and-smoke-payments",
+      "number": 3,
+      "title": "Localize warnings and verify checkout payment boundaries",
+      "outcome": "German customers receive the existing warning in German when appropriate, and JobRad plus CycleScheme behavior remains unchanged.",
+      "status": "depends_on",
+      "runtimeNodeIds": ["german-warning-copy-explains-mismatch", "payment-rules-remain-unchanged"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Add both German warning strings and run the focused German, Austrian, and UK checkout smoke checks.",
+        "files": [{"path": "brompton-cornerstone/lang/de.json", "change": "modify", "detail": "Add both checkout warning strings with the /country/ token."}],
+        "snippets": [],
+        "contracts": ["Production keeps JobRad hidden for Austrian addresses.", "UK CycleScheme remains unchanged."],
+        "dependencies": ["Steps 1 and 2 must make country matching reliable."],
+        "decisions": [],
+        "tests": [
+          {"specFile": "manual-smoke", "scenario": "Exercise Austrian ordinary checkout and a DEU stage subscription.", "oracle": "Both paths continue, and the valid German subscription shows no mismatch warning."},
+          {"specFile": "manual-smoke", "scenario": "Exercise Austrian JobRad and UK CycleScheme boundaries.", "oracle": "JobRad stays hidden under the production flag and CycleScheme is unchanged."}
+        ],
+        "markets": "Germany and Austria are the fix path; the United Kingdom is the payment regression path.",
+        "security": "No warning or analytics event includes customer PII.",
+        "sources": [{"section": "4", "note": "German copy file"}, {"section": "7", "note": "Translation dependency"}, {"section": "9", "note": "Checkout smoke plan"}]
+      }
+    }
+  ]
+}

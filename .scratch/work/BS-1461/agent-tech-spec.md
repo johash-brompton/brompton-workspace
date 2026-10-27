@@ -11,7 +11,7 @@
 - **Target Repository**: `brompton-vsf`
 - **Verified Against**: branch `dev` @ commit `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`)
 - **Dev Total SPs**: `1.5` · **Complexity Tier**: `S`
-- **Specification Basis**: Working Fallback pending PO reply on Question 1. On 22 October 2026 the developer instructed this spec to build **Option A** (sheet labels only). The question in `po-questions.md` stays open. Section 5 records what to reopen if a later concern says the page is not fully translated.
+- **Specification Basis**: Working Fallback approved by the developer on 26 October 2026. The developer closed Question 1 and instructed this spec to update the phrases in the translation sheet. The acceptance criteria still say the copy is entirely in the local language. Section 5 is the note to use if a later concern says the page is not fully translated.
 - **One-sentence outcome**: The six non-English shops show the sheet's finder labels, the bike-type names and "Not Sure" are translated on screen, and search plus the dealer email keep the English values they already store.
 
 ---
@@ -21,7 +21,7 @@
 1. **Vue i18n fallback**: Vue i18n is the lookup that turns a phrase key into the sentence for the current shop. A missing key falls back to UK English (`en-GB`), and if that file also lacks the key the customer sees the key text.
    - Evidence: `brompton-vsf` @ `0a068e28` — `i18n.config.ts:41-45` (Belgium `en-BE` loads `en.js`) and `i18n.config.ts:63` (`fallbackLocale: 'en-GB'`).
 2. **Result line stays two lookups**: The bold count and the nearby phrase are separate, then the address is appended. Sindujan Krishnamoorthy asked for that split on 7 July 2026 because the two parts are styled differently.
-   - Evidence: `pages/StoreFinder/StoreFinder.vue:28-30` and `:53-56`.
+   - Evidence: `pages/StoreFinder/StoreFinder.vue:29-30` and `:54-55`.
 3. **Search identity**: The store-type option value is the English `name`. Submit finds the filter object by that name. The bike-type option value is the attribute id (`C_Line_Dealer__c` or `*`), and `getFilteredStores` matches that id, not the visible words.
    - Evidence: `StoreFinderForm.vue:52-73` and `:137-143`. `composables/useStoreFinder/assets/index.ts:314-356`. `composables/useStoreFinder/helpers/index.ts:75-84` and `:109-111`.
 4. **Booking identity**: The booking bike list submits the English label (`C Line` or `Not Sure`) to the dealer email and to `book_a_test_ride_form.bike_type`. That contract belongs to parked `BS-2503` and stays English in this story.
@@ -57,7 +57,7 @@
 | File | Change | Preserve |
 | :--- | :--- | :--- |
 | `lang/de.js`, `lang/fr.js`, `lang/es.js`, `lang/it.js`, `lang/nl.js`, `lang/ja.js` | Apply the key table below. Use the code key spelling, not the sheet's lowercase label. Trim trailing whitespace and line breaks from Spanish cells. Do not write a key when the sheet cell is blank. | `en.js`, `en-US.js`, `en-SG.js`. Morning, Afternoon, First Name, Last Name, Message. Do not clear a Japanese key. |
-| `components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue` (`:65-72`) | Visible bike-type text becomes `{{ $t(bikeType.name) }}`. `:value` stays `bikeType.value`. `:key` stays `bikeType.name`. | Store-type options at `:52-59` keep `{{ storeType.name }}` and `:value="storeType.name"`. Submit at `:137-143` stays an English filter object plus the bike attribute id. |
+| `components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue` (`:66-71`) | Visible bike-type text becomes `{{ $t(bikeType.name) }}`. `:value` stays `bikeType.value`. `:key` stays `bikeType.name`. | Store-type options at `:53-58` keep `{{ storeType.name }}` and `:value="storeType.name"`. Submit at `:137-143` stays an English filter object plus the bike attribute id. |
 | `components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue` (`:39`) | `<option v-for="option in options" :key="option" :value="option">{{ $t(option) }}</option>`. | The contact form (`StoreFinderCF.vue:27-48`) never passes `inputType="dropdown"`. The label stays `$t(label)`. The input event still emits `$event.target.value`. |
 
 ### Create (if any)
@@ -106,7 +106,8 @@ Do not add keys for `A Line`, `C Line`, `P Line`, `T Line`, `G Line`, or the ele
 
 | Item | Status | Impact |
 | :--- | :--- | :--- |
-| Question 1 in `po-questions.md` (sheet labels vs the whole page) | Open. Developer instructed on 22 October 2026 to build Option A and keep this note. | Does not block Option A. This is not a Product confirmation. |
+| Question 1 in `po-questions.md` (sheet labels vs the whole page) | Closed by the developer on 26 October 2026. Build the phrases in the sheet. The 22 October note had the same fallback while the question stayed open. | Does not block this story. This is not a Product confirmation. |
+| Kamil Stepien comment `470355` (26 October 2026, 07:42 UTC) | Delivery note. Johash is checking the work and plans to raise the pull request the same day. Acceptance criteria and the Technical Analysis field are unchanged. The field still points at the translation sheet. | Does not change this spec. |
 | `BS-1544` Translate store accreditation levels | Parked 9 September 2026. No acceptance criteria. | Do not wrap `storeType.name` in `$t`. |
 | `BS-2503` dealer-email translation | Parked. | `:value="option"` keeps the English bike name in the email and in `bike_type`. |
 | Bloomreach article `find-a-store-page-container` | Not read in refinement. | A dictionary edit cannot change it. |
@@ -114,11 +115,11 @@ Do not add keys for `A Line`, `C Line`, `P Line`, `T Line`, `G Line`, or the ele
 
 ### Future reference if a concern is raised later
 
-Option A was chosen so development can start. The acceptance criteria say the copy is entirely in the local language. The sheet and the parked store-type story do not cover that. If Product, QA, or a reviewer later says the page is still partly in English, compare their example with this list before changing the spec.
+On 26 October 2026 the developer closed the open question so development can start. The acceptance criteria say the copy is entirely in the local language. This story updates the phrases the sheet already lists. The sheet and the parked store-type story do not cover the whole page. If Product, QA, or a reviewer later says the page is still partly in English, compare their example with this list before changing the spec. This list is the record of that decision.
 
 Left in place on purpose:
 
-- The store-type dropdown, including All Stores, Test Rides, Junction, Service Only, Electric Bike Retailers, Gold, Retailer, and Brompton Bike Hire Dock. That list is `BS-1544`.
+- The store-type dropdown, including All Stores, Test Rides, Brompton Junction Store, Brompton Bike Hire Dock, Service Only, Electric Bike Retailers, Gold Retailer, and Retailer. That list is `BS-1544`.
 - Map, Grid, and Store Details. The sheet has no line. Five of the language files still have the English words. Japanese already has グリッドビュー, マップビュー, and 店舗情報.
 - Service row text `Test rides` and `Workshop and servicing` (`types/index.ts:51-52`, rendered raw at `StoreFinderDetails.vue:56-58`).
 - Bike model names left in English on the sheet, and blank Japanese model cells.
@@ -179,19 +180,21 @@ Sheet cells that must not be pasted as they stand, if Option B is approved later
 ### Red-Green Verifier Loop (`/implement-ticket`)
 
 1. **Baseline Green**: Run `StoreFinderForm.spec.ts`, `StoreFinderContactFormField.spec.ts`, `StoreFinderDateTimePicker.spec.ts`, `StoreFinderBTRF.spec.ts`, `StoreFinderDetails.spec.ts`, and `tests/unit/composables/useStoreFinder/helpers.spec.ts`.
-2. **Red**: Add the dictionary spec and the two component cases below. Confirm they fail because `available near` is missing, `Store count` is still the English plural, the bike option text is the raw English name, and the booking option has no separate English value.
-3. **Green**: Apply the key table and the two template edits until those tests and the linters pass.
+2. **Red**: Add the dictionary spec and the two component cases below. Confirm they fail because `available near` is missing, `Store count` is still the English plural, the bike option text is the raw English name, and the booking option has no separate English value. The branch `feature/BS-1461-find-a-store-translations` already has these edits uncommitted on `0a068e28`. To see Red, revert `{n}`, the `available near` entry, `$t(bikeType.name)`, and `:value="option"`, run the new tests, then restore those lines. Do not treat the dirty tree as the baseline.
+3. **Green**: Apply the key table and the two template edits until those tests and the linters pass. If the working tree already matches the key table, this step is a confirmation, not a second rewrite.
 4. **Regression**: Re-run the baseline files. `StoreFinderDateTimePicker.spec.ts` mocks Ochtend and Middag and must stay green without an edit to `nl.js` Morning or Afternoon.
 
 > `brompton-vsf` unit tests are Jest `.spec.ts` files. Use the command matrix in `/implement-ticket`.
 
 ### Unit test cases to add or update
 
-| Spec file | Case | Expected |
-| :--- | :--- | :--- |
-| `tests/unit/lang/findAStoreCopy.spec.ts` | Import `de.js`, `fr.js`, `es.js`, `it.js`, `nl.js`, `ja.js` | `Store count` is `{n}`. `available near` matches the table. `All Bike Types`, `Not Sure`, `Product availability:`, and `Services available:` match the table. `ja.js` `As soon as possible` is `最短でのご案内を希望`. `nl.js` Morning is `Ochtend` and Afternoon is `Middag`. No key in the table is an empty string. |
-| `StoreFinderForm.spec.ts` | Mock `$t('C Line')` to a fake translated sentence, and mock `$t('Test Rides')` to a different fake sentence | The bike option text is the fake C Line sentence and its value attribute is `C_Line_Dealer__c`. The Test Rides option text and value both remain `Test Rides`. |
-| `StoreFinderContactFormField.spec.ts` | Mount with `inputType="dropdown"`, `options: ['Not Sure']`, and `$t('Not Sure')` returning a fake sentence | The option text is the fake sentence, the value attribute is `Not Sure`, and the input event emits `Not Sure`. The existing input and textarea cases still pass. |
+| Spec file | Scenario and exact input | Oracle | Target mutant killed |
+| :--- | :--- | :--- | :--- |
+| `tests/unit/lang/findAStoreCopy.spec.ts` | Load `de.js` and read `Store count` and `available near`. | `Store count` is `{n}` with no plural pipe. `available near` is `Händler in der Nähe`. The same file's other keys in the section 4 table match that table, and none is `''`. | Reverting `Store count` to `{n} Store \| {n} Stores`, or deleting `available near`, fails this case. |
+| `tests/unit/lang/findAStoreCopy.spec.ts` | Load `ja.js` and read `As soon as possible`, `Store count`, and `available near`. | `As soon as possible` is `最短でのご案内を希望`. `Store count` is `{n}`. `available near` is `お近くの店舗`. | Restoring `できるだけ早く`, `店舗数`, or `近くの在庫あり` fails this case. |
+| `tests/unit/lang/findAStoreCopy.spec.ts` | Load `fr.js`, `es.js`, `it.js`, and `nl.js` and read every key in the section 4 table, including `nl.js` Morning and Afternoon. | Each value equals the section 4 table. `es.js` `Apply` is `Confirmar`. `nl.js` Morning is `Ochtend` and Afternoon is `Middag`. | A wrong sheet cell, including Spanish `Apply` left as `Aplicar` or Dutch Morning left as the English key, fails this case. |
+| `StoreFinderForm.spec.ts` | Mock `$t('C Line')` to `Translated C Line` and `$t('Test Rides')` to `Translated Test Rides`. Render the bike-type and store-type options. | The C Line option text is `Translated C Line` and its value is `C_Line_Dealer__c`. The Test Rides option text and value are both `Test Rides`. | Replacing `{{ $t(bikeType.name) }}` with `{{ bikeType.name }}`, or wrapping `storeType.name` in `$t`, fails this case. |
+| `StoreFinderContactFormField.spec.ts` | Mount with `inputType="dropdown"`, `options: ['Not Sure']`, and `$t('Not Sure')` returning `Translated Not Sure`. Select that option. | The option text is `Translated Not Sure`. The value attribute is `Not Sure`. The input event emits `Not Sure`. The existing input and textarea cases still pass. | Removing `:value="option"` makes the value the translated sentence and fails this case. |
 
 ### QA smoke (human)
 
@@ -209,6 +212,6 @@ Sheet cells that must not be pasted as they stand, if Option B is approved later
 
 ## How to Defend This in Refinement
 
-- **Why this approach**: The translation sheet already holds the sentences, and Find a Store already looks most of them up, so the change is the six language files plus two places that print a name with no lookup. The search value and the booking value stay the English strings the filter and the dealer email already compare.
-- **Alternatives rejected**: One combined result sentence would drop the bold count the page styles on its own. Translating the store-type list here would build the parked accreditation story, and the Dutch All Stores cell is the Dutch word for afternoon.
+- **Why this approach**: The developer closed the open question on 26 October 2026 and set the translation sheet as this story's wording. The acceptance criteria of 1 September 2026 still say the copy is entirely in the local language. Find a Store already looks most of those sheet phrases up, so the change is the six language files plus two places that print a name with no lookup. Search and the dealer email keep the English strings they already compare. Section 5 is the list to show if a later review says the page is still partly in English.
+- **Alternatives rejected**: Combining the result into one sentence would drop the bold count the page styles on its own. Translating the store-type list in this story would build the parked accreditation story, and the Dutch All Stores cell is the Dutch word for afternoon.
 - **Invariants protected**: Shop search still matches the English store-type name and the bike-type attribute id. The dealer email and the booking analytics field keep the English bike name. The United Kingdom, the United States, Singapore, Belgium, and Global stay on their English files. This story adds no analytics field for a customer email, phone, or name.

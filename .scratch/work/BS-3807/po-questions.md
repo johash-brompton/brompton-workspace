@@ -7,8 +7,6 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3807)
-
 No product decision is open on BS-3807. The sentences on the confirmation sheet come from the market copy that BS-3812 catalogues.
 ````
 

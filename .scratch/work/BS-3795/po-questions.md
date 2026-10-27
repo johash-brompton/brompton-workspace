@@ -7,8 +7,6 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3795)
-
 No product or QA decision is open on BS-3795. Engineering will read the live German country list before changing the checkout theme.
 ````
 

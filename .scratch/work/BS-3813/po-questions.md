@@ -7,8 +7,6 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3813)
-
 No product decision is open on BS-3813. Someone still has to map the four new event names in the Google Tag Manager container, which sits outside the website repository.
 ````
 

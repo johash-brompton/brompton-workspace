@@ -1,0 +1,289 @@
+{
+  "version": 2,
+  "ticketId": "BS-3802",
+  "title": "Choose test-ride models without filtering stores",
+  "summary": "Under the working fallback, customers choose Any model or multiple bike lines, while every store remains available and every option remains enabled.",
+  "specificationBasis": "FALLBACK",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "estimate": {
+    "total": 2.5,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "product-decision-sets-interest-only-fallback",
+      "title": "Product decision gates store-filter behaviour",
+      "outcome": "The current fallback treats selections as customer interest only; Product has not yet settled whether stores and lines should instead be filtered.",
+      "order": 1,
+      "category": "decision",
+      "status": "blocked",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Option A is the implementation basis until Product answers Question 1. It keeps the Closest store list unchanged and leaves all nine line options enabled.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Do not implement Option B filtering or grey-out logic in this change.", "Live demo-bike stock is unavailable and is not a valid interpretation of dealer line flags."],
+        "dependencies": [],
+        "decisions": [{"id": "interest-versus-filter", "status": "open", "summary": "Product must choose interest-only selection or filtering and grey-out based on stores listed as selling each line; the plan recommends interest only."}],
+        "tests": [],
+        "markets": "The fallback applies equally to all storefronts.",
+        "security": "The decision does not authorize any new customer-data or analytics payload.",
+        "sources": [{"section": "1", "note": "Working-fallback specification basis"}, {"section": "5", "note": "Open Question 1, Option B boundary, and demo-stock ceiling"}]
+      }
+    },
+    {
+      "id": "request-page-reads-model-query",
+      "title": "Request page reads the optional model query",
+      "outcome": "Once BS-3801 supplies the page shell, the Model(s) section starts from a recognized model label or attribute name and otherwise selects Any model.",
+      "order": 2,
+      "category": "application",
+      "status": "depends_on",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The page mounts the new field inside #test-ride-model and initializes local state from route.query.model. It must stop if the BS-3801 page file is absent.",
+        "files": [{"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the field in #test-ride-model and initialize its value from the model query."}],
+        "snippets": [],
+        "contracts": ["The first query value is used when model is an array.", "Unknown, empty, Not Sure, Any model, and Renewed values select Any model.", "The page must not import useStoreFinder."],
+        "dependencies": ["BS-3801 must create pages/TestRide/TestRide.vue and #test-ride-model.", "BS-3811 later supplies model query values from bike pages."],
+        "decisions": [],
+        "tests": [],
+        "markets": "The query contract is the same on every storefront.",
+        "security": "The query contains a bike-line label or attribute name, not PII.",
+        "sources": [{"section": "3", "note": "Page mounting and initial-state approach"}, {"section": "4", "note": "Page modification and model query contract"}, {"section": "5", "note": "BS-3801 blocking dependency"}]
+      }
+    },
+    {
+      "id": "model-helper-normalizes-selection",
+      "title": "Model helper normalizes query and selection state",
+      "outcome": "Pure functions parse model input, enforce Any model mutual exclusion, preserve group order, and match Electric names before shorter pedal names.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": ["overview", "developer", "qa"],
+      "evidence": {
+        "narrative": "The helper stores attribute names rather than labels so later form stories can consume a stable value without changing finder state.",
+        "files": [
+          {"path": "composables/useTestRideModel/modelInterest.ts", "change": "create", "detail": "Define nine lines and pure parse, match, select, deselect, and format functions."},
+          {"path": "tests/unit/composables/useTestRideModel/modelInterest.spec.ts", "change": "create", "detail": "Prove query parsing, mutual exclusion, ordering, and longest-label product matching."}
+        ],
+        "snippets": [],
+        "contracts": ["TestRideModelInterest is either any or a non-empty list of StoreAttributeName values.", "Clearing the last line returns to Any model.", "Formatted labels follow Pedal then Electric group order.", "No Electric A Line or Renewed option exists."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {"specFile": "tests/unit/composables/useTestRideModel/modelInterest.spec.ts", "scenario": "Parse missing, empty, Renewed, Not Sure, and Any model values.", "oracle": "Each input returns the any state."},
+          {"specFile": "tests/unit/composables/useTestRideModel/modelInterest.spec.ts", "scenario": "Parse C Line labels, C Line attributes, Electric C Line, and an array query.", "oracle": "Each recognized input selects exactly the expected first line, with Electric C not also selecting C Line."},
+          {"specFile": "tests/unit/composables/useTestRideModel/modelInterest.spec.ts", "scenario": "Select lines, select Any model, and clear the final line.", "oracle": "Lines replace Any, Any clears lines, and an empty line selection returns to Any."},
+          {"specFile": "tests/unit/composables/useTestRideModel/modelInterest.spec.ts", "scenario": "Format Electric C followed by C and match product text.", "oracle": "Formatting returns C Line, Electric C Line and longest-label matching returns ELECTRIC_C_LINE."}
+        ],
+        "markets": "The helper uses the same nine fixed English labels on all 11 storefronts.",
+        "security": "The helper handles fixed product-line identifiers only.",
+        "sources": [{"section": "4", "note": "Model-interest helper contracts"}, {"section": "6", "note": "Eleven-storefront label behaviour"}, {"section": "9", "note": "Pure helper verifier cases"}]
+      }
+    },
+    {
+      "id": "customer-chooses-any-or-bike-lines",
+      "title": "Customer chooses Any model or bike lines",
+      "outcome": "The field shows a button and grouped checkboxes for five Pedal and four Electric lines, with no disabled option under the fallback.",
+      "order": 4,
+      "category": "interface",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa"],
+      "evidence": {
+        "narrative": "A dedicated request-page component displays the helper state and emits the formatted interest value without altering shared finder or overlay controls.",
+        "files": [
+          {"path": "components/brompton/molecules/TestRideModelField/TestRideModelField.vue", "change": "create", "detail": "Render Any model plus grouped Pedal and Electric line checkboxes and emit the formatted value."},
+          {"path": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "change": "create", "detail": "Prove grouping, enabled options, initial text, emitted value, and dependency isolation."}
+        ],
+        "snippets": [],
+        "contracts": ["Pedal order is T, C, P, G, A; Electric order is T, C, P, G.", "Every line remains enabled under Option A.", "The field does not reuse StoreFinderContactFormField or StoreFinderBTRF."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {"specFile": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "scenario": "Mount the field with no recognized model query.", "oracle": "The button says Any model, both group headings render, and all nine line checkboxes are enabled."},
+          {"specFile": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "scenario": "Inspect component imports.", "oracle": "The component imports none of useStoreFinder, StoreFinderBTRF, or getFilteredStores."}
+        ],
+        "markets": "The section heading may come from each channel through BS-3801, but the option labels remain fixed English.",
+        "security": "The control uses fixed text, no v-html, no cookie, and no customer contact field.",
+        "sources": [{"section": "3", "note": "Native grouped checkbox approach"}, {"section": "4", "note": "Field component files and order contract"}, {"section": "8", "note": "No PII, cookies, or unsafe HTML"}]
+      }
+    },
+    {
+      "id": "formatted-interest-flows-to-later-form-stories",
+      "title": "Formatted model interest awaits form submission",
+      "outcome": "The local value is Any model or a comma-separated ordered label string for BS-3804 and BS-3805 to submit later.",
+      "order": 5,
+      "category": "result",
+      "status": "depends_on",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "This story stops at local form state. Later contact and submission stories read the formatted string, which still fits the existing one-string service shape.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["The formatted result is Any model or labels joined with comma and space.", "This story does not call sendBookTestRideEmail or change Joi validation."],
+        "dependencies": ["BS-3804 and BS-3805 consume the value in later form and submission work."],
+        "decisions": [],
+        "tests": [],
+        "markets": "The same fixed English value is submitted from every storefront under this spec.",
+        "security": "Do not send the value or any customer data in this story.",
+        "sources": [{"section": "4", "note": "Formatted-value contract"}, {"section": "5", "note": "Later readers and unchanged service schema"}, {"section": "8", "note": "No endpoint call"}]
+      }
+    },
+    {
+      "id": "closest-store-list-remains-unchanged",
+      "title": "Closest store list ignores model interest",
+      "outcome": "Choosing a bike line does not filter shops, grey out options, write sf_results, or request stock from Randem Retail or Salesforce.",
+      "order": 6,
+      "category": "result",
+      "status": "blocked",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "This is the visible effect of the working fallback. Dealer flags mean listed as selling a range, and web stock is not demo-bike availability.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Do not call useStoreFinder, useRandem, getFilteredStores, or getStocksByProductId.", "Do not write sf_results or sf_selectedBikeType.", "Salesforce is not queried or updated."],
+        "dependencies": ["The final behaviour remains gated by the open Product decision."],
+        "decisions": [{"id": "store-list-fallback", "status": "open", "summary": "Until Product replies, selected lines communicate interest only and the Closest store cards do not change."}],
+        "tests": [
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Run the existing one-line and all-bike-types finder cases.", "oracle": "Find a Store retains its current single-line membership behaviour."},
+          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Run the current sf_results composition cases.", "oracle": "The new request control does not alter finder results."},
+          {"specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts", "scenario": "Run existing overlay visibility, close, and date cases.", "oracle": "The current single-select overlay remains unchanged."},
+          {"specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts", "scenario": "Run current availability-label cases.", "oracle": "Existing ATTRIBUTE_META_CONFIG availability strings remain unchanged."}
+        ],
+        "markets": "No storefront filters shops from this control under Option A.",
+        "security": "No store API, stock API, customer data, or credential is involved.",
+        "sources": [{"section": "2", "note": "Dealer flags, stock boundary, and shared finder state"}, {"section": "5", "note": "Option A and demo-stock ceiling"}, {"section": "9", "note": "Finder and overlay locking tests"}]
+      }
+    },
+    {
+      "id": "analytics-receives-no-model-event",
+      "title": "Google Tag Manager receives no model event",
+      "outcome": "Model selections remain local and do not copy the legacy test-ride event or its hashed customer fields.",
+      "order": 7,
+      "category": "external",
+      "status": "ready",
+      "roles": ["overview", "developer", "risks"],
+      "evidence": {
+        "narrative": "Google Tag Manager is deliberately outside this story. Bloomreach supplies only the BS-3801 section heading and is not used for option labels.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Do not push dataLayer events.", "Bloomreach does not store Any model or the nine labels."],
+        "dependencies": ["BS-3813 owns analytics for the completed form."],
+        "decisions": [],
+        "tests": [],
+        "markets": "Analytics remains unchanged in every storefront.",
+        "security": "No raw or hashed email, phone, name, or dealer email enters Google Tag Manager.",
+        "sources": [{"section": "2", "note": "No new hashed PII event and Bloomreach fallback boundary"}, {"section": "7", "note": "CMS and external-system exclusions"}, {"section": "8", "note": "Analytics and PII constraints"}]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {"id": "fallback-allows-query-interpretation", "from": "product-decision-sets-interest-only-fallback", "to": "request-page-reads-model-query", "label": "Option A defines interest-only initialization", "roles": ["overview", "product", "developer", "risks"]},
+    {"id": "query-enters-model-helper", "from": "request-page-reads-model-query", "to": "model-helper-normalizes-selection", "label": "model query becomes normalized local state", "roles": ["overview", "developer", "qa"]},
+    {"id": "helper-drives-field-options", "from": "model-helper-normalizes-selection", "to": "customer-chooses-any-or-bike-lines", "label": "Normalized state controls grouped checkboxes", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "field-emits-form-value", "from": "customer-chooses-any-or-bike-lines", "to": "formatted-interest-flows-to-later-form-stories", "label": "Selection emits ordered label text", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "fallback-keeps-stores-independent", "from": "customer-chooses-any-or-bike-lines", "to": "closest-store-list-remains-unchanged", "label": "Interest selection leaves shop cards untouched", "roles": ["overview", "product", "developer", "qa", "risks"]},
+    {"id": "local-value-skips-analytics", "from": "formatted-interest-flows-to-later-form-stories", "to": "analytics-receives-no-model-event", "label": "Local model text creates no tracking event", "roles": ["overview", "developer", "risks"]}
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-build-model-state-helper",
+      "number": 1,
+      "title": "Build the model-interest state helper",
+      "outcome": "Pure tested functions define the nine lines, parse incoming model values, enforce mutual exclusion, and format stable output.",
+      "status": "ready",
+      "runtimeNodeIds": ["model-helper-normalizes-selection"],
+      "roles": ["overview", "developer", "qa"],
+      "evidence": {
+        "narrative": "Implement the state contract independently of the unavailable page shell and prove each boundary before adding UI.",
+        "files": [
+          {"path": "composables/useTestRideModel/modelInterest.ts", "change": "create", "detail": "Create the typed model-interest domain helper."},
+          {"path": "tests/unit/composables/useTestRideModel/modelInterest.spec.ts", "change": "create", "detail": "Cover every query, state transition, ordering, and product-name match in section 9."}
+        ],
+        "snippets": [],
+        "contracts": ["Attribute names are stored internally.", "Longest labels match first.", "Any model is always restored when no line remains."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [{"specFile": "tests/unit/composables/useTestRideModel/modelInterest.spec.ts", "scenario": "Run all parse, select, deselect, format, and text-match rows from section 9.", "oracle": "Every result equals the explicit expected state, attribute, or formatted string in the spec."}],
+        "markets": "Fixed English labels and ordering are shared across all markets.",
+        "security": "No customer or store record enters these pure functions.",
+        "sources": [{"section": "4", "note": "Helper file and key contracts"}, {"section": "9", "note": "Helper Red-Green cases"}]
+      }
+    },
+    {
+      "id": "step-2-build-grouped-model-field",
+      "number": 2,
+      "title": "Build the grouped model-interest field",
+      "outcome": "A dedicated component presents Any model and nine enabled line checkboxes without coupling to finder, overlay, stock, or CMS logic.",
+      "status": "ready",
+      "runtimeNodeIds": ["customer-chooses-any-or-bike-lines", "closest-store-list-remains-unchanged", "analytics-receives-no-model-event"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Create the request-only field and its focused unit tests while preserving current finder and overlay components.",
+        "files": [
+          {"path": "components/brompton/molecules/TestRideModelField/TestRideModelField.vue", "change": "create", "detail": "Render grouped enabled checkboxes and formatted button text."},
+          {"path": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "change": "create", "detail": "Prove options, grouping, output, and forbidden imports."}
+        ],
+        "snippets": [],
+        "contracts": ["No option is disabled under the fallback.", "No Find a Store or overlay component is imported.", "No dataLayer event is emitted."],
+        "dependencies": [],
+        "decisions": [{"id": "option-a-ui", "status": "open", "summary": "The component implements the interest-only fallback while Product's filter-and-grey-out decision remains unanswered."}],
+        "tests": [
+          {"specFile": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "scenario": "Mount, inspect both groups and nine enabled options, then inspect module imports.", "oracle": "The component starts at Any model and has no finder or overlay dependency."},
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Run current one-line finder filters.", "oracle": "Existing finder behaviour stays green."},
+          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Run current result-composition cases.", "oracle": "sf_results remains owned by Find a Store."},
+          {"specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts", "scenario": "Run existing overlay cases.", "oracle": "The overlay remains a separate single-select journey."},
+          {"specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts", "scenario": "Run existing availability-string cases.", "oracle": "Store details keep their current labels."}
+        ],
+        "markets": "Every storefront sees the same enabled option set under Option A.",
+        "security": "No PII, cookies, v-html, endpoint call, or analytics event is added.",
+        "sources": [{"section": "4", "note": "Field component files and isolation rules"}, {"section": "8", "note": "Security and analytics boundaries"}, {"section": "9", "note": "Field and locking tests"}]
+      }
+    },
+    {
+      "id": "step-3-mount-field-after-page-shell",
+      "number": 3,
+      "title": "Mount the field after BS-3801 lands",
+      "outcome": "The request page initializes the field from ?model= and exposes its formatted local value without changing Closest store results.",
+      "status": "depends_on",
+      "runtimeNodeIds": ["request-page-reads-model-query", "formatted-interest-flows-to-later-form-stories"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Modify only the Model(s) placeholder after verifying that BS-3801 created the expected page and id. Stop if the page file is absent.",
+        "files": [{"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount TestRideModelField and initialize local state from route.query.model."}],
+        "snippets": [],
+        "contracts": ["Do not create the route or page shell in this ticket.", "Do not connect the value to store filtering or submission."],
+        "dependencies": ["BS-3801 is a hard prerequisite for mounting.", "BS-3811 later supplies product-derived queries.", "BS-3804 and BS-3805 later consume the formatted value."],
+        "decisions": [],
+        "tests": [
+          {"specFile": "manual-smoke", "scenario": "Open with no query, C Line, and Renewed; select multiple lines; clear the last line; inspect Closest store cards.", "oracle": "The field follows all Any-model and ordering rules while the store list and enabled options remain unchanged."},
+          {"specFile": "manual-smoke", "scenario": "Open the Japan storefront and existing store-page and Find a Store journeys.", "oracle": "Option labels remain English and untouched journeys keep their current controls."}
+        ],
+        "markets": "Smoke the common flow and Japan's fixed-English labels; behaviour is shared by all 11 storefronts.",
+        "security": "The page retains local model state only and sends no customer data.",
+        "sources": [{"section": "4", "note": "Conditional page modification"}, {"section": "5", "note": "Prerequisite and later readers"}, {"section": "9", "note": "QA smoke"}]
+      }
+    },
+    {
+      "id": "step-4-resolve-product-behaviour",
+      "number": 4,
+      "title": "Resolve the store-filter product decision",
+      "outcome": "Product either confirms the implemented interest-only fallback or requires a separately specified filter-and-grey-out change before release.",
+      "status": "blocked",
+      "runtimeNodeIds": ["product-decision-sets-interest-only-fallback", "closest-store-list-remains-unchanged"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The implementation plan remains explicit about the unresolved customer experience rather than silently treating the fallback as final.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Demo availability cannot be promised from the available data.", "Any later Option B must operate on the request page's own store list and still avoid getFilteredStores."],
+        "dependencies": ["Product reply to Question 1."],
+        "decisions": [{"id": "release-behaviour", "status": "open", "summary": "Confirm interest only, or commission the separately described dealer-line filtering and grey-out behaviour."}],
+        "tests": [],
+        "markets": "The selected behaviour must remain consistent across storefronts unless Product explicitly specifies market differences.",
+        "security": "Neither option authorizes customer PII in GTM or stock requests misrepresented as demo availability.",
+        "sources": [{"section": "5", "note": "Open Product choice and Option B boundary"}, {"section": "8", "note": "Customer-data constraint"}]
+      }
+    }
+  ]
+}

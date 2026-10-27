@@ -7,8 +7,6 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3805)
-
 No product decision is open on BS-3805. The Engage email template has to print the submission time before shops see it, and that edit happens outside the website code.
 ````
 

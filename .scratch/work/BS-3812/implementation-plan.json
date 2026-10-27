@@ -1,0 +1,238 @@
+{
+  "version": 2,
+  "ticketId": "BS-3812",
+  "title": "Load and resolve market test-ride copy",
+  "summary": "Each storefront loads its own test-ride copy from the existing Bloomreach document, sanitizes it into Pinia, and resolves blank keys to shipped UK English while logging only the missing key name.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "estimate": {
+    "total": 3.5,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "layout-requests-market-config",
+      "title": "Default layout requests the market config document",
+      "outcome": "The existing server-rendered load requests vue-storefront/config once for the active storefront's Bloomreach channel.",
+      "order": 1,
+      "category": "application",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The default layout already calls useBloomreachVsfConfig().load() inside useAsync. This story keeps one request and never fetches the United Kingdom document as a fallback.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["DOCUMENT_IDENTIFIER remains vue-storefront/config.", "Keep one axios.get using NUXT_ENV_BLOOMREACH_URL.", "No new ssrRef or environment variable."],
+        "dependencies": ["Each market editor publishes the optional testRideConfig group on that market's existing document."],
+        "decisions": [{"id": "fallback-location", "status": "settled", "summary": "UK-English defaults live in the reader, not in a second Bloomreach channel request."}],
+        "tests": [{"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "Existing document omits testRideConfig", "oracle": "The load succeeds with testRideConfig null, existing strict-equal store assertions remain green, and axios runs once for en-gb_dev and vue-storefront/config."}],
+        "markets": "All 11 storefronts use the same loader with their own brChannel; Global uses GLOBAL_BR_CHANNEL rather than the UK channel.",
+        "security": "The existing Bloomreach base URL remains the only environment value and no credential is added.",
+        "sources": [{"section": "2", "note": "One-channel invariant"}, {"section": "3", "note": "Existing loader choice"}, {"section": "6", "note": "Eleven storefronts"}]
+      }
+    },
+    {
+      "id": "bloomreach-returns-test-ride-group",
+      "title": "Bloomreach returns the optional test-ride group",
+      "outcome": "The current market document may provide the complete sentence catalogue as plain strings or rich-text values, or omit the group entirely.",
+      "order": 2,
+      "category": "external",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Bloomreach is the external content source. Editors control the catalogue per channel, while Legal may leave termsSheetBody empty until approved wording is published.",
+        "files": [{"path": "types/bloomreach/VueStorefrontConfigBR.ts", "change": "modify", "detail": "Define VueStorefrontTestRideConfigBR and add optional testRideConfig without changing the nine required sections."}],
+        "snippets": [],
+        "contracts": ["Every catalogue key is represented as a string after loading.", "Do not add heroImage or heroImageAltText because BS-3801 owns them.", "Do not add date, time, message, or a second marketing label."],
+        "dependencies": ["Legal publishes termsSheetBody later; its empty value is an accepted runtime state.", "Sibling test-ride stories consume individual catalogue keys."],
+        "decisions": [{"id": "group-name", "status": "settled", "summary": "All test-ride sentences share testRideConfig; sibling stories must not create a second testRidePageConfig group."}],
+        "tests": [],
+        "markets": "Editors can provide different values on Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, UK, and US channels.",
+        "security": "The document contains presentation copy, not customer PII.",
+        "sources": [{"section": "3", "note": "Catalogue and ownership"}, {"section": "5", "note": "Group-name coordination"}, {"section": "7", "note": "Bloomreach editor dependency"}]
+      }
+    },
+    {
+      "id": "loader-sanitizes-and-stores-copy",
+      "title": "Loader sanitizes and stores test-ride copy",
+      "outcome": "Plain strings and rich-text value fields become sanitized strings in Pinia; missing keys become empty strings and a missing group becomes null.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": ["overview", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The guarded assignment writes only testRideConfig after the existing nine section assignments, preserving every current caller and accepting documents that do not yet contain the group.",
+        "files": [
+          {"path": "stores/bloomreachVsfConfig.ts", "change": "modify", "detail": "Add nullable testRideConfig state and initialization without changing existing getters."},
+          {"path": "composables/useBloomreachVsfConfig/index.ts", "change": "modify", "detail": "Add the store ref and guarded per-key sanitization while preserving existing assignments and error handling."}
+        ],
+        "snippets": [],
+        "contracts": ["Reuse sanitizeHtmlValue and its existing allowed HTML tags and anchor attributes.", "Do not log missing keys during load.", "Leave marketingSignUpCheckboxLabel and termsAndConditionsCheckboxLabel unchanged."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "Document includes rich-text and unsafe terms HTML", "oracle": "The anchor and bold content remain, the script is removed, and existing formConfig and headerConfig values stay strict-equal."},
+          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "Bloomreach request rejects", "oracle": "error.value.load contains the rejection and all store sections remain null."}
+        ],
+        "markets": "The same sanitizer runs on the active channel only; blank values remain blank regardless of the storefront language.",
+        "security": "Terms HTML is sanitized before storage, preventing script content while retaining approved links.",
+        "sources": [{"section": "4", "note": "Store and loader files plus loader rules"}, {"section": "8", "note": "HTML and PII safety"}]
+      }
+    },
+    {
+      "id": "screen-requests-copy-key",
+      "title": "A test-ride screen requests one copy key",
+      "outcome": "Sibling page, bar, card, tab, form, and confirmation stories ask useTestRideCopy for the sentence they are about to render.",
+      "order": 4,
+      "category": "interface",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa"],
+      "evidence": {
+        "narrative": "This story supplies the reader but does not mount any test-ride interface. The existing store-page overlay remains on Vue i18n and its shared marketing getter.",
+        "files": [{"path": "composables/index.ts", "change": "modify", "detail": "Re-export useTestRideCopy for sibling test-ride screens."}],
+        "snippets": [],
+        "contracts": ["StoreFinderBTRF remains on $t and marketingSignUpCheckboxLabel.", "Callers replace [area] and [store]; the reader returns those templates unchanged."],
+        "dependencies": ["BS-3801, BS-3803, BS-3804, BS-3806 through BS-3811 consume the catalogue when their interfaces are implemented."],
+        "decisions": [],
+        "tests": [],
+        "markets": "The new screens use market config or UK-English code defaults; the existing overlay retains French, German, Japanese, and other translation-file labels.",
+        "security": "Requesting copy does not read customer data.",
+        "sources": [{"section": "1", "note": "Reader-only story boundary"}, {"section": "5", "note": "Sibling consumers and overlay exclusion"}]
+      }
+    },
+    {
+      "id": "reader-resolves-market-or-default",
+      "title": "Copy reader resolves market text or UK English",
+      "outcome": "Non-blank market text is returned unchanged; a blank or missing key returns its shipped UK-English constant and logs that key once per JavaScript context.",
+      "order": 5,
+      "category": "decision",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The reader owns all defaults, including an intentionally empty termsSheetBody. Logger.error receives only testRideConfig.<key>, and a module-level Set prevents repeated logs in the same server or browser context.",
+        "files": [
+          {"path": "composables/useTestRideCopy/index.ts", "change": "create", "detail": "Export the complete defaults, resolver, composable reader, and test-only log-set reset."},
+          {"path": "tests/unit/composables/useTestRideCopy/read.spec.ts", "change": "create", "detail": "Verify filled, blank, missing, whitespace, empty legal body, log-once, and placeholder-template behaviour."}
+        ],
+        "snippets": [],
+        "contracts": ["Use Logger.error with the key name and no second argument.", "termsSheetBody defaults to an empty string and still logs.", "Production callers never call resetLoggedTestRideCopyKeys."],
+        "dependencies": [],
+        "decisions": [{"id": "empty-legal-default", "status": "settled", "summary": "The legal body default remains empty; the implementation must not invent a privacy URL or legal sentence."}],
+        "tests": [
+          {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Filled ctaLabel", "oracle": "Ride this week is returned and Logger.error is not called."},
+          {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Blank, missing, or whitespace formHeading", "oracle": "Try a Brompton is returned and testRideConfig.formHeading is logged once without another argument."},
+          {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Empty termsSheetBody", "oracle": "An empty string is returned and testRideConfig.termsSheetBody is logged once."},
+          {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Blank area and store templates", "oracle": "The UK-English strings retain [area] and [store] for their owning screens to replace."}
+        ],
+        "markets": "A blank key on any channel, including Global, uses the code constant rather than reading the UK channel.",
+        "security": "Logs contain only a catalogue key, never document HTML, customer name, email, phone, or another value.",
+        "sources": [{"section": "4", "note": "Reader rules and files"}, {"section": "9", "note": "Reader verifier cases"}]
+      }
+    },
+    {
+      "id": "screen-renders-safe-market-copy",
+      "title": "Screen renders safe market-specific test-ride copy",
+      "outcome": "Customers see the market sentence when configured or the known UK-English fallback when blank, while unrelated website copy and the current overlay remain unchanged.",
+      "order": 6,
+      "category": "result",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The story changes only the config contract, store field, loader assignment, and reader. It adds no visual component, send call, analytics event, cookie, or second content request.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Header, product, registration, checkout login, and both existing checkbox getters keep their current values.", "Google Tag Manager receives no new dataLayer event."],
+        "dependencies": ["Sibling stories decide where and when each sentence appears."],
+        "decisions": [],
+        "tests": [{"specFile": "manual-smoke", "scenario": "UK and French overlay plus unrelated-page regressions", "oracle": "The overlay retains existing translated labels and marketing text, while header, product, checkout login, and registration remain correct when testRideConfig is absent."}],
+        "markets": "The French overlay stays French because it is not migrated; new screens can fall back to UK English until their own channel is populated.",
+        "security": "No PII is touched, no cookie is added, and no raw or hashed customer field enters Google Tag Manager.",
+        "sources": [{"section": "6", "note": "Shared caller blast radius"}, {"section": "8", "note": "PII, cookies, and analytics"}, {"section": "9", "note": "Manual smoke checks"}]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {"id": "layout-calls-bloomreach", "from": "layout-requests-market-config", "to": "bloomreach-returns-test-ride-group", "label": "The active channel request returns its config document", "roles": ["overview", "product", "developer", "qa", "risks"]},
+    {"id": "document-fills-store", "from": "bloomreach-returns-test-ride-group", "to": "loader-sanitizes-and-stores-copy", "label": "The optional group is normalized into safe strings", "roles": ["overview", "developer", "qa", "risks"]},
+    {"id": "store-serves-screen", "from": "loader-sanitizes-and-stores-copy", "to": "screen-requests-copy-key", "label": "Pinia exposes the loaded group to a sibling screen", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "request-invokes-reader", "from": "screen-requests-copy-key", "to": "reader-resolves-market-or-default", "label": "The requested key is checked for non-whitespace text", "roles": ["overview", "product", "developer", "qa", "risks"]},
+    {"id": "reader-supplies-copy", "from": "reader-resolves-market-or-default", "to": "screen-renders-safe-market-copy", "label": "Market text or its UK-English default is returned", "roles": ["overview", "product", "developer", "qa", "risks"]}
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-model-config-catalogue",
+      "number": 1,
+      "title": "Model the complete test-ride copy catalogue",
+      "outcome": "The Bloomreach config type and Pinia state can represent every agreed test-ride sentence without changing the nine existing required sections or getters.",
+      "status": "ready",
+      "runtimeNodeIds": ["bloomreach-returns-test-ride-group", "loader-sanitizes-and-stores-copy"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Add the catalogue interface and nullable store field first so the loader and reader share one exact contract.",
+        "files": [
+          {"path": "types/bloomreach/VueStorefrontConfigBR.ts", "change": "modify", "detail": "Add VueStorefrontTestRideConfigBR and optional testRideConfig."},
+          {"path": "stores/bloomreachVsfConfig.ts", "change": "modify", "detail": "Add nullable testRideConfig state initialized to null."}
+        ],
+        "snippets": [],
+        "contracts": ["All catalogue values become strings.", "Existing config sections and checkbox getters remain unchanged."],
+        "dependencies": ["Coordinate the single testRideConfig group name with BS-3801."],
+        "decisions": [{"id": "group-name", "status": "settled", "summary": "Use one testRideConfig group for all sibling stories."}],
+        "tests": [],
+        "markets": "One schema supports all 11 market documents.",
+        "security": "The type contains content only and no customer fields.",
+        "sources": [{"section": "3", "note": "Full catalogue"}, {"section": "4", "note": "Type and store changes"}]
+      }
+    },
+    {
+      "id": "step-2-load-sanitized-market-copy",
+      "number": 2,
+      "title": "Load sanitized copy from the active channel",
+      "outcome": "The existing one-request loader accepts absent, plain-string, and rich-text testRideConfig values and stores only sanitized strings without disturbing current sections.",
+      "status": "ready",
+      "runtimeNodeIds": ["layout-requests-market-config", "bloomreach-returns-test-ride-group", "loader-sanitizes-and-stores-copy"],
+      "roles": ["overview", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Extend the current load spec before adding the guarded assignment, then retain the strict existing assertions and API-error path.",
+        "files": [{"path": "composables/useBloomreachVsfConfig/index.ts", "change": "modify", "detail": "Normalize and sanitize the optional group into the new Pinia field."}],
+        "snippets": [],
+        "contracts": ["One current-channel request only.", "Missing group becomes null; missing keys become empty strings.", "No missing-key logs during loading."],
+        "dependencies": ["Bloomreach editors may populate channels independently."],
+        "decisions": [{"id": "fallback-location", "status": "settled", "summary": "Do not fetch the UK channel; defer fallback choice to the reader."}],
+        "tests": [
+          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "Absent group, populated group, and rejected request", "oracle": "The loader handles all three states, sanitizes HTML, preserves existing sections, and issues one request."}
+        ],
+        "markets": "The active brChannel determines the only document loaded, including Global's separate channel.",
+        "security": "Unsafe script content is removed and no content value is logged.",
+        "sources": [{"section": "4", "note": "Loader rules"}, {"section": "9", "note": "Loader verifier cases"}]
+      }
+    },
+    {
+      "id": "step-3-build-reader-and-regressions",
+      "number": 3,
+      "title": "Build the fallback reader and prove isolation",
+      "outcome": "Sibling screens can request stable copy with log-once UK-English fallbacks, and regression checks confirm that existing translated overlays and unrelated config consumers do not change.",
+      "status": "ready",
+      "runtimeNodeIds": ["screen-requests-copy-key", "reader-resolves-market-or-default", "screen-renders-safe-market-copy"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Implement the reader and public export from failing tests, then rerun loader, registration, product, and overlay locks plus the manual market checks.",
+        "files": [
+          {"path": "composables/useTestRideCopy/index.ts", "change": "create", "detail": "Provide defaults, key resolution, log-once tracking, and the test reset."},
+          {"path": "tests/unit/composables/useTestRideCopy/read.spec.ts", "change": "create", "detail": "Cover configured and fallback values, empty legal copy, placeholders, and exact safe logging."},
+          {"path": "composables/index.ts", "change": "modify", "detail": "Export the reader for sibling stories."}
+        ],
+        "snippets": [],
+        "contracts": ["Logger.error receives only testRideConfig.<key>.", "Do not replace [area] or [store].", "Do not migrate StoreFinderBTRF."],
+        "dependencies": ["Sibling stories mount the eventual UI."],
+        "decisions": [{"id": "empty-legal-default", "status": "settled", "summary": "Return and log an empty termsSheetBody until Legal publishes content."}],
+        "tests": [
+          {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Configured values and all fallback rules", "oracle": "The reader returns exact market text or the exact catalogue default and logs each missing key only once."},
+          {"specFile": "manual-smoke", "scenario": "Translated overlay and unrelated config consumers", "oracle": "The existing overlay, header, product page, checkout login, and registration retain their current copy."}
+        ],
+        "markets": "Check UK and French overlay behaviour and confirm that blank new-screen keys use code defaults on every channel.",
+        "security": "Logs carry key names only; no dataLayer event, cookie, secret, HTML value, or customer data is introduced.",
+        "sources": [{"section": "4", "note": "Reader rules and export"}, {"section": "8", "note": "Safe logging and no analytics"}, {"section": "9", "note": "Reader and regression tests"}]
+      }
+    }
+  ]
+}

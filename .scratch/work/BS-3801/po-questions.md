@@ -7,8 +7,6 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3801)
-
 No product decision is open on BS-3801. Development is waiting on the desktop designs and the second ticket for the desktop and mobile split that was agreed on 21 October.
 ````
 

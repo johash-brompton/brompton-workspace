@@ -1,0 +1,243 @@
+{
+  "version": 2,
+  "ticketId": "BS-3800",
+  "title": "Sort nearby stores by distance and name",
+  "summary": "Find a Store and the future request form use one locale-aware order: nearest shops first, shop name for equal distances, and no Junction pinning.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "estimate": {
+    "total": 2,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "customer-searches-nearby-stores",
+      "title": "Customer searches for nearby stores",
+      "outcome": "Find a Store requests the existing 300-mile nearby list without changing the search area or the selected filter.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa"],
+      "evidence": {
+        "narrative": "The customer searches or changes a filter in Find a Store. This story keeps the existing Randem Retail request and works only on the returned list.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Randem Retail remains the source of nearby stores.", "The search remains a 300-mile point-radius query."],
+        "dependencies": ["BS-3799 supplies the participating-store list used later by the request form."],
+        "decisions": [],
+        "tests": [],
+        "markets": "The same nearby-search boundary applies to all 11 storefronts.",
+        "security": "The search does not introduce customer contact data.",
+        "sources": [{"section": "2", "note": "Randem source and 300-mile search invariants"}]
+      }
+    },
+    {
+      "id": "finder-filters-returned-stores",
+      "title": "Find a Store filters the returned shops",
+      "outcome": "The existing filter creates a separate list, so the raw Randem Retail response remains unchanged for later filter selections.",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "roles": ["overview", "developer", "risks"],
+      "evidence": {
+        "narrative": "The existing getFilteredStores membership rules stay intact and continue to produce a new array before sorting.",
+        "files": [{"path": "composables/useStoreFinder/helpers/index.ts", "change": "modify", "detail": "Keep all membership rules and sort the filtered copy with the shared comparator."}],
+        "snippets": [],
+        "contracts": ["sf_findNearestStoresResponse is never sorted in place.", "Existing bike-type and store-type membership rules remain unchanged."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [{"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Filter a mixed list that includes nearer retailers and farther Junction stores.", "oracle": "Membership stays unchanged and the returned copy is ordered by distance, not accreditation."}],
+        "markets": "Every filter on every storefront receives the same explicit ordering after membership is decided.",
+        "security": "No personal data is read while filtering stores.",
+        "sources": [{"section": "4", "note": "Shared helper modification and preserved filter logic"}, {"section": "6", "note": "Shared caller and filter blast radius"}]
+      }
+    },
+    {
+      "id": "comparator-orders-by-distance-and-name",
+      "title": "Shared comparator orders distance then shop name",
+      "outcome": "Numeric distance decides first; equal distances use the storefront locale, and a missing shop name sorts after a named shop.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa"],
+      "evidence": {
+        "narrative": "One pure comparator replaces both Junction-first branches and is exported for the request form to reuse.",
+        "files": [
+          {"path": "composables/useStoreFinder/helpers/nearestStoreOrder.ts", "change": "create", "detail": "Create the distance-then-name comparator and Junction label helper."},
+          {"path": "composables/useStoreFinder/index.ts", "change": "modify", "detail": "Pass the current storefront locale to the filtered-store helper."},
+          {"path": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "change": "create", "detail": "Prove distance, locale tie-break, missing-name, and accreditation-label behaviour."},
+          {"path": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "change": "modify", "detail": "Remove metafield-driven Junction-order assertions and lock nearest-first behaviour."}
+        ],
+        "snippets": [],
+        "contracts": ["sf_results is distance-then-name for every filter.", "storeJunctionPriorityRadius remains compatible but no longer changes order.", "The comparator defaults to en-GB when no locale is available."],
+        "dependencies": ["BS-3803 reuses this comparator when its Closest store section exists."],
+        "decisions": [{"id": "nearest-first-confirmed", "status": "settled", "summary": "Dave confirmed on 22 Oct 2026 that nearest shops precede Junction shops and equal distances sort by shop name."}],
+        "tests": [
+          {"specFile": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "scenario": "Compare a retailer at distance 5 with a Junction store at distance 30.", "oracle": "The retailer sorts first."},
+          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Load results with valid or invalid Junction-priority metafield values.", "oracle": "A Junction at distance 300 remains after a retailer at distance 5 in both cases."}
+        ],
+        "markets": "Equal-distance names use each storefront locale, including ja-JP in Japan; all markets otherwise share nearest-first ordering.",
+        "security": "The comparator handles store distance and name only.",
+        "sources": [{"section": "3", "note": "Chosen shared comparator approach"}, {"section": "4", "note": "Comparator files and contracts"}, {"section": "9", "note": "Comparator and composable verifier cases"}]
+      }
+    },
+    {
+      "id": "results-show-ordered-stores-and-junction-label",
+      "title": "Results show ordered shops and Junction labels",
+      "outcome": "The list, grid, and map share the new order, while a Junction result card visibly and accessibly says Brompton Junction Store.",
+      "order": 4,
+      "category": "result",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa"],
+      "evidence": {
+        "narrative": "The shared sf_results value drives all finder views. The result card derives its label from Level__c rather than numeric storeType.",
+        "files": [
+          {"path": "components/brompton/molecules/StoreFinderResults/StoreFinderResults.vue", "change": "modify", "detail": "Render the Junction label and include it in the result link accessible name."},
+          {"path": "components/brompton/molecules/StoreFinderResults/StoreFinderResults.scss", "change": "modify", "detail": "Style the Junction label as a separate result-card line."},
+          {"path": "components/brompton/molecules/StoreFinderResults/StoreFinderResults.spec.ts", "change": "modify", "detail": "Prove the label appears only for Junction accreditation."}
+        ],
+        "snippets": [],
+        "contracts": ["Junction identity comes from Level__c through getStoreAccreditationLevel.", "marker_image_alt supplies the read-only Brompton Junction Store phrase."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [{"specFile": "components/brompton/molecules/StoreFinderResults/StoreFinderResults.spec.ts", "scenario": "Render Junction and Retailer result cards.", "oracle": "Only the Junction card shows Brompton Junction Store and includes it in the accessible label."}],
+        "markets": "The label and ordering appear consistently across all 11 storefronts.",
+        "security": "Do not render emailAddress on result cards and do not add customer data to the existing click event.",
+        "sources": [{"section": "2", "note": "Level__c and shared sf_results contracts"}, {"section": "4", "note": "Result-card changes"}, {"section": "8", "note": "PII and tracking constraint"}]
+      }
+    },
+    {
+      "id": "request-form-selects-nearest-participant",
+      "title": "Request form selects the nearest participant",
+      "outcome": "When BS-3803 supplies participating shops, its Closest store section reuses the comparator and selects the first result.",
+      "order": 5,
+      "category": "result",
+      "status": "depends_on",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "This ticket exports the ordering contract now; form wiring waits until the BS-3803 files exist and must not call getFilteredStores.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["The request form sorts its participating list directly with the shared comparator.", "The form does not reuse finder membership filtering."],
+        "dependencies": ["BS-3799 provides participating shops.", "BS-3803 creates the Closest store section and mounts the form wiring."],
+        "decisions": [],
+        "tests": [],
+        "markets": "The request form uses the same locale-aware ordering in every storefront.",
+        "security": "No customer contact data is involved in selecting a shop.",
+        "sources": [{"section": "4", "note": "Conditional form-card and form-sort integration"}, {"section": "5", "note": "BS-3799 and BS-3803 dependencies"}]
+      }
+    },
+    {
+      "id": "analytics-keeps-existing-store-click",
+      "title": "Google Tag Manager keeps the existing click",
+      "outcome": "The result-card click continues to send its current shop and view details without adding email, phone, or customer name.",
+      "order": 6,
+      "category": "external",
+      "status": "ready",
+      "roles": ["overview", "developer", "risks"],
+      "evidence": {
+        "narrative": "Google Tag Manager is an unchanged boundary: this story adds no event and no new payload field. Salesforce is also not queried for stores.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Google Tag Manager keeps the existing cta_click payload.", "Salesforce is not a store-list source for this flow."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Tracking behaviour remains unchanged across storefronts.",
+        "security": "No raw or hashed customer PII may be added to GTM.",
+        "sources": [{"section": "2", "note": "Salesforce boundary and existing analytics payload"}, {"section": "8", "note": "No new PII in UI or GTM"}]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {"id": "search-returns-filterable-list", "from": "customer-searches-nearby-stores", "to": "finder-filters-returned-stores", "label": "Randem Retail returns nearby shops", "roles": ["overview", "product", "developer"]},
+    {"id": "filter-passes-copy-to-comparator", "from": "finder-filters-returned-stores", "to": "comparator-orders-by-distance-and-name", "label": "Filtered copy enters locale-aware ordering", "roles": ["overview", "developer", "qa"]},
+    {"id": "comparator-publishes-results", "from": "comparator-orders-by-distance-and-name", "to": "results-show-ordered-stores-and-junction-label", "label": "Ordered list becomes shared sf_results", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "comparator-supports-request-form", "from": "comparator-orders-by-distance-and-name", "to": "request-form-selects-nearest-participant", "label": "Exported comparator orders participating shops", "roles": ["overview", "product", "developer", "risks"]},
+    {"id": "result-keeps-click-tracking", "from": "results-show-ordered-stores-and-junction-label", "to": "analytics-keeps-existing-store-click", "label": "Result click uses unchanged analytics payload", "roles": ["overview", "developer", "risks"]}
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-build-shared-store-order",
+      "number": 1,
+      "title": "Build and wire the shared store order",
+      "outcome": "A tested comparator replaces Junction pinning, receives the storefront locale, and preserves the raw nearby response.",
+      "status": "ready",
+      "runtimeNodeIds": ["finder-filters-returned-stores", "comparator-orders-by-distance-and-name"],
+      "roles": ["overview", "developer", "qa"],
+      "evidence": {
+        "narrative": "Create the pure helper, export it, apply it after filtering, and update the composable tests that currently lock Junction-first behaviour.",
+        "files": [
+          {"path": "composables/useStoreFinder/helpers/nearestStoreOrder.ts", "change": "create", "detail": "Create locale-aware distance and shop-name ordering."},
+          {"path": "composables/useStoreFinder/helpers/index.ts", "change": "modify", "detail": "Apply the comparator after existing membership filters."},
+          {"path": "composables/useStoreFinder/index.ts", "change": "modify", "detail": "Pass the active storefront locale."},
+          {"path": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "change": "create", "detail": "Cover all comparator and Junction-label cases."},
+          {"path": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "change": "modify", "detail": "Lock nearest-first and equal-distance name ordering."},
+          {"path": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "change": "modify", "detail": "Lock order independently of the Junction radius metafield."}
+        ],
+        "snippets": [],
+        "contracts": ["Sort only the filtered copy.", "Keep the junctionPriorityRadius parameter for compatibility but do not use it for ordering."],
+        "dependencies": [],
+        "decisions": [{"id": "finder-order", "status": "settled", "summary": "Nearest first, then storefront-locale shop name, supersedes the old Junction-first note."}],
+        "tests": [
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Distance and equal-distance ordering after existing filters.", "oracle": "Nearer shops precede farther shops and equal distances sort by name."},
+          {"specFile": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "scenario": "en-GB, ja-JP, missing-name, Junction-label, and Retailer-label cases.", "oracle": "Each case matches the explicit ordering and accreditation rules in section 9."},
+          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Valid and invalid Junction-priority metafield values.", "oracle": "Neither value pins a farther Junction above a nearer retailer."}
+        ],
+        "markets": "Use the active i18n locale; default to en-GB only when the locale is absent.",
+        "security": "No customer fields enter the ordering helper.",
+        "sources": [{"section": "4", "note": "Helper, composable, and test files"}, {"section": "9", "note": "Red-Green comparator and locking tests"}]
+      }
+    },
+    {
+      "id": "step-2-label-junction-result-cards",
+      "number": 2,
+      "title": "Label Junction shops in result cards",
+      "outcome": "Junction cards gain visible and accessible accreditation text while Retailer cards remain unchanged.",
+      "status": "ready",
+      "runtimeNodeIds": ["results-show-ordered-stores-and-junction-label", "analytics-keeps-existing-store-click"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Render the existing accreditation phrase beneath the heading and append it to the link aria-label without changing the click handler.",
+        "files": [
+          {"path": "components/brompton/molecules/StoreFinderResults/StoreFinderResults.vue", "change": "modify", "detail": "Render and announce Junction accreditation."},
+          {"path": "components/brompton/molecules/StoreFinderResults/StoreFinderResults.scss", "change": "modify", "detail": "Add the label-line presentation rule."},
+          {"path": "components/brompton/molecules/StoreFinderResults/StoreFinderResults.spec.ts", "change": "modify", "detail": "Cover Junction and Retailer rendering."}
+        ],
+        "snippets": [],
+        "contracts": ["Read Junction identity from Level__c.", "Preserve the existing cta_click event."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [{"specFile": "components/brompton/molecules/StoreFinderResults/StoreFinderResults.spec.ts", "scenario": "Render cards for Junction and Retailer locations.", "oracle": "Only the Junction card contains Brompton Junction Store."}],
+        "markets": "The same accreditation phrase is used in all storefronts.",
+        "security": "Do not expose dealer email or add personal data to Google Tag Manager.",
+        "sources": [{"section": "4", "note": "Result-card implementation files"}, {"section": "8", "note": "Card and tracking data boundary"}, {"section": "9", "note": "Result-card verifier cases"}]
+      }
+    },
+    {
+      "id": "step-3-verify-all-finder-views",
+      "number": 3,
+      "title": "Verify every finder view and market rule",
+      "outcome": "Automated regression and manual smoke checks prove list, grid, map, filters, locale tie-breaks, and future form reuse.",
+      "status": "depends_on",
+      "runtimeNodeIds": ["customer-searches-nearby-stores", "results-show-ordered-stores-and-junction-label", "request-form-selects-nearest-participant"],
+      "roles": ["overview", "qa", "developer", "risks"],
+      "evidence": {
+        "narrative": "Run the finder unit folder and result-card spec, then check UK and Japan behaviour by hand. The form check waits for BS-3803.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["List, grid, and map consume one sf_results order."],
+        "dependencies": ["The Closest store smoke check depends on BS-3803."],
+        "decisions": [],
+        "tests": [
+          {"specFile": "manual-smoke", "scenario": "UK All Stores, grid, Test Rides, Gold, and equal-distance shops.", "oracle": "Every view and filter is nearest-first; equal distances are A to Z; Junction cards show their label."},
+          {"specFile": "manual-smoke", "scenario": "Japan equal-distance shop names.", "oracle": "Names follow Japanese locale collation."},
+          {"specFile": "manual-smoke", "scenario": "Closest store after BS-3803 lands.", "oracle": "The nearest participating shop is pre-selected with the same order."}
+        ],
+        "markets": "Explicitly smoke UK alphabetical ordering and Japan locale ordering; the implementation applies to all 11 storefronts.",
+        "security": "Confirm no new PII appears in the UI or analytics.",
+        "sources": [{"section": "6", "note": "Eleven-storefront and shared-view blast radius"}, {"section": "9", "note": "Regression run and QA smoke"}]
+      }
+    }
+  ]
+}

@@ -4,7 +4,7 @@
   "title": "Store sorting: nearest first, remove Junction pinning (form and store finder)",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3800",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "READY_FOR_TECH_SPEC",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -32,13 +32,14 @@
     "BS-3799"
   ],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-23",
+  "lastUpdated": "2026-10-26",
   "artifacts": {
     "brief": ".scratch/work/BS-3800/brief.md",
     "poQuestions": ".scratch/work/BS-3800/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-3800/jira-tech-analysis.md",
     "prAndQaHandover": null,
-    "agentTechSpec": ".scratch/work/BS-3800/agent-tech-spec.md"
+    "agentTechSpec": ".scratch/work/BS-3800/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-3800/implementation-plan.json"
   },
   "devStoryPoints": {
     "total": 2,

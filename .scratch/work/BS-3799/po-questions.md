@@ -7,7 +7,9 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-No product decision is open on BS-3799, and we are building the new 300-mile message as written. Could you strike through the "Market with no participating stores" scenario, and assumption A4 on BS-3798, so the ticket no longer asks us to hide the test ride entry points for a whole market?
+BS-3799 still describes two different outcomes. The "Market with no participating stores" scenario says that we hide every test ride entry point across a market, while the newer 300-mile scenario keeps the journey available and shows a message when no participating shop is near the customer's location.
+
+The current shop search can confirm availability only within 300 miles of one location. We therefore plan to follow the newer scenario, keep the entry points visible, and show the 300-mile message. Could you confirm this and strike through the older market-wide scenario on BS-3799 and assumption A4 on BS-3798? If whole-market hiding is still required, we will need separate scope for a reliable market-level availability source.
 ````
 
 ---
@@ -17,7 +19,13 @@ No product decision is open on BS-3799, and we are building the new 300-mile mes
 ### Jira sync — 23 Oct 2026
 
 - **Delta**: David Tidy edited Story Acceptance Criteria at 2026-10-22 16:22 BST (changelog entry `1187555`). Scenario 1 now names the Randem Retail store API. Scenario 3 (blank email, exclude and log) is struck through. Scenario 4 (whole-market hide) is unchanged and not struck. Scenario 5 is new: an empty 300-mile search for the submitted location shows "No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance". Comment count is still 6. Epic BS-3798 unchanged since 2026-10-13.
-- **Why scenario 4 is a housekeeping ask, not a question**: David's 21 Oct 09:48 comment already chose visible entry points plus a local message, and scenario 5 writes that message down. Scenario 4 left in place reads like an oversight. Fallback if David does not reply: build scenario 5 only and add no market-wide hide predicate on BS-3808, BS-3810, or BS-3811.
+- **Why scenario 4 needs confirmation**: David's 21 Oct 09:48 comment chose visible entry points plus a local message, and scenario 5 records that outcome. Scenario 4 remains active and asks for the opposite behaviour. Fallback if David does not reply: build scenario 5 only and add no market-wide hide predicate on BS-3808, BS-3810, or BS-3811.
+
+### Side notes if Product retains whole-market hiding
+
+- **Approach 1, storefront configuration**: Add a market-availability flag to each storefront's Bloomreach configuration. The bar, article card, product-page entry points, and direct test-ride page would read the same flag during server rendering. A missing or invalid flag would keep entry points visible and log an error. This is the smaller option, but an editor must update the flag whenever participating-shop coverage changes.
+- **Approach 2, automatic availability endpoint**: Add a Brompton endpoint that returns whether a market contains at least one participating shop. This depends on Randem providing a complete country or market dataset; wrapping the current 300-mile nearby search would not produce a reliable answer. The endpoint would apply the agreed participation rule, cache the result per market, and return an error when Randem is unavailable so the storefront can keep entry points visible. This option spans `brompton-integrations` and `brompton-vsf`.
+- **Current recommendation**: Follow scenario 5, keep all entry points visible, and show the 300-mile message after the customer's search returns no participating shops. Treat either market-wide approach as separate scope only if Product confirms that scenario 4 remains required.
 
 ### Superseded — 600-mile expanded search (22 Oct 2026 engineering capture)
 

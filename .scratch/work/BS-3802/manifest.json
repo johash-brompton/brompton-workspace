@@ -32,7 +32,8 @@
     "poQuestions": ".scratch/work/BS-3802/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-3802/jira-tech-analysis.md",
     "prAndQaHandover": null,
-    "agentTechSpec": ".scratch/work/BS-3802/agent-tech-spec.md"
+    "agentTechSpec": ".scratch/work/BS-3802/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-3802/implementation-plan.json"
   },
   "devStoryPoints": {
     "total": 2.5,

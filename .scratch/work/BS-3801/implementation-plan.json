@@ -1,0 +1,255 @@
+{
+  "version": 2,
+  "ticketId": "BS-3801",
+  "title": "Create the test-ride request page shell",
+  "summary": "A feature-gated route replaces the catch-all with a market-configured hero, introduction, and three ordered form sections that end before the site footer.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "estimate": {
+    "total": 3,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "customer-opens-test-ride-address",
+      "title": "Customer opens the test-ride request address",
+      "outcome": "The customer visits /find-a-store/test-ride on a storefront where the existing Find a Store build flag is enabled.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa"],
+      "evidence": {
+        "narrative": "The journey begins at one unprefixed path on every storefront host; this story does not change store-page or Find a Store booking actions.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["The path is /find-a-store/test-ride in every market.", "Existing store-page test-ride buttons continue to open their overlay."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts use the same no-prefix path; Global retains its existing hidden search box.",
+        "security": "Opening the shell does not collect name, email, or phone.",
+        "sources": [{"section": "1", "note": "Customer outcome and untouched entry points"}, {"section": "6", "note": "Storefront path and market chrome"}]
+      }
+    },
+    {
+      "id": "nuxt-selects-feature-gated-route",
+      "title": "Nuxt selects the feature-gated request route",
+      "outcome": "When NUXT_ENV_STORE_FINDER_ENABLED is the string true, a sibling route loads the request shell instead of the catch-all 404.",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The route is registered beside Find a Store during the build. Turning the flag off leaves the current catch-all behaviour.",
+        "files": [{"path": "nuxt.config.js", "change": "modify", "detail": "Register test-ride-request inside the existing store-finder build-flag block before route sorting."}],
+        "snippets": [],
+        "contracts": ["The request route is a sibling of store-finder, not its child.", "The page does not copy the catch-all HTTP 404.", "No new environment variable or client-side process.env read is added."],
+        "dependencies": [],
+        "decisions": [{"id": "withdrawn-bloomreach-page", "status": "settled", "summary": "The withdrawn A3 scenario means the Vue route owns this address and mounts no Bloomreach page container after the form."}],
+        "tests": [],
+        "markets": "Docker must provide the existing build-time flag in every enabled market; runtime flag changes do not alter the route table.",
+        "security": "The route adds no credential or endpoint.",
+        "sources": [{"section": "3", "note": "Sibling route approach"}, {"section": "4", "note": "Route file and environment contract"}, {"section": "5", "note": "Catch-all and withdrawn page decisions"}]
+      }
+    },
+    {
+      "id": "layout-loads-market-page-settings",
+      "title": "Layout loads each market's request settings",
+      "outcome": "Bloomreach supplies an optional testRidePageConfig group through the existing config load, while all unrelated config fields remain unchanged.",
+      "order": 3,
+      "category": "external",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "risks"],
+      "evidence": {
+        "narrative": "Bloomreach is the content settings service for the hero and headings. The shared loader stores the optional group but does not invent a UK fallback.",
+        "files": [
+          {"path": "types/bloomreach/VueStorefrontConfigBR.ts", "change": "modify", "detail": "Define the optional request-page config interface and field."},
+          {"path": "stores/bloomreachVsfConfig.ts", "change": "modify", "detail": "Store testRidePageConfig as the typed object or null."},
+          {"path": "composables/useBloomreachVsfConfig/index.ts", "change": "modify", "detail": "Copy the optional group from the channel document with a null default."},
+          {"path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "change": "modify", "detail": "Prove present and omitted config groups are stored correctly."}
+        ],
+        "snippets": [],
+        "contracts": ["Bloomreach config remains per channel.", "The shared loader does not fall back to UK English.", "A missing testRidePageConfig is stored as null."],
+        "dependencies": ["Content editors add testRidePageConfig on each channel."],
+        "decisions": [],
+        "tests": [
+          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "The document includes testRidePageConfig.", "oracle": "The store field equals the supplied object."},
+          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "The document omits testRidePageConfig.", "oracle": "The store field is null rather than undefined."}
+        ],
+        "markets": "Each storefront reads its own channel document; missing market content is handled by the page, not the loader.",
+        "security": "Rich text is not rendered until the page sanitizes it.",
+        "sources": [{"section": "2", "note": "Per-market Bloomreach loader invariant"}, {"section": "4", "note": "Config type, store, loader, and tests"}, {"section": "7", "note": "Editor actions and missing-content fallback"}]
+      }
+    },
+    {
+      "id": "page-resolves-content-and-fallbacks",
+      "title": "Request page resolves content and safe fallbacks",
+      "outcome": "The page parses the hero, sanitizes rich text, logs missing keys, and substitutes the specified UK English copy without changing the shared loader.",
+      "order": 4,
+      "category": "application",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The page owns visible fallback sentences and sanitization because Bloomreach does not provide cross-market fallback values.",
+        "files": [
+          {"path": "pages/TestRide/TestRide.vue", "change": "create", "detail": "Read request settings, parse the hero, sanitize content, log missing keys, and render the ordered shell."},
+          {"path": "pages/TestRide/TestRide.spec.ts", "change": "create", "detail": "Prove configured, missing, invalid, sanitized, and structural page states."}
+        ],
+        "snippets": [],
+        "contracts": ["Missing copy uses the specified UK English strings.", "Missing or invalid hero JSON renders no image.", "Missing hero alt text uses an empty alt and is not logged.", "Allowed rich-text tags remain and script content is removed."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Mount with populated testRidePageConfig.", "oracle": "The parsed hero and all configured headings render in the required order."},
+          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Mount with testRidePageConfig set to null.", "oracle": "UK English copy appears, no hero renders, and each required missing key is logged."},
+          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Render heading HTML containing a script tag and an allowed link.", "oracle": "The script is removed and the allowed link remains."}
+        ],
+        "markets": "Missing content on any channel deliberately shows UK English until editors populate that market.",
+        "security": "Sanitize heading, intro, and section-heading HTML before v-html; logs contain key names and no customer data.",
+        "sources": [{"section": "4", "note": "Page content contracts and fallback copy"}, {"section": "8", "note": "Sanitization and customer-data boundary"}, {"section": "9", "note": "Page unit tests"}]
+      }
+    },
+    {
+      "id": "customer-sees-three-empty-sections",
+      "title": "Customer sees three ordered form sections",
+      "outcome": "The shell shows Model(s), Closest store with a sized map region, and Contact details, then ends before the layout footer.",
+      "order": 5,
+      "category": "result",
+      "status": "ready",
+      "roles": ["overview", "product", "developer", "qa"],
+      "evidence": {
+        "narrative": "This story creates structural placeholders only. Later stories fill the three sections without this shell searching for stores or submitting a request.",
+        "files": [{"path": "pages/TestRide/TestRide.scss", "change": "create", "detail": "Create a responsive single-column shell and a sized placeholder map region."}],
+        "snippets": [],
+        "contracts": ["Section ids are test-ride-model, test-ride-closest-store, and test-ride-contact.", "The placeholder map id is test-ride-map.", "No br-component appears after the form.", "The page does not write sf_results."],
+        "dependencies": ["BS-3802 fills Model(s).", "BS-3803 fills Closest store.", "BS-3804 fills Contact details.", "BS-3812 extends the same config object with later copy keys."],
+        "decisions": [{"id": "page-ends-after-form", "status": "settled", "summary": "The 21 Oct requirement removes hire, subscription, FAQ, and any content container after the form."}],
+        "tests": [{"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Inspect section order and the last child of the page root.", "oracle": "The map region sits inside Closest store, Contact details is last, and no br-component renders."}],
+        "markets": "The structure is identical across all storefronts; only channel content and existing header search visibility differ.",
+        "security": "The empty shell collects no PII and sends no request.",
+        "sources": [{"section": "1", "note": "Fixed page structure and scope exclusions"}, {"section": "4", "note": "Section ids and page ending"}, {"section": "5", "note": "Sibling stories that fill the shell"}]
+      }
+    },
+    {
+      "id": "external-services-remain-outside-shell",
+      "title": "Store and analytics services remain outside the shell",
+      "outcome": "Randem Retail, Salesforce, and Google Tag Manager receive no new call or form event from this page shell.",
+      "order": 6,
+      "category": "external",
+      "status": "ready",
+      "roles": ["overview", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "The shell neither searches Randem Retail nor asks Salesforce for stores. Google Tag Manager keeps only existing automatic page tracking and layout behaviour.",
+        "files": [],
+        "snippets": [],
+        "contracts": ["Do not import useStoreFinder, StoreFinderMap, or StoreFinderBTRF.", "Do not call sendBookTestRideEmail or sendTestRideEvent.", "Do not add a dataLayer event."],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Inspect page module imports.", "oracle": "The page imports none of useStoreFinder, StoreFinderMap, StoreFinderBTRF, or StoreFinder.vue."},
+          {"specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts", "scenario": "Run the existing store-details booking-button cases.", "oracle": "The button still follows its two store attributes and remains on the overlay flow."},
+          {"specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts", "scenario": "Run existing overlay visibility, close, and date cases.", "oracle": "The existing overlay behaviour stays green."},
+          {"specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts", "scenario": "Run the existing map element and constructor cases.", "oracle": "The current finder map remains unchanged."},
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Run existing dealer, test-ride, and accreditation filters.", "oracle": "Existing filter membership remains unchanged."},
+          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Run existing nearby-request and cached-response cases.", "oracle": "The 300-mile Randem Retail request and cache remain unchanged."},
+          {"specFile": "pages/StoreFinder/StoreFinderUtils.spec.ts", "scenario": "Run current store-details lookup cases.", "oracle": "Details still use current results before GET /location/{id}."}
+        ],
+        "markets": "No market receives an extra store search or analytics event.",
+        "security": "Do not copy the legacy hashed email, hashed phone, or dealer email form event.",
+        "sources": [{"section": "2", "note": "Randem, Salesforce, finder-state, and overlay boundaries"}, {"section": "8", "note": "Google Tag Manager and PII constraints"}, {"section": "9", "note": "Locking tests"}]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {"id": "address-enters-route-table", "from": "customer-opens-test-ride-address", "to": "nuxt-selects-feature-gated-route", "label": "Enabled build resolves the sibling route", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "route-renders-configured-page", "from": "nuxt-selects-feature-gated-route", "to": "layout-loads-market-page-settings", "label": "Layout loads the channel config", "roles": ["overview", "developer", "risks"]},
+    {"id": "settings-feed-page-fallbacks", "from": "layout-loads-market-page-settings", "to": "page-resolves-content-and-fallbacks", "label": "Optional settings provide hero and copy", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "resolved-content-builds-sections", "from": "page-resolves-content-and-fallbacks", "to": "customer-sees-three-empty-sections", "label": "Sanitized content renders the ordered shell", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "shell-avoids-external-calls", "from": "customer-sees-three-empty-sections", "to": "external-services-remain-outside-shell", "label": "Static placeholders make no store or form request", "roles": ["overview", "developer", "qa", "risks"]}
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-register-request-route",
+      "number": 1,
+      "title": "Register the feature-gated request route",
+      "outcome": "The enabled storefront resolves /find-a-store/test-ride to the new page while the disabled build retains catch-all behaviour.",
+      "status": "ready",
+      "runtimeNodeIds": ["customer-opens-test-ride-address", "nuxt-selects-feature-gated-route"],
+      "roles": ["overview", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Add one sibling route inside the existing Find a Store flag block and preserve all other route and cache rules.",
+        "files": [{"path": "nuxt.config.js", "change": "modify", "detail": "Register the request route before sortRoutes under the existing build flag."}],
+        "snippets": [],
+        "contracts": ["The flag must equal the string true at build time.", "Do not create pages/find-a-store/test-ride.vue."],
+        "dependencies": [],
+        "decisions": [{"id": "route-ownership", "status": "settled", "summary": "The Vue route owns the path; no Bloomreach page container follows the form."}],
+        "tests": [],
+        "markets": "Use the same path and gate for all 11 storefront builds.",
+        "security": "No new environment value is exposed to the page.",
+        "sources": [{"section": "4", "note": "Route registration and file-route warning"}, {"section": "6", "note": "Build-time environment mapping"}]
+      }
+    },
+    {
+      "id": "step-2-add-market-content-contract",
+      "number": 2,
+      "title": "Add the optional market content contract",
+      "outcome": "The existing Bloomreach config pipeline exposes a typed nullable request-page group without affecting current consumers.",
+      "status": "ready",
+      "runtimeNodeIds": ["layout-loads-market-page-settings"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Extend the type, Pinia store, shared loader, and its tests as one cohesive content-contract change.",
+        "files": [
+          {"path": "types/bloomreach/VueStorefrontConfigBR.ts", "change": "modify", "detail": "Add optional request-page fields."},
+          {"path": "stores/bloomreachVsfConfig.ts", "change": "modify", "detail": "Initialize request settings to null."},
+          {"path": "composables/useBloomreachVsfConfig/index.ts", "change": "modify", "detail": "Store the channel group or null."},
+          {"path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "change": "modify", "detail": "Cover present and omitted groups."}
+        ],
+        "snippets": [],
+        "contracts": ["Do not add UK fallback to the shared loader.", "Existing config sections keep their current assignments."],
+        "dependencies": ["Editors must publish the optional group per channel for localized content."],
+        "decisions": [],
+        "tests": [
+          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "Load documents with and without the request group, then run existing section assertions.", "oracle": "The new field is object or null and all existing fields still save."}
+        ],
+        "markets": "Channel documents remain independent; no market inherits another market's values.",
+        "security": "The config group contains content only, not credentials or customer data.",
+        "sources": [{"section": "4", "note": "Typed config and loader changes"}, {"section": "7", "note": "Content-owner actions"}]
+      }
+    },
+    {
+      "id": "step-3-build-and-prove-page-shell",
+      "number": 3,
+      "title": "Build and prove the request page shell",
+      "outcome": "The page renders safe configured content or explicit fallbacks, presents the three sections, and preserves all finder and overlay regressions.",
+      "status": "ready",
+      "runtimeNodeIds": ["page-resolves-content-and-fallbacks", "customer-sees-three-empty-sections", "external-services-remain-outside-shell"],
+      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "evidence": {
+        "narrative": "Create the page, responsive styles, and focused tests; then run the named finder, overlay, map, and config locking suites.",
+        "files": [
+          {"path": "pages/TestRide/TestRide.vue", "change": "create", "detail": "Render safe content and fixed empty sections."},
+          {"path": "pages/TestRide/TestRide.scss", "change": "create", "detail": "Style the responsive shell and map placeholder."},
+          {"path": "pages/TestRide/TestRide.spec.ts", "change": "create", "detail": "Cover content, fallbacks, imports, sanitization, and structure."}
+        ],
+        "snippets": [],
+        "contracts": ["The contact section is the page root's final child.", "The page neither searches stores nor submits the form."],
+        "dependencies": ["The later desktop split and designs may adjust layout in a separate ticket.", "BS-3802, BS-3803, and BS-3804 fill the placeholders."],
+        "decisions": [{"id": "mobile-shell-assumption", "status": "settled", "summary": "This ticket retains the route, config group, shell, and current responsive/mobile layout until the separate desktop ticket exists."}],
+        "tests": [
+          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Configured, null-config, missing-alt, sanitization, import, and page-ending cases.", "oracle": "Each visible result and forbidden dependency matches section 9."},
+          {"specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts", "scenario": "Existing booking-button regression.", "oracle": "Current attribute-gated overlay entry remains green."},
+          {"specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts", "scenario": "Existing overlay regression.", "oracle": "Visibility, closing, and date behaviour remain green."},
+          {"specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts", "scenario": "Existing map regression.", "oracle": "The finder map element and constructor remain green."},
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Existing filter regression.", "oracle": "Dealer, test-ride, and accreditation filtering remain green."},
+          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Existing search regression.", "oracle": "The 300-mile request and cache remain green."},
+          {"specFile": "pages/StoreFinder/StoreFinderUtils.spec.ts", "scenario": "Existing details lookup regression.", "oracle": "Current results remain the first details source."},
+          {"specFile": "manual-smoke", "scenario": "UK configured page, France missing settings, Global chrome, flag off, and existing finder/store paths.", "oracle": "The shell, fallbacks, market chrome, route gate, and untouched journeys match the QA smoke plan."}
+        ],
+        "markets": "Smoke UK, a missing-content channel such as France, and Global; the same shell must remain valid on all 11 storefronts.",
+        "security": "No PII collection, no new GTM event, sanitized CMS HTML, and no email service call.",
+        "sources": [{"section": "4", "note": "Page and style files"}, {"section": "8", "note": "Security and analytics boundaries"}, {"section": "9", "note": "Verifier loop, locking tests, and QA smoke"}]
+      }
+    }
+  ]
+}

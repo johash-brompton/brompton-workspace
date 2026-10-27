@@ -7,8 +7,6 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3806)
-
 No product decision is open on BS-3806. The sender address and the subject line are set on the Engage template, so someone with Engage access has to configure them before release.
 ````
 

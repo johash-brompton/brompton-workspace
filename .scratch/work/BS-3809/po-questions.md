@@ -7,8 +7,6 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3809)
-
 No product decision is open on BS-3809. On an article, the minimised tab appears at the same scroll point as the full bar, which follows the open question on BS-3808.
 ````
 

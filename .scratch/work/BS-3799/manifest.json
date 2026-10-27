@@ -4,7 +4,7 @@
   "title": "Test ride stores: consume participating stores from Salesforce",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3799",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "BLOCKED_ON_PO",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -14,10 +14,10 @@
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 4,
-    "green": 4,
-    "red": 0
+    "green": 3,
+    "red": 1
   },
-  "openPoQuestionsCount": 0,
+  "openPoQuestionsCount": 1,
   "requirementDelta": {
     "capturedAt": "2026-10-23",
     "artifact": "Jira BS-3799 Story Acceptance Criteria, David Tidy 2026-10-22T16:22:17+01:00 (changelog 1187555)",
@@ -27,19 +27,20 @@
       "BS-3812"
     ]
   },
-  "workingFallbackAvailable": false,
+  "workingFallbackAvailable": true,
   "wikiStowed": false,
   "implementationOrder": 2,
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-23",
+  "lastUpdated": "2026-10-26",
   "artifacts": {
     "brief": ".scratch/work/BS-3799/brief.md",
     "poQuestions": ".scratch/work/BS-3799/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-3799/jira-tech-analysis.md",
     "prAndQaHandover": null,
-    "agentTechSpec": ".scratch/work/BS-3799/agent-tech-spec.md"
+    "agentTechSpec": ".scratch/work/BS-3799/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-3799/implementation-plan.json"
   },
   "devStoryPoints": {
     "total": 1,
@@ -48,7 +49,7 @@
     "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "One new participating-shop filter that reuses checkTestRidesAvailableAtStore, its unit tests, and the empty-list contract for the 300-mile message (scenario 5, 22 Oct edit) plus its story test. The email check and exclusion log were removed when scenario 3 was struck. No 600-mile second search. The request page, the message render, and the copy stay on BS-3801, BS-3803, and BS-3812.",
+    "rationale": "One new participating-shop filter and its dedicated unit tests. The helper reads Test_Ride__c directly because the edited acceptance criterion makes that flag the participation rule and withdraws the blank-email exclusion. The 300-mile request, failure state, message render, and copy remain with BS-3803 and BS-3812. The estimate excludes the active whole-market scenario, which remains blocked because a point-radius response cannot prove market-wide availability.",
     "referenceTickets": [
       "BS-3430 (1.0 SP — grid position for a list-page component)"
     ]

@@ -7,11 +7,7 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3803)
-
-Expanded-radius empty state is fully specified in `.scratch/work/BS-3799-3803-expanded-empty-state-requirements.md`. No open PO questions on this story.
-
-Location permission (15 Oct 2026) remains settled: the form presents the browser location prompt on open.
+No product decision is open on BS-3803.
 ````
 
 ---

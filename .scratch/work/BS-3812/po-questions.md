@@ -7,8 +7,6 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3812)
-
 No product decision is open on BS-3812. Legal still has to supply the terms text before the form goes live.
 ````
 

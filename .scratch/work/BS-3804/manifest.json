@@ -31,7 +31,7 @@
   "umlLayer": "page-form",
   "lastUpdated": "2026-10-23",
   "devStoryPoints": {
-    "total": 4.0,
+    "total": 4,
     "tier": "L",
     "baseScopeSp": 2.5,
     "uiAndSdkSp": 0.5,
@@ -49,7 +49,8 @@
     "poQuestions": ".scratch/work/BS-3804/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-3804/jira-tech-analysis.md",
     "agentTechSpec": ".scratch/work/BS-3804/agent-tech-spec.md",
-    "prAndQaHandover": null
+    "prAndQaHandover": null,
+    "implementationPlan": ".scratch/work/BS-3804/implementation-plan.json"
   },
   "jiraSync": {
     "issueUpdated": null,

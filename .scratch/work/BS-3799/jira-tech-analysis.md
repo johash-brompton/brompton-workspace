@@ -2,7 +2,7 @@
 
 > **Audience**: Product Owner, Delivery Lead, QA, Developers, and optionally HoSE (Three Amigos).
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`).
-> **Complexity Tier**: **S** — `1.0` Dev Total SPs (single repository, one list rule, its tests, and the empty-list contract).
+> **Complexity Tier**: **S** — `1.0` Dev Total SPs (single repository, one list rule and its tests).
 > **AI Agent Detail**: The full 9-Point implementation spec lives in `agent-tech-spec.md` (not pasted into Jira).
 
 ---
@@ -15,30 +15,27 @@
 - **Target Repository**: `brompton-vsf`
 - **Verified Against**: `dev` @ `0a068e28`
 - **Complexity Tier**: S — Concise Change Card
-- **Dev Total SPs**: `1.0 SP` (~0.5 tracked developer days; `1 SP` ≈ 4 hours coding, unit tests, story testing, and PR)
-- **Specification Basis**: Acceptance criteria as edited by David Tidy on 22 Oct 2026 (the email scenario is struck through, and the 300-mile scenario is new)
+- **Dev Total SPs**: `1.0 SP`
+- **Specification Basis**: Working Fallback pending Product striking the active whole-market scenario, which conflicts with the newer 300-mile scenario
 
 ---
 
 ## Summary and approach
 
-A customer who asks for a test ride should only be offered shops that can take that request. This story decides which shops the request form offers and when the form says no shop is close enough.
-
-The website already receives shops from Randem Retail, the dealer directory, and each shop carries the Test ride flag and the flag that lets the website use its email. The shop details panel on Find a Store already checks both flags before it shows Book a Test Ride. The request form will reuse that same check, and Find a Store keeps the list it shows today.
+A customer requesting a test ride should only see shops marked for test rides in Randem Retail, the dealer directory that supplies the website's shop data. A new list rule will read that flag without changing Find a Store or adding the withdrawn email-address exclusion.
 
 ## What we will change
 
-- Test ride request form: the form offers a shop when its Test ride flag is yes and the website may use its email. A shop that Find a Store hides, or one with an unrecognised store type, still appears on the form when both flags are yes.
-- No shop nearby: the search covers 300 miles around the place the customer submits. When no participating shop sits inside that circle, the "Find your closest store" section shows "No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance". The same message appears when the shop directory does not answer, because the customer has no shop to choose in either case.
-- Markets: every regional shop uses the same rule and the same 300-mile circle. The sentence above is the UK English default, and each market can replace it with its own translation in the website content settings (BS-3812). The test ride bar, the article card, and the bike-page links stay visible in every market.
-- Withdrawn work: the email scenario is struck through, so this story adds no email check and does not record shops with a missing email. The story note still expects Salesforce to hold an email for every participating shop, and the email send on BS-3805 covers a shop that has none.
-- Out of scope: this story adds no new content field, no environment setting, and no new call to Randem Retail or Salesforce. The request page belongs to BS-3801, and the "Find your closest store" section that displays the list belongs to BS-3803.
-- Open tidy-up: the "Market with no participating stores" scenario still asks us to hide the entry points for a whole market. David Tidy chose the 300-mile message instead on 21 Oct 2026, so we have asked him to strike that scenario.
+- Test ride request form: a shop qualifies when its Test ride flag says yes, regardless of its show-email flag, email value, dealer-locator visibility, or recognised store type. The full Randem shop record remains available to the later form stories.
+- Withdrawn work: Product struck the scenario that excluded and logged a participating shop with no email address. This story therefore adds no email validation or exclusion log.
+- Search and message boundary: BS-3803 owns the 300-mile request and shows the agreed message after a successful search returns no participating shop. A failed dealer-directory request needs its own error state because this list rule cannot tell a failed request from a successful empty response.
+- Product blocker: the active whole-market scenario still requires every test ride entry point to disappear when a market has no participating shop. The website can search only a 300-mile circle around one place, so it cannot prove that an entire market is empty. Our Working Fallback keeps the entry points visible and uses the newer local 300-mile message, as Product stated on 21 October, but Product must strike the older scenario before implementation.
+- Out of scope: BS-3801 owns the request page, BS-3803 owns the "Find your closest store" section and its search states, and BS-3812 owns the market-managed message. This story changes no API request, content field, environment setting, or analytics event.
 
 ## How we will check it, and the estimate
 
-- **Check**: Unit tests confirm that the form keeps a shop when both flags say yes, in any letter case, and leaves out a shop when either flag is missing or says no. They also confirm that a shop hidden from Find a Store stays on the form list, and that an empty or failed search returns an empty list. Find a Store's own Test Rides filter, its 300-mile search, and the Book a Test Ride button keep their existing tests unchanged. Once BS-3801 and BS-3803 are on the branch, QA can enter a place that sits more than 300 miles from every shop flagged for test rides in the test data, and confirm the message appears instead of shop cards.
-- **Dev Total SPs**: `1.0 SP`. One shop-list rule that reuses an existing check, its unit tests, and the story test of the empty message, the same size as BS-3430 (1.0 SP — grid position for a list-page component).
+- **Check**: Unit tests keep shops whose Test ride flag says yes in either letter case and remove shops whose flag is false or missing. The tests also prove that a blank email, a disabled show-email flag, a hidden dealer-locator flag, and an unknown store type do not remove a participating shop. Existing tests continue to protect Find a Store's filter, its 300-mile request, and the two-flag Book a Test Ride button.
+- **Dev Total SPs**: `1.0 SP`. The estimate covers one isolated list rule and its unit tests, which is comparable to BS-3430 (1.0 SP — grid position for a list-page component).
 ````
 
 ---
@@ -47,12 +44,12 @@ The website already receives shops from Randem Retail, the dealer directory, and
 
 | Factor | Value (SP) | Evidence |
 | :--- | :--- | :--- |
-| Base Scope (`baseScopeSp`) | `1.0` | One new file and one spec. The function filters the nearby array with the existing `checkTestRidesAvailableAtStore`. The 22 Oct edit removed the email check and the exclusion log, and added the empty-list contract for the 300-mile message plus its story test on the page. |
+| Base Scope (`baseScopeSp`) | `1.0` | One new file and one spec. The function filters the nearby array directly on `Test_Ride__c`; it cannot reuse the existing two-flag Book a Test Ride check because the 22 Oct edit withdrew the email exclusion. |
 | UI / Styling / SDK (`uiAndSdkSp`) | `0.0` | No new screen, stylesheet, map, or browser SDK. BS-3803 renders the message. |
 | CMS / External (`cmsAndExternalSp`) | `0.0` | No new Bloomreach field (BS-3812 holds the line, and only its default wording changes), no new Randem call, and no Salesforce client. |
-| SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.0` | The function does not write `sf_results` or `sf_findNearestStoresResponse`, does not call `useStoreFinder.search`, and does not edit `checkTestRidesAvailableAtStore`. |
+| SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.0` | The function does not write `sf_results` or `sf_findNearestStoresResponse`, does not call `useStoreFinder.search`, and does not edit a shared helper. |
 | **Total → Tier** | **`1.0` → `S`** | `0.5–1.5` on one repository selects Tier S. |
 
-- **Why this size stays at 1.0**: The code got smaller because the email rule and its log are gone, but scenario 5 now sits on this story, and testing it needs the request page from BS-3801 and BS-3803. The 22 Oct engineering note that would have added a 600-mile second search is superseded by David's edit, so no second Randem call or loading state is counted.
+- **Why this size stays at 1.0**: The code is one pure filter plus its unit spec. BS-3803 carries the 300-mile request, the failure state, and the rendered message, so those integration tests are not counted here.
 - **Sizing comparisons**: `BS-3430 (1.0 SP — grid position for a list-page component)`. That story is Dev Completed. BS-3803 is the Closest store section that will call this list and show the message, and it has not shipped, so the size comparison stays with BS-3430.
 - **AI Agent Spec**: `.scratch/work/BS-3799/agent-tech-spec.md`
