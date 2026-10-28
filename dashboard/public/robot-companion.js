@@ -24,6 +24,8 @@ const PALETTE = {
   brassDark: 0x8a6230,
   obsidian: 0x0b1220,
   amber: 0xc4842a,
+  red: 0xe5484d,
+  green: 0x2fb36d,
 };
 
 export const ROBOT_STATES = [
@@ -90,6 +92,26 @@ export const RITUAL_CYCLE = RITUAL_PHASES.reduce((sum, phase) => sum + RITUAL_TI
 export const PACKET_POINTER_REACH = 0.12;
 
 const clampTo = (v, min, max) => Math.max(min, Math.min(max, v));
+
+/** Where the role prop rides while the hands are busy, so the role still reads during work. */
+export const HOLSTER_SPOTS = {
+  shoulder: { x: -0.74, y: 1.3, z: 0.06 },
+  back: { x: 0.72, y: 1.32, z: -0.2 },
+};
+export const HOLSTER_SCALE = { full: 0.45, simple: 0.6 };
+
+/**
+ * Chest lamp, beacon, and core ring colour for a run. Waiting breathes amber, an error
+ * blinks red twice, and done holds green while the robot celebrates. Anything else uses
+ * the role accent and leaves the ring brass.
+ */
+export function lampForStatus({ status = '', state = '', action = null } = {}) {
+  if (status === 'error') return { color: 'red', pulse: 'double', ring: true };
+  if (status === 'waiting' || action === 'waiting') return { color: 'amber', pulse: 'breathe', ring: true };
+  if (status === 'done' && state === 'celebrating') return { color: 'green', pulse: 'none', ring: true };
+  if (state === 'blocked') return { color: 'amber', pulse: 'none', ring: false };
+  return { color: 'accent', pulse: 'none', ring: false };
+}
 
 /** Phase and 0..1 progress of the looping ritual. Quiet rendering holds the settled inspect pose. */
 export function ritualPhase(elapsed, quiet = false) {
@@ -166,6 +188,7 @@ function armPose(partial = {}) {
     rHZ: 0,
     hologram: null,
     gaze: null,
+    holster: null,
     showProp: true,
     showKeyDeck: false,
     propX: 0.74,
@@ -292,6 +315,7 @@ const ACTION_POSES = {
       rEX: -0.5,
       hologram: 'doc',
       gaze: 'doc',
+      holster: 'back',
       showProp: false,
     }),
   searching: (t, amp) =>
@@ -305,6 +329,7 @@ const ACTION_POSES = {
       rHX: -0.95,
       hologram: 'radar',
       gaze: 'radar',
+      holster: 'shoulder',
       showProp: false,
     }),
   editing: (t, amp) =>
@@ -319,6 +344,7 @@ const ACTION_POSES = {
       rHZ: Math.cos(t * 14 + Math.PI) * 0.1 * amp,
       hologram: 'code',
       gaze: 'code',
+      holster: 'shoulder',
       showProp: false,
       showKeyDeck: true,
     }),
@@ -334,6 +360,7 @@ const ACTION_POSES = {
       rHZ: Math.sin(t * 2.8) * 0.12 * amp,
       hologram: 'tests',
       gaze: 'tests',
+      holster: 'back',
       showProp: false,
     }),
   terminal: (t, amp) =>
@@ -348,6 +375,7 @@ const ACTION_POSES = {
       rHZ: Math.cos(t * 11) * 0.1 * amp,
       hologram: 'terminal',
       gaze: 'terminal',
+      holster: 'shoulder',
       showProp: false,
     }),
   consulting: () =>
@@ -362,6 +390,7 @@ const ACTION_POSES = {
       rHX: -0.55,
       hologram: 'orb',
       gaze: 'orb',
+      holster: 'shoulder',
       showProp: false,
     }),
   delegating: (t, amp) =>
@@ -375,6 +404,7 @@ const ACTION_POSES = {
       rHX: -0.25,
       hologram: 'drone',
       gaze: 'drone',
+      holster: 'shoulder',
       showProp: false,
     }),
   thinking: (t, amp) =>
@@ -388,6 +418,7 @@ const ACTION_POSES = {
       rHX: 0.35,
       rHZ: 0.18 + Math.sin(t * 1.8) * 0.05 * amp,
       gaze: { x: 0.12, y: 0.98, z: 1.15 },
+      holster: 'shoulder',
       showProp: false,
     }),
   waiting: () =>
@@ -401,6 +432,7 @@ const ACTION_POSES = {
       rHX: -1.2,
       rHY: -0.15,
       gaze: { x: 0, y: 1.52, z: 2.6 },
+      holster: 'shoulder',
       showProp: false,
     }),
   replying: (t, amp) =>
@@ -413,6 +445,7 @@ const ACTION_POSES = {
       rEX: -0.72,
       rHX: -0.5,
       rHZ: Math.sin(t * 2.4) * 0.16 * amp,
+      holster: 'shoulder',
       showProp: false,
     }),
 };
@@ -433,7 +466,18 @@ export function getRobotPoseContract() {
     actionPoses: Object.keys(ACTION_POSES),
     actionExpressions: { ...ACTION_EXPRESSION },
     expressions: [...HANDLED_EXPRESSIONS],
+    actionPoseDetails: poseDetails(ACTION_POSES),
+    statePoseDetails: poseDetails(STATE_POSES),
   };
+}
+
+function poseDetails(poses) {
+  return Object.fromEntries(
+    Object.entries(poses).map(([name, pose]) => {
+      const { holster, hologram, showProp } = pose(0, 1, 0);
+      return [name, { holster, hologram, showProp }];
+    })
+  );
 }
 
 /**
@@ -663,6 +707,15 @@ export function createAgentRobotMesh(THREE, config = {}) {
       emissiveIntensity: 1.15,
       metalness: 0,
       roughness: 0.32,
+    })
+  );
+  const warnMat = track(
+    new THREE.MeshStandardMaterial({
+      color: PALETTE.red,
+      emissive: PALETTE.red,
+      emissiveIntensity: 1.05,
+      metalness: 0,
+      roughness: 0.38,
     })
   );
   const eyeHighlightMat = track(
@@ -1115,6 +1168,21 @@ export function createAgentRobotMesh(THREE, config = {}) {
     group.add(holder);
     return holder;
   };
+  // Glyphs are thin bars drawn from (x1, y1) to (x2, y2), one InstancedMesh per glyph set.
+  const glyphGeo = track(new THREE.BoxGeometry(1, 0.011, 0.008));
+  const glyphBar = (instanced, index, [x1, y1, x2, y2], show = true, z = 0.012) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const s = show ? 1 : 0;
+    writeInstance(instanced, index, (x1 + x2) / 2, (y1 + y2) / 2, z, 0, 0, Math.atan2(dy, dx), Math.hypot(dx, dy) * s, s, s);
+  };
+  const glyphs = (holder, segments, mat = accentMat) => {
+    const instanced = instances(glyphGeo, mat, holder, segments.length);
+    instanced.frustumCulled = false;
+    segments.forEach((segment, index) => glyphBar(instanced, index, segment));
+    instanced.instanceMatrix.needsUpdate = true;
+    return instanced;
+  };
   const panelEdges = (holder, width, height) => {
     const geo = new THREE.PlaneGeometry(width, height);
     const lines = new THREE.LineSegments(
@@ -1137,26 +1205,75 @@ export function createAgentRobotMesh(THREE, config = {}) {
   mesh(new THREE.PlaneGeometry(0.34, 0.46), holoMatFor(), 0, 0, 0, docHolo);
   panelEdges(docHolo, 0.34, 0.46);
   const docBars = scanBars(docHolo, 0.22, 4, 0.28);
-  mesh(new THREE.PlaneGeometry(0.28, 0.06), labelMat, 0, 0.16, 0.02, docHolo);
+  mesh(new THREE.PlaneGeometry(0.28, 0.06), labelMat, 0, 0.14, 0.02, docHolo);
+  // Folded top-right corner, so the doc reads as a page rather than a panel.
+  const dogEarGeo = new THREE.BufferGeometry();
+  dogEarGeo.setAttribute('position', new THREE.Float32BufferAttribute([0.11, 0.23, 0, 0.11, 0.17, 0, 0.17, 0.17, 0], 3));
+  dogEarGeo.computeVertexNormals();
+  mesh(dogEarGeo, accentMat, 0, 0, 0.014, docHolo);
 
+  // Code: a "</>" mark over indented lines that type in from the left.
   const codeHolo = makeHolo();
   mesh(new THREE.PlaneGeometry(0.42, 0.3), holoMatFor(), 0, 0, 0, codeHolo);
   panelEdges(codeHolo, 0.42, 0.3);
-  const codeBars = scanBars(codeHolo, 0.28, 5, 0.2);
+  glyphs(codeHolo, [
+    [-0.145, 0.125, -0.185, 0.105],
+    [-0.185, 0.105, -0.145, 0.085],
+    [-0.135, 0.085, -0.105, 0.125],
+    [-0.095, 0.125, -0.055, 0.105],
+    [-0.055, 0.105, -0.095, 0.085],
+  ]);
+  const CODE_INDENTS = [0, 0.04, 0.08, 0.02];
+  const codeBars = scanBars(codeHolo, 0.22, CODE_INDENTS.length, 0.16);
+  codeBars.forEach((bar, index) => {
+    bar.geometry.translate(0.11, 0, 0);
+    bar.position.x = -0.13 + CODE_INDENTS[index];
+    bar.position.y -= 0.03;
+  });
 
+  // Tests: a checklist. Rows pass top to bottom, and the running row shows a cross.
   const testsHolo = makeHolo();
   mesh(new THREE.PlaneGeometry(0.32, 0.4), holoMatFor(), 0, 0, 0, testsHolo);
   panelEdges(testsHolo, 0.32, 0.4);
-  const testTicks = [-0.1, -0.02, 0.06, 0.14].map((y) =>
-    mesh(new THREE.BoxGeometry(0.04, 0.04, 0.012), accentMat, -0.1, y, 0.02, testsHolo)
-  );
+  const TEST_ROWS = [0.14, 0.06, -0.02, -0.1];
+  glyphs(testsHolo, TEST_ROWS.map((y, index) => [-0.045, y, 0.095 - index * 0.015, y]));
+  const tickSegments = (y) => [
+    [-0.125, y, -0.11, y - 0.015],
+    [-0.11, y - 0.015, -0.08, y + 0.02],
+  ];
+  const crossSegments = (y) => [
+    [-0.12, y + 0.018, -0.084, y - 0.018],
+    [-0.12, y - 0.018, -0.084, y + 0.018],
+  ];
+  const testChecks = glyphs(testsHolo, TEST_ROWS.flatMap(tickSegments));
+  const testCross = glyphs(testsHolo, crossSegments(TEST_ROWS[0]), warnMat);
+  let testsPainted = -1;
+  const paintTests = (passed) => {
+    if (passed === testsPainted) return;
+    testsPainted = passed;
+    TEST_ROWS.forEach((y, row) => {
+      tickSegments(y).forEach((segment, i) => glyphBar(testChecks, row * 2 + i, segment, row < passed));
+    });
+    const running = passed < TEST_ROWS.length;
+    crossSegments(TEST_ROWS[Math.min(passed, TEST_ROWS.length - 1)]).forEach((segment, i) =>
+      glyphBar(testCross, i, segment, running)
+    );
+    testChecks.instanceMatrix.needsUpdate = true;
+    testCross.instanceMatrix.needsUpdate = true;
+  };
   const testProgress = mesh(new THREE.BoxGeometry(0.22, 0.018, 0.012), accentMat, 0, -0.16, 0.02, testsHolo);
 
+  // Terminal: a dark screen with a "> _" prompt line.
   const terminalHolo = makeHolo();
+  mesh(new THREE.PlaneGeometry(0.38, 0.24), glassMat, 0, 0, -0.006, terminalHolo);
   mesh(new THREE.PlaneGeometry(0.4, 0.26), holoMatFor(), 0, 0, 0, terminalHolo);
   panelEdges(terminalHolo, 0.4, 0.26);
   const termBars = scanBars(terminalHolo, 0.26, 3, 0.14);
-  const termCursor = mesh(new THREE.BoxGeometry(0.03, 0.04, 0.012), accentMat, 0.1, -0.06, 0.02, terminalHolo);
+  glyphs(terminalHolo, [
+    [-0.175, -0.045, -0.15, -0.06],
+    [-0.15, -0.06, -0.175, -0.075],
+  ]);
+  const termCursor = mesh(new THREE.BoxGeometry(0.03, 0.04, 0.012), accentMat, -0.12, -0.06, 0.02, terminalHolo);
 
   const orbHolo = makeHolo();
   mesh(new THREE.SphereGeometry(0.11, 20, 16), holoMatFor(), 0, 0, 0, orbHolo);
@@ -1200,7 +1317,14 @@ export function createAgentRobotMesh(THREE, config = {}) {
   const rightPalm = new THREE.Vector3();
   const palmWorld = new THREE.Vector3();
   const gazePoint = new THREE.Vector3();
-  const amberColor = new THREE.Color(PALETTE.amber);
+  const lampColors = {
+    amber: new THREE.Color(PALETTE.amber),
+    red: new THREE.Color(PALETTE.red),
+    green: new THREE.Color(PALETTE.green),
+  };
+  const ACCENT_LAMP = lampForStatus();
+  const eyeBoost = detail === 'simple' ? 1.15 : 1;
+  const holsterScale = detail === 'simple' ? HOLSTER_SCALE.simple : HOLSTER_SCALE.full;
 
   // --- Animation & Physics State Machine -----------------------------------
   let state = 'idle';
@@ -1230,6 +1354,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
   };
   let actionName = null;
   let actionLabel = '';
+  let runStatus = '';
   let lastPoseKey = '';
   let poseStarted = 0;
   let holoShown = null;
@@ -1310,6 +1435,9 @@ export function createAgentRobotMesh(THREE, config = {}) {
       actionLabel = nextLabel;
       // A ritual repaints the label when the next packet arrives, not while one is being filed.
       if (!RITUAL_ACTIONS.includes(actionName)) paintDocLabel(actionLabel || 'Document');
+    },
+    setStatus(next) {
+      runStatus = String(next || '');
     },
     get ritual() {
       return RITUAL_ACTIONS.includes(actionName) ? ritualPhase(now - ritualStart, reduceMotion) : null;
@@ -1421,6 +1549,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
           rSX: -0.25,
           rSZ: 0.46 + Math.abs(dragState.vx) * 0.006,
           rEX: -0.55,
+          holster: 'shoulder',
           showProp: false,
         });
       } else if (waving) {
@@ -1438,6 +1567,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
           rEX: -0.15,
           rEZ: 1.6 + swing * 0.45 * amp,
           rHZ: Math.sin(t * 11 - 0.6) * 0.25 * amp,
+          holster: 'shoulder',
           showProp: false,
         });
       } else if (actionName && ACTION_POSES[actionName]) {
@@ -1495,9 +1625,9 @@ export function createAgentRobotMesh(THREE, config = {}) {
       } else if (pose.hologram === 'tests') {
         testsHolo.position.set(leftPalm.x + 0.02, leftPalm.y + 0.3, leftPalm.z + 0.08);
         testsHolo.rotation.set(-0.45, 0, 0);
-        const passed = Math.floor(t * 1.25) % (testTicks.length + 1);
-        testTicks.forEach((tick, index) => tick.scale.setScalar(index < passed ? 1 : 0.2));
-        testProgress.scale.x = 0.15 + (passed / testTicks.length) * 0.85;
+        const passed = Math.floor(t * 1.25) % (TEST_ROWS.length + 1);
+        paintTests(passed);
+        testProgress.scale.x = 0.15 + (passed / TEST_ROWS.length) * 0.85;
       } else if (pose.hologram === 'terminal') {
         terminalHolo.position.set(rightPalm.x - 0.02, rightPalm.y + 0.24, rightPalm.z + 0.14);
         terminalHolo.rotation.set(-0.3, -0.2, 0);
@@ -1835,10 +1965,10 @@ export function createAgentRobotMesh(THREE, config = {}) {
           eye.browShutter.rotation.z = lerp(eye.browShutter.rotation.z, bTargetRz, k);
         }
 
-        eye.group.scale.x = lerp(eye.group.scale.x, eyeSx, k);
+        eye.group.scale.x = lerp(eye.group.scale.x, eyeSx * eyeBoost, k);
         eye.group.scale.y = lerp(
           eye.group.scale.y,
-          blinking ? 0.07 : eyeSy * asymSy,
+          (blinking ? 0.07 : eyeSy * asymSy) * eyeBoost,
           Math.min(1, k * 2.4)
         );
         eye.group.rotation.z = lerp(eye.group.rotation.z, rz, k);
@@ -1858,23 +1988,36 @@ export function createAgentRobotMesh(THREE, config = {}) {
         k
       );
 
-      const statusColor = !dragState.active && (expression === 'waiting' || state === 'blocked') ? amberColor : accent;
+      const lamp = dragState.active ? ACCENT_LAMP : lampForStatus({ status: runStatus, state, action: actionName });
+      const statusColor = lamp.color === 'accent' ? accent : lampColors[lamp.color];
       statusMat.color.copy(statusColor);
       statusMat.emissive.copy(statusColor);
       statusSpriteMat.color.copy(statusColor);
-      statusMat.emissiveIntensity = quiet || expression === 'waiting' || state === 'blocked' ? 1.08 : 1.16;
+      race.material = lamp.ring ? statusMat : brassMat;
+      statusMat.emissiveIntensity = quiet || lamp.color !== 'accent' ? 1.08 : 1.16;
+      let signal = 0;
+      if (!quiet && lamp.pulse === 'breathe') signal = (Math.sin(t * 2.4) * 0.5 + 0.5) * 0.7;
+      else if (!quiet && lamp.pulse === 'double') {
+        const beat = t % 1.4;
+        signal = beat < 0.12 || (beat > 0.26 && beat < 0.38) ? 1.2 : 0;
+      }
       const pulse = quiet ? 0 : Math.max(0, 1 - (t - pulseAt) / 0.6);
-      statusMat.emissiveIntensity += pulse * 1.6;
-      coreHalo.scale.setScalar(0.18 * (1 + pulse * 1.4));
-      statusSpriteMat.opacity = 0.16 + pulse * 0.4;
+      statusMat.emissiveIntensity += pulse * 1.6 + signal;
+      coreHalo.scale.setScalar(0.18 * (1 + pulse * 1.4 + signal * 0.5));
+      statusSpriteMat.opacity = 0.16 + pulse * 0.4 + signal * 0.2;
       accentMat.emissiveIntensity = !quiet && expression === 'replying' ? 1.15 + Math.sin(t * 4) * 0.12 : 1.15;
 
       // Role prop follows the pose. Arm joints were already sprung above.
       holoKeyDeck.visible = pose.showKeyDeck && !waving && !dragState.active;
-      propHolder.visible = pose.showProp;
-      propHolder.position.x = lerp(propHolder.position.x, pose.propX, k);
-      propHolder.position.y = lerp(propHolder.position.y, pose.propY, k);
-      propHolder.position.z = lerp(propHolder.position.z, pose.propZ, k);
+      // A busy pose holsters the prop at a smaller size instead of hiding the role.
+      const holster = pose.showProp ? null : HOLSTER_SPOTS[pose.holster];
+      propHolder.visible = pose.showProp || Boolean(holster);
+      propHolder.position.x = lerp(propHolder.position.x, holster ? holster.x : pose.propX, k);
+      propHolder.position.y = lerp(propHolder.position.y, holster ? holster.y : pose.propY, k);
+      propHolder.position.z = lerp(propHolder.position.z, holster ? holster.z : pose.propZ, k);
+      propHolder.scale.setScalar(lerp(propHolder.scale.x, holster ? holsterScale : 1, k));
+      // The bike inside the cube is unreadable at holster size and costs about a dozen draw calls.
+      if (bikeSpinner) bikeSpinner.visible = !holster;
       if (quiet) {
         propHolder.rotation.x = 0;
         if (bikeSpinner) bikeSpinner.rotation.y = 0.35;
@@ -1948,6 +2091,7 @@ async function createWebglStage(THREE, canvas, options) {
   let activityState = 'idle';
   let action = null;
   let actionLabel = '';
+  let status = '';
   const frozen = Boolean(options.frozen);
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduceMotion = Boolean(motionQuery && motionQuery.matches);
@@ -1986,6 +2130,7 @@ async function createWebglStage(THREE, canvas, options) {
     robot = createAgentRobotMesh(THREE, { theme, accent, prop, detail });
     if (previousState) robot.setState(previousState);
     robot.setAction(action, actionLabel);
+    robot.setStatus(status);
     builtDetail = detail;
     pivot.add(robot.group);
   }
@@ -2118,7 +2263,18 @@ async function createWebglStage(THREE, canvas, options) {
 
   return {
     mode: 'webgl',
-    setAgent({ accent: nextAccent, prop: nextProp, activityState: nextState, action: nextAction, actionLabel: nextLabel } = {}) {
+    setAgent({
+      accent: nextAccent,
+      prop: nextProp,
+      activityState: nextState,
+      action: nextAction,
+      actionLabel: nextLabel,
+      status: nextStatus,
+    } = {}) {
+      if (nextStatus !== undefined) {
+        status = String(nextStatus || '');
+        robot.setStatus(status);
+      }
       if (nextAccent) accent = nextAccent;
       if (nextProp) prop = nextProp;
       if (nextAccent || nextProp) robot.setRole({ accent: nextAccent, prop: nextProp });

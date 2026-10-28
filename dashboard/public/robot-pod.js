@@ -244,6 +244,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       activityState: agent.activityState,
       action: agent.action,
       actionLabel: agent.actionLabel,
+      status: agent.reconnecting ? 'reconnecting' : agent.runStatus || '',
     });
     pod.stage.setPresentation?.({
       selected: agent.id === (selectedAgent()?.id || model.selectedId),
