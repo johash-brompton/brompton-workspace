@@ -1,6 +1,11 @@
-# `<TICKET-ID>` — Product Owner Questions (`po-questions.md`)
+<!--
+Dashboard parser contract: do not rename or renumber these headings or reorder these fences:
+- The first four-backtick `markdown` fence is the Product Owner copy block (the dashboard and `scripts/audit-po-questions.mjs` read it); keep it first and keep its four-backtick wrapper
+- `**Option A (...)**` and `**Option B (...)**` labels inside that fence (`audit-po-questions.mjs` detects them)
+-->
+# `<TICKET-ID>`: Product Owner Questions (`po-questions.md`)
 
-> **Dashboard Copy Block**: Copy **only** the fenced block below into Jira or Slack for the Product Owner. It contains zero internal variable names or file paths and includes only genuine Bucket B (Feasibility) and Bucket C (Contradiction) questions that could not be self-resolved via Rungs 1–6 of the Ponytail Ladder.
+> **Dashboard Copy Block**: Copy **only** the fenced block below into Jira or Slack for the Product Owner. It contains zero internal variable names or file paths and includes only genuine Bucket B (Feasibility) and Bucket C (Contradiction) questions that could not be self-resolved via Rungs 1 to 6 of the Ponytail Ladder.
 
 ---
 
@@ -18,7 +23,7 @@ I've reviewed <TICKET-ID> against the parent feature, the prototype, and how the
 - **Option A (<Short Label>)**: <What the customer sees and which ticket/note states this>.
 - **Option B (<Short Label>)**: <What the customer sees and which ticket/comment/constraint supports this>.
 
-**Why we need a decision**: <1–2 plain-English sentences explaining the conflict or what the website's current store/content data can provide today>.
+**Why we need a decision**: <1 or 2 plain-English sentences explaining the conflict or what the website's current store/content data can provide today>.
 
 **Recommended fallback if we need to proceed before a decision**: <Clear, low-risk fallback behavior>.
 ````

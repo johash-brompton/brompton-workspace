@@ -19,6 +19,8 @@ let usesToolInputSchema = false;
 // edit tools, and this list covers the shell commands that change a repository
 // or install packages. A shell can always find another way to write a file, so
 // this is a guard for honest mistakes, and product edits belong to ship runs.
+// Read-only git stays allowed in scout mode: git fetch, git log, git show
+// (including git show origin/dev:<path>), git diff, and git branch --show-current.
 const SCOUT_SHELL_WRITES = [
   /\bgit(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+(checkout|switch|stash|add|rm|mv|restore|reset|clean|init|clone|pull|worktree|apply|am|cherry-pick|revert|tag)\b/i,
   /\bgit(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+branch\s+(?!--show-current\b|--list\b|-[alrv]+\b|--contains\b|$)\S/i,

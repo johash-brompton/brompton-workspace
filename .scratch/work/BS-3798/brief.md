@@ -1,7 +1,7 @@
 # BS-3798 — Test ride a Brompton: online test ride request (Colleague Refinement Brief)
 
 > **🎯 Model Fit**: `Tier Deep` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **⚠️ FRONTIER MODEL ESCALATION RECOMMENDED**: 15 child stories, conflicting acceptance criteria, and a store-search ceiling. Consider Claude Opus/Sonnet or GPT-5.6 for a second pass before sprint planning.
+> **⚠️ FRONTIER MODEL ESCALATION RECOMMENDED**: 15 child stories, conflicting acceptance criteria, and a store-search ceiling. Use the largest available model for a second pass before sprint planning.
 > **Status**: `BLOCKED_ON_PO` (9 GREEN / 6 RED stories)
 > **Jira**: [BS-3798](https://brompton.atlassian.net/browse/BS-3798) | **Type**: Releasable Feature (parent of [BS-3799](https://brompton.atlassian.net/browse/BS-3799) through [BS-3813](https://brompton.atlassian.net/browse/BS-3813))
 > **Verified Codebase**: `brompton-vsf` branch `dev` @ `0a068e28` (`2026-10-14`)
@@ -218,7 +218,7 @@ flowchart TD
 - **BCC and Turnstile dropped**: [BS-3805](https://brompton.atlassian.net/browse/BS-3805) acceptance criteria, David Tidy, 9 Oct 2026 14:31, strikes the central-copy scenario and removes the reply-to and send-failure scenarios. Feature Descriptions, 9 Oct 2026 16:34, removes assumptions A2 and A7. The Story Description on the epic still lists them because that field was not edited. Build no BCC and no bot challenge.
 - **Hire, subscription, and FAQ stay below the form**: [BS-3801](https://brompton.atlassian.net/browse/BS-3801) still has the A3 scenario. It was not struck when A3 left the epic assumption list. Johash struck the matching question on the epic comment on 13 Oct 2026 and said a note was added. The story fields themselves have no newer note, so the live acceptance criterion is the authority: keep the three blocks. A new explicit route has to include that content or the CMS page will be covered over.
 - **Shop page and Find a store keep today's test-ride UI**: [BS-3801](https://brompton.atlassian.net/browse/BS-3801), 9 Oct 2026 14:14, replaces "land on `/find-a-store/test-ride`" with "continue with the existing UI", and removes the requirement to hide navigation, search, and chat on the new page.
-- **No bar on category pages**: [BS-3808](https://brompton.atlassian.net/browse/BS-3808), 9 Oct 2026 16:58–16:59, David rewrote the summary and the scenario from Home and PLPs to Home and articles. That edit is later than the feature line that still says Home and PLPs. Johash struck the category-page question on 13 Oct.
+- **No bar on category pages**: [BS-3808](https://brompton.atlassian.net/browse/BS-3808), 9 Oct 2026 between 16:58 and 16:59, David rewrote the summary and the scenario from Home and PLPs to Home and articles. That edit is later than the feature line that still says Home and PLPs. Johash struck the category-page question on 13 Oct.
 - **No remembered request, no cancel, no reschedule, no appointment picker**: Feature Descriptions out-of-scope list, and [BS-3807](https://brompton.atlassian.net/browse/BS-3807) "Close and carry on". The current overlay's date picker stays on the old overlay only.
 - **Desktop Email store is in scope**: David added it to [BS-3807](https://brompton.atlassian.net/browse/BS-3807) at 16:57 on 9 Oct. It is an acceptance criterion, so we build it for shops we are allowed to contact.
 - **Top banner**: the story title still says the bar replaces it, and the feature scope still says that. There is no Vue banner to delete. Content unpublishes the CMS banner in the same release.

@@ -8,12 +8,11 @@ description: Provides a fast, high-signal status digest of the Brompton workspac
 Gives a fast, scannable colleague briefing on all active tickets in `.scratch/work/`, legacy research notes, open Product Owner blockers, and `.wiki/` health so you can orient yourself in 30 seconds at the start of any work session.
 
 ## 1. Model Fit Banner
-Always output this banner first:
-- `🎯 Model Fit: Tier Fast | Operating Mode: Scout (Read-Only)`
+The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Fast | Operating Mode: Scout (Read-Only)`; nothing else goes above the digest.
 
 ## 2. Bearings Execution Checklist
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 1: Scan all ticket folders in `.scratch/work/*/` (read `manifest.json`) and any legacy root ticket folders (`BS-*`)
 - [ ] Step 1b: Jira updates — run `node dashboard/jira-sync.mjs check --slot-aware` (one Cursor CLI + Atlassian MCP read per morning/afternoon/night slot; a slot that already ran makes zero calls). If the CLI is missing or the check errors, read `jiraSync` from each manifest and mention `lastError` from `node dashboard/jira-sync.mjs status`. Never edit documents here.
@@ -33,10 +32,10 @@ First, if any manifest has `jiraSync.stale === true`, open with a **"Jira Update
 - Exact open PO questions blocking implementation and the documented **Working Fallback**.
 
 ### 2. Recommended Build Order & Dependencies
-- Show which tickets can be built or spec'd right now vs. which ones wait on a sibling ticket or PO decision (e.g., `BS-3799` store filtering $\rightarrow$ `BS-3800` sorting $\rightarrow$ `BS-3801..3804` request form $\rightarrow$ `BS-3805..3806` Engage emails $\rightarrow$ `BS-3808..3811` entry points $\rightarrow$ `BS-3813` GTM tracking).
+- Show which tickets can be built or spec'd right now vs. which ones wait on a sibling ticket or PO decision. Derive the order from each manifest and the sibling links in its brief; do not reuse an order from a past epic.
 
 ### 3. `.wiki/` Knowledge Base Health
-- Number of indexed pages in `.wiki/INDEX.md`, last verified commit SHA, and date of the last `/extract`, `/stow`, or `/wiki-lint` pass.
+- Number of indexed pages in `.wiki/INDEX.md`, last verified commit SHA, and date of the last `/extract-architecture`, `/stow-knowledge`, or `/wiki-lint` pass.
 
 ### 4. Suggested Next Command
-- Give 2–3 exact slash commands the user can run next. Put `/sync-ticket BS-XXXX` first for any ticket with a Jira update (e.g., `/refine-story BS-3801`, `/triage-bug BS-XXXX` for Bug tickets, `/technical-analysis BS-3799`, `/teach-me BS-3800`).
+- Give 2–3 exact slash commands the user can run next. Put `/sync-ticket BS-XXXX` first for any ticket with a Jira update (e.g., `/refine-story BS-XXXX`, `/triage-bug BS-XXXX` for Bug tickets, `/technical-analysis BS-XXXX`, `/teach-me BS-XXXX`).

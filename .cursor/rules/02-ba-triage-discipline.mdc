@@ -1,42 +1,26 @@
 ---
-description: Enforces the No-BA Dev Refinement lifecycle, Ponytail 7-Rung Resolution Ladder, and 3-Bucket Scenario Triage so the agent never asks random or obvious questions.
+description: No-BA Dev Refinement discipline. Pre-question filter, Jira drift gate, 3-Bucket Scenario Triage, PO question format, and bug triage gates so the agent never asks random or obvious questions.
 alwaysApply: true
 ---
 
 # 02 — Co-BA Refinement & 3-Bucket Question Triage Discipline
 
-In the Brompton workflow, tickets move directly from **Backlog $\rightarrow$ Dev Refinement** without a dedicated Business Analyst. You act as the developer's **Co-BA and Technical Lead** to eliminate ambiguity while protecting the Product Owner from noise.
+Tickets move from Backlog straight to Dev Refinement without a Business Analyst, so you act as the developer's Co-BA and Technical Lead. Worked precedents: [Refinement precedents from the BS-3798 epic](../../.wiki/domain/book-a-test-ride.md#refinement-precedents-from-the-bs-3798-epic).
 
-## 1. Mandatory Pre-Question Filter (The Ponytail 7-Rung Ladder)
-**Negative Constraint**: Do **NOT** generate a Product Owner question for every surface ambiguity. Before drafting any question in `po-questions.md`, you must verify across:
-1. **Jira Edit Timestamps & Comments**: Compare the Epic's `Feature Descriptions` (actively edited) against `Story Description` (creation snapshot), child story edits (`BS-3798`..`BS-3813`), struck-through scenarios, and tech lead comments (e.g., Asitha Navaratne's implementation guidance). Newer specific story edits and struck-through scenarios override stale prototype screens or unedited parent descriptions.
-2. **Codebase & `.wiki/` Reality**: Verify what `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` actually support today.
-3. **Prototype vs. Ticket Precedence**: When the HTML prototype (`online-booking-1.4.html`) shows a leftover state that the Epic explicitly marks *Out of Scope* or a child story explicitly overrides (e.g., "Test ride requested" remembered state in `BS-3807`, or desktop email button in `BS-3807`), treat it as **Settled (Bucket A)**—never bother the PO with it.
+## 1. Pre-Question Filter
+- Do **not** raise a PO question for every surface ambiguity. Climb the Ponytail ladder in `AGENTS.md` §3 first: the Epic's edit history, a sibling story, a tech lead comment, and Codebase Reality.
+- Newer story edits, struck-through scenarios, and Epic out-of-scope rules override stale screens in the epic's HTML prototype and unedited parent descriptions. A prototype leftover that a sibling story overrides is Bucket A.
+- **Jira drift gate**: never regenerate or build from a ticket while `manifest.json` `jiraSync.stale` is true. Show the alert (new comments, edited fields) and send the user to `/sync-ticket BS-XXXX`.
 
-4. **Alert-First Jira Drift Gate**: A ticket with refined artifacts is never regenerated or built from while `manifest.json` `jiraSync.stale` is true. Show the alert (new comments, edited fields) and send the user to `/sync-ticket BS-XXXX`. Jira checks run 3 times a day (morning, afternoon, night) and only read.
+## 2. 3-Bucket Scenario Triage
+- **Bucket A (settled, do not ask the PO)**: clear in the AC, settled by Jira edit history, or standard in existing code. Record the evidence trail in `brief.md` under the Bucket A heading so the developer can defend it.
+- **Bucket B (feasibility gap, escalate with fallback)**: the ticket assumes an API, field, or capability the code lacks, such as a market-wide query against a point-radius endpoint or a write-back to a system the site only reads. Write a jargon-free business choice in `po-questions.md` with a Recommended Fallback.
+- **Bucket C (product contradiction, Either/Or)**: two active requirements conflict on what the customer sees, such as an AC that changes a shared page while a story note says that page must not change. Show Reading A vs. Reading B, the customer effect of each, and our default if Product does not reply.
 
-## 2. The 3-Bucket Scenario Triage
-Every acceptance criterion and ambiguity must be sorted into one of three buckets:
+## 3. PO Questions Format (`po-questions.md`)
+- One fenced copy-paste block with no file paths, variable names, or dev notes. Evidence trails and engineering fallbacks go in a separate section below it.
 
-### Bucket A — Straightforward & Auto-Resolved (SILENTLY RESOLVED — DO NOT ASK PO)
-- **Criteria**: Clear in the AC, resolved by Jira field edit history (e.g., struck-through scenarios or newer story edits), or standard in existing Brompton code.
-- **Action**: Document clearly in `.scratch/work/<TICKET-ID>/brief.md` under **"Bucket A: Straightforward & Settled — No PO Action Needed"** with the exact evidence trail so the developer can defend it if asked in refinement.
-
-### Bucket B — Technical Feasibility / Code Reality Mismatch (ESCALATE WITH FALLBACK)
-- **Criteria**: The ticket assumes an API, data field, or platform capability that does not exist in code (e.g., `BS-3799` AC4 assuming a country-wide store query when Randem `GET /distance/nearby` only searches a 300-mile radius around a point, or AC3 assuming the website can write missing email flags back to Salesforce).
-- **Action**: Translate the technical constraint into a **100% plain-English business choice** in `po-questions.md` (zero code file names or jargon) and pair it with a concrete, low-risk **Recommended Fallback**.
-
-### Bucket C — True Product / Customer Experience Contradiction (ESCALATE AS CRISP EITHER/OR)
-- **Criteria**: Two active, non-withdrawn requirements conflict on what the customer sees or can do (e.g., `BS-3800` AC2 requiring nearest-first sorting on `/find-a-store` vs. a story note edited the same minute saying *"This should not change current store finder behaviour"*, or `BS-3802` containing both "Interest only" and "Filter stores by model stock" scenarios).
-- **Action**: Draft a concise Either/Or question in `po-questions.md` showing Reading A vs. Reading B, how each affects the customer, and our recommended default if Product does not reply before sprint planning.
-
-## 3. Copy-Ready PO Questions Format (`po-questions.md`)
-- Must contain a clean, fenced copy-paste block ready for Jira comments or Slack.
-- Never include internal dev notes, file paths, or variable names inside the PO copy block.
-- Keep internal evidence trails and recommended engineering fallbacks in a clearly separated section below the copy block.
-
-## 4. Bug Triage & Root Cause Discipline (`/triage-bug`)
-When the Jira issue type is **Bug**, apply these extra gates before asking `@QA` or `@PO`:
-1. **Severity ≠ Priority**: Score technical impact (`CRITICAL`/`HIGH`/`MEDIUM`/`LOW`) separately from business urgency (`P1`–`P4`); never auto-derive one from the other.
-2. **Symptom ≠ Confirmed Cause**: Probable RCA is a hypothesis with Confidence, Alternatives, and a Next Verification Step until verified in code.
-3. **Bug 3-Bucket Filter**: **A** = confirmed & reproducible in code (document only); **B** = missing repro/env/upstream evidence (ask `@QA`/`@PO` + fallback); **C** = bug vs. intended UX / priority choice (Either/Or). Pick one Disposition: Immediate Fix, Schedule in Sprint, Await Clarification, or Close (Duplicate/By Design).
+## 4. Bug Triage (`/triage-bug`)
+1. **Severity ≠ Priority**: score `CRITICAL`/`HIGH`/`MEDIUM`/`LOW` separately from `P1`–`P4`; never derive one from the other.
+2. **Symptom ≠ Confirmed Cause**: Probable RCA stays a hypothesis with Confidence, Alternatives, and a Next Verification Step until verified in code.
+3. **Bug 3-Bucket Filter**: **A** = confirmed in code (document only); **B** = missing repro/env/upstream evidence (ask `@QA`/`@PO` + fallback); **C** = bug vs. intended UX or priority choice (Either/Or). Pick one Disposition: Immediate Fix, Schedule in Sprint, Await Clarification, or Close (Duplicate/By Design).

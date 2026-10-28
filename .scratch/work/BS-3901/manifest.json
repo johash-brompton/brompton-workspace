@@ -5,7 +5,7 @@
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3901",
   "ticketType": "STORY",
   "workflowStage": "READY_TO_IMPLEMENT",
-  "recommendedModel": "Grok 4.7 high",
+  "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [

@@ -247,3 +247,14 @@ The live booking overlay does not sort a shop list. The customer has already ope
 `integrations/test` has no spec for `TestRideService` or `triggerTransactionalEmail`. `integrations/test/exponea/exponeaService.spec.ts` covers `ExponeaService.subscribe` only. Neither product repository has a Postman collection for the dealer email body. `brompton-integrations/testride/events/increment-event.json` is a Lambda event for `POST /test-ride/enquiry` with a null body.
 
 These files were re-read while the working tree was `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6`. `dev` and `origin/dev` are `0a068e281f008dd6860dc5165d2b8417fcaded02`. `git diff 0a068e28 HEAD` was empty for the test-ride service, Bloomreach Engage helper, middleware config, Nuxt config, API Dockerfile, deploy workflow, README, `StoreFinderBTRF`, `StoreFinderDetails`, and `useRandem`.
+
+## Refinement precedents from the BS-3798 epic
+
+These are Jira facts from the BS-3798 epic, not code claims. They moved here on 2026-10-28 from rule `02`, `.cursor/agents/ba-refinement-analyst.md`, and `/bearings`, which now describe the pattern without names. Re-check the ticket's current Jira history before reusing any of them.
+
+- **Feature Descriptions vs. Story Description**: David Tidy, the PO, dropped assumptions A2, A3, and A7 from the epic's `Feature Descriptions` at 16:34 on 9 Oct 2026. `Story Description` stayed the creation snapshot and still lists them.
+- **Tech lead comment**: Asitha Navaratne's implementation guidance in comments is the tech lead input to compare against the written acceptance criteria.
+- **The epic's HTML prototype**: `online-booking-1.4.html` showed a remembered "Test ride requested" state and a desktop email button. BS-3807 overrides both, so they were Bucket A. On 27 Oct 2026 David marked prototype 1.4 "DO NOT USE" and pointed Feature Descriptions at prototype 1.8.
+- **Bucket B (feasibility gap)**: BS-3799 AC4 assumed a country-wide store query, but Randem `GET /distance/nearby` only searches a 300-mile radius around one point. AC3 assumed the website could write missing email flags back to Salesforce, and no write-back API exists.
+- **Bucket C (product contradiction)**: BS-3800 AC2 required nearest-first sorting on `/find-a-store`, while a story note edited the same minute said *"This should not change current store finder behaviour"*. BS-3802 carried both "Interest only" and "Filter stores by model stock" scenarios.
+- **Build order used by `/bearings`**: BS-3799 store filtering, then BS-3800 sorting, then BS-3801..BS-3804 request form, then BS-3805..BS-3806 Engage emails, then BS-3808..BS-3811 entry points, then BS-3813 GTM tracking.

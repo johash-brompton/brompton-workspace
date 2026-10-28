@@ -5,7 +5,7 @@
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3795",
   "ticketType": "BUG",
   "workflowStage": "READY_TO_IMPLEMENT",
-  "recommendedModel": "Claude Opus/Sonnet or GPT-5.6",
+  "recommendedModel": "Tier Deep",
   "frontierEscalationRecommended": true,
   "frontierEscalationReason": "The customer failure is in brompton-cornerstone checkout.js: the shipping country replacement, the subscription Onfido address gate, and the JobRad Austrian payment branch share that file. The code diff must not change JobRad.",
   "targetRepositories": [

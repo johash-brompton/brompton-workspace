@@ -26,3 +26,12 @@ test('a scout run can still read, and a normal chat or ship run keeps branch com
   assert.equal(decide('git checkout -b feature/BS-3799', 'ide'), 'allow');
   assert.equal(decide('git push origin main', 'ship'), 'deny');
 });
+
+test('a scout run can fetch and read origin/dev but cannot pull or switch branches', () => {
+  for (const cmd of ['git fetch --all --prune', 'git show origin/dev:package.json']) {
+    assert.equal(decide(cmd, 'scout'), 'allow', cmd);
+  }
+  for (const cmd of ['git pull', 'git checkout dev']) {
+    assert.equal(decide(cmd, 'scout'), 'deny', cmd);
+  }
+});

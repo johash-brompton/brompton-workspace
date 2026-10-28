@@ -5,7 +5,7 @@
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-1189",
   "ticketType": "STORY",
   "workflowStage": "BLOCKED_ON_PO",
-  "recommendedModel": "Claude Opus/Sonnet or GPT-5.6",
+  "recommendedModel": "Tier Deep",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
@@ -31,7 +31,7 @@
   "artifacts": {
     "brief": ".scratch/work/BS-1189/brief.md",
     "poQuestions": ".scratch/work/BS-1189/po-questions.md",
-    "jiraTechAnalysis": ".scratch/work/BS-1189/jira-tech-analysis.md",
+    "jiraTechAnalysis": null,
     "agentTechSpec": null,
     "implementationPlan": null,
     "prAndQaHandover": null,

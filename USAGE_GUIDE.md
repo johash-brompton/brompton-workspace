@@ -4,7 +4,7 @@ This workspace runs the Brompton ticket workflow in Cursor or Claude Code. The w
 
 It is built on **Andrej Karpathy's 5-Pillar AI Engineering Playbook** (Software 3.0, 3-Layer Compounding LLM Wiki, Spec Invariants, Red-Green Verifier Loops, and the 8 `AGENTS.md` Rules), the **Firstmate Pattern** (Scout Mode vs. Ship Mode), and the **Ponytail 7-Rung Resolution Ladder**.
 
-Eight outputs get a writing pass from `.cursor/skills/humanizer/` before they are saved: the Product Owner question fence, the explanatory sentences in the Jira Technical Analysis, pull request summaries, the QA "what was built" list, `/teach` explanations, the walkthrough and triage prose in `brief.md`, the "How to Defend This in Refinement" sections, and later prose edits to this guide and `README.md`. The Jira block keeps its recommendation, divider, and system or file sections, and the writing pass rewrites the sentences around them. The skill compares sibling stories and runs `scripts/audit-jira-prose.mjs` before the artifact is complete. `brompton-overrides.md` keeps those headings, fences, checklists, paths, and sizing strings such as `BS-XXXX (Y.Y SP — scope)` unchanged.
+The outputs that get a writing pass from `.cursor/skills/humanizer/`, and the step that runs it, are listed only in the scope table of [`brompton-overrides.md`](.cursor/skills/humanizer/brompton-overrides.md).
 
 ---
 
@@ -225,6 +225,7 @@ When the Jira issue type is **Bug** (or you need a root-cause breakdown before c
   8. **Human Review Gate**: Dashboard `manifest.json` gets `ticketType: "BUG"`, `bugTriage`, and `devStoryPoints`. Jira stays read-only.
 - **Files Generated in `.scratch/work/<TICKET-ID>/`**:
   - `brief.md` (from `bug-brief.template.md`): Intake, causal Mermaid, RCA hypothesis table, defendability pitch, fix blast-radius matrix, Bug 3-Bucket summary.
+  - For a security advisory (`/triage-bug SEC-<advisory-id> --advisory`), `brief.md` comes from `advisory-brief.template.md` instead: advisory intake, exposure path, a runtime and dependency inventory read from `origin/dev`, an exposure and remediation matrix, and verification steps. The manifest uses `ticketType: "SECURITY"`.
   - `po-questions.md`: Copy-ready `@QA` repro requests and/or `@PO` behavior/priority questions.
   - `jira-tech-analysis.md`: House-format root cause and fix plan for the Jira Technical Analysis field.
   - `agent-tech-spec.md`: Full 9-Point AI-Agent Spec for `/implement-ticket`.
@@ -365,7 +366,7 @@ Skills name a capability tier. You pick the concrete model in whichever tool you
 
 | Workflow Task / Skill | Default Tier | When to Switch to Tier Deep | When to Escalate to the largest available model |
 | :--- | :--- | :--- | :--- |
-| `/bearings`, `/wiki-lint`, `/extract repo-map` | **Fast** | Rarely needed | Not needed |
+| `/bearings`, `/wiki-lint`, `/extract-architecture repo-map` | **Fast** | Rarely needed | Not needed |
 | `/teach-me` | **Fast** | Deep multi-composable SSR hydration flows | Complex cross-repo architecture debugging |
 | `/refine-story` | **Standard** | Reconciling 3–9 sibling stories in an Epic | Reconciling **10+ stories** with conflicting prototype & edit histories |
 | `/triage-bug` | **Standard** | Multi-repo regressions or deep blast-radius RCA | Nuxt 2 `ssrRef` hydration bugs, **2+ repos**, or **checkout/payment** (Adyen, CycleScheme, JobRad) defects |

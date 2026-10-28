@@ -1,4 +1,12 @@
-# `<TICKET-ID>` — `<Story Title>` (Bug Triage & Probable RCA Brief)
+<!--
+Dashboard parser contract: do not rename or renumber these headings or reorder these fences:
+- `## 1.` (everything above it is the preamble), `## 2.`, `## 3.`, `## 4.`, and an optional `## 5.` for trailing sections
+- `### 2.1`, `### 2.2`, `### 2.3` inside section 2
+- `N. **Q:` question lines and the `- **Your Answer**:` prefix inside `### 2.3`
+- The section 3 matrix: a header row, a separator row, then rows of at least 7 `|` cells with `GREEN` or `RED` in the Status cell
+- `### Bucket A`, `### Bucket B`, `### Bucket C`, in this order, inside section 4, each holding `- ` bullets (a lone `- None` bullet counts as zero)
+-->
+# `<TICKET-ID>`: `<Story Title>` (Bug Triage & Probable RCA Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
 > **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT>` (`<X>` GREEN / `<Y>` RED)
@@ -36,7 +44,7 @@ flowchart TD
 ```
 
 #### Key Culprit / Related Code Snippets
-*Embed the 1–3 exact code blocks so you never have to hunt through files manually.*
+*Embed 1 to 3 exact code blocks, each with its file path and line numbers.*
 
 ```typescript
 // Exact file path and line numbers: e.g. brompton-vsf/composables/...
@@ -52,16 +60,16 @@ flowchart TD
 | **Confidence** | `HIGH` / `MEDIUM` / `LOW` |
 | **Supporting Evidence** | Code citations, logs, HTTP status, git blame / recent change |
 | **Alternative Hypotheses** | 1. ... 2. ... |
-| **Next Verification Step** | Exact check to confirm or falsify before `/implement` |
+| **Next Verification Step** | Exact check to confirm or falsify before `/implement-ticket` |
 
 ---
 
-## 2. How to Defend This Triage & Fix Plan (Your 3-Minute Mental Model)
+## 2. How to Defend This Triage & Fix Plan
 
 ### 2.1 Your 30-Second Triage Pitch (Classification, Severity vs. Priority & Disposition)
 - **Point 1 (What is broken & where)**: ...
-- **Point 2 (Severity vs. Priority — kept separate)**: Severity = ... because ...; Priority = ... because ...
-- **Point 3 (Disposition & blockers)**: Immediate Fix / Schedule / Await clarification / Close — and why
+- **Point 2 (Severity vs. Priority, kept separate)**: Severity = ... because ...; Priority = ... because ...
+- **Point 3 (Disposition & blockers)**: Immediate Fix / Schedule / Await clarification / Close, and why
 
 ### 2.2 Why This Fix Is the Simplest Surgical Path (Ponytail Ladder & Invariants)
 - **What we reuse**: ...
@@ -92,11 +100,11 @@ flowchart TD
 
 ## 4. 3-Bucket Bug Triage & Disposition Summary
 
-### Bucket A — Confirmed & Reproducible in Code (No QA/PO Blockers)
+### Bucket A: Confirmed & Reproducible in Code (No QA/PO Blockers)
 - **Settled Item 1**: *Explanation + code citation / git history evidence. Ready for Fix Plan.*
 
-### Bucket B — Missing Evidence, Environment, or Upstream Constraints (Escalated in `po-questions.md`)
+### Bucket B: Missing Evidence, Environment, or Upstream Constraints (Escalated in `po-questions.md`)
 - **Gap 1**: *What evidence or vendor/env detail is missing + recommended defensive fallback.*
 
-### Bucket C — Product Behavior / Priority Decisions Needed (Escalated in `po-questions.md`)
+### Bucket C: Product Behavior / Priority Decisions Needed (Escalated in `po-questions.md`)
 - **Conflict 1**: *Reading A vs. Reading B (bug vs. intended behavior / priority trade-off) + recommended default.*

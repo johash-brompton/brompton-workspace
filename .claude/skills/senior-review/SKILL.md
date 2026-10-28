@@ -3,7 +3,7 @@ name: senior-review
 description: Performs a Paged-Senior Staff Engineer review of local diffs or technical specs across brompton-vsf, brompton-cornerstone, and brompton-integrations. Audits architectural taste, bloat/abstraction smell, shared-caller regression, cross-system invariants, 11-storefront multi-market impact, and security/PII/GDPR leaks. Use when the user invokes /review, /senior-review, or asks to review local changes before committing.
 ---
 
-# `/review` — Paged-Senior Staff Engineer Diff & Invariant Review Skill
+# `/senior-review` — Paged-Senior Staff Engineer Diff & Invariant Review Skill
 
 Reviews local unpushed code changes (`git diff`) or technical specs with the rigor of a Senior Brompton Staff Engineer who gets paged at 2 AM if production breaks.
 
@@ -15,7 +15,7 @@ Always output this banner first:
 
 ## 2. Review Execution Checklist
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 1: Run read-only `git status` and `git diff` in target repository + read `.scratch/work/<TICKET-ID>/agent-tech-spec.md` (fallback: `jira-tech-analysis.md`)
 - [ ] Step 2: Check Untouched Shared Callers (Read full files importing modified functions)

@@ -3,7 +3,7 @@ name: implement-ticket
 description: Executes an approved Brompton Technical Analysis in Ship Mode using Karpathy's Verifier-First Red-Green Loop, Ponytail 7-Rung Minimalism Ladder, Step Checkpoints, Fail Loud discipline, and Postman collection sync. After lint, a chat with browser tools runs the local storefront smoke and records it on the handover. Use ONLY when the user explicitly invokes /implement, /implement-ticket, or authorizes coding for a ticket.
 ---
 
-# `/implement` — Karpathy Red-Green Verifier Loop Implementation Skill
+# `/implement-ticket` — Karpathy Red-Green Verifier Loop Implementation Skill
 
 Executes an approved ticket specification in **Ship Mode** using **Karpathy's Loop Engineering (Verifier-First Execution)** while strictly obeying all Git/Jira safety guardrails.
 
@@ -25,14 +25,14 @@ Before touching any file in `brompton-vsf`, `brompton-cornerstone`, or `brompton
 2. **Blocker Gate**: If any requirement in the ticket is still `RED`, stop and ask the user whether to:
    - Implement using the documented **Working Fallback**, or
    - Implement only the `GREEN` requirements first.
-3. **Branch Check**: Verify current branch (`git status` / `git branch`). Standard convention is branching from `dev`/`development` (`feature/BS-<NUMBER>-<short-slug>`). Never run `git commit` or `git push`.
+3. **Branch Check**: Verify current branch (`git status` / `git branch`). Run `git fetch --all --prune` first and confirm the base branch matches `origin/dev` (or `origin/development`) before creating the feature branch. Standard convention is branching from `dev`/`development` (`feature/BS-<NUMBER>-<short-slug>`). Never run `git commit` or `git push`.
 4. **Prerequisite Gate**: Read `manifest.json` `dependsOn`. For each prerequisite, read its manifest stage and check that the files or symbols it introduces exist on the current branch. If one is missing, STOP and ask whether to (a) branch from the prerequisite's feature branch, or (b) build only the self-contained parts. Never recreate a prerequisite's file or helper inside this ticket, because two branches would then collide on merge.
 
 ---
 
 ## 3. The Red-Green Verifier Loop
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 1 (Read Before Write): Inspect target files, exports, types, shared callers, and existing `.spec.ts` files
 - [ ] Step 2 (Baseline Lock): Run existing unit tests for untouched shared callers and confirm GREEN baseline
@@ -54,7 +54,7 @@ Copy and track this checklist:
 - **Fail Loud**: If Jest/Vitest or linters cannot execute in the local shell environment, state the exact error loudly and never claim tests passed without running them.
 - **Surgical Isolation**: Never alter shared helper behavior (e.g., `getFilteredStores` or `checkTestRidesAvailableAtStore`) unless the ticket explicitly requires changing `/find-a-store` or the store details page and their locking tests are intentionally updated.
 - **No Git Mutations**: Leave all changes unstaged or staged locally for the developer to inspect. Never run `git commit`, `git push`, or `gh pr create`.
-- **Humanizer pass (embedded, scoped)**: After the handover draft is written, read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md`. Rewrite only the **What Changed** bullets in the pull request fence and the **What was built** bullets in the QA fence. Leave the branch and commit block, both checklists, the local browser smoke lines, the environment bullets, and the test steps unchanged. Keep both fences and their order. The overrides win on conflict.
+- **Humanizer pass (embedded, scoped)**: Read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md` before Step 6; the `/implement-ticket` row of the overrides scope table sets what to rewrite. Rewrite the pull request fence bullets as soon as you draft them, then the QA fence bullets, not in one pass at the end. Keep both fences and their order. The artifact stays clean. Add one chat line: `Humanizer: pr-and-qa-handover.md sections <list>, <n> tells removed (§ids)`. The overrides win on conflict.
 
 ## 4. Repository Command Matrix (run from the repository named, never from this workspace root)
 

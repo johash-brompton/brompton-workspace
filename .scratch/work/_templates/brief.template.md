@@ -1,4 +1,12 @@
-# `<TICKET-ID>` — `<Story Title>` (Colleague Refinement Brief)
+<!--
+Dashboard parser contract: do not rename or renumber these headings or reorder these fences:
+- `## 1.` (everything above it is the preamble), `## 2.`, `## 3.`, `## 4.`, and an optional `## 5.` for trailing sections
+- `### 2.1`, `### 2.2`, `### 2.3` inside section 2
+- `N. **Q:` question lines and the `- **Your Answer**:` prefix inside `### 2.3`
+- The section 3 matrix: a header row, a separator row, then rows of at least 7 `|` cells with `GREEN` or `RED` in the Status cell
+- `### Bucket A`, `### Bucket B`, `### Bucket C`, in this order, inside section 4, each holding `- ` bullets (a lone `- None` bullet counts as zero)
+-->
+# `<TICKET-ID>`: `<Story Title>` (Colleague Refinement Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
 > **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT>` (`<X>` GREEN / `<Y>` RED Requirements)
@@ -7,7 +15,7 @@
 
 ---
 
-## 1. Plain-English Colleague Walkthrough (Zero Manual File-Hunting)
+## 1. Plain-English Colleague Walkthrough
 
 ### 1.1 What the Ticket Asks For (Customer & Business Goal)
 *Connected plain-English explanation of what the customer experiences and what part of the journey this story owns. Define any Brompton/platform terms on first mention.*
@@ -23,7 +31,7 @@ flowchart LR
 ```
 
 #### Key Existing Code Snippets
-*Embed the 1–3 exact code blocks from the repository so you never have to hunt through files manually.*
+*Embed 1 to 3 exact code blocks from the repository, each with its file path and line numbers.*
 
 ```typescript
 // Exact file path and line numbers: e.g. brompton-vsf/composables/...
@@ -31,7 +39,7 @@ flowchart LR
 
 ---
 
-## 2. How to Defend This in Refinement (Your 3-Minute Mental Model)
+## 2. How to Defend This in Refinement
 
 ### 2.1 Your 30-Second Pitch to the Team
 - **Point 1 (What already exists)**: ...
@@ -67,11 +75,11 @@ flowchart LR
 
 ## 4. 3-Bucket Scenario Triage Summary
 
-### Bucket A — Straightforward & Settled (Silently Resolved — Do Not Ask PO)
+### Bucket A: Straightforward & Settled
 - **Settled Item 1**: *Explanation + exact Jira field edit timestamp / comment / code citation.*
 
-### Bucket B — Technical Feasibility Mismatches (Escalated in `po-questions.md`)
+### Bucket B: Technical Feasibility Mismatches (Escalated in `po-questions.md`)
 - **Gap 1**: *Why the current API cannot do what the literal AC states + our recommended plain-English fallback.*
 
-### Bucket C — True Business / Customer Contradictions (Escalated in `po-questions.md`)
+### Bucket C: True Business / Customer Contradictions (Escalated in `po-questions.md`)
 - **Conflict 1**: *Reading A vs. Reading B + our recommended default.*

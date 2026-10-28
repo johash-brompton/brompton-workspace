@@ -810,4 +810,53 @@
   - The local Lighthouse configuration omits the Largest Contentful Paint audit, and no checkout performance test proves that the logo is the LCP element.
   - Fetch priority can improve scheduling but cannot guarantee LCP below 2.5 seconds.
 
+---
 
+## [2026-10-28] evolve | Workflow conflict audit fixes (five chats)
+- **Mode**: `feature`
+- **Why**: The conflict audit traced four symptoms to the workflow itself: analysis ran on a stale local branch with no lockfile coverage, the humanizer fought the templates and could be skipped unseen, chat replies copied the long artifact voice, and wiki citations stood in for opening the file. Each chat below fixed one slice. `.claude/skills` and `.claude/agents` were re-mirrored with `npm run setup` after every chat.
+- **Layer 3 Files Updated**:
+  - Chat 1 (schema and command names): `.scratch/work/_templates/manifest.schema.json` (tier enum, `SECURITY` and `SPIKE`, `(BS|SEC)-` ticket id), 21 `.scratch/work/BS-*/manifest.json` (`recommendedModel` only), the banners in `.scratch/work/BS-3795/brief.md` and `.scratch/work/BS-3798/brief.md`, new `.scratch/work/SEC-CVE-2026-111497/manifest.json`, `scripts/verify-workspace.mjs` (section 4 folder match), and full command names in `AGENTS.md`, `README.md`, `USAGE_GUIDE.md`, `.cursor/rules/00-core-colleague-and-safety.mdc`, `.cursor/skills/humanizer/brompton-overrides.md`, `.scratch/work/_templates/bug-brief.template.md`, two `.cursor/agents/*.md`, and ten `.cursor/skills/*/SKILL.md` bodies.
+  - Chat 2 (contract and always-on rules): `AGENTS.md` (chat reply standard, Repo Freshness Gate, wiki trust gate, "Graphify does not see" list, IDE-chat note), `.cursor/rules/00-core-colleague-and-safety.mdc`, `.cursor/rules/01-brompton-architecture.mdc`, `.cursor/rules/02-ba-triage-discipline.mdc`, all five `.cursor/agents/*.md` (`codebase-navigator`, `colleague-teacher`, `wiki-cartographer`, `ba-refinement-analyst`, `blast-radius-auditor`), `.cursor/skills/bearings/SKILL.md`, and `.wiki/domain/book-a-test-ride.md` (BS-3798 refinement precedents).
+  - Chat 3 (skills and guard test): Step 0b freshness gate in `refine-story`, `triage-bug`, `technical-analysis`, `teach-me`, `wiki-lint`, and `extract-architecture` `SKILL.md`; `implement-ticket/SKILL.md` branch check; dependency files in `extract-architecture` Tier A; `scripts/hooks/guard-shell.mjs` (comment only), `scripts/hooks/guard-shell.test.mjs`, and `scripts/verify-workspace.mjs` (scout `git fetch` and `git show` cases).
+  - Chat 4 (templates and humanizer): `.scratch/work/_templates/brief.template.md`, `bug-brief.template.md`, `po-questions.template.md`, `pr-and-qa-handover.template.md` (no dashes or decorative parentheticals, parser-contract comment), `.cursor/skills/humanizer/brompton-overrides.md` (56 to 47 lines), `.cursor/skills/humanizer/SKILL.md`, the humanizer sections of `refine-story`, `triage-bug`, `technical-analysis`, `sync-ticket`, `implement-ticket`, and `teach-me`, and one-line scope pointers in `AGENTS.md`, `README.md`, and `USAGE_GUIDE.md`.
+  - Chat 5 (tell audit and closeout): new `scripts/audit-prose-tells.mjs` and `scripts/audit-prose-tells.test.mjs`, `scripts/verify-workspace.mjs` (section 4c warn-only and the unit list), `package.json` (`prose:audit` now runs the tell audit; the Jira prose audit moved to `jira-prose:audit` and `test:jira-prose-audit`), and `.wiki/LOG.md`.
+- **Verified**: `npm test` passes every check except the pre-existing `BS-1189/manifest.json` entry that points at a missing `jira-tech-analysis.md`. The tell audit reports 6 errors and 3 warnings across 22 tickets in warn-only mode.
+- **Rule Line Budgets**: `00-core` (27/75), `01-arch` (38/75), `02-triage` (26/75)
+- **Safety unchanged**: Jira remains 100% read-only; Git remains human-controlled; product repos untouched
+- **Gap review follow-up (same day)**: A review of the five chats found gaps, and this pass closed them.
+  - The skills told the agent to print its checklist while rule `00` said not to. Eleven checklist lines in ten `SKILL.md` files now say to track the checklist with the todo tool.
+  - The tell audit is now a skill step. `refine-story` Step 6b, `triage-bug` Step 7, and `sync-ticket` Step 6 run `node scripts/audit-prose-tells.mjs <TICKET-ID>`. Section 4c of `scripts/verify-workspace.mjs` now fails on errors. Six old dashes were reworded in the `BS-3795`, `BS-3798`, `BS-3800`, `BS-3808`, `BS-3813`, and `SEC-CVE-2026-111497` briefs. The `evolve-workflow` tell audit runs `npm run prose:audit` and covers `SEC-*` folders.
+  - The dashboard no longer offers `Largest available model` in `dashboard/public/index.html` or `dashboard/v2/src/features/chrome/new-ticket-form.tsx`. `dashboard/server.mjs` turns any value outside the three tiers into `Tier Standard`, and it keeps `SECURITY` and `SPIKE` as ticket types.
+  - New `.scratch/work/_templates/advisory-brief.template.md`. `triage-bug` has an advisory mode (`--advisory`, `ticketType: "SECURITY"`). The template is registered in the `evolve-workflow` Synchronization Matrix and described in `USAGE_GUIDE.md`.
+  - `BS-1189/manifest.json` `artifacts.jiraTechAnalysis` is now `null`, because the file never existed.
+  - The tier banner sections in `bearings`, `wiki-lint`, `stow-knowledge`, and `sync-ticket` are one sentence each.
+  - Epic-specific examples left in rule `01` and `blast-radius-auditor` are now generic. `technical-analysis` gate 2 and `humanizer/references/jira-quality-standard.md` use the rule `00` fragment wording and allow short sentences.
+  - **Verified**: `npm run setup` re-mirrored `.claude/`. `npm test` passes every check. The tell audit reports 0 errors and 3 warnings across 22 tickets.
+  - **Open**: `SEC-CVE-2026-111497` still cites `brompton-vsf dev @ 0a068e28`. Local `brompton-vsf` and `origin/dev` are now both at `724f0182`, so that brief needs a re-verify. This belongs with the `/wiki-lint` SHA refresh.
+
+
+---
+
+## [2026-10-28] evolve | Remove dashboard v2
+- **Mode**: `cleanup`
+- **Why**: The React dashboard v2 at `/v2` is no longer needed. Nothing in the agentic workflow referenced it.
+- **Files Updated**:
+  - Deleted `dashboard/v2/` (React and Vite source, `dist/`, its own `package.json` and lockfile).
+  - Deleted `.scratch/work/dashboard-v2/` (the parallel-agent build plan and lane files).
+  - `dashboard/server.mjs`: removed the `/v2` static route. The `/` dashboard and `/todos` are unchanged; `/v2` now falls through to the normal 404.
+- **Note**: Earlier entries in this log that name `dashboard/v2/` are history and were left as written.
+
+---
+
+## [2026-10-28] evolve | Dashboard visual redesign
+- **Mode**: `feature`
+- **Why**: The dashboard moves to a three-column workbench (list, document, right rail) with charcoal surfaces, 8px cards, and one accent. Brompton Blue `#002FA7` stays the only accent. `--accent-text` is the same hue lifted for text on dark surfaces. Green, amber, and red stay status colours only.
+- **Files Updated**:
+  - `dashboard/public/styles.css`: new token scale (surfaces, borders, text, accent, status, radius, spacing, type, real shadows for popovers and modals) for dark and light. New top bar, sidebar rows with a status dot, segmented status filter, popover filter tags, ticket header (breadcrumb, chips, node stepper, Next step callout), Dev SP strip, segmented tech-spec modes, right rail, and Knowledge base list. Dead selectors removed.
+  - `dashboard/public/index.html`: top bar with centred search and icon buttons, sidebar header with the Group by menu, readiness segment, and `#ticketRailPane` / `#wikiRailPane`.
+  - `dashboard/public/app.js`: header, stepper, and callout markup; `renderTicketRail` (Details with the properties editor, Agent activity, Acceptance criteria, Related tickets); wiki breadcrumb, Document card, and On this page outline; `publishTicketIndex` for the To do view.
+  - `todos/public/todos.js` and `todos/public/todos.css`: three columns, date groups (Overdue, Today, This week, Later, Not planned, Completed), Open / Doing / Done segment, quick date picks, Copy as Markdown, and a rail with Linked tickets (from `BS-` ids in the title and notes), Details, and History.
+- **Unchanged**: `dashboard/server.mjs`, `todos/routes.mjs`, `todos/store.mjs`, robot JS, the blueprint vendor bundle, and every element id, data attribute, and JS-driven class that `app.js`, `robot-pod.js`, and `todos.js` look up.
+- **Breakpoints**: the rail hides at 1280px and below. The ticket header then shows a Details button that renders the rail above the tabs. Brand text, robot label, and the search shortcut hint hide at 1140px.
+- **Verified**: `npm test` passes every check. Headless screenshots at 1440, 1200, and 1024 px in both themes showed no page errors from the redesign. The Implementation Blueprint still logs `app.requestUpdate is not a function` from `vendor/implementation-blueprint.js` and still renders. The last commit logs the same error, so it predates this change.

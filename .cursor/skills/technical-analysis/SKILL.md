@@ -3,7 +3,7 @@ name: technical-analysis
 description: Generates Technical Analysis artifacts in Scout Mode—(1) a Jira Technical Analysis in the house format recent Website stories use, (2) a full 9-Point AI-Agent Spec, and (3) an adaptive interactive Implementation Blueprint derived from that spec—plus calibrated 0.5-increment Dev Total SPs. Use when the user invokes /tech-spec, /technical-analysis, asks to write the Jira Technical Analysis field for a story, or asks for an implementation blueprint for the Technical Analysis meeting.
 ---
 
-# `/tech-spec` — Technical Analysis (Jira + AI Agent + Implementation Blueprint) & Dev Total SPs
+# `/technical-analysis` — Technical Analysis (Jira + AI Agent + Implementation Blueprint) & Dev Total SPs
 
 Produces three artifacts under `.scratch/work/<TICKET-ID>/`:
 1. **`jira-tech-analysis.md`** — Copy for the Jira **Technical Analysis** field (`customfield_11167`). The fenced block follows the house format used on recent Website stories: a short recommendation, a divider, then one section per external system or repository file, with nested bullets, symbols, and useful line references. A one-file change stays one file section. Story-point arithmetic stays below the fence.
@@ -23,6 +23,7 @@ Always output this banner first:
 
 ```markdown
 - [ ] Step 0 (Pre-Flight Jira Drift Gate): Read `manifest.json` `jiraSync.stale`. If true, or if `node dashboard/jira-sync.mjs check --slot-aware <TICKET-ID>` finds changes, STOP and show the alert. Ask the user to run `/sync-ticket <TICKET-ID>` first so the spec is never written against stale requirements. Continue only if the user explicitly says to proceed anyway.
+- [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read `.scratch/work/<TICKET-ID>/brief.md` (if present) and `.wiki/INDEX.md` + `.wiki/invariants/cross-system-contracts.md`
 - [ ] Step 2: Run `codebase-navigator` (Graphify `query_graph` before broad Grep/Read) to verify exact file paths, signatures, exports, and line numbers
 - [ ] Step 3: Run `blast-radius-auditor` (`graphify affected --depth 2`, plus Grep for Vue templates / Stencil HTML)
@@ -142,7 +143,7 @@ Run these phases in order. Sentence polish must not preserve a repetitive or bad
 Run gates 1–8 on the fenced Jira block. Run gates 2, 3, 5, and 6 on every prose sentence in `agent-tech-spec.md`. The agent spec keeps the nine-point headings from its own template.
 
 1. **Section titles name the system or the file.** `### Bloomreach` and `### pages/Product/Product.vue` pass. `### Files` and `### Where the work lands` fail. The opening paragraph says what should change before the divider.
-2. **Every explanatory sentence has a subject, a verb, and an outcome.** `Allow, deny, and timeout.` and `None: no new environment variable` fail. A field-schema bullet such as `Primary CTA Label (String)` may stay a name and a type. Three or more bullets in a row that start with the same words fail.
+2. **No explanatory fragment hides who acts or what results.** Short sentences are allowed. `Allow, deny, and timeout.` and `None: no new environment variable` fail. A field-schema bullet such as `Primary CTA Label (String)` may stay a name and a type. Three or more bullets in a row that start with the same words fail.
 3. **Cause, then mechanism, then the result.** `A refusal that falls back to New York` fails. Say who acts, what the page or service does, and which result the customer or the caller sees.
 4. **Headings are system or path headings.** `(Step-by-Step)` and `(Current → Proposed)` fail. Use the headings in the template, then delete the ones this story does not need.
 5. **Markets read as behaviour, not as a roster.** Shared behaviour in a sentence, then the differences (usual city, language, missing content). `Same path on Belgium, France, …` fails.
@@ -151,7 +152,8 @@ Run gates 1–8 on the fenced Jira block. Run gates 2, 3, 5, and 6 on every pros
 8. **A cold read works.** Product can read the opening recommendation. A developer can see the files to change without opening `agent-tech-spec.md`. The agent spec still carries the test matrix.
 
 ### Phase C — Humanizer and corpus check
-1. Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. In embedded mode, rewrite explanatory sentences inside the Jira fence and the prose under `## How to Defend This in Refinement` in `agent-tech-spec.md`. Leave house-format headings, paths, symbols, line numbers, the **Open choice** and **Assumption** labels, metadata above the fence, the SP table, and all other agent-spec prose unchanged.
-1b. Project or refresh snippets from the agent spec before this pass. Then rewrite user-facing `implementation-plan.json` titles, outcomes, narratives, decision summaries, and test scenarios in embedded mode. Leave IDs, paths, snippets, contracts, source references, and JSON structure unchanged. Do not rewrite snippet `code`. A cold reader must understand the implementation from the interactive blueprint alone.
+1. Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`; the overrides scope table sets what to rewrite. In embedded mode, rewrite each scoped section as soon as Phases A and B finish for it (each Jira `###` section, then `## How to Defend This in Refinement`), not in one pass at the end.
+1b. Project or refresh snippets from the agent spec before this pass. Then rewrite the scoped `implementation-plan.json` prose node by node. Do not rewrite snippet `code`. A cold reader must understand the implementation from the interactive blueprint alone.
+1c. The artifact stays clean. Add one chat line per file: `Humanizer: <file> sections <list>, <n> tells removed (§ids)`.
 2. Compare the Jira fence with sibling `jira-tech-analysis.md` files. Fixed headings and contractual wording may repeat. Remove or replace copied explanations, disclaimers, glossary sentences, QA cadence, and sizing prose with story-specific evidence. Do not rotate boilerplate through synonyms.
 3. Rerun gates 1–8, then run `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every error and every high-confidence repetition warning. Other warnings require a deliberate read, not mechanical vocabulary changes.

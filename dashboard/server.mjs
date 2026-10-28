@@ -485,7 +485,8 @@ async function readSafeText(filePath) {
   }
 }
 
-const VALID_TICKET_TYPES = new Set(['STORY', 'BUG', 'EPIC', 'TASK']);
+const VALID_TICKET_TYPES = new Set(['STORY', 'BUG', 'EPIC', 'TASK', 'SECURITY', 'SPIKE']);
+const VALID_TIERS = new Set(['Tier Fast', 'Tier Standard', 'Tier Deep']);
 
 /**
  * Infers ticketType for manifests that predate the field, preferring brief.md cues.
@@ -1069,7 +1070,7 @@ async function scaffoldNewTicket(payload) {
   const targetRepositories = Array.isArray(payload.targetRepositories) && payload.targetRepositories.length > 0
     ? payload.targetRepositories
     : ['brompton-vsf'];
-  const recommendedModel = payload.recommendedModel || 'Tier Standard';
+  const recommendedModel = VALID_TIERS.has(payload.recommendedModel) ? payload.recommendedModel : 'Tier Standard';
   const today = new Date().toISOString().slice(0, 10);
   const verifiedCommit = payload.verifiedCommit || DEFAULT_VERIFIED_COMMIT;
 
@@ -1656,6 +1657,9 @@ const server = http.createServer(async (req, res) => {
         const normalized = String(existing.ticketType).toUpperCase();
         existing.ticketType = VALID_TICKET_TYPES.has(normalized) ? normalized : 'STORY';
       }
+      if (existing.recommendedModel !== undefined && !VALID_TIERS.has(existing.recommendedModel)) {
+        existing.recommendedModel = 'Tier Standard';
+      }
       existing.lastUpdated = new Date().toISOString().slice(0, 10);
 
       await fsp.writeFile(manifestPath, JSON.stringify(existing, null, 2) + '\n', 'utf8');
@@ -1792,36 +1796,6 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       return sendJson(res, 404, { error: 'Not Found' });
-    }
-
-    // Dashboard v2. Built files live in dashboard/v2/dist. A path with no file
-    // falls back to the v2 index so the client can route it. The token meta tag
-    // is injected the same way as dashboard/public/index.html.
-    if (req.method === 'GET' && (pathname === '/v2' || pathname.startsWith('/v2/'))) {
-      const V2_DIST_DIR = path.resolve(PUBLIC_DIR, '..', 'v2', 'dist');
-      const relative = pathname === '/v2' || pathname === '/v2/' ? '/index.html' : pathname.slice('/v2'.length);
-      const safeV2Path = path.resolve(V2_DIST_DIR, `.${relative.startsWith('/') ? relative : `/${relative}`}`);
-      const prefix = V2_DIST_DIR.endsWith(path.sep) ? V2_DIST_DIR : `${V2_DIST_DIR}${path.sep}`;
-      const insideDist = safeV2Path.startsWith(prefix);
-      const fileHit = insideDist && fs.existsSync(safeV2Path) && fs.statSync(safeV2Path).isFile();
-      const filePath = fileHit ? safeV2Path : path.join(V2_DIST_DIR, 'index.html');
-      if (!insideDist || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-        return sendJson(res, 404, { error: 'Not Found' });
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      const mime = MIME_TYPES[ext] || 'application/octet-stream';
-      if (path.basename(filePath) === 'index.html') {
-        const html = (await fsp.readFile(filePath))
-          .toString('utf8')
-          .replace('<head>', `<head>\n  <meta name="brommie-token" content="${DASHBOARD_TOKEN}" />`);
-        res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
-        res.end(html);
-        return;
-      }
-      const content = await fsp.readFile(filePath);
-      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-cache' });
-      res.end(content);
-      return;
     }
 
     // 10. Static Files from dashboard/public/

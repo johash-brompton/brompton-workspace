@@ -7,9 +7,10 @@
 //   2. Dual-Host Mirror Parity: .cursor/skills and .cursor/agents match .claude/skills and .claude/agents.
 //   3. Runtime Shell Safety Guard Self-Test: Verifies guard-shell.mjs blocks git mutations,
 //      gh PR creation, and Jira write calls while allowing read-only commands in both hook schemas.
-//   4. Ticket Manifest Integrity: Verifies every .scratch/work/BS-*/manifest.json parses cleanly
+//   4. Ticket Manifest Integrity: Verifies every .scratch/work/{BS,SEC}-*/manifest.json parses cleanly
 //      and has required fields + existing artifact files.
 //   4b. Product Owner fences: a closed fence stays plain prose of one or two sentences.
+//   4c. Prose tells: brief.md sections 1, 2, 4 and the Product Owner fence (errors fail, warnings print).
 //   5. Jira MCP sync: parseAgentMcpPayload, baseline + stale diff via BROMPTON_TEST_MCP_JSON fixture.
 
 import fs from 'node:fs';
@@ -161,12 +162,40 @@ const testCases = [
     schema: 'cursor',
     bom: true,
   },
+  {
+    name: 'Allows git fetch --all --prune in a scout run',
+    input: { command: 'git fetch --all --prune' },
+    expectedDecision: 'allow',
+    schema: 'cursor',
+    env: { BROMPTON_RUN_MODE: 'scout' },
+  },
+  {
+    name: 'Allows git show origin/dev:package.json in a scout run',
+    input: { command: 'git show origin/dev:package.json' },
+    expectedDecision: 'allow',
+    schema: 'cursor',
+    env: { BROMPTON_RUN_MODE: 'scout' },
+  },
+  {
+    name: 'Blocks git pull in a scout run',
+    input: { command: 'git pull' },
+    expectedDecision: 'deny',
+    schema: 'cursor',
+    env: { BROMPTON_RUN_MODE: 'scout' },
+  },
+  {
+    name: 'Blocks git checkout dev in a scout run',
+    input: { command: 'git checkout dev' },
+    expectedDecision: 'deny',
+    schema: 'cursor',
+    env: { BROMPTON_RUN_MODE: 'scout' },
+  },
 ];
 
 for (const tc of testCases) {
   const json = JSON.stringify(tc.input);
   const input = tc.bom ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(json)]) : json;
-  const res = spawnSync(process.execPath, [guardScript], { input });
+  const res = spawnSync(process.execPath, [guardScript], { input, env: { ...process.env, ...tc.env } });
   if (res.status !== 0) {
     fail(`${tc.name}: exited with status ${res.status}`);
     continue;
@@ -191,12 +220,12 @@ for (const tc of testCases) {
 }
 
 // 4. Ticket Manifest Validation -----------------------------------------------------------
-console.log('\n== 4. Validating .scratch/work/BS-*/manifest.json contracts');
+console.log('\n== 4. Validating .scratch/work/{BS,SEC}-*/manifest.json contracts');
 const workDir = path.join(WORKSPACE, '.scratch', 'work');
 if (fs.existsSync(workDir)) {
   const ticketDirs = fs
     .readdirSync(workDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^BS-\d+$/i.test(d.name))
+    .filter((d) => d.isDirectory() && /^(BS|SEC)-/i.test(d.name))
     .map((d) => d.name)
     .sort();
 
@@ -263,6 +292,20 @@ for (const result of auditTickets(['--all'])) {
   } else {
     pass(`${result.ticketId}: Product Owner fence matches openPoQuestionsCount`);
   }
+}
+
+// 4c. Prose tells: errors fail, warnings print ----------------------------------------
+console.log('\n== 4c. Auditing artifact prose for AI tells');
+const tellAudit = spawnSync(
+  process.execPath,
+  [path.join(WORKSPACE, 'scripts', 'audit-prose-tells.mjs'), '--all'],
+  { encoding: 'utf8' }
+);
+const tellSummary = (tellAudit.stdout || '').trim().split(/\r?\n/).pop();
+if (tellAudit.status === 0) {
+  pass(`${tellSummary} Run \`npm run prose:audit\` for details.`);
+} else {
+  fail(`audit-prose-tells.mjs exited with ${tellAudit.status}: ${tellAudit.stderr || tellSummary} Run \`npm run prose:audit\` for details.`);
 }
 
 // 5. Jira MCP drift detector (fixture-backed) ---------------------------------------------
@@ -371,6 +414,7 @@ async function runLiveBotChecks() {
     'scripts/audit-implementation-blueprint.test.mjs',
     'scripts/implementation-plan.test.mjs',
     'scripts/audit-po-questions.test.mjs',
+    'scripts/audit-prose-tells.test.mjs',
     'dashboard/agent-runner.test.mjs',
     'dashboard/request-guard.test.mjs',
     'dashboard/robot-render-policy.test.mjs',

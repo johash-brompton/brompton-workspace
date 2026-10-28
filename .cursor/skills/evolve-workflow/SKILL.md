@@ -23,7 +23,7 @@ Determine which mode applies from the user's prompt:
      - **Triage Leaks**: Questions in `po-questions.md` that could have been auto-resolved in Bucket A with a sharper rule in `.cursor/rules/02-ba-triage-discipline.mdc`.
      - **Invariant Promotions**: Recurring cross-system traps in `.wiki/invariants/` that deserve a 1-line summary in `.cursor/rules/01-brompton-architecture.mdc`.
      - **Template / Skill Gaps**: Repeated manual edits or missing sections in `.scratch/work/_templates/`.
-     - **Humanizer Drift & Tell Audit**: Scan human-facing prose in `.scratch/work/BS-*/` for surviving tells: split-sentence contrasts, three bullets with the same opening, verbless lines under the section 2.2 labels, curly quotes, host-specific model names in banners, and zero-question PO fences longer than two sentences.
+     - **Humanizer Drift & Tell Audit**: Run `npm run prose:audit` (`scripts/audit-prose-tells.mjs --all`, which covers `.scratch/work/BS-*/` and `.scratch/work/SEC-*/`), then scan the same folders by hand for tells the script does not catch: split-sentence contrasts, three bullets with the same opening, verbless lines under the section 2.2 labels, curly quotes, host-specific model names in banners, and zero-question PO fences longer than two sentences.
 2. **Mode B — Feature & Optimization Scaffolder (`/evolve-workflow <request>`)**:
    - Designs and applies a requested improvement, new slash skill, subagent enhancement, or dashboard schema update across all coupled Layer 3 files using the **Layer 3 Synchronization Matrix** below.
 3. **Mode C — Rule Budget & Sync Linter (`/evolve-workflow lint-rules`)**:
@@ -33,7 +33,7 @@ Determine which mode applies from the user's prompt:
 
 ## 3. Execution Checklist & Human Approval Gate
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 1: Read `AGENTS.md`, `.cursor/rules/*.mdc`, and relevant skills/templates/tickets for the requested evolution
 - [ ] Step 2: Run the Anti-Bloat & Safety Invariant Check (<= 75 lines per `.cursor/rules/*.mdc` file; zero weakening of Jira/Git guardrails)
@@ -55,7 +55,7 @@ Whenever you add or modify a workflow capability, verify every applicable row in
 | **Any edit under `.cursor/skills/` or `.cursor/agents/` (Dual-Host Parity)** | 1. The canonical file under `.cursor/`<br>2. Run `.\scripts\setup-workspace.ps1` so `.claude/skills/` and `.claude/agents/` mirror it byte for byte (never hand-edit `.claude/skills` or `.claude/agents`)<br>3. `CLAUDE.md` must still import `AGENTS.md` and every `.cursor/rules/*.mdc` file<br>4. Banners name a tier (`Tier Fast`, `Tier Standard`, `Tier Deep`), never a host tool or specific model |
 | **Hook or MCP change** | 1. `scripts/hooks/guard-shell.ps1` (one script, both payload schemas), `scripts/hooks/hooks.json`, `.claude/settings.json`<br>2. `scripts/mcp.template.json` (the generated `.cursor/mcp.json` and `.mcp.json` stay git-ignored) |
 | **Promoted Cross-System Invariant** | 1. Detailed citation + code proof in `.wiki/invariants/cross-system-contracts.md`<br>2. Concise 1-bullet summary in `.cursor/rules/01-brompton-architecture.mdc` (§2) |
-| **Dashboard Artifact / Template Change** | 1. `.scratch/work/_templates/*.template.md` and/or `manifest.schema.json`<br>2. Generating skill (`refine-story`, `triage-bug`, `technical-analysis`, `implement-ticket`)<br>3. `USAGE_GUIDE.md` artifact description |
+| **Dashboard Artifact / Template Change** | 1. `.scratch/work/_templates/*.template.md` (including `advisory-brief.template.md` for `SECURITY` tickets) and/or `manifest.schema.json`<br>2. Generating skill (`refine-story`, `triage-bug` including advisory mode, `technical-analysis`, `implement-ticket`)<br>3. The template's parser-contract comment, `dashboard/server.mjs` heading parsers, and `scripts/audit-prose-tells.mjs` section scope<br>4. `.cursor/skills/humanizer/brompton-overrides.md` scope table when humanized prose moves<br>5. `USAGE_GUIDE.md` artifact description |
 | **Prose edit to `README.md` or `USAGE_GUIDE.md`** | 1. The edited guide, prose only<br>2. File-mode pass from `.cursor/skills/humanizer/SKILL.md` with `.cursor/skills/humanizer/brompton-overrides.md` (code blocks, commands, link targets, and the model table stay)<br>3. If the set of humanized outputs changes, update `brompton-overrides.md` and the generating skill together |
 
 ---

@@ -10,7 +10,7 @@ Brings a ticket that has already been refined (and maybe tech-specced) up to dat
 Aliases: `/sync-jira BS-XXXX` | `/refresh-story BS-XXXX`
 
 ## 1. Model Fit Banner
-Always output first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Read-Only Product Code & Jira)`
+The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Read-Only Product Code & Jira)`; nothing else goes above the delta report.
 
 ## 2. How detection works (context)
 - The dashboard checks Jira three times a day (morning 09:00, afternoon 14:00, night 20:00, set by optional `JIRA_CHECK_SLOTS` in `.env`) via Cursor CLI and the read-only Atlassian MCP, then records the result in each `manifest.json` under `jiraSync`. A change sets `jiraSync.stale = true` and lists `jiraSync.pendingChanges`. It never edits the markdown documents.
@@ -30,7 +30,7 @@ Always output first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Rea
 - [ ] Step 3: Checkpoint — show the delta and the documents it will touch. Continue at once when the user invoked the command for a delta they already saw.
 - [ ] Step 4: Re-triage with `ba-refinement-analyst` (3 buckets, only for the changed content)
 - [ ] Step 5: Update the documents surgically (rules below), then run the Humanizer pass and the relevant editorial references on the rewritten prose
-- [ ] Step 6: Update manifest.json, including `openPoQuestionsCount`. Run `node scripts/audit-po-questions.mjs BS-XXXX` and resolve every error. Run `node scripts/audit-implementation-blueprint.mjs BS-XXXX` when the blueprint exists and resolve every error, then reset the Jira baseline
+- [ ] Step 6: Update manifest.json, including `openPoQuestionsCount`. Run `node scripts/audit-po-questions.mjs BS-XXXX` and `node scripts/audit-prose-tells.mjs BS-XXXX` and resolve every error. Run `node scripts/audit-implementation-blueprint.mjs BS-XXXX` when the blueprint exists and resolve every error, then reset the Jira baseline
 - [ ] Step 7: Report what changed in each file and what is still open
 ```
 
@@ -50,4 +50,4 @@ Update `requirementsSummary`, `openPoQuestionsCount`, `workflowStage` (`BLOCKED_
 - If `ack` fails, leave `jiraSync` unchanged and say that the Jira check failed. A hand-written baseline is allowed only when a direct Jira read supplied a non-null `issueUpdated`, a `fieldsHash` for the summary, the description, the acceptance criteria, the story notes, and the epic Feature Descriptions, and the comment list. A round `lastSyncedAt` without those hashes is not a baseline.
 
 ## 6. Humanizer pass (embedded, scoped)
-Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. For a changed Jira Technical Analysis fence, also read `references/technical-prose-signals.md`, `references/editorial-strategies.md`, and `references/jira-quality-standard.md`. Rewrite only prose you changed in `brief.md` sections 1, 2, and 4, the `po-questions.md` fence, the Jira Technical Analysis fence, user-facing titles/outcomes/narratives in `implementation-plan.json`, and `## How to Defend This in Refinement` when the decision changes that section. Project or refresh code snippets before this pass. Keep IDs, paths, snippets, snippet code, source references, headings, tables, code, and `BS-XXXX (Y.Y SP — scope)` strings. Overrides win.
+Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md` before Step 5. For a changed Jira Technical Analysis fence, also read `references/technical-prose-signals.md`, `references/editorial-strategies.md`, and `references/jira-quality-standard.md`. What to rewrite is set by the `/sync-ticket` row of the overrides scope table: only prose this delta changed. Project or refresh code snippets first. Rewrite each changed section in embedded mode as you edit it, not in one pass at the end. The artifact stays clean. Add one chat line per file: `Humanizer: <file> sections <list>, <n> tells removed (§ids)`. Overrides win.

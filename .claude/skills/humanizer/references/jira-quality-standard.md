@@ -21,7 +21,7 @@ Do not make the reader open `agent-tech-spec.md` to find the file list. The agen
 - Refer to a sibling ticket only when it owns a prerequisite or an agreed shared behaviour.
 - Do not retell the epic. State the slice this story owns.
 - Include the repository-relative path, the symbol, and the useful line number in the section that changes them.
-- A field list may stay as names and types. An explanatory bullet still needs a subject, a verb, and an outcome.
+- A field list may stay as names and types. An explanatory bullet still says who acts and what results; a short sentence is fine.
 
 ## Section test
 
