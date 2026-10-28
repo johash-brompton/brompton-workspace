@@ -13,10 +13,11 @@ const PALETTE = {
     rubber: 0x1a1f29,
     gap: 0x070b12,
   },
+  // A step darker than the page chrome, so the silhouette holds on a white dashboard.
   light: {
-    shell: 0xd5dce6,
-    plate: 0xb7c2d0,
-    trim: 0x5d6d82,
+    shell: 0xbcc6d3,
+    plate: 0x9eabbc,
+    trim: 0x52627a,
     rubber: 0x3d4a5c,
     gap: 0x101722,
   },
@@ -651,6 +652,48 @@ function createGlowTexture(THREE) {
   return tex;
 }
 
+/** Joins flat geometries, each offset by (x, y), into one non-indexed geometry. Disposes the inputs. */
+function mergeFlatGeometries(THREE, parts) {
+  const attributes = { position: [], normal: [], uv: [] };
+  for (const [geometry, x, y] of parts) {
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    flat.translate(x, y, 0);
+    for (const name of Object.keys(attributes)) attributes[name].push(...flat.attributes[name].array);
+    if (flat !== geometry) flat.dispose();
+    geometry.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(attributes.position, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(attributes.normal, 3));
+  merged.setAttribute('uv', new THREE.Float32BufferAttribute(attributes.uv, 2));
+  return merged;
+}
+
+/** A white streak that fades at both ends and toward the bottom edge. */
+function createVisorGlintTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 16;
+  const ctx = c.getContext('2d');
+  const across = ctx.createLinearGradient(0, 0, 128, 0);
+  across.addColorStop(0, 'rgba(255,255,255,0)');
+  across.addColorStop(0.2, 'rgba(255,255,255,0.22)');
+  across.addColorStop(0.55, 'rgba(255,255,255,0.1)');
+  across.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = across;
+  ctx.fillRect(0, 0, 128, 16);
+  ctx.globalCompositeOperation = 'destination-in';
+  const down = ctx.createLinearGradient(0, 0, 0, 16);
+  down.addColorStop(0, 'rgba(0,0,0,1)');
+  down.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = down;
+  ctx.fillRect(0, 0, 128, 16);
+  const tex = new THREE.CanvasTexture(c);
+  if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function createContactTexture(THREE) {
   const size = 128;
   const c = document.createElement('canvas');
@@ -899,6 +942,16 @@ export function createAgentRobotMesh(THREE, config = {}) {
   mesh(createRoundedBoxGeometry(THREE, 0.66, 0.42, 0.08, 0.04, 4), plateMat, 0, 0.04, 0.22, torso);
   mesh(createRoundedBoxGeometry(THREE, 0.54, 0.1, 0.42, 0.04, 4), trimMat, 0, 0.33, 0, torso);
 
+  // Panel seams: thin dark joins on the torso's side and back faces and under the chest plate,
+  // so the shell reads as fitted panels rather than one moulding.
+  const seams = instances(new THREE.BoxGeometry(1, 1, 1), gapMat, torso, 5);
+  writeInstance(seams, 0, -0.401, 0.0, 0.0, 0, 0, 0, 0.012, 0.38, 0.012);
+  writeInstance(seams, 1, 0.401, 0.0, 0.0, 0, 0, 0, 0.012, 0.38, 0.012);
+  writeInstance(seams, 2, 0, -0.205, 0.251, 0, 0, 0, 0.52, 0.012, 0.012);
+  writeInstance(seams, 3, -0.18, 0.0, -0.251, 0, 0, 0, 0.012, 0.38, 0.012);
+  writeInstance(seams, 4, 0.18, 0.0, -0.251, 0, 0, 0, 0.012, 0.38, 0.012);
+  seams.instanceMatrix.needsUpdate = true;
+
   const coreGroup = new THREE.Group();
   coreGroup.position.set(0, 0.02, 0.28);
   torso.add(coreGroup);
@@ -978,6 +1031,21 @@ export function createAgentRobotMesh(THREE, config = {}) {
   mesh(createRoundedBoxGeometry(THREE, 0.74, 0.4, 0.04, 0.08, 4), gapMat, 0, -0.02, 0.36, head);
   mesh(createRoundedBoxGeometry(THREE, 0.68, 0.34, 0.045, 0.07, 4), glassMat, 0, -0.02, 0.39, head);
 
+  // A soft streak across the top of the visor, above the eyes. Helpers have no environment map,
+  // so without it their glass reads as a flat black slab. Full robots get real reflections instead.
+  if (detail === 'simple') {
+    const visorGlintMat = track(
+      new THREE.MeshBasicMaterial({
+        map: track(createVisorGlintTexture(THREE)),
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        forceSinglePass: true,
+      })
+    );
+    mesh(new THREE.PlaneGeometry(0.58, 0.07), visorGlintMat, -0.03, 0.105, 0.414, head).rotation.z = 0.06;
+  }
+
   const visorScanBeam = mesh(new THREE.PlaneGeometry(0.6, 0.018), scanBeamMat, 0, -0.02, 0.422, head);
   visorScanBeam.visible = false;
 
@@ -986,8 +1054,12 @@ export function createAgentRobotMesh(THREE, config = {}) {
     eye.position.set(side * 0.16, -0.02, 0.42);
     head.add(eye);
     const bar = mesh(createRoundedBoxGeometry(THREE, 0.16, 0.13, 0.016, 0.04, 4), accentMat, 0, 0, 0, eye);
-    const glint = mesh(new THREE.CircleGeometry(0.011, 12), eyeHighlightMat, side * 0.03, 0.03, 0.012, eye);
-    const glintSub = mesh(new THREE.CircleGeometry(0.005, 10), eyeHighlightMat, -side * 0.034, -0.028, 0.012, eye);
+    // Both catch-lights in one mesh, so each eye costs one draw call for them, not two.
+    const glintGeo = mergeFlatGeometries(THREE, [
+      [new THREE.CircleGeometry(0.011, 12), side * 0.03, 0.03],
+      [new THREE.CircleGeometry(0.005, 10), -side * 0.034, -0.028],
+    ]);
+    const glint = mesh(glintGeo, eyeHighlightMat, 0, 0, 0.012, eye);
     const arc = mesh(new THREE.TorusGeometry(0.066, 0.018, 8, 18, Math.PI), accentMat, 0, -0.02, 0.005, eye);
     arc.visible = false;
     const browShutter = mesh(
@@ -1002,7 +1074,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
     eyeGlow.scale.set(0.2, 0.14, 1);
     eyeGlow.position.set(0, 0, 0.01);
     eye.add(eyeGlow);
-    return { group: eye, bar, glint, glintSub, arc, browShutter, eyeGlow, side };
+    return { group: eye, bar, glint, arc, browShutter, eyeGlow, side };
   });
 
   [-1, 1].forEach((s) => {
@@ -2072,7 +2144,6 @@ export function createAgentRobotMesh(THREE, config = {}) {
 
         eye.bar.visible = !happy;
         eye.glint.visible = !happy && !blinking;
-        eye.glintSub.visible = !happy && !blinking;
         eye.arc.visible = happy;
 
         eye.browShutter.visible = browVisible && !happy;
@@ -2237,12 +2308,21 @@ async function createWebglStage(THREE, canvas, options) {
 
   const applyExposure = () => {
     const lightTheme = theme === 'light';
-    renderer.toneMappingExposure = lightTheme ? 1.02 : 1.12;
-    hemi.intensity = lightTheme ? 0.62 : 0.38;
-    key.intensity = lightTheme ? 1.85 : 2.2;
+    renderer.toneMappingExposure = lightTheme ? 0.96 : 1.12;
+    hemi.intensity = lightTheme ? 0.55 : 0.38;
+    key.intensity = lightTheme ? 1.75 : 2.2;
     fill.intensity = lightTheme ? 0.32 : 0.4;
     rim.intensity = lightTheme ? 0.45 : 0.68;
   };
+
+  // The back rim light leans toward the role accent, so each robot carries a faint edge of its colour.
+  const rimBase = new THREE.Color(0xf0c27a);
+  const rimAccent = new THREE.Color();
+  const tintRim = () => {
+    rimAccent.set(accent || '#3b82f6');
+    rim.color.copy(rimBase).lerp(rimAccent, 0.35);
+  };
+  tintRim();
 
   const restingTier = () =>
     selectRenderTier({ ...presentation, visible: true, documentHidden: false, reduceMotion: false, frozen: false });
@@ -2405,7 +2485,10 @@ async function createWebglStage(THREE, canvas, options) {
         status = String(nextStatus || '');
         robot.setStatus(status);
       }
-      if (nextAccent) accent = nextAccent;
+      if (nextAccent && nextAccent !== accent) {
+        accent = nextAccent;
+        tintRim();
+      }
       if (nextProp) prop = nextProp;
       if (nextAccent || nextProp) robot.setRole({ accent: nextAccent, prop: nextProp });
       if (nextState) {
@@ -2528,6 +2611,11 @@ function createFallbackStage(canvas, options) {
   let rafId = 0;
   let waveUntil = 0;
   let dragMotion = { dragging: false, vx: 0, vy: 0 };
+  let activity = 'idle';
+  let actionName = null;
+  let runStatus = '';
+  let fold = 0;
+  const hex = (value) => `#${value.toString(16).padStart(6, '0')}`;
   const actionState = {
     reading: 'refining',
     searching: 'scanning',
@@ -2576,33 +2664,39 @@ function createFallbackStage(canvas, options) {
     ctx.ellipse(0, 62, 46, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Same status lamp and fold as the 3D robot: the head sinks, the eyes narrow, the arms tuck.
+    const lamp = lampForStatus({ status: runStatus, state: activity, action: actionName });
+    const drop = 16 * fold;
+    const eyeH = 8 * (1 - 0.8 * fold);
+
     ctx.fillStyle = plate;
     ctx.beginPath();
     ctx.roundRect(-34, -8, 68, 54, 10);
     ctx.fill();
-    ctx.fillStyle = '#b8883a';
+    ctx.fillStyle = lamp.ring ? hex(PALETTE[lamp.color]) : '#b8883a';
     ctx.beginPath();
     ctx.arc(0, 16, 7, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = shell;
     ctx.beginPath();
-    ctx.roundRect(-40, -74, 80, 56, 14);
+    ctx.roundRect(-40, -74 + drop, 80, 56, 14);
     ctx.fill();
     ctx.fillStyle = '#b8883a';
-    ctx.fillRect(-46, -50, 7, 16);
-    ctx.fillRect(39, -50, 7, 16);
+    ctx.fillRect(-46, -50 + drop, 7, 16);
+    ctx.fillRect(39, -50 + drop, 7, 16);
     ctx.fillStyle = '#0b1220';
     ctx.beginPath();
-    ctx.roundRect(-28, -60, 56, 30, 8);
+    ctx.roundRect(-28, -60 + drop, 56, 30, 8);
     ctx.fill();
     ctx.fillStyle = accent;
-    ctx.fillRect(-16, -50, 10, 8);
-    ctx.fillRect(6, -50, 10, 8);
+    ctx.fillRect(-16, -46 + drop - eyeH / 2, 10, eyeH);
+    ctx.fillRect(6, -46 + drop - eyeH / 2, 10, eyeH);
 
-    const waving = performance.now() < waveUntil;
+    const waving = performance.now() < waveUntil && fold < FOLD_STOW_AT;
+    const tuck = 8 * fold;
     ctx.fillStyle = '#b8883a';
-    ctx.fillRect(-50, 12, 12, 16);
+    ctx.fillRect(-50 + tuck, 12 - tuck, 12, 16);
     if (waving) {
       ctx.save();
       ctx.translate(54, -24);
@@ -2610,7 +2704,7 @@ function createFallbackStage(canvas, options) {
       ctx.fillRect(-6, -16, 12, 16);
       ctx.restore();
     } else {
-      ctx.fillRect(38, 12, 12, 16);
+      ctx.fillRect(38 - tuck, 12 - tuck, 12, 16);
     }
     ctx.restore();
     if (!reduceMotion && visible && !document.hidden) rafId = requestAnimationFrame(draw);
@@ -2625,10 +2719,13 @@ function createFallbackStage(canvas, options) {
 
   return {
     mode: '2d',
-    setAgent({ accent: nextAccent, activityState, action } = {}) {
+    setAgent({ accent: nextAccent, activityState, action, status } = {}) {
       if (nextAccent) accent = nextAccent;
       if (action && actionState[action]) state = actionState[action];
       else if (activityState) state = activityState;
+      if (activityState) activity = activityState;
+      actionName = action || null;
+      if (status !== undefined) runStatus = String(status || '');
       if (reduceMotion) draw(0);
     },
     setTheme(next) {
@@ -2643,7 +2740,10 @@ function createFallbackStage(canvas, options) {
     acknowledge() {
       this.wave();
     },
-    setFold() {},
+    setFold(target) {
+      fold = Math.max(0, Math.min(1, Number(target) || 0));
+      if (reduceMotion) draw(0);
+    },
     setNeighbour() {},
     spinBy() {},
     endSpin() {},
