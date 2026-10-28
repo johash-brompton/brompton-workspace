@@ -198,6 +198,49 @@ function armPose(partial = {}) {
   };
 }
 
+/** Arm targets for a fully folded robot: arms tucked in, forearms folded up against the chest. */
+export const FOLDED_ARMS = {
+  lSX: -0.1,
+  lSZ: -0.05,
+  lEX: -2.2,
+  lHX: 0,
+  lHY: 0,
+  lHZ: 0,
+  rSX: -0.1,
+  rSZ: 0.05,
+  rEX: -2.2,
+  rEZ: 0,
+  rHX: 0,
+  rHY: 0,
+  rHZ: 0,
+};
+/** Past this much fold, the prop, holograms, key deck, and gaze targets are put away. */
+export const FOLD_STOW_AT = 0.35;
+/** How far a parked robot folds: compact, but the visor still shows. */
+export const PARKED_FOLD = 0.85;
+
+/** Blends a pose toward the folded pose. Fold 0 returns the pose unchanged. */
+export function foldPose(pose, fold) {
+  const f = clampTo(Number(fold) || 0, 0, 1);
+  if (f === 0) return pose;
+  const next = { ...pose };
+  for (const [joint, folded] of Object.entries(FOLDED_ARMS)) next[joint] = pose[joint] * (1 - f) + folded * f;
+  if (f >= FOLD_STOW_AT) {
+    next.hologram = null;
+    next.gaze = null;
+    next.holster = null;
+    next.showProp = false;
+    next.showKeyDeck = false;
+  }
+  return next;
+}
+
+/** How folded a robot should rest: parked after a finished or stopped run, otherwise standing. */
+export function restingFold(agent = {}) {
+  const parked = (agent.runStatus === 'done' || agent.runStatus === 'stopped') && agent.activityState === 'idle';
+  return parked ? PARKED_FOLD : 0;
+}
+
 const STATE_POSES = {
   idle: (t, amp) =>
     armPose({
@@ -1406,6 +1449,11 @@ export function createAgentRobotMesh(THREE, config = {}) {
   let ritualPhaseShown = '';
   let pulseAt = -10;
   let pointerNear = 0;
+  const foldSpring = makeSpring(0);
+  let foldTarget = 0;
+  let neighbour = 0;
+  let glanceAt = 6 + Math.random() * 6;
+  let glanceUntil = 0;
   const motionQuery =
     typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduceMotion = Boolean(motionQuery && motionQuery.matches);
@@ -1482,6 +1530,18 @@ export function createAgentRobotMesh(THREE, config = {}) {
     setStatus(next) {
       runStatus = String(next || '');
     },
+    /** 0 stands, 1 folds fully. instant skips the spring, for a robot that arrives folded. */
+    setFold(target, { instant = false } = {}) {
+      foldTarget = clamp(Number(target) || 0, 0, 1);
+      if (instant) snapJoint(foldSpring, foldTarget);
+    },
+    get fold() {
+      return foldSpring.value;
+    },
+    /** Which side the nearest other robot is on (-1 left, 1 right, 0 none), for the idle glance. */
+    setNeighbour(direction) {
+      neighbour = Math.sign(Number(direction) || 0);
+    },
     get ritual() {
       return RITUAL_ACTIONS.includes(actionName) ? ritualPhase(now - ritualStart, reduceMotion) : null;
     },
@@ -1516,6 +1576,19 @@ export function createAgentRobotMesh(THREE, config = {}) {
       const k = quiet ? 1 : 1 - Math.exp(-stepDt * 8);
       const age = t - stateStart;
       const waving = t < waveUntil;
+      // The fold spring overshoots a little on unfolding, which reads as the robot springing open.
+      const fold = clamp(
+        quiet ? snapJoint(foldSpring, foldTarget) : stepJoint(foldSpring, foldTarget, stepDt, 7),
+        -0.05,
+        1
+      );
+      const folded = Math.max(0, fold);
+      torso.position.y = 0.8 - 0.1 * fold;
+      leftArm.shoulderPivot.position.y = 1.02 - 0.1 * fold;
+      rightArm.shoulderPivot.position.y = 1.02 - 0.1 * fold;
+      head.position.y = 1.6 - 0.26 * fold;
+      ringInnerGroup.scale.setScalar(1 - 0.45 * folded);
+      ringOuterGroup.scale.setScalar(1 - 0.45 * folded);
 
       if (quiet && !dragState.active) {
         bankSpring.rx = 0;
@@ -1540,7 +1613,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
         group.position.y = state === 'blocked' ? -0.02 : 0.04;
       } else {
         const bobSpeed = state === 'coding' ? 2.4 : state === 'scanning' ? 2.1 : 1.6;
-        const bobAmp = dragState.active ? 0.012 : state === 'idle' ? 0.016 : 0.028;
+        const bobAmp = (dragState.active ? 0.012 : state === 'idle' ? 0.016 : 0.028) * (1 - 0.8 * folded);
         group.position.y = 0.04 + Math.sin(t * bobSpeed) * bobAmp;
         if (state === 'blocked') group.position.y -= 0.05;
         ringInnerGroup.rotation.y += stepDt * 0.45 * (dragState.active ? 1.5 : 1);
@@ -1549,8 +1622,8 @@ export function createAgentRobotMesh(THREE, config = {}) {
       }
       statusLamp.material.emissiveIntensity = quiet ? 1.05 : 1.12;
 
-      const thrusterScale = dragState.active ? 1.35 : 1.05;
-      thrusterGlow.scale.set(thrusterScale, dragState.active ? 0.42 : 0.32, 1);
+      const thrusterScale = (dragState.active ? 1.35 : 1.05) * (1 - 0.5 * folded);
+      thrusterGlow.scale.set(thrusterScale, (dragState.active ? 0.42 : 0.32) * (1 - 0.5 * folded), 1);
       thrusterCore.scale.y = dragState.active ? 1.25 : 1;
 
       if (!quiet && state === 'celebrating' && age < 1.5) {
@@ -1618,6 +1691,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
       } else {
         pose = (STATE_POSES[state] || STATE_POSES.idle)(t, motionAmp, poseAge);
       }
+      pose = foldPose(pose, folded);
 
       leftArm.shoulderPivot.rotation.x = applyJoint(joints.lSX, pose.lSX);
       leftArm.shoulderPivot.rotation.z = applyJoint(joints.lSZ, pose.lSZ);
@@ -1970,6 +2044,14 @@ export function createAgentRobotMesh(THREE, config = {}) {
         }
       }
 
+      // Now and then an idle robot glances at its nearest neighbour.
+      if (!quiet && neighbour && expression === 'idle' && folded < 0.5 && pointerNear === 0 && t > glanceAt) {
+        glanceUntil = t + 1.3;
+        glanceAt = t + 7 + Math.random() * 7;
+      }
+      const glancing = !quiet && t < glanceUntil && expression === 'idle' && !dragState.active;
+      if (glancing) eyeOx += neighbour * 0.035;
+
       visorScanBeam.visible = showScanBeam && !quiet;
       if (showScanBeam) {
         visorScanBeam.position.y = -0.02 + Math.sin(t * 4.8) * 0.14;
@@ -2011,7 +2093,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
         eye.group.scale.x = lerp(eye.group.scale.x, eyeSx * eyeBoost, k);
         eye.group.scale.y = lerp(
           eye.group.scale.y,
-          (blinking ? 0.07 : eyeSy * asymSy) * eyeBoost,
+          (blinking ? 0.07 : eyeSy * asymSy * (1 - 0.8 * folded)) * eyeBoost,
           Math.min(1, k * 2.4)
         );
         eye.group.rotation.z = lerp(eye.group.rotation.z, rz, k);
@@ -2022,8 +2104,9 @@ export function createAgentRobotMesh(THREE, config = {}) {
       // --- 3. Head Tracking & Torso Twist ----------------------------------
       const idleLook =
         !quiet && !usingGaze && expression === 'idle' && !dragState.active ? Math.sin(t * 0.45) * 0.08 : usingGaze ? 0 : headPan;
-      head.rotation.y = lerp(head.rotation.y, usingGaze ? gazeYaw : look.x * 0.42 + idleLook, k);
-      head.rotation.x = lerp(head.rotation.x, usingGaze ? gazePitch : look.y * 0.24 + headNod, k);
+      const glanceYaw = glancing ? neighbour * 0.38 : 0;
+      head.rotation.y = lerp(head.rotation.y, usingGaze ? gazeYaw : look.x * 0.42 + idleLook + glanceYaw, k);
+      head.rotation.x = lerp(head.rotation.x, (usingGaze ? gazePitch : look.y * 0.24 + headNod) + folded * 0.35, k);
       head.rotation.z = lerp(head.rotation.z, headTiltZ, k);
       torso.rotation.y = lerp(
         torso.rotation.y,
@@ -2135,6 +2218,8 @@ async function createWebglStage(THREE, canvas, options) {
   let action = null;
   let actionLabel = '';
   let status = '';
+  let foldTarget = 0;
+  let neighbour = 0;
   const frozen = Boolean(options.frozen);
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduceMotion = Boolean(motionQuery && motionQuery.matches);
@@ -2174,6 +2259,8 @@ async function createWebglStage(THREE, canvas, options) {
     if (previousState) robot.setState(previousState);
     robot.setAction(action, actionLabel);
     robot.setStatus(status);
+    robot.setFold(foldTarget, { instant: true });
+    robot.setNeighbour(neighbour);
     builtDetail = detail;
     pivot.add(robot.group);
   }
@@ -2350,6 +2437,17 @@ async function createWebglStage(THREE, canvas, options) {
       robot.wave();
       mark();
     },
+    setFold(target, { instant = false } = {}) {
+      const next = Math.max(0, Math.min(1, Number(target) || 0));
+      if (next === foldTarget && !instant) return;
+      foldTarget = next;
+      robot.setFold(foldTarget, { instant });
+      mark();
+    },
+    setNeighbour(direction) {
+      neighbour = Math.sign(Number(direction) || 0);
+      robot.setNeighbour(neighbour);
+    },
     /** Click response: stamps the packet during a ritual so the work is not interrupted, otherwise waves. */
     acknowledge() {
       if (robot.ritual) robot.stamp();
@@ -2392,6 +2490,7 @@ async function createWebglStage(THREE, canvas, options) {
         programs: renderer.info.programs?.length || 0,
         frameMsP95: sorted[index] || 0,
         frames: sorted.length,
+        fold: Number(robot.fold.toFixed(2)),
       };
     },
     dispose() {
@@ -2544,6 +2643,8 @@ function createFallbackStage(canvas, options) {
     acknowledge() {
       this.wave();
     },
+    setFold() {},
+    setNeighbour() {},
     spinBy() {},
     endSpin() {},
     setDragMotion(motion = {}) {

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  FOLDED_ARMS,
+  FOLD_STOW_AT,
+  PARKED_FOLD,
+  foldPose,
+  restingFold,
   HOLSTER_SPOTS,
   PACKET_POINTER_REACH,
   RITUAL_ACTIONS,
@@ -14,6 +19,46 @@ import {
   lampForStatus,
   stepJoint,
 } from './public/robot-companion.js';
+
+const samplePose = {
+  ...Object.fromEntries(Object.keys(FOLDED_ARMS).map((joint, index) => [joint, 0.1 * index - 0.5])),
+  hologram: 'doc',
+  gaze: 'doc',
+  holster: 'back',
+  showProp: false,
+  showKeyDeck: true,
+};
+
+test('an unfolded robot keeps its pose exactly', () => {
+  assert.equal(foldPose(samplePose, 0), samplePose);
+});
+
+test('a fully folded robot tucks every arm joint and puts its props away', () => {
+  const folded = foldPose(samplePose, 1);
+  for (const [joint, value] of Object.entries(FOLDED_ARMS)) assert.equal(folded[joint], value, joint);
+  assert.equal(folded.hologram, null);
+  assert.equal(folded.gaze, null);
+  assert.equal(folded.holster, null);
+  assert.equal(folded.showProp, false);
+  assert.equal(folded.showKeyDeck, false);
+});
+
+test('a slightly folded robot is between the poses and keeps its hologram', () => {
+  const partly = foldPose(samplePose, FOLD_STOW_AT / 2);
+  assert.ok(partly.lEX < samplePose.lEX && partly.lEX > FOLDED_ARMS.lEX, String(partly.lEX));
+  assert.equal(partly.hologram, 'doc');
+  assert.equal(samplePose.lEX, Object.keys(FOLDED_ARMS).indexOf('lEX') * 0.1 - 0.5, 'input pose is not mutated');
+});
+
+test('only a finished or stopped robot that has gone idle parks folded', () => {
+  assert.equal(restingFold({ runStatus: 'done', activityState: 'idle' }), PARKED_FOLD);
+  assert.equal(restingFold({ runStatus: 'stopped', activityState: 'idle' }), PARKED_FOLD);
+  assert.equal(restingFold({ runStatus: 'done', activityState: 'celebrating' }), 0);
+  assert.equal(restingFold({ runStatus: 'error', activityState: 'blocked' }), 0);
+  assert.equal(restingFold({ runStatus: 'running', activityState: 'coding' }), 0);
+  assert.equal(restingFold({ runStatus: 'idle', activityState: 'idle' }), 0, 'Brommie on standby stands');
+  assert.equal(restingFold(), 0);
+});
 
 test('every action pose keeps the role prop visible on a holster', () => {
   const { actionPoseDetails } = getRobotPoseContract();

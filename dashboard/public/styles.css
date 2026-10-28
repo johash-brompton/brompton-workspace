@@ -3843,6 +3843,13 @@ kbd {
 .robot-companion-overlay.is-dragging {
   transition: none !important;
 }
+/* The robot folds up first (robot-pod.js FOLD_MS), then the pod drops and fades. */
+.robot-companion-overlay.is-leaving {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+  transition: opacity 0.25s ease-in 0.35s, transform 0.25s ease-in 0.35s;
+}
+.robot-companion-overlay.is-leaving * { pointer-events: none !important; }
 @keyframes robotPodIn {
   from { opacity: 0; transform: translateY(18px) scale(0.92); }
   to { opacity: 1; transform: none; }
