@@ -525,6 +525,24 @@ function createRoundedBoxGeometry(THREE, width, height, depth, radius = 0.08, se
 }
 
 /**
+ * A tube that flares at both ends, like a brazed lug on a Brompton frame joint.
+ * Open-ended: the ends sit inside the parts it joins.
+ */
+function createLugGeometry(THREE, waistRadius, endRadius, height, segments = 14) {
+  const h = height / 2;
+  const points = [
+    [endRadius, -h],
+    [endRadius * 0.9 + waistRadius * 0.1, -h * 0.8],
+    [waistRadius * 1.04, -h * 0.45],
+    [waistRadius, 0],
+    [waistRadius * 1.04, h * 0.45],
+    [endRadius * 0.9 + waistRadius * 0.1, h * 0.8],
+    [endRadius, h],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  return new THREE.LatheGeometry(points, segments);
+}
+
+/**
  * Generates a bright procedural studio environment map using PMREMGenerator so
  * metallic armor and brass joints shine brightly without external HDR textures.
  */
@@ -828,7 +846,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
   torso.position.y = 0.8;
   group.add(torso);
 
-  mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.24, 16), bronzeMat, 0, -0.34, 0, torso);
+  mesh(createLugGeometry(THREE, 0.165, 0.215, 0.24, 18), bronzeMat, 0, -0.34, 0, torso);
   const pistonGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.24, 10);
   const pistons = instances(pistonGeo, brassMat, torso, 2);
   [-1, 1].forEach((s, index) => writeInstance(pistons, index, s * 0.19, -0.33, 0.08));
@@ -882,8 +900,25 @@ export function createAgentRobotMesh(THREE, config = {}) {
     keys.instanceMatrix.needsUpdate = true;
   }
 
-  mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.18, 20), bronzeMat, 0, 1.19, 0);
-  mesh(new THREE.TorusGeometry(0.155, 0.022, 10, 28), brassMat, 0, 1.19, 0).rotation.x = Math.PI / 2;
+  // Neck hinge, after the Brompton frame hinge: clamp plates either side of a brass pin,
+  // with the clamp lever across the front.
+  mesh(createLugGeometry(THREE, 0.12, 0.15, 0.18, 20), bronzeMat, 0, 1.19, 0);
+  const neckClamp = instances(new THREE.BoxGeometry(1, 1, 1), trimMat, group, 3);
+  writeInstance(neckClamp, 0, -0.075, 1.2, 0.11, 0, 0, 0, 0.045, 0.14, 0.09);
+  writeInstance(neckClamp, 1, 0.075, 1.2, 0.11, 0, 0, 0, 0.045, 0.14, 0.09);
+  writeInstance(neckClamp, 2, 0.02, 1.155, 0.165, 0, 0, 0.22, 0.2, 0.032, 0.03);
+  neckClamp.instanceMatrix.needsUpdate = true;
+  mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.21, 14), brassMat, 0, 1.225, 0.11).rotation.z = Math.PI / 2;
+
+  // Main tube: one curved frame tube from the hover base, behind the waist and torso, up to the neck hinge.
+  const mainTubeCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.4, -0.16),
+    new THREE.Vector3(0, 0.54, -0.31),
+    new THREE.Vector3(0, 0.82, -0.33),
+    new THREE.Vector3(0, 1.06, -0.27),
+    new THREE.Vector3(0, 1.18, -0.1),
+  ]);
+  mesh(new THREE.TubeGeometry(mainTubeCurve, 16, 0.032, 6, false), trimMat);
 
   const head = new THREE.Group();
   head.position.y = 1.6;
@@ -951,14 +986,22 @@ export function createAgentRobotMesh(THREE, config = {}) {
 
   const fingerGeo = new THREE.BoxGeometry(0.03, 0.08, 0.032);
   track(fingerGeo);
+  const clampGeo = new THREE.BoxGeometry(1, 1, 1);
   const makeArticulatedArm = (side) => {
     const shoulderPivot = new THREE.Group();
     shoulderPivot.rotation.order = 'ZYX';
     shoulderPivot.position.set(side * 0.6, 1.02, 0);
     group.add(shoulderPivot);
     mesh(createRoundedBoxGeometry(THREE, 0.24, 0.16, 0.24, 0.04, 4), plateMat, side * 0.06, 0.03, 0, shoulderPivot);
-    mesh(new THREE.SphereGeometry(0.105, 16, 16), brassMat, 0, 0, 0, shoulderPivot);
-    mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.26, 14), bronzeMat, side * 0.03, -0.17, 0, shoulderPivot);
+    // Shoulder hinge: a brass drum whose end shows through clamp collars on the plate faces,
+    // with a small lever on the front collar.
+    mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.28, 18), brassMat, 0, 0, 0, shoulderPivot).rotation.x = Math.PI / 2;
+    const shoulderClamp = instances(clampGeo, trimMat, shoulderPivot, 3);
+    writeInstance(shoulderClamp, 0, 0, 0, 0.125, 0, 0, 0, 0.2, 0.2, 0.024);
+    writeInstance(shoulderClamp, 1, 0, 0, -0.125, 0, 0, 0, 0.2, 0.2, 0.024);
+    writeInstance(shoulderClamp, 2, side * 0.04, -0.055, 0.15, 0, 0, side * 0.4, 0.026, 0.11, 0.022);
+    shoulderClamp.instanceMatrix.needsUpdate = true;
+    mesh(createLugGeometry(THREE, 0.058, 0.08, 0.26), bronzeMat, side * 0.03, -0.17, 0, shoulderPivot);
 
     const elbowPivot = new THREE.Group();
     elbowPivot.rotation.order = 'ZYX';
