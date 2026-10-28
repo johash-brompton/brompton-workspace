@@ -35,3 +35,21 @@ test('the role badge uses primary text rather than the raw accent as its label c
   const rule = css.slice(css.indexOf('.robot-role-badge {'), css.indexOf('.robot-zone-pill'));
   assert.match(rule, /color:\s*var\(--text-primary\)/);
 });
+
+test('long bubble text wraps and is clipped inside the rounded thought bubble', () => {
+  const css = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'styles.css'), 'utf8');
+  const ruleFor = (selector) => {
+    const start = css.indexOf(`${selector} {`);
+    assert.ok(start >= 0, selector);
+    return css.slice(start, css.indexOf('}', start));
+  };
+  const bubble = ruleFor('.robot-bubble');
+  assert.match(bubble, /overflow-wrap:\s*anywhere/);
+  assert.match(bubble, /-webkit-line-clamp:\s*3/);
+  assert.doesNotMatch(bubble, /text-wrap:\s*balance/);
+  const thought = ruleFor('.robot-thought');
+  assert.match(thought, /overflow:\s*hidden/);
+  assert.match(thought, /border-radius:\s*inherit/);
+  assert.match(ruleFor('.robot-hook-hint'), /overflow-wrap:\s*anywhere/);
+  assert.match(ruleFor('.robot-reply-snippet'), /overflow-wrap:\s*anywhere/);
+});

@@ -7,8 +7,10 @@ export const HOOK_FRESH_MS = 3 * 60 * 1000;
 export const CLAIM_WINDOW_MS = 2000;
 export const CELEBRATE_MS = 8000;
 export const PARKED_CURSOR_TTL_MS = 60_000;
+export const PARKED_HELPER_TTL_MS = 12_000;
 export const FALLBACK_IDLE_MS = 45_000;
 export const STUCK_CURSOR_MS = 15 * 60 * 1000;
+export const WAITING_CURSOR_TTL_MS = 10 * 60 * 1000;
 export const TIMELINE_LIMIT = 12;
 export const MESSAGE_LIMIT = 40;
 export const MAX_SESSIONS = 8;
@@ -86,6 +88,13 @@ const SKILL_PATTERN =
 
 export const SUBAGENT_HOLD_MS = 10_000;
 export const SUBAGENT_SLOT_MS = 30 * 60 * 1000;
+
+// Only events from a turn in progress may summon a robot. A close, a stop, or a
+// late tool result for a chat the dashboard does not know must not create one.
+const CREATING_EVENTS = new Set(['beforeSubmitPrompt', 'preToolUse', 'subagentStart', 'afterAgentThought']);
+// Results that can arrive after the turn already ended. They never revive a finished robot.
+const LATE_EVENTS = new Set(['postToolUse', 'postToolUseFailure', 'afterAgentResponse', 'subagentStop', 'stop', 'sessionEnd']);
+const FINISHED_STATUSES = new Set(['done', 'error', 'stopped']);
 
 const SUBAGENT_ROLE = {
   explore: 'codebase-navigator',
@@ -177,14 +186,15 @@ export function summariseHookPayload(payload) {
   const commandSummary = toolName === 'Shell' || source.command ? shortCommand(toolInput.command || source.command || '') : '';
   let skillId = null;
   let ticketId = null;
+  let pathTicketId = null;
   if (typeof source.prompt === 'string' && source.prompt) {
     const found = skillFromPrompt(source.prompt);
     skillId = found.skillId;
     ticketId = found.ticketId;
   }
-  if (!ticketId && filePath) {
+  if (filePath) {
     const match = filePath.match(/BS-\d+/i);
-    if (match) ticketId = match[0].toUpperCase();
+    if (match) pathTicketId = match[0].toUpperCase();
   }
   return {
     eventName,
@@ -198,6 +208,7 @@ export function summariseHookPayload(payload) {
     commandSummary,
     skillId,
     ticketId,
+    pathTicketId,
     status: String(source.status || source.final_status || source.reason || ''),
   };
 }
@@ -324,6 +335,7 @@ function blankSession(id, source, now) {
     name: source === 'bot' ? 'Bot' : 'Cursor',
     role: 'lead-liaison',
     ticketId: null,
+    ticketSource: null,
     skillId: null,
     slashCommand: null,
     zone: 'codebase-vault',
@@ -347,9 +359,37 @@ function blankSession(id, source, now) {
   };
 }
 
+const validTicket = (value) => (value && /^BS-\d+$/i.test(value) ? String(value).toUpperCase() : null);
+
+/**
+ * A ticket named in the prompt wins for the whole chat. A ticket seen only in a
+ * file path labels the robot until the next prompt, and never replaces a prompt
+ * ticket. Helpers keep the ticket they inherited from their parent.
+ */
+function learnTicket(session, event) {
+  const promptTicket = validTicket(event.ticketId);
+  if (promptTicket) {
+    session.ticketId = promptTicket;
+    session.ticketSource = 'prompt';
+    return;
+  }
+  if (event.eventName === 'beforeSubmitPrompt') {
+    if (session.ticketSource === 'path') {
+      session.ticketId = null;
+      session.ticketSource = null;
+    }
+    return;
+  }
+  const pathTicket = validTicket(event.pathTicketId);
+  if (pathTicket && !session.ticketId && !session.parentId) {
+    session.ticketId = pathTicket;
+    session.ticketSource = 'path';
+  }
+}
+
 function learnSkill(session, event) {
   if (event.skillId && SKILL_AGENT_PROFILE[event.skillId]) session.skillId = event.skillId;
-  if (event.ticketId && /^BS-\d+$/i.test(event.ticketId)) session.ticketId = String(event.ticketId).toUpperCase();
+  learnTicket(session, event);
   if (session.skillId) {
     const profile = SKILL_AGENT_PROFILE[session.skillId];
     const ticket = session.ticketId || '';
@@ -412,12 +452,21 @@ function setAction(session, action, label) {
   session.actionLabel = action ? String(label || '') : '';
 }
 
-function detailForTool(event) {
+/** The last two path segments, so a bubble names the file without a long unbreakable path. */
+export function bubblePath(filePath) {
+  const parts = String(filePath || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter(Boolean);
+  return parts.slice(-2).join('/');
+}
+
+export function detailForTool(event) {
   const tool = String(event.toolName || 'tool').replace(/^MCP:/i, '');
   if (isQuestionTool(tool)) return 'Waiting for you';
   if (event.commandSummary === 'running tests') return 'running tests';
-  if (event.filePath && CODE_TOOLS.has(tool)) return `editing ${event.filePath}`;
-  if (event.filePath) return `reading ${event.filePath}`;
+  if (event.filePath && CODE_TOOLS.has(tool)) return `editing ${bubblePath(event.filePath)}`;
+  if (event.filePath) return `reading ${bubblePath(event.filePath)}`;
   if (event.commandSummary) return event.commandSummary;
   if (tool.startsWith('MCP') || event.toolName?.startsWith('MCP:')) return `checking ${tool}`;
   return tool || 'working';
@@ -428,6 +477,7 @@ function applyEventToSession(session, event, now) {
   const name = event.eventName;
   let activity = session.activityState || 'scanning';
   let detail = '';
+  let timelineLabel = '';
 
   if (name === 'sessionStart') {
     activity = session.skillId ? SKILL_AGENT_PROFILE[session.skillId].state : 'scanning';
@@ -452,21 +502,16 @@ function applyEventToSession(session, event, now) {
   } else if (name === 'subagentStop') {
     activity = 'scanning';
     detail = `${event.subagentType || 'subagent'} finished`;
-  } else if (name === 'preToolUse' || name === 'postToolUse') {
+  } else if (name === 'preToolUse' || name === 'postToolUse' || name === 'postToolUseFailure') {
+    // A failed tool (a non-zero exit, a missing file) is routine work, so the
+    // bubble keeps saying what the agent was doing and only the timeline notes it.
     activity = stateForTool(event.toolName, event.commandSummary);
     detail = detailForTool(event);
+    if (name === 'postToolUseFailure') timelineLabel = `${String(event.toolName || 'tool').replace(/^MCP:/i, '')} returned an error`;
     session.runStatus = activity === 'blocked' ? 'waiting' : 'running';
     session.parkedAt = null;
-  } else if (name === 'postToolUseFailure') {
-    activity = 'reviewing';
-    detail = `${event.toolName || 'tool'} failed`;
-    session.runStatus = 'running';
   } else if (name === 'stop') {
-    if (session.activityState === 'blocked' || session.runStatus === 'waiting') {
-      activity = 'blocked';
-      detail = 'Waiting for you';
-      session.runStatus = 'waiting';
-    } else if (event.status === 'error') {
+    if (event.status === 'error') {
       activity = 'blocked';
       detail = 'stopped with an error';
       session.runStatus = 'error';
@@ -477,6 +522,10 @@ function applyEventToSession(session, event, now) {
       session.runStatus = 'stopped';
       session.zone = 'idle-lounge';
       session.parkedAt = now;
+    } else if (session.activityState === 'blocked' || session.runStatus === 'waiting') {
+      activity = 'blocked';
+      detail = 'Waiting for you';
+      session.runStatus = 'waiting';
     } else {
       activity = 'celebrating';
       detail = '';
@@ -493,6 +542,11 @@ function applyEventToSession(session, event, now) {
     detail = name || 'working';
   }
 
+  // Helpers have no question dialog of their own, so they never wait for the developer.
+  if (session.parentId && session.runStatus === 'waiting') {
+    session.runStatus = 'running';
+    if (activity === 'blocked') activity = 'scanning';
+  }
   session.activityState = activity;
   session.message = describe(activity, session.ticketId, detail);
   // The afterAgentThought hook is not registered: a late reply races the CLI
@@ -521,7 +575,7 @@ function applyEventToSession(session, event, now) {
     nextLabel = session.actionLabel;
   }
   setAction(session, nextAction, nextLabel);
-  pushTimeline(session, detail || session.message, now);
+  pushTimeline(session, timelineLabel || detail || session.message, now);
   touch(session, now);
 }
 
@@ -562,6 +616,11 @@ function ensureCursorSession(state, conversationId, now, helperOf = null) {
     if (helperOf) {
       session.parentId = helperOf.parentId;
       session.subagentType = helperOf.subagentType || '';
+      const parent = state.sessions.find((item) => item.id === helperOf.parentId);
+      if (parent?.ticketId) {
+        session.ticketId = parent.ticketId;
+        session.ticketSource = 'parent';
+      }
       refreshIdentity(session);
     }
     state.sessions.push(session);
@@ -572,11 +631,16 @@ function ensureCursorSession(state, conversationId, now, helperOf = null) {
 export function applyHookToSession(state, event, now) {
   if (!event?.conversationId) return false;
   if (isBotOwned(state, event.conversationId)) return false;
+  const existing = state.sessions.find((item) => item.id === event.conversationId);
+  if (!existing && !CREATING_EVENTS.has(event.eventName)) return false;
+  if (existing && FINISHED_STATUSES.has(existing.runStatus) && LATE_EVENTS.has(event.eventName)) return false;
   const slot = event.parentToolCallId ? state.subagentSlots?.[event.parentToolCallId] : null;
-  const session = ensureCursorSession(state, event.conversationId, now, slot);
+  const session = existing || ensureCursorSession(state, event.conversationId, now, slot);
   if (!session) return false;
-  applyEventToSession(session, event, now);
-  if (event.eventName === 'stop' || event.eventName === 'sessionEnd') parkHelpers(state, session.id, now);
+  const ending = event.eventName === 'stop' || event.eventName === 'sessionEnd';
+  if (session.parentId && ending) parkHelper(session, event.status, now);
+  else applyEventToSession(session, event, now);
+  if (ending) parkHelpers(state, session.id, now);
   return true;
 }
 
@@ -587,7 +651,7 @@ function ownerOf(state, conversationId) {
 }
 
 function parkHelper(helper, status, now) {
-  if (!helper || helper.runStatus === 'done' || helper.runStatus === 'stopped') return false;
+  if (!helper || FINISHED_STATUSES.has(helper.runStatus)) return false;
   helper.runStatus = status === 'error' ? 'error' : 'done';
   helper.activityState = status === 'error' ? 'blocked' : 'celebrating';
   helper.zone = 'idle-lounge';
@@ -621,13 +685,48 @@ function trackSubagent(state, event, now) {
     return true;
   }
   if (event.eventName === 'subagentStop') {
-    const slot = event.subagentId ? state.subagentSlots[event.subagentId] : null;
+    let slotId = event.subagentId && state.subagentSlots[event.subagentId] ? event.subagentId : null;
+    if (!slotId && !event.childConversationId) {
+      const mine = Object.entries(state.subagentSlots).filter(
+        ([, item]) => item.parentId === parentId && (!event.subagentType || item.subagentType === event.subagentType)
+      );
+      if (mine.length === 1) slotId = mine[0][0];
+    }
+    const slot = slotId ? state.subagentSlots[slotId] : null;
     const childId = event.childConversationId || slot?.childId;
+    if (slotId) delete state.subagentSlots[slotId];
     if (event.subagentId) delete state.subagentSlots[event.subagentId];
     const helper = childId ? state.sessions.find((session) => session.id === childId) : null;
-    return parkHelper(helper, event.status, now);
+    if (helper) return parkHelper(helper, event.status, now);
+    let changed = false;
+    for (const orphan of unclaimedHelpers(state, parentId, slot?.subagentType || event.subagentType)) {
+      if (parkHelper(orphan, event.status, now)) changed = true;
+    }
+    return changed;
   }
   return false;
+}
+
+/**
+ * Live helpers of a parent that no open subagent slot still owns. When Cursor
+ * omits the child id on subagentStop, these are the only robots it can mean:
+ * the ones of the same subagent type, or the single live helper if there is one.
+ */
+function unclaimedHelpers(state, parentId, subagentType) {
+  const owned = new Set(
+    Object.values(state.subagentSlots || {})
+      .map((slot) => slot.childId)
+      .filter(Boolean)
+  );
+  const live = state.sessions.filter(
+    (session) =>
+      session.parentId === parentId &&
+      !owned.has(session.id) &&
+      (session.runStatus === 'running' || session.runStatus === 'waiting')
+  );
+  const sameType = subagentType ? live.filter((session) => session.subagentType === subagentType) : [];
+  if (sameType.length) return sameType;
+  return live.length === 1 ? live : [];
 }
 
 /** Replays a child's held events once its parent tool call is known. */
@@ -648,12 +747,14 @@ export function ingestHook(state, event, now = Date.now()) {
   const tracked = trackSubagent(state, event, now);
   if (isBotOwned(state, event.conversationId)) return tracked;
 
-  const known = state.sessions.some((session) => session.id === event.conversationId);
   const slot = event.parentToolCallId ? state.subagentSlots?.[event.parentToolCallId] : null;
   if (slot) {
     slot.childId = event.conversationId;
     releaseHeld(state, event.conversationId, slot, now);
-  } else if (!known && !event.parentToolCallId && openSlotWaiting(state, now)) {
+  }
+  const known = state.sessions.some((session) => session.id === event.conversationId);
+  if (!known && !CREATING_EVENTS.has(event.eventName)) return tracked;
+  if (!slot && !known && !event.parentToolCallId && event.eventName !== 'subagentStart' && openSlotWaiting(state, now)) {
     // A subagent thinks before its first tool call, and that event has no parent id yet.
     state.held.push({ at: now, event });
     if (state.held.length > 50) state.held.splice(0, state.held.length - 50);
@@ -831,7 +932,10 @@ export function markSession(state, sessionId, { runStatus, activityState, messag
 
 export function dismissSession(state, sessionId) {
   const before = state.sessions.length;
-  state.sessions = state.sessions.filter((session) => session.id !== sessionId);
+  state.sessions = state.sessions.filter((session) => session.id !== sessionId && session.parentId !== sessionId);
+  for (const [id, slot] of Object.entries(state.subagentSlots || {})) {
+    if (slot.parentId === sessionId) delete state.subagentSlots[id];
+  }
   for (const [chatId, owner] of Object.entries(state.aliases)) {
     if (owner === sessionId) delete state.aliases[chatId];
   }
@@ -1130,7 +1234,7 @@ function parkCelebrating(session, now) {
   session.zone = 'idle-lounge';
   if (session.source !== 'bot' && !session.parentId) session.role = 'lead-liaison';
   session.message = session.ticketId ? `Parked after ${session.ticketId}.` : 'Standing by.';
-  session.parkedAt = now;
+  session.parkedAt = session.parkedAt || now;
   touch(session, now);
 }
 
@@ -1158,7 +1262,7 @@ export function sweep(state, now = Date.now()) {
     if (now - slot.at > SUBAGENT_SLOT_MS) delete state.subagentSlots[id];
   }
   for (const session of state.sessions) {
-    if (!session.parentId || session.runStatus !== 'running') continue;
+    if (!session.parentId || !(session.runStatus === 'running' || session.runStatus === 'waiting')) continue;
     const parent = state.sessions.find((item) => item.id === session.parentId);
     const parentLive = parent && (parent.runStatus === 'running' || parent.runStatus === 'waiting');
     if (!parentLive && parkHelper(session, 'done', now)) changed = true;
@@ -1168,6 +1272,12 @@ export function sweep(state, now = Date.now()) {
     const updated = new Date(session.updatedAt).getTime();
     if (session.activityState === 'celebrating' && now - updated > CELEBRATE_MS) {
       parkCelebrating(session, now);
+      changed = true;
+    } else if (session.source === 'cursor' && session.runStatus === 'waiting' && now - updated > WAITING_CURSOR_TTL_MS) {
+      session.runStatus = 'done';
+      setAction(session, null, '');
+      parkCelebrating(session, now);
+      session.message = 'No answer came back, so this robot parked.';
       changed = true;
     } else if (
       session.source === 'cursor' &&
@@ -1185,7 +1295,7 @@ export function sweep(state, now = Date.now()) {
   state.sessions = state.sessions.filter((session) => {
     if (session.source !== 'cursor' || !session.parkedAt) return true;
     if (session.runStatus === 'running' || session.runStatus === 'waiting') return true;
-    return now - session.parkedAt < PARKED_CURSOR_TTL_MS;
+    return now - session.parkedAt < (session.parentId ? PARKED_HELPER_TTL_MS : PARKED_CURSOR_TTL_MS);
   });
   if (state.sessions.length !== before) changed = true;
 

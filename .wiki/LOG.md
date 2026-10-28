@@ -860,3 +860,17 @@
 - **Unchanged**: `dashboard/server.mjs`, `todos/routes.mjs`, `todos/store.mjs`, robot JS, the blueprint vendor bundle, and every element id, data attribute, and JS-driven class that `app.js`, `robot-pod.js`, and `todos.js` look up.
 - **Breakpoints**: the rail hides at 1280px and below. The ticket header then shows a Details button that renders the rail above the tabs. Brand text, robot label, and the search shortcut hint hide at 1140px.
 - **Verified**: `npm test` passes every check. Headless screenshots at 1440, 1200, and 1024 px in both themes showed no page errors from the redesign. The Implementation Blueprint still logs `app.requestUpdate is not a function` from `vendor/implementation-blueprint.js` and still renders. The last commit logs the same error, so it predates this change.
+
+---
+
+## [2026-10-28] evolve | Brommie companion: stale robots, stale tickets, and bubble overflow
+- **Mode**: `fix`
+- **Why**: Five robot defects. A helper that stopped with an error turned into a "Waiting for you" robot on any later event and never left, because `waiting` sessions were never pruned. Closing a chat in Cursor summoned a new robot, because `sessionEnd` or a late `stop` on an unknown conversation created a session. A ticket seen in any file path overwrote the prompt's ticket and stayed for later prompts. `postToolUseFailure` showed "Reviewing <ticket>: Shell failed" for any non-zero exit. Long file paths escaped the thought bubble.
+- **Files Updated**:
+  - `dashboard/session-model.mjs`: `stop` checks error and aborted before waiting. Helpers never wait, park on their own `stop` or `sessionEnd`, and leave 12 s after parking (`PARKED_HELPER_TTL_MS`). `sweep` parks waiting helpers whose parent is gone, and parks a lead left waiting for 10 min (`WAITING_CURSOR_TTL_MS`). Only `beforeSubmitPrompt`, `preToolUse`, `subagentStart`, and `afterAgentThought` can create a robot; late results never revive a finished one. `subagentStop` without ids parks the one helper it can mean. `dismissSession` removes helpers and their slots. A parent's own `subagentStart` is no longer held as a child event. Tickets: prompt tickets win, path tickets (`pathTicketId`) last one prompt, helpers inherit the parent's ticket. A failed tool keeps the bubble on the work and adds "<tool> returned an error" to the timeline. `bubblePath` cuts bubble paths to two segments.
+  - `dashboard/public/styles.css`: `.robot-thought` clips to the cloud radius (the puffs stay outside). `.robot-bubble` wraps anywhere and clamps at 3 lines; the hook hint and reply snippet wrap anywhere. `text-wrap: balance` removed from the bubble.
+  - `dashboard/public/robot-pod.js`: the bubble's `title` holds the full message; `refreshAgents` is exposed.
+  - `dashboard/server.mjs` and `dashboard/public/app.js`: `/api/events` sends the agent state right after `connected`, and the page refetches robots on connect, so a reconnected tab drops robots that left while it was offline.
+  - `dashboard/session-model.test.mjs` and `dashboard/robot-contrast.test.mjs`: tests for each case. The normal-stop test now opens the chat first, since a bare `stop` no longer creates a robot.
+- **Behaviour change**: opening an empty chat tab (`sessionStart`) no longer shows a robot until a prompt is sent.
+- **Verified**: `npm test` passes every check. The bubble CSS was not checked in a browser in this session.

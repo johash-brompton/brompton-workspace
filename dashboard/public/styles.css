@@ -3889,9 +3889,12 @@ kbd {
   pointer-events: auto;
   transform: translate(calc(-50% + var(--bubble-shift)), 0);
 }
+/* The puffs sit outside the cloud, so the text is clipped here rather than on the cloud. */
 .robot-thought {
   padding: 8px 12px 9px;
-  text-wrap: balance;
+  border-radius: inherit;
+  overflow: hidden;
+  min-width: 0;
 }
 .robot-thought-puff {
   position: absolute;
@@ -3913,7 +3916,9 @@ kbd {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  text-wrap: balance;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
 }
 .robot-reply-snippet.hidden { display: none; }
 .robot-thinking-dots {
@@ -3988,13 +3993,22 @@ kbd {
   font-size: 12px;
   line-height: 1.38;
   color: var(--text-secondary);
-  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
 }
 .robot-hook-hint {
   margin: 6px 0 0;
   font-size: 11px;
   line-height: 1.35;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
 }
 .robot-ticket-link {
   font-weight: 700; color: var(--accent-text); background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 700;

@@ -4640,7 +4640,9 @@ function connectSseLiveReload() {
   evtSource.onmessage = async (event) => {
     try {
       const payload = JSON.parse(event.data);
-      if (payload.type === 'agent-state-updated') {
+      if (payload.type === 'connected') {
+        robotPod?.refreshAgents();
+      } else if (payload.type === 'agent-state-updated') {
         robotPod?.setAgentState(payload.agentState);
         applyHookHint(payload.agentState);
         state.agentState = payload.agentState;

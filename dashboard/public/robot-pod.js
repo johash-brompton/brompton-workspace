@@ -444,6 +444,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
   function renderBubble(pod, agent) {
     const shown = previewAgent(agent);
     const message = escapeHtml(shown.message || 'Standing by.');
+    pod.bubble.title = shown.message || '';
     if (!shown.ticketId) {
       pod.bubble.innerHTML = message;
     } else {
@@ -1040,6 +1041,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
   })();
 
   return {
+    refreshAgents: () => (benchCount > 0 ? Promise.resolve(false) : refreshAgents()),
     setAgentState(next) {
       if (benchCount > 0 || !next) return;
       model.agentState = next;

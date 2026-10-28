@@ -8,12 +8,17 @@ import {
   HOOK_FRESH_MS,
   MAX_SESSIONS,
   PARKED_CURSOR_TTL_MS,
+  PARKED_HELPER_TTL_MS,
   SUBAGENT_HOLD_MS,
+  WAITING_CURSOR_TTL_MS,
   activityFromRelativePath,
   applyFallbackActivity,
+  bubblePath,
   claimChat,
   createBotSession,
   createLiveState,
+  detailForTool,
+  dismissSession,
   hydrateState,
   ingestHook,
   serializeState,
@@ -94,6 +99,7 @@ test('thinking is refining, AskQuestion waits, and a later stop stays waiting', 
 
 test('a normal stop celebrates, then the cursor robot is removed after it parks', () => {
   const state = createLiveState();
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'conv-3', prompt: 'hi' }), 900);
   ingestHook(state, summariseHookPayload({ hook_event_name: 'stop', conversation_id: 'conv-3', status: 'completed' }), 1_000);
   assert.equal(state.sessions[0].activityState, 'celebrating');
   sweep(state, 1_000 + CELEBRATE_MS + 50);
@@ -476,4 +482,132 @@ test('write scope and MCP policy match the bot rules', () => {
   assert.equal(assessMcpCall({ toolName: 'executeRead' }).decision, 'allow');
   assert.equal(assessMcpCall({ toolName: 'create_pull_request' }).decision, 'deny');
   assert.equal(assessMcpCall({ toolName: 'MCP:get_file_contents' }).decision, 'allow');
+});
+
+function squad() {
+  const state = createLiveState();
+  const hook = (payload, at) => ingestHook(state, summariseHookPayload(payload), at);
+  hook({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'parent', prompt: '/technical-analysis BS-1461' }, 1_000);
+  hook({ hook_event_name: 'subagentStart', conversation_id: 'parent', subagent_id: 'toolu_1', subagent_type: 'explore' }, 1_100);
+  hook(
+    { hook_event_name: 'preToolUse', conversation_id: 'child', parent_tool_call_id: 'toolu_1', tool_name: 'Read', tool_input: { path: 'package.json' } },
+    1_200
+  );
+  const find = (id) => state.sessions.find((session) => session.id === id);
+  return { state, hook, find };
+}
+
+test('a helper that stops with an error never turns into a waiting robot, and leaves soon after', () => {
+  const { state, hook, find } = squad();
+  hook({ hook_event_name: 'stop', conversation_id: 'child', status: 'error' }, 1_300);
+  assert.equal(find('child').runStatus, 'error');
+  hook({ hook_event_name: 'stop', conversation_id: 'child', status: 'completed' }, 1_400);
+  hook({ hook_event_name: 'postToolUse', conversation_id: 'child', tool_name: 'Read', tool_input: { path: 'package.json' } }, 1_500);
+  hook({ hook_event_name: 'sessionEnd', conversation_id: 'child' }, 1_600);
+  assert.equal(find('child').runStatus, 'error');
+  assert.doesNotMatch(find('child').message, /Waiting for you/);
+  const parkedAt = find('child').parkedAt;
+  sweep(state, parkedAt + PARKED_HELPER_TTL_MS - 1);
+  assert.ok(find('child'));
+  sweep(state, parkedAt + PARKED_HELPER_TTL_MS + 1);
+  assert.equal(find('child'), undefined);
+  assert.equal(find('parent').runStatus, 'running');
+});
+
+test('a helper never waits for the developer, and a helper whose parent is gone is parked', () => {
+  const { state, hook, find } = squad();
+  hook({ hook_event_name: 'preToolUse', conversation_id: 'child', parent_tool_call_id: 'toolu_1', tool_name: 'AskQuestion', tool_input: {} }, 1_300);
+  assert.equal(find('child').runStatus, 'running');
+  find('child').runStatus = 'waiting';
+  state.sessions = state.sessions.filter((session) => session.id !== 'parent');
+  assert.equal(sweep(state, 1_400), true);
+  assert.equal(find('child').runStatus, 'done');
+});
+
+test('closing a run also removes its helpers and their subagent slots', () => {
+  const { state, find } = squad();
+  assert.equal(dismissSession(state, 'parent'), true);
+  assert.equal(find('child'), undefined);
+  assert.deepEqual(state.subagentSlots, {});
+});
+
+test('closing, stopping, or a late tool result for an unknown chat does not summon a robot', () => {
+  const state = createLiveState();
+  const hook = (payload, at) => ingestHook(state, summariseHookPayload(payload), at);
+  hook({ hook_event_name: 'sessionEnd', conversation_id: 'gone-1' }, 1_000);
+  hook({ hook_event_name: 'stop', conversation_id: 'gone-2', status: 'completed' }, 1_000);
+  hook({ hook_event_name: 'postToolUse', conversation_id: 'gone-3', tool_name: 'Read' }, 1_000);
+  hook({ hook_event_name: 'afterAgentResponse', conversation_id: 'gone-4' }, 1_000);
+  hook({ hook_event_name: 'sessionStart', conversation_id: 'gone-5' }, 1_000);
+  assert.equal(state.sessions.length, 0);
+  hook({ hook_event_name: 'subagentStart', conversation_id: 'p', subagent_id: 't1', subagent_type: 'explore' }, 2_000);
+  hook({ hook_event_name: 'sessionEnd', conversation_id: 'gone-6' }, 2_100);
+  assert.equal(state.held.length, 0);
+  sweep(state, 2_100 + SUBAGENT_HOLD_MS + 1);
+  assert.equal(state.sessions.some((session) => session.id === 'gone-6'), false);
+  hook({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'new-chat', prompt: 'hi' }, 30_000);
+  assert.ok(state.sessions.some((session) => session.id === 'new-chat'));
+});
+
+test('a subagentStop without ids still parks the helper it can only mean', () => {
+  const { state, hook, find } = squad();
+  hook({ hook_event_name: 'subagentStop', conversation_id: 'parent', subagent_type: 'explore', status: 'completed' }, 1_300);
+  assert.equal(find('child').runStatus, 'done');
+  assert.deepEqual(state.subagentSlots, {});
+  sweep(state, 1_300 + PARKED_HELPER_TTL_MS + 1);
+  assert.equal(find('child'), undefined);
+});
+
+test('a prompt ticket survives reading another ticket, a path ticket lasts one prompt, and helpers inherit', () => {
+  const { hook, find } = squad();
+  assert.equal(find('child').ticketId, 'BS-1461');
+  hook({ hook_event_name: 'preToolUse', conversation_id: 'parent', tool_name: 'Read', tool_input: { path: '.scratch/work/BS-3803/brief.md' } }, 1_300);
+  hook({ hook_event_name: 'preToolUse', conversation_id: 'child', parent_tool_call_id: 'toolu_1', tool_name: 'Read', tool_input: { path: '.scratch/work/BS-3803/brief.md' } }, 1_300);
+  assert.equal(find('parent').ticketId, 'BS-1461');
+  assert.equal(find('child').ticketId, 'BS-1461');
+  assert.match(find('parent').message, /^Scanning BS-1461: reading BS-3803\/brief\.md$/);
+
+  hook({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'solo', prompt: 'look around' }, 2_000);
+  hook({ hook_event_name: 'preToolUse', conversation_id: 'solo', tool_name: 'Read', tool_input: { path: '.scratch/work/BS-3803/brief.md' } }, 2_100);
+  assert.equal(find('solo').ticketId, 'BS-3803');
+  hook({ hook_event_name: 'preToolUse', conversation_id: 'solo', tool_name: 'Read', tool_input: { path: '.scratch/work/BS-3800/brief.md' } }, 2_200);
+  assert.equal(find('solo').ticketId, 'BS-3803');
+  hook({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'solo', prompt: 'something else' }, 2_300);
+  assert.equal(find('solo').ticketId, null);
+});
+
+test('a failed tool keeps the bubble on the work and notes the error on the timeline', () => {
+  const { hook, find } = squad();
+  hook({ hook_event_name: 'preToolUse', conversation_id: 'parent', tool_name: 'Shell', tool_input: { command: 'git status' } }, 1_300);
+  hook({ hook_event_name: 'postToolUseFailure', conversation_id: 'parent', tool_name: 'Shell', tool_input: { command: 'git status' } }, 1_400);
+  const parent = find('parent');
+  assert.equal(parent.message, 'Scanning BS-1461: git status');
+  assert.doesNotMatch(parent.message, /failed/);
+  assert.ok(parent.timeline.some((step) => step.label === 'Shell returned an error'));
+  assert.equal(parent.action, 'thinking');
+});
+
+test('bubbles name a file by its last two path segments', () => {
+  assert.equal(bubblePath('brompton-vsf/components/brompton/molecules/StoreFinderBTR.vue'), 'molecules/StoreFinderBTR.vue');
+  assert.equal(bubblePath('C:\\work\\index.ts'), 'work/index.ts');
+  assert.equal(
+    detailForTool({ toolName: 'Read', filePath: 'brompton-vsf/components/brompton/molecules/StoreFinderBTR.vue' }),
+    'reading molecules/StoreFinderBTR.vue'
+  );
+  assert.equal(detailForTool({ toolName: 'StrReplace', filePath: 'dashboard/public/styles.css' }), 'editing public/styles.css');
+});
+
+test('a lead left waiting on a question parks once nobody answers', () => {
+  const state = createLiveState();
+  const hook = (payload, at) => ingestHook(state, summariseHookPayload(payload), at);
+  hook({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'asker', prompt: 'hi' }, 1_000);
+  hook({ hook_event_name: 'preToolUse', conversation_id: 'asker', tool_name: 'AskQuestion', tool_input: {} }, 1_100);
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  sweep(state, 1_100 + WAITING_CURSOR_TTL_MS - 1);
+  assert.equal(state.sessions[0].runStatus, 'waiting');
+  sweep(state, 1_100 + WAITING_CURSOR_TTL_MS + 1);
+  assert.equal(state.sessions[0].runStatus, 'done');
+  assert.match(state.sessions[0].message, /No answer came back/);
+  sweep(state, 1_100 + WAITING_CURSOR_TTL_MS + PARKED_CURSOR_TTL_MS + 2);
+  assert.equal(state.sessions.length, 0);
 });

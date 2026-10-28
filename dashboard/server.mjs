@@ -1463,6 +1463,10 @@ const server = http.createServer(async (req, res) => {
         Connection: 'keep-alive',
       });
       res.write(`data: ${JSON.stringify({ type: 'connected', timestamp: new Date().toISOString() })}\n\n`);
+      // A reconnecting tab may hold robots that left while it was offline.
+      res.write(
+        `data: ${JSON.stringify({ type: 'agent-state-updated', agentState: getAgentState(), timestamp: new Date().toISOString() })}\n\n`
+      );
       sseClients.add(res);
       req.on('close', () => sseClients.delete(res));
       return;
