@@ -68,7 +68,16 @@
           {"path": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "change": "create", "detail": "Prove distance, locale tie-break, missing-name, and accreditation-label behaviour."},
           {"path": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "change": "modify", "detail": "Remove metafield-driven Junction-order assertions and lock nearest-first behaviour."}
         ],
-        "snippets": [],
+        "snippets": [
+          {
+            "id": "nearest-store-order-signatures",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "Nearest-store order signatures",
+            "code": "// composables/useStoreFinder/helpers/nearestStoreOrder.ts\nexport const compareStoresByDistanceThenName = (\n  storeA: FindNearestStoresResponseItem,\n  storeB: FindNearestStoresResponseItem,\n  locale = 'en-GB'\n): number; // distance ascending; equal distance -> storeName.localeCompare(other, locale); missing name sorts last\n\nexport const getJunctionStoreLabel = (location: RandemLocationInformation): string | null;\n// returns storeAccreditations[JUNCTION].marker_image_alt when getStoreAccreditationLevel(location) === JUNCTION, else null\n\n// composables/useStoreFinder/helpers/index.ts\nexport const getFilteredStores = (\n  findNearestStoresResponse: FindNearestStoresResponseItem[],\n  filter: StoreTypeFilter,\n  bikeType: StoreAttributeName | '*',\n  junctionPriorityRadius: number = DEFAULT_JUNCTION_PRIORITY_RADIUS, // kept, unused for order\n  locale = 'en-GB'\n) => FindNearestStoresResponseItem[] | null;",
+            "sourceSection": "3"
+          }
+        ],
         "contracts": ["sf_results is distance-then-name for every filter.", "storeJunctionPriorityRadius remains compatible but no longer changes order.", "The comparator defaults to en-GB when no locale is available."],
         "dependencies": ["BS-3803 reuses this comparator when its Closest store section exists."],
         "decisions": [{"id": "nearest-first-confirmed", "status": "settled", "summary": "Dave confirmed on 22 Oct 2026 that nearest shops precede Junction shops and equal distances sort by shop name."}],
@@ -175,7 +184,16 @@
           {"path": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "change": "modify", "detail": "Lock nearest-first and equal-distance name ordering."},
           {"path": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "change": "modify", "detail": "Lock order independently of the Junction radius metafield."}
         ],
-        "snippets": [],
+        "snippets": [
+          {
+            "id": "nearest-store-order-signatures",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "Nearest-store order signatures",
+            "code": "// composables/useStoreFinder/helpers/nearestStoreOrder.ts\nexport const compareStoresByDistanceThenName = (\n  storeA: FindNearestStoresResponseItem,\n  storeB: FindNearestStoresResponseItem,\n  locale = 'en-GB'\n): number; // distance ascending; equal distance -> storeName.localeCompare(other, locale); missing name sorts last\n\nexport const getJunctionStoreLabel = (location: RandemLocationInformation): string | null;\n// returns storeAccreditations[JUNCTION].marker_image_alt when getStoreAccreditationLevel(location) === JUNCTION, else null\n\n// composables/useStoreFinder/helpers/index.ts\nexport const getFilteredStores = (\n  findNearestStoresResponse: FindNearestStoresResponseItem[],\n  filter: StoreTypeFilter,\n  bikeType: StoreAttributeName | '*',\n  junctionPriorityRadius: number = DEFAULT_JUNCTION_PRIORITY_RADIUS, // kept, unused for order\n  locale = 'en-GB'\n) => FindNearestStoresResponseItem[] | null;",
+            "sourceSection": "3"
+          }
+        ],
         "contracts": ["Sort only the filtered copy.", "Keep the junctionPriorityRadius parameter for compatibility but do not use it for ordering."],
         "dependencies": [],
         "decisions": [{"id": "finder-order", "status": "settled", "summary": "Nearest first, then storefront-locale shop name, supersedes the old Junction-first note."}],

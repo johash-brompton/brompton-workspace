@@ -72,6 +72,147 @@ function standardDeviation(values) {
   return Math.sqrt(variance);
 }
 
+const LEGACY_HEADING =
+  /^#{1,4}\s+(?:\d+\.\s*)?(?:Summary and approach|What we will change|How we will check it|What the customer sees today|Content, admin, and external systems|Where the work lands|What stays as it is|Estimated effort|How the journey runs|Limits, markets|Whether to split)\b/i;
+
+const SYSTEMS = [
+  "bloomreach engage",
+  "bloomreach cms",
+  "bloomreach",
+  "randem retail",
+  "randem",
+  "salesforce",
+  "bigcommerce",
+  "google tag manager",
+  "gtm",
+  "aws",
+  "engage",
+  "adyen",
+  "cyclescheme",
+  "jobrad",
+];
+
+function headingTitle(line) {
+  return line.replace(/^#{1,6}\s+/, "").replace(/[`*]/g, "").trim();
+}
+
+function isPathHeading(title) {
+  return /[\\/]/.test(title) || /\.[a-z0-9]{1,5}$/i.test(title);
+}
+
+function isSystemHeading(title) {
+  const plain = title.toLowerCase();
+  return SYSTEMS.some((name) => plain === name || plain.startsWith(`${name} `));
+}
+
+function houseErrors(fence) {
+  const errors = [];
+  const lines = fence.split(/\r?\n/);
+  if (lines.some((line) => LEGACY_HEADING.test(line.trim()))) {
+    errors.push({
+      code: "LEGACY_FORMAT",
+      message:
+        "The Jira fence still uses the old tier headings. Use the recommendation, divider, and system or file sections.",
+    });
+  }
+  const metadata = lines.some((line) => {
+    const plain = line
+      .replace(/^[-*\s]+/, "")
+      .replace(/^\*\*([^*]+)\*\*:?\s*/, "$1")
+      .toLowerCase();
+    return FIXED_PREFIXES.some((label) => plain.startsWith(label));
+  });
+  if (metadata) {
+    errors.push({
+      code: "METADATA_IN_FENCE",
+      message:
+        "The Jira fence contains repository, tier, or story-point metadata. Keep that above the fence.",
+    });
+  }
+
+  const dividerIndex = lines.findIndex((line) => line.trim() === "---");
+  if (dividerIndex < 0) {
+    errors.push({
+      code: "MISSING_DIVIDER",
+      message:
+        "The Jira fence needs a --- divider between the recommendation and the system or file sections.",
+    });
+    return errors;
+  }
+
+  const recommendation = lines
+    .slice(0, dividerIndex)
+    .filter((line) => {
+      const trimmed = line.trim();
+      return trimmed && !trimmed.startsWith("#") && !trimmed.startsWith("<!--");
+    })
+    .join(" ");
+  if (wordCount(recommendation) < 4) {
+    errors.push({
+      code: "MISSING_RECOMMENDATION",
+      message:
+        "The Jira fence needs a short recommendation or current-behaviour sentence before the divider.",
+    });
+  }
+
+  const headings = [];
+  lines.forEach((line, index) => {
+    if (index > dividerIndex && /^#{1,6}\s+\S/.test(line.trim())) {
+      headings.push({ line: line.trim(), index });
+    }
+  });
+  let validSections = 0;
+  for (let headingNumber = 0; headingNumber < headings.length; headingNumber += 1) {
+    const heading = headings[headingNumber];
+    const title = headingTitle(heading.line);
+    const nextIndex = headings[headingNumber + 1]?.index ?? lines.length;
+    const hasBody = lines.slice(heading.index + 1, nextIndex).some((line) => line.trim());
+    if (!hasBody) {
+      errors.push({
+        code: "EMPTY_SECTION",
+        message: `The section "${title}" has no bullets. Add the change or delete the section.`,
+      });
+    }
+    if (isPathHeading(title) || isSystemHeading(title)) {
+      validSections += 1;
+    } else {
+      errors.push({
+        code: "GENERIC_SECTION",
+        message: `The section "${title}" is not an external system or a repository path.`,
+      });
+    }
+  }
+  if (validSections === 0) {
+    errors.push({
+      code: "MISSING_SECTION",
+      message: "The Jira fence needs at least one system or file section after the divider.",
+    });
+  }
+
+  let inCode = false;
+  let unverified = false;
+  for (const line of lines) {
+    if (line.trim().startsWith("```")) {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+    const labelled = /open choice|assumption|confirm|needs confirmation|working fallback/i.test(line);
+    const choice =
+      (/\beither\b/i.test(line) && /\bor\b/i.test(line)) ||
+      /\boption [ab]\b/i.test(line) ||
+      /\bapproach [ab]\b/i.test(line);
+    if (!labelled && choice) unverified = true;
+  }
+  if (unverified) {
+    errors.push({
+      code: "UNVERIFIED_ALTERNATIVE",
+      message: "An unlabelled either/or belongs on an **Open choice** or **Assumption** bullet.",
+    });
+  }
+  return errors;
+}
+
 export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings = [] }) {
   const errors = [];
   const warnings = [];
@@ -86,7 +227,6 @@ export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings
 
   const addError = (code, message) => errors.push({ code, file, message });
   const addWarning = (code, message) => warnings.push({ code, file, message });
-  const narrative = narrativeLines(fence).map(({ line }) => line).join("\n");
 
   if (/tracked developer days?/i.test(fence)) {
     addError(
@@ -107,16 +247,8 @@ export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings
     );
   }
 
-  const internalPatterns = [
-    /`(?:pages|components|composables|integrations|src|server-middleware)[\\/][^`]+`/i,
-    /`[^`]+\.(?:vue|ts|tsx|js|mjs|json)(?::\d+(?:-\d+)?)?`/i,
-    /`(?:ssrRef|sf_[A-Za-z0-9_]+|vue-storefront\/config)`/i,
-  ];
-  if (internalPatterns.some((pattern) => pattern.test(narrative))) {
-    addError(
-      "INTERNAL_DETAIL",
-      "The Jira narrative contains an internal path, file, state key, or configuration namespace."
-    );
+  for (const problem of houseErrors(fence)) {
+    addError(problem.code, problem.message);
   }
 
   const sentences = sentencesFromFence(fence);

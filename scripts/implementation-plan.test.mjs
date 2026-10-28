@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 
 import {
   adjacentSequenceId,
   allItems,
+  codeProjectionEmptyMessage,
   diagramEdges,
   layoutBlueprint,
   matchingItemIds,
@@ -28,6 +30,10 @@ const agentSpec = [
   '- **Specification Basis**: Final Agreed Requirements',
   '## 2. System Invariants & Cross-System Contracts',
   'Randem Retail supplies the nearby shop list.',
+  '```mermaid',
+  'flowchart TD',
+  '  Search --> Heading',
+  '```',
   '## 4. Exact Files to Modify & Create',
   '### Modify',
   '| File | Change |',
@@ -37,6 +43,9 @@ const agentSpec = [
   '| File | Purpose |',
   '| :--- | :--- |',
   '| `tests/unit/StoreFinder.spec.ts` | Lock the heading. |',
+  '```ts',
+  "export const heading = 'Nearby shops';",
+  '```',
   '## 9. Verifier Loop, Locking Tests & QA Smoke Plan',
   '| Spec file | Scenario | Oracle |',
   '| :--- | :--- | :--- |',
@@ -54,6 +63,16 @@ function samplePlan() {
   ];
   buildEvidence.tests = [
     { specFile: 'tests/unit/StoreFinder.spec.ts', scenario: 'Render', oracle: 'The translated heading appears.' },
+  ];
+  buildEvidence.snippets = [
+    {
+      id: 'translated-heading',
+      kind: 'proposed',
+      language: 'ts',
+      title: 'Translated heading binding',
+      code: "export const heading = 'Nearby shops';",
+      sourceSection: '4',
+    },
   ];
   return {
     version: 2,
@@ -159,6 +178,13 @@ test('search, sequence navigation, and arrow navigation use concrete items', () 
     moveSelection(allItems(layout.view), layout.positions, 'customer-opens-store-finder', 'right'),
     'nearby-search-returns-shops'
   );
+});
+
+test('the detail panel describes a missing code projection', () => {
+  assert.equal(codeProjectionEmptyMessage(), 'No code snippet is projected for this step.');
+  const app = fs.readFileSync(new URL('../dashboard/public/app.js', import.meta.url), 'utf8');
+  assert.equal(app.includes('The specification does not quote code for this step.'), false);
+  assert.equal(app.includes('codeProjectionEmptyMessage()'), true);
 });
 
 test('diagram wheel zoom requires the control key', () => {

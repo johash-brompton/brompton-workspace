@@ -24,7 +24,7 @@
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "analytics-config",
-  "lastUpdated": "2026-10-23",
+  "lastUpdated": "2026-10-28",
   "artifacts": {
     "brief": ".scratch/work/BS-3812/brief.md",
     "poQuestions": ".scratch/work/BS-3812/po-questions.md",
@@ -47,22 +47,22 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "issueUpdated": "2026-10-27T09:43:14.828+0000",
+    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
+    "commentCount": 2,
+    "lastCommentId": "469809",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-10-21T10:28:48.383+0100",
     "fieldsHash": {
-      "summary": null,
+      "summary": "58e4827a1337",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "be57897aaa48",
+      "storyNotes": "81b3f1b43d12",
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.292Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.391Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-10-28T07:12:38.070Z",
+    "lastCheckedAt": "2026-10-28T07:12:38.070Z",
+    "lastCheckedSlot": null,
     "stale": false,
     "pendingChanges": []
   }

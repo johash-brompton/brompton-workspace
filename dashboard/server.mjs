@@ -27,11 +27,13 @@ import {
   summariseHookPayload,
   sweep,
 } from './session-model.mjs';
+import { handleTodoApi } from '../todos/routes.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WORKSPACE_ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const TODOS_PUBLIC_DIR = path.join(WORKSPACE_ROOT, 'todos', 'public');
 const THREE_BUILD_DIR = path.join(WORKSPACE_ROOT, 'node_modules', 'three', 'build');
 const THREE_ADDONS_DIR = path.join(WORKSPACE_ROOT, 'node_modules', 'three', 'examples', 'jsm');
 const VENDOR_MIME = {
@@ -119,7 +121,7 @@ const SKILL_CATALOG = [
     label: 'Write Jira Tech Spec',
     mode: 'Read-Only',
     defaultModel: 'Tier Standard',
-    description: 'Generates the 9-Point Technical Analysis ready to paste into Jira.',
+    description: 'Writes the Jira Technical Analysis in the recent house format, plus the 9-point spec and story points.',
     promptTemplate: '/technical-analysis {{TICKET_ID}}',
   },
   {
@@ -1588,6 +1590,12 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, agentState: getAgentState() });
     }
 
+    // Personal to-do API. Runs before any ticket route.
+    if (pathname === '/api/todos' || pathname.startsWith('/api/todos/')) {
+      await handleTodoApi(req, res, pathname);
+      return;
+    }
+
     // 3. Single Ticket Details
     const ticketMatch = pathname.match(/^\/api\/tickets\/(BS-\d+)$/i);
     if (req.method === 'GET' && ticketMatch) {
@@ -1764,6 +1772,53 @@ const server = http.createServer(async (req, res) => {
       }
       const content = await fsp.readFile(resolved.file);
       const mime = VENDOR_MIME[path.extname(resolved.file).toLowerCase()] || 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-cache' });
+      res.end(content);
+      return;
+    }
+
+    // Personal to-do screen. Same containment check as dashboard/public, with a trailing
+    // separator so a sibling folder cannot match. A miss stays a 404.
+    if (req.method === 'GET' && (pathname === '/todos' || pathname.startsWith('/todos/'))) {
+      const relative = pathname === '/todos' ? '/index.html' : pathname.slice('/todos'.length);
+      const safeTodoPath = path.resolve(TODOS_PUBLIC_DIR, `.${relative.startsWith('/') ? relative : `/${relative}`}`);
+      const prefix = TODOS_PUBLIC_DIR.endsWith(path.sep) ? TODOS_PUBLIC_DIR : `${TODOS_PUBLIC_DIR}${path.sep}`;
+      if (safeTodoPath.startsWith(prefix) && fs.existsSync(safeTodoPath) && fs.statSync(safeTodoPath).isFile()) {
+        const ext = path.extname(safeTodoPath).toLowerCase();
+        const mime = MIME_TYPES[ext] || 'application/octet-stream';
+        const content = await fsp.readFile(safeTodoPath);
+        res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-cache' });
+        res.end(content);
+        return;
+      }
+      return sendJson(res, 404, { error: 'Not Found' });
+    }
+
+    // Dashboard v2. Built files live in dashboard/v2/dist. A path with no file
+    // falls back to the v2 index so the client can route it. The token meta tag
+    // is injected the same way as dashboard/public/index.html.
+    if (req.method === 'GET' && (pathname === '/v2' || pathname.startsWith('/v2/'))) {
+      const V2_DIST_DIR = path.resolve(PUBLIC_DIR, '..', 'v2', 'dist');
+      const relative = pathname === '/v2' || pathname === '/v2/' ? '/index.html' : pathname.slice('/v2'.length);
+      const safeV2Path = path.resolve(V2_DIST_DIR, `.${relative.startsWith('/') ? relative : `/${relative}`}`);
+      const prefix = V2_DIST_DIR.endsWith(path.sep) ? V2_DIST_DIR : `${V2_DIST_DIR}${path.sep}`;
+      const insideDist = safeV2Path.startsWith(prefix);
+      const fileHit = insideDist && fs.existsSync(safeV2Path) && fs.statSync(safeV2Path).isFile();
+      const filePath = fileHit ? safeV2Path : path.join(V2_DIST_DIR, 'index.html');
+      if (!insideDist || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+        return sendJson(res, 404, { error: 'Not Found' });
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const mime = MIME_TYPES[ext] || 'application/octet-stream';
+      if (path.basename(filePath) === 'index.html') {
+        const html = (await fsp.readFile(filePath))
+          .toString('utf8')
+          .replace('<head>', `<head>\n  <meta name="brommie-token" content="${DASHBOARD_TOKEN}" />`);
+        res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+        res.end(html);
+        return;
+      }
+      const content = await fsp.readFile(filePath);
       res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-cache' });
       res.end(content);
       return;

@@ -4,7 +4,7 @@
   "title": "Request sent: confirmation panel",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3807",
   "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -13,8 +13,8 @@
   ],
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
-    "total": 4,
-    "green": 4,
+    "total": 3,
+    "green": 3,
     "red": 0
   },
   "openPoQuestionsCount": 0,
@@ -27,31 +27,46 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-21",
+  "lastUpdated": "2026-10-27",
+  "devStoryPoints": {
+    "total": 3,
+    "tier": "M",
+    "baseScopeSp": 2,
+    "uiAndSdkSp": 0.5,
+    "cmsAndExternalSp": 0.5,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "One confirmation sheet, an in-memory flag, and a return to the previous Brompton page. The sheet styling and the market sentences add half a point each. The form page is BS-3801 and the shop email is BS-3805.",
+    "referenceTickets": [
+      "BS-3662 (2.5 SP — converting Login from a popup into its own page)",
+      "BS-3431 (2.0 SP — logic for list page component display)",
+      "BS-3801 (3.0 SP — test-ride request page shell)"
+    ]
+  },
   "artifacts": {
     "brief": ".scratch/work/BS-3807/brief.md",
     "poQuestions": ".scratch/work/BS-3807/po-questions.md",
-    "jiraTechAnalysis": null,
-    "agentTechSpec": null,
+    "jiraTechAnalysis": ".scratch/work/BS-3807/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-3807/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-3807/implementation-plan.json",
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "issueUpdated": "2026-10-27T09:28:13.595+0000",
+    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
+    "commentCount": 3,
+    "lastCommentId": "470168",
+    "lastCommentAuthor": "David Tidy",
+    "lastCommentUpdated": "2026-10-22T16:29:23.348+0100",
     "fieldsHash": {
-      "summary": null,
+      "summary": "ac1b19a4c3d3",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "f623f01305dc",
+      "storyNotes": "9d891e45d0cc",
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.275Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.383Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-10-27T11:17:02.939Z",
+    "lastCheckedAt": "2026-10-27T11:17:02.939Z",
+    "lastCheckedSlot": "2026-10-27:afternoon",
     "stale": false,
     "pendingChanges": []
   }

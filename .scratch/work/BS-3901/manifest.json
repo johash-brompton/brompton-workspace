@@ -1,0 +1,71 @@
+{
+  "ticketId": "BS-3901",
+  "parentEpicId": "BS-3798",
+  "title": "Request page: /find-a-store/test-ride layout and intro Desktop",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3901",
+  "ticketType": "STORY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Grok 4.7 high",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf feature/BS-1461-find-a-store-translations @ b2a1d1b6 (layout files match dev @ 0a068e28)",
+  "requirementsSummary": {
+    "total": 3,
+    "green": 3,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationOrder": 4,
+  "implementationPhase": "Wave 2: Core Request Route & Form Sections",
+  "dependsOn": [
+    "BS-3801"
+  ],
+  "umlLayer": "page-form",
+  "lastUpdated": "2026-10-27",
+  "devStoryPoints": {
+    "total": 1.5,
+    "tier": "S",
+    "baseScopeSp": 1,
+    "uiAndSdkSp": 0.5,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "The wide row and the wide banner picture land on the page BS-3801 creates. The half point is the stylesheet, because equal columns, the 1400 pixel cap, and the full-width hero have to be checked at 1023 and 1024 pixels. There is no new page and no second picture field.",
+    "referenceTickets": [
+      "BS-3430 (1.0 SP — grid position for a list-page component)",
+      "BS-1461 (1.5 SP — booking option label and English value)"
+    ]
+  },
+  "artifacts": {
+    "brief": ".scratch/work/BS-3901/brief.md",
+    "poQuestions": ".scratch/work/BS-3901/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-3901/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-3901/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-3901/implementation-plan.json",
+    "prAndQaHandover": null
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-10-27T10:31:38.797+0000",
+    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
+    "fieldsHash": {
+      "summary": "4a44bf69c83c",
+      "description": null,
+      "acceptanceCriteria": "19c87e00a4d0",
+      "storyNotes": "8cd75228d210",
+      "epicFeatureDescriptions": "0295fb73b89b"
+    },
+    "lastSyncedAt": "2026-10-28T07:27:07.187Z",
+    "lastCheckedAt": "2026-10-28T07:27:07.187Z",
+    "lastCheckedSlot": null,
+    "stale": false,
+    "pendingChanges": []
+  }
+}

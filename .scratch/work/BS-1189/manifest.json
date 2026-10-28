@@ -1,0 +1,40 @@
+{
+  "ticketId": "BS-1189",
+  "parentEpicId": "BS-1083",
+  "title": "Checkout Performance: Add high fetch priority to logo",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-1189",
+  "ticketType": "STORY",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Claude Opus/Sonnet or GPT-5.6",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-cornerstone"
+  ],
+  "verifiedCommit": "25dff781860faba6a103c3845db8224a4880da61",
+  "requirementsSummary": {
+    "total": 2,
+    "green": 1,
+    "red": 1
+  },
+  "openPoQuestionsCount": 1,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "bugTriage": null,
+  "devStoryPoints": null,
+  "implementationOrder": 7,
+  "implementationPhase": "Wave 2: Measured Checkout Performance Quick Wins",
+  "dependsOn": [],
+  "umlLayer": "page-form",
+  "jiraSync": null,
+  "lastUpdated": "2026-10-28T13:14:00+05:30",
+  "artifacts": {
+    "brief": ".scratch/work/BS-1189/brief.md",
+    "poQuestions": ".scratch/work/BS-1189/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-1189/jira-tech-analysis.md",
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "postmanCollection": null
+  }
+}

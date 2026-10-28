@@ -3,7 +3,7 @@
 - **Repository**: `brompton-integrations`
 - **Branch**: `dev`
 - **Last Verified Commit**: `edfdf56` (full `edfdf56bea8f68c7b3d14a43c5052f56c5fe42aa`)
-- **Last Updated**: `2026-10-15`
+- **Last Updated**: `2026-10-27`
 - **Status**: Live repo-map (replaces the onboarding baseline)
 - **Related Pages**: [brompton-vsf.md](brompton-vsf.md), [brompton-cornerstone.md](brompton-cornerstone.md), [cross-system-contracts.md](../invariants/cross-system-contracts.md)
 
@@ -69,6 +69,8 @@ Each row is a top-level directory that exists on this commit. Descriptions are t
 4. **`redirect` is a CloudFront Function sketch with placeholders.** Country is hard-coded to `US` and the location header is the string `` `<redirectUrl>` `` (`redirect/src/functions/redirectHandler.ts:4-12`). It is not a deployed SAM stack next to the others.
 
 5. **Dev-only Terraform folders.** `cloudwatch` and `cloudfront` stacks are under `terraform/dev` only. UAT and prod layouts are `platform` plus `core`.
+
+6. **Indexing functions are omitted when `ENVIRONMENT` is `dev`.** `IsNotDevEnvironment` at `indexing/template.yaml:71` is `!Not [!Equals [!Ref ENVIRONMENT, dev]]`. All six functions carry that condition (`:195`, `:258`, `:317`, `:377`, `:448`, `:506`). `indexing/samconfig.toml` sets `ENVIRONMENT="dev"` for `[dev]` (`:23`), `uat` for `[uat]` (`:35`), and `prod` for `[prod]` (`:47`). A deploy of the dev stack therefore does not create the six functions. `CommonLayer` and `NodeModulesLayer` (`:562`, `:573`) have no condition, so a dev deploy can still publish the layers. The merge workflow maps the git `dev` branch to that dev deploy (`.github/workflows/product_indexing_on_merge.yaml:16-19`, `:96`). Confirmed during BS-3892 refinement on `2026-10-27`.
 
 ---
 

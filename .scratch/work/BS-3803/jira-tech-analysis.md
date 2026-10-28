@@ -1,79 +1,106 @@
-# `BS-3803` — Size-Adaptive Jira Technical Analysis (`jira-tech-analysis.md`)
+# `BS-3803` — Jira Technical Analysis (`jira-tech-analysis.md`)
 
-> **Audience**: Product Owner, Delivery Lead, QA, Developers, and optionally HoSE (Three Amigos).
-> **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`).
-> **Complexity Tier**: **L** — `5.0` Dev Total SPs (single repository, Maps and Places slice).
-> **AI Agent Detail**: The full 9-Point implementation spec lives in `agent-tech-spec.md` (not pasted into Jira).
+> **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
+> **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
+> **Complexity Tier**: L — `5.0` Dev Total SPs. The tier does not change the Jira headings.
+> **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
 
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-# Technical Analysis — BS-3803: Request form: location, map and store selection
-
-- **Target Repository**: `brompton-vsf`
-- **Verified Against**: `dev` @ `0a068e28`
-- **Complexity Tier**: L — Deep Feature Breakdown
-- **Dev Total SPs**: `5.0 SP`
-- **Specification Basis**: All seven acceptance criteria are agreed. On 15 Oct 2026 Product confirmed that the Closest store section (the heading customers see is "Closest store") asks for location permission and presents the browser prompt. That confirmation replaces the older acceptance-criterion line that forbade a prompt.
+Fill the Closest store section on `/find-a-store/test-ride` so it asks the browser for location permission when the section opens, lists four participating shops in distance order, and frames those pins on a map that selects a shop on this page. Product confirmed this permission prompt on 15 Oct 2026.
 
 ---
 
-## 1. What the customer sees today, and what changes
+### `pages/TestRide/TestRide.vue`
+- BS-3801 creates this file. It is absent on `dev` at `0a068e28`, so fill `#test-ride-closest-store` only after that file exists, and keep `id="test-ride-map"`.
+  - Leave the hero, heading, intro, model section, contact section, and `dynamic-page-container` as BS-3801 left them.
+- Mount the area sentence, the place field, the unresolved-place error, `TestRideStoreList`, and `TestRideStoreMap` in that section.
+- Build the Google `Loader` with the options from `pages/StoreFinder/StoreFinder.vue` lines 163-168, and pass it into the map.
+  - The script id is `google-maps-script__${language}`, the key is `NUXT_ENV_STORE_FINDER_API_KEY` at line 165, and the version is `'weekly'`.
+  - The loader reads that existing key. `nuxt.config.js` has no `env` block, and this story does not add one.
+- Read `showingLocationsNear` and `unresolvedLocationMessage` from `testRidePageConfig`, the page group BS-3801 adds in Bloomreach. Bloomreach is the content system editors use for each market's sentences.
+  - Replace `{area}` in `Showing locations near {area}` with `formatted_address`.
+  - A missing `showingLocationsNear` shows `Showing locations near {area}`. A missing `unresolvedLocationMessage` shows `We could not find that place. Check the postcode and try again.`
+  - `Logger.error` records the key name. Coordinates and the shop email stay out of that log.
+- Find a Store still asks for location only after the customer chooses "Use my current location". This section asks for permission when it mounts.
+- Import `TestRideStoreList` and `TestRideStoreMap` on this page. Leave out `useStoreFinder`, `StoreFinderMap`, `StoreFinderResults`, `StoreFinderForm`, and `StoreFinderBTRF`.
+- Creating `pages/find-a-store/test-ride.vue` would publish `/find-a-store/test-ride` even when `NUXT_ENV_STORE_FINDER_ENABLED` is not `'true'`.
+  - Nuxt builds file routes before `extendRoutes` at `nuxt.config.js` line 150.
+  - BS-3801 registers `{ name: 'test-ride-request', path: '/find-a-store/test-ride' }` inside that flag at `nuxt.config.js` lines 238-250. This story does not add another route.
 
-- **Today**: Find a Store lets customers search for a place, view shop pins, and open a shop. It asks for location permission only after the customer chooses "Use my current location", and its first search starts from one usual city per market. The website cannot infer a neighbourhood from the internet connection, and the test-ride request page has not landed yet.
-- **After this story**: This story fills the Closest store section on the request page from BS-3801. The browser asks for location permission when the section opens. If the customer allows it, the page names the area, shows four participating shops in distance order, selects the nearest, and frames those pins on the map. Customers can load four more shops, search by postcode, select a card or pin without leaving the page, and use the normal map controls. A place that Google cannot resolve shows an error while the previous shops remain visible, and the mouse wheel continues to scroll the page.
-- **Open assumption**: The written criteria and Product's 15 October 2026 confirmation both require the browser location prompt.
+### `composables/useTestRideLocation/index.ts`
+- Add `useTestRideLocation` for the permission prompt, the nearby shops, and the selected shop.
+  - `ssrRef` is the Nuxt 2 value carried from the server render into the browser, and `useAsync` would search while that HTML is built. This composable keeps ordinary refs and starts the search in `onMounted`, so the first HTML for Closest store contains no shops.
+- Call `navigator.geolocation.getCurrentPosition` with `enableHighAccuracy: false`, `timeout: 10000`, and `maximumAge: 30000`.
+  - Those options match `components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue` lines 233-237. The composable does not log those coordinates.
+- Reverse-geocode with `google.maps.Geocoder` and `{ location: { lat, lng } }`, as that form does at lines 241-244.
+  - Import `geocoding` and `places` the way the form does at lines 320-322.
+- When the first result's country `iso2` is in `storeFinderCountries`, label the area with `formatted_address`, remember that `iso2` for the next typed search, and search from those coordinates.
+  - `storeFinderCountries` is `composables/useStoreFinder/assets/index.ts` line 258, and the country check matches `StoreFinderForm.vue` lines 257-264.
+  - When a customer on the UK shop allows a location in the United States, the page searches around those coordinates because `US` is in `storeFinderCountries`. The page does not replace those coordinates with London.
+- Call `findNearestStores` with `measure: 'mi'`, `radius: 300`, and the coordinates. The method is `composables/useRandem/index.ts` lines 81-86. Randem Retail is the dealer directory.
+  - Take only `findNearestStores` from `useRandem()`. `sendBookTestRideEmail` and `sendTestRideEvent` stay unused.
+  - Salesforce holds the dealer account data, and this page does not update those records.
+  - Pass the nearby shops through `getParticipatingTestRideStores` from BS-3799. If that helper is missing, add it and its spec beside `getFilteredStores`, and leave `getFilteredStores` unchanged.
+  - Sort the participating shops by numeric `distance`, then `storeName` from A to Z, and select index 0. Keep that array in one ref so BS-3802 can narrow those same shops.
+  - The nearby call sends no country. A shop more than 300 miles from the point stays hidden until the customer types a nearer place, and a shop across a border can sit inside the circle.
+- When geolocation is missing, permission is denied, the call times out, the country component is missing, or the country is outside `storeFinderCountries`, the page shows Find a Store's matching `$t` sentence and searches that market's usual city.
+  - `GEO_ERROR_CODES.PERMISSION_DENIED` is `1` at `StoreFinderForm.vue` lines 91-93. Timeout and every other geolocation failure use `$t('Something went wrong.')`.
+  - The usual city is `storeFinderDefaultLocations[storefrontConfig.name]`. The name comes from `$bigcommerce.config` at `composables/useStoreFinder/index.ts` line 10.
+  - The eleven cities stay Brussels, Paris, Berlin, London for Global and the United Kingdom, Milan (`Milano MI, Italia`), Tokyo (`日本、東京都`), Amsterdam, Singapore, Valencia, and New York.
+  - After a refusal, that search uses New York on the United States shop and Tokyo on the Japan shop. The lookup country is that city's `iso2`.
+- When the customer taps the area name, the page reveals an input and a Search button. The label is the existing `$t('Search')` key.
+  - Autocomplete follows `StoreFinderForm.vue` lines 167-173.
+  - The request asks for `address_components`, `formatted_address`, and `geometry`, with `types: ['geocode']` and `componentRestrictions.country` set to the current lookup country.
+  - A chosen suggestion supplies the geometry for the search. With no suggestion, the page forward-geocodes the typed text in that same country.
+  - A resolved place replaces the area, runs the nearby search, resets the visible shops to four, and selects the first shop.
+  - When geocoding returns nothing, the page shows the unresolved-place sentence and keeps the previous area, shops, selection, and camera.
+  - This typed search must not call `useStoreFinder.search()`.
+- When `findNearestStores` returns `undefined`, the page keeps the previous shops and does not show the unresolved-place sentence.
+- A resolved place whose participating list is empty replaces the previous shops, clears the selection, and shows the not-available message and the `/find-a-store` link that BS-3799 owns.
+- `visibleCount` starts at 4, and each Load more increases it by 4.
+- A card click and a marker click store one selected id.
+- `useTestRideLocation` does not write `sf_results`, `sf_findNearestStoresResponse`, `sf_selectedLocation`, or `sf_useAsync` (`composables/useStoreFinder/index.ts` lines 20-26 and 63-76).
+  - This composable skips `useStoreFinder()`, `getFilteredStores`, and any `dataLayer` push.
 
-## 2. How the journey runs
+### `tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts`
+- Put this spec under `tests/unit/composables/`, where `useStoreFinder.spec.ts` already lives.
+- Lock an allowed location, a refusal that searches the usual city, a typed place that keeps the previous shops when geocoding returns nothing, an undefined nearby result, and an empty participating list.
+  - The module source must not import `useStoreFinder`.
+  - Mock `useLogger`, because the test logger silences `Logger.error`.
 
-1. The customer opens the Closest store section. The browser shows its location permission prompt. The first HTML for this section contains no shops. After the customer answers the prompt, the shops for that answer appear. The usual city is used only when the prompt does not yield a place.
-2. If the customer allows location, the page turns those coordinates into an address with the same Google lookup Find a Store already uses, then asks Randem Retail (the dealer directory) for shops inside a 300-mile circle of that point. The list keeps participating test-ride shops. BS-3799 decides which shops participate. The nearest shop is already selected. The map frames those four pins.
-3. If the customer declines permission or the browser cannot supply a usable location, the page shows the matching sentence already used by Find a Store. It then searches that market's usual city so the section still has shops, and the customer can type another place.
-4. Tapping the area name reveals a place field. Search uses a chosen suggestion when the customer picked one, and otherwise looks up the typed postcode in the current country. The list resets to four shops and the nearest one is selected. A lookup that returns nothing keeps the previous place, the previous shops, and the previous map view, and shows the sentence that we could not find that place.
-5. A real place with no participating shop replaces the cards with the not-available message that BS-3799 owns, including the link back to Find a Store. Dragging or zooming the map leaves the shop list where it is.
+### `components/brompton/molecules/TestRideStoreList/TestRideStoreList.vue`
+- There is no list component for this section yet. Each card shows `storeName`, `getStoreAddress(locationInformation)`, and `distanceText`.
+- The list renders the current window, four shops at a time. Load more reveals the next four and hides once nothing remains.
+  - The button label is `loadMoreStores` from `testRidePageConfig`. A missing key shows `Load more stores`, and `Logger.error` records that key.
+- The card click reports the shop id and does not link to `/find-a-store/stores/:id`.
+  - The list highlights the card for the selected id and calls `scrollIntoView` on it.
+  - The card does not render `emailAddress` or `phone`.
+- BS-3800 owns the Brompton Junction Store label on this card.
 
-## 3. Content, admin, and external systems
+### `components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts`
+- Colocate this spec with the component, matching `StoreFinderResults.spec.ts`.
+- Lock the four-shop window, Load more, a card click that stays on this page, and rendered text with no `emailAddress`.
 
-- Bloomreach, the content system editors use for each market, stores the area sentence, the unresolved-place error, and the Load more label on the test-ride page group from BS-3801. A missing sentence falls back to the shipped UK English wording. The shared content loader stays as it is.
-- The page reuses the existing Google Maps key and map id, the existing Randem nearby search, and the location-error sentences already translated for Find a Store.
-- Salesforce, checkout, and the integrations services stay as they are. This story adds no environment variable.
+### `components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.vue`
+- Bind this component to `#test-ride-map`, the empty map box BS-3801 leaves in Closest store.
+- Copy `disableDefaultUI: true`, `zoomControl: true` at `LEFT_BOTTOM`, `minZoom: 4`, `maxZoom: 16`, `backgroundColor: '#F2F1F0'`, and `mapId: process.env.NUXT_ENV_STORE_FINDER_MAP_ID` from `components/brompton/molecules/StoreFinderMap/StoreFinderMap.vue` lines 59-67. The map id is line 60.
+- Set `scrollwheel: false` and `gestureHandling: 'greedy'`, and leave `disableDoubleClickZoom` unset.
+  - The mouse wheel scrolls the page. Drag, pinch, double-tap, and the zoom buttons move the map.
+  - Cooperative `gestureHandling` turns a one-finger drag into a page scroll, and this map needs that drag to pan.
+- Load the `maps`, `marker`, and `core` libraries with `importLibrary`, as `StoreFinderMap.vue` lines 207-209 do.
+- Plot Advanced Markers for the shops in the current slice, and call `fitBounds` on those pins when the slice changes.
+  - A single pin, or several pins on the same coordinate, uses `setCenter` on that point and `setZoom` to 16.
+  - A failed place lookup skips `fitBounds`. Pan and zoom do not call `findNearestStores`.
+  - When a resolved search has no participating shop, clear the pins and centre the searched point at zoom 12.
+- A marker click emits the shop id and leaves the route unchanged. The map highlights the pin for the selected id.
 
-## 4. Where the work lands
-
-- **Closest store section**: The request page from BS-3801 gains this section without changing its web address. Its search remains separate from Find a Store.
-- **Location and participating-shop search**: Page-specific logic asks for permission, resolves the place, requests nearby shops, keeps the participating shops, sorts by distance and then name, and selects the first result. Find a Store keeps its own list.
-- **Shop cards and map**: The section shows four cards at a time and reveals more on request. Its map selects a shop without leaving the page, while the existing Find a Store map and cards keep their current behaviour.
-
-## 5. Limits, markets, and stories we depend on
-
-- **What the platform cannot do**: The nearby search answers which shops are within 300 miles of this point. An empty circle means no participating shop sits within 300 miles of the place we searched. Shops farther away in that country stay off the list until the customer types a place nearer to them. When a customer declines the location prompt, or the browser cannot provide a place, the page searches a 300-mile circle around that market's usual city. On the United States shop that city is New York, so a shop in California stays hidden until the customer types a place. On the Japan shop that city is Tokyo, so a shop in Hokkaido or Okinawa stays hidden in the same way. The circle can include a shop across a border. The website still cannot turn the internet connection into a neighbourhood.
-- **The 11 regional shops**: Every regional shop runs this journey. Find a Store supplies the usual fallback city: London for the United Kingdom and Global, New York for the United States, and the existing configured city elsewhere. The translated location errors and editor-managed sentences also vary by market. Missing editor-managed sentences use the shipped UK English wording.
-- **Stories that must land first**: BS-3801 must land the page, the route, and the content group before this story can fill the Closest store section. BS-3799 must land the participating-shop rule and the not-available message. This page orders its own list nearest-first. The open question on BS-3800, about whether Find a Store stops putting Brompton Junction shops first, can stay open while this page is built. The Brompton Junction label on the card belongs to BS-3800. Choosing a model belongs to BS-3802. Sending the request belongs to BS-3804.
-
-## 6. What stays as it is, and what QA should try
-
-- **Stays as it is**: Find a Store still asks for location only after the customer taps "Use my current location". Its map, its full list, and the click that opens the shop page stay as they are. A failed postcode on the request page leaves the Find a Store list on its own search. Cards on the Closest store section show the shop name, the address, and the distance. This section sends no analytics event and does not email a dealer.
-- **What QA should try**:
-  - On the UK shop, allow the location prompt and confirm the area sentence appears, four cards show, the nearest shop is already selected, and the map frames those pins.
-  - Decline the prompt on the UK shop and confirm the permission sentence appears with shops around London.
-  - Let the location call time out and confirm the existing "something went wrong" sentence appears with shops around that shop's usual city.
-  - On the United States shop, a declined prompt leaves shops around New York on screen.
-  - Type a postcode and press Search, and the list and the map move to that place with the nearest shop selected.
-  - A search for a string Google cannot resolve keeps the previous shops and area on screen and shows the error.
-  - A search for a real place with no participating shop replaces the cards with the not-available message.
-  - Choosing Load more reveals the next shops, and the map zooms out to include them.
-  - Tapping a pin selects that shop and keeps the customer on this page.
-  - Dragging the map and using the + and − buttons moves the map while the shop list stays the same.
-  - Scrolling the mouse wheel over the map scrolls the page past the map.
-  - After a failed postcode on the request page, open Find a Store and confirm its list is still its own search.
-
-## 7. Estimated effort
-
-- **Dev Total SPs**: `5.0 SP`
-- **Why this size**: The estimate covers a complete location and map slice, including permission and postcode branches, paged shop cards, Google Maps interaction, market wording, and regression tests that protect Find a Store.
-- **Whether to split**: `5.0 SP` is about half of one developer's sprint (about 9 SP). Keep it as one slice once BS-3801 and BS-3799 have landed. If those stories are late, the map and the card list can ship as two pull requests against the same Closest store section. The permission prompt and the search stay in the same pull request, because the list needs a place before it can show shops.
+### `components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts`
+- Lock `scrollwheel: false`, `gestureHandling: 'greedy'`, element id `test-ride-map`, and `fitBounds` of the visible pins.
+- A marker click emits the shop id without calling `router.push`. Pan and zoom leave `findNearestStores` uncalled, and a failed lookup leaves `fitBounds` uncalled.
 ````
 
 ---

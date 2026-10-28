@@ -189,6 +189,10 @@ export function sequenceBoundary(plan, selectedId, role = 'overview') {
   };
 }
 
+export function codeProjectionEmptyMessage() {
+  return 'No code snippet is projected for this step.';
+}
+
 // A plain wheel scroll stays with the page. Control is the gesture that zooms the diagram.
 export function wheelZoomsCanvas(event) {
   return Boolean(event && event.ctrlKey);

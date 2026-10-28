@@ -148,7 +148,8 @@ The same `storeFinderResults` list is passed to the list (`StoreFinder.vue:33`),
 - **Find a Store order (Product confirmed)**: Dave (22 Oct 2026): nearest shops first, not Junction priority, then alphabetical when distance ties. Every filter on `/find-a-store` sorts by distance then name; remove the All Stores Junction-first branch. `storeJunctionPriorityRadius` may remain configured but no longer affects list order.
 - **Which filters pin today (code before implement)**: Only All Stores. After implement, none pin; all filters use the same distance-then-name compare.
 - **Epic Story Description**: Still lists assumptions A2, A3, and A7. Feature Descriptions at 16:34 dropped those three and kept A5 and the both-lists scope bullet. The Story Description is the creation snapshot. It does not reopen A2, A3, or A7 inside this story.
-- **Prototype**: The epic marks remembered request state, cancel, and reschedule as out of scope. This story does not add them. The clickable prototype is visual reference only.
+- **Prototype reference**: David Tidy updated the Epic on 27 Oct 2026 to mark v1.4 "DO NOT USE" and link v1.8 as the current visual reference. The edit did not change this story's sorting scope, exclusions, or A5 assumption.
+- **Sprint move**: David Tidy moved BS-3800 from "Ready for Dev Refinement" to "Ready for Sprint Planning!" on 27 Oct 2026. This administrative change did not alter the acceptance criteria or reopen a Product decision.
 
 ### Bucket B — Technical Feasibility Mismatches (Escalated in `po-questions.md`)
 

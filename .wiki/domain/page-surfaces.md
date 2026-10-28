@@ -1,6 +1,6 @@
 # Home, PLP, and article surfaces
 
-> **Verified**: `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`), 2026-10-21.
+> **Verified**: `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`). Page routes re-read 2026-10-21. The page-hero banner, hero height, and page-width shells were re-read 2026-10-27 on `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6` (`b2a1d1b604e6119973a0c876af2dc6c983583105`). Those files match the parent commit `0a068e28`.
 > **Scope**: Where a site-wide bar or an in-article card would sit, and what product data exists for a model-line pre-select. Store search and the booking overlay stay in [find-a-store.md](find-a-store.md) and [book-a-test-ride.md](book-a-test-ride.md).
 
 Bloomreach CMS (the content system that stores page components) supplies most marketing blocks. Vue Storefront renders them. There is no Vue chat-widget component in this repository.
@@ -11,7 +11,9 @@ There is no `pages/index.vue`. `/` is the catch-all route `/*` named `all`, whic
 
 Product listing pages are `/c/:slug_1/...` and render `pages/Category/Category.vue` (`nuxt.config.js:162-164`). The product page is `/p/:id/:slug/` (`nuxt.config.js:157-159`). Blog articles are `/blog/:article` and render `pages/BlogArticle.vue` (`nuxt.config.js:188-189`). Guide-style URLs that are not those explicit routes fall through to `pages/_.vue`.
 
-`layouts/default.vue` wraps every page: `Header`, Bloomreach `body-top-container`, `<Nuxt />`, then `footer-shared` and `footer` (`layouts/default.vue:3-17`). A bar that must appear on Home and on listing pages belongs in this layout, or in a Bloomreach container those pages already mount. A bar that must appear only on one page belongs in that page file.
+`layouts/default.vue` wraps ordinary pages: `Header`, Bloomreach `body-top-container`, `<Nuxt />`, then `footer-shared` and `footer` (`layouts/default.vue:3-17`). Those nodes sit inside `<br-page v-if="content">` (`:3`). `content` starts null (`:94`) and is assigned from Bloomreach `initialize` during server render (`:128-133`). No route name removes the header or the footer. When that ref is set, a new page still gets both. A bar that must appear on Home and on listing pages belongs in this layout, or in a Bloomreach container those pages already mount. A bar that must appear only on one page belongs in that page file.
+
+The layout folder has two files, `layouts/default.vue` and `layouts/error.vue`. No page sets `layout`, so there is no `blank` layout. Nuxt uses `default` for ordinary routes. The error page does not mount `Header` or the modals from `default.vue`. Its non-404 Back button calls `router.go(-1)` (`layouts/error.vue:43-47`).
 
 ## Banners that already exist
 
@@ -19,8 +21,13 @@ No Vue file hardcodes a test-ride black bar, and none links to `/find-a-store/te
 
 - **USP banner** (`components/cms/page/USPBanner.vue` mapped as `vuestorefront:USPBannerMain` in `RenderContent.vue:54`). The molecule `components/brompton/molecules/USPBanner/USPBanner.vue` is a normal-flow bar. Background colour comes from the CMS document (`USPBanner.vue` passes `backgroundColour`). It is not `position: fixed`. Links are CMS link objects, not a test-ride URL in code.
 - **PLP hero** (`components/cms/page/BannerPLP.vue`, molecule `components/brompton/molecules/BannerPLP`). Image and heading props only. No test-ride link in the component.
+- **Page hero banner** (`vuestorefront:PageHero` in `RenderContent.vue:40`). The CMS wrapper `components/cms/page/PageHero.vue` reads `image_desktop` and `image_mobile` from the page component (`PageHero.vue:181-182`) and passes them to the organism `components/brompton/organisms/PageHero/PageHero.vue`. The phone image is `.page-hero__mobile-img.smartphone-only` (`PageHero.vue:21-25`). The wide image is `.page-hero__desktop-img.desktop-only` (`:13-16`). Storefront UI hides `.smartphone-only` from 1024px and `.desktop-only` below 1024px (`node_modules/@storefront-ui/shared/styles/helpers/_breakpoints.scss:1-29`, included from `_breakpoints-classes.scss`). The organism can show `headingText` and `marketingText` on the picture (`:33-36`). `desktopImage` and `mobileImage` are required strings (`:110-117`). The hero box is `min-height: 80vh` (`PageHero.scss:9`) and `min-height: 500px` from `for-desktop` (`:32-37`). It does not read `vue-storefront/config`. A click event is pushed only from `linkClickHandler` when a banner link is present (`:216-221`).
 - **CMS sticky banner** (`components/cms/page/StickyBanner.vue`, molecule `components/brompton/molecules/StickyBanner/StickyBanner.vue`). `position: fixed; top: var(--header-height); z-index: 2` (`StickyBanner.scss:1-11`). The CTA `ctaLink` is a CMS string. It is a top bar, not a bottom bar.
-- **Product sticky bar** (`components/brompton/molecules/ProductStickyBar/ProductStickyBar.vue`) is mounted only from `pages/Product/Product.vue`. It is `position: fixed; top: 110px` (desktop `top: 85px`) with `z-index: 2` (`ProductStickyBar.scss:10-15`). Its primary action can become “Find your nearest store” linking to `/find-a-store` when the product is out of stock. That link is documented in [book-a-test-ride.md](book-a-test-ride.md).
+- **Product sticky bar** (`components/brompton/molecules/ProductStickyBar/ProductStickyBar.vue`) is mounted only from `pages/Product/Product.vue`. It is `position: fixed; top: 110px` with `z-index: 2` (`ProductStickyBar.scss:10-15`). Desktop moves that bar to `top: 85px` (`:19-20`). Its primary action can become “Find your nearest store” linking to `/find-a-store` when the product is out of stock. That link is documented in [book-a-test-ride.md](book-a-test-ride.md).
+
+## Page width shells
+
+No stylesheet sets `max-width: 1400px` or `87.5rem`. The default layout uses `#layout-full-width` (`layouts/default.vue:8`). On desktop that box only sets `margin: auto` (`assets/styles/_global-styles.scss:31-37`). `#layout` in the same file is `max-width: 1240px; margin: auto` from `for-desktop` (`:43-47`), and no template uses `id="layout"`. The centred form already in use is `.auth-page__inner` at `max-width: 30rem; margin: 0 auto` (`pages/Login/Login.scss:8-10`). Register, forgot-password, and update-password use the same 30rem cap (`Register.scss:9`, `ForgotPassword.scss:9`, `UpdatePassword.scss:9`).
 
 ## Where an inline article card would go
 
@@ -66,7 +73,7 @@ These layers cover the bottom of the viewport when they are open:
 
 The header is `position: sticky; top: 0; z-index: 3` (`Header.scss:1-7`). The product-list mobile toolbar sticks to the top, `z-index: 2` (`Category.scss:180-187`).
 
-There is no Vue component named Geo Locator. Router middleware is `trailing-slash`, `rakuten`, and `is-authenticated`. None of them redirects by country. End-to-end tests dismiss an external popup with `a[class*="closetext"]` (`e2e/helpers/popupHandler.ts:26-28`). Store search uses the browser `navigator.geolocation` API only after the visitor taps the control on that form (`StoreFinderForm.vue:223-233`).
+There is no Vue component named Geo Locator. Router middleware is `trailing-slash`, `rakuten`, and `is-authenticated`. None of them redirects by country. None of them reads vue-router's `from`. `trailing-slash.ts:3` takes `route` and `redirect`. `is-authenticated.ts:7-14` sends a logged-out visitor to `/login` with the current path as `redirectPath`. `Login.vue:147` reads that query. `pages/Rakuten.vue:10` runs `rakuten`, which reads the current query and redirects (`middleware/rakuten.ts:6-29`). End-to-end tests dismiss an external popup with `a[class*="closetext"]` (`e2e/helpers/popupHandler.ts:26-28`). Store search uses the browser `navigator.geolocation` API only after the visitor taps the control on that form (`StoreFinderForm.vue:223-233`).
 
 Cookiebot rules in `_global-styles.scss:172-183` set `display: none` on the powered-by mark, the widget logo, and the detail footer. They set no `z-index`. `useNorthbeamPixel` also listens for `CookiebotOnAccept` (`composables/useNorthbeamPixel/index.ts:15-20`).
 

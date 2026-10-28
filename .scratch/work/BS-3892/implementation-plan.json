@@ -1,0 +1,778 @@
+{
+  "version": 2,
+  "ticketId": "BS-3892",
+  "title": "Upgrade the six indexing jobs to Node.js 22",
+  "summary": "David Tidy has not confirmed whether to close this ticket or still move the six indexing jobs to Node.js 22. Until he replies, those jobs stay unchanged.",
+  "specificationBasis": "FALLBACK",
+  "verifiedCommit": "brompton-integrations dev @ edfdf56 (local; origin/dev @ a09f3b2)",
+  "estimate": {
+    "total": 1.5,
+    "tier": "S"
+  },
+  "runtimeNodes": [
+    {
+      "id": "bigcommerce-product-event",
+      "title": "BigCommerce sends a product change",
+      "outcome": "A product change in BigCommerce starts the product sync. Shoppers never call this job themselves.",
+      "order": 1,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "BigCommerce remains the source of a product change. The product handler still reads the product id from that event and calls BigCommerce with the current client.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "Product event body stays scope plus data.id"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "BigCommerce client timeout-only axios create, handler name unchanged"
+          }
+        ]
+      }
+    },
+    {
+      "id": "product-update-queue",
+      "title": "The product queue holds that event",
+      "outcome": "An API method posts the product body onto the queue, and the product job reads one message at a time.",
+      "order": 2,
+      "category": "interface",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The product job is not the HTTP handler. The API method enqueues the body, and the function reads that queue with batch size 1.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "SQS batch size 1 on ProductUpdateQueue"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "ProductUpdateFunction events stay SQS"
+          }
+        ]
+      }
+    },
+    {
+      "id": "randem-stock-call",
+      "title": "Randem Retail sends a stock change",
+      "outcome": "A stock update from Randem Retail still arrives as a POST and carries the product, sku, quantity, and location.",
+      "order": 3,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Randem Retail stays the stock source. The inventory client still sends a timeout only, and the inventory address stays POST /inventory-update.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "POST /inventory-update",
+          "Body fields productId, sku, quantity, locationId"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Randem Retail axios create stays timeout-only"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nightly-product-sync",
+      "title": "The nightly sync starts on schedule",
+      "outcome": "The scheduled job still runs once a day, with 512 MB of memory and a 900 second timeout.",
+      "order": 4,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "The nightly cron, memory, and timeout stay on the scheduled function. Only its runtime line changes with the other five jobs.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "cron(0 0 * * ? *)",
+          "MemorySize 512",
+          "Timeout 900"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "ScheduledProductSyncFunction overrides stay"
+          }
+        ]
+      }
+    },
+    {
+      "id": "out-of-stock-post",
+      "title": "Out-of-stock processing receives a POST",
+      "outcome": "The out-of-stock job keeps its current address and still writes the same stock flags into the search index.",
+      "order": 5,
+      "category": "interface",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "POST /out-of-stock stays the entry for out-of-stock processing. The handler name does not change.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "POST /out-of-stock"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "OutOfStockFunction event stays"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3-document-drop",
+      "title": "Product and stock files land in the bucket",
+      "outcome": "A new product file uses the product prefix, and a new stock file uses the inventory prefix. Each file wakes its own loader.",
+      "order": 6,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The two document loaders keep their S3 prefixes and still omit the architecture setting. Their runtime line moves with the shared build.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "S3 prefix product",
+          "S3 prefix inventory"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Document loader events and missing Architectures stay"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shared-indexing-build",
+      "title": "Six jobs run one shared indexing build",
+      "outcome": "Product updates, stock updates, the nightly sync, out-of-stock processing, and both file loaders keep today's handlers and events.",
+      "order": 7,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "All six functions point at functions/product-update/dist. No other stack imports that folder or IndexingNodeModulesLayer. The development skip stays, so a dev deploy still does not create the functions, while the two layers can still publish.",
+        "files": [
+          {
+            "path": "brompton-integrations/indexing/template.yaml",
+            "change": "modify",
+            "detail": "Six Runtime lines, two CompatibleRuntimes, and two BuildMethod values become nodejs22.x."
+          },
+          {
+            "path": "brompton-integrations/indexing/samconfig.toml",
+            "change": "unchanged",
+            "detail": "Dev, UAT, and production ENVIRONMENT values stay dev, uat, and prod."
+          },
+          {
+            "path": "brompton-integrations/inventory/template.yaml",
+            "change": "unchanged",
+            "detail": "Inventory is the copy-from shape and is not edited."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "CodeUri functions/product-update/dist",
+          "IsNotDevEnvironment stays"
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "leave-handlers",
+            "status": "settled",
+            "summary": "Handlers, the queue, the web addresses, the nightly schedule, and the file prefixes stay as they are."
+          },
+          {
+            "id": "dev-skip",
+            "status": "settled",
+            "summary": "A development deploy still skips the six functions. CloudWatch for those functions is the UAT deploy."
+          }
+        ],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Shared CodeUri and IsNotDevEnvironment"
+          },
+          {
+            "section": "6",
+            "note": "No caller outside indexing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node22-runtime",
+      "title": "That shared build starts on Node.js 22",
+      "outcome": "David Tidy has not confirmed the Node.js 22 move. Until he replies, the six jobs and both shared layers stay on Node.js 18.",
+      "order": 8,
+      "category": "application",
+      "status": "blocked",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "This move stays blocked until David Tidy confirms the upgrade. If he does, the template selects the Node.js 22 line and does not pin patch 22.23.4. AWS automatic runtime updates supply the patch, which is how the inventory jobs already run. The package and the lockfile root engine become >=22.0.0. Axios stays locked at 1.6.4.",
+        "files": [
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/package.json",
+            "change": "modify",
+            "detail": "engines.node becomes >=22.0.0. Dependencies stay."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/package-lock.json",
+            "change": "modify",
+            "detail": "The root package engine at packages[\"\"] becomes >=22.0.0. No other lockfile entry changes."
+          },
+          {
+            "path": "brompton-integrations/inventory/functions/product-change/package.json",
+            "change": "unchanged",
+            "detail": "Already declares >=22.0.0 and keeps @types/node ^18.8.5."
+          },
+          {
+            "path": "brompton-integrations/seo/template.yaml",
+            "change": "unchanged",
+            "detail": "origin/dev already moved SEO to Node.js 22. This task does not edit it."
+          },
+          {
+            "path": "brompton-integrations/seo/functions/href-langs/package.json",
+            "change": "unchanged",
+            "detail": "The SEO engine change is already on origin/dev."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "current-function-runtime",
+            "kind": "verified",
+            "language": "yaml",
+            "title": "Product job runtime on Node.js 18 today",
+            "code": "      Handler: src/functions/productUpdateHandler.default\n      Runtime: nodejs18.x\n      Architectures:\n        - x86_64",
+            "sourceSection": "4"
+          },
+          {
+            "id": "current-layer-runtimes",
+            "kind": "verified",
+            "language": "yaml",
+            "title": "Both indexing layers build on Node.js 18 today",
+            "code": "  CommonLayer:\n    Type: AWS::Serverless::LayerVersion\n    Properties:\n      LayerName: CommonLayer\n      ContentUri: functions/product-update/layers/common/\n      CompatibleRuntimes:\n        - nodejs18.x\n      RetentionPolicy: Retain\n    Metadata:\n      BuildMethod: nodejs18.x\n\n  NodeModulesLayer:\n    Type: AWS::Serverless::LayerVersion\n    Properties:\n      LayerName: IndexingNodeModulesLayer\n      ContentUri: functions/product-update/layers/node-modules/\n      CompatibleRuntimes:\n        - nodejs18.x\n    Metadata:\n      BuildMethod: nodejs18.x",
+            "sourceSection": "4"
+          },
+          {
+            "id": "current-engine",
+            "kind": "verified",
+            "language": "json",
+            "title": "Indexing package engine today",
+            "code": "  \"engines\": {\n    \"node\": \">=18.10.0\"\n  },",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "Runtime nodejs22.x",
+          "engines.node >=22.0.0",
+          "No RuntimeManagementConfig"
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "engines-only",
+            "status": "settled",
+            "summary": "The HTTP client and the type packages stay on today's versions. The inventory jobs already run Node.js 22 that way."
+          },
+          {
+            "id": "branch-from-origin",
+            "status": "settled",
+            "summary": "The working branch starts at origin/dev, which already moved the SEO jobs to Node.js 22. This task does not edit that stack."
+          },
+          {
+            "id": "patch-check",
+            "status": "settled",
+            "summary": "The template selects the Node.js 22 line. An engineer confirms the running UAT build is 22.23.4 or later, because the startup log does not print the patch."
+          },
+          {
+            "id": "upgrade-or-close",
+            "status": "open",
+            "summary": "David Tidy has not confirmed whether to close BS-3892 or still move the six indexing jobs to Node.js 22. Asitha Navaratne said on 28 Oct 2026 that the jobs are disabled and would not need the update. Until a reply, leave the files unchanged."
+          }
+        ],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Ten runtime tokens and two engine fields"
+          },
+          {
+            "section": "3",
+            "note": "Inventory and pull request 508 shape"
+          }
+        ]
+      }
+    },
+    {
+      "id": "search-index-write",
+      "title": "The search index receives the same updates",
+      "outcome": "The product search index still receives the same product and stock objects, so shop search results stay on the current sync.",
+      "order": 9,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Algolia writes stay save, partial update, and delete by product id. BigCommerce channel metafields still choose the index name. This task does not change which catalogue a shop shows.",
+        "files": [
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/src/bigcommerce/BigCommerceAPI.ts",
+            "change": "unchanged",
+            "detail": "Product reads stay on the current client."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/src/randemretail/randemRetailAPI.ts",
+            "change": "unchanged",
+            "detail": "Stock reads stay on the current client."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "Algolia object shape unchanged"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Channel metafields choose the index. Storefront enum is not read."
+          }
+        ]
+      }
+    },
+    {
+      "id": "uat-runtime-logs",
+      "title": "UAT logs show the Node.js 22 startup",
+      "outcome": "After the UAT deploy, CloudWatch shows each of the six jobs starting on Node.js 22. A development deploy still does not create them.",
+      "order": 10,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Criterion 6 is a green development workflow, which can succeed while the six functions stay absent. Criterion 7 is the UAT startup line. The line names the Node.js 22 runtime and does not print patch 22.23.4, so that patch is confirmed in AWS.",
+        "files": [
+          {
+            "path": "brompton-integrations/.github/workflows/product_indexing_on_merge.yaml",
+            "change": "unchanged",
+            "detail": "Merge to dev still deploys the dev config. The container build reads BuildMethod."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "UAT deploy before CloudWatch",
+          "AWS access for the patch check"
+        ],
+        "decisions": [
+          {
+            "id": "uat-not-dev-logs",
+            "status": "settled",
+            "summary": "Read the six startup lines in UAT. The development account does not create these functions."
+          }
+        ],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "5",
+            "note": "Dev omit versus UAT CloudWatch"
+          },
+          {
+            "section": "9",
+            "note": "QA smoke"
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "product-event-to-queue",
+      "from": "bigcommerce-product-event",
+      "to": "product-update-queue",
+      "label": "Posts the product body onto the queue",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "queue-to-shared-build",
+      "from": "product-update-queue",
+      "to": "shared-indexing-build",
+      "label": "Product job reads one queued message",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "stock-to-shared-build",
+      "from": "randem-stock-call",
+      "to": "shared-indexing-build",
+      "label": "POST /inventory-update starts the stock job",
+      "roles": [
+        "overview",
+        "qa"
+      ]
+    },
+    {
+      "id": "nightly-to-shared-build",
+      "from": "nightly-product-sync",
+      "to": "shared-indexing-build",
+      "label": "Daily cron starts the product sync",
+      "roles": [
+        "overview",
+        "qa"
+      ]
+    },
+    {
+      "id": "stockout-to-shared-build",
+      "from": "out-of-stock-post",
+      "to": "shared-indexing-build",
+      "label": "POST /out-of-stock starts that job",
+      "roles": [
+        "overview",
+        "qa"
+      ]
+    },
+    {
+      "id": "files-to-shared-build",
+      "from": "s3-document-drop",
+      "to": "shared-indexing-build",
+      "label": "Product and inventory prefixes wake the loaders",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "shared-build-to-node22",
+      "from": "shared-indexing-build",
+      "to": "node22-runtime",
+      "label": "Shared build starts on Node.js 22",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "node22-to-search-index",
+      "from": "node22-runtime",
+      "to": "search-index-write",
+      "label": "Writes the same product and stock objects",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ]
+    },
+    {
+      "id": "search-index-to-uat-logs",
+      "from": "search-index-write",
+      "to": "uat-runtime-logs",
+      "label": "UAT logs confirm the Node.js 22 startup",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-add-runtime-test",
+      "number": 1,
+      "title": "Add the failing Node.js 22 runtime test",
+      "outcome": "This step stays blocked until David Tidy confirms the upgrade. The new test would then read the template and both engine fields and fail while those settings still say Node.js 18.",
+      "status": "blocked",
+      "runtimeNodeIds": [
+        "node22-runtime"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "This step stays blocked until David Tidy confirms the Node.js 22 upgrade. If he does, write the test before editing the template or the package. Run it from the indexing package directory so process.cwd() resolves the template. Existing handler tests do not read the runtime string, so they stay green in this step and do not prove the runtime move.",
+        "files": [
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/test/unit/runtimeVersion.test.ts",
+            "change": "create",
+            "detail": "Five assertions for the six function runtimes, both layers, the absence of nodejs18.x, and both engine fields."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "runtime-version-test",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "Test that reads the indexing runtime settings",
+            "code": "'use strict';\n\nimport {readFileSync} from 'fs';\nimport {join} from 'path';\nimport {describe, expect, it} from '@jest/globals';\n\nconst packageRoot = process.cwd();\nconst indexingRoot = join(packageRoot, '../..');\n\nfunction resourceBlock(template: string, logicalId: string): string {\n  const lines = template.split(/\\r?\\n/);\n  const start = lines.findIndex((line) => line === `  ${logicalId}:`);\n  if (start < 0) {\n    throw new Error(`Missing resource ${logicalId}`);\n  }\n  let end = lines.length;\n  for (let index = start + 1; index < lines.length; index += 1) {\n    if (/^  [A-Za-z]/.test(lines[index]) || /^[A-Za-z]/.test(lines[index])) {\n      end = index;\n      break;\n    }\n  }\n  return lines.slice(start, end).join('\\n');\n}\n\ndescribe('indexing Node.js 22 runtime', () => {\n  const template = readFileSync(join(indexingRoot, 'template.yaml'), 'utf8');\n\n  it('sets Runtime nodejs22.x on all six indexing functions', () => {\n    const functionIds = [\n      'ProductUpdateFunction',\n      'InventoryUpdateFunction',\n      'ScheduledProductSyncFunction',\n      'OutOfStockFunction',\n      'ProductDocumentLoader',\n      'InventoryDocumentLoader',\n    ];\n    for (const logicalId of functionIds) {\n      expect(resourceBlock(template, logicalId)).toContain('Runtime: nodejs22.x');\n    }\n  });\n\n  it('sets CompatibleRuntimes and BuildMethod to nodejs22.x on both layers', () => {\n    for (const logicalId of ['CommonLayer', 'NodeModulesLayer']) {\n      const block = resourceBlock(template, logicalId);\n      expect(block).toContain('- nodejs22.x');\n      expect(block).toContain('BuildMethod: nodejs22.x');\n    }\n  });\n\n  it('contains no nodejs18.x in the indexing template', () => {\n    expect(template).not.toContain('nodejs18.x');\n  });\n\n  it('declares engines.node >=22.0.0 in package.json', () => {\n    const pkg = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));\n    expect(pkg.engines.node).toBe('>=22.0.0');\n  });\n\n  it('declares engines.node >=22.0.0 on the lockfile root package', () => {\n    const lock = JSON.parse(readFileSync(join(packageRoot, 'package-lock.json'), 'utf8'));\n    expect(lock.packages[''].engines.node).toBe('>=22.0.0');\n  });\n});",
+            "sourceSection": "9"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "brompton-integrations/indexing/functions/product-update/test/unit/runtimeVersion.test.ts",
+            "scenario": "Read the template and check Runtime inside each of the six function blocks.",
+            "oracle": "Each block contains Runtime: nodejs22.x. Acceptance criterion 1."
+          },
+          {
+            "specFile": "brompton-integrations/indexing/functions/product-update/test/unit/runtimeVersion.test.ts",
+            "scenario": "Read the CommonLayer and NodeModulesLayer blocks.",
+            "oracle": "Each block contains - nodejs22.x and BuildMethod: nodejs22.x. Acceptance criterion 2."
+          },
+          {
+            "specFile": "brompton-integrations/indexing/functions/product-update/test/unit/runtimeVersion.test.ts",
+            "scenario": "Read the full indexing template text.",
+            "oracle": "The template does not contain nodejs18.x."
+          },
+          {
+            "specFile": "brompton-integrations/indexing/functions/product-update/test/unit/runtimeVersion.test.ts",
+            "scenario": "Parse package.json from the indexing package directory.",
+            "oracle": "engines.node is >=22.0.0. Acceptance criterion 3."
+          },
+          {
+            "specFile": "brompton-integrations/indexing/functions/product-update/test/unit/runtimeVersion.test.ts",
+            "scenario": "Parse the lockfile root package engines field.",
+            "oracle": "packages[\"\"].engines.node is >=22.0.0."
+          }
+        ],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red phase and the five oracles"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-set-node-22",
+      "number": 2,
+      "title": "Set the six jobs and both layers to Node.js 22",
+      "outcome": "This step stays blocked until David Tidy confirms the upgrade. Ten runtime strings and both engine fields would then become Node.js 22. Handlers, the HTTP client, and the development skip stay.",
+      "status": "blocked",
+      "runtimeNodeIds": [
+        "shared-indexing-build",
+        "node22-runtime"
+      ],
+      "roles": [
+        "overview",
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "This step stays blocked until David Tidy confirms the Node.js 22 upgrade. If he does, replace nodejs18.x with nodejs22.x on the six Runtime lines, both CompatibleRuntimes lists, and both BuildMethod lines. Replace >=18.10.0 with >=22.0.0 in package.json and in the lockfile root engine. Edit the lockfile by hand. Do not refresh dependencies.",
+        "files": [
+          {
+            "path": "brompton-integrations/indexing/template.yaml",
+            "change": "modify",
+            "detail": "Lines 209, 272, 332, 394, 460, 518, 568, 571, 579, and 581."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/package.json",
+            "change": "modify",
+            "detail": "engines.node at lines 9-11."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/package-lock.json",
+            "change": "modify",
+            "detail": "Root engines at lines 44-46 only."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "hand-edit-lockfile",
+            "status": "settled",
+            "summary": "Change the lockfile engine by hand. A dependency refresh would move axios off the locked 1.6.4."
+          }
+        ],
+        "tests": [],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Exact lines to modify"
+          },
+          {
+            "section": "3",
+            "note": "Chosen string replacement"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-prove-uat-logs",
+      "number": 3,
+      "title": "Prove the tests, the container build, and UAT logs",
+      "outcome": "This step stays blocked until David Tidy confirms the upgrade. On Node.js 22 the existing tests and the linter would then pass, the container build would use Node.js 22, and UAT logs would show the six jobs starting.",
+      "status": "blocked",
+      "runtimeNodeIds": [
+        "search-index-write",
+        "uat-runtime-logs"
+      ],
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "This step stays blocked until David Tidy confirms the Node.js 22 upgrade. If he does, record node -v before claiming the unit tests meet criterion 4. If it is not v22, stop. Run sam build --use-container from the indexing directory after BuildMethod is nodejs22.x. If the SAM CLI is missing, say so. Do not deploy to production from the laptop. There is no shop page to open, so the local browser smoke is skipped.",
+        "files": [
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/test/unit/functions/productUpdateHandler.test.ts",
+            "change": "unchanged",
+            "detail": "Baseline product handler tests stay green and do not assert the runtime."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/test/unit/functions/inventoryUpdateHandler.test.ts",
+            "change": "unchanged",
+            "detail": "Baseline stock handler tests stay green."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/test/unit/functions/scheduledProductSync.test.ts",
+            "change": "unchanged",
+            "detail": "Baseline nightly sync tests stay green."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/test/unit/functions/outOfStockHandler.test.ts",
+            "change": "unchanged",
+            "detail": "Baseline out-of-stock tests stay green."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/test/unit/functions/processProductFile.test.ts",
+            "change": "unchanged",
+            "detail": "Baseline product file tests stay green."
+          },
+          {
+            "path": "brompton-integrations/indexing/functions/product-update/test/unit/functions/processInventoryFile.test.ts",
+            "change": "unchanged",
+            "detail": "Baseline stock file tests stay green."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "Node.js 22 on the test machine",
+          "SAM CLI for the container build",
+          "UAT deploy for CloudWatch"
+        ],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "brompton-integrations/indexing/functions/product-update/test/unit/runtimeVersion.test.ts",
+            "scenario": "Revert one runtime token at a time after the suite is green, then restore it.",
+            "oracle": "The new runtime test fails on the reverted token and passes when that token is restored. Handler tests do not count as the kill."
+          }
+        ],
+        "markets": "Every shop keeps the catalogue sync it has. These jobs do not branch by the eleven storefronts.",
+        "security": "No new customer data. The HTTP client and the existing parameter names stay as they are.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Green, mutation, QA smoke, and skipped browser check"
+          }
+        ]
+      }
+    }
+  ]
+}

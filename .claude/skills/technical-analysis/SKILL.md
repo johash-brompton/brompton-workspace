@@ -1,12 +1,12 @@
 ---
 name: technical-analysis
-description: Generates Technical Analysis artifacts in Scout Mode—(1) a size-adaptive Tier S/M/L Jira Technical Analysis for Three Amigos (PO/QA/Dev), (2) a full 9-Point AI-Agent Spec, and (3) an adaptive interactive Implementation Blueprint derived from that spec—plus calibrated 0.5-increment Dev Total SPs. Use when the user invokes /tech-spec, /technical-analysis, asks to write the Jira Technical Analysis field for a story, or asks for an implementation blueprint for the Technical Analysis meeting.
+description: Generates Technical Analysis artifacts in Scout Mode—(1) a Jira Technical Analysis in the house format recent Website stories use, (2) a full 9-Point AI-Agent Spec, and (3) an adaptive interactive Implementation Blueprint derived from that spec—plus calibrated 0.5-increment Dev Total SPs. Use when the user invokes /tech-spec, /technical-analysis, asks to write the Jira Technical Analysis field for a story, or asks for an implementation blueprint for the Technical Analysis meeting.
 ---
 
 # `/tech-spec` — Technical Analysis (Jira + AI Agent + Implementation Blueprint) & Dev Total SPs
 
 Produces three artifacts under `.scratch/work/<TICKET-ID>/`:
-1. **`jira-tech-analysis.md`** — Size-adaptive **Tier S / M / L** copy for the Jira **Technical Analysis** field (`customfield_11167`). Readable by PO, Delivery Lead, QA, and Dev (Three Amigos). Depth scales with complexity—never paste line-number dumps for small stories.
+1. **`jira-tech-analysis.md`** — Copy for the Jira **Technical Analysis** field (`customfield_11167`). The fenced block follows the house format used on recent Website stories: a short recommendation, a divider, then one section per external system or repository file, with nested bullets, symbols, and useful line references. A one-file change stays one file section. Story-point arithmetic stays below the fence.
 2. **`agent-tech-spec.md`** — Full **9-Point AI-Agent Spec** for `/implement-ticket` and `/senior-review` (exact files, line ranges, `ssrRef` keys, locking tests, Red-Green cases). This file is canonical.
 3. **`implementation-plan.json`** — The adaptive interactive blueprint for the Technical Analysis meeting. It is a story-specific projection of `agent-tech-spec.md` and `manifest.json`, never a second investigation or a fixed node template.
 
@@ -28,10 +28,10 @@ Always output this banner first:
 - [ ] Step 3: Run `blast-radius-auditor` (`graphify affected --depth 2`, plus Grep for Vue templates / Stencil HTML)
 - [ ] Step 4: Check RED blockers — label Final Agreed Requirements vs Explicit Working Fallback
 - [ ] Step 5: Calculate Dev Total SPs (4-factor rubric) and assign Complexity Tier S / M / L
-- [ ] Step 6: Draft `jira-tech-analysis.md` using the **matching tier** from `_templates/jira-tech-analysis.template.md`
+- [ ] Step 6: Draft `jira-tech-analysis.md` from `_templates/jira-tech-analysis.template.md`. Put only the house-format block in the Jira fence. Delete every system or file section this story does not change.
 - [ ] Step 7: Draft `agent-tech-spec.md` from `_templates/agent-tech-spec.template.md` (always full 9 points)
 - [ ] Step 8: Run the ordered editorial pipeline in Section 6. The structural edit happens before sentence-level Humanizer changes.
-- [ ] Step 8b: Author `implementation-plan.json` from `_templates/implementation-plan.schema.json` and the adaptive rules in Section 4D. Design the runtime flow and numbered build sequence for this ticket; never call a fixed graph generator. Run `node scripts/audit-implementation-blueprint.mjs <TICKET-ID>` and resolve every error.
+- [ ] Step 8b: When `implementation-plan.json` does not exist, author it from `_templates/implementation-plan.schema.json` and Section 4D. When it already exists, follow Section 4D and regenerate only the affected nodes, edges, steps, and evidence. Project every fenced code block from `agent-tech-spec.md` into an evidence snippet before the audit. Run `node scripts/audit-implementation-blueprint.mjs <TICKET-ID>` and resolve every error. Leaving `snippets` empty does not resolve `SNIPPET_MISSING` while a code fence remains, and deleting a snippet does not resolve `SNIPPET_PROVENANCE` while its fence remains.
 - [ ] Step 9: Run `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every error and each high-confidence repetition warning, then update `manifest.json` (`devStoryPoints`, `artifacts.jiraTechAnalysis`, `artifacts.agentTechSpec`, `artifacts.implementationPlan`). Write `devStoryPoints` before the blueprint audit runs, because the audit compares the plan with it. Move `workflowStage` from `READY_FOR_TECH_SPEC` to `READY_TO_IMPLEMENT` when `openPoQuestionsCount` is 0 (`/implement-ticket` still asks about any `RED` row). Leave `BLOCKED_ON_PO` as it is when a question is open. Each `referenceTickets` entry is `BS-XXXX (Y.Y SP — what that story was)`, never a bare id.
 ```
 
@@ -61,16 +61,19 @@ Dev Total SPs = baseScopeSp + uiAndSdkSp + cmsAndExternalSp + ssrAndBlastRadiusS
 
 ## 4. Output Rules
 
-### 4A. `jira-tech-analysis.md` (Human / Three Amigos — proportional)
-Follow `_templates/jira-tech-analysis.template.md`. Put **only the matching tier** inside the fenced Jira copy block. Use the template headings as written. Do not add `(Step-by-Step)` or `(Current → Proposed)`.
-- Keep source paths, component names, state keys, line numbers, and configuration namespaces out of the fence. Name the customer-facing area and outcome instead.
-- Define a platform only when its role changes this story's decision, boundary, or QA result. Define it once.
-- Do not copy explanatory sentences from sibling analyses. Shared contractual wording and the fixed template structure may remain identical.
-- **Tier S**: Summary and approach · What we will change · How we will check it, and the estimate
-- **Tier M**: What the customer sees today, and what changes · Content, admin, and external systems · Where the work lands · What stays as it is, and what QA should try · Estimated effort
-- **Tier L**: The Tier M story, plus How the journey runs · Limits, markets, and stories we depend on · Whether to split
+### 4A. `jira-tech-analysis.md` (Jira house format)
+Follow `_templates/jira-tech-analysis.template.md`. The fenced block is a concise projection of verified evidence in `agent-tech-spec.md`, written so it can be pasted into Jira.
 
-Below the fence: Dev Total SPs Calculation table (factors, rationale, reference tickets). **Do not** paste that table into Jira.
+- Open with one or two sentences: the recommended change, or the current behaviour when that is the finding.
+- Add a `---` divider, then one `###` section per external system or repository-relative file this story actually changes. `### Bloomreach` and `### pages/Product/Product.vue` match the house format. `### Files`, `### Notes`, and the old tier headings do not.
+- In each file section, say what is already there and what to change. Include the symbol in backticks and the line number when the next edit needs it. Nest a detail under the bullet it explains. A content-schema section may list field names and types as short bullets.
+- Paths, component names, state keys, and configuration names belong in this fence when they are the thing to change. Keep the Red-Green test matrix, the full blast-radius write-up, and the factor arithmetic in `agent-tech-spec.md` and the calculation table below the fence.
+- Define a platform only when its role changes this story's decision or the edit. Define it once, outside the fence or in the opening sentence.
+- Do not copy explanatory sentences from sibling analyses. The section order may stay the same.
+- Mark an unresolved choice with **Open choice** and a stated assumption with **Assumption**. Name who confirms an open choice, and what the implementation should assume if nobody replies. Do not present two implementations as if both were agreed.
+- Delete every unused section and every angle-bracket placeholder.
+
+Below the fence: Dev Total SPs Calculation table (factors, rationale, reference tickets). **Do not** paste that table into Jira. Complexity tier still selects how deep the agent spec goes. It does not select a second Jira outline.
 
 ### 4B. `agent-tech-spec.md` (AI Agent — always full 9 points)
 Follow `_templates/agent-tech-spec.template.md` regardless of tier:
@@ -115,14 +118,15 @@ Follow `_templates/implementation-plan.schema.json`. Write the plan only after `
 3. Derive each display-only status from the approved spec: `blocked` for a hard unresolved blocker, `depends_on` for a named prerequisite, `complete` only for already-delivered work, and `ready` otherwise.
 4. Assign role visibility deliberately. `overview` shows the complete runtime story. `product` emphasizes customer outcomes and decisions. `developer` includes files, contracts, and code. `qa` includes tests and expected results. `risks` includes blockers, dependencies, security, and blast radius.
 5. Put exact paths, snippets, decisions, tests, market rules, security constraints, and source sections in evidence. Keep node titles and outcomes concise enough to understand on the canvas.
-6. When the agent spec changes, regenerate only affected nodes, edges, steps, and evidence, then rerun the complete audit.
+6. Copy each fenced code block in the agent spec into `evidence.snippets` as its complete fence body. Set `language` and `sourceSection` from that fence. Set `kind` to `proposed` when the fence is a new function, and `verified` when the fence quotes current code. A diagram fence such as `mermaid` is not a code snippet. Every code fence must appear in at least one snippet. A node that does not own that code keeps an empty `snippets` array.
+7. When a plan already exists, regenerate only affected nodes, edges, steps, and evidence. Keep every snippet whose full `code` still equals a current fence, and replace a snippet from the new fence when that fence changes. Do not delete a snippet to make the audit pass, and do not rewrite the whole plan for a small specification delta. Author the plan from scratch only when `implementation-plan.json` is absent, then rerun the complete audit.
 
-`node scripts/audit-implementation-blueprint.mjs <TICKET-ID>` must report zero errors. It checks metadata, concrete labels, runtime structure, step links, files, tests, external systems, open decisions, snippet provenance, and customer-data safety. A `PLAN_OLDER_THAN_SPEC` warning means the source changed later and requires a deliberate regeneration check.
+`node scripts/audit-implementation-blueprint.mjs <TICKET-ID>` must report zero errors. It checks metadata, concrete labels, runtime structure, step links, files, tests, external systems, open decisions, snippet provenance, code-fence coverage, and customer-data safety. `SNIPPET_MISSING` means a fenced code block has no exact snippet. `SNIPPET_PROVENANCE` means a snippet is not the complete current fence, or its language or source section does not match. Empty snippets stay valid only when the spec has no code fence. A `PLAN_OLDER_THAN_SPEC` warning means the source changed later and requires a deliberate regeneration check.
 
 ---
 
 ## 5. Epistemic Separation
-Never mix in one paragraph: (1) Jira AC text, (2) verified code evidence with path:line @ SHA, (3) Working Fallback / recommendation. Keep Jira copy free of internal-only file walls; put surgical detail in `agent-tech-spec.md`.
+Never mix in one bullet: (1) Jira acceptance text, (2) a verified file, symbol, or line, (3) an **Open choice** or **Assumption**. The opening paragraph is the recommendation. File bullets cite the verified location. The nine-point spec still holds the full verifier plan, and the story-point table stays below the fence.
 
 ## 6. Jira Editorial Pipeline & Clarity Verification (Mandatory)
 
@@ -130,24 +134,24 @@ Run these phases in order. Sentence polish must not preserve a repetitive or bad
 
 ### Phase A — Structural edit
 1. Read `.cursor/skills/humanizer/references/technical-prose-signals.md`, `editorial-strategies.md`, and `jira-quality-standard.md`.
-2. Give each section one job. Lead with the customer or editor outcome, then keep only the mechanism, boundary, decision, or test needed to support it.
+2. Give the opening paragraph the recommendation, and give each later section one system or one file. Keep only the mechanism, boundary, decision, or test that section needs.
 3. Stop at the reasoning completion point. Remove repeated introductions, second conclusions, catalog sentences, and context that belongs to the Epic or a sibling story.
-4. Keep Jira requirements, verified code evidence, and recommendations in separate paragraphs.
+4. Keep Jira requirements, verified code evidence, and open choices in separate bullets.
 
 ### Phase B — Audience and sentence edit
-Run gates 1–8 on the fenced Jira block and on every prose sentence in `agent-tech-spec.md`.
+Run gates 1–8 on the fenced Jira block. Run gates 2, 3, 5, and 6 on every prose sentence in `agent-tech-spec.md`. The agent spec keeps the nine-point headings from its own template.
 
-1. **Named in customer language first.** The first mention of a UI area is what the customer sees (the "Find your closest store" section of the test-ride request page). An internal slug such as `closest-store section` is not that name.
-2. **Every sentence has a subject, a verb, and an outcome.** `Allow, deny, and timeout.` and `None: no new environment variable` fail. QA bullets are full sentences. An imperative sentence such as "Open the page on the UK shop and confirm the hero appears." passes. Three or more bullets in a row that start with the same words (for example "The tester") fail.
-3. **Cause, then mechanism, then what the customer sees.** `A refusal that falls back to New York` fails. Say who acts, what the page searches, and which shops stay hidden.
-4. **Headings are colleague headings.** `(Step-by-Step)` and `(Current → Proposed)` fail. Use the headings in the template.
+1. **Section titles name the system or the file.** `### Bloomreach` and `### pages/Product/Product.vue` pass. `### Files` and `### Where the work lands` fail. The opening paragraph says what should change before the divider.
+2. **Every explanatory sentence has a subject, a verb, and an outcome.** `Allow, deny, and timeout.` and `None: no new environment variable` fail. A field-schema bullet such as `Primary CTA Label (String)` may stay a name and a type. Three or more bullets in a row that start with the same words fail.
+3. **Cause, then mechanism, then the result.** `A refusal that falls back to New York` fails. Say who acts, what the page or service does, and which result the customer or the caller sees.
+4. **Headings are system or path headings.** `(Step-by-Step)` and `(Current → Proposed)` fail. Use the headings in the template, then delete the ones this story does not need.
 5. **Markets read as behaviour, not as a roster.** Shared behaviour in a sentence, then the differences (usual city, language, missing content). `Same path on Belgium, France, …` fails.
-6. **Sizing comparisons carry size and scope.** `BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)` passes. `BS-3429` alone fails, in the Jira rationale and in `manifest.json`.
-7. **QA can act on every bullet.** Each bullet is one action and the result to expect. Allow, decline, and timeout are separate sentences when those paths exist.
-8. **A cold read works.** A product owner, a tester, or a developer understands the fenced block without opening `agent-tech-spec.md` or guessing a missing verb.
+6. **Sizing comparisons carry size and scope.** `BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)` passes. `BS-3429` alone fails, in the rationale below the fence and in `manifest.json`.
+7. **Each file bullet can be implemented.** It names the existing behaviour or the change, and the symbol or line when that is how the next edit finds the spot. An **Open choice** names the two options and who confirms them.
+8. **A cold read works.** Product can read the opening recommendation. A developer can see the files to change without opening `agent-tech-spec.md`. The agent spec still carries the test matrix.
 
 ### Phase C — Humanizer and corpus check
-1. Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. In embedded mode, rewrite narrative sentences inside the Jira fence and the prose under `## How to Defend This in Refinement` in `agent-tech-spec.md`. Leave tier headings, metadata, the SP table, and all other agent-spec prose unchanged.
-1b. Rewrite user-facing `implementation-plan.json` titles, outcomes, narratives, decision summaries, and test scenarios in embedded mode. Leave IDs, paths, snippets, contracts, source references, and JSON structure unchanged. A cold reader must understand the implementation from the interactive blueprint alone.
+1. Read `.cursor/skills/humanizer/SKILL.md` and `brompton-overrides.md`. In embedded mode, rewrite explanatory sentences inside the Jira fence and the prose under `## How to Defend This in Refinement` in `agent-tech-spec.md`. Leave house-format headings, paths, symbols, line numbers, the **Open choice** and **Assumption** labels, metadata above the fence, the SP table, and all other agent-spec prose unchanged.
+1b. Project or refresh snippets from the agent spec before this pass. Then rewrite user-facing `implementation-plan.json` titles, outcomes, narratives, decision summaries, and test scenarios in embedded mode. Leave IDs, paths, snippets, contracts, source references, and JSON structure unchanged. Do not rewrite snippet `code`. A cold reader must understand the implementation from the interactive blueprint alone.
 2. Compare the Jira fence with sibling `jira-tech-analysis.md` files. Fixed headings and contractual wording may repeat. Remove or replace copied explanations, disclaimers, glossary sentences, QA cadence, and sizing prose with story-specific evidence. Do not rotate boilerplate through synonyms.
 3. Rerun gates 1–8, then run `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every error and every high-confidence repetition warning. Other warnings require a deliberate read, not mechanical vocabulary changes.

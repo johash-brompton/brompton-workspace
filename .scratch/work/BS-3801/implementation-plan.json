@@ -2,7 +2,7 @@
   "version": 2,
   "ticketId": "BS-3801",
   "title": "Create the test-ride request page shell",
-  "summary": "A feature-gated route replaces the catch-all with a market-configured hero, introduction, and three ordered form sections that end before the site footer.",
+  "summary": "A feature-gated route replaces the catch-all with the standard phone hero banner, market-configured copy, and a stacked form that ends on Send Request.",
   "specificationBasis": "FINAL",
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "estimate": {
@@ -61,7 +61,7 @@
       "status": "ready",
       "roles": ["overview", "product", "developer", "risks"],
       "evidence": {
-        "narrative": "Bloomreach is the content settings service for the hero and headings. The shared loader stores the optional group but does not invent a UK fallback.",
+        "narrative": "Bloomreach is the content settings service for the phone banner and the headings. The shared loader stores the optional group but does not invent a UK fallback.",
         "files": [
           {"path": "types/bloomreach/VueStorefrontConfigBR.ts", "change": "modify", "detail": "Define the optional request-page config interface and field."},
           {"path": "stores/bloomreachVsfConfig.ts", "change": "modify", "detail": "Store testRidePageConfig as the typed object or null."},
@@ -83,25 +83,25 @@
     },
     {
       "id": "page-resolves-content-and-fallbacks",
-      "title": "Request page resolves content and safe fallbacks",
-      "outcome": "The page parses the hero, sanitizes rich text, logs missing keys, and substitutes the specified UK English copy without changing the shared loader.",
+      "title": "Request page resolves the phone banner and safe fallbacks",
+      "outcome": "The page feeds the standard hero banner from market settings, sanitizes rich text, logs missing keys, and substitutes the specified UK English copy without changing the shared loader.",
       "order": 4,
       "category": "application",
       "status": "ready",
       "roles": ["overview", "product", "developer", "qa", "risks"],
       "evidence": {
-        "narrative": "The page owns visible fallback sentences and sanitization because Bloomreach does not provide cross-market fallback values.",
+        "narrative": "The page owns visible fallback sentences and sanitization because Bloomreach does not provide cross-market fallback values. The phone image, heading, and intro go into the existing hero banner. The wide image stays empty for BS-3901.",
         "files": [
-          {"path": "pages/TestRide/TestRide.vue", "change": "create", "detail": "Read request settings, parse the hero, sanitize content, log missing keys, and render the ordered shell."},
+          {"path": "pages/TestRide/TestRide.vue", "change": "create", "detail": "Read request settings, pass the phone image and copy into the existing hero banner, sanitize content, log missing keys, and render the stacked shell."},
           {"path": "pages/TestRide/TestRide.spec.ts", "change": "create", "detail": "Prove configured, missing, invalid, sanitized, and structural page states."}
         ],
         "snippets": [],
-        "contracts": ["Missing copy uses the specified UK English strings.", "Missing or invalid hero JSON renders no image.", "Missing hero alt text uses an empty alt and is not logged.", "Allowed rich-text tags remain and script content is removed."],
+        "contracts": ["Missing copy uses the specified UK English strings.", "Missing or invalid hero JSON renders no phone image.", "The wide banner image stays empty.", "Missing hero alt text uses an empty alt and is not logged.", "Allowed rich-text tags remain and script content is removed.", "The banner receives no call-to-action props."],
         "dependencies": [],
         "decisions": [],
         "tests": [
-          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Mount with populated testRidePageConfig.", "oracle": "The parsed hero and all configured headings render in the required order."},
-          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Mount with testRidePageConfig set to null.", "oracle": "UK English copy appears, no hero renders, and each required missing key is logged."},
+          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Mount with populated testRidePageConfig.", "oracle": "The phone banner image and all configured headings render, and no wide image renders."},
+          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Mount with testRidePageConfig set to null.", "oracle": "UK English copy appears, no phone image renders, and each required missing key is logged."},
           {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Render heading HTML containing a script tag and an allowed link.", "oracle": "The script is removed and the allowed link remains."}
         ],
         "markets": "Missing content on any channel deliberately shows UK English until editors populate that market.",
@@ -111,20 +111,20 @@
     },
     {
       "id": "customer-sees-three-empty-sections",
-      "title": "Customer sees three ordered form sections",
-      "outcome": "The shell shows Model(s), Closest store with a sized map region, and Contact details, then ends before the layout footer.",
+      "title": "Customer sees the stacked form ending on Send Request",
+      "outcome": "The shell shows Model(s), Closest store with a sized map region, and Contact details in one column, then a Send Request button, and ends before the layout footer.",
       "order": 5,
       "category": "result",
       "status": "ready",
       "roles": ["overview", "product", "developer", "qa"],
       "evidence": {
-        "narrative": "This story creates structural placeholders only. Later stories fill the three sections without this shell searching for stores or submitting a request.",
-        "files": [{"path": "pages/TestRide/TestRide.scss", "change": "create", "detail": "Create a responsive single-column shell and a sized placeholder map region."}],
+        "narrative": "This story creates structural placeholders only. Later stories fill the three sections without this shell searching for stores or submitting a request. The button is present and does not send the email.",
+        "files": [{"path": "pages/TestRide/TestRide.scss", "change": "create", "detail": "Keep one column at every width and a sized placeholder map region inside Closest store."}],
         "snippets": [],
-        "contracts": ["Section ids are test-ride-model, test-ride-closest-store, and test-ride-contact.", "The placeholder map id is test-ride-map.", "No br-component appears after the form.", "The page does not write sf_results."],
-        "dependencies": ["BS-3802 fills Model(s).", "BS-3803 fills Closest store.", "BS-3804 fills Contact details.", "BS-3812 extends the same config object with later copy keys."],
-        "decisions": [{"id": "page-ends-after-form", "status": "settled", "summary": "The 21 Oct requirement removes hire, subscription, FAQ, and any content container after the form."}],
-        "tests": [{"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Inspect section order and the last child of the page root.", "oracle": "The map region sits inside Closest store, Contact details is last, and no br-component renders."}],
+        "contracts": ["Section ids are test-ride-model, test-ride-closest-store, and test-ride-contact.", "The placeholder map id is test-ride-map.", "The submit control id is test-ride-submit and its type is button.", "No br-component appears after the form.", "The page does not write sf_results.", "The store list and the map stay stacked."],
+        "dependencies": ["BS-3802 fills Model(s).", "BS-3803 fills Closest store.", "BS-3804 fills Contact details.", "BS-3812 extends the same config object with later copy keys, including the Send Request label.", "BS-3901 supplies the wide banner image and places the store list beside the map."],
+        "decisions": [{"id": "page-ends-after-form", "status": "settled", "summary": "The 21 Oct requirement removes hire, subscription, FAQ, and any content container after the form. The 27 Oct criteria end the column on the Send Request button."}],
+        "tests": [{"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Inspect section order and the last child of the page root.", "oracle": "The map region sits inside Closest store, Send Request is last, and no br-component renders."}],
         "markets": "The structure is identical across all storefronts; only channel content and existing header search visibility differ.",
         "security": "The empty shell collects no PII and sends no request.",
         "sources": [{"section": "1", "note": "Fixed page structure and scope exclusions"}, {"section": "4", "note": "Section ids and page ending"}, {"section": "5", "note": "Sibling stories that fill the shell"}]
@@ -163,7 +163,7 @@
   "runtimeEdges": [
     {"id": "address-enters-route-table", "from": "customer-opens-test-ride-address", "to": "nuxt-selects-feature-gated-route", "label": "Enabled build resolves the sibling route", "roles": ["overview", "product", "developer", "qa"]},
     {"id": "route-renders-configured-page", "from": "nuxt-selects-feature-gated-route", "to": "layout-loads-market-page-settings", "label": "Layout loads the channel config", "roles": ["overview", "developer", "risks"]},
-    {"id": "settings-feed-page-fallbacks", "from": "layout-loads-market-page-settings", "to": "page-resolves-content-and-fallbacks", "label": "Optional settings provide hero and copy", "roles": ["overview", "product", "developer", "qa"]},
+    {"id": "settings-feed-page-fallbacks", "from": "layout-loads-market-page-settings", "to": "page-resolves-content-and-fallbacks", "label": "Settings feed the phone banner and the copy", "roles": ["overview", "product", "developer", "qa"]},
     {"id": "resolved-content-builds-sections", "from": "page-resolves-content-and-fallbacks", "to": "customer-sees-three-empty-sections", "label": "Sanitized content renders the ordered shell", "roles": ["overview", "product", "developer", "qa"]},
     {"id": "shell-avoids-external-calls", "from": "customer-sees-three-empty-sections", "to": "external-services-remain-outside-shell", "label": "Static placeholders make no store or form request", "roles": ["overview", "developer", "qa", "risks"]}
   ],
@@ -221,30 +221,30 @@
       "id": "step-3-build-and-prove-page-shell",
       "number": 3,
       "title": "Build and prove the request page shell",
-      "outcome": "The page renders safe configured content or explicit fallbacks, presents the three sections, and preserves all finder and overlay regressions.",
+      "outcome": "The page renders safe configured content or explicit fallbacks, presents the stacked sections and Send Request, and preserves all finder and overlay regressions.",
       "status": "ready",
       "runtimeNodeIds": ["page-resolves-content-and-fallbacks", "customer-sees-three-empty-sections", "external-services-remain-outside-shell"],
       "roles": ["overview", "product", "developer", "qa", "risks"],
       "evidence": {
-        "narrative": "Create the page, responsive styles, and focused tests; then run the named finder, overlay, map, and config locking suites.",
+        "narrative": "Create the page, the single-column styles, and focused tests; then run the named finder, overlay, map, and config locking suites.",
         "files": [
-          {"path": "pages/TestRide/TestRide.vue", "change": "create", "detail": "Render safe content and fixed empty sections."},
-          {"path": "pages/TestRide/TestRide.scss", "change": "create", "detail": "Style the responsive shell and map placeholder."},
+          {"path": "pages/TestRide/TestRide.vue", "change": "create", "detail": "Render the phone banner, safe content, the stacked sections, and a non-submitting Send Request button."},
+          {"path": "pages/TestRide/TestRide.scss", "change": "create", "detail": "Keep one column and a map placeholder inside Closest store."},
           {"path": "pages/TestRide/TestRide.spec.ts", "change": "create", "detail": "Cover content, fallbacks, imports, sanitization, and structure."}
         ],
         "snippets": [],
-        "contracts": ["The contact section is the page root's final child.", "The page neither searches stores nor submits the form."],
-        "dependencies": ["The later desktop split and designs may adjust layout in a separate ticket.", "BS-3802, BS-3803, and BS-3804 fill the placeholders."],
-        "decisions": [{"id": "mobile-shell-assumption", "status": "settled", "summary": "This ticket retains the route, config group, shell, and current responsive/mobile layout until the separate desktop ticket exists."}],
+        "contracts": ["Send Request is the page root's final child.", "The page neither searches stores nor submits the form.", "From 1024 pixels wide the banner has no picture."],
+        "dependencies": ["BS-3901 owns the wide banner image and the side-by-side store and map.", "BS-3802, BS-3803, and BS-3804 fill the placeholders."],
+        "decisions": [{"id": "mobile-shell-assumption", "status": "settled", "summary": "BS-3901, created 27 Oct 2026, owns the wide layout. This ticket keeps the route, the config group, the shell, and the stacked phone layout."}],
         "tests": [
-          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Configured, null-config, missing-alt, sanitization, import, and page-ending cases.", "oracle": "Each visible result and forbidden dependency matches section 9."},
+          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Configured banner, null config, missing alt text, sanitization, imports, and the button at the end of the page.", "oracle": "Each visible result and forbidden dependency matches section 9."},
           {"specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts", "scenario": "Existing booking-button regression.", "oracle": "Current attribute-gated overlay entry remains green."},
           {"specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts", "scenario": "Existing overlay regression.", "oracle": "Visibility, closing, and date behaviour remain green."},
           {"specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts", "scenario": "Existing map regression.", "oracle": "The finder map element and constructor remain green."},
           {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Existing filter regression.", "oracle": "Dealer, test-ride, and accreditation filtering remain green."},
           {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Existing search regression.", "oracle": "The 300-mile request and cache remain green."},
           {"specFile": "pages/StoreFinder/StoreFinderUtils.spec.ts", "scenario": "Existing details lookup regression.", "oracle": "Current results remain the first details source."},
-          {"specFile": "manual-smoke", "scenario": "UK configured page, France missing settings, Global chrome, flag off, and existing finder/store paths.", "oracle": "The shell, fallbacks, market chrome, route gate, and untouched journeys match the QA smoke plan."}
+          {"specFile": "manual-smoke", "scenario": "UK phone page, a window at least 1024 pixels wide, France with missing settings, Global chrome, the flag switched off, and the existing finder and store paths.", "oracle": "The stacked shell, the phone banner, the absent wide picture, the fallbacks, the market chrome, the route gate, and the untouched journeys match the QA smoke plan."}
         ],
         "markets": "Smoke UK, a missing-content channel such as France, and Global; the same shell must remain valid on all 11 storefronts.",
         "security": "No PII collection, no new GTM event, sanitized CMS HTML, and no email service call.",

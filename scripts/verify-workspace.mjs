@@ -366,6 +366,8 @@ async function runLiveBotChecks() {
   const unitFiles = [
     'dashboard/session-model.test.mjs',
     'dashboard/ticket-artifacts.test.mjs',
+    'dashboard/jira-clipboard.test.mjs',
+    'scripts/audit-jira-prose.test.mjs',
     'scripts/audit-implementation-blueprint.test.mjs',
     'scripts/implementation-plan.test.mjs',
     'scripts/audit-po-questions.test.mjs',
@@ -377,11 +379,12 @@ async function runLiveBotChecks() {
     'dashboard/robot-contrast.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
+    'todos/todos.test.mjs',
   ];
   const sessionTest = spawnSync(process.execPath, ['--test', ...unitFiles.map((file) => path.join(WORKSPACE, file))], {
     encoding: 'utf8',
   });
-  if (sessionTest.status === 0) pass('session model, ticket artifact, blueprint audit, Product Owner fence audit, runner, request guard, MCP policy, and shell guard unit tests');
+  if (sessionTest.status === 0) pass('session model, ticket artifact, blueprint audit, Product Owner fence audit, runner, request guard, MCP policy, shell guard, and personal to-do unit tests');
   else fail(`bot unit tests failed:\n${sessionTest.stdout}\n${sessionTest.stderr}`);
 
   const hooksTemplate = fs.readFileSync(path.join(WORKSPACE, 'scripts', 'hooks', 'hooks.json'), 'utf8');

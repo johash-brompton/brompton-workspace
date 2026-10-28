@@ -1,0 +1,627 @@
+{
+  "version": 2,
+  "ticketId": "BS-3806",
+  "title": "Send the customer acknowledgement after the shop email",
+  "summary": "After the shop email is accepted, Bloomreach Engage sends a second campaign to the address the customer typed. The store-page form keeps sending only the shop campaign.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "estimate": {
+    "total": 2.5,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "request-page-submits",
+      "title": "Customer submits the test-ride request",
+      "outcome": "The customer sends the request on the new page. This acknowledgement waits until the shop campaign has been accepted.",
+      "order": 1,
+      "category": "customer",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The request page is the caller. That page is not on this commit. The store-page booking form is not the caller.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue",
+            "change": "unchanged",
+            "detail": "The store-page form keeps calling only the shop campaign."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "Call the acknowledgement only after the shop send returns success."
+        ],
+        "dependencies": [
+          "BS-3804 owns the request-page submit",
+          "BS-3801 owns the request page, which is absent on this commit"
+        ],
+        "decisions": [
+          {
+            "id": "caller-is-request-page",
+            "status": "settled",
+            "summary": "The request page calls the new method. The store-page form keeps its current single send."
+          }
+        ],
+        "tests": [],
+        "markets": "Every shop uses the same submit order. The sentences passed in are that shop's copy.",
+        "security": "The submit adds no new Google Tag Manager event.",
+        "sources": [
+          {
+            "section": "5",
+            "note": "The request page is the call site and is not created here."
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop-campaign-accepted",
+      "title": "Shop campaign reports success",
+      "outcome": "The shop email is the first send. This story starts only when that send reports success, which the shop-email story makes reliable.",
+      "order": 2,
+      "category": "external",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Today the shop method can still report success after Bloomreach Engage has rejected the shop email. Starting this acknowledgement before that fix would email the customer about a request the shop did not receive. This send does not call Salesforce.",
+        "files": [
+          {
+            "path": "integrations/src/testRide/testRideService.ts",
+            "change": "unchanged",
+            "detail": "The existing shop-email method stays as it is. The new method is added beside it."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "The shop campaign runs first."
+        ],
+        "dependencies": [
+          "BS-3805 returns a real failure when Engage rejects the shop email."
+        ],
+        "decisions": [
+          {
+            "id": "shop-send-first",
+            "status": "settled",
+            "summary": "The shop campaign runs first. The customer campaign starts only after that call reports success."
+          }
+        ],
+        "tests": [],
+        "markets": "",
+        "security": "The shop payload stays as it is today. This story does not add fields to it.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "The shop method still ignores the Engage result until BS-3805."
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop-lines-prepared",
+      "title": "Shop lines and market copy are prepared",
+      "outcome": "The payload carries the subject, Request sent, the shop name inside the opening sentence, the address, the phone when one exists, the models, and the map link.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The shop name, phone, and coordinates come from the Randem Retail location the page already loaded. A blank address part is dropped. An empty phone leaves the call link empty and keeps the Google Maps link.",
+        "files": [
+          {
+            "path": "integrations/src/testRide/types.ts",
+            "change": "modify",
+            "detail": "Adds the customer template id and the acknowledgement parameter type."
+          },
+          {
+            "path": "integrations/src/testRide/testRideService.ts",
+            "change": "modify",
+            "detail": "Validates the acknowledgement and builds a fresh template payload."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "ack-schema",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Acknowledgement validation",
+            "code": "private validateTestRideAcknowledgementParams(params: TestRideAcknowledgementParams): boolean {\n  const schema = Joi.object({\n    customerEmail: Joi.string().email().required(),\n    storeName: Joi.string().required(),\n    street: Joi.string().allow('').required(),\n    city: Joi.string().allow('').required(),\n    zipCode: Joi.string().allow('').required(),\n    country: Joi.string().allow('').required(),\n    phone: Joi.string().allow('').required(),\n    latitude: Joi.number().required(),\n    longitude: Joi.number().required(),\n    models: Joi.string().required(),\n    subject: Joi.string().required(),\n    heading: Joi.string().required(),\n    confirmationBody: Joi.string().required(),\n    whatToExpectContact: Joi.string().required(),\n    whatToExpectIdAndCard: Joi.string().required(),\n    whatToExpectSecurityHold: Joi.string().required(),\n    callStoreLabel: Joi.string().required(),\n    directionsLabel: Joi.string().required()\n  }).unknown(true);\n  const { error } = schema.validate(params);\n  if (error) {\n    console.error('TestRideService/validateTestRideAcknowledgementParams validation error');\n    return false;\n  }\n  return true;\n}",
+            "sourceSection": "4"
+          },
+          {
+            "id": "ack-send",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Customer campaign payload",
+            "code": "if (!this.configuration.testRideCustomerEmailTemplateId) {\n  console.error('TestRideService/sendTestRideAcknowledgementEmail: missing template id');\n  context.res.statusCode = 500;\n  return { status: 500, is_valid: false };\n}\n\nconst phone = (params.phone ?? '').trim();\nconst sent = await triggerTransactionalEmail(context, {\n  campaignName: 'Try Brompton Test Ride Customer Email',\n  emailTemplateId: this.configuration.testRideCustomerEmailTemplateId,\n  emailParams: {\n    subject: params.subject,\n    heading: params.heading,\n    lead: params.confirmationBody.replaceAll('[store]', params.storeName),\n    what_to_expect_contact: params.whatToExpectContact,\n    what_to_expect_id_and_card: params.whatToExpectIdAndCard,\n    what_to_expect_security_hold: params.whatToExpectSecurityHold,\n    call_store_label: params.callStoreLabel,\n    directions_label: params.directionsLabel,\n    store: {\n      name: params.storeName,\n      address: [params.street, params.city, params.zipCode, params.country]\n        .map((part) => (part ?? '').trim())\n        .filter((part) => part.length > 0)\n        .join(', '),\n      phone\n    },\n    call_store_url: phone ? `tel:${phone.replaceAll(' ', '')}` : '',\n    directions_url: encodeURI(\n      `https://www.google.com/maps/dir/?api=1&destination=${params.latitude},${params.longitude}`\n    ),\n    models: params.models\n  },\n  recepientEmail: params.customerEmail\n});\nif (!sent.is_valid) return sent;\nreturn { status: 200, is_valid: true };",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "The lead replaces the store token with the shop name.",
+          "An empty phone yields an empty call link.",
+          "Directions use the shop coordinates."
+        ],
+        "dependencies": [
+          "BS-3812 supplies the subject and the preparation sentences."
+        ],
+        "decisions": [
+          {
+            "id": "blank-copy-defaults",
+            "status": "settled",
+            "summary": "A blank subject is sent as the shipped sentence Your test ride request. A filled market sentence is sent as stored."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "Subject Your test ride request, lead template with the store token, shop name Covent Garden, phone 020 7946 0958, coordinates 51.5 and -0.12, models Any model.",
+            "oracle": "The lead names Covent Garden. The call link has the spaces removed. Directions use those coordinates. The recipient is the customer address passed in."
+          },
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "The same shop with an empty postcode and models C Line, P Line.",
+            "oracle": "The address skips the empty postcode. The model string is sent unchanged."
+          }
+        ],
+        "markets": "The service does not choose a language. It sends the strings the page already resolved for that shop.",
+        "security": "The builder does not log the customer address.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Validator and payload in the customer send."
+          }
+        ]
+      }
+    },
+    {
+      "id": "customer-campaign-sent",
+      "title": "Engage sends the customer campaign",
+      "outcome": "Bloomreach Engage receives a second campaign addressed to the customer. The opening sentence names the shop. The sender stays on the campaign.",
+      "order": 4,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The posted body has a campaign name, a recipient, and template params. It has no sender field. An empty template id does not post. A rejected send is returned as a failure, and the enquiry counter is not called.",
+        "files": [
+          {
+            "path": "integrations/src/testRide/index.ts",
+            "change": "modify",
+            "detail": "The API map exposes the new method through the existing client."
+          },
+          {
+            "path": "middleware.config.js",
+            "change": "modify",
+            "detail": "Reads the customer template id from the server environment."
+          },
+          {
+            "path": ".vuestorefrontcloud/docker/api.Dockerfile",
+            "change": "modify",
+            "detail": "Passes the customer template id into the API image beside the shop template id."
+          },
+          {
+            "path": ".github/workflows/deploy-vue-storefront-cloud.yml",
+            "change": "modify",
+            "detail": "Build arg and GitHub variable for the customer template id."
+          },
+          {
+            "path": "README.md",
+            "change": "modify",
+            "detail": "Lists the customer template id beside the shop template id."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "engage-body",
+            "kind": "verified",
+            "language": "typescript",
+            "title": "Engage request has no sender",
+            "code": "export interface BRETransactionEmailRequestBody {\n  campaign_name: string;\n  email_content: BREEmailContent;\n  recipient: BRERecipient;\n}",
+            "sourceSection": "2"
+          }
+        ],
+        "contracts": [
+          "Campaign Try Brompton Test Ride Customer Email",
+          "The subject travels in template params",
+          "Language is omitted so the storefront lookup still runs"
+        ],
+        "dependencies": [
+          "GitHub variable for the customer template id on each instance",
+          "The campaign owner sets the sender and hides Call store when the phone link is empty"
+        ],
+        "decisions": [
+          {
+            "id": "sender-on-campaign",
+            "status": "settled",
+            "summary": "The sender and the display name are set on the Bloomreach Engage campaign. The website passes the subject as a template param."
+          },
+          {
+            "id": "language-stays-on-channel-map",
+            "status": "settled",
+            "summary": "The method omits language so the existing channel map runs. France still asks for French, and Japan still asks for Japanese, when that campaign version is missing."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "The Engage helper resolves a rejected send.",
+            "oracle": "The method returns that rejection. The enquiry counter is not called."
+          },
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "The customer template id is an empty string.",
+            "oracle": "Engage is not called. The result is a failure, and the log line is the fixed missing-id string."
+          },
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "The customer address is not-an-email.",
+            "oracle": "The result is a rejected input. Engage is not called. The log line does not contain the rejected address."
+          }
+        ],
+        "markets": "All shops share this campaign. The United Kingdom and Global send the UK English language code. France sends French and Japan sends Japanese. An unmapped locale becomes English. When a language version is missing, the website still sends that shop's language code.",
+        "security": "Template params carry the shop lines and the model string. They omit the customer name, the customer phone, and the free-text message.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "The Engage body cannot carry a sender."
+          }
+        ]
+      }
+    },
+    {
+      "id": "customer-reads-inbox",
+      "title": "Customer reads the acknowledgement",
+      "outcome": "The inbox shows the subject, Request sent, the shop details, the models, Call store when a phone exists, and Directions in Google Maps.",
+      "order": 5,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Call store dials the shop. Directions opens Google Maps at the coordinates. The message has no date and no cancel link.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "The campaign prints the subject param and hides Call store when the phone link is empty."
+        ],
+        "dependencies": [
+          "The Engage campaign is configured before release."
+        ],
+        "decisions": [
+          {
+            "id": "no-booking-slot",
+            "status": "settled",
+            "summary": "The email has no date, no time, and no cancel link. Those items stay out of scope for this phase."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "Phone is empty, and the input also carries a date string and a shop inbox name.",
+            "oracle": "The call link is empty, the maps link remains, and the posted params contain neither the date nor a shop email."
+          }
+        ],
+        "markets": "A blank subject on any shop, including the French shop, is sent as Your test ride request.",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Inbox checks once the request page and the campaign exist."
+          }
+        ]
+      }
+    },
+    {
+      "id": "confirmation-continues",
+      "title": "A failed acknowledgement still continues",
+      "outcome": "A failed customer send is logged without the customer address. The profile write and the on-screen confirmation still continue, because the shop already has the request.",
+      "order": 6,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The wrapper records the failure on its own error key. The store-page form still closes from the shop-send key alone.",
+        "files": [
+          {
+            "path": "composables/useRandem/index.ts",
+            "change": "modify",
+            "detail": "The new wrapper logs a fixed string and sets only the acknowledgement error key."
+          },
+          {
+            "path": "composables/useRandem/types/index.ts",
+            "change": "modify",
+            "detail": "Adds the error key and the acknowledgement parameter type."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "A failed acknowledgement does not set the shop-send error key."
+        ],
+        "dependencies": [
+          "BS-3807 still opens the confirmation panel.",
+          "BS-3804 still writes the profile event."
+        ],
+        "decisions": [
+          {
+            "id": "failure-does-not-block",
+            "status": "settled",
+            "summary": "The shop already has the request, so a failed acknowledgement is logged and the confirmation still opens."
+          }
+        ],
+        "tests": [],
+        "markets": "",
+        "security": "The log line is a fixed string. No customer address is written, and no new Google Tag Manager event is added.",
+        "sources": [
+          {
+            "section": "8",
+            "note": "Logs stay free of the customer address."
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "submit-to-shop-email",
+      "from": "request-page-submits",
+      "to": "shop-campaign-accepted",
+      "label": "Shop send reports success",
+      "roles": [
+        "overview",
+        "product",
+        "developer"
+      ]
+    },
+    {
+      "id": "shop-success-to-payload",
+      "from": "shop-campaign-accepted",
+      "to": "shop-lines-prepared",
+      "label": "Page passes the finished sentences",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "payload-to-customer-campaign",
+      "from": "shop-lines-prepared",
+      "to": "customer-campaign-sent",
+      "label": "Second campaign, no new enquiry number",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "campaign-to-inbox",
+      "from": "customer-campaign-sent",
+      "to": "customer-reads-inbox",
+      "label": "Accepted send reaches the inbox",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ]
+    },
+    {
+      "id": "campaign-failure-continues",
+      "from": "customer-campaign-sent",
+      "to": "confirmation-continues",
+      "label": "Send rejected or template id missing",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-add-customer-send",
+      "number": 1,
+      "title": "Add the customer send and its tests",
+      "outcome": "The service builds the customer payload, refuses a missing template id, and returns an Engage rejection instead of reporting success.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "shop-lines-prepared",
+        "customer-campaign-sent"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Tests construct the service with new, because the shared instance caches the first configuration. The shop-email method is not edited.",
+        "files": [
+          {
+            "path": "integrations/src/testRide/types.ts",
+            "change": "modify",
+            "detail": "Customer template id and acknowledgement parameters."
+          },
+          {
+            "path": "integrations/src/testRide/testRideService.ts",
+            "change": "modify",
+            "detail": "New method, own validation, and a fresh payload."
+          },
+          {
+            "path": "integrations/test/testRide/testRideService.spec.ts",
+            "change": "create",
+            "detail": "Locks the recipient, the payload, the missing template id, and the rejected send."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "Do not call the enquiry counter from this method."
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "A valid acknowledgement whose lead still contains the store token.",
+            "oracle": "The posted lead names the shop, the recipient is the customer address, and the campaign is the customer campaign."
+          }
+        ],
+        "markets": "",
+        "security": "Assertion failures must not require a live send.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red-green cases for the new service spec."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-carry-template-id",
+      "number": 2,
+      "title": "Expose the send and the template id",
+      "outcome": "The request page can call the new method, and the API image receives the customer template id beside the shop template id.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "customer-campaign-sent",
+        "confirmation-continues"
+      ],
+      "roles": [
+        "overview",
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "The server config reads the variable directly. It is not added to the client environment map.",
+        "files": [
+          {
+            "path": "integrations/src/testRide/index.ts",
+            "change": "modify",
+            "detail": "Maps the new method beside the existing test-ride methods."
+          },
+          {
+            "path": "composables/useRandem/index.ts",
+            "change": "modify",
+            "detail": "Client wrapper with its own error key."
+          },
+          {
+            "path": "composables/useRandem/types/index.ts",
+            "change": "modify",
+            "detail": "Error key and duplicated parameter type."
+          },
+          {
+            "path": "middleware.config.js",
+            "change": "modify",
+            "detail": "Reads the customer template id on the server."
+          },
+          {
+            "path": ".vuestorefrontcloud/docker/api.Dockerfile",
+            "change": "modify",
+            "detail": "ARG and ENV beside the shop template id."
+          },
+          {
+            "path": ".github/workflows/deploy-vue-storefront-cloud.yml",
+            "change": "modify",
+            "detail": "Build arg and variable beside the shop template id."
+          },
+          {
+            "path": "README.md",
+            "change": "modify",
+            "detail": "Documents the customer template id."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "The client bundle does not receive the template id."
+        ],
+        "dependencies": [
+          "Each deployed instance needs the new variable before the campaign can send."
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "The template id stays on the API image.",
+        "sources": [
+          {
+            "section": "6",
+            "note": "The variable follows the shop template id and skips the client env map."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-call-after-shop-success",
+      "number": 3,
+      "title": "Call it after the shop email succeeds",
+      "outcome": "The request page starts this send only when the shop email was accepted. A failure here still leaves the confirmation path open, and the store-page form stays on the shop email.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "request-page-submits",
+        "shop-campaign-accepted",
+        "confirmation-continues"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "If the request-page submit handler is absent at implement time, stop after the method is exported and record that in the handover. Do not create the page in this story.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue",
+            "change": "unchanged",
+            "detail": "No call to the customer acknowledgement is added here."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "The confirmation does not wait on this email."
+        ],
+        "dependencies": [
+          "BS-3804 submit handler",
+          "BS-3805 success result",
+          "BS-3807 confirmation panel"
+        ],
+        "decisions": [
+          {
+            "id": "stop-if-page-missing",
+            "status": "settled",
+            "summary": "Export the method now. Wire the request page when its submit handler exists. Do not invent that page."
+          }
+        ],
+        "tests": [],
+        "markets": "On the French shop, a blank subject still sends the shipped English subject, and Engage is still asked for French.",
+        "security": "A failed acknowledgement log does not include the customer address.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Call-site rule under the file tables."
+          }
+        ]
+      }
+    }
+  ]
+}

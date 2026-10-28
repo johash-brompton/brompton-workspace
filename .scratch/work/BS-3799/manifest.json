@@ -1,10 +1,10 @@
 {
   "ticketId": "BS-3799",
   "parentEpicId": "BS-3798",
-  "title": "Test ride stores: consume participating stores from Salesforce",
+  "title": "Test ride stores: consume participating stores from Randem Retail",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3799",
   "ticketType": "STORY",
-  "workflowStage": "BLOCKED_ON_PO",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -14,10 +14,10 @@
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 4,
-    "green": 3,
-    "red": 1
+    "green": 4,
+    "red": 0
   },
-  "openPoQuestionsCount": 1,
+  "openPoQuestionsCount": 0,
   "requirementDelta": {
     "capturedAt": "2026-10-23",
     "artifact": "Jira BS-3799 Story Acceptance Criteria, David Tidy 2026-10-22T16:22:17+01:00 (changelog 1187555)",
@@ -27,13 +27,13 @@
       "BS-3812"
     ]
   },
-  "workingFallbackAvailable": true,
+  "workingFallbackAvailable": false,
   "wikiStowed": false,
   "implementationOrder": 2,
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-26",
+  "lastUpdated": "2026-10-28",
   "artifacts": {
     "brief": ".scratch/work/BS-3799/brief.md",
     "poQuestions": ".scratch/work/BS-3799/po-questions.md",
@@ -43,15 +43,16 @@
     "implementationPlan": ".scratch/work/BS-3799/implementation-plan.json"
   },
   "devStoryPoints": {
-    "total": 1,
+    "total": 1.5,
     "tier": "S",
     "baseScopeSp": 1,
     "uiAndSdkSp": 0,
-    "cmsAndExternalSp": 0,
+    "cmsAndExternalSp": 0.5,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "One new participating-shop filter and its dedicated unit tests. The helper reads Test_Ride__c directly because the edited acceptance criterion makes that flag the participation rule and withdraws the blank-email exclusion. The 300-mile request, failure state, message render, and copy remain with BS-3803 and BS-3812. The estimate excludes the active whole-market scenario, which remains blocked because a point-radius response cannot prove market-wide availability.",
+    "rationale": "One new file calls the existing two-flag Book a Test Ride check and maps a complete market list to present, empty, or unknown, with one unit spec. The 0.5 covers the Randem complete-market query on the existing token. The 300-mile request, failure state, message render, and entry-point screens remain with BS-3803, BS-3808, BS-3810, BS-3811, and BS-3812. The nearby search is not used to prove a market is empty.",
     "referenceTickets": [
-      "BS-3430 (1.0 SP — grid position for a list-page component)"
+      "BS-3430 (1.0 SP — grid position for a list-page component)",
+      "BS-1461 (1.5 SP — booking option label and English value)"
     ]
   },
   "jiraSync": {

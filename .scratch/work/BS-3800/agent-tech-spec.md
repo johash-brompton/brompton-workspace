@@ -3,7 +3,7 @@
 > **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact file paths, line ranges, interfaces, and Red-Green verifier steps.
 > **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier M).
 > **Model Fit**: Tier Standard. Single repository. No checkout or payment change.
-> **Regenerated**: 23 Oct 2026. Jira `updated` is 21 Oct 2026 09:47, before the 22 Oct refinement, and `dev` is still `0a068e28`. Every line citation below was re-read on that commit today.
+> **Regenerated**: 27 Oct 2026. The Epic now identifies prototype v1.8 as the current visual reference, and BS-3800 moved to "Ready for Sprint Planning!". The requirements and implementation contract did not change. Code evidence remains verified against `dev` at `0a068e28`.
 
 ---
 
@@ -124,7 +124,7 @@ When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exis
 | BS-3799 participating shops | Not on this branch | The compare takes whatever list BS-3799 produces; this story does not reimplement participation rules. |
 | BS-3803 "Closest store" section | Depends on this story | Export the compare and label for BS-3803; the form wiring lands when that section exists. |
 | `DEFAULT_JUNCTION_PRIORITY_RADIUS` | Live on `dev` | Leave the constant and the metafield read in place; both stop affecting order. |
-| Jira drift check | **Could not run on 23 Oct** | `node dashboard/jira-sync.mjs check --slot-aware BS-3800` returned "Another Jira MCP check is already running" (45 retries this slot). A direct read-only Jira read showed `updated` 21 Oct 2026 09:47 and no Technical Analysis yet, so no drift was found. |
+| Jira delta sync | **Resolved on 27 Oct** | A direct read-only Jira check confirmed that the Epic only replaced the prototype reference and BS-3800 only changed Sprint. The acceptance criteria, comments, Product decision, and implementation contract remain unchanged. |
 
 ---
 

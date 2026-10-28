@@ -1,54 +1,41 @@
-# `BS-3800` — Size-Adaptive Jira Technical Analysis (`jira-tech-analysis.md`)
+# `BS-3800` — Jira Technical Analysis (`jira-tech-analysis.md`)
 
-> **Audience**: Product Owner, Delivery Lead, QA, Developers, and optionally HoSE (Three Amigos).
-> **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`).
-> **Complexity Tier**: **M** — `2.0` Dev Total SPs (single repository, shared Find a Store list order plus a card label).
-> **AI Agent Detail**: The full 9-Point implementation spec lives in `agent-tech-spec.md` (not pasted into Jira).
-> **Regenerated**: 23 Oct 2026. Jira was last edited 21 Oct 2026, and `brompton-vsf` `dev` is still at `0a068e28`, so the requirements match the 22 Oct refinement. This version moves the copy block onto the Tier M headings.
+> **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
+> **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
+> **Complexity Tier**: M — `2.0` Dev Total SPs. The tier does not change the Jira headings.
+> **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
 
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-# Technical Analysis — BS-3800: Store sorting: nearest first, remove Junction pinning (form and store finder)
-
-- **Target Repository**: `brompton-vsf`
-- **Verified Against**: `dev` @ `0a068e28`
-- **Complexity Tier**: M Standard Three-Amigos Spec
-- **Dev Total SPs**: `2.0 SP` (~2.0 tracked developer days; `1 SP` ≈ 4 hours coding, unit tests, story testing, and PR)
-- **Specification Basis**: Final Agreed Requirements (Product confirmation from Dave, 22 Oct 2026)
+Find a Store should list shops nearest first on every filter, and use the shop name when two distances match. A Junction shop keeps the words Brompton Junction Store and takes its place by distance.
 
 ---
 
-## 1. What the customer sees today, and what changes
-- **Today**: When a customer views all shops on the Find a Store page, a Brompton Junction shop (a store Brompton runs itself) can appear above an independent shop that is closer to them. The website moves Junction shops to the top after the dealer directory returns its results, and in a market with no priority distance set, every Junction shop in the search moves up. The shop cards in the list and grid show the name, distance, and address, but they do not say which shops are Junction stores.
-- **After this story**: Every filter on Find a Store lists the closest shop first, and a Junction shop appears where its distance puts it. Two shops at the same distance appear in alphabetical order by name. Junction shop cards in the list and grid show the words "Brompton Junction Store". The "Closest store" section of the new test ride request page uses the same order and pre-selects the closest participating shop.
-- **Open assumption**: There is no open assumption. The written criteria and the later Product confirmation agree. A note on the story once asked us to leave Find a Store unchanged, and Dave replaced it on 22 Oct 2026 by confirming that the closest shop comes first on both lists, because a Junction shop can be a long way from the customer.
+### `composables/useStoreFinder/helpers/nearestStoreOrder.ts`
+- Add `compareStoresByDistanceThenName`. Distance sets the order. An equal distance uses `localeCompare` on the shop name, with locale `en-GB` when the caller passes none. A missing name sorts last.
+- Add `getJunctionStoreLabel`. A Junction shop gets `marker_image_alt` from `composables/useStoreFinder/assets/index.ts` line 186, which is `Brompton Junction Store`. Every other accreditation gets null.
+- When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exist, the request form uses this compare and this label. Neither file is on `dev` at `0a068e28`, so this story does not create them.
 
-## 2. Content, admin, and external systems
-- This story does not add a content field, an environment variable, or a new external call. Shop names and distances already arrive from Randem Retail, the dealer directory that supplies every shop list on the site, and the website sorts that list after it arrives.
-- Each market has a BigCommerce setting called the Junction priority radius, which today decides how far away a Junction shop can be and still jump to the top. After this story the setting no longer changes the order customers see, and nobody needs to edit or remove it.
-- The words "Brompton Junction Store" already appear on the map pin and in the filter menu, so the card label needs no new translation or content entry.
+### `composables/useStoreFinder/helpers/index.ts`
+- `getFilteredStores` keeps the membership filter at lines 67-88 and the bike-type filter at lines 109-111.
+- Replace the sort branches at lines 90-107 with one call to `compareStoresByDistanceThenName`.
+- Keep `junctionPriorityRadius` on the signature. The replacement sort does not read that argument.
+- Re-export `compareStoresByDistanceThenName` and `getJunctionStoreLabel`.
 
-## 3. Where the work lands
-- **`brompton-vsf` / Find a Store results**: The website replaces the Junction-first ordering with one shared rule that sorts by distance and then by shop name in the market's language. The list, the grid, and the map all read the same ordered list, so the change reaches all three views at once.
-- **`brompton-vsf` / Find a Store shop cards**: The result card shows the existing "Brompton Junction Store" wording on any shop whose Salesforce shop level is Junction. Nothing else on the card changes.
-- **`brompton-vsf` / test ride request page**: The "Closest store" section, which BS-3803 builds, calls the same sorting rule on the participating shops from BS-3799 and selects the first one. This story supplies the rule, and BS-3803 wires it into the section.
+### `composables/useStoreFinder/index.ts`
+- Line 10 reads the storefront config from `useContext()` and does not read `i18n`.
+- Pass `i18n?.locale` as the fifth argument of `getFilteredStores` at line 52. Optional chaining is required because the unit-test mock has no `i18n`.
 
-## 4. What stays as it is, and what QA should try
-- **Stays as it is**: Map pins stay on each shop's real location, and the map popup and shop details page keep showing only the name and address. The search still covers the same 300-mile area around the customer's location, so the set of shops returned does not change. Shop card clicks send the same analytics event as today, with no customer details added.
-- **What QA should try**:
-  - Open Find a Store on the UK shop with all shops showing, search near a Junction shop that has a closer independent shop, and confirm the independent shop is listed first.
-  - Switch to the grid view on the same search and confirm the order matches the list, with "Brompton Junction Store" on each Junction card.
-  - Pick a filter other than all shops, such as Test Rides or Gold, and confirm the results still run from closest to farthest.
-  - Find two shops that show the same distance and confirm their names appear in A to Z order.
-  - Repeat a search on the Japan shop and confirm that shops at the same distance follow Japanese name order.
-  - When the "Closest store" section is available, search from a postcode and confirm the closest participating shop is already selected.
+### `components/brompton/molecules/StoreFinderResults/StoreFinderResults.vue`
+- The link `aria-label` on line 8 is the shop name, and the header is lines 11-14.
+- Render `getJunctionStoreLabel` under that header when the result is not null, and append the same words to the `aria-label`.
+- The click handler at lines 48-52 stays, and the card still omits the email address.
 
-## 5. Estimated effort
-- **Dev Total SPs**: `2.0 SP` (~2.0 tracked developer days)
-- **Why this size**: Base `1.0` (one shared sorting rule used by Find a Store and the request page, with its unit tests) + UI and browser SDKs `0.5` (the Junction label and its styling on the result card) + content and external systems `0.0` (the wording and the shop data already exist) + server render and shared-page risk `0.5` (the order change reaches the shared list that the server renders for all 11 regional shops, and two existing tests that lock the old order need rewriting)
+### `components/brompton/molecules/StoreFinderResults/StoreFinderResults.scss`
+- Add one rule for the Junction label line. The header rule and the address rule stay as they are.
 ````
 
 ---

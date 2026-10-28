@@ -25,6 +25,8 @@ No product decision is open on BS-3805. The Engage email template has to print t
 - **Phone characters**: Shared rule `/^\+?\d*$/` on `StoreFinderBTRF.vue:31` and `testRideService.ts:253`. [`BS-3804`](https://brompton.atlassian.net/browse/BS-3804) must submit country code and number with no spaces.
 - **Model words**: Print the submitted string. [`BS-3802`](https://brompton.atlassian.net/browse/BS-3802) supplies "Any model" or the chosen labels. [`BS-3804`](https://brompton.atlassian.net/browse/BS-3804) requires the profile value `A Line, C Line` with a comma and a space. The open filter question on BS-3802 is not this email.
 - **Overlay stays**: [`BS-3801`](https://brompton.atlassian.net/browse/BS-3801) at 14:14 on 9 Oct 2026. Do not edit `StoreFinderBTRF.vue` in this story.
+- **Prototype v1.8**: David Tidy saved Feature Descriptions at 09:19 UK time on 27 Oct 2026. Prototype v1.4 is marked DO NOT USE, and v1.8 is the linked visual reference. The email assumptions and the out-of-scope lines already listed above were the same after that save.
+- **Sprint**: David Tidy moved this story to "Ready for Sprint Planning!" at 09:28 UK time on 27 Oct 2026. The acceptance criteria and the notes are the same text as before that move.
 
 ### Technical Mapping for Each Open Question
 

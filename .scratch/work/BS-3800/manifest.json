@@ -4,7 +4,7 @@
   "title": "Store sorting: nearest first, remove Junction pinning (form and store finder)",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3800",
   "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -32,7 +32,7 @@
     "BS-3799"
   ],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-26",
+  "lastUpdated": "2026-10-28",
   "artifacts": {
     "brief": ".scratch/work/BS-3800/brief.md",
     "poQuestions": ".scratch/work/BS-3800/po-questions.md",
@@ -55,22 +55,22 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "issueUpdated": "2026-10-27T09:28:11.936+0000",
+    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
+    "commentCount": 3,
+    "lastCommentId": "469790",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-10-21T09:47:00.717+0100",
     "fieldsHash": {
-      "summary": null,
+      "summary": "c34c73bd67e0",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "e01feb9fd4d4",
+      "storyNotes": "54386beac1a3",
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.262Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.370Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-10-27T09:31:22.390Z",
+    "lastCheckedAt": "2026-10-27T09:31:22.390Z",
+    "lastCheckedSlot": "2026-10-27:afternoon",
     "stale": false,
     "pendingChanges": []
   }

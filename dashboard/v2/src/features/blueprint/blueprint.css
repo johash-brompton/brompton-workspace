@@ -1,0 +1,376 @@
+.blueprint {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 480px;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  border-radius: var(--radius);
+}
+
+.blueprint *,
+.blueprint *::before,
+.blueprint *::after {
+  box-sizing: border-box;
+}
+
+.blueprint-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 16px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.blueprint-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 280px;
+  margin-right: 8px;
+}
+
+.blueprint-kicker {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.blueprint-heading-title {
+  overflow: hidden;
+  color: var(--text-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.blueprint-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.blueprint-role,
+.blueprint-close {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.blueprint-match {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.blueprint-role:hover,
+.blueprint-close:hover,
+.blueprint-match:hover,
+.blueprint-node:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.blueprint-role.is-active,
+.blueprint-match.is-selected,
+.blueprint-role.is-active:hover,
+.blueprint-match.is-selected:hover {
+  border-color: var(--border-color);
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.blueprint-query-label {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.blueprint-query {
+  width: 200px;
+  height: 32px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.blueprint-query::placeholder {
+  color: var(--text-muted);
+}
+
+.blueprint-match-count {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.blueprint-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.blueprint-canvas-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: var(--bg-app);
+}
+
+.blueprint-canvas-scroll:focus {
+  outline: none;
+}
+
+.blueprint-canvas-scroll:focus-visible {
+  outline: 1px solid var(--accent-primary);
+  outline-offset: -1px;
+}
+
+.blueprint-canvas {
+  position: relative;
+}
+
+.blueprint-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.blueprint-node {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.blueprint-node[data-item-type='runtime'] {
+  background: var(--bg-surface);
+}
+
+.blueprint-node[data-status='ready'] {
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+
+.blueprint-node[data-status='blocked'] {
+  box-shadow: inset 3px 0 0 var(--red);
+}
+
+.blueprint-node[data-status='depends_on'] {
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+
+.blueprint-node[data-status='complete'] {
+  box-shadow: inset 3px 0 0 var(--green);
+}
+
+.blueprint-node.is-selected {
+  z-index: 2;
+  border-color: var(--accent-primary);
+  background: var(--bg-hover);
+}
+
+.blueprint-node.is-match {
+  border-color: var(--accent-primary);
+}
+
+.blueprint-node.is-dim {
+  opacity: 0.38;
+}
+
+.blueprint-node-kind,
+.blueprint-node-status {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.blueprint-node-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.blueprint-node-outcome {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.blueprint-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 320px;
+  flex: none;
+  overflow: auto;
+  padding: 16px;
+  border-left: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+.blueprint-detail-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.blueprint-outcome {
+  margin: 0;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.blueprint-matches {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.blueprint-match {
+  text-align: left;
+}
+
+.blueprint-empty {
+  margin: 0;
+  padding: 24px 16px;
+  color: var(--text-secondary);
+}
+
+.blueprint-empty.is-error {
+  color: var(--red);
+}
+
+.blueprint-role:focus-visible,
+.blueprint-close:focus-visible,
+.blueprint-query:focus-visible,
+.blueprint-node:focus-visible,
+.blueprint-match:focus-visible {
+  outline: 1px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.blueprint-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.blueprint-present {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  min-height: 0;
+  background: var(--bg-app);
+}
+
+@media print {
+  body:has(.blueprint-present) * {
+    visibility: hidden;
+  }
+
+  body:has(.blueprint-present) .blueprint-present,
+  body:has(.blueprint-present) .blueprint-present * {
+    visibility: visible;
+  }
+
+  .blueprint-present {
+    position: absolute;
+    inset: auto;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .blueprint-no-print {
+    display: none !important;
+  }
+}
+
+@media (max-width: 800px) {
+  .blueprint-query-label {
+    margin-left: 0;
+  }
+
+  .blueprint-body {
+    flex-direction: column;
+  }
+
+  .blueprint-detail {
+    width: auto;
+    max-height: 240px;
+    border-top: 1px solid var(--border-color);
+    border-left: 0;
+  }
+}

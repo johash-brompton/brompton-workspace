@@ -59,22 +59,23 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "issueUpdated": "2026-10-28T06:28:48.114+0000",
+    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
+    "commentCount": 2,
+    "lastCommentId": "470783",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-10-28T06:28:48.114+0000",
+    "lastCommentPreview": "@David Tidy we might need to adjust the following AC #1 (not prompting user),",
     "fieldsHash": {
-      "summary": null,
+      "summary": "97ce3ca49887",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "be25ee312a12",
+      "storyNotes": "64931af21d58",
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.268Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.376Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-10-28T07:13:12.753Z",
+    "lastCheckedAt": "2026-10-28T07:13:12.753Z",
+    "lastCheckedSlot": null,
     "stale": false,
     "pendingChanges": []
   }

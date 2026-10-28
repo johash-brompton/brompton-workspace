@@ -80,6 +80,42 @@ export function sectionBody(markdown = '', number) {
   return rest.join('\n');
 }
 
+const DIAGRAM_FENCE_LANGUAGES = new Set(['mermaid']);
+
+export function agentSpecCodeFences(agentSpec = '') {
+  const fences = [];
+  let sourceSection = '';
+  let open = null;
+  for (const line of String(agentSpec).split(/\r?\n/)) {
+    if (!open) {
+      const heading = line.match(/^##\s+(\d+)\./);
+      if (heading) sourceSection = heading[1];
+      const opener = line.match(/^```([^`\s]*)\s*$/);
+      if (opener) open = { language: opener[1], sourceSection, lines: [] };
+      continue;
+    }
+    if (/^```\s*$/.test(line)) {
+      if (open.language && !DIAGRAM_FENCE_LANGUAGES.has(open.language.toLowerCase())) {
+        fences.push({
+          language: open.language,
+          sourceSection: open.sourceSection,
+          code: open.lines.join('\n'),
+        });
+      }
+      open = null;
+      continue;
+    }
+    open.lines.push(line);
+  }
+  return fences;
+}
+
+function snippetMatchesFence(snippet, fence) {
+  return snippet?.code === fence.code
+    && String(snippet?.sourceSection || '') === fence.sourceSection
+    && snippet?.language === fence.language;
+}
+
 export function agentSpecFileRecords(agentSpec = '') {
   const section = sectionBody(agentSpec, 4).split(/^###\s+Key contracts/im)[0];
   const records = [];
@@ -271,8 +307,17 @@ export function validateImplementationPlan(plan, { agentSpec = '', manifest = {}
     add('PLAN_OPEN_DECISION', 'An open Product decision is not visible in the plan evidence.');
   }
 
-  for (const snippet of evidence.flatMap((item) => item.snippets || [])) {
-    if (!snippet?.sourceSection || !snippet?.code || !agentSpec.includes(snippet.code)) {
+  const snippets = evidence.flatMap((item) => item.snippets || []);
+  const fences = agentSpecCodeFences(agentSpec);
+  // Empty snippets stay valid when the spec has no code fence. A present fence needs one exact snippet.
+  for (const fence of fences) {
+    if (!snippets.some((snippet) => snippetMatchesFence(snippet, fence))) {
+      const where = fence.sourceSection ? `Section ${fence.sourceSection}` : 'The agent spec';
+      add('SNIPPET_MISSING', `${where} ${fence.language} fence is not projected by an evidence snippet.`);
+    }
+  }
+  for (const snippet of snippets) {
+    if (!fences.some((fence) => snippetMatchesFence(snippet, fence))) {
       add('SNIPPET_PROVENANCE', `Snippet ${snippet?.id || '?'} is not an exact excerpt of the agent spec.`);
     }
     if (!['verified', 'proposed'].includes(snippet?.kind)) add('SNIPPET_KIND', `Snippet ${snippet?.id || '?'} has no verified or proposed kind.`);

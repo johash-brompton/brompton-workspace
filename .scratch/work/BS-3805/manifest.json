@@ -4,7 +4,7 @@
   "title": "Send test ride request email to the store",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3805",
   "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -28,31 +28,47 @@
     "BS-3804"
   ],
   "umlLayer": "integrations",
-  "lastUpdated": "2026-10-21",
+  "lastUpdated": "2026-10-27",
+  "devStoryPoints": {
+    "total": 2.0,
+    "tier": "M",
+    "baseScopeSp": 1.0,
+    "uiAndSdkSp": 0.0,
+    "cmsAndExternalSp": 0.5,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "One existing dealer-email method checks the request before it takes an enquiry number, adds the submission time on the current campaign, returns a rejected send as a failure, and lets the following profile update accept an empty preferred slot, with a new Jest file. Base 1.0 (one method plus its unit spec) + UI 0.0 (no new screen) + CMS/External 0.5 (the Engage template must print the submission time) + SSR/Blast 0.5 (the shop-page booking shares that send and must keep its slot and its successful result).",
+    "referenceTickets": [
+      "BS-1461 (1.5 SP — booking option label and English value)",
+      "BS-3431 (2.0 SP — logic for list page component display)",
+      "BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)",
+      "BS-3804 (4.0 SP — contact section that calls this shop email)"
+    ]
+  },
   "artifacts": {
     "brief": ".scratch/work/BS-3805/brief.md",
     "poQuestions": ".scratch/work/BS-3805/po-questions.md",
-    "jiraTechAnalysis": null,
-    "prAndQaHandover": null,
-    "agentTechSpec": null
+    "jiraTechAnalysis": ".scratch/work/BS-3805/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-3805/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-3805/implementation-plan.json",
+    "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "issueUpdated": "2026-10-27T09:28:13.158+0000",
+    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
+    "commentCount": 1,
+    "lastCommentId": "468388",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-10-13T06:43:33.542+0100",
     "fieldsHash": {
-      "summary": null,
+      "summary": "9839bb1ea2e1",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "29ce83c6dcc6",
+      "storyNotes": "84db682006d3",
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.271Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.379Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-10-27T11:11:49.934Z",
+    "lastCheckedAt": "2026-10-27T11:11:49.934Z",
+    "lastCheckedSlot": "2026-10-27:afternoon",
     "stale": false,
     "pendingChanges": []
   }

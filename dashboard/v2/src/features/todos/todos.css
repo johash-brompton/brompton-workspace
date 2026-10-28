@@ -1,0 +1,238 @@
+.todos {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 16px 20px 28px;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.todos *,
+.todos *::before,
+.todos *::after {
+  box-sizing: border-box;
+}
+
+.todos-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.todos-header h1,
+.todos-composer-title,
+.todos-column h2,
+.todos-card-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.todos-header h1 {
+  font-size: 1.25rem;
+}
+
+.todos-composer,
+.todos-column,
+.todos-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+}
+
+.todos-composer {
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.todos-composer-title {
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+}
+
+.todos-composer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) minmax(0, 180px) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.todos-span {
+  grid-column: 1 / -1;
+}
+
+.todos-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.todos-column {
+  min-width: 0;
+  padding: 12px;
+}
+
+.todos-column h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+}
+
+.todos-count {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.todos-column-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.todos-card {
+  padding: 12px;
+  background: var(--bg-elevated);
+}
+
+.todos-card-title {
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+
+.todos-card[data-status='done'] .todos-card-title {
+  color: var(--text-secondary);
+}
+
+.todos-card-notes {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+.todos-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.todos-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.todos-field label {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.todos-input,
+.todos-button {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.todos-input {
+  width: 100%;
+  padding: 6px 8px;
+}
+
+.todos-notes {
+  resize: vertical;
+  min-height: 52px;
+}
+
+.todos-button {
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.todos-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.todos-button:focus-visible,
+.todos-input:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.todos-button:disabled {
+  cursor: default;
+  color: var(--text-muted);
+}
+
+.todos-button-primary {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.todos-button-danger {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.todos-button-quiet {
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.todos-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.todos-composer-action {
+  justify-content: flex-end;
+}
+
+.todos-field-error,
+.todos-banner {
+  margin: 0;
+  color: var(--red);
+  font-size: 0.8rem;
+}
+
+.todos-banner {
+  margin-bottom: 12px;
+}
+
+.todos-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.todos-confirm {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.todos-confirm p {
+  margin: 0 0 8px;
+}
+
+@media (max-width: 800px) {
+  .todos-composer-grid,
+  .todos-board {
+    grid-template-columns: 1fr;
+  }
+}

@@ -26,7 +26,7 @@ Copy and track this checklist:
 - [ ] Step 3: Classify failure source/type; score Severity vs. Priority separately; build Probable RCA (Symptom, Evidence, Candidate Cause, Confidence, Alternatives, Next Verification Step)
 - [ ] Step 4: Run Bug 3-Bucket Triage + recommend explicit Disposition
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/brief.md` from `_templates/bug-brief.template.md`, then run the Humanizer pass on the prose of sections 1, 2, and 4 (not the RCA hypothesis table)
-- [ ] Step 6: Write `po-questions.md` (@QA/@PO clarifications; Humanizer pass on the copy fence only) + fix plan (`jira-tech-analysis.md` Tier S/M/L + `agent-tech-spec.md` 9-Point + adaptive `implementation-plan.json`) + Dev Total SPs
+- [ ] Step 6: Write `po-questions.md` (@QA/@PO clarifications; Humanizer pass on the copy fence only) + fix plan (`jira-tech-analysis.md` house format + `agent-tech-spec.md` 9-Point + adaptive `implementation-plan.json`) + Dev Total SPs
 - [ ] Step 7: Write/Update `manifest.json` with `ticketType: "BUG"`, `bugTriage`, `devStoryPoints`, `openPoQuestionsCount`, and the artifact paths, then run `node scripts/audit-po-questions.mjs <TICKET-ID>` and `node scripts/audit-implementation-blueprint.mjs <TICKET-ID>`
 - [ ] Step 8: Baseline the Jira state with `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later comments raise a notification. Resolve every Product Owner fence error before this baseline.
 ```
@@ -83,7 +83,7 @@ Delegate Bucket classification to `ba-refinement-analyst` (Bug Triage & RCA Audi
 Follow the same dual-output contract as `/technical-analysis` (see that skill for the SP rubric and tier rules), with bug-specific framing:
 
 1. **Calculate Dev Total SPs** (`baseScopeSp` + `uiAndSdkSp` + `cmsAndExternalSp` + `ssrAndBlastRadiusSp`) and assign Tier `S` / `M` / `L`.
-2. **`jira-tech-analysis.md`** — Size-adaptive Tier S/M/L Root Cause & Fix Plan for Three Amigos (symptom → probable cause → proposed fix in plain English; no line-number dumps on Tier S/M).
+2. **`jira-tech-analysis.md`** — The same Jira house format as `/technical-analysis`: the probable cause and recommended fix, a divider, then the system or file sections to change. Include the verified path, symbol, and line. Label an unconfirmed cause with **Assumption**. Do not write two causes as if both were confirmed.
 3. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec with bug framing. Run the ordered editorial pipeline in Section 6 of `/technical-analysis`, including the Jira reference set, sibling-story comparison, and `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every audit error and high-confidence repetition warning before the manifest is updated. The nine points are:
    - Executive Summary (symptom → probable cause → fix target repo)
    - System Invariants Protected
@@ -107,7 +107,7 @@ Follow the same dual-output contract as `/technical-analysis` (see that skill fo
 
 1. **`brief.md`** — from `_templates/bug-brief.template.md` (sections 1–4; dashboard-compatible headings).
 2. **`po-questions.md`** — fenced copy block for `@QA` repro requests and/or `@PO` behavior/priority decisions; internal notes below.
-3. **`jira-tech-analysis.md`** — Tier S/M/L copy-ready Root Cause & Fix Plan for Jira.
+3. **`jira-tech-analysis.md`** — House-format Root Cause & Fix Plan for the Jira Technical Analysis field.
 4. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec for `/implement-ticket`.
 5. **`implementation-plan.json`** — Adaptive interactive blueprint for the Technical Analysis meeting, derived from `agent-tech-spec.md`.
 6. **`manifest.json`** — `ticketType: "BUG"` + `bugTriage` + `devStoryPoints` + `artifacts.implementationPlan` matching `manifest.schema.json`.

@@ -3,7 +3,7 @@
 - **Repository**: `brompton-cornerstone`
 - **Branch**: `dev`
 - **Last Verified Commit**: `25dff781` (full `25dff781860faba6a103c3845db8224a4880da61`)
-- **Last Updated**: `2026-10-15`
+- **Last Updated**: `2026-10-28`
 - **Status**: Live repo-map (replaces the onboarding baseline)
 - **Related Pages**: [brompton-vsf.md](brompton-vsf.md), [brompton-integrations.md](brompton-integrations.md), [cross-system-contracts.md](../invariants/cross-system-contracts.md)
 
@@ -100,3 +100,17 @@ No checkout function verifies a dealer address or branches on B2B. The Onfido ma
 `lang/de.json` has never contained `checkout.countryWarning` or `checkout.subscriptionCountryWarning` (`git log -S` is empty; the checkout object is only `title` at `lang/de.json:36-38`). English has `countryWarning` since `62b2d8b9` (`2023-06-08`, `lang/en.json:39`) and `subscriptionCountryWarning` since `8a657ba4` (`2024-10-25`, `lang/en.json:40`). Japanese has both since `281d92e5` (`2025-08-01`). There is no `checkout.js` or `subscriptionValidate.js` unit test under `assets/js/test-unit/`.
 
 The same channel list is also the My Account shipping-country prop (`brompton-vsf` `pages/MyAccount/ShippingDetails.vue:19`, `dev` @ `0a068e28`, file last touched `c8099d21` `2026-04-07`). That page does not run `limitShippingCountries`.
+
+---
+
+## 6. Checkout logo delivery and BS-1189 performance boundary
+
+Verified on clean, synchronized `dev` @ `25dff781` (`2026-10-28`). The checkout page places an ordinary parser-discovered `<img>` in the initial Handlebars HTML when BigCommerce supplies `checkout.header_image`; otherwise it renders the shop name as text (`templates/pages/checkout.html:52-63`). The URL comes from the BigCommerce checkout context. It does not use the repository's shared `templates/components/common/store-logo.html`, and no matching Brompton checkout logo asset is stored in this repository.
+
+The theme does not preload the logo itself. `templates/layout/checkout.html:12-18` renders BigCommerce's injected head and then the page's head partial, while `templates/layout/checkout.html:26-34` gives a preload resource hint only to `theme-bundle.main.js`. The injected `checkout.checkout_head` can contain platform-managed markup that is not visible in this checkout, so a deployed network trace is required to prove whether BigCommerce adds a logo preload or which CDN and cache headers serve `checkout.header_image`.
+
+The canonical Handlebars HTML change is `fetchpriority="high"`, in lowercase. `fetchPriority` is the JavaScript `HTMLImageElement` property; it reflects the lowercase HTML content attribute. The template passes through Stencil rather than Babel or webpack: webpack processes JavaScript entries only (`webpack.common.js:11-38`), while CI validates the whole theme with Stencil CLI 7.1.0 (`.github/workflows/pull_request_review.yml:36-47`). Modern Chrome/Edge, Firefox, and Safari support the hint; older browsers safely ignore it.
+
+Static code cannot establish that this logo is the live Largest Contentful Paint element. The local Lighthouse 8.5.1 script exists (`package.json:55-58`, `package.json:70-77`), but its custom configuration audits only time to first byte, first meaningful paint, and interactive; it does not request Largest Contentful Paint (`lighthouse-config.js:11-27`, `lighthouse-config.js:41-45`). The Playwright matrix lists desktop and mobile Chromium, Firefox, and WebKit (`playwright.config.ts:52-80`), but there is no checkout performance scenario. A live checkout trace must identify the LCP element and compare before/after runs under the same mobile throttling, cold-cache, channel, cart, consent, and third-party conditions.
+
+`fetchpriority="high"` is a low-risk browser hint, not a guarantee of LCP below 2.5 seconds. The header image is already discoverable in the initial document and is not lazy-loaded (`templates/pages/checkout.html:58-60`), so the hint can only improve request scheduling. Server response time, injected BigCommerce checkout code, CSS/fonts, GTM, image transfer/decode cost, CDN cache state, and the dynamic checkout body can still dominate LCP. Inline SVG or SVG reduction cannot be scoped from this repository until the live `checkout.header_image` URL, media type, bytes, cache headers, and LCP candidacy are captured.

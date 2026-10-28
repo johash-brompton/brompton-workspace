@@ -27,7 +27,7 @@
     "BS-3799"
   ],
   "umlLayer": "entry-points",
-  "lastUpdated": "2026-10-21",
+  "lastUpdated": "2026-10-27",
   "artifacts": {
     "brief": ".scratch/work/BS-3808/brief.md",
     "poQuestions": ".scratch/work/BS-3808/po-questions.md",
@@ -36,22 +36,22 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
+    "issueUpdated": "2026-10-27T09:27:13.014+0000",
+    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
     "commentCount": 0,
     "lastCommentId": null,
     "lastCommentAuthor": null,
     "lastCommentUpdated": null,
     "fieldsHash": {
-      "summary": null,
+      "summary": "19197d613767",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "341733702a7d",
+      "storyNotes": "c85b4cb319e4",
+      "epicFeatureDescriptions": "7e28934595e7"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.277Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.385Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-10-27T11:27:01.403Z",
+    "lastCheckedAt": "2026-10-27T11:27:01.403Z",
+    "lastCheckedSlot": "2026-10-27:afternoon",
     "stale": false,
     "pendingChanges": []
   }

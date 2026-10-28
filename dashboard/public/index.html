@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Brompton Workspace</title>
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/todos/todos.css" />
 </head>
 <body>
   <!-- Unified Sleek Top Header -->
@@ -27,6 +28,10 @@
         <button class="nav-tab" data-view="wiki" role="tab">
           Knowledge Base
           <span class="tab-pill" id="navWikiCount">0</span>
+        </button>
+        <button class="nav-tab" data-view="todos" role="tab">
+          To do
+          <span class="tab-pill" id="navTodoCount">0</span>
         </button>
       </nav>
     </div>
@@ -77,11 +82,8 @@
       <div class="workbench-grid">
         <aside class="ticket-sidebar">
           <div class="sidebar-header">
-            <div class="sidebar-header-left">
-              <h2>Tickets</h2>
-              <span class="tab-pill" id="ticketFilterCount" title="Filtered vs total tickets">0 of 0</span>
-            </div>
-            <button type="button" class="btn btn-secondary btn-xs hidden" id="resetTicketFiltersBtn" title="Clear all ticket filters">
+            <span class="ticket-place-count" id="ticketFilterCount">0 tickets</span>
+            <button type="button" class="filter-opener hidden" id="resetTicketFiltersBtn">
               Reset
             </button>
           </div>
@@ -91,64 +93,106 @@
               <input
                 type="search"
                 id="ticketFilterSearch"
-                placeholder="Filter by ID or title..."
+                placeholder="Search by ID or title"
                 autocomplete="off"
-                aria-label="Filter tickets by ID or title"
+                aria-label="Search tickets by ID or title"
               />
             </div>
 
-            <div class="type-filter-chips" id="ticketTypeFilterChips" role="group" aria-label="Filter by ticket type">
-              <button type="button" class="type-chip active" data-type="ALL">All</button>
-              <button type="button" class="type-chip" data-type="STORY">Story <span class="chip-count" data-count-for="STORY">0</span></button>
-              <button type="button" class="type-chip" data-type="BUG">Bug <span class="chip-count" data-count-for="BUG">0</span></button>
-              <button type="button" class="type-chip" data-type="EPIC">Epic <span class="chip-count" data-count-for="EPIC">0</span></button>
-              <button type="button" class="type-chip" data-type="TASK">Task <span class="chip-count" data-count-for="TASK">0</span></button>
+            <div class="filter-band" role="group" aria-label="Narrow the list">
+              <div class="filter-dropdown">
+                <button type="button" class="filter-opener" id="openTypeFilterBtn" aria-expanded="false" aria-controls="typeFilterPanel">
+                  <span class="filter-opener-name">Type</span>
+                  <span class="filter-opener-value" id="typeFilterSummary"></span>
+                  <span class="filter-opener-chevron" aria-hidden="true"></span>
+                </button>
+                <div id="typeFilterPanel" class="filter-panel hidden">
+                  <div class="filter-choice-list" id="ticketTypeFilterChips" role="group" aria-label="Type">
+                    <label class="filter-choice"><input type="checkbox" data-type="STORY" /> Story</label>
+                    <label class="filter-choice"><input type="checkbox" data-type="BUG" /> Bug</label>
+                    <label class="filter-choice"><input type="checkbox" data-type="EPIC" /> Epic</label>
+                    <label class="filter-choice"><input type="checkbox" data-type="TASK" /> Task</label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="filter-dropdown">
+                <button type="button" class="filter-opener" id="openStatusFilterBtn" aria-expanded="false" aria-controls="statusFilterPanel">
+                  <span class="filter-opener-name">Status</span>
+                  <span class="filter-opener-value" id="statusFilterSummary"></span>
+                  <span class="filter-opener-chevron" aria-hidden="true"></span>
+                </button>
+                <div id="statusFilterPanel" class="filter-panel hidden">
+                  <div class="filter-choice-list" id="readinessFilterChips" role="group" aria-label="Status">
+                    <label class="filter-choice"><input type="checkbox" data-readiness="BLOCKED" /> Blocked</label>
+                    <label class="filter-choice"><input type="checkbox" data-readiness="PO" /> Open questions</label>
+                    <label class="filter-choice"><input type="checkbox" data-readiness="READY" /> Ready</label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="filter-dropdown">
+                <button type="button" class="filter-opener" id="openScopeFilterBtn" aria-expanded="false" aria-controls="scopeFilterPanel">
+                  <span class="filter-opener-name">Scope</span>
+                  <span class="filter-opener-value" id="scopeFilterSummary"></span>
+                  <span class="filter-opener-chevron" aria-hidden="true"></span>
+                </button>
+                <div id="scopeFilterPanel" class="filter-panel hidden">
+                  <div class="filter-choice-list" role="group" aria-label="Scope">
+                    <button type="button" class="filter-choice" id="roadmapScopeAllBtn" aria-pressed="true">All roadmap</button>
+                    <button type="button" class="filter-choice" id="roadmapScopeScaffoldedBtn" aria-pressed="false">Scaffolded</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="filter-dropdown">
+                <button type="button" class="filter-opener" id="toggleAdvancedFiltersBtn" aria-expanded="false" aria-controls="advancedTicketFilters">
+                  <span class="filter-opener-name">Filters</span>
+                  <span class="filter-opener-value" id="advancedFilterSummary"></span>
+                  <span class="filter-opener-chevron" aria-hidden="true"></span>
+                </button>
+                <div class="filter-panel hidden" id="advancedTicketFilters">
+                  <div class="filter-grid advanced-filters" role="group" aria-label="Filters">
+                    <select id="ticketStageFilter" class="select-compact" aria-label="Filter tickets by stage">
+                      <option value="ALL">All stages</option>
+                      <option value="REFINING">Refining</option>
+                      <option value="BLOCKED_ON_PO">Blocked on product owner</option>
+                      <option value="READY_FOR_TECH_SPEC">Ready for Tech Spec</option>
+                      <option value="READY_TO_IMPLEMENT">Ready to implement</option>
+                      <option value="IN_REVIEW">In review</option>
+                      <option value="DONE">Done</option>
+                    </select>
+
+                    <select id="ticketRepoFilter" class="select-compact" aria-label="Filter tickets by repository">
+                      <option value="ALL">All repositories</option>
+                      <option value="brompton-vsf">brompton-vsf</option>
+                      <option value="brompton-cornerstone">brompton-cornerstone</option>
+                      <option value="brompton-integrations">brompton-integrations</option>
+                    </select>
+
+                    <select id="ticketEpicFilter" class="select-compact" aria-label="Filter tickets by parent epic">
+                      <option value="ALL">All epics</option>
+                      <option value="NONE">Standalone</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div class="type-filter-chips" id="readinessFilterChips" role="group" aria-label="Filter by readiness">
-              <button type="button" class="type-chip active" data-readiness="ALL">Any status</button>
-              <button type="button" class="type-chip" data-readiness="BLOCKED">Blocked</button>
-              <button type="button" class="type-chip" data-readiness="PO">Has PO Qs</button>
-              <button type="button" class="type-chip" data-readiness="READY">Ready</button>
-            </div>
-
-            <div class="sidebar-view-mode-bar">
-              <button type="button" class="btn btn-secondary btn-xs" id="toggleAdvancedFiltersBtn" aria-expanded="false" title="Show stage, repo, and epic filters">
-                Filters
-              </button>
-              <button type="button" class="btn btn-secondary btn-xs active" id="waveGroupingBtn" aria-pressed="true" title="Group Epic stories by implementation wave">
-                By Wave
-              </button>
-              <button type="button" class="btn btn-secondary btn-xs active" id="roadmapScopeAllBtn" title="Show all roadmap stories under each Epic, including unscaffolded ones">
-                All Roadmap
-              </button>
-              <button type="button" class="btn btn-secondary btn-xs" id="roadmapScopeScaffoldedBtn" title="Show only tickets that already have a .scratch/work folder">
-                Scaffolded
-              </button>
-            </div>
-
-            <div class="filter-grid advanced-filters hidden" id="advancedTicketFilters">
-              <select id="ticketStageFilter" class="select-compact" aria-label="Filter tickets by stage">
-                <option value="ALL">All Stages</option>
-                <option value="REFINING">Refining</option>
-                <option value="BLOCKED_ON_PO">Blocked on PO</option>
-                <option value="READY_FOR_TECH_SPEC">Ready for Tech Spec</option>
-                <option value="READY_TO_IMPLEMENT">Ready to Implement</option>
-                <option value="IN_REVIEW">In Review</option>
-                <option value="DONE">Done</option>
-              </select>
-
-              <select id="ticketRepoFilter" class="select-compact" aria-label="Filter tickets by repository">
-                <option value="ALL">All Repos</option>
-                <option value="brompton-vsf">brompton-vsf</option>
-                <option value="brompton-cornerstone">brompton-cornerstone</option>
-                <option value="brompton-integrations">brompton-integrations</option>
-              </select>
-
-              <select id="ticketEpicFilter" class="select-compact filter-grid-span" aria-label="Filter tickets by parent epic">
-                <option value="ALL">All Epics</option>
-                <option value="NONE">Standalone / No Epic</option>
-              </select>
+            <div class="view-band">
+              <div class="filter-dropdown">
+                <button type="button" class="filter-opener" id="openListViewBtn" aria-expanded="false" aria-controls="listViewPanel">
+                  <span class="filter-opener-name">List</span>
+                  <span class="filter-opener-value" id="listFilterSummary">By wave</span>
+                  <span class="filter-opener-chevron" aria-hidden="true"></span>
+                </button>
+                <div id="listViewPanel" class="filter-panel hidden">
+                  <div class="filter-choice-list" role="group" aria-label="List">
+                    <button type="button" class="filter-choice" id="waveGroupingBtn" aria-pressed="true">By wave</button>
+                    <button type="button" class="filter-choice" id="flatListBtn" aria-pressed="false">Flat</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -194,6 +238,8 @@
         </div>
       </div>
     </section>
+
+    <section id="view-todos" class="view-panel" aria-label="To do"></section>
   </main>
 
   <!-- Slide-Over Drawer: Commands & Workspace Status -->
@@ -441,5 +487,6 @@
     }
   </script>
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/todos/todos.js"></script>
 </body>
 </html>

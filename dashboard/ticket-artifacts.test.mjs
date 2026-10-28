@@ -30,6 +30,29 @@ test('the manifest schema declares only the adaptive blueprint path', () => {
   assert.deepEqual(schema.properties.artifacts.properties.implementationPlan.type, ['string', 'null']);
 });
 
+test('the Jira copy block stops at the fence and leaves the story-point table behind', () => {
+  const blocks = extractCopyBlocks({
+    jiraTechAnalysis: [
+      '# Wrapper',
+      '',
+      '````markdown',
+      'Add the link under the nearest-store link.',
+      '',
+      '---',
+      '',
+      '### `pages/Product/Product.vue`',
+      '- Add `BrLink` on line 357.',
+      '````',
+      '',
+      '## Dev Total SPs Calculation',
+      '',
+      '| Base | 1.0 |',
+    ].join('\n'),
+  });
+  assert.equal(blocks.jiraTechAnalysisBlock.includes('pages/Product/Product.vue'), true);
+  assert.equal(blocks.jiraTechAnalysisBlock.includes('Dev Total SPs'), false);
+});
+
 test('copy-block extraction keeps Jira and agent documents independent of the blueprint', () => {
   const blocks = extractCopyBlocks({
     jiraTechAnalysis: '````markdown\nJira copy\n````',

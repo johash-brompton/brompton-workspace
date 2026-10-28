@@ -1,0 +1,715 @@
+{
+  "version": 2,
+  "ticketId": "BS-3805",
+  "title": "Send test ride request email to the store",
+  "summary": "A valid test-ride request emails the selected shop with the customer's contact details, the models or Any model, the shop name, and the UTC time the request was submitted.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "estimate": {
+    "total": 2,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "request-submitted",
+      "title": "Customer submits a valid test-ride request",
+      "outcome": "The customer has chosen a shop and Any model or one or more models, then sends their name, email, and phone. The request page does not collect a preferred slot.",
+      "order": 1,
+      "category": "customer",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The new request page is where this email starts. BS-3804 builds that page and the contact fields. Inbox checks wait until that page can submit.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3804",
+          "BS-3802"
+        ],
+        "decisions": [
+          {
+            "id": "central-copy",
+            "status": "settled",
+            "summary": "David Tidy struck the central mailbox scenario at 14:31 UK time on 9 Oct 2026, so this send does not add a Brompton copy."
+          }
+        ],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "1",
+            "note": "Customer outcome"
+          },
+          {
+            "section": "5",
+            "note": "BS-3804 owns the caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fields-checked",
+      "title": "Website checks the fields before taking a number",
+      "outcome": "A missing required field is refused before the enquiry counter runs. BS-3804 lets the shop email through with an empty slot. This story lets the profile update through as well.",
+      "order": 2,
+      "category": "application",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Today the counter runs before the field check, so a rejected body has already consumed a number. This story reverses that order. BS-3804 owns the empty slot on the shop-email check. If those email date fields are still required on this branch, stop and land that story first. This story allows the empty slot on the profile-event check.",
+        "files": [
+          {
+            "path": "integrations/src/testRide/testRideService.ts",
+            "change": "modify",
+            "detail": "Validate first, then take the enquiry number. Leave the shop-email date schema to BS-3804. Allow an empty slot on the profile-event check."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "current-send",
+            "kind": "verified",
+            "language": "typescript",
+            "title": "Current shop email send",
+            "code": "      // Get unique enquiry ID from key-value store\n      const enquiryId = await this.getNextEnquiryId(context);\n\n      if(!this.validateBookTestRideEmailParams(params)) {\n        console.error('TestRideService/sendBookTestRideEmail: Failed due to invalid input.');\n        context.res.statusCode = 400;\n        return { status: 400, is_valid: false };\n      }\n\n      await triggerTransactionalEmail(context, {\n        campaignName: 'Try Brompton Test Ride Dealer Email',\n        emailTemplateId: this.configuration.testRideEmailTemplateId,\n        emailParams: {\n          enquiry_id: enquiryId,\n          store: {\n            name: params.storeName,\n            email: params.storeEmail\n          },\n          customer: {\n            first_name: params.firstName,\n            last_name: params.lastName,\n            phone: params.phoneNumber,\n            email: params.email,\n            message: params.customerMessage\n          },\n          bike_type: params.bikeType,\n          test_ride_date: params.testRideDate,\n          test_ride_time: params.testRideTime\n        },\n        recepientEmail: params.storeEmail\n      });\n\n      return { status: 200, data: { enquiryId }, is_valid: true };",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [
+          "BS-3804"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Current method runs the counter before the check"
+          },
+          {
+            "section": "5",
+            "note": "BS-3804 owns the empty date schema"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rejected-fields",
+      "title": "A missing field does not take a number",
+      "outcome": "When the shop address is not a valid email, the website returns a 400 failure. It does not call the enquiry counter, and it does not ask Engage to send.",
+      "order": 3,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The approved fallback stops before the counter when validation fails. The shop receives nothing for that attempt.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "storeEmail is the text not-an-email and the other required strings are present.",
+            "oracle": "The result is status 400 and is_valid false. The enquiry counter is not called."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Invalid shop address test"
+          }
+        ]
+      }
+    },
+    {
+      "id": "enquiry-counter",
+      "title": "Counter issues the next enquiry number",
+      "outcome": "After the fields pass, the website asks the existing counter for the next integer. Production emails show that number padded to six digits.",
+      "order": 4,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The counter only increments. This story does not add a table of requests. A second submission takes a second number.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "Production enquiry ids are the counter value padded to six digits. Other environments prefix the upper-case env name."
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Enquiry counter contract"
+          },
+          {
+            "section": "5",
+            "note": "Lambda stays unchanged"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dealer-campaign",
+      "title": "Engage receives the shop email payload",
+      "outcome": "The website calls Try Brompton Test Ride Dealer Email with the customer details, the models or Any model, the shop name, any preferred slot, and the UTC submission time.",
+      "order": 5,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "product"
+      ],
+      "evidence": {
+        "narrative": "Bloomreach Engage already sends this campaign. The shop address is the email Randem Retail returned for the selected shop. Staff read that mailbox in Salesforce. The website does not query Salesforce for the address.",
+        "files": [
+          {
+            "path": "integrations/src/testRide/testRideService.ts",
+            "change": "modify",
+            "detail": "Add submitted_at from the UTC clock and keep bike_type, the slot fields, and the enquiry number."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "Campaign name stays Try Brompton Test Ride Dealer Email.",
+          "submitted_at is an ISO-8601 UTC string from dayjs.utc().toISOString().",
+          "bike_type is copied from the caller."
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "engage-template",
+            "status": "settled",
+            "summary": "The shop email stays on Try Brompton Test Ride Dealer Email. An Engage editor prints the submission time, and prints the preferred slot only when the customer filled one in."
+          }
+        ],
+        "tests": [],
+        "markets": "Every regional shop uses this same campaign. The recipient language follows that shop's channel locale, and an unmapped locale uses English. The submission time is one UTC timestamp on every market. On the Japan shop, the existing form still sends the translated As soon as possible phrase in the preferred slot.",
+        "security": "The email already carries the customer's name, email, and phone, plus the shop address. The submission time is not a new personal field. This story adds no Google Tag Manager event. Consent stays on the profile write that follows a successful send.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "submitted_at on the same campaign"
+          },
+          {
+            "section": "2",
+            "note": "Shop address and campaign contract"
+          }
+        ]
+      }
+    },
+    {
+      "id": "template-prints",
+      "title": "Engage template prints the submission time",
+      "outcome": "An editor publishes the campaign template so the shop sees the submission time, and so a blank preferred slot does not appear as an empty appointment line.",
+      "order": 6,
+      "category": "external",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The template edit is release work outside the website repository. Until it is published, the shop still receives the email and the new time line is absent.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "Engage template owner"
+        ],
+        "decisions": [
+          {
+            "id": "engage-template",
+            "status": "settled",
+            "summary": "The shop email stays on Try Brompton Test Ride Dealer Email. An Engage editor prints the submission time, and prints the preferred slot only when the customer filled one in."
+          }
+        ],
+        "tests": [],
+        "markets": "Every regional shop uses this same campaign. The recipient language follows that shop's channel locale, and an unmapped locale uses English. The submission time is one UTC timestamp on every market. On the Japan shop, the existing form still sends the translated As soon as possible phrase in the preferred slot.",
+        "security": "",
+        "sources": [
+          {
+            "section": "5",
+            "note": "Template is a release dependency"
+          },
+          {
+            "section": "7",
+            "note": "Template fallback when the key is not printed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop-inbox",
+      "title": "Shop inbox shows the submitted request",
+      "outcome": "The colleague opens the shop mailbox and sees the customer's name, email, phone, the models or Any model, the shop name, and the time the request was submitted.",
+      "order": 7,
+      "category": "result",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "That inbox result is what the acceptance criteria describe. QA can confirm the time line only after the request page exists and the template prints it.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3804",
+          "Engage template owner"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every regional shop uses this same campaign. The recipient language follows that shop's channel locale, and an unmapped locale uses English. The submission time is one UTC timestamp on every market. On the Japan shop, the existing form still sends the translated As soon as possible phrase in the preferred slot.",
+        "security": "The email already carries the customer's name, email, and phone, plus the shop address. The submission time is not a new personal field. This story adds no Google Tag Manager event. Consent stays on the profile write that follows a successful send.",
+        "sources": [
+          {
+            "section": "1",
+            "note": "Customer outcome"
+          },
+          {
+            "section": "9",
+            "note": "QA smoke for the inbox"
+          }
+        ]
+      }
+    },
+    {
+      "id": "send-failed",
+      "title": "A failed send stays on the request form",
+      "outcome": "When Engage rejects the send, the website returns a failure and leaves the HTTP status at 500. The confirmation and the customer acknowledgement do not start.",
+      "order": 8,
+      "category": "decision",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The Engage helper already sets HTTP 500 and returns a failure object. The dealer-email method ignores that object and returns success, while the status stays 500. The browser client rejects that status, so the form never reads the success body. This story returns the helper object and leaves the status at 500. The acknowledgement and the confirmation start only when the resolved result is valid. A live Engage rejection was not sent.",
+        "files": [],
+        "snippets": [
+          {
+            "id": "engage-failure-return",
+            "kind": "verified",
+            "language": "typescript",
+            "title": "Engage helper returns a failure",
+            "code": "  } catch (error) {\n    console.error('BloomreachEngagementService/triggerTransactionalEmail failed:', error);\n    context.res.statusCode = 500;\n    return { status: 500, is_valid: false };\n  }",
+            "sourceSection": "2"
+          }
+        ],
+        "contracts": [
+          "Failure returns the helper object with is_valid false and status 500.",
+          "Success still returns status 200, is_valid true, and data.enquiryId."
+        ],
+        "dependencies": [
+          "BS-3806",
+          "BS-3807"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "The email already carries the customer's name, email, and phone, plus the shop address. The submission time is not a new personal field. This story adds no Google Tag Manager event. Consent stays on the profile write that follows a successful send.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Helper catch and the browser client"
+          },
+          {
+            "section": "6",
+            "note": "Shop-page form already stays open on HTTP 500"
+          }
+        ]
+      }
+    },
+    {
+      "id": "popup-slot",
+      "title": "Shop-page form still sends its chosen slot",
+      "outcome": "The test-ride form on a shop page already sends the preferred date, the preferred time, one bike, and the optional message. A successful send still returns the enquiry number that form's profile write uses.",
+      "order": 9,
+      "category": "customer",
+      "status": "complete",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "BS-3801 keeps Book a Test Ride on the shop page, and this story does not redraw that form. On a rejected Engage call the helper already sets HTTP 500, so the browser throws and the form stays open. Returning a failure makes the method body match that status. A successful send still returns the enquiry number the profile write uses.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue",
+            "change": "unchanged",
+            "detail": "Leave the shop-page submit handler and its close logic as they are."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts",
+            "scenario": "Run the existing visibility, close, and date-split cases.",
+            "oracle": "The shop-page form spec stays green. It still does not call the submit handler."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Shared caller and the success enquiry id"
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "submit-to-check",
+      "from": "request-submitted",
+      "to": "fields-checked",
+      "label": "Valid request with no preferred slot",
+      "roles": [
+        "overview",
+        "product"
+      ]
+    },
+    {
+      "id": "check-to-counter",
+      "from": "enquiry-counter",
+      "to": "dealer-campaign",
+      "label": "Enquiry number joins the email",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "check-to-reject",
+      "from": "fields-checked",
+      "to": "rejected-fields",
+      "label": "Shop address is not a valid email",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "fields-to-counter",
+      "from": "fields-checked",
+      "to": "enquiry-counter",
+      "label": "Fields accepted, take the next number",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "campaign-to-template",
+      "from": "dealer-campaign",
+      "to": "template-prints",
+      "label": "Payload includes the submission time",
+      "roles": [
+        "overview",
+        "product"
+      ]
+    },
+    {
+      "id": "template-to-inbox",
+      "from": "template-prints",
+      "to": "shop-inbox",
+      "label": "Shop sees the time and the models",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ]
+    },
+    {
+      "id": "campaign-to-failure",
+      "from": "dealer-campaign",
+      "to": "send-failed",
+      "label": "Engage rejects the send",
+      "roles": [
+        "overview",
+        "qa",
+        "developer"
+      ]
+    },
+    {
+      "id": "popup-to-campaign",
+      "from": "popup-slot",
+      "to": "dealer-campaign",
+      "label": "Shop-page form sends its slot and one bike",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-failing-email-tests",
+      "number": 1,
+      "title": "Add the shop-email tests that fail today",
+      "outcome": "The new Jest file fails where the submission time is missing, where an invalid shop address still takes an enquiry number, where an Engage rejection is reported as success, and where a profile update with no preferred time is refused.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "fields-checked",
+        "rejected-fields",
+        "dealer-campaign",
+        "send-failed"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Write the spec before editing the send. The second-submission case already passes on the current method and stays as the lock. The empty-slot profile case and the other four email cases fail until the method changes.",
+        "files": [
+          {
+            "path": "integrations/test/testRide/testRideService.spec.ts",
+            "change": "create",
+            "detail": "Jest file under integrations/test for the shop email behaviours."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "One valid booking with bike type Any model, a non-empty preferred slot, an empty message, and a phone of a leading plus and digits.",
+            "oracle": "The campaign is called once and includes the customer name, email, phone, Any model, the shop name, the enquiry id, and submitted_at as an ISO-8601 UTC string. The result is valid."
+          },
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "The same valid booking with bike type A Line, C Line.",
+            "oracle": "bike_type on the campaign is A Line, C Line, and submitted_at is an ISO-8601 UTC string."
+          },
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "storeEmail is the text not-an-email and the other required strings are present.",
+            "oracle": "The result is status 400 and is_valid false. The enquiry counter is not called."
+          },
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "A valid body, and the campaign helper resolves status 500 and is_valid false after the test sets the response status to 500.",
+            "oracle": "The method result has is_valid false and status 500. The response status stays 500."
+          },
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "The same valid customer is submitted twice.",
+            "oracle": "The campaign helper is called twice. This case already passes on the current method."
+          },
+          {
+            "specFile": "integrations/test/testRide/testRideService.spec.ts",
+            "scenario": "sendTestRideEvent with an empty preferred date and time, marketingOptin false, and the other required strings present.",
+            "oracle": "The event helper is called and the result is valid. This case fails today because the event check still requires a date and a time."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red tests and the duplicate-send lock"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-stamp-submission-time",
+      "number": 2,
+      "title": "Stamp the time and return a real failure",
+      "outcome": "The send checks the fields first, adds the UTC submission time, returns the Engage failure, still returns the enquiry number when the send succeeds, and lets the profile update accept an empty slot.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "fields-checked",
+        "dealer-campaign",
+        "send-failed",
+        "popup-slot"
+      ],
+      "roles": [
+        "overview",
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "Replace the body of sendBookTestRideEmail with the proposed method, and allow an empty date and time on the profile-event check. Leave the shop-email date schema to BS-3804. Do not add bike_type to the customer profile. That profile field belongs to BS-3804.",
+        "files": [
+          {
+            "path": "integrations/src/testRide/testRideService.ts",
+            "change": "modify",
+            "detail": "Reorder validation, stamp submitted_at, preserve the success enquiry id, and allow an empty slot on the profile-event check."
+          },
+          {
+            "path": ".scratch/work/BS-3805/postman-collection.json",
+            "change": "create",
+            "detail": "Importable request for the payload with submitted_at. Do not send it to production."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "proposed-send",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Shop email with submission time",
+            "code": "async sendBookTestRideEmail(context, params: BookTestRideEmailParams) {\n  try {\n    if (!this.validateBookTestRideEmailParams(params)) {\n      console.error('TestRideService/sendBookTestRideEmail: Failed due to invalid input.');\n      context.res.statusCode = 400;\n      return { status: 400, is_valid: false };\n    }\n\n    const enquiryId = await this.getNextEnquiryId(context);\n    const submittedAt = dayjs.utc().toISOString();\n    const emailResult = await triggerTransactionalEmail(context, {\n      campaignName: 'Try Brompton Test Ride Dealer Email',\n      emailTemplateId: this.configuration.testRideEmailTemplateId,\n      emailParams: {\n        enquiry_id: enquiryId,\n        store: {\n          name: params.storeName,\n          email: params.storeEmail\n        },\n        customer: {\n          first_name: params.firstName,\n          last_name: params.lastName,\n          phone: params.phoneNumber,\n          email: params.email,\n          message: params.customerMessage\n        },\n        bike_type: params.bikeType,\n        test_ride_date: params.testRideDate,\n        test_ride_time: params.testRideTime,\n        submitted_at: submittedAt\n      },\n      recepientEmail: params.storeEmail\n    });\n\n    if (!emailResult.is_valid) {\n      return emailResult;\n    }\n\n    return { status: 200, data: { enquiryId }, is_valid: true };\n  } catch (error) {\n    console.error('TestRideService/sendBookTestRideEmail failed:', error);\n    context.res.statusCode = 500;\n    return { status: 500, is_valid: false };\n  }\n}",
+            "sourceSection": "4"
+          },
+          {
+            "id": "event-empty-slot",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Profile check accepts an empty slot",
+            "code": "      testRideDate: Joi.string().allow('').optional(),\n      testRideTime: Joi.string().allow('').optional(),",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "Success returns data.enquiryId. Failure returns the Engage helper object."
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "The email already carries the customer's name, email, and phone, plus the shop address. The submission time is not a new personal field. This story adds no Google Tag Manager event. Consent stays on the profile write that follows a successful send.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Proposed send method"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-rerun-shop-page-spec",
+      "number": 3,
+      "title": "Re-run the shop-page form spec",
+      "outcome": "The existing shop-page form spec stays green, and the integrations build is refreshed so the running site loads the edited send.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "popup-slot"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Root Jest covers the shop-page spec. The integrations package has its own Jest run. Build the middleware after the tests pass so dist matches the source the site loads.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue",
+            "change": "unchanged",
+            "detail": "No template or submit-handler edit in this story."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts",
+            "scenario": "Run the existing shop-page form spec from the storefront package.",
+            "oracle": "Visibility, close, and date-split cases stay green."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Locking spec and shared caller"
+          },
+          {
+            "section": "9",
+            "note": "Regression command"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-template-handoff",
+      "number": 4,
+      "title": "Hand the template edit to Engage",
+      "outcome": "The Engage editor prints the submission time and hides an empty preferred slot before anyone asks a shop to confirm the new line in the inbox.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "template-prints",
+        "shop-inbox"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Name the campaign Try Brompton Test Ride Dealer Email in the handoff. The website pull request can merge before that publish. QA records the inbox time as waiting on the template.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "engage-template",
+            "status": "settled",
+            "summary": "The shop email stays on Try Brompton Test Ride Dealer Email. An Engage editor prints the submission time, and prints the preferred slot only when the customer filled one in."
+          }
+        ],
+        "tests": [],
+        "markets": "Every regional shop uses this same campaign. The recipient language follows that shop's channel locale, and an unmapped locale uses English. The submission time is one UTC timestamp on every market. On the Japan shop, the existing form still sends the translated As soon as possible phrase in the preferred slot.",
+        "security": "",
+        "sources": [
+          {
+            "section": "7",
+            "note": "Template owner and the fallback when it is missing"
+          }
+        ]
+      }
+    }
+  ]
+}

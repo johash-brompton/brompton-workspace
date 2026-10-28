@@ -1,0 +1,32 @@
+{
+  "info": {
+    "name": "BS-3806 customer test-ride acknowledgement",
+    "description": "Local inspection of the Bloomreach Engage body for the customer acknowledgement. Fill the variables in a private environment. Do not send this request to a production project.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "exponeaApiUrl", "value": "" },
+    { "key": "exponeaTrackingToken", "value": "" },
+    { "key": "exponeaAuthorization", "value": "" },
+    { "key": "customerTemplateId", "value": "" },
+    { "key": "customerEmail", "value": "" },
+    { "key": "language", "value": "en" }
+  ],
+  "item": [
+    {
+      "name": "Send customer acknowledgement",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "{{exponeaAuthorization}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{exponeaApiUrl}}/email/v2/projects/{{exponeaTrackingToken}}/sync",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"campaign_name\": \"Try Brompton Test Ride Customer Email\",\n  \"recipient\": {\n    \"email\": \"{{customerEmail}}\",\n    \"customer_ids\": { \"email_id\": \"{{customerEmail}}\" },\n    \"language\": \"{{language}}\"\n  },\n  \"email_content\": {\n    \"template_id\": \"{{customerTemplateId}}\",\n    \"params\": {\n      \"subject\": \"Your test ride request\",\n      \"heading\": \"Request sent!\",\n      \"lead\": \"Covent Garden will contact you shortly.\",\n      \"what_to_expect_contact\": \"The store will contact you.\",\n      \"what_to_expect_id_and_card\": \"Bring photo ID and a card.\",\n      \"what_to_expect_security_hold\": \"Some stores require a security hold.\",\n      \"call_store_label\": \"Call store\",\n      \"directions_label\": \"Directions\",\n      \"store\": {\n        \"name\": \"Covent Garden\",\n        \"address\": \"1 Long Acre, London, WC2E 9LX, United Kingdom\",\n        \"phone\": \"020 7946 0958\"\n      },\n      \"call_store_url\": \"tel:02079460958\",\n      \"directions_url\": \"https://www.google.com/maps/dir/?api=1&destination=51.5,-0.12\",\n      \"models\": \"Any model\"\n    }\n  }\n}\n"
+        }
+      }
+    }
+  ]
+}

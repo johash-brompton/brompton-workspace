@@ -1,0 +1,306 @@
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.chrome * {
+  box-sizing: border-box;
+}
+
+.chrome-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.chrome-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.chrome-input,
+.chrome-btn,
+.chrome-skill {
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+}
+
+.chrome-input {
+  width: 100%;
+  padding: 6px 8px;
+}
+
+.chrome-btn {
+  padding: 6px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chrome-btn:hover,
+.chrome-skill:hover,
+.chrome-hit.is-active,
+.chrome-hit:hover {
+  background: var(--bg-hover);
+}
+
+.chrome-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.chrome-btn-primary {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.chrome button:focus-visible,
+.chrome input:focus-visible,
+.chrome select:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.chrome-bell {
+  position: relative;
+}
+
+.chrome-bell-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+}
+
+.chrome-bell-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.chrome-bell-status.is-error,
+.chrome-error,
+.chrome-empty.is-error {
+  color: var(--red);
+}
+
+.chrome-badge {
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+.chrome-pop {
+  position: fixed;
+  z-index: 70;
+  max-height: min(360px, 50vh);
+  overflow: auto;
+  padding: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+}
+
+.chrome-bell-pop {
+  display: grid;
+  gap: 8px;
+}
+
+.chrome-hit {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.chrome-hit-title,
+.chrome-skill-label,
+.chrome-note-id {
+  font-weight: 600;
+}
+
+.chrome-path,
+.chrome-line,
+.chrome-mode,
+.chrome-meta,
+.chrome-note-title {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.chrome-line {
+  display: block;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chrome-path {
+  word-break: break-all;
+}
+
+.chrome-empty {
+  margin: 8px;
+  color: var(--text-secondary);
+}
+
+.chrome-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.chrome-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.chrome-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.chrome-modal.is-drawer {
+  place-items: stretch end;
+  padding: 0;
+}
+
+.chrome-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-app);
+  opacity: 0.72;
+}
+
+.chrome-dialog,
+.chrome-drawer {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 100%);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+}
+
+.chrome-dialog {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.chrome-drawer {
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+  border-top: 0;
+  border-bottom: 0;
+  border-right: 0;
+}
+
+.chrome-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chrome-panel-head h2,
+.chrome-drawer h3,
+.chrome-dialog h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.chrome-drawer h3 {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.chrome-field {
+  display: grid;
+  gap: 4px;
+}
+
+.chrome-field > span:first-child {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.chrome-skill {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chrome-desc {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.chrome-repo {
+  display: grid;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.chrome-present {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.chrome-missing {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.chrome-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.chrome-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

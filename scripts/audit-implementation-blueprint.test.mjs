@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { analyzePlan, auditTicket, planTicketIds } from './audit-implementation-blueprint.mjs';
-import { emptyEvidence } from './spec-projection.mjs';
+import { agentSpecCodeFences, emptyEvidence } from './spec-projection.mjs';
 
 const manifest = {
   ticketId: 'BS-1',
@@ -89,10 +89,138 @@ function validPlan() {
   };
 }
 
+const headingCode = "export const heading = 'Nearby shops';";
+
+function specWithFence(code = headingCode, language = 'ts') {
+  return [
+    '## 2. System Invariants & Cross-System Contracts',
+    'Bloomreach supplies the market copy.',
+    '## 4. Exact Files to Modify & Create',
+    '### Modify',
+    '| File | Change |',
+    '| :--- | :--- |',
+    '| `pages/Example.vue` | Render the copy. |',
+    '```' + language,
+    code,
+    '```',
+    '## 9. Verifier Loop, Locking Tests & QA Smoke Plan',
+    '| Spec file | Scenario | Oracle |',
+    '| :--- | :--- | :--- |',
+    '| `tests/Example.spec.ts` | Render | The copy appears. |',
+  ].join('\n');
+}
+
+function planWithSnippet(snippet) {
+  const plan = validPlan();
+  plan.buildSteps[0].evidence.snippets = [snippet];
+  return plan;
+}
+
+function fenceSnippet(code = headingCode, overrides = {}) {
+  return {
+    id: 'configured-copy',
+    kind: 'proposed',
+    language: 'ts',
+    title: 'Configured copy binding',
+    code,
+    sourceSection: '4',
+    ...overrides,
+  };
+}
+
 const codes = (result) => result.errors.map(({ code }) => code);
 
 test('accepts an adaptive plan that covers the canonical spec', () => {
   assert.deepEqual(analyzePlan({ plan: validPlan(), agentSpec, manifest }).errors, []);
+});
+
+test('a specification without a code fence still passes with empty snippets', () => {
+  assert.deepEqual(agentSpecCodeFences(agentSpec), []);
+  assert.equal(validPlan().buildSteps[0].evidence.snippets.length, 0);
+  assert.deepEqual(analyzePlan({ plan: validPlan(), agentSpec, manifest }).errors, []);
+});
+
+test('code fence extraction keeps the section and skips diagrams', () => {
+  const spec = [
+    '## 3. Implementation Approach',
+    '```mermaid',
+    'flowchart TD',
+    '  A --> B',
+    '```',
+    specWithFence(),
+  ].join('\n');
+  assert.deepEqual(agentSpecCodeFences(spec), [
+    { language: 'ts', sourceSection: '4', code: headingCode },
+  ]);
+});
+
+test('dropping a known code fence fails', () => {
+  const result = analyzePlan({ plan: validPlan(), agentSpec: specWithFence(), manifest });
+  assert.equal(codes(result).includes('SNIPPET_MISSING'), true);
+  assert.equal(codes(result).includes('SNIPPET_PROVENANCE'), false);
+});
+
+test('keeping the exact code fence passes', () => {
+  assert.deepEqual(
+    analyzePlan({ plan: planWithSnippet(fenceSnippet()), agentSpec: specWithFence(), manifest }).errors,
+    []
+  );
+});
+
+test('a stale, partial, or edited fence fails provenance', () => {
+  const samples = [
+    "export const heading = 'Old shops';",
+    'export const heading',
+    `${headingCode}\nexport const extra = true;`,
+  ];
+  for (const code of samples) {
+    const result = analyzePlan({
+      plan: planWithSnippet(fenceSnippet(code)),
+      agentSpec: specWithFence(),
+      manifest,
+    });
+    assert.equal(codes(result).includes('SNIPPET_PROVENANCE'), true, code);
+    assert.equal(codes(result).includes('SNIPPET_MISSING'), true, code);
+  }
+});
+
+test('a snippet replaced from the rewritten fence passes', () => {
+  const rewritten = "export const heading = 'Approved shops';";
+  assert.deepEqual(
+    analyzePlan({
+      plan: planWithSnippet(fenceSnippet(rewritten)),
+      agentSpec: specWithFence(rewritten),
+      manifest,
+    }).errors,
+    []
+  );
+});
+
+test('a language or source section mismatch fails provenance and coverage', () => {
+  const language = analyzePlan({
+    plan: planWithSnippet(fenceSnippet(headingCode, { language: 'js' })),
+    agentSpec: specWithFence(),
+    manifest,
+  });
+  assert.equal(codes(language).includes('SNIPPET_PROVENANCE'), true);
+  assert.equal(codes(language).includes('SNIPPET_MISSING'), true);
+  const section = analyzePlan({
+    plan: planWithSnippet(fenceSnippet(headingCode, { sourceSection: '9' })),
+    agentSpec: specWithFence(),
+    manifest,
+  });
+  assert.equal(codes(section).includes('SNIPPET_PROVENANCE'), true);
+  assert.equal(codes(section).includes('SNIPPET_MISSING'), true);
+});
+
+test('a snippet kind outside verified or proposed fails', () => {
+  const result = analyzePlan({
+    plan: planWithSnippet(fenceSnippet(headingCode, { kind: 'copied' })),
+    agentSpec: specWithFence(),
+    manifest,
+  });
+  assert.equal(codes(result).includes('SNIPPET_KIND'), true);
+  assert.equal(codes(result).includes('SNIPPET_PROVENANCE'), false);
 });
 
 test('rejects a generic label, missing file, missing test, and metadata drift', () => {

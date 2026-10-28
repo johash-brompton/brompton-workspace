@@ -2,11 +2,13 @@
 
 import './api-token.js';
 import { initRobotPod } from './robot-pod.js';
+import { copyJiraTechnicalAnalysis } from './jira-clipboard.js';
 import { resolveTechSpecMode, techSpecArtifactKey } from './tech-spec-mode.js';
 import {
   ROLE_PRESETS,
   adjacentSequenceId,
   allItems,
+  codeProjectionEmptyMessage,
   layoutBlueprint,
   matchingItemIds,
   moveSelection,
@@ -32,12 +34,13 @@ const state = {
   isEditingTicketArtifact: false,
   showTicketProperties: false,
   acFilter: 'ALL', // 'ALL' | 'RED' | 'GREEN' (requirement cards on Overview)
-  readinessFilter: 'ALL', // 'ALL' | 'BLOCKED' | 'PO' | 'READY' (sidebar quick filter)
+  readinessFilter: [], // empty = any status; else BLOCKED | PO | READY, matched as a union
   waveGrouping: true, // group Epic children by implementation wave
   collapsedWaves: {}, // `${epicId}::${phase}` -> true when collapsed
   editorDirty: false,
   detailsOpen: {}, // data-persist id -> open state, survives re-renders and live reloads
   showAdvancedFilters: false,
+  openFilterPanel: null, // 'type' | 'status' | 'scope' | 'filters' | 'list' | null
   roadmapScope: 'all', // 'all' | 'scaffolded'
   collapsedEpics: {}, // epicId -> true when collapsed
   previewRoadmapChild: null, // unscaffolded child story preview
@@ -46,7 +49,7 @@ const state = {
   epicDiagramView: 'flow', // 'flow' | 'uml'
   epicDiagramSelectedId: null,
   ticketStageFilter: 'ALL',
-  ticketTypeFilter: 'ALL',
+  ticketTypeFilter: [], // empty = every type; else STORY | BUG | EPIC | TASK
   ticketRepoFilter: 'ALL',
   ticketEpicFilter: 'ALL',
   ticketSearchQuery: '',
@@ -73,6 +76,21 @@ const TYPE_LABELS = {
   BUG: 'Bug',
   EPIC: 'Epic',
   TASK: 'Task',
+};
+
+const READINESS_FILTER_LABELS = {
+  BLOCKED: 'Blocked',
+  PO: 'Open questions',
+  READY: 'Ready',
+};
+
+const STAGE_FILTER_LABELS = {
+  REFINING: 'Refining',
+  BLOCKED_ON_PO: 'Blocked on product owner',
+  READY_FOR_TECH_SPEC: 'Ready for Tech Spec',
+  READY_TO_IMPLEMENT: 'Ready to implement',
+  IN_REVIEW: 'In review',
+  DONE: 'Done',
 };
 
 const WIKI_CATEGORY_LABELS = {
@@ -226,6 +244,32 @@ function flashCopied(btn) {
   }, 1400);
 }
 
+async function copyJiraAnalysis(markdown, label = 'Copied Jira Technical Analysis') {
+  if (!markdown) {
+    showToast('Nothing to copy in this block yet.');
+    return;
+  }
+  const target = lastClickedButton;
+  try {
+    const mode = await copyJiraTechnicalAnalysis(markdown, {
+      clipboard: navigator.clipboard,
+      ClipboardItem: window.ClipboardItem,
+      writePlain: async (plain) => {
+        const ta = document.createElement('textarea');
+        ta.value = plain;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      },
+    });
+    if (target && target.tagName === 'BUTTON') flashCopied(target);
+    showToast(mode === 'rich' ? label : `${label} (plain text)`);
+  } catch {
+    showToast('Could not copy the Jira analysis.');
+  }
+}
+
 async function copyToClipboard(text, label = 'Copied to clipboard', btn = null) {
   if (!text) {
     showToast('Nothing to copy in this block yet.');
@@ -363,20 +407,22 @@ function renderBugTriageBadgesHtml(bugTriage) {
 function hasActiveTicketFilters() {
   return (
     state.ticketStageFilter !== 'ALL' ||
-    state.ticketTypeFilter !== 'ALL' ||
+    state.ticketTypeFilter.length > 0 ||
     state.ticketRepoFilter !== 'ALL' ||
     state.ticketEpicFilter !== 'ALL' ||
-    state.readinessFilter !== 'ALL' ||
+    state.readinessFilter.length > 0 ||
+    state.roadmapScope === 'scaffolded' ||
     Boolean(state.ticketSearchQuery.trim())
   );
 }
 
 function resetTicketFilters() {
   state.ticketStageFilter = 'ALL';
-  state.ticketTypeFilter = 'ALL';
+  state.ticketTypeFilter = [];
   state.ticketRepoFilter = 'ALL';
   state.ticketEpicFilter = 'ALL';
-  state.readinessFilter = 'ALL';
+  state.readinessFilter = [];
+  state.roadmapScope = 'all';
   state.ticketSearchQuery = '';
 
   const searchInput = document.getElementById('ticketFilterSearch');
@@ -405,12 +451,14 @@ function getReadinessFlags(item) {
 }
 
 function matchesReadinessFilter(item) {
-  if (state.readinessFilter === 'ALL') return true;
+  if (state.readinessFilter.length === 0) return true;
   const f = getReadinessFlags(item);
-  if (state.readinessFilter === 'BLOCKED') return f.blocked;
-  if (state.readinessFilter === 'PO') return f.hasPo;
-  if (state.readinessFilter === 'READY') return f.ready && !f.blocked;
-  return true;
+  return state.readinessFilter.some((key) => {
+    if (key === 'BLOCKED') return f.blocked;
+    if (key === 'PO') return f.hasPo;
+    if (key === 'READY') return f.ready && !f.blocked;
+    return false;
+  });
 }
 
 function ticketMatchesFilters(manifestLike, opts = {}) {
@@ -421,7 +469,7 @@ function ticketMatchesFilters(manifestLike, opts = {}) {
   const workflowStage = manifestLike.workflowStage || null;
   const repos = manifestLike.targetRepositories || [];
 
-  if (state.ticketTypeFilter !== 'ALL' && ticketType !== state.ticketTypeFilter) {
+  if (state.ticketTypeFilter.length > 0 && !state.ticketTypeFilter.includes(ticketType)) {
     return false;
   }
   if (state.ticketStageFilter !== 'ALL') {
@@ -476,42 +524,39 @@ function getEpicIdForTicket(manifest) {
   return manifest.parentEpicId || null;
 }
 
-function getStatusDotClass(statusColor, workflowStage) {
-  if (statusColor === 'RED' || workflowStage === 'BLOCKED_ON_PO') return 'status-dot-red';
-  if (statusColor === 'GREEN' || workflowStage === 'READY_TO_IMPLEMENT' || workflowStage === 'DONE') {
-    return 'status-dot-green';
-  }
-  if (workflowStage === 'IN_REVIEW' || workflowStage === 'READY_FOR_TECH_SPEC') return 'status-dot-amber';
-  return 'status-dot-amber';
+function listRank(item) {
+  const stage = item.workflowStage;
+  const blocked = item.statusColor === 'RED' || stage === 'BLOCKED_ON_PO';
+  if (blocked) return 0;
+  if (stage === 'DONE') return 2;
+  return 1;
 }
 
-function getCompactStatusPill(item) {
-  if (item.jiraStale) {
-    return `<span class="badge badge-amber" title="New Jira comments or edits. Open the notification bell.">Jira updated</span>`;
+function sortForList(items) {
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => listRank(a.item) - listRank(b.item) || a.index - b.index)
+    .map((row) => row.item);
+}
+
+function describeRowStatus(item, { isEpic = false } = {}) {
+  if (isEpic) {
+    const blocked = Number(item.progress?.red || 0);
+    const ready = Number(item.progress?.green || 0);
+    if (blocked > 0) return { text: `${blocked} blocked`, blocked: true };
+    if (ready > 0) return { text: `${ready} ready`, blocked: false };
+    return null;
   }
-  if (item.ticketType === 'BUG' && item.bugTriage?.severity && item.bugTriage.severity !== 'UNKNOWN') {
-    return `<span class="badge ${getSeverityBadgeClass(item.bugTriage.severity)}">Sev: ${escapeHtml(
-      item.bugTriage.severity
-    )}</span>`;
+  if (item.statusColor === 'RED' || item.workflowStage === 'BLOCKED_ON_PO') {
+    return { text: 'Blocked', blocked: true };
   }
-  if (Number(item.openPoQuestionsCount || 0) > 0) {
-    return `<span class="badge badge-amber">${item.openPoQuestionsCount} PO Q</span>`;
-  }
-  if (item.workflowStage === 'READY_TO_IMPLEMENT' || item.workflowStage === 'DONE') {
-    return `<span class="badge badge-green">Ready</span>`;
-  }
-  if (item.statusColor === 'RED') {
-    return `<span class="badge badge-red">Blocked</span>`;
-  }
-  if (!item.scaffolded && item.scaffolded !== undefined) {
-    return `<span class="badge badge-neutral">Unscaffolded</span>`;
-  }
-  if (item.workflowStage) {
-    return `<span class="badge ${getStageBadgeClass(item.workflowStage)}">${escapeHtml(
-      formatStageLabel(item.workflowStage)
-    )}</span>`;
-  }
-  return '';
+  return null;
+}
+
+function statusWordHtml(status) {
+  if (!status) return '';
+  const blockedClass = status.blocked ? ' is-blocked' : '';
+  return `<span class="ticket-status-word${blockedClass}">${escapeHtml(status.text)}</span>`;
 }
 
 function buildTicketTreeGroups() {
@@ -604,8 +649,8 @@ function populateEpicFilterOptions() {
   const previous = state.ticketEpicFilter;
 
   select.innerHTML = `
-    <option value="ALL">All Epics</option>
-    <option value="NONE">Standalone / No Epic</option>
+    <option value="ALL">All epics</option>
+    <option value="NONE">Standalone</option>
     ${sortedEpics
       .map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`)
       .join('')}
@@ -617,22 +662,93 @@ function populateEpicFilterOptions() {
   select.value = state.ticketEpicFilter;
 }
 
-function updateTypeFilterChipCounts() {
-  if (!state.overview) return;
-  const counts = { STORY: 0, BUG: 0, EPIC: 0, TASK: 0 };
-  for (const t of state.overview.tickets) {
-    const type = t.manifest.ticketType || 'STORY';
-    if (counts[type] !== undefined) counts[type] += 1;
+function markFilterChoice(el, chosen) {
+  if (!el) return;
+  el.classList.remove('active');
+  el.classList.toggle('is-chosen', chosen);
+  el.setAttribute('aria-pressed', String(chosen));
+}
+
+function selectedFilterLabels(values, labels) {
+  return values.map((value) => labels[value]).filter(Boolean);
+}
+
+function advancedFilterLabels() {
+  const parts = [];
+  if (STAGE_FILTER_LABELS[state.ticketStageFilter]) parts.push(STAGE_FILTER_LABELS[state.ticketStageFilter]);
+  if (state.ticketRepoFilter !== 'ALL') parts.push(state.ticketRepoFilter);
+  if (state.ticketEpicFilter === 'NONE') parts.push('Standalone');
+  else if (state.ticketEpicFilter !== 'ALL') parts.push(state.ticketEpicFilter);
+  return parts;
+}
+
+function ticketPlaceLine(visibleCount) {
+  const parts = [
+    ...selectedFilterLabels(state.ticketTypeFilter, TYPE_LABELS),
+    ...selectedFilterLabels(state.readinessFilter, READINESS_FILTER_LABELS),
+    ...advancedFilterLabels(),
+  ];
+  if (state.roadmapScope === 'scaffolded') parts.push('Scaffolded');
+  const query = state.ticketSearchQuery.trim();
+  if (query) parts.push(query);
+  if (parts.length === 0) {
+    return `${visibleCount} ${visibleCount === 1 ? 'ticket' : 'tickets'}`;
+  }
+  return `${parts.join(' · ')} · ${visibleCount} shown`;
+}
+
+function setFilterSummary(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text || '';
+}
+
+function syncCheckboxGroup(selector, values, attr) {
+  document.querySelectorAll(selector).forEach((input) => {
+    const value = input.getAttribute(attr);
+    input.checked = values.includes(value);
+  });
+}
+
+function syncTicketFilterChrome() {
+  const panels = [
+    ['type', 'typeFilterPanel', 'openTypeFilterBtn'],
+    ['status', 'statusFilterPanel', 'openStatusFilterBtn'],
+    ['scope', 'scopeFilterPanel', 'openScopeFilterBtn'],
+    ['filters', 'advancedTicketFilters', 'toggleAdvancedFiltersBtn'],
+    ['list', 'listViewPanel', 'openListViewBtn'],
+  ];
+  state.showAdvancedFilters = state.openFilterPanel === 'filters';
+  for (const [key, panelId, btnId] of panels) {
+    const open = state.openFilterPanel === key;
+    document.getElementById(panelId)?.classList.toggle('hidden', !open);
+    const btn = document.getElementById(btnId);
+    btn?.classList.remove('active');
+    btn?.classList.toggle('is-open', open);
+    btn?.setAttribute('aria-expanded', String(open));
   }
 
-  document.querySelectorAll('.chip-count[data-count-for]').forEach((el) => {
-    const key = el.getAttribute('data-count-for');
-    el.textContent = String(counts[key] || 0);
-  });
+  syncCheckboxGroup('#ticketTypeFilterChips input[data-type]', state.ticketTypeFilter, 'data-type');
+  syncCheckboxGroup('#readinessFilterChips input[data-readiness]', state.readinessFilter, 'data-readiness');
+  setFilterSummary('typeFilterSummary', selectedFilterLabels(state.ticketTypeFilter, TYPE_LABELS).join(', '));
+  setFilterSummary('statusFilterSummary', selectedFilterLabels(state.readinessFilter, READINESS_FILTER_LABELS).join(', '));
+  setFilterSummary('scopeFilterSummary', state.roadmapScope === 'scaffolded' ? 'Scaffolded' : '');
+  setFilterSummary('advancedFilterSummary', advancedFilterLabels().join(', '));
+  setFilterSummary('listFilterSummary', state.waveGrouping ? 'By wave' : 'Flat');
 
-  document.querySelectorAll('#ticketTypeFilterChips .type-chip').forEach((chip) => {
-    chip.classList.toggle('active', chip.getAttribute('data-type') === state.ticketTypeFilter);
-  });
+  const scopeAll = document.getElementById('roadmapScopeAllBtn');
+  const scopeScaffolded = document.getElementById('roadmapScopeScaffoldedBtn');
+  if (scopeAll) {
+    scopeAll.classList.remove('active', 'is-chosen');
+    scopeAll.setAttribute('aria-pressed', String(state.roadmapScope === 'all'));
+  }
+  markFilterChoice(scopeScaffolded, state.roadmapScope === 'scaffolded');
+  markFilterChoice(document.getElementById('waveGroupingBtn'), state.waveGrouping);
+  markFilterChoice(document.getElementById('flatListBtn'), !state.waveGrouping);
+}
+
+function toggleFilterPanel(name) {
+  state.openFilterPanel = state.openFilterPanel === name ? null : name;
+  syncTicketFilterChrome();
 }
 
 // ---------------------------------------------------------------------------
@@ -885,14 +1001,40 @@ function renderMarkdown(md = '') {
 
     if (/^([-*]|\d+\.)\s+/.test(trimmed)) {
       const isOrdered = /^\d+\.\s+/.test(trimmed);
-      const tag = isOrdered ? 'ol' : 'ul';
+      if (isOrdered) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          const itemText = lines[i].replace(/^\s*\d+\.\s+/, '');
+          items.push(`<li>${formatInlineMarkdown(itemText)}</li>`);
+          i++;
+        }
+        htmlParts.push(`<ol>${items.join('')}</ol>`);
+        continue;
+      }
       const items = [];
-      while (i < lines.length && /^(\s*[-*]|\s*\d+\.)\s+/.test(lines[i])) {
-        const itemText = lines[i].replace(/^(\s*[-*]|\s*\d+\.)\s+/, '');
-        items.push(`<li>${formatInlineMarkdown(itemText)}</li>`);
+      while (i < lines.length && /^[ \t]*[-*]\s+/.test(lines[i])) {
+        const match = lines[i].match(/^([ \t]*)[-*]\s+(.*)$/);
+        const indent = match[1].replace(/\t/g, '  ').length;
+        items.push({ depth: Math.floor(indent / 2), text: match[2] });
         i++;
       }
-      htmlParts.push(`<${tag}>${items.join('')}</${tag}>`);
+      const renderFrom = (index, depth) => {
+        let html = '<ul>';
+        while (index < items.length && items[index].depth >= depth) {
+          const current = items[index];
+          index += 1;
+          let inner = formatInlineMarkdown(current.text);
+          if (index < items.length && items[index].depth > current.depth) {
+            const nested = renderFrom(index, current.depth + 1);
+            inner += nested.html;
+            index = nested.index;
+          }
+          html += `<li>${inner}</li>`;
+        }
+        html += '</ul>';
+        return { html, index };
+      };
+      htmlParts.push(renderFrom(0, items[0].depth).html);
       continue;
     }
 
@@ -1088,82 +1230,89 @@ function renderNextActionBarHtml(m, rec, ticketType) {
     </div>`;
 }
 
-function renderCompactTicketCardHtml(item, { isChild = false, isEpic = false } = {}) {
+const TYPE_ICON_SVG = {
+  EPIC: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="1.5" width="8" height="8"/><rect x="6.5" y="6.5" width="8" height="8"/></svg>',
+  STORY: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 1.75h5.2L13 5.5V14.25H4z"/><path d="M9.2 1.75V5.5H13"/></svg>',
+  BUG: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="9.2" rx="3" ry="3.3"/><path d="M8 5.8V3.2M5.6 4.4 4 2.8M10.4 4.4 12 2.8M5 8.4H2.6M13.4 8.4H11M5.4 12.2 3.6 14M10.6 12.2 12.4 14"/></svg>',
+  TASK: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.25" y="2.25" width="11.5" height="11.5"/><path d="M4.8 8.2 7 10.3 11.3 5.8"/></svg>',
+};
+
+function ticketTypeIconHtml(ticketType) {
+  const type = TYPE_ICON_SVG[ticketType] ? ticketType : 'STORY';
+  const label = TYPE_LABELS[type] || 'Story';
+  return `<span class="ticket-type-icon"><span class="visually-hidden">${escapeHtml(label)}</span>${TYPE_ICON_SVG[type]}</span>`;
+}
+
+function pointsCellHtml(total) {
+  if (typeof total !== 'number' || !(total > 0)) return '<span class="ticket-points"></span>';
+  return `<span class="ticket-points">${escapeHtml(String(total))} SP</span>`;
+}
+
+function epicProgressHtml(progress) {
+  if (!progress || !progress.total) return '';
+  const ready = Number(progress.green || 0);
+  const blocked = Number(progress.red || 0);
+  const greenPct = Math.round((ready / progress.total) * 100);
+  const redPct = Math.round((blocked / progress.total) * 100);
+  const label =
+    blocked > 0
+      ? `${blocked} blocked, ${ready} ready, ${progress.total} stories`
+      : ready > 0
+        ? `${ready} ready, ${progress.total} stories`
+        : `${progress.total} stories`;
+  return `<span class="epic-progress" role="img" aria-label="${escapeHtml(label)}"><span class="epic-progress-bar"><span class="epic-progress-fill epic-progress-green" style="width:${greenPct}%"></span><span class="epic-progress-fill epic-progress-red" style="width:${redPct}%"></span></span></span>`;
+}
+
+function renderCompactTicketCardHtml(item, { isEpic = false } = {}) {
   const isActive =
     item.ticketId === state.activeTicketId ||
     (state.previewRoadmapChild?.ticketId === item.ticketId && !item.scaffolded);
-  const statusColor =
-    item.statusColor ||
-    (Number(item.requirementsSummary?.red || 0) > 0
-      ? 'RED'
-      : Number(item.requirementsSummary?.green || 0) > 0
-        ? 'GREEN'
-        : 'UNKNOWN');
-  const stepPill =
-    !isEpic && item.implementationOrder != null && item.implementationOrder < 900
-      ? `<span class="step-pill">Step ${escapeHtml(String(item.implementationOrder))}</span>`
-      : isEpic
-        ? `<span class="badge badge-purple">Epic</span>`
-        : '';
-  const pill = getCompactStatusPill(item);
-  const collapsed = isEpic && state.collapsedEpics[item.ticketId];
-  const progress = item.progress || null;
+  const status = describeRowStatus(item, { isEpic });
+  const done = item.workflowStage === 'DONE';
+  const type = item.ticketType || (isEpic ? 'EPIC' : 'STORY');
+  const points = isEpic ? item.estimatedDevSpTotal : item.devStoryPoints?.total;
+  const title = (item.title || '').trim();
+  const showTitle = title && title.toUpperCase() !== String(item.ticketId || '').toUpperCase();
 
   return `
-    <div
-      class="ticket-card ticket-card-compact ${isChild ? 'ticket-card-child' : ''} ${isEpic ? 'ticket-card-epic' : ''} ${
-        isActive ? 'active' : ''
-      } ${item.scaffolded === false ? 'ticket-card-unscaffolded' : ''}"
+    <button
+      type="button"
+      class="ticket-card ticket-card-compact ${isEpic ? 'ticket-card-epic' : 'ticket-card-story'} ${
+        showTitle ? '' : 'ticket-card-untitled'
+      } ${isActive ? 'active' : ''} ${done ? 'ticket-card-done' : ''} ${
+        item.scaffolded === false ? 'ticket-card-unscaffolded' : ''
+      }"
       data-ticket-id="${escapeHtml(item.ticketId)}"
       data-scaffolded="${item.scaffolded === false ? 'false' : 'true'}"
       data-is-epic="${isEpic ? 'true' : 'false'}"
-      title="${escapeHtml(item.title || '')}"
     >
-      <div class="ticket-card-line1">
-        ${
-          isEpic
-            ? `<button type="button" class="epic-collapse-btn" data-epic-toggle="${escapeHtml(
-                item.ticketId
-              )}" aria-label="${collapsed ? 'Expand' : 'Collapse'} epic">${collapsed ? '▸' : '▾'}</button>`
-            : `<span class="status-dot ${getStatusDotClass(statusColor, item.workflowStage)}" aria-hidden="true"></span>`
-        }
-        ${stepPill}
-        <span class="ticket-id-badge">${escapeHtml(item.ticketId)}</span>
-        ${
-          !isEpic && item.devStoryPoints?.total != null
-            ? `<span class="sp-pill">${escapeHtml(String(item.devStoryPoints.total))} SP · ${escapeHtml(
-                item.devStoryPoints.tier || '?'
-              )}</span>`
-            : isEpic && item.estimatedDevSpTotal != null && item.estimatedDevSpTotal > 0
-              ? `<span class="sp-pill" title="Sum of child Dev Total SPs">${escapeHtml(
-                  String(item.estimatedDevSpTotal)
-                )} SP</span>`
-              : ''
-        }
-        <span class="ticket-card-pill-right">${pill}</span>
-        ${
-          isEpic
-            ? `<button type="button" class="btn btn-secondary btn-xs epic-diagram-quick-btn" data-open-diagram="${escapeHtml(
-                item.ticketId
-              )}" title="Open Epic & UML Map">Map</button>`
-            : ''
-        }
+      ${isEpic ? '' : '<span class="ticket-chevron-spacer" aria-hidden="true"></span>'}
+      ${ticketTypeIconHtml(type)}
+      <span class="ticket-id-badge">${escapeHtml(item.ticketId)}</span>
+      ${showTitle ? `<span class="ticket-card-line2">${escapeHtml(title)}</span>` : ''}
+      ${statusWordHtml(status)}
+      ${pointsCellHtml(points)}
+      ${isEpic ? epicProgressHtml(item.progress) : ''}
+    </button>
+  `;
+}
+
+function renderEpicExtrasHtml(item) {
+  return `
+    <div class="epic-extra">
+      <div class="epic-leave">
+        <button type="button" class="epic-map-btn" data-open-diagram="${escapeHtml(item.ticketId)}">Map</button>
       </div>
-      <div class="ticket-card-line2">${escapeHtml(item.title || '')}</div>
-      ${
-        isEpic && progress
-          ? `<div class="epic-progress-bar" title="${progress.green} ready / ${progress.red} blocked / ${progress.scaffolded} scaffolded of ${progress.total}">
-              <div class="epic-progress-fill epic-progress-green" style="width:${
-                progress.total ? Math.round((progress.green / progress.total) * 100) : 0
-              }%"></div>
-              <div class="epic-progress-fill epic-progress-red" style="width:${
-                progress.total ? Math.round((progress.red / progress.total) * 100) : 0
-              }%"></div>
-            </div>`
-          : ''
-      }
     </div>
   `;
+}
+
+function waveSignal(items) {
+  const blocked = items.filter((c) => c.statusColor === 'RED').length;
+  const ready = items.filter((c) => c.statusColor === 'GREEN').length;
+  if (blocked > 0) return { text: `${blocked} blocked`, blocked: true };
+  if (ready > 0) return { text: `${ready} ready`, blocked: false };
+  return null;
 }
 
 function renderEpicChildrenHtml(epicId, children) {
@@ -1178,29 +1327,28 @@ function renderEpicChildrenHtml(epicId, children) {
     }
     byPhase.get(name).items.push(child);
   }
+  for (const phase of phases) phase.items = sortForList(phase.items);
 
   if (!state.waveGrouping || phases.length <= 1) {
-    return children.map((child) => renderCompactTicketCardHtml(child, { isChild: true })).join('');
+    return sortForList(children)
+      .map((child) => renderCompactTicketCardHtml(child))
+      .join('');
   }
 
   return phases
     .map((phase) => {
       const key = `${epicId}::${phase.name}`;
       const collapsed = Boolean(state.collapsedWaves[key]);
-      const ready = phase.items.filter((c) => c.statusColor === 'GREEN').length;
-      const blocked = phase.items.filter((c) => c.statusColor === 'RED').length;
+      const signal = waveSignal(phase.items);
       return `
         <div class="wave-group">
           <button type="button" class="wave-header" data-wave-toggle="${escapeHtml(key)}" aria-expanded="${!collapsed}">
             <span class="wave-chevron" aria-hidden="true">${collapsed ? '&#9656;' : '&#9662;'}</span>
             <span class="wave-name">${escapeHtml(phase.name)}</span>
-            <span class="wave-counts">
-              ${ready ? `<span class="badge badge-green" title="Ready">${ready}</span>` : ''}
-              ${blocked ? `<span class="badge badge-red" title="Blocked">${blocked}</span>` : ''}
-            </span>
+            ${statusWordHtml(signal)}
           </button>
           <div class="wave-items ${collapsed ? 'hidden' : ''}">
-            ${phase.items.map((child) => renderCompactTicketCardHtml(child, { isChild: true })).join('')}
+            ${phase.items.map((child) => renderCompactTicketCardHtml(child)).join('')}
           </div>
         </div>`;
     })
@@ -1212,32 +1360,15 @@ function renderTicketSidebar() {
   if (!container || !state.overview) return;
 
   populateEpicFilterOptions();
-  updateTypeFilterChipCounts();
+  syncTicketFilterChrome();
 
-  const advancedEl = document.getElementById('advancedTicketFilters');
-  if (advancedEl) advancedEl.classList.toggle('hidden', !state.showAdvancedFilters);
-  const advBtn = document.getElementById('toggleAdvancedFiltersBtn');
-  advBtn?.classList.toggle('active', state.showAdvancedFilters);
-  advBtn?.setAttribute('aria-expanded', String(state.showAdvancedFilters));
-  const waveBtn = document.getElementById('waveGroupingBtn');
-  waveBtn?.classList.toggle('active', state.waveGrouping);
-  waveBtn?.setAttribute('aria-pressed', String(state.waveGrouping));
-  document.querySelectorAll('#readinessFilterChips .type-chip').forEach((chip) => {
-    chip.classList.toggle('active', chip.getAttribute('data-readiness') === state.readinessFilter);
-  });
-  document.getElementById('roadmapScopeAllBtn')?.classList.toggle('active', state.roadmapScope === 'all');
-  document
-    .getElementById('roadmapScopeScaffoldedBtn')
-    ?.classList.toggle('active', state.roadmapScope === 'scaffolded');
-
-  const total = state.overview.tickets.length;
   const { epicGroups, standalone } = buildTicketTreeGroups();
   const visibleCount =
     epicGroups.reduce((sum, g) => sum + 1 + g.children.length, 0) + standalone.length;
   const filtersActive = hasActiveTicketFilters();
 
   const countEl = document.getElementById('ticketFilterCount');
-  if (countEl) countEl.textContent = `${visibleCount} shown · ${total} scaffolded`;
+  if (countEl) countEl.textContent = ticketPlaceLine(visibleCount);
 
   const resetBtn = document.getElementById('resetTicketFiltersBtn');
   if (resetBtn) resetBtn.classList.toggle('hidden', !filtersActive);
@@ -1248,7 +1379,7 @@ function renderTicketSidebar() {
         <p>No tickets match the current filters.</p>
         ${
           filtersActive
-            ? `<button type="button" class="btn btn-secondary btn-sm" id="clearTicketFiltersEmptyBtn">Clear Filters</button>`
+            ? `<button type="button" class="btn btn-secondary btn-sm" id="clearTicketFiltersEmptyBtn">Clear filters</button>`
             : ''
         }
       </div>`;
@@ -1274,10 +1405,17 @@ function renderTicketSidebar() {
       estimatedDevSpTotal: h.estimatedDevSpTotal,
     };
 
+    const epicActive = h.epicId === state.activeTicketId;
     parts.push(`
       <div class="epic-tree-group" data-epic-group="${escapeHtml(h.epicId)}">
-        ${renderCompactTicketCardHtml(epicItem, { isEpic: true })}
+        <div class="epic-row">
+          <button type="button" class="epic-collapse-btn" data-epic-toggle="${escapeHtml(
+            h.epicId
+          )}" aria-label="${collapsed ? 'Expand' : 'Collapse'} epic">${collapsed ? '▸' : '▾'}</button>
+          ${renderCompactTicketCardHtml(epicItem, { isEpic: true })}
+        </div>
         <div class="epic-children-list ${collapsed ? 'hidden' : ''}">
+          ${!collapsed && epicActive ? renderEpicExtrasHtml(epicItem) : ''}
           ${renderEpicChildrenHtml(h.epicId, group.children)}
         </div>
       </div>
@@ -1285,10 +1423,20 @@ function renderTicketSidebar() {
   }
 
   if (standalone.length > 0) {
+    const orderedStandalone = sortForList(
+      standalone.map((t) => {
+        const red = Number(t.manifest.requirementsSummary?.red || 0);
+        return {
+          ticket: t,
+          workflowStage: t.manifest.workflowStage,
+          statusColor: red > 0 ? 'RED' : 'UNKNOWN',
+        };
+      })
+    );
     parts.push(`
       <div class="sidebar-section-label">Standalone</div>
-      ${standalone
-        .map((t) => {
+      ${orderedStandalone
+        .map(({ ticket: t }) => {
           const m = t.manifest;
           return renderCompactTicketCardHtml({
             ticketId: m.ticketId,
@@ -1483,7 +1631,7 @@ function renderInspector(plan, prefix = 'blueprint') {
       <div class="bp-accordion">
         ${section('what-happens', 'What happens', `<p>${escapeHtml(info.narrative || '')}</p>`)}
         ${section('files', 'Files', list(info.files, (file) => `<code>${escapeHtml(file.path)}</code> — ${escapeHtml(file.detail || file.change || '')}`))}
-        ${section('code', 'Code', info.snippets?.length ? info.snippets.map(renderSnippet).join('') : '<p class="text-muted">The specification does not quote code for this step.</p>')}
+        ${section('code', 'Code', info.snippets?.length ? info.snippets.map(renderSnippet).join('') : `<p class="text-muted">${escapeHtml(codeProjectionEmptyMessage())}</p>`)}
         ${section('contracts', 'Contracts', list(info.contracts, (item) => escapeHtml(item)))}
         ${section('dependencies', 'Dependencies', list(info.dependencies, (item) => escapeHtml(item)))}
         ${section('decisions', 'Decisions', list(info.decisions, (item) => `${escapeHtml(item.status)}: ${escapeHtml(item.summary)}`))}
@@ -1869,7 +2017,7 @@ function renderTicketDetailInner() {
       },
       jira: {
         title: 'Jira Technical Analysis',
-        subtitle: 'Size-adaptive Tier S / M / L copy for the Jira Technical Analysis field (Three Amigos)',
+        subtitle: 'Recommendation, then each system and file to change. Copy for Jira pastes this into the Technical Analysis field.',
         copyButton: `<button class="btn btn-primary" id="copyJiraTechBlockBtn">Copy for Jira</button>`,
         body: renderMarkdown(jiraBody || '_No Jira Technical Analysis yet._'),
       },
@@ -2128,7 +2276,7 @@ function renderTicketDetailInner() {
     copyToClipboard(copy.poQuestionsBlock, `Copied PO Questions for ${m.ticketId}`);
   });
   document.getElementById('copyJiraTechBlockBtn')?.addEventListener('click', () => {
-    copyToClipboard(copy.jiraTechAnalysisBlock, `Copied Jira Technical Analysis for ${m.ticketId}`);
+    copyJiraAnalysis(copy.jiraTechAnalysisBlock, `Copied Jira Technical Analysis for ${m.ticketId}`);
   });
   document.getElementById('copyAgentTechBlockBtn')?.addEventListener('click', () => {
     copyToClipboard(
@@ -3356,6 +3504,7 @@ function switchView(viewName) {
   document.querySelectorAll('.view-panel').forEach((panel) => {
     panel.classList.toggle('active', panel.id === `view-${viewName}`);
   });
+  window.dispatchEvent(new CustomEvent('workspace-view', { detail: { view: viewName } }));
 }
 
 function toggleDrawer(open) {
@@ -3654,34 +3803,58 @@ function setupEventListeners() {
   });
   document.getElementById('resetTicketFiltersBtn')?.addEventListener('click', resetTicketFilters);
 
-  document.getElementById('toggleAdvancedFiltersBtn')?.addEventListener('click', () => {
-    state.showAdvancedFilters = !state.showAdvancedFilters;
+  document.getElementById('openTypeFilterBtn')?.addEventListener('click', () => toggleFilterPanel('type'));
+  document.getElementById('openStatusFilterBtn')?.addEventListener('click', () => toggleFilterPanel('status'));
+  document.getElementById('openScopeFilterBtn')?.addEventListener('click', () => toggleFilterPanel('scope'));
+  document.getElementById('toggleAdvancedFiltersBtn')?.addEventListener('click', () => toggleFilterPanel('filters'));
+  document.getElementById('openListViewBtn')?.addEventListener('click', () => toggleFilterPanel('list'));
+  document.getElementById('ticketTypeFilterChips')?.addEventListener('change', (e) => {
+    const input = e.target.closest('input[data-type]');
+    if (!input) return;
+    const value = input.getAttribute('data-type');
+    state.ticketTypeFilter = input.checked
+      ? state.ticketTypeFilter.includes(value)
+        ? state.ticketTypeFilter
+        : [...state.ticketTypeFilter, value]
+      : state.ticketTypeFilter.filter((item) => item !== value);
+    renderTicketSidebar();
+  });
+  document.getElementById('readinessFilterChips')?.addEventListener('change', (e) => {
+    const input = e.target.closest('input[data-readiness]');
+    if (!input) return;
+    const value = input.getAttribute('data-readiness');
+    state.readinessFilter = input.checked
+      ? state.readinessFilter.includes(value)
+        ? state.readinessFilter
+        : [...state.readinessFilter, value]
+      : state.readinessFilter.filter((item) => item !== value);
     renderTicketSidebar();
   });
   document.getElementById('waveGroupingBtn')?.addEventListener('click', () => {
-    state.waveGrouping = !state.waveGrouping;
+    state.waveGrouping = true;
+    state.openFilterPanel = null;
     renderTicketSidebar();
   });
-  document.querySelectorAll('#readinessFilterChips .type-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      state.readinessFilter = chip.getAttribute('data-readiness') || 'ALL';
-      renderTicketSidebar();
-    });
+  document.getElementById('flatListBtn')?.addEventListener('click', () => {
+    state.waveGrouping = false;
+    state.openFilterPanel = null;
+    renderTicketSidebar();
   });
   document.getElementById('roadmapScopeAllBtn')?.addEventListener('click', () => {
     state.roadmapScope = 'all';
+    state.openFilterPanel = null;
     renderTicketSidebar();
   });
   document.getElementById('roadmapScopeScaffoldedBtn')?.addEventListener('click', () => {
     state.roadmapScope = 'scaffolded';
+    state.openFilterPanel = null;
     renderTicketSidebar();
   });
-
-  document.querySelectorAll('#ticketTypeFilterChips .type-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      state.ticketTypeFilter = chip.getAttribute('data-type') || 'ALL';
-      renderTicketSidebar();
-    });
+  document.addEventListener('click', (e) => {
+    if (!state.openFilterPanel) return;
+    if (e.target.closest('#view-tickets .filter-dropdown')) return;
+    state.openFilterPanel = null;
+    syncTicketFilterChrome();
   });
 
   document.getElementById('closeBlueprintPresentBtn')?.addEventListener('click', closeBlueprintPresentation);
@@ -3742,6 +3915,11 @@ function setupEventListeners() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       searchInput?.focus();
+      return;
+    }
+    if (e.key === 'Escape' && state.openFilterPanel) {
+      state.openFilterPanel = null;
+      syncTicketFilterChrome();
       return;
     }
     if (e.key === 'Escape') {

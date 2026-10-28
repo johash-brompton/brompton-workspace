@@ -1,57 +1,59 @@
-# `BS-3801` — Size-Adaptive Jira Technical Analysis (`jira-tech-analysis.md`)
+# `BS-3801` — Jira Technical Analysis (`jira-tech-analysis.md`)
 
-> **🎯 Model Fit**: Tier Standard | **Operating Mode**: Scout (Read-Only Product Code)
-> **Audience**: Product Owner, Delivery Lead, QA, Developers (Three Amigos).
-> **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`).
-> **Complexity Tier**: **M** (Standard Three-Amigos Spec), `3.0` Dev Total SPs.
-> **AI Agent Detail**: The full 9-Point implementation spec lives in `agent-tech-spec.md` (not pasted into Jira).
+> **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
+> **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
+> **Complexity Tier**: M — `3.0` Dev Total SPs. The tier does not change the Jira headings.
+> **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
 
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-# Technical Analysis — BS-3801: Request page: /find-a-store/test-ride layout and intro
-
-- **Target Repository**: `brompton-vsf`
-- **Verified Against**: `dev` @ `0a068e28`
-- **Complexity Tier**: M — Standard Three-Amigos Spec
-- **Dev Total SPs**: `3.0 SP` (~`3.0` tracked developer days; `1 SP` ≈ 4 hours coding, unit tests, story testing, and PR)
-- **Specification Basis**: Final Agreed Requirements (acceptance criteria as saved on 21 October 2026). No Working Fallback is waiting on a Product reply. The desktop and mobile split is agreed but not yet created.
+Ship `/find-a-store/test-ride` as a one-column phone page: a hero, three empty sections, and a Send Request button. The wide image stays an empty string. BS-3901 owns the desktop layout that puts the map beside the list.
 
 ---
 
-## 1. What the customer sees today, and what changes
-- **Today**: Opening `/find-a-store/test-ride` reaches the site's catch-all page. That catch-all shows a Bloomreach page when editors have published one at that address, and a page-not-found error when they have not. Bloomreach is the content system editors use to publish pages and sentences for each market without a code release. On a store page, Book a Test Ride opens a panel on that same page. The store list on Find a Store links through to the store page.
-- **After this story**: In a market that has participating stores, `/find-a-store/test-ride` shows a hero image, a heading, and a short intro, then three empty sections in this order: the model section, the Closest store section (with an empty map area that BS-3803 fills), and the contact details section. The page ends after the form, so the hire, subscription, and frequently asked questions content does not appear on it, and the site footer follows as on every page. The site header stays on the page. The page shows no sticky bar and no booking tray. A test-ride action on a store page or on Find a Store keeps the screen it uses today.
-- **Open assumption**: Asitha confirmed on 21 October that this ticket will be split into desktop and mobile, and that desktop designs will be provided. Until the second ticket exists, we assume BS-3801 keeps the address, the settings group, the page shell, and the mobile layout, and the new ticket takes the desktop layout once its designs arrive.
+### Bloomreach
+- Each market already has a Vue Storefront config document. Add an optional `testRidePageConfig` group for this page.
+- BS-3812 owns the form-field group, including `sendRequestLabel`. This page group leaves that key out and shows the words Send Request as a constant until the key exists.
+  - heroImage (String of JSON, same shape as bike registration `backgroundImage`)
+  - heroImageAltText (String)
+  - heading (Rich text)
+  - intro (Rich text)
+  - modelSectionHeading (String)
+  - closestStoreSectionHeading (String)
+  - contactSectionHeading (String)
 
-## 2. Content, admin, and external systems
-- Editors add one optional group, `testRidePageConfig`, on each market's Bloomreach site settings (`vue-storefront/config`). The group holds the hero image, the image's alt text, the heading, the intro, and the three section headings. BS-3812 lists the heading, the intro, and the section headings but not the image, so this story adds the image field beside them, because the acceptance criteria say the image comes from these settings.
-- When a market has not filled a sentence in, the page shows the UK English wording quoted in the acceptance criteria: the heading "Try a Brompton" and the intro "Submit this form and the store will contact you to schedule an appointment." The section headings fall back to "Model(s)", "Closest store", and "Contact details". The page draws no hero image when the image field is empty, because the website has no default picture. The page writes each missing sentence once to the error log, and that log line contains no customer data.
-- The new page replaces anything editors may have published in Bloomreach at `/find-a-store/test-ride`, because the page shows nothing after the form. Editors should hear about that before release.
-- This story adds no environment variable, no call to Randem Retail (the dealer directory Find a Store already uses), and no change to checkout or to the integration services.
+### `types/bloomreach/VueStorefrontConfigBR.ts`
+- `VueStorefrontConfigBR` at lines 125-135 keeps its existing sections required.
+- Add optional `testRidePageConfig?` and export `VueStorefrontTestRidePageConfigBR`.
 
-## 3. Where the work lands
-- **`brompton-vsf` / the test ride request page**: A new page draws the hero, the heading, the intro, the three empty sections, and the empty map area inside Closest store, and it ends there. The page reads its wording from the Bloomreach settings the site layout already loads.
-- **`brompton-vsf` / the address list**: The address `/find-a-store/test-ride` is registered beside Find a Store, and only while Find a Store itself is switched on. It is its own page. A page placed inside Find a Store would still show today's store search, because Find a Store has no slot for a nested page.
-- **`brompton-vsf` / Bloomreach settings loading**: The settings type, the settings store, and the loader each gain the optional group. The loader keeps today's behaviour for every existing page. The UK English sentences live on the new page only, so a missing test-ride sentence leaves product pages, checkout, and bike registration as they are.
-- **`brompton-vsf` / Find a Store search and map**: The new page does not run Find a Store's search or reuse its map. That search keeps its results in one value for the whole site, so a second search on this page would replace the list a customer sees when they go back to Find a Store. A click on a pin in the Find a Store map opens a store page, so this page draws its own empty map area for BS-3803 to fill.
+### `stores/bloomreachVsfConfig.ts`
+- Add `testRidePageConfig: VueStorefrontTestRidePageConfigBR | null` on `BloomreachVsfConfigStoreState` at lines 14-24.
+- Initialise that field to `null` beside the other sections at lines 27-36.
 
-## 4. What stays as it is, and what QA should try
-- **Stays as it is**: Find a Store and each store page keep their search, their map, and the Book a Test Ride panel. The header stays on the new page. The search box stays visible on the shops that sell online, and it stays hidden on Global, where that shop has commerce switched off. The page collects no name, email, or phone, and it sends no new analytics event.
-- **What QA should try**:
-  - With Find a Store switched on, open `/find-a-store/test-ride` on the UK shop and confirm the hero, the heading, the intro, and the three empty sections appear in the order model, Closest store, contact details.
-  - Scroll past the contact details section and confirm only the site footer follows, with no hire, subscription, or frequently asked questions content.
-  - Open the same address on France while that market's settings group is still empty, and confirm the UK English sentences appear and the hero image is absent.
-  - On the new page, look for a product sticky bar and a booking panel, and confirm both are absent.
-  - From Find a Store, open a store page, press Book a Test Ride, and confirm the panel still opens on that store page.
-  - Open `/find-a-store` and confirm the search, the result list, and the map behave as they do today.
-  - Switch Find a Store off in a test environment, open `/find-a-store/test-ride`, and confirm this new page is absent.
+### `composables/useBloomreachVsfConfig/index.ts`
+- Add `testRidePageConfig` to the `storeToRefs` list at lines 24-34.
+- In `load()`, set `testRidePageConfig.value = document.testRidePageConfig ?? null` next to the copies at lines 53-69.
+- The loader supplies no UK English fallback. The page does, and it logs the missing key.
 
-## 5. Estimated effort
-- **Dev Total SPs**: `3.0 SP` (~`3.0` tracked developer days)
-- **Why this size**: Base `2.5` (one new page, one address, the settings type, the settings store, the loader, and unit tests) + UI and browser SDKs `0.0` (a single column and an empty map area, with the map itself left to the next story) + content and external systems `0.5` (the new optional Bloomreach group and its missing-field handling) + server render and shared-page risk `0.0` (the page leaves the shared Find a Store results alone). The closest finished comparison is BS-3662 (2.5 SP — converting Login from a popup into its own page). This story sits half a point higher because of the new settings group. The 3.0 covers the whole page, so the desktop and mobile split will divide it, and the desktop ticket gets its own estimate once its designs are attached.
+### `nuxt.config.js`
+- The finder flag is lines 238-250. Before `sortRoutes` at line 253, push a sibling of `store-finder` named `test-ride-request`, with path `/find-a-store/test-ride` and component `pages/TestRide/TestRide.vue`.
+- The catch-all at lines 232-235 stays. This route block adds no `env` key.
+
+### `pages/TestRide/TestRide.vue`
+- Create this file. The `pages/TestRide/` folder is absent from the repository today.
+- Mount `PageHero`. `desktopImage` and `mobileImage` are both required at `components/brompton/organisms/PageHero/PageHero.vue` lines 110-116. Pass the phone image as `mobileImage` and pass `desktopImage=""`.
+- Read heading and intro from `testRidePageConfig`, then sanitize them with the allow-list at `composables/useBloomreachVsfConfig/index.ts` lines 10-18 before `v-html`. Sanitize the three section headings the same way.
+- Section ids are `test-ride-model`, `test-ride-closest-store`, and `test-ride-contact`. The empty map box inside Closest store uses id `test-ride-map`.
+- Place button `test-ride-submit` (`type="button"`) after the contact section. Its label is the constant `Send Request`.
+- A missing heading shows `Try a Brompton`. A missing intro shows `Submit this form and the store will contact you to schedule an appointment.` Missing section headings show `Model(s)`, `Closest store`, and `Contact details`. `Logger.error` records each missing key and no customer data.
+- The page never calls `useStoreFinder()`, so `sf_results` at `composables/useStoreFinder/index.ts` line 25 stays on Find a Store.
+
+### `pages/TestRide/TestRide.scss`
+- Keep one column at every width, and give the map region a sized empty box inside Closest store. The side-by-side map belongs to BS-3901.
+- `PageHero` height stays in `components/brompton/organisms/PageHero/PageHero.scss` lines 6-37 (`min-height: 80vh`, and `500px` from `for-desktop`).
 ````
 
 ---
@@ -63,15 +65,15 @@
 | Factor | Value (SP) | Evidence |
 | :--- | :--- | :--- |
 | Base Scope (`baseScopeSp`) | `2.5` | New page shell, sibling route, settings type, store, and loader, plus two spec files. This is the new-page-shell band. |
-| UI / Styling / SDK (`uiAndSdkSp`) | `0.0` | One responsive column and an empty map box. The Maps work belongs to BS-3803 (3.5+ base — closest-store map slice). |
+| UI / Styling / SDK (`uiAndSdkSp`) | `0.0` | One stacked column, the existing hero banner's phone image, and an empty map box. The Maps work belongs to BS-3803 (3.5+ base — closest-store map slice). The wide picture and the side-by-side map belong to BS-3901. |
 | CMS / External (`cmsAndExternalSp`) | `0.5` | One new optional Bloomreach group with UK English fallbacks for every field. The pre-coding check of the `/find-a-store/test-ride` content page was dropped when A3 was withdrawn on 21 Oct, which did not move the score below the 0.5 step. |
 | SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.0` | The page never calls `useStoreFinder()`, so the shared `sf_results` value stays on Find a Store. |
 | **Total → Tier** | **`3.0` → `M`** | |
 
-- **Why this size**: The story is one new routed page with a small settings group. That sits just above a plain page conversion. The extra half point is the Bloomreach group, because the page reads a group that does not exist yet and has to handle every missing field.
+- **Why this size**: The story is one new routed page with a small settings group. That sits just above a plain page conversion. The extra half point is the Bloomreach group, because the page reads a group that does not exist yet and has to handle every missing field. Reusing the existing hero banner does not add a factor.
 - **Sizing comparisons**:
   - `BS-3662 (2.5 SP — Convert Login from popup to dedicated page: a new page, a new route above the catch-all, and a header change)`. Same page-and-route shape. BS-3801 adds the optional settings group, so it is half a point higher.
   - `BS-3679 (2.5 SP — Convert Account Creation from popup to dedicated page: the same page-and-route shape as BS-3662)`.
-- **Desktop and mobile split (21 Oct, not yet created)**: The 3.0 SP is the whole page. Recheck it when the second ticket appears. If BS-3801 keeps the shell plus mobile, it is likely to land near 2.5 SP, and the desktop ticket is sized from its designs.
+- **Desktop and mobile split (created 27 Oct 2026)**: David Tidy renamed this story to the phone layout at 09:01 UTC and cloned [BS-3901](https://brompton.atlassian.net/browse/BS-3901) for the wide layout at 09:02 UTC. The 3.0 was already the page shell plus the settings group. The wide picture and the side-by-side map were not a separate factor, so the total stays 3.0. BS-3901 gets its own estimate.
 - **Siblings this page shell serves (sizing context, and these stories have not shipped)**: BS-3802 fills the model section, BS-3803 fills Closest store and the map, and BS-3804 fills contact details.
 - **AI Agent Spec**: `.scratch/work/BS-3801/agent-tech-spec.md`

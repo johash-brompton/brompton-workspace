@@ -4,7 +4,7 @@
   "title": "Send acknowledgement email to the customer",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3806",
   "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -26,31 +26,45 @@
     "BS-3805"
   ],
   "umlLayer": "integrations",
-  "lastUpdated": "2026-10-21",
+  "lastUpdated": "2026-10-27",
+  "devStoryPoints": {
+    "total": 2.5,
+    "tier": "M",
+    "baseScopeSp": 2.0,
+    "uiAndSdkSp": 0.0,
+    "cmsAndExternalSp": 0.5,
+    "ssrAndBlastRadiusSp": 0.0,
+    "rationale": "One customer acknowledgement on the existing Engage send, with its own validation, a template id through the API image, and unit tests. The request page that calls it stays on BS-3804. No new screen and no change to the shared shop-email method.",
+    "referenceTickets": [
+      "BS-3662 (2.5 SP — Convert Login from popup to dedicated page: new page, new route, header change)",
+      "BS-3804 (4.0 SP — contact details and Send Request on the test-ride request page)"
+    ]
+  },
   "artifacts": {
     "brief": ".scratch/work/BS-3806/brief.md",
     "poQuestions": ".scratch/work/BS-3806/po-questions.md",
-    "jiraTechAnalysis": null,
+    "jiraTechAnalysis": ".scratch/work/BS-3806/jira-tech-analysis.md",
     "prAndQaHandover": null,
-    "agentTechSpec": null
+    "agentTechSpec": ".scratch/work/BS-3806/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-3806/implementation-plan.json"
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
+    "issueUpdated": "2026-10-27T09:28:13.400+0000",
+    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
     "commentCount": 0,
     "lastCommentId": null,
     "lastCommentAuthor": null,
     "lastCommentUpdated": null,
     "fieldsHash": {
-      "summary": null,
+      "summary": "0fa4e0696a47",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "367564ebb8f5",
+      "storyNotes": "6cdd07c4efaa",
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.273Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.381Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-10-28T07:12:38.948Z",
+    "lastCheckedAt": "2026-10-28T07:12:38.948Z",
+    "lastCheckedSlot": null,
     "stale": false,
     "pendingChanges": []
   }

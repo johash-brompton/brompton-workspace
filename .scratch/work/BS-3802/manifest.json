@@ -4,7 +4,7 @@
   "title": "Request form: choose model(s) of interest",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3802",
   "ticketType": "STORY",
-  "workflowStage": "REFINING",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Grok 4.7 high",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -14,11 +14,11 @@
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 7,
-    "green": 4,
-    "red": 3
+    "green": 7,
+    "red": 0
   },
-  "openPoQuestionsCount": 1,
-  "workingFallbackAvailable": true,
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
   "wikiStowed": false,
   "implementationOrder": 5,
   "implementationPhase": "Wave 2: Core Request Route & Form Sections",
@@ -26,7 +26,7 @@
     "BS-3801"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-23",
+  "lastUpdated": "2026-10-28",
   "artifacts": {
     "brief": ".scratch/work/BS-3802/brief.md",
     "poQuestions": ".scratch/work/BS-3802/po-questions.md",
@@ -42,7 +42,7 @@
     "uiAndSdkSp": 0.5,
     "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "Base 2.0 covers the model control, Any model rules, the product-name match, and unit tests. UI 0.5 covers the grouped list. No Bloomreach field, no Randem call, and no shared finder state. BS-3801 is the page shell this section fills and is not the sizing comparison.",
+    "rationale": "Base 2.0 covers the model control, Any model rules, the product-name match, the shop filter on the request page's own list, and unit tests. UI 0.5 covers the grouped list. No Bloomreach field, no Randem call, and no shared finder change. The filter stays inside the same helper, so the total remains 2.5. BS-3801 is the page shell this section fills and is not the sizing comparison.",
     "referenceTickets": [
       "BS-3431 (2.0 SP — logic for list page component display)"
     ]

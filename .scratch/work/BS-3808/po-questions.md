@@ -37,6 +37,7 @@ On the home page the bar is there when the page loads. On an article, two descri
 - **Chat**: No chat component. `window.embedded_svc` at `types/index.ts:112` is unused. Button at the trailing end, clear gap on the leading side. Absence of the bar on route `product` and on `/find-a-store/test-ride` leaves the injected control where it is.
 - **Participating shops**: Assumption A4 and epic question 4 / BS-3799. Do not re-ask. Fallback remains: show the entry points in every market.
 - **Minimise**: A6 and BS-3809. That brief already assumes Option A above.
+- **27 Oct 2026**: Feature Descriptions changelog `1189218` at 09:19:48 UTC marks prototype 1.4 "DO NOT USE" and adds `https://bitmassive.github.io/mockups/online-booking-1.8.html#future/testride`. The scope bullet and assumptions A1, A4, A5, and A6 are unchanged. In that file the home tray shows on load, the article tray starts minimised and opens at scroll depth 0.8, the form has no tray, and the extra category-page list is empty. Changelog `1189229` at 09:25:42 UTC moves this story to Parking Lot, and changelog `1189231` at 09:26:09 UTC clears the Ready for Dev Refinement sprint. Question 1 stays open.
 
 ### Technical Mapping for Each Open Question
 

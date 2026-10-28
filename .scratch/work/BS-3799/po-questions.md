@@ -7,25 +7,30 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-BS-3799 still describes two different outcomes. The "Market with no participating stores" scenario says that we hide every test ride entry point across a market, while the newer 300-mile scenario keeps the journey available and shows a message when no participating shop is near the customer's location.
-
-The current shop search can confirm availability only within 300 miles of one location. We therefore plan to follow the newer scenario, keep the entry points visible, and show the 300-mile message. Could you confirm this and strike through the older market-wide scenario on BS-3799 and assumption A4 on BS-3798? If whole-market hiding is still required, we will need separate scope for a reliable market-level availability source.
+No product decision is open on BS-3799. Randem Retail still has to supply a complete shop list for each market, which sits outside the nearby search the website uses today.
 ````
 
 ---
 
 ## Internal Engineering Evidence & Fallback Notes (Do Not Copy into Jira)
 
+### Jira sync — 27 Oct 2026
+
+- **Delta**: David Tidy renamed the story at 2026-10-27 09:22 UTC (changelog `1189221`) from "consume participating stores from Salesforce" to "consume participating stores from Randem Retail". At 09:28 UTC he moved the sprint from Ready for Dev Refinement to Ready for Sprint Planning (changelog `1189240`). At 09:51 UTC he set Dev Total SPs to `1.5` (changelog `1189300`). Udana Rathnayaka set QA Total SPs to `1` at 10:00 UTC (changelog `1189312`). Story Acceptance Criteria, story notes, and the comment list are unchanged. Comment count is still 6. Last comment is still Asitha Navaratne, `469800`, 21 Oct 2026 10:17.
+- **Parent epic**: David Tidy edited BS-3798 Feature Descriptions at 2026-10-27 09:19 UTC (changelog `1189218`). Prototype 1.4 is marked do not use. Prototype 1.8 is `https://bitmassive.github.io/mockups/online-booking-1.8.html#future/testride`. Assumptions A1, A4, A5, and A6 were not edited. The decision line that says participating stores are flagged Test ride in the Salesforce data and API was not edited.
+- **Bucket**: A. The title now matches scenario 1. The epic prototype swap does not change the shop list, the 300-mile message, or the market hide. Dev Total SPs `1.5` matches the spec already on this ticket. No product question opens.
+
 ### Jira sync — 23 Oct 2026
 
 - **Delta**: David Tidy edited Story Acceptance Criteria at 2026-10-22 16:22 BST (changelog entry `1187555`). Scenario 1 now names the Randem Retail store API. Scenario 3 (blank email, exclude and log) is struck through. Scenario 4 (whole-market hide) is unchanged and not struck. Scenario 5 is new: an empty 300-mile search for the submitted location shows "No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance". Comment count is still 6. Epic BS-3798 unchanged since 2026-10-13.
-- **Why scenario 4 needs confirmation**: David's 21 Oct 09:48 comment chose visible entry points plus a local message, and scenario 5 records that outcome. Scenario 4 remains active and asks for the opposite behaviour. Fallback if David does not reply: build scenario 5 only and add no market-wide hide predicate on BS-3808, BS-3810, or BS-3811.
+- **Decision, 27 Oct 2026**: Engineering keeps scenario 4 and scenario 5 together. Scenario 5 stays the message after a successful 300-mile search. Scenario 4 hides the test ride bar, the article card, and the bike-page block and link only when a complete Randem market list contains no shop flagged Test ride. A failed, partial, or unpublished market response leaves those entry points visible. Global has no country, so that storefront stays visible. The supplier cost of the new Randem query is accepted. It is not a Product question.
 
-### Side notes if Product retains whole-market hiding
+### Settled market-availability contract
 
-- **Approach 1, storefront configuration**: Add a market-availability flag to each storefront's Bloomreach configuration. The bar, article card, product-page entry points, and direct test-ride page would read the same flag during server rendering. A missing or invalid flag would keep entry points visible and log an error. This is the smaller option, but an editor must update the flag whenever participating-shop coverage changes.
-- **Approach 2, automatic availability endpoint**: Add a Brompton endpoint that returns whether a market contains at least one participating shop. This depends on Randem providing a complete country or market dataset; wrapping the current 300-mile nearby search would not produce a reliable answer. The endpoint would apply the agreed participation rule, cache the result per market, and return an error when Randem is unavailable so the storefront can keep entry points visible. This option spans `brompton-integrations` and `brompton-vsf`.
-- **Current recommendation**: Follow scenario 5, keep all entry points visible, and show the 300-mile message after the customer's search returns no participating shops. Treat either market-wide approach as separate scope only if Product confirms that scenario 4 remains required.
+- **What our code will do**: `getMarketTestRideAvailability` reads a complete market shop array with the same Test ride rule as `getParticipatingTestRideStores`. It returns `present`, `empty`, or `unknown`. BS-3808, BS-3810, BS-3811, and the test-ride page hide only on `empty`. The page receives that word, not the shop records, because those records carry dealer email and phone.
+- **What Randem must supply**: A market query whose empty array means the market has no shops. `GET /distance/nearby` stays the 300-mile search. It is not called again to imitate a market list.
+- **Cache**: Asitha's 13 Oct agreement still stands. No new time-to-live cache, HTTP cache, or browser storage. The server asks for the market list when it renders.
+- **Rejected**: A Bloomreach on/off flag, because an editor would have to change it whenever the Test ride flag changes. A stack of 300-mile searches, because a shop in Edinburgh or Chicago can sit outside the default circle.
 
 ### Superseded — 600-mile expanded search (22 Oct 2026 engineering capture)
 
@@ -35,7 +40,7 @@ The current shop search can confirm availability only within 300 miles of one lo
 
 ### Why Bucket A Items Were Filtered Out (Not Asked Above)
 
-- **Salesforce shop API**: Scenario 1 now says Randem Retail (22 Oct edit). Asitha Navaratne said the same at 13 Oct 2026 06:16 and 21 Oct 2026 10:17. `SalesforceAPI` exposes only `getArticle` (`brompton-vsf` `integrations/src/salesforce/index.ts:6-9` on `dev` @ `0a068e28`).
+- **Salesforce shop API**: Scenario 1 says Randem Retail (22 Oct edit), and David renamed the story to Randem Retail at 09:22 UTC on 27 Oct 2026. Asitha Navaratne said the same at 13 Oct 2026 06:16 and 21 Oct 2026 10:17. `SalesforceAPI` exposes only `getArticle` (`brompton-vsf` `integrations/src/salesforce/index.ts:6-9` on `dev` @ `0a068e28`). The epic decision line still says the Salesforce data and API and was not edited on 27 Oct.
 - **Participating rule**: Reuse `checkTestRidesAvailableAtStore` (`helpers/index.ts:116-119`): `Test_Ride__c` and `Show_Email_on_COM__c` both `'true'`, case-insensitive. This matches Asitha's 13 Oct Technical Analysis text.
 - **Blank email**: Scenario 3 is struck. No email check and no `Logger.error` exclusion log. Story note keeps a populated email as a Salesforce data dependency. BS-3805 handles a send to a shop with no address.
 - **Message copy**: The scenario 5 sentence becomes the UK English default for the BS-3812 config line (BS-3812 currently defaults `notAvailableMessage` to "Test rides are not available in this market."). Each market overrides in Bloomreach. No Find a Store link is required by scenario 5.
@@ -47,4 +52,4 @@ The current shop search can confirm availability only within 300 miles of one lo
 ### AC4 — Answered 21 Oct 2026, written as scenario 5 on 22 Oct 2026
 
 - **David Tidy**, comment on BS-3799 at 2026-10-21 09:48: keep entry points visible; when no participating shops match the search, show a message and invite the customer to try again with different parameters.
-- **Engineering mapping**: BS-3808, BS-3810, BS-3811 get no market-empty hide predicate. BS-3803 shows the scenario 5 message when `getParticipatingTestRideStores` returns `[]` for the submitted location. This story does not change `getFilteredStores`, `checkTestRidesAvailableAtStore`, `helpers.spec.ts:236-267`, or `StoreFinderDetails.spec.ts`, and the form page does not call `useStoreFinder.search`.
+- **Engineering mapping**: BS-3803 shows the scenario 5 message when `getParticipatingTestRideStores` returns `[]` after a successful nearby search. BS-3808, BS-3810, and BS-3811 hide when `getMarketTestRideAvailability` returns `empty`. This story does not change `getFilteredStores`, `checkTestRidesAvailableAtStore`, `helpers.spec.ts:236-267`, or `StoreFinderDetails.spec.ts`, and the form page does not call `useStoreFinder.search`.

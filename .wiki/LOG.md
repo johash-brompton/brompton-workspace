@@ -666,3 +666,148 @@
 - **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75).
 - **Verified**: `npm run brief:audit` passed all nine plans with 0 errors and 0 warnings. `npm test`, focused blueprint tests, JavaScript syntax checks, `npm run blueprint:build`, and `git diff --check` passed. Browser smoke checks on BS-3800 covered the Developer preset, build-step collapse and expansion, presentation mode, its evidence drawer, and dark and light themes.
 - **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] query-fileback | BS-3901 find-a-store desktop row
+- **Actor**: codebase-navigator Scout
+- **Verified**: `brompton-vsf` local HEAD `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6` (full `b2a1d1b604e6119973a0c876af2dc6c983583105`, `2026-10-27 11:03:21 +0530`). Wiki `dev` @ `0a068e28` is still the parent commit those layout files match. `git diff 0a068e28 HEAD` for `StoreFinder.vue`, `StoreFinder.scss`, `nuxt.config.js`, `PageHero.vue`, `VueStorefrontConfigBR.ts`, and `useBloomreachVsfConfig/index.ts` was empty.
+- **Filed**: Map view is a column below 1024px and a row from `@include for-desktop` (`$desktop-min`). `$desktop-l-min` (1200px) only widens the sidebar from 25rem to 30rem. `$tablet-min` (768px) is unused by this layout. The map-view list is `desktop-only`, so it is hidden while the map is stacked. No bottom booking tray and no `testRidePageConfig`.
+- **Pages updated**: `.wiki/domain/find-a-store.md`, `.wiki/domain/book-a-test-ride.md`, `.wiki/INDEX.md`
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] query-fileback | BS-3892 axios lockfile correction
+- **Actor**: codebase-navigator Scout
+- **Verified**: `brompton-integrations` local `dev` @ `edfdf56` (full `edfdf56bea8f68c7b3d14a43c5052f56c5fe42aa`). Working tree clean, one commit behind `origin/dev` @ `a09f3b2` (full `a09f3b2b68a6c98f162c801a6f872fac68bedfb9`).
+- **Contradiction**: `.wiki/invariants/runtime-versions.md` said every Lambda lockfile resolves axios `1.6.4` to `1.13.2`. The indexing lockfile resolves axios to `1.6.4` (`package-lock.json:4285-4286`). Only the inventory lockfile resolves `1.13.2`. `transactionalemails/template.yaml:131` is `python3.13` for `HealthCheckFunction`, while the order-email Lambda at `:265` is `nodejs22.x`.
+- **Pages updated**: `.wiki/invariants/runtime-versions.md`, `.wiki/INDEX.md`
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] query-fileback | BS-3892 indexing Node 18 runtime
+- **Actor**: `/refine-story` Scout
+- **Verified**: `brompton-integrations` local `dev` @ `edfdf56` (full `edfdf56bea8f68c7b3d14a43c5052f56c5fe42aa`), one commit behind `origin/dev` @ `a09f3b2`
+- **Filed**:
+  - `indexing/template.yaml:71` omits all six indexing functions when `ENVIRONMENT` is `dev`. `samconfig.toml` dev/uat/prod values and the merge workflow mapping are now trap 6 in `.wiki/architecture/brompton-integrations.md`.
+  - `origin/dev` commit `a09f3b2` upgrades the SEO stack to `nodejs22.x` and does not touch indexing. The runtime table in `.wiki/invariants/runtime-versions.md` still describes local `edfdf56`, with a drift note for that commit.
+- **Pages updated**: `.wiki/architecture/brompton-integrations.md`, `.wiki/invariants/runtime-versions.md`, `.wiki/INDEX.md`
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] query-fileback | BS-3801 standard hero banner
+- **Actor**: `/sync-ticket` Scout
+- **Verified**: `brompton-vsf` branch `dev` @ `0a068e28`
+- **Filed**: `vuestorefront:PageHero` maps to the organism `components/brompton/organisms/PageHero/PageHero.vue`. Phone and wide images are separate props. `.smartphone-only` is hidden from 1024px and `.desktop-only` is hidden below 1024px. The organism does not read `vue-storefront/config`. A banner click event runs only when link props are passed.
+- **Pages updated**: `.wiki/domain/page-surfaces.md`, `.wiki/INDEX.md`
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] query-fileback | BS-3901 page width and hero height
+- **Actor**: codebase-navigator Scout
+- **Verified**: `brompton-vsf` HEAD `feature/BS-1461-find-a-store-translations` @ `b2a1d1b604e6119973a0c876af2dc6c983583105`. Parent commit is `0a068e281f008dd6860dc5165d2b8417fcaded02` (`dev`). `git diff 0a068e28 HEAD` was empty for the finder layout, `PageHero`, Bloomreach config, and `layouts/default.vue`. `pages/TestRide` is absent.
+- **Filed**: Header and footer render only inside `<br-page v-if="content">`. No `1400px` or `87.5rem` shell. `#layout-full-width` is uncapped. Unused `#layout` is `1240px`. Auth forms use `max-width: 30rem`. Page hero is `min-height: 80vh` and `500px` from `for-desktop`. Both image props are required strings. Product sticky bar desktop `top` is `ProductStickyBar.scss:19-20`.
+- **Pages updated**: `.wiki/domain/page-surfaces.md`, `.wiki/INDEX.md`
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] query-fileback | BS-3807 confirmation panel
+- **Actor**: codebase-navigator Scout
+- **Verified**: `brompton-vsf` checkout `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6`. `dev` is `0a068e281f008dd6860dc5165d2b8417fcaded02` (`change pwd reset to dedicated page`, 2026-10-14). `git diff 0a068e28 HEAD` was empty for the BS-3807 files cited in section 3.7.
+- **Filed**: `SfBottomModal` props are `isOpen`, `title`, and `transition` only. The country sheet height is a CSS variable, `100vh` from `for-desktop`. No `useTestRideCopy`. No unit spec for `useUiState` or `layouts/default.vue`. The only other layout is `error.vue`, and no page sets `layout`. Nothing reads vue-router `from`. The error Back button calls `router.go(-1)`. Login return uses `redirectPath`.
+- **Pages updated**: `.wiki/domain/book-a-test-ride.md`, `.wiki/domain/page-surfaces.md`, `.wiki/INDEX.md`
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] query-fileback | BS-3806 dealer acknowledgement email
+- **Actor**: codebase-navigator Scout
+- **Verified**: `brompton-vsf` branch `dev` / `origin/dev` @ `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`). Working tree was `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6`. `git diff 0a068e28 HEAD` was empty for the test-ride email files.
+- **Filed**: Template id wiring (`middleware.config.js`, API Dockerfile, deploy workflow, README). No Nuxt `env` block. Middleware does not read `process.env`. `getLanguage` maps channel metafield `locale` and falls back to `en`. `TestRideService` uses `console.error`. `vue-storefront/config` has no acknowledgement or confirmation keys. No Postman collection for the dealer email body.
+- **Pages updated**: `.wiki/domain/book-a-test-ride.md`, `.wiki/INDEX.md`
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed. The product repositories were not edited.
+
+## [2026-10-27] evolve | Jira Technical Analysis house format
+- **Mode**: `feature`
+- **Why**: Recent Technical Analysis updates on BS-3811 and BS-3812 name the system or file, then the change, with symbols and useful line numbers. The generated Jira block used a customer-narrative outline, and the dashboard copied that block as plain markdown.
+- **Layer 3 Files Updated**:
+  - `.scratch/work/_templates/jira-tech-analysis.template.md` (recommendation, divider, then one section per system or file)
+  - `.scratch/work/_templates/agent-tech-spec.template.md` (pointer to the house-format Jira block)
+  - `.cursor/skills/technical-analysis/SKILL.md`, `triage-bug/SKILL.md`, `sync-ticket/SKILL.md`
+  - `.cursor/skills/humanizer/brompton-overrides.md` and `references/jira-quality-standard.md`
+  - `scripts/audit-jira-prose.mjs` and `scripts/audit-jira-prose.test.mjs`
+  - `dashboard/public/jira-clipboard.js`, `dashboard/public/app.js`, `dashboard/server.mjs`, `dashboard/jira-clipboard.test.mjs`, `dashboard/ticket-artifacts.test.mjs`
+  - `scripts/verify-workspace.mjs`, `USAGE_GUIDE.md`, `README.md`
+  - `.claude/skills` mirrors refreshed with `scripts/setup-workspace.ps1`
+- **Left unchanged**: Existing `.scratch/work/BS-*/jira-tech-analysis.md` files stay until `/technical-analysis` is run for that ticket.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75)
+- **Safety unchanged**: Jira remains 100% read-only; Git remains human-controlled; product repos untouched
+
+## [2026-10-27] evolve | Laws of UX dashboard skill
+- **Mode**: `feature`
+- **Why**: Future dashboard layout work needs the 30 Laws of UX pages (Jon Yablonski) as operating rules for the ticket list, filters, detail pane, notification bell, Knowledge Base, To do, and the command drawer. The laws stay in the skill file, not in the always-on rules.
+- **Layer 3 Files Updated**:
+  - `.cursor/skills/laws-of-ux-dashboard/SKILL.md`
+  - `.cursor/skills/laws-of-ux-dashboard/laws.md`
+  - `AGENTS.md` (Scout command list and Tier Standard)
+  - `.cursor/rules/00-core-colleague-and-safety.mdc` (Tier Standard line)
+  - `README.md` (slash-skill list and one dashboard sentence)
+  - `USAGE_GUIDE.md` (cheat-sheet row)
+  - `.claude/skills` mirror via `scripts/setup-workspace.ps1`
+- **Left unchanged**: `dashboard/public/index.html` and the product repositories.
+- **Rule Line Budgets**: `00-core` (46/75), `01-arch` (38/75), `02-triage` (43/75)
+- **Safety unchanged**: Jira remains 100% read-only; Git remains human-controlled; product repos untouched
+
+## [2026-10-27] query-fileback | Dashboard brand design system
+- **Actor**: dashboard UI skill
+- **Source**: Brompton Brand Toolkit at https://brompton.framer.website/, measured 27 Oct 2026 (colour, typography, logo, symbol, iconography, motion, how we talk).
+- **Filed**: Canonical spec at `.cursor/skills/laws-of-ux-dashboard/design-system.md`. `SKILL.md` checklist Step 2 reads it before colour, type, radius, logo, or chrome changes. Laws still decide density, labels, hit area, and what stays in front.
+- **Decision**: Brompton Blue `#002FA7` is the accent. Interface text stays `--font-sans`. Brompton Slab stays off rows, filters, tables, and nav. Header mark is the unfolded bike symbol because the wordmark minimum is 70px and the top bar is 52px.
+- **Pages updated**: `.wiki/architecture/dashboard-design-system.md`, `.wiki/INDEX.md`, `.wiki/LOG.md`
+- **Left unchanged**: `dashboard/public/styles.css`, `dashboard/public/index.html`, `todos/public/todos.css`, and the product repositories.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed.
+
+## [2026-10-27] query-fileback | Dashboard theme default is dark
+- **Actor**: dashboard UI skill
+- **Filed**: `.cursor/skills/laws-of-ux-dashboard/design-system.md` now sets dark as the default theme. `:root` and `[data-theme="dark"]` are what the page shows on first load. Light remains the toggle. A later token pass leaves `data-theme="dark"` on the `html` element.
+- **Pages updated**: `.wiki/architecture/dashboard-design-system.md`, `.wiki/INDEX.md`, `.wiki/LOG.md`
+- **Left unchanged**: `dashboard/public/styles.css`, `dashboard/public/index.html`, and the product repositories.
+- **Safety**: Jira stayed read-only. Nothing was committed or pushed.
+
+## [2026-10-28] evolve | Ticket column composition gate
+- **Mode**: `feature`
+- **Why**: A Laws of UX pass could still leave the ticket sidebar as a wall of equal pills. Figma's seven UI principles (hierarchy, progressive disclosure, consistency, contrast, accessibility, proximity, alignment) now fail that column when the first glance is filter chrome.
+- **Layer 3 Files Updated**:
+  - `.cursor/skills/laws-of-ux-dashboard/composition.md` (principles, disclosure order, fail checks, remove rung, refuse list)
+  - `.cursor/skills/laws-of-ux-dashboard/SKILL.md` (ticket column is one surface; composition Fail overturns a laws pass)
+  - `.cursor/skills/laws-of-ux-dashboard/laws.md` (Choice Overload no longer keeps type and readiness chips on screen)
+  - `.cursor/skills/laws-of-ux-dashboard/design-system.md` (one accent, chip versus badge, row anatomy, gold is not a status colour)
+- **Pages updated**: `.wiki/architecture/dashboard-design-system.md`, `.wiki/INDEX.md`, `.wiki/LOG.md`
+- **Left unchanged**: `dashboard/public/index.html`, `dashboard/public/styles.css`, and the product repositories. The sidebar is not restyled in this change.
+- **Safety unchanged**: Jira remains 100% read-only; Git remains human-controlled; product repos untouched
+
+## [2026-10-28] evolve | Remove dashboard design and UX skill
+- **Mode**: `feature`
+- **Why**: The Laws of UX skill, the Figma composition gate, and the dashboard design system were steering every dashboard conversation onto one column and hiding ready state on the list. Those rules are no longer part of the workflow.
+- **Layer 3 Files Updated**:
+  - Removed `.cursor/skills/laws-of-ux-dashboard/` (`SKILL.md`, `laws.md`, `composition.md`, `design-system.md`)
+  - `AGENTS.md` (Scout command list and Tier Standard)
+  - `.cursor/rules/00-core-colleague-and-safety.mdc` (Tier Standard line)
+  - `README.md` (slash-skill list and the dashboard sentence)
+  - `USAGE_GUIDE.md` (cheat-sheet row)
+  - Removed `.wiki/architecture/dashboard-design-system.md`
+  - `.wiki/INDEX.md`
+- **Left unchanged**: `dashboard/` and the product repositories. Jira and Git guardrails are unchanged.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75)
+- **Safety unchanged**: Jira remains 100% read-only; Git remains human-controlled; product repos untouched
+
+---
+
+## [2026-10-28] query-fileback | BS-1189 checkout logo performance
+- **Actor**: `codebase-navigator`
+- **Operating mode**: Scout. Product repositories remained read-only.
+- **Repository**: `brompton-cornerstone`
+- **Verified revision**: clean, synchronized `dev` @ `25dff781860faba6a103c3845db8224a4880da61`
+- **Pages updated**:
+  - `.wiki/architecture/brompton-cornerstone.md`
+  - `.wiki/INDEX.md`
+  - `.wiki/LOG.md`
+- **Newly verified facts**:
+  - Checkout renders BigCommerce's `checkout.header_image` directly in the initial HTML; it does not use a repository logo asset or the shared store-logo partial.
+  - The repository does not explicitly preload the checkout logo. The deployed BigCommerce-injected head and CDN cache headers require a live trace.
+  - Handlebars markup should use `fetchpriority="high"`; `fetchPriority` is the reflected JavaScript property.
+  - The local Lighthouse configuration omits the Largest Contentful Paint audit, and no checkout performance test proves that the logo is the LCP element.
+  - Fetch priority can improve scheduling but cannot guarantee LCP below 2.5 seconds.
+
+
