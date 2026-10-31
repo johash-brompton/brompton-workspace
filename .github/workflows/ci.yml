@@ -24,6 +24,9 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Install pinned dependencies (dashboard serves Three.js from node_modules)
+        run: yarn install --frozen-lockfile
+
       - name: Run cross-platform workspace setup (--skip-mcp)
         run: node scripts/setup-workspace.mjs --skip-mcp
 
