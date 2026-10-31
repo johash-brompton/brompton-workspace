@@ -49,11 +49,16 @@ execFileSync('git', ['init', '-q', productRepo]);
 const inWorkspace = (cmd, mode = 'ide') => assessCommand(cmd, mode, WORKSPACE_ROOT).decision;
 const inProduct = (cmd, mode = 'ide') => assessCommand(cmd, mode, productRepo).decision;
 
+// Commit tests name their branch with a leading switch, so the result does not
+// depend on which branch this checkout is on (main locally and in CI on push).
+const onBranch = 'git switch -c workflow/test && ';
+
 test('workflow commits, feature-branch pushes, and PRs pass in the workspace repo', () => {
   for (const cmd of [
-    'git commit -m "Tighten refine-story checklist"',
-    'git add AGENTS.md .cursor/rules/00-core-colleague-and-safety.mdc && git commit -m "x"',
-    `git commit -m "$(cat <<'EOF'\nUpdate rules; mention git push --force is blocked\n\nCo-Authored-By: x\nEOF\n)"`,
+    `${onBranch}git commit -m "Tighten refine-story checklist"`,
+    `${onBranch}git add AGENTS.md .cursor/rules/00-core-colleague-and-safety.mdc && git commit -m "x"`,
+    `${onBranch}git commit -m "$(cat <<'EOF'\nUpdate rules; mention git push --force is blocked\n\nCo-Authored-By: x\nEOF\n)"`,
+    'git checkout -b workflow/test && git commit -m x',
     'git switch -c workflow/guard && git push -u origin workflow/guard',
     'git push origin HEAD:workflow/guard 2>&1 | tail -5',
     'git merge origin/main',
@@ -61,11 +66,26 @@ test('workflow commits, feature-branch pushes, and PRs pass in the workspace rep
     'gh pr create --title "Workflow: guard" --body "x"',
     'gh pr merge 12 --squash --delete-branch',
     'gh pr create -R johash-brompton/brompton-workspace --title x --body y',
-    `git -C "${productRepo}" status && git commit -m "x"`,
+    `git -C "${productRepo}" status && ${onBranch}git commit -m "x"`,
   ]) {
     assert.equal(inWorkspace(cmd), 'allow', cmd);
   }
   assert.equal(inWorkspace('git switch -c workflow/x && git add AGENTS.md && git commit -m x', 'config'), 'allow');
+});
+
+test('workspace commits on main, master, a detached HEAD, or an unknown branch are blocked', () => {
+  for (const cmd of [
+    'git switch main && git commit -m x',
+    'git checkout master && git commit -m x',
+    `${onBranch}git switch main && git commit -m x`,
+    'git switch --detach origin/main && git commit -m x',
+    'git switch - && git commit -m x',
+    'git switch -c main && git commit -m x',
+  ]) {
+    assert.equal(inWorkspace(cmd), 'deny', cmd);
+  }
+  // A switch inside a product repo does not move the workspace branch.
+  assert.equal(inWorkspace(`${onBranch}git -C "${productRepo}" switch main && git commit -m x`), 'allow');
 });
 
 test('the workspace repo still blocks main, force pushes, and destructive flags', () => {
@@ -215,6 +235,6 @@ test('5. anything gh does not list as a read is denied, including bypass routes'
 });
 
 test('git messages that mention gh are not mistaken for gh calls', () => {
-  assert.equal(inWorkspace('git commit -m "Document gh pr merge rules"'), 'allow');
+  assert.equal(inWorkspace(`${onBranch}git commit -m "Document gh pr merge rules"`), 'allow');
   assert.equal(inWorkspace('gh pr create --title "Guard" --body "Blocks git push to main"'), 'allow');
 });

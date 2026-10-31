@@ -30,7 +30,7 @@ Brompton-Workspace/                  # this repository
 ├── dashboard/                       # Zero-dependency local web workbench (localhost:4321) and jira-sync.mjs (read-only Jira checker)
 ├── scripts/
 │   ├── setup-workspace.mjs          # Cross-platform setup for both tools (also wrapped by setup-workspace.ps1)
-│   ├── update-workspace.mjs         # Safe team updater: git pull --rebase --autostash + setup sync
+│   ├── update-workspace.mjs         # Safe team updater: fetch, fast-forward main (--ff-only --autostash) + setup sync
 │   ├── verify-workspace.mjs         # Automated rule cap, mirror, guard & manifest verifier (npm test)
 │   ├── audit-jira-prose.mjs         # Read-only Jira fence checks and cross-story repetition warnings
 │   ├── audit-po-questions.mjs       # Checks a closed Product Owner fence against the saved question count
@@ -51,14 +51,16 @@ npm run setup
 ```
 *(On Windows PowerShell, `.\scripts\setup-workspace.ps1` runs the same Node script.)*
 
-It does five things. It mirrors `.cursor/skills/` and `.cursor/agents/` into `.claude/` so Claude Code finds the same skills and subagents. It installs the shell safety hook for Cursor (`.cursor/hooks.json`); Claude Code reads the tracked `.claude/settings.json`, and both run `scripts/hooks/guard-shell.mjs`, which blocks `git commit`, `git push`, `gh pr` writes, and mutating Jira calls in product repositories. In the workspace repo it lets agents commit, push a feature branch, and open or merge a PR, but never push `main` or force-push. When `.git/` is present, it installs local `post-merge` and `post-checkout` Git hooks so every future `git pull` re-syncs `.claude/` and `.cursor/hooks.json` automatically. It writes the Graphify MCP config for both tools from `scripts/mcp.template.json`, using the paths on your machine. It also reports which product repositories it found. When none are present, the workflow still runs from `.wiki/` alone.
+It does five things. It mirrors `.cursor/skills/` and `.cursor/agents/` into `.claude/` so Claude Code finds the same skills and subagents. It installs the shell safety hook for Cursor (`.cursor/hooks.json`); Claude Code reads the tracked `.claude/settings.json`, and both run `scripts/hooks/guard-shell.mjs`, which blocks `git commit`, `git push`, `gh pr` writes, and mutating Jira calls in product repositories. In the workspace repo it lets agents commit on a feature branch, push it, and open or merge a PR, but never commit on or push `main`, and never force-push. When `.git/` is present, it installs local `post-merge` and `post-checkout` Git hooks so every future `git pull` re-syncs `.claude/` and `.cursor/hooks.json` automatically. It writes the Graphify MCP config for both tools from `scripts/mcp.template.json`, using the paths on your machine. It also reports which product repositories it found. When none are present, the workflow still runs from `.wiki/` alone.
 
 To pull workflow, `.wiki/`, and ticket updates from teammates at any time without losing local uncommitted ticket edits, run:
 
 ```bash
 npm run update
 ```
-*(Or `.\update-workspace.ps1` in PowerShell. It runs `git pull --rebase --autostash`, syncs `.claude/` mirrors and hooks, and summarizes what changed.)*
+*(Or `.\update-workspace.ps1` in PowerShell. It fetches `origin`, fast-forwards `main` with `git pull --ff-only --autostash`, syncs `.claude/` mirrors and hooks, and summarizes what changed. On any other branch it pulls nothing and tells you to switch to `main`.)*
+
+Pull requests are squash-merged, so GitHub replaces your branch's commits with one new commit on `main`. If you commit straight onto local `main`, the next pull meets two copies of the same work and conflicts. The updater refuses to pull in that state and prints the steps: check `git log --oneline origin/main..main`, move anything not yet on GitHub to a branch, then run `git reset --hard origin/main`. That reset leaves git-ignored files alone, including `.env` and the product repositories. Never follow it with `git clean -x`, which deletes them.
 
 Edit skills and subagents only under `.cursor/`, then re-run `npm run setup`. The `.claude/skills/` and `.claude/agents/` copies are overwritten each time.
 

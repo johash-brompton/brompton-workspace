@@ -3,9 +3,11 @@
 //
 // What it does:
 //   1. Checks that this workspace is a Git repository with a remote (`origin`).
-//   2. Records the pre-pull HEAD commit SHA.
-//   3. Runs `git pull --rebase --autostash` so local uncommitted edits in .scratch/work/BS-*/
-//      or .wiki/ are stashed, rebased onto the latest remote commit, and restored cleanly.
+//   2. Records the pre-pull HEAD commit SHA and fetches origin.
+//   3. On main, runs `git pull --ff-only --autostash` so local uncommitted edits in .scratch/work/BS-*/
+//      or .wiki/ are stashed, main fast-forwards to origin/main, and the edits are restored.
+//      If local main has commits origin/main does not, it stops: PRs are squash-merged, so those
+//      commits would conflict with their own squashed copy. On any other branch it pulls nothing.
 //   4. Runs `node scripts/setup-workspace.mjs` to sync .claude/ mirrors, .cursor/hooks.json, and MCP paths.
 //   5. Prints a summary of updated files (skills/rules, .wiki/, tickets, or dashboard server).
 
@@ -49,11 +51,39 @@ if (remotes.length === 0) {
 
 const beforeRev = (runGit(['rev-parse', 'HEAD']).stdout || '').trim();
 
-console.log('\n== Pulling latest changes (with --rebase --autostash)');
-const pullRes = runGit(['pull', '--rebase', '--autostash'], { inherit: true });
-if (pullRes.status !== 0) {
-  console.error('\n[error] git pull --rebase --autostash failed. Resolve any reported conflict and re-run `npm run setup`.');
-  process.exit(pullRes.status ?? 1);
+console.log('\n== Fetching origin');
+const fetchRes = runGit(['fetch', '--prune', 'origin'], { inherit: true });
+if (fetchRes.status !== 0) {
+  console.error('\n[error] git fetch origin failed. Check your network or GitHub access and re-run `npm run update`.');
+  process.exit(fetchRes.status ?? 1);
+}
+
+const branch = (runGit(['rev-parse', '--abbrev-ref', 'HEAD']).stdout || '').trim();
+if (branch === 'main') {
+  const counts = (runGit(['rev-list', '--left-right', '--count', 'main...origin/main']).stdout || '').trim();
+  const [ahead = 0, behind = 0] = counts.split(/\s+/).map(Number);
+  if (ahead > 0) {
+    console.error(
+      `\n[error] Local main has ${ahead} commit(s) that origin/main does not (and is ${behind} behind). Nothing was pulled.` +
+        '\n  Workspace changes reach main only through a squash-merged PR, so pulling would conflict with their squashed copy.' +
+        '\n  1. Run `git log --oneline origin/main..main` and check each commit is already in origin/main.' +
+        '\n  2. Keep anything that is not on a branch first: `git branch workflow/<slug>`.' +
+        '\n  3. Then run `git reset --hard origin/main` yourself (agents cannot) and re-run `npm run update`.'
+    );
+    process.exit(1);
+  }
+  console.log('\n== Fast-forwarding main to origin/main (with --autostash)');
+  const pullRes = runGit(['pull', '--ff-only', '--autostash', 'origin', 'main'], { inherit: true });
+  if (pullRes.status !== 0) {
+    console.error('\n[error] git pull --ff-only --autostash failed. Resolve any reported stash conflict and re-run `npm run update`.');
+    process.exit(pullRes.status ?? 1);
+  }
+} else {
+  const label = branch === 'HEAD' ? 'a detached HEAD' : `branch ${branch}`;
+  console.log(
+    `\n[info] You are on ${label}, so nothing was pulled. Only main is updated.` +
+      '\n  Run `git switch main` and re-run `npm run update`, or bring main into this branch with `git merge origin/main`.'
+  );
 }
 
 const afterRev = (runGit(['rev-parse', 'HEAD']).stdout || '').trim();
@@ -100,5 +130,5 @@ if (beforeRev && afterRev && beforeRev !== afterRev) {
     );
   }
 } else {
-  console.log('\nWorkspace is already up to date with the remote branch.');
+  console.log(branch === 'main' ? '\nWorkspace is already up to date with origin/main.' : '\nNo commits were pulled.');
 }
