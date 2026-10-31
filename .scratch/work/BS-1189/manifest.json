@@ -4,37 +4,50 @@
   "title": "Checkout Performance: Add high fetch priority to logo",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-1189",
   "ticketType": "STORY",
-  "workflowStage": "BLOCKED_ON_PO",
-  "recommendedModel": "Tier Deep",
+  "workflowStage": "DONE",
+  "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-cornerstone"
   ],
-  "verifiedCommit": "25dff781860faba6a103c3845db8224a4880da61",
+  "verifiedCommit": "50f418e12f79cf0da73579dc8670d25169745761",
   "requirementsSummary": {
     "total": 2,
-    "green": 1,
-    "red": 1
+    "green": 2,
+    "red": 0
   },
-  "openPoQuestionsCount": 1,
+  "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
-  "wikiStowed": false,
+  "wikiStowed": true,
   "bugTriage": null,
-  "devStoryPoints": null,
+  "devStoryPoints": {
+    "total": 1,
+    "tier": "S",
+    "baseScopeSp": 1,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "One fetchpriority attribute in templates/pages/checkout.html:59, a temporary Jest spec that proves Red and Green and is deleted before handover, and the agreed before-and-after measurement on the dev store. The attribute alone is 0.5; the measured-improvement acceptance agreed on 29 October 2026 takes most of the time.",
+    "referenceTickets": [
+      "BS-3430 (1.0 SP — grid position for a list-page component)",
+      "BS-1461 (1.5 SP — booking option label and English value)"
+    ]
+  },
   "implementationOrder": 7,
   "implementationPhase": "Wave 2: Measured Checkout Performance Quick Wins",
   "dependsOn": [],
   "umlLayer": "page-form",
   "jiraSync": null,
-  "lastUpdated": "2026-10-28T13:14:00+05:30",
+  "lastUpdated": "2026-10-30",
   "artifacts": {
     "brief": ".scratch/work/BS-1189/brief.md",
     "poQuestions": ".scratch/work/BS-1189/po-questions.md",
-    "jiraTechAnalysis": null,
-    "agentTechSpec": null,
-    "implementationPlan": null,
-    "prAndQaHandover": null,
+    "jiraTechAnalysis": ".scratch/work/BS-1189/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-1189/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-1189/implementation-plan.json",
+    "prAndQaHandover": ".scratch/work/BS-1189/pr-and-qa-handover.md",
     "postmanCollection": null
   }
 }
+

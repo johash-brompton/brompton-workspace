@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `2.0` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: nearest-first order (**compareStoresByDistanceThenName**), Junction label (**getJunctionStoreLabel**, `Brompton Junction Store`), Junction shop, retailer, Find a Store list (`sf_results`), store card (**StoreFinderResults**).
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,32 +11,57 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-Find a Store should list shops nearest first on every filter, and use the shop name when two distances match. A Junction shop keeps the words Brompton Junction Store and takes its place by distance.
+### composables\useStoreFinder\helpers\nearestStoreOrder.ts
+- These changes land once BS-3799 is merged.
+- A new file should export **compareStoresByDistanceThenName**, which orders by distance and uses `localeCompare` on the shop name for an equal distance
+  - The locale is `en-GB` when the caller passes none, and a missing name sorts last
+- **getJunctionStoreLabel** should return `marker_image_alt`, which is `Brompton Junction Store`, for a Junction shop and `null` for every other accreditation
+- Both functions should be exported for BS-3803, which uses them on the request form
+- `marker_image_alt` in `composables/useStoreFinder/assets/index.ts` will have to be maintained as-is
 
----
+### composables\useStoreFinder\helpers\index.ts
+- The sort branches between lines 90 and 107 should be replaced with `stores.sort((a, b) => compareStoresByDistanceThenName(a, b, locale))`
+- A trailing optional `locale` parameter with default `en-GB` should be added, and **junctionPriorityRadius** should stay on the signature without being read for order
+- **compareStoresByDistanceThenName** and **getJunctionStoreLabel** should be re-exported
+- The membership filter, the bike-type filter, `DEFAULT_JUNCTION_PRIORITY_RADIUS`, **createStoreMarkerElement**, and **checkTestRidesAvailableAtStore** will have to be maintained as-is
 
-### `composables/useStoreFinder/helpers/nearestStoreOrder.ts`
-- Add `compareStoresByDistanceThenName`. Distance sets the order. An equal distance uses `localeCompare` on the shop name, with locale `en-GB` when the caller passes none. A missing name sorts last.
-- Add `getJunctionStoreLabel`. A Junction shop gets `marker_image_alt` from `composables/useStoreFinder/assets/index.ts` line 186, which is `Brompton Junction Store`. Every other accreditation gets null.
-- When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exist, the request form uses this compare and this label. Neither file is on `dev` at `0a068e28`, so this story does not create them.
+### composables\useStoreFinder\index.ts
+- Currently line 10 reads the storefront config from **useContext()** without `i18n`, so `i18n` should be destructured there
+- `i18n?.locale` should be passed as the fifth argument of **getFilteredStores** in line 52, with optional chaining because the unit-test mock has no `i18n`
+- The Randem call, the `ssrRef` keys, and the metafield computed will have to be maintained as-is
 
-### `composables/useStoreFinder/helpers/index.ts`
-- `getFilteredStores` keeps the membership filter at lines 67-88 and the bike-type filter at lines 109-111.
-- Replace the sort branches at lines 90-107 with one call to `compareStoresByDistanceThenName`.
-- Keep `junctionPriorityRadius` on the signature. The replacement sort does not read that argument.
-- Re-export `compareStoresByDistanceThenName` and `getJunctionStoreLabel`.
+### components\brompton\molecules\StoreFinderResults\StoreFinderResults.vue
+- **getJunctionStoreLabel** should be rendered under the header between lines 11 and 14 when it is not `null`
+- The same words should be appended to the link `aria-label` in line 8
+- The click handler, the `cta_click` payload, and the card without an email address will have to be maintained as-is
 
-### `composables/useStoreFinder/index.ts`
-- Line 10 reads the storefront config from `useContext()` and does not read `i18n`.
-- Pass `i18n?.locale` as the fifth argument of `getFilteredStores` at line 52. Optional chaining is required because the unit-test mock has no `i18n`.
+### components\brompton\molecules\StoreFinderResults\StoreFinderResults.scss
+- One rule should be added for the Junction label line
+- The header and address rules will have to be maintained as-is
 
-### `components/brompton/molecules/StoreFinderResults/StoreFinderResults.vue`
-- The link `aria-label` on line 8 is the shop name, and the header is lines 11-14.
-- Render `getJunctionStoreLabel` under that header when the result is not null, and append the same words to the `aria-label`.
-- The click handler at lines 48-52 stays, and the card still omits the email address.
+### tests\unit\composables\useStoreFinder\nearestStoreOrder.spec.ts
+- A test can be added to this new spec that checks a retailer at 5 sorts before a Junction at 30
+- A test can be added that checks `Alpha` sorts before `Beta` at an equal distance in `en-GB`
+- A test can be added that checks equal-distance Japanese names follow `ja-JP` collation
+- A test can be added that checks a shop with no `storeName` sorts after a named shop at the same distance
+- A test can be added that checks **getJunctionStoreLabel** returns `Brompton Junction Store` for a Junction `Level__c` and `null` for Retailer or a missing `Level__c`
 
-### `components/brompton/molecules/StoreFinderResults/StoreFinderResults.scss`
-- Add one rule for the Junction label line. The header rule and the address rule stay as they are.
+### tests\unit\composables\useStoreFinder\helpers.spec.ts
+- The case between lines 216 and 227 should be rewritten to expect distance order, with Junction shops at their real position
+- A test can be added that checks equal-distance shops follow name order
+- The filter-membership cases will have to be maintained as-is
+
+### tests\unit\composables\useStoreFinder\useStoreFinder.spec.ts
+- `i18n: { locale: 'en-GB' }` should be added to the **useContext** mock between lines 52 and 60
+- The case between lines 222 and 255 should be rewritten so it no longer asserts Junction-first order from the metafield
+- The case between lines 257 and 289 should be rewritten so an invalid metafield leaves a Junction at 300 after a retailer at 5
+- Every other scenario will have to be maintained as-is
+
+### components\brompton\molecules\StoreFinderResults\StoreFinderResults.spec.ts
+- A test can be added that checks a Junction card shows Brompton Junction Store
+- A test can be added that checks a Retailer card shows no label
+- The empty and missing-location cases will have to be maintained as-is
+- A manual check is needed in a browser that the UK Find a Store list and grid views share the closest-first order
 ````
 
 ---

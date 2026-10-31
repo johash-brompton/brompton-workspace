@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `2.0` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: shop email (**sendBookTestRideEmail**), dealer campaign (`Try Brompton Test Ride Dealer Email`), submission time (`submitted_at`), enquiry number (**getNextEnquiryId**), profile event (**sendTestRideEvent**), preferred slot (`testRideDate` and `testRideTime`).
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,37 +11,35 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-The test-ride request page should email the selected shop on the campaign the shop page already uses, and the message should include the time the customer submitted. The acknowledgement and the confirmation start only after that send succeeds.
-
----
-
 ### Bloomreach Engage
-- Bloomreach Engage, the email system that sends the shop's dealer campaign, already uses the template `Try Brompton Test Ride Dealer Email`.
-- An Engage editor publishes `submitted_at` on that template, and that publish is a release dependency.
-  - The website pull request can merge before the template is published, and the shop inbox shows the submission time after the template prints `submitted_at`.
-  - The template shows `test_ride_date` and `test_ride_time` only when those values are non-empty.
+- These changes land once BS-3802, BS-3803, and BS-3804 are merged.
+- `submitted_at` will have to be published on the `Try Brompton Test Ride Dealer Email` template by an Engage editor before release
+  - `test_ride_date` and `test_ride_time` should show only when they are non-empty
+- **Assumption**: The website pull request can merge before the template is published, and the shop inbox shows the submission time once the template prints `submitted_at`.
 
-### `integrations/src/testRide/testRideService.ts`
-- `sendBookTestRideEmail` at lines 61-100 calls `getNextEnquiryId` before `validateBookTestRideEmailParams`. Line 95 returns success and ignores the helper result.
-- `validateBookTestRideEmailParams` runs before `getNextEnquiryId`, so an invalid body never takes an enquiry number.
-- Add `submitted_at` on `emailParams` from `dayjs.utc().toISOString()`. `dayjs` is already extended with the UTC plugin, and the request page does not pass a clock.
-  - `submitted_at` is not a new field on `BookTestRideEmailParams` (`integrations/src/testRide/types.ts` lines 1-12). The phone field on this call is `phoneNumber`.
-- When `triggerTransactionalEmail` returns `is_valid: false`, the method returns that object and leaves `context.res.statusCode` at 500.
-- The campaign name, `enquiry_id`, `bike_type`, the customer block, and the preferred date and time fields stay on the email. Keep the `recepientEmail` spelling the helper already reads.
-  - `bike_type` stays the string the caller sends: `Any model`, or the comma-space list BS-3804 already requires, such as `A Line, C Line`.
-- `validateTestRideEventParams` at lines 281-282 still requires `testRideDate` and `testRideTime`. Replace those two rules with `Joi.string().allow('').optional()`, so a request with no preferred time can update the profile after the shop email succeeds.
-  - The shop-email date rules at lines 257-258 stay as BS-3804 left them. If those email fields are still `Joi.string().required()`, stop and land BS-3804 first.
-  - `sendTestRideEvent` keeps its command list. The shop-page form still sends a non-empty slot, so that form passes the looser event check.
-- `BRETransactionEmailRequestBody` (`integrations/src/service/types.ts` lines 163-167) does not gain a blind-copy field or a reply-to field.
-- The server reads `TEST_RIDE_EMAIL_TEMPLATE_ID` from `process.env` at `middleware.config.js` line 279, and `nuxt.config.js` `env` stays unchanged because the browser does not read that id.
+### integrations\src\testRide\testRideService.ts
+- Currently **sendBookTestRideEmail** calls **getNextEnquiryId** before **validateBookTestRideEmailParams** between lines 61 and 100, so the validation should move above it and an invalid body takes no enquiry number
+- `submitted_at` should be added to `emailParams` from `dayjs.utc().toISOString()`, because the page passes no clock
+  - `dayjs` is already extended with the UTC plugin, and **BookTestRideEmailParams** gets no new field
+- Currently line 95 returns success and ignores the helper result, so a **triggerTransactionalEmail** result with `is_valid: false` should be returned with `context.res.statusCode` left at 500
+- In lines 281 and 282 of **validateTestRideEventParams**, the `testRideDate` and `testRideTime` rules should become `Joi.string().allow('').optional()`, so a request with no preferred time can update the profile
+  - The shop-page form still sends a non-empty slot, so it passes the looser check
+- These will have to be maintained as-is:
+  - The campaign name, `enquiry_id`, `bike_type` as the caller sends it, the customer block, the preferred date and time fields, and the `recepientEmail` spelling
+  - The BS-3804 shop-email date rules and the **sendTestRideEvent** command list
+  - **BRETransactionEmailRequestBody** with no blind-copy or reply-to field, and `TEST_RIDE_EMAIL_TEMPLATE_ID` read only on the server
 
-### `integrations/test/testRide/testRideService.spec.ts`
-- Create this Jest spec for the campaign payload, the enquiry-number order, a rejected Engage call, and a second submission.
-- Run `yarn test testRide/testRideService.spec.ts` from `brompton-vsf/integrations`.
+### integrations\test\testRide\testRideService.spec.ts
+- This new spec should run with `yarn test testRide/testRideService.spec.ts` from `brompton-vsf/integrations`
+- A test can be added that checks one valid `Any model` booking calls the dealer campaign once with the customer fields, the shop name, the enquiry id, and `submitted_at` as an ISO-8601 UTC string
+- A test can be added that checks `bikeType` `A Line, C Line` is sent as `bike_type`
+- A test can be added that checks a `storeEmail` of `not-an-email` returns status 400 without calling the enquiry counter
+- A test can be added that checks a rejected campaign returns `is_valid` false and status 500, with `context.res.statusCode` still 500
+- A test can be added that checks the same customer submitted twice sends two emails
+- A test can be added that checks **sendTestRideEvent** with empty `testRideDate` and `testRideTime` calls the event helper and returns `is_valid` true
 
-### `.scratch/work/BS-3805/postman-collection.json`
-- Create an importable request for the dealer-email payload, including `submitted_at`.
-- This request stays off a production URL.
+### .scratch\work\BS-3805\postman-collection.json
+- A new file can be created with an importable request for the dealer-email payload, including `submitted_at`, aimed at a non-production URL only
 ````
 
 ---

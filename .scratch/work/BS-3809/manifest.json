@@ -1,57 +1,73 @@
 {
-  "ticketId": "BS-3809",
-  "parentEpicId": "BS-3798",
-  "title": "Minimise the sticky test ride bar",
-  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3809",
-  "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
-  "recommendedModel": "Tier Standard",
-  "frontierEscalationRecommended": false,
-  "frontierEscalationReason": null,
-  "targetRepositories": [
-    "brompton-vsf"
-  ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
-  "requirementsSummary": {
-    "total": 4,
-    "green": 4,
-    "red": 0
-  },
-  "openPoQuestionsCount": 0,
-  "workingFallbackAvailable": false,
-  "wikiStowed": false,
-  "implementationOrder": 12,
-  "implementationPhase": "Wave 4: Site-Wide Discovery Entry Points",
-  "dependsOn": [
-    "BS-3808"
-  ],
-  "umlLayer": "entry-points",
-  "lastUpdated": "2026-10-21",
-  "artifacts": {
-    "brief": ".scratch/work/BS-3809/brief.md",
-    "poQuestions": ".scratch/work/BS-3809/po-questions.md",
-    "jiraTechAnalysis": null,
-    "agentTechSpec": null,
-    "prAndQaHandover": null
-  },
-  "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
-    "fieldsHash": {
-      "summary": null,
-      "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
-    },
-    "lastSyncedAt": "2026-10-23T11:23:02.279Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.387Z",
-    "lastCheckedSlot": "2026-10-23:night",
-    "stale": false,
-    "pendingChanges": []
-  }
+    "ticketId":  "BS-3809",
+    "parentEpicId":  "BS-3798",
+    "title":  "Minimise the sticky test ride bar",
+    "jiraUrl":  "https://brompton.atlassian.net/browse/BS-3809",
+    "ticketType":  "STORY",
+    "workflowStage":  "READY_TO_IMPLEMENT",
+    "recommendedModel":  "Tier Standard",
+    "frontierEscalationRecommended":  false,
+    "frontierEscalationReason":  null,
+    "targetRepositories":  [
+                               "brompton-vsf"
+                           ],
+    "verifiedCommit":  "brompton-vsf dev @ 724f0182",
+    "requirementsSummary":  {
+                                "total":  4,
+                                "green":  4,
+                                "red":  0
+                            },
+    "openPoQuestionsCount":  0,
+    "workingFallbackAvailable":  false,
+    "wikiStowed":  false,
+    "implementationOrder":  12,
+    "implementationPhase":  "Wave 4: Site-Wide Discovery Entry Points",
+    "dependsOn":  [
+                      "BS-3808"
+                  ],
+    "umlLayer":  "entry-points",
+    "lastUpdated":  "2026-11-01",
+    "artifacts":  {
+                      "brief":  ".scratch/work/BS-3809/brief.md",
+                      "poQuestions":  ".scratch/work/BS-3809/po-questions.md",
+                      "jiraTechAnalysis":  ".scratch/work/BS-3809/jira-tech-analysis.md",
+                      "agentTechSpec":  ".scratch/work/BS-3809/agent-tech-spec.md",
+                      "prAndQaHandover":  null,
+                      "implementationPlan":  ".scratch/work/BS-3809/implementation-plan.json"
+                  },
+    "jiraSync":  {
+                     "issueUpdated":  null,
+                     "parentEpicUpdated":  null,
+                     "commentCount":  0,
+                     "lastCommentId":  null,
+                     "lastCommentAuthor":  null,
+                     "lastCommentUpdated":  null,
+                     "fieldsHash":  {
+                                        "summary":  null,
+                                        "description":  null,
+                                        "acceptanceCriteria":  null,
+                                        "storyNotes":  null,
+                                        "epicFeatureDescriptions":  null
+                                    },
+                     "lastSyncedAt":  "2026-10-23T11:23:02.279Z",
+                     "lastCheckedAt":  "2026-10-23T14:31:34.387Z",
+                     "lastCheckedSlot":  "2026-10-23:night",
+                     "stale":  false,
+                     "pendingChanges":  [
+
+                                        ]
+                 },
+    "devStoryPoints":  {
+                           "total":  2,
+                           "tier":  "M",
+                           "baseScopeSp":  1,
+                           "uiAndSdkSp":  0.5,
+                           "cmsAndExternalSp":  0,
+                           "ssrAndBlastRadiusSp":  0.5,
+                           "rationale":  "One flag and two accessible buttons inside the BS-3808 bar, with an SSR-safe sessionStorage read and an offset that follows the tab height. The tab text key is added by BS-3812.",
+                           "referenceTickets":  [
+                                                    "BS-3431 (2.0 SP — logic for list page component display)",
+                                                    "BS-3430 (1.0 SP — grid position for a list-page component)"
+                                                ]
+                       }
 }

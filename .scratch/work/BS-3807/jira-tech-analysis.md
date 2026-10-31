@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `3.0` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: sheet (**TestRideConfirmation**), shop email, payload (**TestRideConfirmationPayload**), return path, Call store, Email store, Directions, availability sentence, contact section (**TestRideRequestContact**), form path (`/find-a-store/test-ride`).
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,76 +11,100 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-After the shop email succeeds, the customer returns to the Brompton page they came from with a confirmation sheet open, or stays on the form when this visit had no earlier Brompton page. Closing the sheet ends it for this visit, because David Tidy struck the later-visit scenario on 22 Oct 2026 and the parent feature leaves a remembered Test ride requested state out of this phase.
+### composables\useUiState\index.ts
+- These changes land once BS-3805 and BS-3812 are merged.
+- **isTestRideConfirmationOpen**, **testRideConfirmation**, and **testRideConfirmationReturnPath** should be added to the `reactive` object between lines 4 and 21, with the sheet starting closed
+- **rememberTestRideConfirmationReturn**, **presentTestRideConfirmation**, and **hideTestRideConfirmation** should be added and returned beside lines 155 to 157
+  - **rememberTestRideConfirmationReturn** should store `from.fullPath` only when `from.name` is set and `from.path` is not the form path, and `null` otherwise
+  - **presentTestRideConfirmation** should store the payload, open the sheet, return the saved path, and clear it so the next call returns `null`
+  - **hideTestRideConfirmation** should set the flag false and the payload to `null` without writing storage, so a reload starts with the sheet closed
+- **Assumption**: If this story merges before BS-3801 and BS-3804, the sheet and these functions ship and nothing opens the sheet yet. The return hook and the emit land with those files.
+- **showBookTestRideForm**, **hideBookTestRideForm**, and every function already returned will have to be maintained as-is
 
----
+### composables\useUiState\types\index.ts
+- **TestRideConfirmationPayload** should be added, together with the three methods on **UseUiStateInterface**
+  - `storeName`, `street`, `city`, `zipCode`, `country`, `phone`, and `emailAddress`
+  - `latitude`, `longitude`, and `models`
+  - The customer's name, email, and phone should not be on the payload
+- The existing members will have to be maintained as-is
 
-### `composables/useUiState/index.ts`
-- Add `isTestRideConfirmationOpen`, `testRideConfirmation`, and `testRideConfirmationReturnPath` on the `reactive` object at lines 4-21, with the sheet starting closed.
-- Return `rememberTestRideConfirmationReturn`, `presentTestRideConfirmation`, and `hideTestRideConfirmation` beside lines 155-157.
-- `rememberTestRideConfirmationReturn` stores `from.fullPath` when `from.name` is set and `from.path` is not the form path. Otherwise it stores null.
-- `presentTestRideConfirmation` stores the payload, opens the flag, returns the saved path, and clears that path so the next call returns null.
-- `hideTestRideConfirmation` sets the flag false and the payload to null. It writes no storage, so a reload builds the `reactive` object again and the sheet starts closed.
-- `showBookTestRideForm` and `hideBookTestRideForm` at lines 97-99 stay as they are, and every function this composable already returns stays in the return list.
+### layouts\default.vue
+- The sheet should be imported, mounted next to **ViewCartDetailsModal** in line 11, and registered in `components` between lines 74 and 81
+- The other modals, the `customer` dataLayer push, and *useAsync* will have to be maintained as-is
 
-### `composables/useUiState/types/index.ts`
-- Add `TestRideConfirmationPayload` and the three methods on `UseUiStateInterface`. Existing members through line 177 stay.
-  - `storeName`
-  - `street`
-  - `city`
-  - `zipCode`
-  - `country`
-  - `phone`
-  - `emailAddress`
-  - `latitude`
-  - `longitude`
-  - `models`
-- Leave the customer's name, email, and phone off this payload.
+### pages\TestRide\TestRide.vue
+- This file is created by BS-3801, so these changes land once that story is merged.
+- **beforeRouteEnter** should call **rememberTestRideConfirmationReturn** only when `process.client` is true, so server render leaves the return path unset
+- On `request-sent`, a payload should be built from the shop and the model string on the page and passed to **presentTestRideConfirmation**, and **router.push** should be called when it returns a path
+- The hero, the three sections, and Find a Store search on its own page will have to be maintained as-is
 
-### `layouts/default.vue`
-- Import the sheet and mount it next to `ViewCartDetailsModal` at line 11. Register it in `components` at lines 74-81.
-- Leave the other modals, the `customer` dataLayer push at lines 108-118 and 175-189, and `useAsync` at lines 121-126 as they are.
+### components\brompton\molecules\TestRideRequestContact\TestRideRequestContact.vue
+- This file is created by BS-3804, so these changes land once that story is merged.
+- Inside `if (emailResponse?.is_valid)`, after **sendTestRideEvent**, `request-sent` should be emitted
+  - When `is_valid` is false, the customer stays on the form with the typed details and the sheet stays closed
+- **Assumption**: BS-3804 names this file **TestRideRequestContact.vue**. If it uses another filename, the emit goes on that file and no second contact component is created.
+- Validation, the terms, the phone rules, the **sendTestRideEvent** arguments, and the **StoreFinderBTRF.vue** submit path will have to be maintained as-is
 
-### `pages/TestRide/TestRide.vue`
-- BS-3801 creates this page. `beforeRouteEnter` calls `rememberTestRideConfirmationReturn` when `process.client` is true. During server render, the return path stays unset.
-- On `request-sent`, build the payload from the shop and the model string already on the page, call `presentTestRideConfirmation`, and call `router.push` when that call returns a path.
-- Keep the hero and the three sections as BS-3801 specified. Find a Store search stays on the Find a Store page.
+### components\brompton\organisms\TestRideConfirmation\links.ts
+- This new file should export **showAvailabilityMessage**, which returns true when the trimmed model string has text and is not exactly `Any model`, the BS-3802 **ANY_MODEL_LABEL**
+- **testRidePhoneLink** should return `tel:` with the spaces removed, and `null` for a blank phone
+- **testRideEmailLink** should return `mailto:` and the shop email with no query string, and `null` for a blank email
+- **testRideDirectionsUrl** should build `https://www.google.com/maps/dir/?api=1&destination=` from `latitude,longitude` when both are finite
+  - Otherwise the destination should be street, city, zip code, and country, in the order **StoreFinderDetails.vue** uses
+  - `0` is a finite coordinate and is sent
+- **confirmationBody** should replace the first `[store]` with the shop name, and return the sentence as stored when the marker is absent
+- **CONFIRMATION_MAX_HEIGHT** should be the string `80vh`
 
-### `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue`
-- BS-3804 creates the contact section. Inside `if (emailResponse?.is_valid)`, after `sendTestRideEvent`, emit `request-sent`.
-- When `is_valid` is false, the customer stays on the form with the details they typed, and the sheet stays closed.
-- Leave `StoreFinderBTRF.vue` on its current submit path, so a successful store-page booking still closes that panel on the store page.
-- Keep validation, the terms, the phone rules, and the `sendTestRideEvent` arguments as BS-3804 specified.
-- When BS-3804 already created that section under a different filename, add the emit on that file.
+### components\brompton\organisms\TestRideConfirmation\TestRideConfirmation.vue
+- A new component should render **SfBottomModal** with class `test-ride-confirmation`, open while **isTestRideConfirmationOpen** is true
+- `--confirmation-max-height` should be bound to **CONFIRMATION_MAX_HEIGHT**, so the container caps at that height, the close control stays pinned, and `test-ride-confirmation__body` scrolls
+- `z-index: 4` should be set on `test-ride-confirmation` alone, so the country picker keeps its own stacking
+- The close cross should sit at the top right on every width, with the mobile close slot left empty, and close should call **hideTestRideConfirmation**
+- Call store should be a **BrLink** with `test-ride-confirmation__call` and `smartphone-only`, shown when the phone link exists
+  - Email store uses `test-ride-confirmation__email` and `desktop-only` from 1024 pixels
+  - Directions uses `test-ride-confirmation__directions` at both widths and opens in a new tab
+- The three links should call **buildCtaClickEvent** with `call store`, `email store`, or `directions` as the only argument, and close should push no click event
+- `no-scroll` should be added on `document.body` while the sheet is open, and removed on close only when **isCountrySelectorModalOpen** is false
+- The shop name, the address line, and the models should be shown, with the title, the contact line, and the preparation lines printed as text and no `v-html`
+- These keys should be read with the *useTestRideCopy* `text` method:
+  - `confirmationHeading`, `confirmationBody`, and `availabilityMessage`
+  - `callStoreLabel`, `emailStoreLabel`, and `directionsLabel`
+  - `whatToExpectStoreWillContact`, `whatToExpectIdAndCard`, and `whatToExpectSecurityHold`
+- `availabilityMessage` should show when **showAvailabilityMessage** is true, and a blank key shows the BS-3812 UK English sentence
 
-### `components/brompton/organisms/TestRideConfirmation/links.ts`
-- `showAvailabilityMessage` returns true when the trimmed model string has text and is not exactly `Any model` (`ANY_MODEL_LABEL`).
-- `testRidePhoneLink` returns `tel:` with the spaces removed when a phone is present, and returns null when the phone is blank.
-- `testRideEmailLink` returns `mailto:` and the shop email, with no query string, so the mail app opens a blank message. A blank email returns null.
-- `testRideDirectionsUrl` builds `https://www.google.com/maps/dir/?api=1&destination=` from `latitude,longitude` when both coordinates are finite. Otherwise the destination is street, city, zip code, and country, in the same order as `StoreFinderDetails.vue` line 11.
-- `confirmationBody` replaces the first `[store]` with the shop name. When that marker is absent, the function returns the sentence unchanged.
-- `CONFIRMATION_MAX_HEIGHT` is the string `80vh`.
+### components\brompton\organisms\TestRideConfirmation\links.spec.ts
+- A test can be added to this new spec that checks **showAvailabilityMessage** is true for `C Line, Electric C Line` and false for `Any model`, a blank string, and an empty string
+- A test can be added that checks **testRidePhoneLink** returns `tel:02079460958` for `020 7946 0958` and `null` for a blank phone
+- A test can be added that checks **testRideEmailLink** returns `mailto:` with no `?`, and `null` for a blank email
+- A test can be added that checks **testRideDirectionsUrl** contains `destination=51.5,-0.12`, and that null coordinates fall back to `High, London, E1, UK` with no `null`
+- A test can be added that checks **confirmationBody** returns `Covent Garden will contact you shortly.` and **CONFIRMATION_MAX_HEIGHT** is `80vh`
 
-### `components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.vue`
-- Render `SfBottomModal` with class `test-ride-confirmation`, open while `isTestRideConfirmationOpen` is true.
-- Bind `--confirmation-max-height` to `CONFIRMATION_MAX_HEIGHT`. The container caps at that height, the close control stays pinned, and `test-ride-confirmation__body` scrolls.
-- Put `z-index: 4` on `test-ride-confirmation` alone, so the country picker keeps its own stacking.
-- The close cross stays at the top right on every width, including below 1024 pixels. Leave the mobile close slot empty, so the cross is the only close control. Close calls `hideTestRideConfirmation`.
-- Call store is a `BrLink` with classes `test-ride-confirmation__call` and `smartphone-only`, shown when the phone href exists. Email store uses `test-ride-confirmation__email` and `desktop-only` from 1024 pixels. Directions uses `test-ride-confirmation__directions` at both widths and opens in a new tab.
-- Those three links call `buildCtaClickEvent` with `call store`, `email store`, or `directions` as the only argument. Close pushes no click event.
-- Add `no-scroll` on `document.body` while the sheet is open. On close, remove that class only when `isCountrySelectorModalOpen` is false.
-- The body shows the shop name, the address line `testRideDirectionsUrl` builds, and the models. Print the title, the contact line, and the preparation lines as text, with no `v-html`, because `confirmationBody` inserts the shop name.
-- Read these keys with `useTestRideCopy().text`:
-  - `confirmationHeading`
-  - `confirmationBody`
-  - `availabilityMessage`
-  - `callStoreLabel`
-  - `emailStoreLabel`
-  - `directionsLabel`
-  - `whatToExpectStoreWillContact`
-  - `whatToExpectIdAndCard`
-  - `whatToExpectSecurityHold`
-- Show `availabilityMessage` when `showAvailabilityMessage` is true. BS-3812 owns the group these sentences come from, and a blank key shows that reader's UK English constant.
+### tests\unit\composables\useUiState\confirmation.spec.ts
+- This new spec should call **hideTestRideConfirmation** and reset the return path before each test, because the module-level `reactive` state survives between tests
+- A test can be added that checks a previous route with no name returns `null` and opens the sheet
+- A test can be added that checks `/find-a-store?view=map` is returned on the first present and `null` on the second
+- A test can be added that checks the form path itself returns `null`
+- A test can be added that checks **hideTestRideConfirmation** closes the sheet and clears the payload
+
+### components\brompton\organisms\TestRideConfirmation\TestRideConfirmation.spec.ts
+- A test can be added to this new spec that checks a `C Line` payload for Covent Garden shows the availability sentence and `Covent Garden will contact you shortly.`
+  - The call link has `smartphone-only` and `tel:02079460958`, and the email link has `desktop-only` and no `?`
+- A test can be added that checks an `Any model` payload hides the availability sentence and still shows `Any model`
+- A test can be added that checks an empty `phone` renders no `test-ride-confirmation__call`
+- A test can be added that checks the open sheet has `80vh` in its root style, no `Cancel` text, and a `.sf-bottom-modal__close` that closes the sheet
+- A test can be added that checks a call link click pushes `{ event: 'cta_click', click_name: 'call store' }` with no `dealer_email`, `hashed_em`, or `hashed_phone_no`
+- A manual check is needed in a browser below and from 1024 pixels that Call store and Email store swap
+  - The close control should stay pinned while the sheet scrolls, and a refresh should leave the sheet closed
+
+### pages\TestRide\TestRide.spec.ts
+- This file is created by BS-3801, so these changes land once that story is merged.
+- A test can be added that checks **beforeRouteEnter** with `process.client` false leaves **presentTestRideConfirmation** returning `null`
+- A test can be added that checks a `store-finder` previous route and a `request-sent` emit call **router.push** with `/find-a-store` and open the sheet
+- A test can be added that checks a previous route with no name opens the sheet without calling **router.push**
+
+### components\brompton\molecules\TestRideRequestContact\TestRideRequestContact.spec.ts
+- A test can be added that checks the component emits `request-sent` when the shop email resolves `{ is_valid: true }`
+- A test can be added that checks the component does not emit `request-sent` when the shop email resolves `{ is_valid: false }`
 ````
 
 ---

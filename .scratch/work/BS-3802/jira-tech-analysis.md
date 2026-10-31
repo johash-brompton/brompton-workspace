@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `2.5` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: model section (`#test-ride-model`), model field (**TestRideModelField**), model interest (**TestRideModelInterest**), Any model, line, Standard and Electric groups, participating shops, Closest store.
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,28 +11,47 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-The model section opens on Any model, and the customer can tick lines under Standard and Electric. A ticked set keeps a shop only when that shop is flagged for a test ride and for every ticked line. Every checkbox stays enabled.
+### pages\TestRide\TestRide.vue
+- This file is created by BS-3801, so these changes land once that story is merged.
+- **TestRideModelField** should be mounted inside `#test-ride-model`, with its value held in a local ref that starts from *route.query.model*
+- The result of **shopsForModelInterest** with the BS-3803 participating shops and the model interest should be passed into Closest store, with no new **findNearestStores** call
+- **Assumption**: If this story merges before BS-3803, the field is mounted and the Closest store list is not narrowed by model yet.
+- The hero, heading, intro, contact section, `dynamic-page-container`, the route, and the Randem search, participating rule, and distance order from BS-3803 and BS-3799 will have to be maintained as-is
 
----
+### composables\useTestRideModel\modelInterest.ts
+- A new file should define **TestRideModelInterest** as `{ kind: 'any' }` or `{ kind: 'lines', lines: StoreAttributeName[] }`, with labels from **ATTRIBUTE_META_CONFIG**
+  - `lines` holds attribute names, never display labels
+- The lines should be listed in story order under the headings `Standard` and `Electric`
+  - Standard is T Line, C Line, P Line, G Line, then A Line
+  - Electric is Electric T Line, Electric C Line, Electric P Line, then Electric G Line
+- **parseModelQuery** should read the query key `model`, and a known label or attribute name should select that line
+  - Unknown text, an empty value, `Not Sure`, `Any model`, and `Renewed` all become Any model
+  - When the query is an array, the first value is used
+- **selectAny**, **selectLine**, and **deselectLine** should be added, so choosing Any model clears the lines, choosing a line clears Any model, and removing the last line returns Any model
+- **matchModelLineFromText** should match the longest label first, so Electric C Line wins over C Line, and BS-3811 uses it to build the bike-page link
+- **formatModelInterest** should return `Any model`, or the chosen labels in group order joined by a comma and a space
+- **shopsForModelInterest** should return the incoming list for Any model, and `[]` for a null list
+  - Chosen lines keep a shop only when `Test_Ride__c` and every chosen line lowercase to `true`
+  - The returned order is the incoming order
+- **hasAttribute**, *useStoreFinder*, `sf_results`, and `sf_selectedBikeType` will have to be maintained as-is
 
-### `composables/useTestRideModel/modelInterest.ts`
-- `TestRideModelInterest` is `{ kind: 'any' }` or `{ kind: 'lines', lines: StoreAttributeName[] }`. Labels come from `ATTRIBUTE_META_CONFIG` at `composables/useStoreFinder/types/index.ts` lines 39-49.
-- Standard order is T Line, C Line, P Line, G Line, then A Line. Electric order is Electric T Line, Electric C Line, Electric P Line, then Electric G Line.
-- `parseModelQuery` reads the query key `model`. A known label or attribute name selects that line. Unknown text, an empty value, `Not Sure`, `Any model`, and `Renewed` all become Any model.
-- `matchModelLineFromText` matches the longest label first, so Electric C Line wins over C Line. BS-3811 uses that match when it builds the bike-page link from the product name. The request page reads only `route.query.model`.
-- `formatModelInterest` returns `Any model`, or the selected labels in that same group order joined by a comma and a space.
-- `shopsForModelInterest` returns the incoming list for Any model, and a null list as `[]`. Chosen lines keep a shop when `Test_Ride__c` and every selected line lowercase to `true`. The returned order is the order already on that list.
+### components\brompton\molecules\TestRideModelField\TestRideModelField.vue
+- A new component should show **formatModelInterest** on the closed button
+- The open panel should list an Any model checkbox, then the Standard group and the Electric group, with every checkbox enabled
 
-### `components/brompton/molecules/TestRideModelField/TestRideModelField.vue`
-- The closed button shows `formatModelInterest`.
-- The open panel has an Any model checkbox, then the Standard group and the Electric group. No option is disabled.
-- Choosing Any model clears the lines. Choosing a line clears Any model.
+### tests\unit\composables\useTestRideModel\modelInterest.spec.ts
+- A test can be added that checks `undefined`, `''`, `Renewed`, `Not Sure`, and `Any model` parse to Any model
+- A test can be added that checks `C Line` and `C_Line_Dealer__c` select C Line, `Electric C Line` selects only Electric C Line, and an array uses its first value
+- A test can be added that checks choosing a line replaces Any model, Any model clears the lines, and removing the last line returns Any model
+- A test can be added that checks Electric C Line then C Line format as `C Line, Electric C Line`
+- A test can be added that checks **matchModelLineFromText** returns Electric C Line for `Electric C Line Explore`, C Line for `C Line`, and `null` for `Renewed` and `''`
+- A test can be added that checks Any model returns the same list in the same order, and a null list returns `[]`
+- A test can be added that checks C Line plus Electric C Line keeps only the shop with both flags and `Test_Ride__c` `TRUE`
+  - A shop with `Test_Ride__c` `false`, or with only C Line, is dropped
 
-### `pages/TestRide/TestRide.vue`
-- BS-3801 creates this page. Mount `TestRideModelField` inside `#test-ride-model`, and start the value from `route.query.model`.
-- If `#test-ride-model` is missing on the branch, stop. This story does not register the route or create the page shell.
-- When the page already holds the participating shops from BS-3803, pass `shopsForModelInterest(participatingShops, interest)` into Closest store. Until that array is on the page, mount the field and leave the shop list as BS-3803 left it.
-- The shop filter reads the participating array already on the page, so this story adds no `findNearestStores` call.
+### components\brompton\molecules\TestRideModelField\TestRideModelField.spec.ts
+- A test can be added that checks a mount with no query shows Any model, the Standard and Electric headings, and nine enabled line checkboxes
+- A test can be added that checks the module does not import *useStoreFinder*, **StoreFinderBTRF**, or **getFilteredStores**
 ````
 
 ---

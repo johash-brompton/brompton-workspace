@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: S — `1.5` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: hero, store cards, map, `#test-ride-submit`, store row (`.test-ride__store-row`), band (`.test-ride__band`).
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,39 +11,36 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-From 1024 pixels, `/find-a-store/test-ride` shows the hero across the window and a centred form no wider than 1400 pixels, and Closest store places the shop cards on the left of the map in two equal columns. Model, contact details, and Send Request stay stacked on the page BS-3801 creates.
+### pages\TestRide\TestRide.vue
+- This file, **TestRide.scss**, and **TestRide.spec.ts** are created by BS-3801, so these changes land once that story is merged
+- Currently BS-3801 passes an empty string to **desktopImage**, so the hero is hidden from 1024px
+  - The parsed **heroImage** `cdn_url` should be passed to both **desktopImage** and **mobileImage**, and **heroImageAltText** to both alt props
+  - When **heroImage** is an array, the first item's `cdn_url` should be used
+  - When **heroImage** is missing, both image props should be `""` and the existing **heroImage** log should fire once
+- A `test-ride__band` class should be added to `#test-ride-model`, `#test-ride-closest-store`, `#test-ride-contact`, and `#test-ride-submit`
+  - The hero should not get the class, so it spans the window as the first child of the page root
+- Below the heading in `#test-ride-closest-store`, a store row (`.test-ride__store-row`) should be added containing `#test-ride-map` and then `#test-ride-store-cards` (class `test-ride__store-cards`), which BS-3803 fills with the store cards
+- **Assumption**: If this story merges before BS-3803, the store cards column is empty from 1024px and sits beside a half-width map. This analysis ships it that way. If Product wants no empty column, this story should wait for BS-3803.
+- The route, settings group, copy, sanitising, missing-key logs, the hero without link props, `#test-ride-submit` as `type="button"` and the last child of the page root, and the unused *useStoreFinder* will have to be maintained as-is
 
----
+### pages\TestRide\TestRide.scss
+- The store row should be added with `display: flex` and `flex-direction: column`, so below 1024px the map sits above the store cards
+- Inside `@include for-desktop`, these rules should be added:
+  - `.test-ride__band`: `max-width: 1400px` with automatic side margins
+  - `.test-ride__store-row`: `flex-direction: row`, `align-items: stretch`, `gap: var(--brom-spacer-lg)`, and `flex: 1 1 0` with `min-width: 0` on each child
+  - `.test-ride__store-cards`: `order: -1`, so the store cards sit left of the map
+- Find a Store's `25rem` column and `height: 300px` should not be copied here, and **PageHero.scss** will have to be maintained as-is
 
-### `pages/TestRide/TestRide.vue`
-- Edit this file only after BS-3801 has created it.
-- BS-3801 leaves `desktopImage` empty, so from 1024 pixels the phone picture is hidden. Pass the `cdn_url` parsed from `heroImage` into `desktopImage` and `mobileImage`, and pass `heroImageAltText` into both alt props.
-  - An array supplies the first item's `cdn_url` to both props, and the page has no `heroImageDesktop` field.
-  - A missing picture sets both props to an empty string, and the existing `heroImage` log still fires once.
-- Add `test-ride__band` to `#test-ride-model`, `#test-ride-closest-store`, `#test-ride-contact`, and `#test-ride-submit`.
-  - The banner stays outside that class and remains the first content child, so the picture still spans the window. Heading and intro stay on the banner.
-- Inside `#test-ride-closest-store`, keep the section heading where BS-3801 placed it, then add `.test-ride__store-row` with `#test-ride-map` followed by `#test-ride-store-cards` (class `test-ride__store-cards`).
-  - When `TestRideStoreList` is already in the section, move it into `#test-ride-store-cards` and leave its props. Until BS-3803 fills that element, it stays empty.
-- `#test-ride-submit` stays `type="button"` and the last child of the page root. The page mounts neither a sticky bar nor a booking tray.
-- The banner receives no link props.
-- Leave the route, the settings group, the UK English sentences, the sanitising, and the missing-key logs with BS-3801.
-- This page does not write `sf_results` at `composables/useStoreFinder/index.ts` line 25.
-
-### `pages/TestRide/TestRide.scss`
-- `.test-ride__store-row` defaults to `flex-direction: column`, so below 1024 pixels the map stays above the cards.
-- `for-desktop` is min-width 1024 pixels. From that width, `.test-ride__band` uses `max-width: 1400px` and centres with automatic side margins.
-- The same block sets the row to `flex-direction: row` and `align-items: stretch`, with `gap: var(--brom-spacer-lg)`, so the columns share one height.
-  - `--brom-spacer-lg` is `2rem` at `assets/styles/variables/_layout.scss` line 8.
-- Each row child uses `flex: 1 1 0` and `min-width: 0`. `order: -1` on `.test-ride__store-cards` places the cards on the left.
-  - At 1200 pixels those widths stay on `flex: 1 1 0`, while Find a Store's list grows to `30rem`. Keep `25rem` and `height: 300px` out of this file, and leave `PageHero.scss` unchanged so the banner keeps its current height.
-- The contact section keeps the full width of `.test-ride__band`, because the criteria include no request summary beside it.
-
-### `pages/TestRide/TestRide.spec.ts`
-- BS-3801 creates this spec. Update the populated-config case that expects no `.page-hero__desktop-img`, so `.page-hero__desktop-img.desktop-only` and `.page-hero__mobile-img.smartphone-only` share the same `src` and `alt`.
-- The test expects `#test-ride-map` before `#test-ride-store-cards` inside `.test-ride__store-row`. The model section, the contact section, and `#test-ride-submit` stay outside that row, and `.page-hero` stays outside `.test-ride__band`.
-- Read `TestRide.scss` as text and require `@include for-desktop`, `max-width: 1400px`, `flex: 1 1 0`, `order: -1`, and `gap: var(--brom-spacer-lg)`. The read fails if the file contains `25rem` or `height: 300px`.
-- Jest does not apply these media queries, so a person still checks the hero and the row at 1023 and 1024 pixels in a browser.
-- When `testRidePageConfig` is null, the page shows no hero image. Mock `useLogger`, and fail the case if a second picture key is logged. Keep the UK English fallback, the sanitising checks, and the import refusal BS-3801 added.
+### pages\TestRide\TestRide.spec.ts
+- Currently the populated-config case expects no `.page-hero__desktop-img`
+  - It should be updated so `.page-hero__desktop-img.desktop-only` and `.page-hero__mobile-img.smartphone-only` share the same `src` and `alt`
+- A test can be added that checks `#test-ride-map` comes before `#test-ride-store-cards` inside the store row
+  - The model, contact, and `#test-ride-submit` sections should sit outside the row, and `.page-hero` outside the band
+- A test can be added that reads **TestRide.scss** as text and requires `@include for-desktop`, `max-width: 1400px`, `flex: 1 1 0`, `order: -1`, and `gap: var(--brom-spacer-lg)`
+  - The test should fail if the file contains `25rem` or `height: 300px`
+- A test can be added that checks no hero image shows when `testRidePageConfig` is null, with *useLogger* mocked so the case fails if a **heroImageDesktop** key is logged
+- BS-3801's UK English fallback, sanitising, and import-refusal tests will have to be maintained as-is
+- A manual check of the hero and the store row at 1023px and 1024px is needed in a browser, because Jest does not apply media queries
 ````
 
 ---

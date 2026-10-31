@@ -4,7 +4,7 @@
   "title": "DE checkout issues",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3795",
   "ticketType": "BUG",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "REFINING",
   "recommendedModel": "Tier Deep",
   "frontierEscalationRecommended": true,
   "frontierEscalationReason": "The customer failure is in brompton-cornerstone checkout.js: the shipping country replacement, the subscription Onfido address gate, and the JobRad Austrian payment branch share that file. The code diff must not change JobRad.",
@@ -29,7 +29,7 @@
     "disposition": "Schedule in Sprint",
     "duplicateOf": null
   },
-  "lastUpdated": "2026-10-19",
+  "lastUpdated": "2026-10-31",
   "artifacts": {
     "brief": ".scratch/work/BS-3795/brief.md",
     "poQuestions": ".scratch/work/BS-3795/po-questions.md",

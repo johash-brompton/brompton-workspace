@@ -54,7 +54,6 @@
         "dependencies": ["Bloomreach page articles and marketing copy remain separate from these dictionaries."],
         "decisions": [],
         "tests": [
-          {"specFile": "tests/unit/lang/findAStoreCopy.spec.ts", "scenario": "Load each changed dictionary and read every key listed in section 4.", "oracle": "Every value matches the section 4 table, no required value is blank, and the specified Japanese and Dutch values remain exact."}
         ],
         "markets": "The six local dictionaries change; the three English dictionary files remain untouched.",
         "security": "Dictionary changes do not add PII, analytics fields, secrets, or cookies.",
@@ -129,7 +128,7 @@
       "runtimeNodeIds": ["finder-resolves-local-labels"],
       "roles": ["overview", "developer", "qa"],
       "evidence": {
-        "narrative": "Update the six dictionaries as one cohesive translation change and lock the key table in a dedicated unit spec.",
+        "narrative": "Update the six dictionaries as one translation change. After review, the dictionary spec was removed, so the key table is checked by review and the browser smoke.",
         "files": [
           {"path": "lang/de.js", "change": "modify", "detail": "Apply the German key-table values."},
           {"path": "lang/fr.js", "change": "modify", "detail": "Apply the French key-table values."},
@@ -137,13 +136,13 @@
           {"path": "lang/it.js", "change": "modify", "detail": "Apply the Italian key-table values."},
           {"path": "lang/nl.js", "change": "modify", "detail": "Apply the Dutch key-table values."},
           {"path": "lang/ja.js", "change": "modify", "detail": "Apply the Japanese key-table values."},
-          {"path": "tests/unit/lang/findAStoreCopy.spec.ts", "change": "create", "detail": "Lock all dictionary values named in the section 4 table."}
+          {"path": "tests/unit/lang/findAStoreCopy.spec.ts", "change": "delete", "detail": "Removed after review on PR #1810. No unit test reads the language files."}
         ],
         "snippets": [],
         "contracts": ["Use code key spelling and preserve blank or excluded sheet cells."],
         "dependencies": ["The approved translation sheet supplies the wording."],
-        "decisions": [{"id": "translation-scope", "status": "settled", "summary": "This fallback implements the phrases present in the sheet and records the remaining untranslated areas for later stories."}],
-        "tests": [{"specFile": "tests/unit/lang/findAStoreCopy.spec.ts", "scenario": "Read all changed keys from the six dictionaries.", "oracle": "The values match section 4 exactly and no required entry is empty."}],
+        "decisions": [{"id": "translation-scope", "status": "settled", "summary": "This fallback implements the phrases present in the sheet and records the remaining untranslated areas for later stories."}, {"id": "review-copy-override", "status": "settled", "summary": "After review on 29 October 2026, 14 sheet phrases were corrected and the dictionary spec was removed."}],
+        "tests": [],
         "markets": "Only Germany, France, Spain, Italy, the Netherlands, and Japan receive dictionary changes.",
         "security": "This step changes static copy and introduces no customer data.",
         "sources": [{"section": "4", "note": "Key table and create list"}, {"section": "5", "note": "Approved fallback scope"}, {"section": "9", "note": "Dictionary verifier cases"}]

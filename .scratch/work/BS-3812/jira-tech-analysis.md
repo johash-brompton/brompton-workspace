@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `3.5` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: `testRideConfig` group, blank-key sentence (UK English value in **TEST_RIDE_COPY_DEFAULTS**), reader (*useTestRideCopy*), loader (*useBloomreachVsfConfig*), Pinia store (**BloomreachVsfConfigStoreState**), terms body (`termsSheetBody`).
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,21 +11,16 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-Add `testRideConfig` to each shop's `vue-storefront/config` document in Bloomreach, the content system that holds that shop's sentences, so an editor can change the new test-ride wording without a website release. A blank key shows the UK English sentence shipped with the website, and `useTestRideCopy` logs that key.
-
----
-
 ### Bloomreach
-- Editors add an optional `testRideConfig` group on the channel document that shop already loads.
-- Every key is a string. A long sentence may arrive as HTML, which is how `termsAndConditionsCheckboxLabel` is stored, or as a rich-text object with a string `value`.
-- The blank-key sentence for `ctaLabel`, `barCopy`, and `inlineCardHeading` is "Test ride a Brompton". `minimisedTabLabel` is "Test ride". `sendRequestLabel` is "Send Request".
+- An optional `testRideConfig` group will have to be added to the `vue-storefront/config` channel document each shop loads, and each value below is the blank-key sentence the website ships in UK English
+  - Every key is a string, stored as HTML (like `termsAndConditionsCheckboxLabel`) or as a rich-text object with a string `value`
+- `ctaLabel`, `barCopy`, and `inlineCardHeading` share "Test ride a Brompton". `minimisedTabLabel` is "Test ride". `sendRequestLabel` is "Send Request".
 - `inlineCardBody` and `formIntro` share "Submit this form and the store will contact you to schedule an appointment."
 - `formHeading` is "Try a Brompton". `modelSectionHeading` is "Models". `storeSectionHeading` is "Closest store". `contactSectionHeading` is "Your contact details".
 - `modelFieldLabel` is "Model", and `anyModelLabel` is "Any model".
 - `firstNameLabel` is "First name", and `firstNameError` is "Enter your first name". `lastNameLabel` is "Last name", and `lastNameError` is "Enter your last name".
 - `emailLabel` is "Email", and `emailError` is "Enter a valid email address". `phoneLabel` is "Phone", and `phoneError` is "Enter your phone number".
 - `termsCheckboxLabel` is "I agree to the test ride terms and conditions".
-- `termsSheetBody` stays an empty string until Legal publishes the security-hold clause and the privacy policy link. That empty value is the specified state: the reader returns it and logs `testRideConfig.termsSheetBody`.
 - `showingLocationsNear` is "Showing locations near [area]", and `confirmationBody` is "[store] will contact you shortly."
 - `locationNotFoundMessage` is "We could not find that location. Check it and try again."
 - `loadMoreStoresLabel` is "Load more stores". `findAStoreLinkLabel` is "Find a store". `notAvailableMessage` is "Test rides are not available in this market." BS-3799 chooses when the customer sees that sentence.
@@ -32,52 +28,57 @@ Add `testRideConfig` to each shop's `vue-storefront/config` document in Bloomrea
 - `confirmationHeading` is "Request sent!"
 - `availabilityMessage` is "Availability may vary. Please call to confirm for specific models."
 - `callStoreLabel` is "Call store". `emailStoreLabel` is "Email store". `directionsLabel` is "Directions".
-- `acknowledgementSubject` is "Your test ride request". BS-3806 reads that subject when it sends the customer email. Bloomreach Engage, the system that sends that email, keeps its template.
+- `acknowledgementSubject` is "Your test ride request". BS-3806 reads that subject when it sends the customer email.
+- **Assumption**: `termsSheetBody` ships as an empty string, because Legal has not published the security-hold clause and the privacy policy link. The reader returns it and logs `testRideConfig.termsSheetBody`.
 
-### `types/bloomreach/VueStorefrontConfigBR.ts`
-- The nine existing sections on `VueStorefrontConfigBR` stay required at lines 125-135.
-- Add `VueStorefrontTestRideConfigBR` with every catalogue key typed as `string`, and add optional `testRideConfig` on that interface.
-- `types/bloomreach/index.ts` already re-exports this file at line 12. `VueStorefrontHeaderConfigBR` ends at line 123.
-- BS-3801 adds `heroImage` and `heroImageAltText` on this interface in that story.
+### types\bloomreach\VueStorefrontConfigBR.ts
+- **VueStorefrontTestRideConfigBR** should be added with every catalogue key typed as `string`
+- An optional **testRideConfig** should be added to **VueStorefrontConfigBR** between lines 125 and 135
+- The nine required sections, the re-export in `types/bloomreach/index.ts`, and the **heroImage** and **heroImageAltText** fields BS-3801 adds will have to be maintained as-is
 
-### `stores/bloomreachVsfConfig.ts`
-- Pinia, the in-memory store the pages read, gains `testRideConfig` on `BloomreachVsfConfigStoreState` at lines 14-24, typed as `VueStorefrontTestRideConfigBR | null`.
-- Lines 27-36 set that field to `null`.
-- Getters at lines 38-49 stay on their current fields. `marketingSignUpCheckboxLabel` remains at line 39, and `termsAndConditionsCheckboxLabel` remains at line 40. The test-ride keys have no getter here, because `useTestRideCopy` reads them.
+### stores\bloomreachVsfConfig.ts
+- **testRideConfig** should be added to **BloomreachVsfConfigStoreState** between lines 14 and 24, typed as `VueStorefrontTestRideConfigBR | null`, and set to `null` between lines 27 and 36
+- The getters, including **marketingSignUpCheckboxLabel** and **termsAndConditionsCheckboxLabel**, will have to be maintained as-is, with no getter for the test-ride keys
 
-### `composables/useBloomreachVsfConfig/index.ts`
-- One `axios.get` at lines 45-47 still requests `vue-storefront/config` for the current channel, including `GLOBAL_BR_CHANNEL` on Global. The reader fills a blank key from the UK English constants, so `load()` makes no second document request.
-- The `storeToRefs` list at lines 24-34 gains `testRideConfig`.
-- After line 69, store a sanitized object when `document.testRideConfig` is a non-null object, and store `null` when the group is absent.
-- The assignments at lines 53-69 stay byte-for-byte, so header, product, registration, and checkout login keep the sentences they read today.
-- `sanitizeHtmlValue` stays private at lines 10-18. The allow-list remains `b`, `i`, `em`, `strong`, and `a` with `href` and `target`. That helper removes a `<script>` from the terms body and keeps an allowed link.
-- The loader sanitizes a string as written. An object with a string `value` contributes that string, matching `types/bloomreach/RichTextEditorBR.ts` lines 1-4 and the `.value` read at `pages/BikeRegistration/BikeRegistration.vue` line 265. The loader stores `''` for any other shape.
-- Bloomreach was not called live, so the loader accepts a string and a rich-text `value`.
-- The loader stores `''` when the group is present and a key is missing. It stores `null` when the group is absent, and it does not throw.
-- `Logger.warn` at lines 70-76 stays on the 502 and 503 path. The reader logs a missing key when a screen asks for it.
-- `tests/__mocks__/bloomreachVsfConfig.mock.ts` lines 188-213 have no test-ride group, and the checkbox labels at lines 188-191 are plain strings. Leave that mock unchanged so the existing success test still passes.
+### composables\useBloomreachVsfConfig\index.ts
+- **testRideConfig** should be added to the **storeToRefs** list between lines 24 and 34
+- After line 69, a sanitized object should be stored when `document.testRideConfig` is a non-null object, and `null` when the group is absent
+  - A key missing from a present group should be stored as `''`, without throwing
+- Each key should pass through **sanitizeHtmlValue**, so a `<script>` is removed from the terms body and an allowed link is kept
+  - A string should be sanitized as written, and an object with a string `value` should contribute that string
+  - Any other shape should be stored as `''`
+- **Assumption**: Bloomreach was not called live, so the loader accepts both a string and a rich-text `value`.
+- These will have to be maintained as-is:
+  - The single **axios.get** for the current channel, including `GLOBAL_BR_CHANNEL` on Global, and the assignments for header, product, registration, and checkout login
+  - **sanitizeHtmlValue** as a private helper, with its allow-list of `b`, `i`, `em`, `strong`, and `a` with `href` and `target`
+  - The 502 and 503 **Logger.warn** path, and the mock in `tests/__mocks__/bloomreachVsfConfig.mock.ts`
 
-### `composables/index.ts`
-- Re-export `useTestRideCopy` beside the export at line 30.
-- The exports already in this file stay on the list.
+### composables\index.ts
+- *useTestRideCopy* should be re-exported beside the export in line 30
+- The existing exports will have to be maintained as-is
 
-### `composables/useTestRideCopy/index.ts`
-- Export `TEST_RIDE_COPY_DEFAULTS`, `resolveTestRideCopy(section, key)`, `useTestRideCopy()`, and `resetLoggedTestRideCopyKeys()`.
-- `TEST_RIDE_COPY_DEFAULTS` holds the blank-key sentences named on `testRideConfig`.
-- `useTestRideCopy().text(key)` reads `testRideConfig` from `useBloomreachVsfConfigStore`.
-- When the stored value still has non-whitespace text, `text(key)` returns that value and skips `Logger.error`.
-- A blank string, whitespace, a missing key, or a null group returns the constant and calls `Logger.error` with `testRideConfig.` plus the key name and no other argument. A module-level `Set` records the key so a later call in the same JavaScript context skips the log. Server render and the browser each keep their own set, and the line carries no customer name, email, or phone.
-- Production still prints `Logger.error` and drops `Logger.warn`, so the missing-key call uses `Logger.error`.
-- `showingLocationsNear` and `confirmationBody` keep `[area]` and `[store]` in the returned sentence. BS-3803 replaces the area marker. BS-3807 replaces the store marker.
-- The spec calls `resetLoggedTestRideCopyKeys()` before each case to clear that set.
-- The store-page Book a Test Ride panel in `StoreFinderBTRF.vue` keeps its `$t` labels, so the French shop still shows French field labels there, and the marketing tick reads `marketingSignUpCheckboxLabel`.
+### composables\useTestRideCopy\index.ts
+- This new composable should export **TEST_RIDE_COPY_DEFAULTS**, **resolveTestRideCopy**, *useTestRideCopy*, and **resetLoggedTestRideCopyKeys**
+- **TEST_RIDE_COPY_DEFAULTS** should hold the blank-key sentences listed under Bloomreach
+- **text(key)** should read **testRideConfig** from **useBloomreachVsfConfigStore** and return the stored value when it has non-whitespace text, without calling **Logger.error**
+- A blank string, whitespace, a missing key, or a null group should return the blank-key sentence and call **Logger.error** with `testRideConfig.` plus the key name and no other argument
+  - A module-level `Set` should record the key, so a later call in the same JavaScript context skips the log
+  - Server render and the browser each keep their own set
+  - **Logger.error** is used because production prints it and drops **Logger.warn**
+- `[area]` in `showingLocationsNear` and `[store]` in `confirmationBody` should be returned in the sentence for BS-3803 and BS-3807 to replace
+- **StoreFinderBTRF.vue** and its `$t` labels will have to be maintained as-is, so the French shop still shows French field labels and the marketing tick reads **marketingSignUpCheckboxLabel**
 
-### `tests/unit/composables/useTestRideCopy/read.spec.ts`
-- A filled `ctaLabel` such as "Ride this week" is returned unchanged, and `Logger.error` is not called.
-- A blank `formHeading` returns "Try a Brompton", and `Logger.error` runs once with `testRideConfig.formHeading`. A second read in that case does not log again.
-- An empty `termsSheetBody` returns `''` and logs `testRideConfig.termsSheetBody` once.
-- Blank `showingLocationsNear` and `confirmationBody` return "Showing locations near [area]" and "[store] will contact you shortly." The markers stay in the string.
-- The spec mocks `~/composables/useLogger`, because `NODE_ENV=test` maps the logger to `none`.
+### tests\unit\composables\useBloomreachVsfConfig\load.spec.ts
+- A test can be added that checks a document without **testRideConfig** stores `null`, calls **axios.get** once, and keeps the existing assertions passing
+- A test can be added that checks a `<script>` is removed from `termsSheetBody`, the anchor is kept, and a rich-text `formIntro` is stored as `<b>Hello</b>`
+- A test can be added that checks a rejected request sets `error.value.load` and leaves the store sections `null`
+
+### tests\unit\composables\useTestRideCopy\read.spec.ts
+- This new spec should mock `~/composables/useLogger`, because `NODE_ENV=test` maps the logger to `none`, and call **resetLoggedTestRideCopyKeys** before each case
+- A test can be added that checks a filled `ctaLabel` such as `Ride this week` is returned as stored and **Logger.error** is not called
+- A test can be added that checks a blank `formHeading` returns "Try a Brompton" and logs `testRideConfig.formHeading` once, with no second log on a later read
+- A test can be added that checks an empty `termsSheetBody` returns `''` and logs `testRideConfig.termsSheetBody` once
+- A test can be added that checks blank `showingLocationsNear` and `confirmationBody` return their sentences with `[area]` and `[store]` still in place
 ````
 
 ---
