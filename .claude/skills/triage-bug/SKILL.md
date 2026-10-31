@@ -86,8 +86,8 @@ Delegate Bucket classification to the `ba-refinement-analyst` subagent (`AGENTS.
 Follow the same dual-output contract as `/technical-analysis` (see that skill for the SP rubric and tier rules), with bug-specific framing:
 
 1. **Calculate Dev Total SPs** (`baseScopeSp` + `uiAndSdkSp` + `cmsAndExternalSp` + `ssrAndBlastRadiusSp`) and assign Tier `S` / `M` / `L`.
-2. **`jira-tech-analysis.md`** — The same Jira house format as `/technical-analysis`: the probable cause and recommended fix, a divider, then the system or file sections to change. Include the verified path, symbol, and line. Label an unconfirmed cause with **Assumption**. Do not write two causes as if both were confirmed.
-3. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec with bug framing. Run the ordered editorial pipeline in Section 6 of `/technical-analysis`, including the Jira reference set, sibling-story comparison, and `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every audit error and high-confidence repetition warning before the manifest is updated. The nine points are:
+2. **`jira-tech-analysis.md`** — The same Jira house format as `/technical-analysis`: one opening sentence with the probable cause (a current-behaviour finding, so the template allows it), a divider, then the system or file sections to change. Every bullet in those sections follows `/technical-analysis` §4A: "Currently ..., so ..." pairs, modal change bullets, the line inline, and one keep-as-is bullet per file. Label an unconfirmed cause with **Assumption**. Do not write two causes as if both were confirmed.
+3. **`agent-tech-spec.md`** — Full 9-Point AI-Agent Spec with bug framing. Run the ordered editorial pipeline in Section 6 of `/technical-analysis`, including the Jira reference set, sibling-story comparison, the Phase D deletion pass, and `node scripts/audit-jira-prose.mjs <TICKET-ID>`. Resolve every audit error and high-confidence repetition warning before the manifest is updated. The nine points are:
    - Executive Summary (symptom → probable cause → fix target repo)
    - System Invariants Protected
    - Implementation Approach (Ponytail Minimalism)

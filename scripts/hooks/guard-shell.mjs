@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 // Brompton Agentic Engineering Workflow - Runtime Shell Safety Guard (Cross-Platform Node.js)
-// Blocks git commit/push/merge/rebase, gh pr mutations, and mutating Jira CLI/API calls.
+// Blocks git commit/push/merge/rebase, gh writes, and mutating Jira CLI/API calls.
+// The workspace repo itself is the exception: workflow-git.mjs lets IDE chats and
+// /evolve-workflow runs commit there and push a feature branch, and gh-policy.mjs
+// (deny unless known) lets them open, update, and merge its PRs and rerun its CI.
+// Product repositories stay human-controlled.
 //
 // Host-blind: the same script serves every agent tool. It reads the hook payload from stdin
 // and answers in whichever schema the event uses:
@@ -12,6 +16,8 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { decodeHookStdin } from './hook-stdin.mjs';
+import { WORKFLOW_GIT_MODES, assessWorkflowGit } from './workflow-git.mjs';
+import { assessGhCommand } from './gh-policy.mjs';
 
 let usesToolInputSchema = false;
 
@@ -29,8 +35,22 @@ const SCOUT_SHELL_WRITES = [
   />>?\s*["']?[^\s|;&]*brompton-(vsf|cornerstone|integrations)\b/i,
 ];
 
-export function assessCommand(cmd, mode = process.env.BROMPTON_RUN_MODE || 'ide') {
+export function assessCommand(cmd, mode = process.env.BROMPTON_RUN_MODE || 'ide', cwd = process.cwd()) {
   const command = String(cmd || '');
+  const gh = assessGhCommand(command, mode, cwd);
+  if (gh) return gh;
+  const verdict = assessBoundaries(command, mode);
+  if (verdict.decision === 'allow' || !WORKFLOW_GIT_MODES.has(mode)) return verdict;
+  // Something was blocked. Drop the git calls that target the workspace repo and
+  // still pass the workflow rules, plus the gh calls already cleared above, then
+  // check whatever is left.
+  const workflow = assessWorkflowGit(command, cwd);
+  if (!workflow) return verdict;
+  if (workflow.denial) return workflow.denial;
+  return assessBoundaries(workflow.remainder, mode);
+}
+
+function assessBoundaries(command, mode) {
   if ((mode === 'scout' || mode === 'config') && SCOUT_SHELL_WRITES.some((rule) => rule.test(command))) {
     return {
       decision: 'deny',
@@ -47,19 +67,9 @@ export function assessCommand(cmd, mode = process.env.BROMPTON_RUN_MODE || 'ide'
     return {
       decision: 'deny',
       userMessage:
-        'Blocked by Brompton Safety Guard: Agents are not allowed to run git commit, push, merge, rebase, or destructive resets. You remain in full control of all commits and pushes.',
+        'Blocked by Brompton Safety Guard: Agents cannot commit, push, merge, rebase, or hard-reset in product repositories (brompton-vsf, brompton-cornerstone, brompton-integrations). You remain in full control of those commits and pushes.',
       agentMessage:
-        'HARD SAFETY BOUNDARY: Do not run mutating git commands (commit, push, merge, rebase, reset --hard). Leave changes staged/unstaged locally and write the PR summary to .scratch/work/<TICKET-ID>/pr-and-qa-handover.md.',
-    };
-  }
-
-  const ghRegex = /\bgh\s+(pr|issue|release)\s+(create|merge|close|reopen|edit|comment|review|ready)/i;
-  if (ghRegex.test(command)) {
-    return {
-      decision: 'deny',
-      userMessage: 'Blocked by Brompton Safety Guard: Agents cannot create or mutate GitHub PRs or issues directly.',
-      agentMessage:
-        'HARD SAFETY BOUNDARY: Do not create or modify PRs via gh CLI. Write copy-ready PR descriptions into .scratch/work/<TICKET-ID>/pr-and-qa-handover.md.',
+        'HARD SAFETY BOUNDARY: Do not run mutating git commands in a product repository. Leave changes staged/unstaged locally and write the PR summary to .scratch/work/<TICKET-ID>/pr-and-qa-handover.md. Workflow changes in the workspace repo may be committed and pushed to a feature branch: run git from the workspace root as a plain command (no $(...), backticks, escaped quotes, -c, or --git-dir) so the guard can tell which repo it targets.',
     };
   }
 
@@ -150,7 +160,7 @@ try {
   usesToolInputSchema = wantsClaudeDecision(payload);
   const cmd = commandFrom(payload);
 
-  const assessed = assessCommand(cmd);
+  const assessed = assessCommand(cmd, undefined, payload.cwd || process.cwd());
   writeGuardDecision(assessed.decision, assessed.userMessage, assessed.agentMessage);
   process.exit(0);
 } catch {

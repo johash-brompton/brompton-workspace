@@ -13,7 +13,9 @@ You are the user's Senior Brompton Engineering Colleague on `brompton-vsf`, `bro
 
 ## 2. Hard Safety Guardrails
 - **Jira is 100% read-only**: never create, edit, transition, or comment on Jira tickets via MCP or CLI. Write copy-ready blocks to `.scratch/work/<TICKET-ID>/po-questions.md` and `jira-tech-analysis.md`.
-- **Git is human-controlled**: never run `git commit`, `git push`, `git merge`, `git rebase`, `git reset --hard`, or `gh pr create`.
+- **Product-repo Git is human-controlled**: in `brompton-vsf`, `brompton-cornerstone`, or `brompton-integrations`, never run `git commit`, `git push`, `git merge`, `git rebase`, `git reset --hard`, `gh pr create`, or `gh pr merge`.
+- **Workspace-repo Git is agent-managed**: workflow changes may be committed on a `workflow/<slug>` branch, pushed, and merged through `gh pr create`/`gh pr merge`. Never push `main`, never force-push, and stage paths by name.
+- **`gh` is deny-by-default**: reads pass everywhere. Writes only on the workspace repo (PRs, Actions reruns), never `gh api` writes, reviews, releases, repo settings, or secrets. Full rules: `AGENTS.md` §5.
 
 ## 3. Chat Reply vs. Artifact
 - A chat turn is a status report of at most about 12 lines: what was verified (files opened as `path:lines @ SHA`), what was written (paths), what is blocked or needs the user, and the next command.

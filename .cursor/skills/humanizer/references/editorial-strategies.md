@@ -20,7 +20,7 @@ Find the sentence where the decision, mechanism, and consequence are complete. R
 - Change `verification of the empty state` to `QA triggers the empty state and sees...`.
 - Change `configuration is required` to the named editor or system when the evidence identifies one.
 
-Use passive voice when the actor is genuinely unknown or immaterial.
+Use passive voice when the actor is genuinely unknown or immaterial. The Jira Technical Analysis change bullets use the house modal passive ("can be removed", "will have to be registered"), because the actor is always the developer; leave them as they are.
 
 ## 5. Repair the paragraph, not isolated words
 

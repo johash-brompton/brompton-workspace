@@ -35,3 +35,186 @@ test('a scout run can fetch and read origin/dev but cannot pull or switch branch
     assert.equal(decide(cmd, 'scout'), 'deny', cmd);
   }
 });
+
+// Workflow-repo exemption. These run against this workspace checkout and a throwaway
+// repo standing in for a product repository.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { WORKSPACE_ROOT } from './workflow-git.mjs';
+
+const productRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'brompton-vsf-'));
+execFileSync('git', ['init', '-q', productRepo]);
+const inWorkspace = (cmd, mode = 'ide') => assessCommand(cmd, mode, WORKSPACE_ROOT).decision;
+const inProduct = (cmd, mode = 'ide') => assessCommand(cmd, mode, productRepo).decision;
+
+test('workflow commits, feature-branch pushes, and PRs pass in the workspace repo', () => {
+  for (const cmd of [
+    'git commit -m "Tighten refine-story checklist"',
+    'git add AGENTS.md .cursor/rules/00-core-colleague-and-safety.mdc && git commit -m "x"',
+    `git commit -m "$(cat <<'EOF'\nUpdate rules; mention git push --force is blocked\n\nCo-Authored-By: x\nEOF\n)"`,
+    'git switch -c workflow/guard && git push -u origin workflow/guard',
+    'git push origin HEAD:workflow/guard 2>&1 | tail -5',
+    'git merge origin/main',
+    'git rebase origin/main',
+    'gh pr create --title "Workflow: guard" --body "x"',
+    'gh pr merge 12 --squash --delete-branch',
+    'gh pr create -R johash-brompton/brompton-workspace --title x --body y',
+    `git -C "${productRepo}" status && git commit -m "x"`,
+  ]) {
+    assert.equal(inWorkspace(cmd), 'allow', cmd);
+  }
+  assert.equal(inWorkspace('git switch -c workflow/x && git add AGENTS.md && git commit -m x', 'config'), 'allow');
+});
+
+test('the workspace repo still blocks main, force pushes, and destructive flags', () => {
+  for (const cmd of [
+    'git push origin main',
+    'git push origin HEAD:main',
+    'git push origin workflow/x:refs/heads/master',
+    'git push --force origin workflow/x',
+    'git push -uf origin workflow/x',
+    'git push --force-with-lease origin workflow/x',
+    'git push origin +workflow/x',
+    'git push origin :workflow/x',
+    'git push --delete origin workflow/x',
+    'git push --all origin',
+    'git commit -m x && git push --force origin workflow/x',
+    'git reset --hard origin/main',
+    'git rebase --exec "git push --force origin main" origin/main',
+    'gh pr merge 12 --admin --squash',
+    'git add brompton-vsf-bs1461 && git commit -m x',
+  ]) {
+    assert.equal(inWorkspace(cmd), 'deny', cmd);
+  }
+});
+
+test('product repositories stay blocked, however the command reaches them', () => {
+  for (const cmd of [
+    'git commit -m "ship it"',
+    'git push origin feature/BS-1',
+    'git merge dev',
+    'gh pr create --title x --body y',
+  ]) {
+    assert.equal(inProduct(cmd), 'deny', cmd);
+  }
+  for (const cmd of [
+    `cd "${productRepo}" && git commit -m x`,
+    `git -C "${productRepo}" commit -m x`,
+    `git -C "${productRepo}" push origin feature/BS-1`,
+    'gh pr create -R Brompton-Bicycle/brompton-vsf --title x --body y',
+    'gh pr merge 99 --repo Brompton-Bicycle/brompton-cornerstone',
+    'git commit -m "$(git push --force origin main)"',
+    'git commit -m x; `git push --force`',
+    'git --git-dir=brompton-vsf/.git commit -m x',
+    'GIT_DIR=brompton-vsf/.git git commit -m x',
+    'bash -c "git commit -m x"',
+  ]) {
+    assert.equal(inWorkspace(cmd), 'deny', cmd);
+  }
+});
+
+test('ship and scout runs get no workflow exemption', () => {
+  assert.equal(inWorkspace('git commit -m x', 'ship'), 'deny');
+  assert.equal(inWorkspace('git commit -m x', 'scout'), 'deny');
+  assert.equal(inWorkspace('git add AGENTS.md', 'scout'), 'deny');
+});
+
+test.after(() => fs.rmSync(productRepo, { recursive: true, force: true }));
+
+// gh is deny unless known. One block per policy decision.
+const VSF = 'Brompton-Bicycle/brompton-vsf';
+const WS = 'johash-brompton/brompton-workspace';
+
+test('1. gh api is read-only on every repo', () => {
+  for (const cmd of [
+    `gh api repos/${VSF}/pulls/42/comments`,
+    `gh api -X GET repos/${VSF}/pulls -f state=open`,
+    `gh api repos/${VSF}/pulls --paginate --jq ".[].title"`,
+  ]) {
+    assert.equal(inWorkspace(cmd), 'allow', cmd);
+  }
+  for (const cmd of [
+    `gh api -X POST repos/${VSF}/pulls -f title=x -f head=feat -f base=dev`,
+    `gh api --method PUT repos/${VSF}/pulls/42/merge`,
+    `gh api repos/${VSF}/merges -f base=dev -f head=x`,
+    `gh api repos/${WS}/pulls -F title=x`,
+    'gh api graphql -f query="mutation { mergePullRequest }"',
+    `gh api -XDELETE repos/${VSF}/git/refs/heads/dev`,
+  ]) {
+    assert.equal(inWorkspace(cmd), 'deny', cmd);
+  }
+});
+
+test('2. Actions reads pass everywhere, Actions writes only on the workspace repo', () => {
+  for (const cmd of [`gh run list -R ${VSF}`, `gh run view 123 -R ${VSF} --log-failed`, `gh workflow list -R ${VSF}`, 'gh run rerun 123 --failed', `gh workflow run verify.yml -R ${WS}`]) {
+    assert.equal(inWorkspace(cmd), 'allow', cmd);
+  }
+  for (const cmd of [`gh workflow run deploy.yml -R ${VSF}`, `gh run rerun 123 -R ${VSF}`, `gh run cancel 9 -R ${VSF}`, `gh workflow disable ci.yml -R ${VSF}`]) {
+    assert.equal(inWorkspace(cmd), 'deny', cmd);
+  }
+  assert.equal(inProduct('gh run rerun 123'), 'deny');
+  assert.equal(inWorkspace('gh run rerun 123', 'ship'), 'deny');
+});
+
+test('3. repo administration is read-only on every repo', () => {
+  for (const cmd of [`gh release list -R ${VSF}`, `gh repo view ${VSF}`, 'gh secret list', 'gh label list']) {
+    assert.equal(inWorkspace(cmd), 'allow', cmd);
+  }
+  for (const cmd of [
+    `gh release delete v1 -R ${VSF}`,
+    'gh release create v1',
+    `gh repo edit ${VSF} --default-branch x`,
+    `gh repo delete ${WS} --yes`,
+    'gh secret set TOKEN --body x',
+    'gh variable set X --body y',
+    'gh label create bug',
+  ]) {
+    assert.equal(inWorkspace(cmd), 'deny', cmd);
+  }
+});
+
+test('4. workspace PRs can be maintained end to end, never reviewed, never on product repos', () => {
+  for (const cmd of ['gh pr edit 5 --title x', 'gh pr comment 5 --body "Addressed"', 'gh pr ready 5', 'gh pr close 5', 'gh pr reopen 5', `gh pr view 5 -R ${VSF}`, `gh pr checks 5 -R ${VSF}`]) {
+    assert.equal(inWorkspace(cmd), 'allow', cmd);
+  }
+  for (const cmd of [
+    'gh pr review 5 --approve',
+    `gh pr comment 5 -R ${VSF} --body x`,
+    `gh pr merge https://github.com/${VSF}/pull/5 --squash`,
+    `gh pr close https://github.com/${VSF}/pull/5`,
+  ]) {
+    assert.equal(inWorkspace(cmd), 'deny', cmd);
+  }
+  for (const cmd of ['gh pr edit 5 --title x', 'gh pr comment 5 --body x', 'gh pr close 5']) {
+    assert.equal(inProduct(cmd), 'deny', cmd);
+  }
+});
+
+test('5. anything gh does not list as a read is denied, including bypass routes', () => {
+  for (const cmd of ['gh auth status', 'gh search prs --repo x/y fix', 'gh status', 'gh --version', 'gh pr --help']) {
+    assert.equal(inWorkspace(cmd), 'allow', cmd);
+  }
+  for (const cmd of [
+    'gh alias set m "pr merge --admin"',
+    'gh extension install owner/gh-x',
+    'gh auth login',
+    'gh auth token',
+    'gh issue create --title x',
+    'gh gist create notes.md',
+    'gh cache delete --all',
+    'gh some-future-command do-it',
+    'GH_REPO=Brompton-Bicycle/brompton-vsf gh pr merge 5',
+    'echo 5 | xargs gh pr merge',
+    'bash -c "gh pr merge 5"',
+    'gh pr merge $(gh pr list -q .[0].number)',
+  ]) {
+    assert.equal(inWorkspace(cmd), 'deny', cmd);
+  }
+});
+
+test('git messages that mention gh are not mistaken for gh calls', () => {
+  assert.equal(inWorkspace('git commit -m "Document gh pr merge rules"'), 'allow');
+  assert.equal(inWorkspace('gh pr create --title "Guard" --body "Blocks git push to main"'), 'allow');
+});

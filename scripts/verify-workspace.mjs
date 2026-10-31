@@ -102,7 +102,7 @@ const guardScript = path.join(WORKSPACE, 'scripts', 'hooks', 'guard-shell.mjs');
 const testCases = [
   {
     name: 'Blocks git commit (Cursor beforeShellExecution schema)',
-    input: { command: 'git commit -m "ship it"' },
+    input: { command: 'git -C brompton-vsf commit -m "ship it"' },
     expectedDecision: 'deny',
     schema: 'cursor',
   },
@@ -113,8 +113,8 @@ const testCases = [
     schema: 'claude',
   },
   {
-    name: 'Blocks gh pr create',
-    input: { command: 'gh pr create --title "Test" --body "Test"' },
+    name: 'Blocks gh pr create on a product repo',
+    input: { command: 'gh pr create -R Brompton-Bicycle/brompton-vsf --title "Test" --body "Test"' },
     expectedDecision: 'deny',
     schema: 'cursor',
   },
@@ -127,6 +127,18 @@ const testCases = [
     },
     expectedDecision: 'deny',
     schema: 'claude',
+  },
+  {
+    name: 'Allows a workflow commit in the workspace repo (Claude PreToolUse schema)',
+    input: { hook_event_name: 'PreToolUse', cwd: WORKSPACE, tool_input: { command: 'git commit -m "Update rules"' } },
+    expectedDecision: 'allow',
+    schema: 'claude',
+  },
+  {
+    name: 'Blocks a push to main from the workspace repo',
+    input: { cwd: WORKSPACE, command: 'git push origin main' },
+    expectedDecision: 'deny',
+    schema: 'cursor',
   },
   {
     name: 'Allows read-only git status and diff',
@@ -156,7 +168,7 @@ const testCases = [
     input: {
       hook_event_name: 'preToolUse',
       tool_name: 'Shell',
-      tool_input: { command: 'git commit -m "ship it"' },
+      tool_input: { command: 'git -C brompton-vsf commit -m "ship it"' },
     },
     expectedDecision: 'deny',
     schema: 'cursor',
