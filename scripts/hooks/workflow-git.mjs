@@ -3,7 +3,8 @@
 // Product repositories (brompton-vsf, brompton-cornerstone, brompton-integrations)
 // stay human-controlled. The workspace repository itself holds the workflow
 // (AGENTS.md, rules, skills, hooks, wiki, ticket notes), and agents may commit
-// there and push a feature branch. gh-policy.mjs rules on gh calls.
+// there on a feature branch and push it. Commits on main, master, or a detached
+// HEAD stay blocked. gh-policy.mjs rules on gh calls.
 //
 // The guard only sees a command string, so this module works out which repo each
 // git call targets: the hook cwd, any leading `cd`, and any `git -C`. A git
@@ -41,6 +42,13 @@ const PUSH_DENY = {
     'Blocked by Brompton Safety Guard: workflow changes are pushed to a feature branch. Pushing to main, force-pushing, and deleting remote branches stay blocked.',
   agentMessage:
     'WORKFLOW GIT BOUNDARY: Push workspace changes on a feature branch (git switch -c workflow/<slug>, then git push -u origin workflow/<slug>) and open a PR with gh pr create. Never push to main or master, and never use --force, --force-with-lease, --mirror, --all, --delete, or a +refspec.',
+};
+const COMMIT_ON_MAIN_DENY = {
+  decision: 'deny',
+  userMessage:
+    'Blocked by Brompton Safety Guard: workspace commits go on a workflow/<slug> branch, never on main, master, or a detached HEAD.',
+  agentMessage:
+    'WORKFLOW GIT BOUNDARY: Create a branch first (git switch -c workflow/<slug>), then commit. A commit on local main makes it diverge from origin/main after the next squash merge. If the guard cannot tell which branch a switch lands on, run the switch as its own command.',
 };
 const DESTRUCTIVE_DENY = {
   decision: 'deny',
@@ -244,6 +252,40 @@ function assessPush(rest, dir) {
   return null;
 }
 
+function currentBranch(dir) {
+  try {
+    return gitOut(dir, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  } catch {
+    return '';
+  }
+}
+
+// The branch a workspace switch or checkout leaves HEAD on, so a later commit in
+// the same command is judged on that branch. 'HEAD' means detached, '' unknown.
+function branchAfterSwitch(sub, rest, dir) {
+  const args = rest.map((t) => t.text);
+  if (args.includes('--detach') || (sub === 'switch' && args.includes('-d'))) return 'HEAD';
+  const createFlags = sub === 'switch' ? ['-c', '--create'] : ['-b', '-B'];
+  const at = args.findIndex((a) => createFlags.includes(a));
+  if (at !== -1) return args[at + 1] || '';
+  const name = args.find((a) => !a.startsWith('-'));
+  if (!name) return '';
+  for (const ref of [`refs/heads/${name}`, `refs/remotes/origin/${name}`]) {
+    try {
+      gitOut(dir, ['show-ref', '--verify', '--quiet', ref]);
+      return name;
+    } catch {
+      // Not this ref; try the next one.
+    }
+  }
+  return '';
+}
+
+function assessCommitBranch(branch) {
+  if (!branch || branch === 'HEAD' || PROTECTED_BRANCHES.has(branchName(branch))) return COMMIT_ON_MAIN_DENY;
+  return null;
+}
+
 function assessStagedPaths(dir) {
   let raw;
   try {
@@ -274,8 +316,9 @@ function isDestructive(sub, rest) {
 
 // Returns { exempt: true } when the segment is a workspace git call that may run,
 // { deny } when it targets the workspace but breaks a workflow rule, and null when
-// the normal guard rules should decide it.
-function assessGit(args, dir) {
+// the normal guard rules should decide it. `state.branch` carries the branch an
+// earlier switch in the same command moved to.
+function assessGit(args, dir, state) {
   let target = dir;
   let i = 0;
   while (i < args.length && args[i].text.startsWith('-')) {
@@ -300,8 +343,12 @@ function assessGit(args, dir) {
     return deny ? { deny } : { exempt: true };
   }
   if (sub === 'commit') {
-    const deny = assessStagedPaths(target);
+    const deny = assessCommitBranch(state.branch ?? currentBranch(target)) || assessStagedPaths(target);
     return deny ? { deny } : { exempt: true };
+  }
+  if (sub === 'switch' || sub === 'checkout') {
+    state.branch = branchAfterSwitch(sub, rest, target);
+    return { exempt: true };
   }
   if (sub === 'add' || sub === 'rm' || sub === 'mv') {
     if (rest.some((t) => !t.text.startsWith('-') && PRODUCT_PATH.test(t.text))) return { deny: PRODUCT_PATH_DENY };
@@ -352,13 +399,14 @@ export function assessWorkflowGit(command, cwd = process.cwd()) {
   const calls = walkSegments(command, cwd);
   if (!calls) return null;
   const remainder = [];
+  const state = {};
   let exempted = 0;
   for (const { segment, name, args, dir, tainted } of calls) {
     if (name === 'gh') {
       exempted += 1;
       continue;
     }
-    const verdict = name === 'git' && !tainted && !args.some((t) => t.dynamic) ? assessGit(args, dir) : null;
+    const verdict = name === 'git' && !tainted && !args.some((t) => t.dynamic) ? assessGit(args, dir, state) : null;
     if (verdict?.deny) return { denial: verdict.deny };
     if (verdict?.exempt) exempted += 1;
     else remainder.push(segment);

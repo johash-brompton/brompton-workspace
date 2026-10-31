@@ -930,3 +930,11 @@
 - **Verified**: All 21 manifests on `main` and all 22 in the local checkout already pass the new rule. A planted bare `brief.md` in BS-3799 fails with `must start with .scratch/work/BS-3799/`.
 - **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75) (unchanged)
 
+## [2026-11-01] evolve | Keep workspace main in step after squash merges
+- **Mode**: `feature`
+- **Why**: PR #5 was squash-merged while local `main` still held two unpushed commits (`a540bb9`, `003a6fb`) that the PR branch had been cut from. The next `git pull` tried to merge two histories with the same content and stopped on 15 conflicted files, beside a leftover stash and two stale branches, which confused later agent runs. `workflow-git.mjs` blocked pushes to `main` but not commits on it, and `npm run update` ran `git pull --rebase --autostash`, which replays the same commits.
+- **Change**: `workflow-git.mjs` denies a workspace commit on `main`, `master`, a detached `HEAD`, or a branch it cannot work out. A `git switch` or `git checkout` earlier in the same command sets the branch the commit is judged on, so the guard tests name their branch and pass on any checkout (CI on push runs on `main`). `update-workspace.mjs` fetches, fast-forwards `main` with `--ff-only --autostash`, stops with the reset steps when local `main` has commits `origin/main` lacks, and pulls nothing on other branches. `AGENTS.md` §5 states the post-merge sync and the stop-on-divergence rule, scoped to the workspace `main`.
+- **Layer 3 Files Updated**: `AGENTS.md`, `README.md`, `USAGE_GUIDE.md`, `HANDOVER.md`, `.cursor/skills/evolve-workflow/SKILL.md` (mirrored to `.claude/skills/`), `scripts/hooks/workflow-git.mjs`, `scripts/hooks/guard-shell.test.mjs`, `scripts/verify-workspace.mjs`, `scripts/update-workspace.mjs`
+- **Verified**: Guard tests pass on `main` and on a feature branch; a bare `git commit` is denied on `main` and allowed on `workflow/*`. The updater was run in a throwaway clone: a local commit on `main` exits 1 and pulls nothing, a feature branch pulls nothing, and a `main` one commit behind with an uncommitted edit fast-forwards and keeps the edit.
+- **Rule Line Budgets**: `00-core` (29/75), `01-arch` (38/75), `02-triage` (26/75) (unchanged)
+

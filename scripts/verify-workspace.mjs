@@ -130,9 +130,15 @@ const testCases = [
   },
   {
     name: 'Allows a workflow commit in the workspace repo (Claude PreToolUse schema)',
-    input: { hook_event_name: 'PreToolUse', cwd: WORKSPACE, tool_input: { command: 'git commit -m "Update rules"' } },
+    input: { hook_event_name: 'PreToolUse', cwd: WORKSPACE, tool_input: { command: 'git switch -c workflow/verify && git commit -m "Update rules"' } },
     expectedDecision: 'allow',
     schema: 'claude',
+  },
+  {
+    name: 'Blocks a workflow commit on main in the workspace repo',
+    input: { cwd: WORKSPACE, command: 'git switch main && git commit -m "Update rules"' },
+    expectedDecision: 'deny',
+    schema: 'cursor',
   },
   {
     name: 'Blocks a push to main from the workspace repo',
