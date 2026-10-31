@@ -4,7 +4,7 @@
   "title": "Validate and send test-ride contact details",
   "summary": "The request page collects contact and consent details, blocks invalid submissions, then reuses the existing dealer-email and customer-profile path while leaving the shop-page overlay unchanged.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf dev @ 724f0182",
   "estimate": {
     "total": 4,
     "tier": "L"
@@ -21,15 +21,15 @@
       "evidence": {
         "narrative": "A new Your contact details section mounts on the BS-3801 page and consumes the bike choice from BS-3802, selected shop from BS-3803, and copy from BS-3812.",
         "files": [
-          {"path": "<page file created by BS-3801>", "change": "modify", "detail": "Mount the new contact section without altering the model or store-selection controls."},
-          {"path": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.vue", "change": "create", "detail": "Render contact fields, terms panel, marketing tick, validation, scrolling, and the Send Request action."},
-          {"path": "<a small dialling-code map module>", "change": "create", "detail": "Map each storefront default-country ISO code to its deterministic telephone prefix."}
+          {"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the new contact section without altering the model or store-selection controls."},
+          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue", "change": "create", "detail": "Render contact fields, terms panel, marketing tick, validation, scrolling, and the Send Request action."},
+          {"path": "components/brompton/molecules/TestRideRequestContact/diallingCodes.ts", "change": "create", "detail": "Map each storefront default-country ISO code to its deterministic telephone prefix."}
         ],
         "snippets": [],
         "contracts": ["Use autocomplete given-name, family-name, email, and tel.", "Reuse marketingSignUpCheckboxLabel but not the account terms label."],
         "dependencies": ["BS-3801 page shell", "BS-3802 bike_type string", "BS-3803 selected shop", "BS-3812 labels, phone error, and termsSheetBody"],
         "decisions": [{"id": "legal-empty-body", "status": "settled", "summary": "An unpublished termsSheetBody opens an empty panel and logs the missing key; it does not block the checkbox interaction."}],
-        "tests": [{"specFile": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.spec.ts", "scenario": "Dialling prefixes, autofill, and terms panel", "oracle": "Each storefront starts with its specified prefix, inputs expose the four autofill tokens, and the modal opens even when its configured body is empty."}],
+        "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Dialling prefixes, autofill, and terms panel", "oracle": "Each storefront starts with its specified prefix, inputs expose the four autofill tokens, and the modal opens even when its configured body is empty."}],
         "markets": "BE +32, FR +33, DE +49, IT +39, JP +81, NL +31, SG +65, ES +34, US +1, and UK or Global +44.",
         "security": "The page collects first name, last name, email, and phone through the existing send path; no new storage is added.",
         "sources": [{"section": "4", "note": "Contact component and dialling-code module"}, {"section": "6", "note": "Eleven-storefront prefixes"}]
@@ -46,14 +46,14 @@
       "evidence": {
         "narrative": "The component uses vee-validate and the existing header-aware scroll helper. The required terms tick is separate from optional marketing consent.",
         "files": [
-          {"path": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.vue", "change": "create", "detail": "Validate on Send Request, mark all invalid fields, and scroll to the first without calling either send method."},
-          {"path": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.spec.ts", "change": "create", "detail": "Lock invalid-field marking, first-error scrolling, no-send behaviour, autofill, terms, and valid submission."}
+          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue", "change": "create", "detail": "Validate on Send Request, mark all invalid fields, and scroll to the first without calling either send method."},
+          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "change": "create", "detail": "Lock invalid-field marking, first-error scrolling, no-send behaviour, autofill, terms, and valid submission."}
         ],
         "snippets": [],
         "contracts": ["Use getElementScrollPosition for the first invalid field.", "Terms are required; marketing consent remains optional."],
         "dependencies": ["BS-3812 provides market labels and UK-English reader fallbacks."],
-        "decisions": [],
-        "tests": [{"specFile": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.spec.ts", "scenario": "Terms unticked or other fields invalid", "oracle": "All invalid fields are marked, the first is the scroll target, and neither send method runs."}],
+        "decisions": [{"id":"send-button-wiring","status":"open","summary":"BS-3801 puts the Send Request button (#test-ride-submit) on the page, so its click calls the contact section's submit handler through a component ref. The developers picking up BS-3801 and BS-3804 confirm at refinement; with no reply, build the ref call and leave the button where BS-3801 put it."}],
+        "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Terms unticked or other fields invalid", "oracle": "All invalid fields are marked, the first is the scroll target, and neither send method runs."}],
         "markets": "Validation behaviour is common to all 11 storefronts; labels and phone error copy are market-configured with local UK-English fallback.",
         "security": "Invalid PII remains in the form and is not sent, logged, or added to Google Tag Manager.",
         "sources": [{"section": "4", "note": "Contact validation behaviour"}, {"section": "9", "note": "Invalid-submit verifier cases"}]
@@ -74,7 +74,7 @@
         "contracts": ["Do not reorder getNextEnquiryId.", "Keep phone optional and preserve consent categories and country.", "The overlay's non-empty date and time remain valid."],
         "dependencies": ["BS-3805 later owns submission time and enquiry-counter order."],
         "decisions": [],
-        "tests": [{"specFile": "testRideService test file", "scenario": "Empty and non-empty date/time plus profile bike_type", "oracle": "Both date/time shapes pass, the customer-properties command contains bike_type, and the enquiry event still contains bike_type."}],
+        "tests": [{"specFile": "integrations/test/testRide/testRideService.spec.ts", "scenario": "Empty and non-empty date/time plus profile bike_type", "oracle": "Both date/time shapes pass, the customer-properties command contains bike_type, and the enquiry event still contains bike_type."}],
         "markets": "The service contract is identical for every storefront; consent country continues to use storeCountryName.",
         "security": "The shared service receives existing PII fields but introduces no new destination or credential.",
         "sources": [{"section": "2", "note": "Shared service and enquiry counter invariants"}, {"section": "4", "note": "Two-line Joi and bike_type changes"}]
@@ -95,7 +95,7 @@
         "contracts": ["Call sendBookTestRideEmail before sendTestRideEvent.", "Salesforce has no store read or write role in this request."],
         "dependencies": ["BS-3803 supplies the selected shop and its dealer destination."],
         "decisions": [],
-        "tests": [{"specFile": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.spec.ts", "scenario": "Valid Send Request", "oracle": "The dealer-email call runs with the selected shop and the event call runs only after an is_valid response."}],
+        "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Valid Send Request", "oracle": "The dealer-email call runs with the selected shop and the event call runs only after an is_valid response."}],
         "markets": "The selected dealer comes from the market's BS-3803 store search.",
         "security": "PII travels only through the existing request path; Salesforce receives no store write-back.",
         "sources": [{"section": "2", "note": "Shared send isolation and Salesforce boundary"}, {"section": "3", "note": "Chosen send order"}]
@@ -116,7 +116,7 @@
         "contracts": ["bike_type is the comma-space string supplied by BS-3802.", "Unticked marketing consent records critical_updates only.", "Consent country remains storeCountryName."],
         "dependencies": ["BS-3802 supplies bike_type.", "BS-3812 supplies Bloomreach form copy."],
         "decisions": [],
-        "tests": [{"specFile": "testRideService test file", "scenario": "Customer profile receives two selected bike lines", "oracle": "The profile command includes the exact comma-space bike_type while the existing enquiry event remains unchanged."}],
+        "tests": [{"specFile": "integrations/test/testRide/testRideService.spec.ts", "scenario": "Customer profile receives two selected bike lines", "oracle": "The profile command includes the exact comma-space bike_type while the existing enquiry event remains unchanged."}],
         "markets": "Each market reads its own Bloomreach config and records its storefront country for consent.",
         "security": "No PII is logged and no new profile field beyond bike_type is introduced.",
         "sources": [{"section": "2", "note": "Consent-country contract"}, {"section": "7", "note": "Bloomreach config dependency"}]
@@ -163,16 +163,16 @@
       "evidence": {
         "narrative": "Write component tests first, then mount the section once BS-3801 establishes its final page path and slot.",
         "files": [
-          {"path": "<page file created by BS-3801>", "change": "modify", "detail": "Mount the contact section in the request-page layout."},
-          {"path": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.vue", "change": "create", "detail": "Implement fields, terms modal, validation, scrolling, and send orchestration."},
-          {"path": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.spec.ts", "change": "create", "detail": "Cover prefixes, terms, invalid scrolling, autofill, empty content, and valid send."},
-          {"path": "<a small dialling-code map module>", "change": "create", "detail": "Provide the fixed ISO-country telephone prefixes."}
+          {"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the contact section in the request-page layout."},
+          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue", "change": "create", "detail": "Implement fields, terms modal, validation, scrolling, and send orchestration."},
+          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "change": "create", "detail": "Cover prefixes, terms, invalid scrolling, autofill, empty content, and valid send."},
+          {"path": "components/brompton/molecules/TestRideRequestContact/diallingCodes.ts", "change": "create", "detail": "Provide the fixed ISO-country telephone prefixes."}
         ],
         "snippets": [],
         "contracts": ["Reuse SfModal, vee-validate, getElementScrollPosition, and the shared marketing label.", "Do not alter BS-3802 or BS-3803 controls."],
         "dependencies": ["BS-3801", "BS-3802", "BS-3803", "BS-3812"],
         "decisions": [{"id": "legal-empty-body", "status": "settled", "summary": "The terms panel may open empty until Legal publishes termsSheetBody."}],
-        "tests": [{"specFile": "components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.spec.ts", "scenario": "All contact-section behaviours from section 9", "oracle": "Prefixes, autofill, terms, invalid scrolling, no-send, and valid-send behaviour match the final requirements."}],
+        "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "All contact-section behaviours from section 9", "oracle": "Prefixes, autofill, terms, invalid scrolling, no-send, and valid-send behaviour match the final requirements."}],
         "markets": "Verify all fixed prefixes; UK and Global both use +44.",
         "security": "Form errors and missing copy logs must not contain field values or PII.",
         "sources": [{"section": "4", "note": "UI files and contracts"}, {"section": "9", "note": "Contact component verifier cases"}]
@@ -193,7 +193,7 @@
         "contracts": ["Keep getNextEnquiryId order, phone optionality, event bike_type, categories, and storefront consent country."],
         "dependencies": ["BS-3805 owns counter reordering and submission time."],
         "decisions": [],
-        "tests": [{"specFile": "testRideService test file", "scenario": "Page and overlay payload compatibility", "oracle": "Empty and non-empty date/time pass, profile bike_type is present, and existing consent and enquiry behaviour remains."}],
+        "tests": [{"specFile": "integrations/test/testRide/testRideService.spec.ts", "scenario": "Page and overlay payload compatibility", "oracle": "Empty and non-empty date/time pass, profile bike_type is present, and existing consent and enquiry behaviour remains."}],
         "markets": "The service preserves storeCountryName for every market.",
         "security": "No new sink, token, or logging of customer fields is introduced.",
         "sources": [{"section": "2", "note": "Service invariants"}, {"section": "9", "note": "Service verifier cases"}]

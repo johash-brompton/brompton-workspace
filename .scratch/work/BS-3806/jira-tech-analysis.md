@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `2.5` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: shop email (**sendBookTestRideEmail**), acknowledgement (**sendTestRideAcknowledgementEmail**), customer template id (**testRideCustomerEmailTemplateId**), shop template id, Engage campaign (`Try Brompton Test Ride Customer Email`), BS-3807 panel.
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,96 +11,89 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-After the shop email is accepted, send the customer an acknowledgement at the address they typed, with the market subject, the heading, the shop details, the models, and the preparation notes. The store-page Book a Test Ride form sends the same shop email it sends today.
-
----
-
 ### Bloomreach Engage
-- Bloomreach Engage is the email system that already sends the shop its copy of a test-ride request.
-- The person who owns that shop campaign creates `Try Brompton Test Ride Customer Email` before release, with sender rides@brompton.com and display name Brompton.
-- The template prints the `subject` parameter, hides Call store when the phone URL is empty (`call_store_url`), and shows no date.
-- The same person publishes a version for every language the shop email already sends, including `fr` for France, `ja` for Japan, and `en_UK` for the United Kingdom and Global.
-- When a version is missing, the website still sends the mapped language code and does not substitute `en_UK`.
-- The template was not opened for this analysis.
+- These changes land once BS-3805 is merged.
+- A `Try Brompton Test Ride Customer Email` campaign will have to be created before release by the person who owns the shop campaign, with sender rides@brompton.com and display name Brompton
+  - The template should print the `subject` parameter and show no date
+  - Call store should be hidden when `call_store_url` is empty
+- A template version should be published for every language the shop email already sends, including `fr` for France, `ja` for Japan, and `en_UK` for the United Kingdom and Global
+- **Assumption**: The template was not opened for this analysis. A missing language version stays a miss, because the website sends the mapped language code and does not substitute `en_UK`.
 
-### `integrations/src/testRide/types.ts`
-- `TestRideCoonfiguration` at lines 31-36 gains `testRideCustomerEmailTemplateId` as a string.
-- Add `TestRideAcknowledgementParams` with these fields.
-  - `customerEmail`, `storeName`, `street`, `city`, `zipCode`, `country`, `phone`
-  - `latitude`, `longitude`, `models`
-  - `subject`, `heading`, `confirmationBody`
-  - `whatToExpectContact`, `whatToExpectIdAndCard`, `whatToExpectSecurityHold`
-  - `callStoreLabel`, `directionsLabel`
-- `BookTestRideEmailParams` at lines 1-12 keeps its current fields.
+### integrations\src\testRide\types.ts
+- **testRideCustomerEmailTemplateId** should be added as a string to **TestRideCoonfiguration** between lines 31 and 36
+- A **TestRideAcknowledgementParams** interface should be added with these fields:
+  - `customerEmail`, `storeName`, `street`, `city`, `zipCode`, `country`, `phone`, `latitude`, `longitude`
+  - `models`, `subject`, `heading`, `confirmationBody`
+  - `whatToExpectContact`, `whatToExpectIdAndCard`, `whatToExpectSecurityHold`, `callStoreLabel`, `directionsLabel`
+- **BookTestRideEmailParams** will have to be maintained as-is
 
-### `integrations/src/testRide/testRideService.ts`
-- Add `sendTestRideAcknowledgementEmail` and `validateTestRideAcknowledgementParams`.
-- `sendBookTestRideEmail` at lines 61-101 and `validateBookTestRideEmailParams` at lines 247-268 stay as they are.
-- `recepientEmail` keeps its spelling on `TransactionalEmailParams` at `integrations/src/service/types.ts` line 159. The value is the customer address.
-- When `testRideCustomerEmailTemplateId` is empty, the method logs only `TestRideService/sendTestRideAcknowledgementEmail: missing template id`, sets the response status to 500, and returns `{ status: 500, is_valid: false }` without calling Engage.
-- The post uses campaign name `Try Brompton Test Ride Customer Email`, the customer template id, a fresh `emailParams` object, and `recepientEmail`.
-  - `subject`, `heading`, `models`
-  - `lead`
-  - `what_to_expect_contact`, `what_to_expect_id_and_card`, `what_to_expect_security_hold`
-  - `call_store_label`, `directions_label`
-  - `store` (`name`, `address`, `phone`)
-  - `call_store_url`, `directions_url`
-- The `triggerTransactionalEmail` call omits `language`, and `getLanguage` supplies the mapped code.
-- `lead` replaces every `[store]` in `confirmationBody` with `storeName`.
-- `subject` is the finished string from the page. That includes `Your test ride request` when the market value is blank.
-- `models` is the string the page passed: `Any model`, or the chosen labels joined with a comma and a space. This service does not look up bikes.
-- `store.address` trims `street`, `city`, `zipCode`, and `country`, drops a blank part, and joins the rest with a comma and a space.
-- The method trims `phone` into `store.phone` and builds `call_store_url` as `tel:` plus that phone with the spaces removed.
-- When `phone` is empty, both of those strings are empty, and `directions_url` still uses the coordinates.
-- `directions_url` is `encodeURI` applied to `https://www.google.com/maps/dir/?api=1&destination=` plus `latitude`, a comma, and `longitude`.
-- When `triggerTransactionalEmail` returns `is_valid` false, the method returns that object. A valid send returns `{ status: 200, is_valid: true }`.
-- `validateTestRideAcknowledgementParams` uses Joi. It requires `customerEmail` to be an email and requires the other acknowledgement fields. `street`, `city`, `zipCode`, `country`, and `phone` may be empty strings. `.unknown(true)` allows an extra key.
-- When validation fails, the method logs only `TestRideService/validateTestRideAcknowledgementParams validation error` and returns false.
-- `getNextEnquiryId` stays uncalled, and the posted params have no enquiry id.
-- This method uses the shop fields it was given and leaves `sf_results` on Find a Store.
+### integrations\src\testRide\testRideService.ts
+- **sendTestRideAcknowledgementEmail** and **validateTestRideAcknowledgementParams** should be added
+- When the customer template id is empty, the acknowledgement should log only `TestRideService/sendTestRideAcknowledgementEmail: missing template id`, set the response status to 500, and return `{ status: 500, is_valid: false }` without calling Engage
+- **triggerTransactionalEmail** should be called with the campaign name `Try Brompton Test Ride Customer Email`, the customer template id, and no `language`, so **getLanguage** supplies the mapped code
+  - The customer address should be passed as `recepientEmail`, the spelling from line 159 of `integrations/src/service/types.ts`
+- A fresh `emailParams` object should be posted with these keys:
+  - `subject`, `heading`, `models`, `lead`
+  - `what_to_expect_contact`, `what_to_expect_id_and_card`, `what_to_expect_security_hold`, `call_store_label`, `directions_label`
+  - `store` (`name`, `address`, `phone`), `call_store_url`, `directions_url`
+- `lead` should replace every `[store]` in **confirmationBody** with **storeName**
+- `subject` and `models` should be passed as the finished strings from the page
+  - `subject` is `Your test ride request` when the market value is blank
+  - `models` is `Any model`, or the chosen labels joined with a comma and a space
+- `store.address` should trim `street`, `city`, `zipCode`, and `country`, drop a blank part, and join the rest with a comma and a space
+- `phone` should be trimmed into `store.phone`, and `call_store_url` should be `tel:` plus that phone with the spaces removed
+  - When `phone` is empty, both strings are empty and `directions_url` still uses the coordinates
+- `directions_url` should be `encodeURI` applied to `https://www.google.com/maps/dir/?api=1&destination=` plus `latitude`, a comma, and `longitude`
+- When **triggerTransactionalEmail** returns `is_valid` false, that object should be returned, and a valid send should return `{ status: 200, is_valid: true }`
+- **validateTestRideAcknowledgementParams** should use Joi to require `customerEmail` as an email and every other acknowledgement field
+  - `street`, `city`, `zipCode`, `country`, and `phone` may be empty strings, and `.unknown(true)` allows an extra key
+  - On failure it should log only `TestRideService/validateTestRideAcknowledgementParams validation error` and return false
+- **getNextEnquiryId** should not be called from the acknowledgement, so the posted params carry no enquiry id
+- **sendBookTestRideEmail**, **validateBookTestRideEmailParams**, and `sf_results` on Find a Store will have to be maintained as-is
 
-### `integrations/src/testRide/index.ts`
-- Export `sendTestRideAcknowledgementEmail` beside `sendTestRideEvent` at lines 11-13, awaiting `context.client` as that handler already does.
-- `sendBookTestRideEmail` at lines 7-9 and `onCreate` at lines 21-61 keep their current handlers.
+### integrations\src\testRide\index.ts
+- **sendTestRideAcknowledgementEmail** should be exported beside **sendTestRideEvent** in lines 11 to 13, awaiting `context.client` the way that handler does
+- **sendBookTestRideEmail** and **onCreate** will have to be maintained as-is
 
-### `composables/useRandem/types/index.ts`
-- `UseRandemErrors` at lines 30-34 gains `sendTestRideAcknowledgementEmail: Error`.
-- `TestRideAcknowledgementParams` is repeated here with the same fields, the way `BookTestRideParams` already copies the shop email params.
-- `UseRandemInterface` at lines 167-172 gains `sendTestRideAcknowledgementEmail`.
-- `BookTestRideParams` at lines 95-106 and `phone` at line 62 keep their current definitions.
-- The file keeps that local field list and does not import `integrations/src`.
+### composables\useRandem\types\index.ts
+- `sendTestRideAcknowledgementEmail: Error` should be added to **UseRandemErrors** between lines 30 and 34
+- **TestRideAcknowledgementParams** should be repeated here with the same fields, the way **BookTestRideParams** copies the shop email params, with no import from `integrations/src`
+- **sendTestRideAcknowledgementEmail** should be added to **UseRandemInterface** between lines 167 and 172
+- **BookTestRideParams** and the `phone` field will have to be maintained as-is
 
-### `composables/useRandem/index.ts`
-- The new error key starts as `null` at lines 23-31.
-- `sendTestRideAcknowledgementEmail` goes beside `sendBookTestRideEmail` at lines 127-141, and the return block at lines 170-180 includes it.
-- When the call throws, or when `is_valid` is false, the catch calls `Logger.error` with `useRandem/sendTestRideAcknowledgementEmail` and no second argument, then sets only the new error key.
-- The close check at `StoreFinderBTRF.vue` line 231 keeps reading `error.sendBookTestRideEmail`.
-- When the BS-3804 submit handler exists, it calls this method after `sendBookTestRideEmail` returns `is_valid: true`.
-- After that shop send has succeeded, a failed acknowledgement still lets the caller run `sendTestRideEvent` and open the BS-3807 panel.
-- The request page stays on BS-3804. `StoreFinderBTRF.vue` keeps calling `sendBookTestRideEmail` and does not call `sendTestRideAcknowledgementEmail`.
+### composables\useRandem\index.ts
+- The new error key should start as `null` between lines 23 and 31
+- **sendTestRideAcknowledgementEmail** should be added beside **sendBookTestRideEmail** between lines 127 and 141, and returned from the block between lines 170 and 180
+- When the call throws, or `is_valid` is false, the catch should call **Logger.error** with `useRandem/sendTestRideAcknowledgementEmail` and no second argument, then set only the new error key
+- **Assumption**: The BS-3804 submit handler calls the acknowledgement only after the shop email returns `is_valid: true`, and a failed acknowledgement still lets it run **sendTestRideEvent** and open the BS-3807 panel. If this story merges first, the acknowledgement is exported and no page calls it yet.
+- **StoreFinderBTRF.vue**, its close check on `error.sendBookTestRideEmail`, and its single call to the shop email will have to be maintained as-is
 
-### `middleware.config.js`
-- `testRideCustomerEmailTemplateId` is set from `process.env.TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID` beside line 279.
-- The shop template id line keeps its current expression.
-- The client `env` map in `nuxt.config.js` does not receive this variable, because this file reads `process.env` on the server.
+### middleware.config.js
+- **testRideCustomerEmailTemplateId** should be set from `process.env.TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID` beside line 279
+- The shop template id line and the client `env` map in **nuxt.config.js** will have to be maintained as-is
 
-### `.vuestorefrontcloud/docker/api.Dockerfile`
-- `ARG TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID` goes after line 59.
-- `ENV TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID=${TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID}` goes after line 119.
-- The shop `ARG` and `ENV` keep their current names.
+### .vuestorefrontcloud\docker\api.Dockerfile
+- `ARG TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID` should be added after line 59
+- `ENV TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID=${TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID}` should be added after line 119
+- The shop `ARG` and `ENV` names will have to be maintained as-is
 
-### `.github/workflows/deploy-vue-storefront-cloud.yml`
-- The build-arg list at line 327 and the env block at line 395 both gain the customer template id.
-- The expression is `vars[format('{0}_TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID', needs.setup.outputs.instance)]`.
-- The shop id is a `vars` entry, so this id is a `vars` entry too.
+### .github\workflows\deploy-vue-storefront-cloud.yml
+- The customer template id should be added as a `vars` entry, like the shop id, to the build-arg list in line 327 and the env block in line 395
+  - The expression is `vars[format('{0}_TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID', needs.setup.outputs.instance)]`
+- The shop template id expression will have to be maintained as-is
 
-### `README.md`
-- Name `TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID` beside line 141.
-- That line names the server variable, with no client `NUXT_ENV_` alias beside it.
+### README.md
+- `TEST_RIDE_CUSTOMER_EMAIL_TEMPLATE_ID` should be listed beside line 141 as a server variable, with no client `NUXT_ENV_` alias
 
-### `integrations/test/testRide/testRideService.spec.ts`
-- This new file locks the customer recipient, the posted payload, a missing template id, a failed Engage result, and the absence of a counter call.
-- Construct the service with `new TestRideService(config)`, because `getInstance` caches the first configuration for the process.
+### integrations\test\testRide\testRideService.spec.ts
+- This new file should construct the service with `new TestRideService(config)`, because **getInstance** caches the first configuration for the process
+- A test can be added that checks a full UK request posts the campaign name, the customer template id, the customer address as `recepientEmail`, and no `language`
+  - `lead` is `Covent Garden will contact you shortly.` and `call_store_url` is `tel:02079460958`
+- A test can be added that checks a blank `zipCode` is dropped from `store.address` and `models` `C Line, P Line` is posted as given
+- A test can be added that checks an empty `phone` empties `store.phone` and `call_store_url`, keeps `directions_url`, and posts no date, enquiry id, or shop email
+- A test can be added that checks a failed Engage result is returned to the caller
+- A test can be added that checks an empty customer template id skips Engage and returns `{ status: 500, is_valid: false }`
+- A test can be added that checks an invalid `customerEmail` skips Engage and logs only the fixed validation string
 ````
 
 ---

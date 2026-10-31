@@ -10,7 +10,7 @@ metadata:
  version: "3.1.0"
 ---
 
-> **Brompton workspace:** Before rewriting any text in this workspace, also read [brompton-overrides.md](brompton-overrides.md) in this folder. Those overrides win when they conflict with a pattern below.
+> **Brompton workspace:** Before rewriting any text in this workspace, also read [brompton-overrides.md](brompton-overrides.md) in this folder. Those overrides win when they conflict with a pattern below, and their scope table lists every humanized output. Rewrite each scoped section as it is drafted. The artifact stays clean, and the chat reply adds one line per rewritten file: `Humanizer: <file> sections <list>, <n> tells removed (§ids)`.
 
 ## Selective reference loading
 

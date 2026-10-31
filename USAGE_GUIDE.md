@@ -4,7 +4,7 @@ This workspace runs the Brompton ticket workflow in Cursor or Claude Code. The w
 
 It is built on **Andrej Karpathy's 5-Pillar AI Engineering Playbook** (Software 3.0, 3-Layer Compounding LLM Wiki, Spec Invariants, Red-Green Verifier Loops, and the 8 `AGENTS.md` Rules), the **Firstmate Pattern** (Scout Mode vs. Ship Mode), and the **Ponytail 7-Rung Resolution Ladder**.
 
-Eight outputs get a writing pass from `.cursor/skills/humanizer/` before they are saved: the Product Owner question fence, the explanatory sentences in the Jira Technical Analysis, pull request summaries, the QA "what was built" list, `/teach` explanations, the walkthrough and triage prose in `brief.md`, the "How to Defend This in Refinement" sections, and later prose edits to this guide and `README.md`. The Jira block keeps its recommendation, divider, and system or file sections, and the writing pass rewrites the sentences around them. The skill compares sibling stories and runs `scripts/audit-jira-prose.mjs` before the artifact is complete. `brompton-overrides.md` keeps those headings, fences, checklists, paths, and sizing strings such as `BS-XXXX (Y.Y SP — scope)` unchanged.
+The outputs that get a writing pass from `.cursor/skills/humanizer/`, and the step that runs it, are listed only in the scope table of [`brompton-overrides.md`](.cursor/skills/humanizer/brompton-overrides.md).
 
 ---
 
@@ -51,7 +51,7 @@ npm run setup
 ```
 *(On Windows PowerShell, `.\scripts\setup-workspace.ps1` runs the same Node script.)*
 
-It does five things. It mirrors `.cursor/skills/` and `.cursor/agents/` into `.claude/` so Claude Code finds the same skills and subagents. It installs the shell safety hook for Cursor (`.cursor/hooks.json`); Claude Code reads the tracked `.claude/settings.json`, and both run `scripts/hooks/guard-shell.mjs`, which blocks `git commit`, `git push`, `gh pr` writes, and mutating Jira calls. When `.git/` is present, it installs local `post-merge` and `post-checkout` Git hooks so every future `git pull` re-syncs `.claude/` and `.cursor/hooks.json` automatically. It writes the Graphify MCP config for both tools from `scripts/mcp.template.json`, using the paths on your machine. It also reports which product repositories it found. When none are present, the workflow still runs from `.wiki/` alone.
+It does five things. It mirrors `.cursor/skills/` and `.cursor/agents/` into `.claude/` so Claude Code finds the same skills and subagents. It installs the shell safety hook for Cursor (`.cursor/hooks.json`); Claude Code reads the tracked `.claude/settings.json`, and both run `scripts/hooks/guard-shell.mjs`, which blocks `git commit`, `git push`, `gh pr` writes, and mutating Jira calls in product repositories. In the workspace repo it lets agents commit, push a feature branch, and open or merge a PR, but never push `main` or force-push. When `.git/` is present, it installs local `post-merge` and `post-checkout` Git hooks so every future `git pull` re-syncs `.claude/` and `.cursor/hooks.json` automatically. It writes the Graphify MCP config for both tools from `scripts/mcp.template.json`, using the paths on your machine. It also reports which product repositories it found. When none are present, the workflow still runs from `.wiki/` alone.
 
 To pull workflow, `.wiki/`, and ticket updates from teammates at any time without losing local uncommitted ticket edits, run:
 
@@ -225,6 +225,7 @@ When the Jira issue type is **Bug** (or you need a root-cause breakdown before c
   8. **Human Review Gate**: Dashboard `manifest.json` gets `ticketType: "BUG"`, `bugTriage`, and `devStoryPoints`. Jira stays read-only.
 - **Files Generated in `.scratch/work/<TICKET-ID>/`**:
   - `brief.md` (from `bug-brief.template.md`): Intake, causal Mermaid, RCA hypothesis table, defendability pitch, fix blast-radius matrix, Bug 3-Bucket summary.
+  - For a security advisory (`/triage-bug SEC-<advisory-id> --advisory`), `brief.md` comes from `advisory-brief.template.md` instead: advisory intake, exposure path, a runtime and dependency inventory read from `origin/dev`, an exposure and remediation matrix, and verification steps. The manifest uses `ticketType: "SECURITY"`.
   - `po-questions.md`: Copy-ready `@QA` repro requests and/or `@PO` behavior/priority questions.
   - `jira-tech-analysis.md`: House-format root cause and fix plan for the Jira Technical Analysis field.
   - `agent-tech-spec.md`: Full 9-Point AI-Agent Spec for `/implement-ticket`.
@@ -276,7 +277,7 @@ Once you are ready to populate the Jira **Technical Analysis** field (`customfie
   - Formula: Base Scope + UI/SDK + CMS/External + SSR/Blast-Radius (`0.5` increments)
   - Complexity Tier: **S** (`0.5–1.5`), **M** (`2.0–3.5`), **L** (`4.0+` or cross-repo)
 - **What You Get**:
-  1. **`jira-tech-analysis.md`**: The block you paste into the Jira Technical Analysis field. It opens with the recommended change, then a divider, then one section for each external system or repository file this story changes. Paths, symbols, and the line numbers the next change needs stay in that block. The story-point table stays under the fence and is not part of the paste. The skill compares sibling stories and runs `node scripts/audit-jira-prose.mjs BS-XXXX`. A missing divider, an empty section, an unlabelled either/or, or sizing arithmetic fails that audit. Rhythm and repeated wording stay warnings. Older analyses stay in their ticket folders until you run `/technical-analysis` for that ticket again.
+  1. **`jira-tech-analysis.md`**: The block you paste into the Jira Technical Analysis field. It follows the engineering manager's sample: one section for each external system or repository file this story changes, with no opening paragraph. Each bullet says what can be, should be, or will have to be changed, with the line number inline. Current state starts with "Currently" and carries its change, and one bullet per file lists what stays as it is. When another ticket must merge first, the first bullet says so. The story-point table stays under the fence and is not part of the paste. The skill compares sibling stories, runs a deletion-only pass, and runs `node scripts/audit-jira-prose.mjs BS-XXXX`. A bullet that describes code without a change (`STATE_WITHOUT_CHANGE`), more than one keep-as-is bullet (`KEEP_SPRAWL`), an "if it is already there" instruction (`CONDITIONAL_INSTRUCTION`), an unstated `dependsOn` ticket (`MISSING_DEPENDENCY`), an empty section, an unlabelled either/or, or sizing arithmetic fails that audit. Rhythm, repeated wording, an unmarked current state, and a file with no line number stay warnings. Older analyses stay in their ticket folders until you run `/technical-analysis` for that ticket again.
   2. **`agent-tech-spec.md`**: Full 9-point spec (invariants, exact files and lines, blast radius, red-green verifier) for `/implement-ticket` and `/senior-review`. Each unit-test row names the input, the result the story requires, and the changed line that test must catch.
   3. **`implementation-plan.json`**: The adaptive map for the Technical Analysis meeting. Its main spine shows how the finished change runs, while numbered build steps attach to the runtime areas they modify. Each ticket gets its own topology and concrete labels. The evidence drawer carries exact files, external systems, tests, decisions, market rules, security constraints, and any spec-backed code excerpts. `node scripts/audit-implementation-blueprint.mjs BS-XXXX` rejects generic labels and fails when the plan disagrees with the agent spec or manifest.
   4. **`manifest.json` field `devStoryPoints`**: Total, tier, four factor scores, rationale, and reference tickets. `artifacts.implementationPlan` points at the adaptive plan.
@@ -302,7 +303,7 @@ When Product answers (or you decide to code against the documented **Working Fal
   6. **Step 5 (Lint & Postman Sync)**: Runs ESLint/TypeScript checks and updates Postman collections if API contracts changed.
   7. **Step 5b (Local browser smoke)**: After the linters pass, a chat that has browser tools opens the local storefront and runs the visible checks from the QA smoke list in `agent-tech-spec.md`. It writes pass or fail into `pr-and-qa-handover.md` with the URL, the locale, and what was on the page. `LOCALHOST_ISO_CODE` is a shop key such as `DE` or `JP`, which loads `de-DE` or `ja-JP`. A locale string such as `de-DE` leaves the page on US English. Restart the dev server to change language. One server runs one language, and the Windows hosts file can stay as it is. Do not submit a form that emails a dealer, takes a payment, or places an order. On a booking story, read the outgoing field and stop before send. Payment, financing, and a dealer email that actually sends stay with the person testing. A dashboard Run here job starts `agent -p` with no browser attached, so the handover says the page was not opened. The check looks at the copy this story changes. The map article, the store-type list, and a parked story can stay in English. On `localhost:3000` the shop name stays United States, and a foreign city or the American default city still passes.
   8. **Step 6 (Handover Generation)**: Writes the pull request description, the `@QA` steps, and the Step 5b smoke record into `.scratch/work/<TICKET-ID>/pr-and-qa-handover.md`.
-  The agent never runs `git commit` or `git push`. You keep control of Git.
+  The agent never runs `git commit` or `git push` in a product repository. You keep control of product Git. Workflow changes in this workspace repo are different: the agent commits them on a `workflow/<slug>` branch and merges them through a PR (see `AGENTS.md` §5).
 
 ---
 
@@ -365,7 +366,7 @@ Skills name a capability tier. You pick the concrete model in whichever tool you
 
 | Workflow Task / Skill | Default Tier | When to Switch to Tier Deep | When to Escalate to the largest available model |
 | :--- | :--- | :--- | :--- |
-| `/bearings`, `/wiki-lint`, `/extract repo-map` | **Fast** | Rarely needed | Not needed |
+| `/bearings`, `/wiki-lint`, `/extract-architecture repo-map` | **Fast** | Rarely needed | Not needed |
 | `/teach-me` | **Fast** | Deep multi-composable SSR hydration flows | Complex cross-repo architecture debugging |
 | `/refine-story` | **Standard** | Reconciling 3–9 sibling stories in an Epic | Reconciling **10+ stories** with conflicting prototype & edit histories |
 | `/triage-bug` | **Standard** | Multi-repo regressions or deep blast-radius RCA | Nuxt 2 `ssrRef` hydration bugs, **2+ repos**, or **checkout/payment** (Adyen, CycleScheme, JobRad) defects |

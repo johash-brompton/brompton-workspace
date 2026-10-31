@@ -5,7 +5,7 @@
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3798",
   "ticketType": "EPIC",
   "workflowStage": "BLOCKED_ON_PO",
-  "recommendedModel": "Grok 4.7 xhigh",
+  "recommendedModel": "Tier Deep",
   "frontierEscalationRecommended": true,
   "frontierEscalationReason": "15 child stories (BS-3799 to BS-3813) with conflicting acceptance criteria and a 300-mile store-search ceiling.",
   "targetRepositories": [

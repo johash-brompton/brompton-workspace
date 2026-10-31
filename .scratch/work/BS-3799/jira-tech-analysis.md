@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: S — `1.5` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: participating shop (both flags `true`), participating list (**getParticipatingTestRideStores**), market result (**getMarketTestRideAvailability**: `present`, `empty`, `unknown`), entry points (test-ride bar, article card, bike-page links), 300-mile sentence.
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,20 +11,28 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-A shop stays on the test-ride list when `Test_Ride__c` and `Show_Email_on_COM__c` both lowercase to `true`. The bar, the article card, and the bike-page links hide only when a complete market list succeeds and that list has no such shop.
-
----
-
-### `composables/useStoreFinder/getParticipatingTestRideStores.ts`
-- Add `getParticipatingTestRideStores`. It calls `checkTestRidesAvailableAtStore` (`composables/useStoreFinder/helpers/index.ts` lines 116-119) and keeps the same shop object when both flags pass.
-  - A shop with no `locationInformation`, a missing flag, or a value other than `true` drops out.
-  - A blank email stays on the list. This function does not read `emailAddress`, `Show_on_Dealer_Locater__c`, or `Level__c`, and it does not sort.
-- Add `getMarketTestRideAvailability`. A `Global` market, a missing market, or a missing list returns `unknown`, so the entry points stay visible. A successful list with no participating shop returns `empty`, which is the only result that hides them. A longer list returns `present`.
-- The market check hands the page that three-way result and withholds the shop records, because those records contain email and phone.
-- BS-3803 shows the 300-mile sentence after a successful nearby search returns no participating shop. BS-3812 stores that sentence.
-
 ### Randem Retail
-- **Assumption**: No complete market-list operation exists on `composables/useRandem` at `dev` @ `0a068e28`. Leave the live call unwritten, and leave the entry points visible, until Randem publishes a path whose empty array means the market has no shops. Then add that call on the existing token. `GET /distance/nearby` remains the 300-mile search and must not decide that a market is empty.
+- **Assumption**: No complete market-list operation exists on *useRandem* at `dev` @ `0a068e28`, so the live call is left unwritten and the entry points stay visible. A call on the existing token can be added once Randem publishes a path whose empty array means the market has no shops.
+- The 300-mile `GET /distance/nearby` search will have to be maintained as-is, and it should not decide that a market is empty
+
+### composables\useStoreFinder\getParticipatingTestRideStores.ts
+- A new file should export **getParticipatingTestRideStores**, which calls **checkTestRidesAvailableAtStore** and keeps the same shop object when `Test_Ride__c` and `Show_Email_on_COM__c` both lowercase to `true`
+  - A shop with no `locationInformation`, a missing flag, or any other value should drop out
+  - `null`, `undefined`, and `[]` return `[]`, and the input order and objects are kept
+  - BS-3803 shows the 300-mile sentence when this list comes back empty after a successful nearby search
+- **getMarketTestRideAvailability** should return `unknown` for `Global`, a missing market, or a missing list, `empty` for a successful list with no participating shop, and `present` otherwise
+  - Only `empty` hides the test-ride bar, the article card, and the bike-page links
+- The page should receive only that three-way result and not the shop records, because those records contain email and phone
+- `emailAddress`, `Show_on_Dealer_Locater__c`, `Level__c`, **getFilteredStores**, and the incoming order will have to be maintained as-is, with no read, call, or sort here
+
+### tests\unit\composables\useStoreFinder\getParticipatingTestRideStores.spec.ts
+- This new spec needs no logger mock, because the helper does not log
+- A test can be added that checks a shop with both flags `'true'`, or both `'TRUE'`, is kept as the same object
+- A test can be added that checks a `'false'` Test ride flag, a missing show-email flag, or a `'false'` show-email flag drops the shop
+- A test can be added that checks a shop with both flags `'true'` and `emailAddress: ''`, or with dealer-locator `'false'` and no `Level__c`, stays on the list
+- A test can be added that checks a shop without `locationInformation` or without `attributes` is dropped without throwing, and `null`, `undefined`, and `[]` return `[]`
+- A test can be added that checks `[eligibleA, ineligible, eligibleB]` returns `[eligibleA, eligibleB]` with the input unchanged
+- A test can be added that checks **getMarketTestRideAvailability** returns `unknown` for `Global` and for a `null` or `undefined` list, `empty` for `[]` or a Test-ride-only shop, and `present` for a flagged shop
 ````
 
 ---

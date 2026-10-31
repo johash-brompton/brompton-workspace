@@ -3,17 +3,16 @@ name: stow-knowledge
 description: Post-ticket knowledge compounding skill. Sweeps newly discovered codebase facts, cross-system invariants, edge cases, and Architecture Decision Records (ADRs) from a refined or completed ticket (.scratch/work/<TICKET-ID>/) into the 3-Layer LLM Wiki (.wiki/) and logs the update in .wiki/LOG.md. Use when the user invokes /stow, /stow-knowledge, or finishes refining/implementing a ticket.
 ---
 
-# `/stow` — Post-Ticket Knowledge Compounding Skill
+# `/stow-knowledge` — Post-Ticket Knowledge Compounding Skill
 
 Compounds knowledge from `.scratch/work/<TICKET-ID>/` and recent codebase exploration into the persistent **Layer 2 Karpathy LLM Wiki** (`.wiki/`) so every future ticket starts smarter.
 
 ## 1. Model Fit Banner
-Always output this banner first:
-- `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Writes Only to .wiki/ and .scratch/work/)`
+The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Writes Only to .wiki/ and .scratch/work/)`; nothing else goes above the report.
 
 ## 2. Knowledge Compounding Checklist
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 1: Read `.scratch/work/<TICKET-ID>/` (`brief.md`, `po-questions.md`, `jira-tech-analysis.md`, `pr-and-qa-handover.md`)
 - [ ] Step 2: Read `.wiki/INDEX.md` and target `.wiki/architecture/`, `.wiki/domain/`, `.wiki/invariants/`, and `.wiki/decisions/` files

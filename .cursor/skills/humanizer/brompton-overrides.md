@@ -1,56 +1,49 @@
 # Brompton overrides for Humanizer
 
-Read this file together with `SKILL.md` in this folder before rewriting any Brompton workflow text. Humanizer removes signs of AI writing. These overrides say where that rewrite is allowed, and where a Brompton rule wins.
+Read this file together with `SKILL.md` in this folder before rewriting any Brompton workflow text. Humanizer removes signs of AI writing. These overrides say where that rewrite is allowed, and where a Brompton rule wins. The scope table below is the only list of humanized outputs; every other file points here.
 
-Humanizer runs in **embedded mode** inside a skill: return only the final text, then continue the skill. Do not print the draft, the critique, or a pattern list into the artifact or the chat.
+Humanizer runs in **embedded mode** inside a skill. Rewrite each scoped section as soon as you draft it, then continue the skill. Do not print the draft, the critique, or a pattern list. The artifact stays clean. The chat reply gets one footer line per file you rewrote: `Humanizer: <file> sections <list>, <n> tells removed (§ids)`, for example `Humanizer: brief.md sections 1.1, 2.1, 4, 3 tells removed (§1, §8, §19)`. Write `0 tells removed` when nothing changed, so a skipped pass is visible.
 
 ## Precedence
 
 When a Humanizer pattern and a Brompton rule disagree, keep the Brompton rule and rewrite around it.
 
-1. **Dashboard structure is fixed.** `dashboard/server.mjs` splits artifacts on heading numbers and fence order. Do not rename, renumber, remove, or change the case of:
-   - `brief.md` sections `## 1.` through `## 4.`, subsections `### 2.1`, `### 2.2`, `### 2.3`, and `### Bucket A`, `### Bucket B`, `### Bucket C` (Humanizer §20 and §24 do not apply to these headings).
-   - The four-backtick `markdown` fences. In `po-questions.md` the first fence is the Product Owner block. In `pr-and-qa-handover.md` the first fence is the pull request and the second fence is the QA handover. Their order and wrapper must stay.
-   - The Jira Technical Analysis house format: the opening recommendation, the `---` divider, and each `###` section named for an external system or a repository-relative path. Technical-analysis gate 1 requires those section titles. Do not rename them into customer-journey headings.
-2. **Template labels stay bold.** These labels are part of the template, so Humanizer §19 does not strip them: `**Option A (...)**`, `**Option B (...)**`, `**Why we need a decision**`, `**Recommended fallback if we need to proceed before a decision**`, `**Open choice**`, `**Assumption**`, `**Dev Total SPs**`, `**Q:**`, `**Your Answer**`, `**Point 1**`, `**Point 2**`, `**Point 3**`, `**What we reuse**`, `**Alternative we rejected & why**`, `**System invariants protected**`, and `**Local browser smoke (dev machine)**`. Do not add any new bold. Paths, symbols, and line numbers inside the Jira fence stay as written.
-3. **Some dashes stay.** Humanizer §8 does not apply to `BS-XXXX (Y.Y SP — scope)` sizing strings (technical-analysis gate 6 and `manifest.json`), the Model Fit banner, inline code, fenced code, paths, ticket IDs, commit SHAs, line citations, or Mermaid. Replace every other em dash or en dash in the scoped prose with a period, comma, colon, or parentheses.
-4. **Required context is not filler.** Humanizer §26 does not apply to a first-use plain-English definition of a Brompton or platform term (rule `00-core-colleague-and-safety`), or to the Product Owner paragraph under **Why we need a decision**.
-5. **Epistemic separation.** Do not merge a sentence of Jira text with a sentence of code reality or with a Working Fallback or probable cause. Keep hedges that carry a real limit: "Probable", a Confidence level, "provisional", and a Fail Loud caveat. Humanizer §9 and §25 already allow these.
-6. **No telegraphic output.** Every kept sentence still needs a subject, a verb, and an outcome. When Humanizer §2 would leave a fragment and rule `00` forbids fragments, keep the full sentence. A Jira field-schema bullet may stay a name and a type, such as `Primary CTA Label (String)`.
-7. **Fixed shapes are not forced triads.** The three pitch points and the Option A / Option B pair stay, because the template asks for them. Humanizer §6 still applies inside a point: each point must add a distinct claim, and a list of three decorative examples should be cut.
-8. **No new facts.** A ticket ID, story-point value, timestamp, person name, file path, line number, or SHA must already be in the draft. If a sentence needs a detail you do not have, write a simpler sentence.
-9. **Gate 2 and Humanizer agree.** A QA bullet may be an imperative sentence ("Open the page on the UK shop and confirm the hero appears."). It may also name a different subject each time. Never start three or more bullets in a row with the same words, such as "The tester". Join related clauses with because, when, while, or so instead of chopping them into six-word sentences.
-10. **Section 2.2 labels take full sentences.** After **What we reuse**, **Alternative we rejected & why**, and **System invariants protected**, write finite verbs. A bare list of ticket IDs or noun phrases fails rule `00`.
-11. **No split contrasts.** Do not write "It does X. It does not do Y." when nobody claimed Y (Humanizer §1). State X, and keep the negative only when it corrects a real belief or a limit the reader must know.
-12. **A zero-question PO fence is one or two sentences.** When `openPoQuestionsCount` is 0, the fence says that no product decision is open, plus any non-Product dependency such as Legal copy or an Engage template edit. It never restates the acceptance criteria back to the Product Owner (Humanizer §26).
-13. **Jira analysis uses the technical reference set.** Before rewriting a Jira Technical Analysis fence, read `references/technical-prose-signals.md`, `references/editorial-strategies.md`, and `references/jira-quality-standard.md`. Keep the recommendation, the divider, and the system or file sections. Humanize the explanatory sentences around them. Spend context only on this story, and stop at the reasoning completion point.
-14. **Cross-ticket repetition is an editorial failure.** Compare sibling Jira analyses before finishing. Fixed headings and contractual wording may repeat. A copied explanation, disclaimer, glossary sentence, QA cadence, or sizing formula must be removed or replaced with evidence specific to this story. Do not rotate boilerplate through synonyms.
+1. **Dashboard structure is fixed.** `dashboard/server.mjs` and `dashboard/ticket-artifacts.mjs` split artifacts on heading numbers and fence order. Each template opens with an HTML comment naming its load-bearing headings. Do not rename, renumber, remove, or reorder:
+   - `brief.md` sections `## 1.` through `## 4.`, subsections `### 2.1`, `### 2.2`, `### 2.3`, and `### Bucket A`, `### Bucket B`, `### Bucket C` (Humanizer §20 and §24 do not apply to them).
+   - The four-backtick `markdown` fences. In `po-questions.md` the first fence is the Product Owner block. In `pr-and-qa-handover.md` the first fence is the pull request and the second is the QA handover, and the three `##` titles stay byte-exact.
+   - The Jira Technical Analysis house format: each `###` section named for an external system or a repository-relative path, and the optional opening sentence and `---` divider when the template allows one.
+2. **Template labels stay bold.** Inside the Jira Technical Analysis fence, bold on symbols and components (**LoginModal**) and italic on routes and composables (*sign-in*) are house format, not §19 decoration. Humanizer §19 does not strip `**Option A (...)**`, `**Option B (...)**`, `**Why we need a decision**`, `**Recommended fallback if we need to proceed before a decision**`, `**Open choice**`, `**Assumption**`, `**Dev Total SPs**`, `**Q:**`, `**Your Answer**`, `**Point 1**`, `**Point 2**`, `**Point 3**`, `**What we reuse**`, `**Alternative we rejected & why**`, `**System invariants protected**`, or `**Local browser smoke (dev machine)**`. Do not add any new bold.
+3. **Sizing strings keep their dash.** Humanizer §8 does not apply to `BS-XXXX (Y.Y SP — scope)` strings (technical-analysis gate 6 and `manifest.json`), the Model Fit banner, inline code, fenced code, paths, ticket IDs, SHAs, line citations, or Mermaid. Every other em or en dash in scoped prose goes.
+4. **Epistemic separation.** Do not merge a sentence of Jira text with code reality, a Working Fallback, or a probable cause. Keep hedges that carry a real limit: "Probable", a Confidence level, "provisional", and a Fail Loud caveat.
+5. **No new facts.** A ticket ID, story-point value, timestamp, person name, file path, line number, or SHA must already be in the draft. If a sentence needs a detail you do not have, write a simpler sentence.
+6. **A zero-question PO fence is one or two sentences.** When `openPoQuestionsCount` is 0, the fence says no product decision is open, plus any non-Product dependency such as Legal copy or an Engage template edit. It never restates the acceptance criteria (Humanizer §26).
+7. **Cross-ticket repetition is an editorial failure.** Compare sibling Jira analyses before finishing. Fixed headings and contractual wording may repeat. A copied explanation, disclaimer, glossary sentence, QA cadence, or sizing formula must be removed or replaced with evidence specific to this story. Do not rotate boilerplate through synonyms.
+8. **Jira change bullets keep the house voice.** Bullets in the Jira Technical Analysis fence say what can be, should be, or will have to be done, and a current-state bullet starts with "Currently" and carries its change. Humanizer §7, §9, §11, and technical-analysis gates 2 and 3 do not rewrite them into actor sentences, and repeated "Currently" or "The ... can be" openers are not a tell. Never split a "Currently ..., so ..." pair, and never rename a thing to vary the wording.
 
 ## What each skill rewrites
 
-Rewrite prose only. Leave code blocks, inline code, commands, paths, YAML, JSON, tables of numbers, link targets, and Mermaid diagrams unchanged.
+Rewrite prose only. Leave code blocks, inline code, commands, paths, YAML, JSON keys, tables of numbers, link targets, and Mermaid unchanged.
 
-| Skill | Rewrite this | Leave this |
+| Skill and step | Rewrite this | Leave this |
 | :--- | :--- | :--- |
-| `/refine` Step 5 and `/triage-bug` Step 6 | Sentences inside the `po-questions.md` copy fence: the opening paragraph, each option, **Why we need a decision**, and the recommended fallback. | The fence itself, the bold labels, and everything under Internal Engineering Evidence. |
-| `/refine` Step 4 and `/triage-bug` Step 5 | Prose in sections 1, 2, and 4 of `brief.md`: the walkthrough paragraphs under `### 1.1` and `### 1.2`, the three pitch points, the reuse / rejected alternative / invariants lines, the ready answers, and the Bucket A, B, and C bullets. | Every heading, section 3 and its matrix, code blocks, Mermaid, the RCA hypothesis table, and the banner lines. |
-| `/sync-ticket` Step 5 | Only the sentences modified during the delta sync inside `brief.md` sections 1, 2, and 4, the `po-questions.md` copy fence, the `jira-tech-analysis.md` copy fence, and `## How to Defend This in Refinement` in `agent-tech-spec.md`. | Unchanged paragraphs, headings, section 3 matrix, code blocks, Mermaid, and `BS-XXXX (Y.Y SP — scope)` strings. |
-| `/technical-analysis` editorial pass | Explanatory sentences in the fenced Jira block of `jira-tech-analysis.md`, then the `## How to Defend This in Refinement` bullets at the end of `agent-tech-spec.md`. | House-format headings, paths, symbols, line numbers, **Open choice**, **Assumption**, metadata above the fence, the SP calculation table, and every other part of `agent-tech-spec.md`. |
-| `/technical-analysis` Step 8b, `/triage-bug` Stage 7, `/sync-ticket` Step 5 | User-facing titles, outcomes, narratives, decision summaries, and test scenarios in `implementation-plan.json`. | IDs, statuses, role keys, paths, snippets, contracts, source references, JSON structure, and the Probable, Confidence, and Next Verification Step wording on a bug. |
-| Human memos under `.scratch/work/` and prose in `.wiki/domain/` | The `## How to Defend This in Refinement` paragraphs and any memo written for a person. | Code citations, tables, and headings. |
-| `/technical-analysis` final verification (also used by `/triage-bug`) | Rerun the Jira reference checks and technical-analysis gates on the rewritten Jira fence and `How to Defend` prose. | Unchanged agent-spec prose. A gate failure wins: rewrite again until both checks pass. |
-| `/implement` Step 6 | The **What Changed** bullets in the pull request fence, and the **What was built** bullets in the QA fence. | The branch and commit block, both checklists, the local browser smoke lines (the PR checklist bullet and **Local browser smoke (dev machine)**), **Environment / Config** bullets, and **How to Test** steps. |
-| `/teach` final step | Layer 1, the prose between code snippets in Layer 3, and Layer 4. | The Model Fit banner, Layer headings, fenced code, and Mermaid. |
+| `/refine-story` Step 4, `/triage-bug` Step 5 | `brief.md` prose in sections 1, 2, and 4: the `### 1.1` and `### 1.2` walkthrough, the three pitch points, the section 2.2 lines, the ready answers, and the Bucket bullets. | Every heading, section 3 and its matrix, the bug RCA hypothesis table, code blocks, Mermaid, and the banner lines. |
+| `/refine-story` Step 5, `/triage-bug` Step 6 | Sentences inside the `po-questions.md` copy fence: the opening paragraph, each option, **Why we need a decision**, and the fallback. | The fence, the bold labels, and everything under Internal Engineering Evidence. |
+| `/technical-analysis` Step 8 (Section 6 Phase C), `/triage-bug` Step 6 (Stage 7 fix plan) | Sub-bullets and any opening sentence in the `jira-tech-analysis.md` fence (change bullets keep the house voice, override 8), the `## How to Defend This in Refinement` prose in `agent-tech-spec.md`, and user-facing titles, outcomes, narratives, decision summaries, and test scenarios in `implementation-plan.json`. | House-format headings, paths, symbols, line numbers, **Open choice**, **Assumption**, metadata above the fence, the SP table, other agent-spec prose, plan IDs, statuses, snippets, contracts, source references, and a bug's Probable, Confidence, and Next Verification Step wording. |
+| `/sync-ticket` Step 5 | Only sentences changed by the delta in the scopes above (`brief.md` sections 1, 2, and 4, both copy fences, `How to Defend`, and plan prose). | Unchanged paragraphs, headings, the section 3 matrix, code, and sizing strings. |
+| `/implement-ticket` Step 6 | **What Changed** bullets in the pull request fence and **What was built** bullets in the QA fence. | The branch and commit block, both checklists, the local browser smoke lines, **Environment / Config** bullets, and **How to Test** steps. |
+| `/teach-me` Steps 3 and 5 | Layer 1, the prose between code snippets in Layer 3, and Layer 4. | The Model Fit banner, Layer headings, fenced code, and Mermaid. |
+| `/evolve-workflow` prose edit to `README.md` or `USAGE_GUIDE.md` | The edited prose (file mode). | Code blocks, commands, link targets, and the model table. |
+| Human memos under `.scratch/work/` and prose in `.wiki/domain/` | `## How to Defend This in Refinement` paragraphs and any memo written for a person. | Code citations, tables, and headings. |
+
+After the rewrite, `/technical-analysis` reruns gates 1 to 10, the Phase D deletion pass, and `scripts/audit-jira-prose.mjs`; a gate failure wins, so rewrite again until both pass.
 
 ## Self-check before you write the file
 
-- The headings, fence count, and fence order match the draft.
+- Headings, fence count, and fence order match the draft and the template's parser comment.
 - No bold was added, and every template label above is still bold.
+- In the Jira fence, every "Currently" bullet still has its paired change, each thing keeps the name on the **Names** line, and each file has at most one keep-as-is bullet.
 - Sizing strings still read `BS-XXXX (Y.Y SP — scope)`.
-- No sentence mixes Jira wording, code evidence, and a fallback.
-- No sentence is a fragment. No new ticket ID, number, name, path, or SHA appeared.
-- A second pass finds no surviving §1 contrast (including one split across two sentences), §2 closer, §8 dash (outside the exemption), or new §19 bold label.
-- No three consecutive sentences or bullets share the same opening words (§7).
-- Every line under the section 2.2 labels has a finite verb.
-- No curly quotes or curly apostrophes remain (§21).
-- A zero-question PO fence is one or two sentences (override 12).
+- No sentence mixes Jira wording, code evidence, and a fallback, and no new ID, number, name, path, or SHA appeared.
+- No §8 dash survives outside the exemptions, and no curly quotes remain (§21).
+- A zero-question PO fence is one or two sentences.
+- The chat reply carries the `Humanizer:` footer line for this file.

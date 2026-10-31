@@ -2,6 +2,10 @@
 /brompton-vsf/
 /brompton-cornerstone/
 /brompton-integrations/
+# Extra product checkouts or worktrees, such as brompton-vsf-bs1461
+/brompton-vsf-*/
+/brompton-cornerstone-*/
+/brompton-integrations-*/
 
 # Local ticket state: refined BS-* tickets and _templates/ are tracked in Git;
 # machine-specific schedule state and staging exports stay ignored

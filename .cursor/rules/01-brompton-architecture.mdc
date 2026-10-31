@@ -8,6 +8,7 @@ alwaysApply: true
 Always ground technical analysis, refinement, and code changes in the verified architecture of the three Brompton repositories (detailed in `.wiki/INDEX.md`):
 
 ## 1. Repository Responsibilities
+- **Repo Freshness Gate**: before citing Codebase Reality, run `git fetch --all --prune` (read-only, allowed in scout), compare `HEAD` with `origin/dev` or `origin/development`, read drifted files with `git show origin/dev:<path>` when `git pull` is blocked, and record both SHAs in the `Verified Codebase` header. **Wiki trust gate**: if a `.wiki/` page's `Verified Commit` is behind `origin/dev`, re-read the cited lines before relying on them.
 - **`brompton-vsf` (Alokai / Vue Storefront 2 + Nuxt 2 SSR)**:
   - Customer-facing headless storefront for browsing, product pages (PDPs), product listing pages (PLPs), content/guide articles, Store Finder (`/find-a-store`), and Test Ride journeys (`/find-a-store/test-ride`).
   - Uses Vue 2 Composition API (`@nuxtjs/composition-api`), `useAsync` / `ssrRef` for SSR-to-client state transfer, and server middleware under `integrations/src/` (`TestRideService`, `SalesforceService`, Bloomreach, BigCommerce).
@@ -34,4 +35,4 @@ Always ground technical analysis, refinement, and code changes in the verified a
    - Every UI/copy change must account for all 11 storefronts in `types/storefront/index.ts`: `Belgium`, `France`, `Germany`, `Global`, `Italy`, `Japan`, `Netherlands`, `Singapore`, `Spain`, `United Kingdom`, and `United States`.
    - `useBloomreachVsfConfig` does not fall back to UK English when a market key is missing, and it must not be changed to do so. The consuming page or component supplies its own UK English fallback and logs the missing key.
 7. **PII, GDPR & GTM Hygiene**:
-   - Never include raw or hashed customer PII (`email`, `phone`, `name`) in new GTM `dataLayer` events (do not copy legacy `book_a_test_ride_form` hashed PII patterns when building `BS-3813`).
+   - Never include raw or hashed customer PII (`email`, `phone`, `name`) in new GTM `dataLayer` events (do not copy the legacy `book_a_test_ride_form` hashed PII pattern into new tracking work).

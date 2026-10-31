@@ -1,0 +1,523 @@
+{
+    "summary":  "A visitor can shrink the sticky Test ride bar into a small tab, restore it with a tap, and keep that choice across pages and reloads in the same browser tab, while the next visit shows the full bar.",
+    "runtimeEdges":  [
+                         {
+                             "label":  "Page mounts in the browser",
+                             "from":  "visitor-sees-full-bar",
+                             "to":  "bar-reads-session-flag",
+                             "id":  "bar-to-read",
+                             "roles":  [
+                                           "overview",
+                                           "product",
+                                           "developer",
+                                           "qa",
+                                           "risks"
+                                       ]
+                         },
+                         {
+                             "label":  "Flag equals 1 or visitor taps minimise",
+                             "from":  "bar-reads-session-flag",
+                             "to":  "visitor-minimises-to-tab",
+                             "id":  "read-to-tab",
+                             "roles":  [
+                                           "overview",
+                                           "product",
+                                           "developer",
+                                           "qa",
+                                           "risks"
+                                       ]
+                         },
+                         {
+                             "label":  "Visitor taps the tab",
+                             "from":  "visitor-minimises-to-tab",
+                             "to":  "visitor-restores-bar",
+                             "id":  "tab-to-restore",
+                             "roles":  [
+                                           "overview",
+                                           "product",
+                                           "developer",
+                                           "qa",
+                                           "risks"
+                                       ]
+                         },
+                         {
+                             "label":  "Behaviour checked by hand",
+                             "from":  "visitor-restores-bar",
+                             "to":  "qa-verifies-session-scope",
+                             "id":  "restore-to-qa",
+                             "roles":  [
+                                           "overview",
+                                           "qa"
+                                       ]
+                         }
+                     ],
+    "version":  2,
+    "verifiedCommit":  "brompton-vsf dev @ 724f0182",
+    "buildSteps":  [
+                       {
+                           "id":  "step-1-session-flag-and-buttons",
+                           "number":  1,
+                           "title":  "Add the flag, minimise button, and tab",
+                           "status":  "depends_on",
+                           "outcome":  "In the BS-3808 bar component, add the minimised ref, the mount-time read, the minimise button, the tab, and the restore handler, with tests written first.",
+                           "evidence":  {
+                                            "narrative":  "Tests first, then the component change, per the spec Red-Green loop.",
+                                            "decisions":  [
+
+                                                          ],
+                                            "security":  "No PII.",
+                                            "markets":  "All 11 storefronts.",
+                                            "snippets":  [
+
+                                                         ],
+                                            "sources":  [
+                                                            {
+                                                                "section":  "9",
+                                                                "note":  "Verifier loop"
+                                                            }
+                                                        ],
+                                            "dependencies":  [
+                                                                 "BS-3808 and BS-3812 merged."
+                                                             ],
+                                            "files":  [
+                                                          {
+                                                              "detail":  "Flag, handlers, both buttons.",
+                                                              "path":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue",
+                                                              "change":  "modify"
+                                                          },
+                                                          {
+                                                              "detail":  "Nine cases from the spec.",
+                                                              "path":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+                                                              "change":  "modify"
+                                                          }
+                                                      ],
+                                            "contracts":  [
+
+                                                          ],
+                                            "tests":  [
+
+                                                      ]
+                                        },
+                           "roles":  [
+                                         "overview",
+                                         "product",
+                                         "developer",
+                                         "qa",
+                                         "risks"
+                                     ],
+                           "runtimeNodeIds":  [
+                                                  "visitor-sees-full-bar",
+                                                  "bar-reads-session-flag",
+                                                  "visitor-minimises-to-tab",
+                                                  "visitor-restores-bar"
+                                              ]
+                       },
+                       {
+                           "id":  "step-2-tab-style-and-label",
+                           "number":  2,
+                           "title":  "Style the tab and add the English label",
+                           "status":  "depends_on",
+                           "outcome":  "Add the tab styles at the bar position and offset, and the Minimise test ride key in lang/en.js.",
+                           "evidence":  {
+                                            "narrative":  "Styles reuse the bar stacking level so the cookie banner and Geo Locator stay above.",
+                                            "decisions":  [
+
+                                                          ],
+                                            "security":  "None.",
+                                            "markets":  "English fallback for other locales.",
+                                            "snippets":  [
+
+                                                         ],
+                                            "sources":  [
+                                                            {
+                                                                "section":  "4",
+                                                                "note":  "Files"
+                                                            }
+                                                        ],
+                                            "dependencies":  [
+                                                                 "BS-3808 offset."
+                                                             ],
+                                            "files":  [
+                                                          {
+                                                              "detail":  "Tab and button styles.",
+                                                              "path":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.scss",
+                                                              "change":  "modify"
+                                                          },
+                                                          {
+                                                              "detail":  "One new key.",
+                                                              "path":  "lang/en.js",
+                                                              "change":  "modify"
+                                                          }
+                                                      ],
+                                            "contracts":  [
+
+                                                          ],
+                                            "tests":  [
+
+                                                      ]
+                                        },
+                           "roles":  [
+                                         "overview",
+                                         "product",
+                                         "developer",
+                                         "qa",
+                                         "risks"
+                                     ],
+                           "runtimeNodeIds":  [
+                                                  "visitor-minimises-to-tab"
+                                              ]
+                       },
+                       {
+                           "id":  "step-3-manual-qa",
+                           "number":  3,
+                           "title":  "Run the manual smoke checks",
+                           "status":  "ready",
+                           "outcome":  "Check reload flash, new-window reset, chat position, keyboard and screen reader states, and untouched pages.",
+                           "evidence":  {
+                                            "narrative":  "Covers what Jest cannot.",
+                                            "decisions":  [
+
+                                                          ],
+                                            "security":  "None.",
+                                            "markets":  "Include UK and one non-English market.",
+                                            "snippets":  [
+
+                                                         ],
+                                            "sources":  [
+                                                            {
+                                                                "section":  "9",
+                                                                "note":  "QA smoke"
+                                                            }
+                                                        ],
+                                            "dependencies":  [
+
+                                                             ],
+                                            "files":  [
+
+                                                      ],
+                                            "contracts":  [
+
+                                                          ],
+                                            "tests":  [
+
+                                                      ]
+                                        },
+                           "roles":  [
+                                         "overview",
+                                         "qa",
+                                         "risks"
+                                     ],
+                           "runtimeNodeIds":  [
+                                                  "qa-verifies-session-scope"
+                                              ]
+                       }
+                   ],
+    "ticketId":  "BS-3809",
+    "estimate":  {
+                     "total":  2,
+                     "tier":  "M"
+                 },
+    "title":  "Minimise the sticky test ride bar",
+    "specificationBasis":  "FINAL",
+    "runtimeNodes":  [
+                         {
+                             "id":  "visitor-sees-full-bar",
+                             "title":  "Visitor sees the full Test ride bar",
+                             "category":  "customer",
+                             "status":  "depends_on",
+                             "order":  1,
+                             "outcome":  "On Home, or on an article once the scroll gate opens, the bar from BS-3808 shows with a minimise button next to the Test ride link.",
+                             "evidence":  {
+                                              "narrative":  "The bar and its route and scroll rules belong to BS-3808 and BS-3810. This story adds one button inside it.",
+                                              "decisions":  [
+                                                                {
+                                                                    "summary":  "Assumption: the component is named TestRideStickyBar; only paths change if BS-3808 uses another name.",
+                                                                    "status":  "settled",
+                                                                    "id":  "component-name"
+                                                                }
+                                                            ],
+                                              "security":  "No customer data is read or stored.",
+                                              "markets":  "All 11 storefronts share the bar and the button.",
+                                              "snippets":  [
+
+                                                           ],
+                                              "sources":  [
+                                                              {
+                                                                  "section":  "4",
+                                                                  "note":  "Files"
+                                                              },
+                                                              {
+                                                                  "section":  "5",
+                                                                  "note":  "Dependencies"
+                                                              }
+                                                          ],
+                                              "dependencies":  [
+                                                                   "BS-3808 creates the bar file.",
+                                                                   "BS-3810 decides when an article may show the bar."
+                                                               ],
+                                              "files":  [
+                                                            {
+                                                                "detail":  "Add a minimise button with aria-expanded true and the name Minimise test ride.",
+                                                                "path":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue",
+                                                                "change":  "modify"
+                                                            }
+                                                        ],
+                                              "contracts":  [
+                                                                "Link to /find-a-store/test-ride unchanged."
+                                                            ],
+                                              "tests":  [
+
+                                                        ]
+                                          },
+                             "roles":  [
+                                           "overview",
+                                           "product",
+                                           "developer",
+                                           "qa",
+                                           "risks"
+                                       ]
+                         },
+                         {
+                             "id":  "bar-reads-session-flag",
+                             "title":  "Bar reads the session flag after mount",
+                             "category":  "application",
+                             "status":  "ready",
+                             "order":  2,
+                             "outcome":  "The component starts with the full bar so server and browser HTML match, then reads sessionStorage and switches to the tab when the flag equals 1.",
+                             "evidence":  {
+                                              "narrative":  "sessionStorage does not exist during server render, so the read lives in onMounted. A blocked storage throws, so both read and write are wrapped.",
+                                              "decisions":  [
+                                                                {
+                                                                    "summary":  "A same-tab reload can show the full bar briefly, then the tab. Accepted in the brief.",
+                                                                    "status":  "settled",
+                                                                    "id":  "first-paint-flash"
+                                                                }
+                                                            ],
+                                              "security":  "The stored value is the literal 1, with no identifier. It does not wait for Cookiebot marketing consent, and no Google Tag Manager event is pushed.",
+                                              "markets":  "The flag is per browser tab and market independent.",
+                                              "snippets":  [
+                                                               {
+                                                                   "id":  "minimised-flag",
+                                                                   "code":  "const MINIMISED_KEY = \u0027testRideBarMinimised\u0027;\nconst minimised = ref(false);\n\nconst readMinimised = (): boolean =\u003e {\n  try {\n    return window.sessionStorage.getItem(MINIMISED_KEY) === \u00271\u0027;\n  } catch {\n    return false;\n  }\n};\n\nconst setMinimised = (value: boolean): void =\u003e {\n  minimised.value = value;\n  try {\n    if (value) {\n      window.sessionStorage.setItem(MINIMISED_KEY, \u00271\u0027);\n    } else {\n      window.sessionStorage.removeItem(MINIMISED_KEY);\n    }\n  } catch {\n    // storage blocked: the choice lasts for this page view only\n  }\n};\n\nonMounted(() =\u003e {\n  minimised.value = readMinimised();\n});",
+                                                                   "language":  "ts",
+                                                                   "sourceSection":  "3",
+                                                                   "kind":  "proposed",
+                                                                   "title":  "Minimised flag read and write"
+                                                               }
+                                                           ],
+                                              "sources":  [
+                                                              {
+                                                                  "section":  "2",
+                                                                  "note":  "SSR and storage invariants"
+                                                              },
+                                                              {
+                                                                  "section":  "3",
+                                                                  "note":  "Chosen approach and snippet"
+                                                              }
+                                                          ],
+                                              "dependencies":  [
+
+                                                               ],
+                                              "files":  [
+                                                            {
+                                                                "detail":  "Add the minimised ref, readMinimised, setMinimised and the onMounted read.",
+                                                                "path":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue",
+                                                                "change":  "modify"
+                                                            }
+                                                        ],
+                                              "contracts":  [
+                                                                "Key testRideBarMinimised, value 1 only.",
+                                                                "Never localStorage."
+                                                            ],
+                                              "tests":  [
+                                                            {
+                                                                "scenario":  "Mount with key set to 1, then with 0",
+                                                                "specFile":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+                                                                "oracle":  "1 shows the tab and no full bar; 0 shows the full bar."
+                                                            },
+                                                            {
+                                                                "scenario":  "getItem throws SecurityError",
+                                                                "specFile":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+                                                                "oracle":  "No exception; the bar still renders and responds to clicks."
+                                                            }
+                                                        ]
+                                          },
+                             "roles":  [
+                                           "overview",
+                                           "product",
+                                           "developer",
+                                           "qa",
+                                           "risks"
+                                       ]
+                         },
+                         {
+                             "id":  "visitor-minimises-to-tab",
+                             "title":  "Visitor minimises the bar to a tab",
+                             "category":  "interface",
+                             "status":  "ready",
+                             "order":  3,
+                             "outcome":  "Tapping minimise stores the flag and replaces the bar with a small tab labelled from the market copy, with aria-expanded false. The chat button is untouched. Bloomreach copy. Bloomreach copy.",
+                             "evidence":  {
+                                              "narrative":  "The tab text comes from useTestRideCopy for minimisedTabLabel, UK English Test ride. Chat is script-injected and sits outside the component. Bloomreach supplies the per-market tab text. Bloomreach supplies the per-market tab text.",
+                                              "decisions":  [
+
+                                                            ],
+                                              "security":  "No analytics payload is added; Google Tag Manager events belong to BS-3813. Cookiebot is not involved because the flag is a UI preference with no identifier.",
+                                              "markets":  "The tab text follows each market copy and falls back to Test ride. The minimise name is English everywhere until translated.",
+                                              "snippets":  [
+
+                                                           ],
+                                              "sources":  [
+                                                              {
+                                                                  "section":  "4",
+                                                                  "note":  "Files"
+                                                              },
+                                                              {
+                                                                  "section":  "7",
+                                                                  "note":  "Copy dependencies"
+                                                              }
+                                                          ],
+                                              "dependencies":  [
+                                                                   "BS-3812 creates useTestRideCopy.",
+                                                                   "Bloomreach editors fill testRideConfig.minimisedTabLabel per market; a blank value shows the Test ride constant.",
+                                                                   "Bloomreach editors fill testRideConfig.minimisedTabLabel per market; a blank value shows the Test ride constant."
+                                                               ],
+                                              "files":  [
+                                                            {
+                                                                "detail":  "Add the v-else tab button using useTestRideCopy().text(minimisedTabLabel).",
+                                                                "path":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue",
+                                                                "change":  "modify"
+                                                            },
+                                                            {
+                                                                "detail":  "Add the compact tab and minimise button styles at the bar position and stacking level.",
+                                                                "path":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.scss",
+                                                                "change":  "modify"
+                                                            },
+                                                            {
+                                                                "detail":  "Add the Minimise test ride key; other locales fall back to en-GB.",
+                                                                "path":  "lang/en.js",
+                                                                "change":  "modify"
+                                                            }
+                                                        ],
+                                              "contracts":  [
+                                                                "minimisedTabLabel from BS-3812.",
+                                                                "No dataLayer event; BS-3813 owns it."
+                                                            ],
+                                              "tests":  [
+                                                            {
+                                                                "scenario":  "Click the minimise button",
+                                                                "specFile":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+                                                                "oracle":  "Tab shows the mocked minimisedTabLabel and sessionStorage holds 1."
+                                                            },
+                                                            {
+                                                                "scenario":  "Read aria on both buttons",
+                                                                "specFile":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+                                                                "oracle":  "Full bar button is expanded true named Minimise test ride; tab is expanded false."
+                                                            }
+                                                        ]
+                                          },
+                             "roles":  [
+                                           "overview",
+                                           "product",
+                                           "developer",
+                                           "qa",
+                                           "risks"
+                                       ]
+                         },
+                         {
+                             "id":  "visitor-restores-bar",
+                             "title":  "Visitor restores the full bar",
+                             "category":  "result",
+                             "status":  "ready",
+                             "order":  4,
+                             "outcome":  "Tapping the tab shows the full bar again and removes the stored flag, so a later page or reload in the same tab shows the full bar.",
+                             "evidence":  {
+                                              "narrative":  "The restore handler calls setMinimised(false), which removes the key.",
+                                              "decisions":  [
+
+                                                            ],
+                                              "security":  "No customer data.",
+                                              "markets":  "Same on all 11 storefronts.",
+                                              "snippets":  [
+
+                                                           ],
+                                              "sources":  [
+                                                              {
+                                                                  "section":  "9",
+                                                                  "note":  "Unit tests"
+                                                              }
+                                                          ],
+                                              "dependencies":  [
+
+                                                               ],
+                                              "files":  [
+
+                                                        ],
+                                              "contracts":  [
+                                                                "removeItem on testRideBarMinimised."
+                                                            ],
+                                              "tests":  [
+                                                            {
+                                                                "scenario":  "Minimised, click the tab",
+                                                                "specFile":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+                                                                "oracle":  "Full bar returns and the key is removed."
+                                                            },
+                                                            {
+                                                                "scenario":  "Only localStorage holds the key",
+                                                                "specFile":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+                                                                "oracle":  "Full bar renders."
+                                                            }
+                                                        ]
+                                          },
+                             "roles":  [
+                                           "overview",
+                                           "product",
+                                           "developer",
+                                           "qa",
+                                           "risks"
+                                       ]
+                         },
+                         {
+                             "id":  "qa-verifies-session-scope",
+                             "title":  "QA verifies visit scope and accessibility",
+                             "category":  "verification",
+                             "status":  "ready",
+                             "order":  5,
+                             "outcome":  "A person confirms the tab survives page changes in one tab, resets in a new window, keeps chat floating, and reads correctly with a screen reader.",
+                             "evidence":  {
+                                              "narrative":  "Jest cannot show the first-paint flash or the real chat button position, so a person checks them.",
+                                              "decisions":  [
+
+                                                            ],
+                                              "security":  "No sensitive data involved.",
+                                              "markets":  "Check at least the UK and one non-English market for the tab text.",
+                                              "snippets":  [
+
+                                                           ],
+                                              "sources":  [
+                                                              {
+                                                                  "section":  "9",
+                                                                  "note":  "QA smoke"
+                                                              }
+                                                          ],
+                                              "dependencies":  [
+
+                                                               ],
+                                              "files":  [
+
+                                                        ],
+                                              "contracts":  [
+
+                                                            ],
+                                              "tests":  [
+
+                                                        ]
+                                          },
+                             "roles":  [
+                                           "overview",
+                                           "qa",
+                                           "risks"
+                                       ]
+                         }
+                     ]
+}

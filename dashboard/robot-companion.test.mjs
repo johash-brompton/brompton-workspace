@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  FOLDED_ARMS,
+  FOLD_STOW_AT,
+  PARKED_FOLD,
+  foldPose,
+  restingFold,
+  HOLSTER_SPOTS,
   PACKET_POINTER_REACH,
   RITUAL_ACTIONS,
   RITUAL_CYCLE,
@@ -10,8 +16,86 @@ import {
   packetPointerOffset,
   pointerNearness,
   ritualPhase,
+  lampForStatus,
   stepJoint,
 } from './public/robot-companion.js';
+
+const samplePose = {
+  ...Object.fromEntries(Object.keys(FOLDED_ARMS).map((joint, index) => [joint, 0.1 * index - 0.5])),
+  hologram: 'doc',
+  gaze: 'doc',
+  holster: 'back',
+  showProp: false,
+  showKeyDeck: true,
+};
+
+test('an unfolded robot keeps its pose exactly', () => {
+  assert.equal(foldPose(samplePose, 0), samplePose);
+});
+
+test('a fully folded robot tucks every arm joint and puts its props away', () => {
+  const folded = foldPose(samplePose, 1);
+  for (const [joint, value] of Object.entries(FOLDED_ARMS)) assert.equal(folded[joint], value, joint);
+  assert.equal(folded.hologram, null);
+  assert.equal(folded.gaze, null);
+  assert.equal(folded.holster, null);
+  assert.equal(folded.showProp, false);
+  assert.equal(folded.showKeyDeck, false);
+});
+
+test('a slightly folded robot is between the poses and keeps its hologram', () => {
+  const partly = foldPose(samplePose, FOLD_STOW_AT / 2);
+  assert.ok(partly.lEX < samplePose.lEX && partly.lEX > FOLDED_ARMS.lEX, String(partly.lEX));
+  assert.equal(partly.hologram, 'doc');
+  assert.equal(samplePose.lEX, Object.keys(FOLDED_ARMS).indexOf('lEX') * 0.1 - 0.5, 'input pose is not mutated');
+});
+
+test('only a finished or stopped robot that has gone idle parks folded', () => {
+  assert.equal(restingFold({ runStatus: 'done', activityState: 'idle' }), PARKED_FOLD);
+  assert.equal(restingFold({ runStatus: 'stopped', activityState: 'idle' }), PARKED_FOLD);
+  assert.equal(restingFold({ runStatus: 'done', activityState: 'celebrating' }), 0);
+  assert.equal(restingFold({ runStatus: 'error', activityState: 'blocked' }), 0);
+  assert.equal(restingFold({ runStatus: 'running', activityState: 'coding' }), 0);
+  assert.equal(restingFold({ runStatus: 'idle', activityState: 'idle' }), 0, 'Brommie on standby stands');
+  assert.equal(restingFold(), 0);
+});
+
+test('every action pose keeps the role prop visible on a holster', () => {
+  const { actionPoseDetails } = getRobotPoseContract();
+  for (const [action, pose] of Object.entries(actionPoseDetails)) {
+    assert.ok(pose.showProp || HOLSTER_SPOTS[pose.holster], action);
+  }
+});
+
+test('state poses hold the role prop in hand', () => {
+  const { statePoseDetails } = getRobotPoseContract();
+  for (const [state, pose] of Object.entries(statePoseDetails)) {
+    assert.equal(pose.showProp, true, state);
+    assert.equal(pose.holster, null, state);
+  }
+});
+
+test('hologram poses that use the left hand holster the prop behind the right shoulder', () => {
+  const { actionPoseDetails } = getRobotPoseContract();
+  assert.equal(actionPoseDetails.reading.holster, 'back');
+  assert.equal(actionPoseDetails.testing.holster, 'back');
+});
+
+test('the status lamp shows waiting, error, and done on the robot itself', () => {
+  assert.deepEqual(lampForStatus({ status: 'waiting', state: 'blocked' }), { color: 'amber', pulse: 'breathe', ring: true });
+  assert.deepEqual(lampForStatus({ status: 'running', action: 'waiting' }), { color: 'amber', pulse: 'breathe', ring: true });
+  assert.deepEqual(lampForStatus({ status: 'error', state: 'blocked' }), { color: 'red', pulse: 'double', ring: true });
+  assert.deepEqual(lampForStatus({ status: 'done', state: 'celebrating' }), { color: 'green', pulse: 'none', ring: true });
+});
+
+test('a parked or ordinary run keeps the accent lamp and the brass ring', () => {
+  const accent = { color: 'accent', pulse: 'none', ring: false };
+  assert.deepEqual(lampForStatus({ status: 'done', state: 'idle' }), accent);
+  assert.deepEqual(lampForStatus({ status: 'running', state: 'coding', action: 'editing' }), accent);
+  assert.deepEqual(lampForStatus({ status: 'stopped', state: 'idle' }), accent);
+  assert.deepEqual(lampForStatus(), accent);
+  assert.deepEqual(lampForStatus({ status: 'running', state: 'blocked' }), { color: 'amber', pulse: 'none', ring: false });
+});
 
 test('every state and action has a pose and a handled expression', () => {
   const contract = getRobotPoseContract();

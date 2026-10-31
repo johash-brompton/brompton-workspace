@@ -3,7 +3,7 @@
 // Each robot has its own canvas and stage. The single controls menu moves into
 // whichever robot is selected.
 
-import { createRobotStage, ROBOT_ACTIONS, ROBOT_STATES } from './robot-companion.js';
+import { createRobotStage, restingFold, ROBOT_ACTIONS, ROBOT_STATES } from './robot-companion.js';
 
 const VISIBLE_KEY = 'brompton-robot-pod-visible';
 const LEGACY_POSITION_KEY = 'brompton-robot-pod-position';
@@ -14,6 +14,9 @@ const DRAG_THRESHOLD_PX = 6;
 const POD = { width: 204, height: 216, gap: 12, rowGap: 56 };
 const HELPER = { width: 136, height: 144, gap: 8 };
 const STATUS_LABELS = { done: 'Done', stopped: 'Stopped', error: 'Error', waiting: 'Waiting', reconnecting: 'Reconnecting' };
+// A leaving robot folds up first, then the pod fades (the CSS delay matches FOLD_MS).
+const FOLD_MS = 350;
+const LEAVE_MS = FOLD_MS + 300;
 
 const escapeHtml = (value = '') =>
   String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -98,7 +101,10 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     hooksSilent: false,
     pods: new Map(),
     busy: new Set(),
+    // Robots already on screen at page load stand still; later ones unfold as they arrive.
+    initialRenderDone: false,
   };
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   const positions = (() => {
     try {
@@ -169,6 +175,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       loading: false,
       disposed: false,
       helper: Boolean(agent.parentId),
+      arriving: model.initialRenderDone,
     };
     el.dataset.agentId = agent.id;
     el.classList.toggle('is-helper', pod.helper);
@@ -214,6 +221,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       return;
     }
     pod.stage = stage;
+    if (pod.arriving) stage.setFold(1, { instant: true });
     if (stage.mode === '2d') {
       pod.note.textContent = 'Flat mode: the 3D library could not load.';
       pod.note.classList.remove('hidden');
@@ -222,6 +230,10 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     syncStage(pod);
   }
 
+  /**
+   * Takes the pod out of the squad at once, so layout and tethers never see it again,
+   * then lets the robot fold up and fade before its stage is disposed.
+   */
   function removePod(pod) {
     pod.disposed = true;
     if (els.menu.parentElement === pod.el) {
@@ -229,9 +241,19 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       layer.appendChild(els.menu);
     }
     pod.observer?.disconnect();
-    pod.stage?.dispose();
-    pod.el.remove();
     model.pods.delete(pod.id);
+    const finish = () => {
+      pod.stage?.dispose();
+      pod.el.remove();
+    };
+    if (!pod.stage || !model.visible || motionQuery?.matches) {
+      finish();
+      return;
+    }
+    pod.stage.setFold(1);
+    pod.el.classList.add('is-leaving');
+    pod.el.setAttribute('aria-hidden', 'true');
+    setTimeout(finish, LEAVE_MS);
   }
 
   function syncStage(pod) {
@@ -244,7 +266,9 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       activityState: agent.activityState,
       action: agent.action,
       actionLabel: agent.actionLabel,
+      status: agent.reconnecting ? 'reconnecting' : agent.runStatus || '',
     });
+    pod.stage.setFold(restingFold(agent));
     pod.stage.setPresentation?.({
       selected: agent.id === (selectedAgent()?.id || model.selectedId),
       helper: Boolean(agent.parentId),
@@ -358,7 +382,28 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
         placePod(pod, window.innerWidth - 24 - HELPER.width, window.innerHeight - 18 - HELPER.height);
       }
     }
+    pointNeighbours();
     drawTethers();
+  }
+
+  /** Tells each robot which side its nearest other robot is on, for the idle glance. */
+  function pointNeighbours() {
+    const centres = [...model.pods.values()].map((pod) => {
+      const left = parseFloat(pod.el.style.left) || 0;
+      const top = parseFloat(pod.el.style.top) || 0;
+      const width = pod.el.offsetWidth || (pod.helper ? HELPER.width : POD.width);
+      const height = pod.el.offsetHeight || (pod.helper ? HELPER.height : POD.height);
+      return { pod, x: left + width / 2, y: top + height / 2 };
+    });
+    for (const me of centres) {
+      let nearest = null;
+      for (const other of centres) {
+        if (other === me) continue;
+        const distance = Math.hypot(other.x - me.x, other.y - me.y);
+        if (!nearest || distance < nearest.distance) nearest = { distance, dx: other.x - me.x };
+      }
+      me.pod.stage?.setNeighbour(nearest ? nearest.dx : 0);
+    }
   }
 
   function drawTethers() {
@@ -444,6 +489,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
   function renderBubble(pod, agent) {
     const shown = previewAgent(agent);
     const message = escapeHtml(shown.message || 'Standing by.');
+    pod.bubble.title = shown.message || '';
     if (!shown.ticketId) {
       pod.bubble.innerHTML = message;
     } else {
@@ -615,6 +661,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
         pod.el.classList.toggle('is-helper', pod.helper);
       }
     }
+    model.initialRenderDone = true;
     const agent = selectedAgent();
     if (!agent) {
       if (handedOff || removed) savePositions();
@@ -1040,6 +1087,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
   })();
 
   return {
+    refreshAgents: () => (benchCount > 0 ? Promise.resolve(false) : refreshAgents()),
     setAgentState(next) {
       if (benchCount > 0 || !next) return;
       model.agentState = next;

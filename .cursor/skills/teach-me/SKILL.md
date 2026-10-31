@@ -3,7 +3,7 @@ name: teach-me
 description: Explains any Brompton code flow, Jira ticket, composable, or architectural concept in connected plain English using the 4-Layer Zoom-In method, inline code snippets, Mermaid diagrams, and a "How to Defend This in Refinement" mental model, while filing new insights into .wiki/. Use when the user invokes /teach, /teach-me, or asks to explain how a feature, ticket, or module works.
 ---
 
-# `/teach` — Senior Colleague Teaching & Mental Model Skill
+# `/teach-me` — Senior Colleague Teaching & Mental Model Skill
 
 Explains any Brompton ticket, code path, or domain concept like a patient Senior Brompton Engineering Colleague so you never have to hunt through files manually and can defend every detail in refinement.
 
@@ -14,8 +14,9 @@ Always output this banner first:
 
 ## 2. Teaching Execution Checklist
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
+- [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read `.wiki/INDEX.md` and relevant `.wiki/` pages + ticket files in `.scratch/work/<TICKET-ID>/`
 - [ ] Step 2: Inspect live code files (if needed) to grab exact code snippets and line numbers
 - [ ] Step 3: Deliver the 4-Layer Zoom-In Walkthrough in connected plain English
@@ -48,4 +49,4 @@ Copy and track this checklist:
 
 ## 5. Humanizer pass (embedded, scoped)
 
-Before you send the explanation, read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md`, then rewrite in embedded mode. Cover Layer 1, the prose between code snippets in Layer 3, and Layer 4. Leave the Model Fit banner, the four layer headings, fenced code, and Mermaid unchanged. The overrides win when a pattern conflicts with a Brompton rule, including the first-use definition of a platform term and the ban on telegraphic sentences.
+Read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md` before Step 3; the `/teach-me` row of the overrides scope table sets what to rewrite. In embedded mode, rewrite each layer as soon as you draft it, not in one pass at the end. Keep first-use definitions of platform terms. The explanation stays clean. End the reply with one line: `Humanizer: <file or "chat"> sections <layers>, <n> tells removed (§ids)`. The overrides win on conflict.

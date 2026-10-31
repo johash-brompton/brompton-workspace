@@ -5,13 +5,13 @@
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3804",
   "ticketType": "STORY",
   "workflowStage": "READY_TO_IMPLEMENT",
-  "recommendedModel": "Grok 4.7 high",
+  "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf dev @ 724f0182",
   "requirementsSummary": {
     "total": 6,
     "green": 6,
@@ -29,7 +29,7 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-23",
+  "lastUpdated": "2026-10-28",
   "devStoryPoints": {
     "total": 4,
     "tier": "L",
@@ -39,9 +39,9 @@
     "ssrAndBlastRadiusSp": 0.5,
     "rationale": "New 'Your contact details' section on the BS-3801 request page (name, email, dialling-code phone, required terms tick with SfModal panel, optional marketing tick, scroll-to-first-error Send), plus a two-line Joi relaxation and a bike_type profile field in the shared testRideService. Base 2.5 (3-5 files, moderate validation/send logic) + UI 0.5 (terms panel, scroll helper, phone prefix) + CMS/External 0.5 (BS-3812 config keys + Engage profile bike_type) + SSR/Blast 0.5 (shared send service isolation so the shop-page overlay is unchanged).",
     "referenceTickets": [
+      "BS-3429 (5.5 SP — Store Finder Google Maps and marker vertical slice)",
       "BS-3813 (1.0 SP — single new analytics event, no form)",
-      "BS-3801 (2.5-class SP — builds the request page shell this section drops into)",
-      "BS-3429 (5.5 SP — Store Finder Google Maps and marker vertical slice)"
+      "BS-3801 (3.0 SP — request page shell this section drops into)"
     ]
   },
   "artifacts": {

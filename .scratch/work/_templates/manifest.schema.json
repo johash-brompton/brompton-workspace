@@ -23,7 +23,7 @@
   "properties": {
     "ticketId": {
       "type": "string",
-      "pattern": "^BS-[0-9]+$"
+      "pattern": "^(BS|SEC)-[A-Za-z0-9-]+$"
     },
     "parentEpicId": {
       "type": ["string", "null"]
@@ -41,7 +41,9 @@
         "STORY",
         "BUG",
         "EPIC",
-        "TASK"
+        "TASK",
+        "SECURITY",
+        "SPIKE"
       ]
     },
     "workflowStage": {
@@ -58,10 +60,9 @@
     "recommendedModel": {
       "type": "string",
       "enum": [
-        "Grok 4.7 medium",
-        "Grok 4.7 high",
-        "Grok 4.7 xhigh",
-        "Claude Opus/Sonnet or GPT-5.6"
+        "Tier Fast",
+        "Tier Standard",
+        "Tier Deep"
       ]
     },
     "frontierEscalationRecommended": {

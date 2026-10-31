@@ -1,0 +1,572 @@
+{
+  "version": 2,
+  "ticketId": "BS-1189",
+  "title": "Checkout Performance: Add high fetch priority to logo",
+  "summary": "The checkout header logo gets the browser hint fetchpriority=\"high\", so the browser downloads it earlier. The story is accepted on a recorded before-and-after LCP from the dev store, because scripts and styles still hold back the first paint.",
+  "specificationBasis": "FALLBACK",
+  "verifiedCommit": "50f418e12f79cf0da73579dc8670d25169745761",
+  "estimate": {
+    "total": 1,
+    "tier": "S"
+  },
+  "runtimeNodes": [
+    {
+      "id": "customer-opens-checkout",
+      "title": "Customer opens the BigCommerce checkout page",
+      "outcome": "A shopper continues from the cart, and BigCommerce returns the checkout HTML rendered from the Stencil theme.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "BigCommerce, the hosted commerce platform, serves checkout through this Stencil theme. Every channel on a store renders checkout through the same template.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Channels with a header image get the hint. A channel without one keeps the text logo exactly as today. The channel list was not checked in this repository.",
+        "security": "",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Blast Radius & 11 Storefronts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "template-writes-logo",
+      "title": "Checkout template writes the logo tag with high priority",
+      "outcome": "Line 59 of the checkout template prints the BigCommerce logo URL in an img tag that now carries fetchpriority=\"high\". Stores without a header image still print the text logo.",
+      "order": 2,
+      "category": "interface",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The browser already finds the logo while it parses the first HTML. The only edit is one attribute on that tag, written in lowercase because fetchPriority is the JavaScript property name.",
+        "files": [
+          {
+            "path": "templates/pages/checkout.html",
+            "change": "modify",
+            "detail": "Add fetchpriority=\"high\" to the img id=\"logoImage\" tag on line 59. Keep alt, class, id, src, the text logo on lines 60-62, and the head partial on lines 1-50."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "current-logo-branch",
+            "kind": "verified",
+            "language": "html",
+            "title": "Current logo branch at 50f418e1",
+            "code": "                {{#if checkout.header_image}}\n                    <img alt=\"{{settings.store_logo.title}}\" class=\"checkoutHeader-logo\" id=\"logoImage\" src=\"{{ checkout.header_image }}\"/>\n                {{ else }}\n                    <span class=\"header-logo-text\">{{settings.store_logo.title}}</span>\n                {{/if}}",
+            "sourceSection": "4"
+          },
+          {
+            "id": "proposed-logo-line",
+            "kind": "proposed",
+            "language": "html",
+            "title": "Proposed line 59",
+            "code": "                    <img alt=\"{{settings.store_logo.title}}\" class=\"checkoutHeader-logo\" id=\"logoImage\" fetchpriority=\"high\" src=\"{{ checkout.header_image }}\"/>",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "checkout.header_image is the BigCommerce logo URL, read at templates/pages/checkout.html:58-59",
+          "settings.store_logo.title is the store name used for alt and the text logo"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 1 and 2"
+          },
+          {
+            "section": "4",
+            "note": "Exact Files to Modify & Create"
+          }
+        ]
+      }
+    },
+    {
+      "id": "platform-head-scripts",
+      "title": "BigCommerce and Google Tag Manager scripts load in the head",
+      "outcome": "Script Manager entries, checkout scripts, and the Google Tag Manager container load from the head. They delay the first paint, and this story leaves them alone.",
+      "order": 3,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "checkout.checkout_head and head.scripts carry BigCommerce Script Manager entries the repository cannot see, and Google Tag Manager loads from the checkout layout. Their cost to LCP moves to a separate story under BS-1083.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "Separate checkout performance story under BS-1083 for render-blocking scripts and styles"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "No dataLayer event is added or changed, and the Google Tag Manager snippet is untouched.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 3"
+          },
+          {
+            "section": "8",
+            "note": "Security / PII / GDPR"
+          }
+        ]
+      }
+    },
+    {
+      "id": "browser-fetches-logo",
+      "title": "Browser downloads the logo at High priority",
+      "outcome": "The browser moves the logo request from Medium to High. In the 29 October comparison the logo finished about 180 ms sooner.",
+      "order": 4,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "The hint only shortens the wait before the download starts. Browsers that do not know the attribute ignore it.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach"
+          }
+        ]
+      }
+    },
+    {
+      "id": "logo-paints",
+      "title": "Logo paints once render-blocking work finishes",
+      "outcome": "The logo is the largest item in the first screen, so its paint time is the LCP. Scripts and styles still gate that paint, which is why LCP moved only slightly.",
+      "order": 5,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "In the simulated mobile run LCP fell by 8 ms, and the logo painted at the same moment as the first paint. A logo cannot appear before the page first paints.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach"
+          }
+        ]
+      }
+    },
+    {
+      "id": "logo-spec-locks",
+      "title": "Temporary Jest spec proves Red and Green, then is deleted",
+      "outcome": "A temporary Jest spec parses the checkout template and fails until the attribute is added. After Green, the mutation check and the regression run, the spec file is deleted and is never committed.",
+      "order": 6,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "No existing test covers a Stencil template. On 30 October 2026 the developer decided a permanent test of one attribute is low value, so this spec is a scaffold for the Red and Green steps only and is deleted after verification.",
+        "files": [
+          {
+            "path": "assets/js/test-unit/theme/checkout-header-logo.spec.js",
+            "change": "create",
+            "detail": "Temporary Jest spec that parses the checkout template into the Jest DOM. Deleted in step 3, so it is not in the final diff. ESLint skips spec files, so only Jest runs it."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "proposed-logo-spec",
+            "kind": "proposed",
+            "language": "javascript",
+            "title": "Proposed temporary logo spec",
+            "code": "import fs from 'fs';\nimport path from 'path';\n\nconst templatePath = path.resolve(__dirname, '../../../../templates/pages/checkout.html');\n\nfunction parseCheckoutTemplate() {\n    const container = document.createElement('div');\n    container.innerHTML = fs.readFileSync(templatePath, 'utf8');\n\n    return container;\n}\n\ndescribe('Checkout header logo', () => {\n    it('asks the browser to fetch the checkout logo with high priority', () => {\n        const logo = parseCheckoutTemplate().querySelector('img#logoImage');\n\n        expect(logo.getAttribute('fetchpriority')).toBe('high');\n    });\n});",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "assets/js/test-unit/theme/checkout-header-logo.spec.js",
+            "scenario": "Parse the checkout template and read the logo image with id logoImage.",
+            "oracle": "Its fetchpriority attribute equals high. Removing the attribute from line 59 makes this case fail."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red-Green Verifier Loop steps 2 to 6"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dev-store-runs",
+      "title": "Dev store runs record LCP before and after the deploy",
+      "outcome": "The developer records seven throttled mobile runs on the dev store before the merge and seven after the deploy, and writes both medians into the measurement plan.",
+      "order": 7,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "qa",
+        "product"
+      ],
+      "evidence": {
+        "narrative": "A merge to dev runs grunt check, stencil bundle, and stencil push, so the after runs need no browser override. Both variants use the same store.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "A guest checkout on the dev store with one low-cost item, using the developer's own work address and stopping before shipping, billing, and payment"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "The measurement stops before shipping, billing, and payment details are entered.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "QA smoke (human)"
+          },
+          {
+            "section": "7",
+            "note": "CMS / Env / Config Dependencies"
+          }
+        ]
+      }
+    },
+    {
+      "id": "accept-on-measurement",
+      "title": "Story accepted on the measured improvement",
+      "outcome": "The medians decide acceptance. If the LCP element is no longer the logo, the story goes back to refinement.",
+      "order": 8,
+      "category": "decision",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The Jira acceptance criterion still says LCP under 2.5 seconds. Agents cannot edit Jira, so a person rewords it.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "acceptance-measured-improvement",
+            "status": "settled",
+            "summary": "On 29 October 2026 the developer agreed the story is accepted on a measured before-and-after improvement, not on LCP under 2.5 seconds. The Jira acceptance criterion still needs a person to reword it."
+          }
+        ],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "5",
+            "note": "Technical Blockers & Story Dependencies"
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "checkout-html",
+      "from": "customer-opens-checkout",
+      "to": "template-writes-logo",
+      "label": "BigCommerce renders checkout HTML",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "head-scripts",
+      "from": "customer-opens-checkout",
+      "to": "platform-head-scripts",
+      "label": "Head loads platform and tag scripts",
+      "roles": [
+        "overview",
+        "risks"
+      ]
+    },
+    {
+      "id": "priority-hint",
+      "from": "template-writes-logo",
+      "to": "browser-fetches-logo",
+      "label": "Logo tag carries fetchpriority high",
+      "roles": [
+        "overview",
+        "product",
+        "developer"
+      ]
+    },
+    {
+      "id": "logo-bytes",
+      "from": "browser-fetches-logo",
+      "to": "logo-paints",
+      "label": "Logo arrives about 180 ms sooner",
+      "roles": [
+        "overview",
+        "product"
+      ]
+    },
+    {
+      "id": "render-block",
+      "from": "platform-head-scripts",
+      "to": "logo-paints",
+      "label": "Scripts and styles hold back first paint",
+      "roles": [
+        "overview",
+        "risks"
+      ]
+    },
+    {
+      "id": "jest-parse",
+      "from": "template-writes-logo",
+      "to": "logo-spec-locks",
+      "label": "Jest parses the template file",
+      "roles": [
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "lcp-recorded",
+      "from": "logo-paints",
+      "to": "dev-store-runs",
+      "label": "Performance panel records LCP",
+      "roles": [
+        "qa",
+        "product"
+      ]
+    },
+    {
+      "id": "medians-decide",
+      "from": "dev-store-runs",
+      "to": "accept-on-measurement",
+      "label": "Before and after medians decide acceptance",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-red-logo-spec",
+      "number": 1,
+      "title": "Install dependencies and add the temporary failing logo spec",
+      "outcome": "After npm ci and a green npx grunt check, the temporary spec fails because the attribute is missing.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "logo-spec-locks"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "node_modules is not installed in this workspace, so npm ci runs first.",
+        "files": [
+          {
+            "path": "assets/js/test-unit/theme/checkout-header-logo.spec.js",
+            "change": "create",
+            "detail": "Temporary Jest spec that parses the checkout template into the Jest DOM. Deleted in step 3, so it is not in the final diff. ESLint skips spec files, so only Jest runs it."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "assets/js/test-unit/theme/checkout-header-logo.spec.js",
+            "scenario": "Parse the checkout template and read the logo image with id logoImage.",
+            "oracle": "Its fetchpriority attribute equals high. Removing the attribute from line 59 makes this case fail."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red-Green Verifier Loop steps 1 and 2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-add-priority-hint",
+      "number": 2,
+      "title": "Add fetchpriority to the checkout logo tag on line 59",
+      "outcome": "The spec passes, npx grunt check and npx stencil bundle pass, and removing the attribute again makes the spec fail.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "template-writes-logo",
+        "browser-fetches-logo"
+      ],
+      "roles": [
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "",
+        "files": [
+          {
+            "path": "templates/pages/checkout.html",
+            "change": "modify",
+            "detail": "Add fetchpriority=\"high\" to the img id=\"logoImage\" tag on line 59. Keep alt, class, id, src, the text logo on lines 60-62, and the head partial on lines 1-50."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red-Green Verifier Loop steps 3 to 5"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-delete-temporary-spec",
+      "number": 3,
+      "title": "Delete the temporary logo spec",
+      "outcome": "The spec file is deleted. git status shows only templates/pages/checkout.html as changed, and npx grunt check still passes.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "logo-spec-locks"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The developer decided on 30 October 2026 that a permanent test of one attribute is low value. The spec only proves Red and Green, and the dev-store check of the rendered HTML covers the attribute afterwards.",
+        "files": [
+          {
+            "path": "assets/js/test-unit/theme/checkout-header-logo.spec.js",
+            "change": "delete",
+            "detail": "Remove the temporary spec after Green, the mutation check and the regression run have passed. Never commit it."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "temporary-logo-spec",
+            "status": "settled",
+            "summary": "On 30 October 2026 the developer decided the logo spec is used only for the Red and Green steps and is deleted after the change is verified. Only the fetchpriority case is kept, because the text logo case passes before the edit and cannot be a Red step."
+          }
+        ],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red-Green Verifier Loop step 6"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-measure-dev-store",
+      "number": 4,
+      "title": "Record dev store runs before the merge and after the deploy",
+      "outcome": "Seven runs per variant are recorded under the same conditions, the logo shows High priority after the deploy, and both medians go into the measurement plan.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "dev-store-runs",
+        "accept-on-measurement"
+      ],
+      "roles": [
+        "qa",
+        "product"
+      ],
+      "evidence": {
+        "narrative": "",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "acceptance-measured-improvement",
+            "status": "settled",
+            "summary": "On 29 October 2026 the developer agreed the story is accepted on a measured before-and-after improvement, not on LCP under 2.5 seconds. The Jira acceptance criterion still needs a person to reword it."
+          }
+        ],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "QA smoke (human)"
+          }
+        ]
+      }
+    }
+  ]
+}

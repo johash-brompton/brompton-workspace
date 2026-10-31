@@ -13,10 +13,11 @@ const PALETTE = {
     rubber: 0x1a1f29,
     gap: 0x070b12,
   },
+  // A step darker than the page chrome, so the silhouette holds on a white dashboard.
   light: {
-    shell: 0xd5dce6,
-    plate: 0xb7c2d0,
-    trim: 0x5d6d82,
+    shell: 0xbcc6d3,
+    plate: 0x9eabbc,
+    trim: 0x52627a,
     rubber: 0x3d4a5c,
     gap: 0x101722,
   },
@@ -24,6 +25,8 @@ const PALETTE = {
   brassDark: 0x8a6230,
   obsidian: 0x0b1220,
   amber: 0xc4842a,
+  red: 0xe5484d,
+  green: 0x2fb36d,
 };
 
 export const ROBOT_STATES = [
@@ -90,6 +93,26 @@ export const RITUAL_CYCLE = RITUAL_PHASES.reduce((sum, phase) => sum + RITUAL_TI
 export const PACKET_POINTER_REACH = 0.12;
 
 const clampTo = (v, min, max) => Math.max(min, Math.min(max, v));
+
+/** Where the role prop rides while the hands are busy, so the role still reads during work. */
+export const HOLSTER_SPOTS = {
+  shoulder: { x: -0.74, y: 1.3, z: 0.06 },
+  back: { x: 0.72, y: 1.32, z: -0.2 },
+};
+export const HOLSTER_SCALE = { full: 0.45, simple: 0.6 };
+
+/**
+ * Chest lamp, beacon, and core ring colour for a run. Waiting breathes amber, an error
+ * blinks red twice, and done holds green while the robot celebrates. Anything else uses
+ * the role accent and leaves the ring brass.
+ */
+export function lampForStatus({ status = '', state = '', action = null } = {}) {
+  if (status === 'error') return { color: 'red', pulse: 'double', ring: true };
+  if (status === 'waiting' || action === 'waiting') return { color: 'amber', pulse: 'breathe', ring: true };
+  if (status === 'done' && state === 'celebrating') return { color: 'green', pulse: 'none', ring: true };
+  if (state === 'blocked') return { color: 'amber', pulse: 'none', ring: false };
+  return { color: 'accent', pulse: 'none', ring: false };
+}
 
 /** Phase and 0..1 progress of the looping ritual. Quiet rendering holds the settled inspect pose. */
 export function ritualPhase(elapsed, quiet = false) {
@@ -166,6 +189,7 @@ function armPose(partial = {}) {
     rHZ: 0,
     hologram: null,
     gaze: null,
+    holster: null,
     showProp: true,
     showKeyDeck: false,
     propX: 0.74,
@@ -173,6 +197,49 @@ function armPose(partial = {}) {
     propZ: 0.52,
     ...partial,
   };
+}
+
+/** Arm targets for a fully folded robot: arms tucked in, forearms folded up against the chest. */
+export const FOLDED_ARMS = {
+  lSX: -0.1,
+  lSZ: -0.05,
+  lEX: -2.2,
+  lHX: 0,
+  lHY: 0,
+  lHZ: 0,
+  rSX: -0.1,
+  rSZ: 0.05,
+  rEX: -2.2,
+  rEZ: 0,
+  rHX: 0,
+  rHY: 0,
+  rHZ: 0,
+};
+/** Past this much fold, the prop, holograms, key deck, and gaze targets are put away. */
+export const FOLD_STOW_AT = 0.35;
+/** How far a parked robot folds: compact, but the visor still shows. */
+export const PARKED_FOLD = 0.85;
+
+/** Blends a pose toward the folded pose. Fold 0 returns the pose unchanged. */
+export function foldPose(pose, fold) {
+  const f = clampTo(Number(fold) || 0, 0, 1);
+  if (f === 0) return pose;
+  const next = { ...pose };
+  for (const [joint, folded] of Object.entries(FOLDED_ARMS)) next[joint] = pose[joint] * (1 - f) + folded * f;
+  if (f >= FOLD_STOW_AT) {
+    next.hologram = null;
+    next.gaze = null;
+    next.holster = null;
+    next.showProp = false;
+    next.showKeyDeck = false;
+  }
+  return next;
+}
+
+/** How folded a robot should rest: parked after a finished or stopped run, otherwise standing. */
+export function restingFold(agent = {}) {
+  const parked = (agent.runStatus === 'done' || agent.runStatus === 'stopped') && agent.activityState === 'idle';
+  return parked ? PARKED_FOLD : 0;
 }
 
 const STATE_POSES = {
@@ -292,6 +359,7 @@ const ACTION_POSES = {
       rEX: -0.5,
       hologram: 'doc',
       gaze: 'doc',
+      holster: 'back',
       showProp: false,
     }),
   searching: (t, amp) =>
@@ -305,6 +373,7 @@ const ACTION_POSES = {
       rHX: -0.95,
       hologram: 'radar',
       gaze: 'radar',
+      holster: 'shoulder',
       showProp: false,
     }),
   editing: (t, amp) =>
@@ -319,6 +388,7 @@ const ACTION_POSES = {
       rHZ: Math.cos(t * 14 + Math.PI) * 0.1 * amp,
       hologram: 'code',
       gaze: 'code',
+      holster: 'shoulder',
       showProp: false,
       showKeyDeck: true,
     }),
@@ -334,6 +404,7 @@ const ACTION_POSES = {
       rHZ: Math.sin(t * 2.8) * 0.12 * amp,
       hologram: 'tests',
       gaze: 'tests',
+      holster: 'back',
       showProp: false,
     }),
   terminal: (t, amp) =>
@@ -348,6 +419,7 @@ const ACTION_POSES = {
       rHZ: Math.cos(t * 11) * 0.1 * amp,
       hologram: 'terminal',
       gaze: 'terminal',
+      holster: 'shoulder',
       showProp: false,
     }),
   consulting: () =>
@@ -362,6 +434,7 @@ const ACTION_POSES = {
       rHX: -0.55,
       hologram: 'orb',
       gaze: 'orb',
+      holster: 'shoulder',
       showProp: false,
     }),
   delegating: (t, amp) =>
@@ -375,6 +448,7 @@ const ACTION_POSES = {
       rHX: -0.25,
       hologram: 'drone',
       gaze: 'drone',
+      holster: 'shoulder',
       showProp: false,
     }),
   thinking: (t, amp) =>
@@ -388,6 +462,7 @@ const ACTION_POSES = {
       rHX: 0.35,
       rHZ: 0.18 + Math.sin(t * 1.8) * 0.05 * amp,
       gaze: { x: 0.12, y: 0.98, z: 1.15 },
+      holster: 'shoulder',
       showProp: false,
     }),
   waiting: () =>
@@ -401,6 +476,7 @@ const ACTION_POSES = {
       rHX: -1.2,
       rHY: -0.15,
       gaze: { x: 0, y: 1.52, z: 2.6 },
+      holster: 'shoulder',
       showProp: false,
     }),
   replying: (t, amp) =>
@@ -413,6 +489,7 @@ const ACTION_POSES = {
       rEX: -0.72,
       rHX: -0.5,
       rHZ: Math.sin(t * 2.4) * 0.16 * amp,
+      holster: 'shoulder',
       showProp: false,
     }),
 };
@@ -433,7 +510,18 @@ export function getRobotPoseContract() {
     actionPoses: Object.keys(ACTION_POSES),
     actionExpressions: { ...ACTION_EXPRESSION },
     expressions: [...HANDLED_EXPRESSIONS],
+    actionPoseDetails: poseDetails(ACTION_POSES),
+    statePoseDetails: poseDetails(STATE_POSES),
   };
+}
+
+function poseDetails(poses) {
+  return Object.fromEntries(
+    Object.entries(poses).map(([name, pose]) => {
+      const { holster, hologram, showProp } = pose(0, 1, 0);
+      return [name, { holster, hologram, showProp }];
+    })
+  );
 }
 
 /**
@@ -478,6 +566,24 @@ function createRoundedBoxGeometry(THREE, width, height, depth, radius = 0.08, se
   norm.needsUpdate = true;
   geo.computeBoundingSphere();
   return geo;
+}
+
+/**
+ * A tube that flares at both ends, like a brazed lug on a Brompton frame joint.
+ * Open-ended: the ends sit inside the parts it joins.
+ */
+function createLugGeometry(THREE, waistRadius, endRadius, height, segments = 14) {
+  const h = height / 2;
+  const points = [
+    [endRadius, -h],
+    [endRadius * 0.9 + waistRadius * 0.1, -h * 0.8],
+    [waistRadius * 1.04, -h * 0.45],
+    [waistRadius, 0],
+    [waistRadius * 1.04, h * 0.45],
+    [endRadius * 0.9 + waistRadius * 0.1, h * 0.8],
+    [endRadius, h],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  return new THREE.LatheGeometry(points, segments);
 }
 
 /**
@@ -542,6 +648,48 @@ function createGlowTexture(THREE) {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   if (THREE.LinearSRGBColorSpace) tex.colorSpace = THREE.LinearSRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Joins flat geometries, each offset by (x, y), into one non-indexed geometry. Disposes the inputs. */
+function mergeFlatGeometries(THREE, parts) {
+  const attributes = { position: [], normal: [], uv: [] };
+  for (const [geometry, x, y] of parts) {
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    flat.translate(x, y, 0);
+    for (const name of Object.keys(attributes)) attributes[name].push(...flat.attributes[name].array);
+    if (flat !== geometry) flat.dispose();
+    geometry.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(attributes.position, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(attributes.normal, 3));
+  merged.setAttribute('uv', new THREE.Float32BufferAttribute(attributes.uv, 2));
+  return merged;
+}
+
+/** A white streak that fades at both ends and toward the bottom edge. */
+function createVisorGlintTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 16;
+  const ctx = c.getContext('2d');
+  const across = ctx.createLinearGradient(0, 0, 128, 0);
+  across.addColorStop(0, 'rgba(255,255,255,0)');
+  across.addColorStop(0.2, 'rgba(255,255,255,0.22)');
+  across.addColorStop(0.55, 'rgba(255,255,255,0.1)');
+  across.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = across;
+  ctx.fillRect(0, 0, 128, 16);
+  ctx.globalCompositeOperation = 'destination-in';
+  const down = ctx.createLinearGradient(0, 0, 0, 16);
+  down.addColorStop(0, 'rgba(0,0,0,1)');
+  down.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = down;
+  ctx.fillRect(0, 0, 128, 16);
+  const tex = new THREE.CanvasTexture(c);
+  if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
 }
@@ -665,6 +813,15 @@ export function createAgentRobotMesh(THREE, config = {}) {
       roughness: 0.32,
     })
   );
+  const warnMat = track(
+    new THREE.MeshStandardMaterial({
+      color: PALETTE.red,
+      emissive: PALETTE.red,
+      emissiveIntensity: 1.05,
+      metalness: 0,
+      roughness: 0.38,
+    })
+  );
   const eyeHighlightMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -738,7 +895,27 @@ export function createAgentRobotMesh(THREE, config = {}) {
     instanceDummy.scale.set(1, 1, 1);
   };
 
-  // --- Hover base, one mechanical inner ring, one outer ring -----------------
+  // A flat bicycle wheel: rubber tyre, rim, brass hub, and spokes laced alternately above
+  // and below the rim plane so they cross like a real wheel.
+  const bikeWheel = (parent, radius, rimMat) => {
+    mesh(new THREE.TorusGeometry(radius, 0.03, 12, 64), rubberMat, 0, 0, 0, parent).rotation.x = Math.PI / 2;
+    const rimRadius = radius - 0.03;
+    mesh(new THREE.TorusGeometry(rimRadius, 0.012, 8, 64), rimMat, 0, 0, 0, parent).rotation.x = Math.PI / 2;
+    const hubRadius = 0.05;
+    mesh(new THREE.CylinderGeometry(hubRadius, hubRadius, 0.06, 16), brassMat, 0, 0, 0, parent);
+    const spokeCount = detail === 'full' ? 16 : 8;
+    const spokeLength = rimRadius - hubRadius;
+    const spokeMid = hubRadius + spokeLength / 2;
+    const spokes = instances(new THREE.BoxGeometry(spokeLength, 0.006, 0.006), trimMat, parent, spokeCount);
+    for (let i = 0; i < spokeCount; i += 1) {
+      const a = (i * Math.PI * 2) / spokeCount;
+      const side = i % 2 === 0 ? 1 : -1;
+      writeInstance(spokes, i, Math.cos(a) * spokeMid, side * 0.012, Math.sin(a) * spokeMid, 0, -a, side * -0.04);
+    }
+    spokes.instanceMatrix.needsUpdate = true;
+  };
+
+  // --- Hover base, two flat Brompton wheels spinning opposite ways -----------
   const baseGroup = new THREE.Group();
   baseGroup.position.y = 0.05;
   group.add(baseGroup);
@@ -751,19 +928,12 @@ export function createAgentRobotMesh(THREE, config = {}) {
   const ringInnerGroup = new THREE.Group();
   ringInnerGroup.position.y = -0.14;
   baseGroup.add(ringInnerGroup);
-  mesh(new THREE.TorusGeometry(0.52, 0.028, 12, 64), brassMat, 0, 0, 0, ringInnerGroup).rotation.x = Math.PI / 2;
-  const notchGeo = new THREE.BoxGeometry(0.08, 0.025, 0.04);
-  const notches = instances(notchGeo, brassMat, ringInnerGroup, 4);
-  for (let i = 0; i < 4; i += 1) {
-    const a = (i * Math.PI) / 2;
-    writeInstance(notches, i, Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52, 0, -a, 0);
-  }
-  notches.instanceMatrix.needsUpdate = true;
+  bikeWheel(ringInnerGroup, 0.52, brassMat);
 
   const ringOuterGroup = new THREE.Group();
   ringOuterGroup.position.y = -0.22;
   baseGroup.add(ringOuterGroup);
-  mesh(new THREE.TorusGeometry(0.78, 0.02, 10, 72), trimMat, 0, 0, 0, ringOuterGroup).rotation.x = Math.PI / 2;
+  bikeWheel(ringOuterGroup, 0.78, trimMat);
 
   const thrusterGlow = new THREE.Sprite(thrusterSpriteMat);
   thrusterGlow.scale.set(0.72, 0.22, 1);
@@ -775,7 +945,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
   torso.position.y = 0.8;
   group.add(torso);
 
-  mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.24, 16), bronzeMat, 0, -0.34, 0, torso);
+  mesh(createLugGeometry(THREE, 0.165, 0.215, 0.24, 18), bronzeMat, 0, -0.34, 0, torso);
   const pistonGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.24, 10);
   const pistons = instances(pistonGeo, brassMat, torso, 2);
   [-1, 1].forEach((s, index) => writeInstance(pistons, index, s * 0.19, -0.33, 0.08));
@@ -784,6 +954,16 @@ export function createAgentRobotMesh(THREE, config = {}) {
   mesh(createRoundedBoxGeometry(THREE, 0.8, 0.64, 0.5, 0.12, 5), shellMat, 0, 0, 0, torso);
   mesh(createRoundedBoxGeometry(THREE, 0.66, 0.42, 0.08, 0.04, 4), plateMat, 0, 0.04, 0.22, torso);
   mesh(createRoundedBoxGeometry(THREE, 0.54, 0.1, 0.42, 0.04, 4), trimMat, 0, 0.33, 0, torso);
+
+  // Panel seams: thin dark joins on the torso's side and back faces and under the chest plate,
+  // so the shell reads as fitted panels rather than one moulding.
+  const seams = instances(new THREE.BoxGeometry(1, 1, 1), gapMat, torso, 5);
+  writeInstance(seams, 0, -0.401, 0.0, 0.0, 0, 0, 0, 0.012, 0.38, 0.012);
+  writeInstance(seams, 1, 0.401, 0.0, 0.0, 0, 0, 0, 0.012, 0.38, 0.012);
+  writeInstance(seams, 2, 0, -0.205, 0.251, 0, 0, 0, 0.52, 0.012, 0.012);
+  writeInstance(seams, 3, -0.18, 0.0, -0.251, 0, 0, 0, 0.012, 0.38, 0.012);
+  writeInstance(seams, 4, 0.18, 0.0, -0.251, 0, 0, 0, 0.012, 0.38, 0.012);
+  seams.instanceMatrix.needsUpdate = true;
 
   const coreGroup = new THREE.Group();
   coreGroup.position.set(0, 0.02, 0.28);
@@ -829,8 +1009,25 @@ export function createAgentRobotMesh(THREE, config = {}) {
     keys.instanceMatrix.needsUpdate = true;
   }
 
-  mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.18, 20), bronzeMat, 0, 1.19, 0);
-  mesh(new THREE.TorusGeometry(0.155, 0.022, 10, 28), brassMat, 0, 1.19, 0).rotation.x = Math.PI / 2;
+  // Neck hinge, after the Brompton frame hinge: clamp plates either side of a brass pin,
+  // with the clamp lever across the front.
+  mesh(createLugGeometry(THREE, 0.12, 0.15, 0.18, 20), bronzeMat, 0, 1.19, 0);
+  const neckClamp = instances(new THREE.BoxGeometry(1, 1, 1), trimMat, group, 3);
+  writeInstance(neckClamp, 0, -0.075, 1.2, 0.11, 0, 0, 0, 0.045, 0.14, 0.09);
+  writeInstance(neckClamp, 1, 0.075, 1.2, 0.11, 0, 0, 0, 0.045, 0.14, 0.09);
+  writeInstance(neckClamp, 2, 0.02, 1.155, 0.165, 0, 0, 0.22, 0.2, 0.032, 0.03);
+  neckClamp.instanceMatrix.needsUpdate = true;
+  mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.21, 14), brassMat, 0, 1.225, 0.11).rotation.z = Math.PI / 2;
+
+  // Main tube: one curved frame tube from the hover base, behind the waist and torso, up to the neck hinge.
+  const mainTubeCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.4, -0.16),
+    new THREE.Vector3(0, 0.54, -0.31),
+    new THREE.Vector3(0, 0.82, -0.33),
+    new THREE.Vector3(0, 1.06, -0.27),
+    new THREE.Vector3(0, 1.18, -0.1),
+  ]);
+  mesh(new THREE.TubeGeometry(mainTubeCurve, 16, 0.032, 6, false), trimMat);
 
   const head = new THREE.Group();
   head.position.y = 1.6;
@@ -847,6 +1044,21 @@ export function createAgentRobotMesh(THREE, config = {}) {
   mesh(createRoundedBoxGeometry(THREE, 0.74, 0.4, 0.04, 0.08, 4), gapMat, 0, -0.02, 0.36, head);
   mesh(createRoundedBoxGeometry(THREE, 0.68, 0.34, 0.045, 0.07, 4), glassMat, 0, -0.02, 0.39, head);
 
+  // A soft streak across the top of the visor, above the eyes. Helpers have no environment map,
+  // so without it their glass reads as a flat black slab. Full robots get real reflections instead.
+  if (detail === 'simple') {
+    const visorGlintMat = track(
+      new THREE.MeshBasicMaterial({
+        map: track(createVisorGlintTexture(THREE)),
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        forceSinglePass: true,
+      })
+    );
+    mesh(new THREE.PlaneGeometry(0.58, 0.07), visorGlintMat, -0.03, 0.105, 0.414, head).rotation.z = 0.06;
+  }
+
   const visorScanBeam = mesh(new THREE.PlaneGeometry(0.6, 0.018), scanBeamMat, 0, -0.02, 0.422, head);
   visorScanBeam.visible = false;
 
@@ -855,8 +1067,12 @@ export function createAgentRobotMesh(THREE, config = {}) {
     eye.position.set(side * 0.16, -0.02, 0.42);
     head.add(eye);
     const bar = mesh(createRoundedBoxGeometry(THREE, 0.16, 0.13, 0.016, 0.04, 4), accentMat, 0, 0, 0, eye);
-    const glint = mesh(new THREE.CircleGeometry(0.011, 12), eyeHighlightMat, side * 0.03, 0.03, 0.012, eye);
-    const glintSub = mesh(new THREE.CircleGeometry(0.005, 10), eyeHighlightMat, -side * 0.034, -0.028, 0.012, eye);
+    // Both catch-lights in one mesh, so each eye costs one draw call for them, not two.
+    const glintGeo = mergeFlatGeometries(THREE, [
+      [new THREE.CircleGeometry(0.011, 12), side * 0.03, 0.03],
+      [new THREE.CircleGeometry(0.005, 10), -side * 0.034, -0.028],
+    ]);
+    const glint = mesh(glintGeo, eyeHighlightMat, 0, 0, 0.012, eye);
     const arc = mesh(new THREE.TorusGeometry(0.066, 0.018, 8, 18, Math.PI), accentMat, 0, -0.02, 0.005, eye);
     arc.visible = false;
     const browShutter = mesh(
@@ -871,7 +1087,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
     eyeGlow.scale.set(0.2, 0.14, 1);
     eyeGlow.position.set(0, 0, 0.01);
     eye.add(eyeGlow);
-    return { group: eye, bar, glint, glintSub, arc, browShutter, eyeGlow, side };
+    return { group: eye, bar, glint, arc, browShutter, eyeGlow, side };
   });
 
   [-1, 1].forEach((s) => {
@@ -898,14 +1114,22 @@ export function createAgentRobotMesh(THREE, config = {}) {
 
   const fingerGeo = new THREE.BoxGeometry(0.03, 0.08, 0.032);
   track(fingerGeo);
+  const clampGeo = new THREE.BoxGeometry(1, 1, 1);
   const makeArticulatedArm = (side) => {
     const shoulderPivot = new THREE.Group();
     shoulderPivot.rotation.order = 'ZYX';
     shoulderPivot.position.set(side * 0.6, 1.02, 0);
     group.add(shoulderPivot);
     mesh(createRoundedBoxGeometry(THREE, 0.24, 0.16, 0.24, 0.04, 4), plateMat, side * 0.06, 0.03, 0, shoulderPivot);
-    mesh(new THREE.SphereGeometry(0.105, 16, 16), brassMat, 0, 0, 0, shoulderPivot);
-    mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.26, 14), bronzeMat, side * 0.03, -0.17, 0, shoulderPivot);
+    // Shoulder hinge: a brass drum whose end shows through clamp collars on the plate faces,
+    // with a small lever on the front collar.
+    mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.28, 18), brassMat, 0, 0, 0, shoulderPivot).rotation.x = Math.PI / 2;
+    const shoulderClamp = instances(clampGeo, trimMat, shoulderPivot, 3);
+    writeInstance(shoulderClamp, 0, 0, 0, 0.125, 0, 0, 0, 0.2, 0.2, 0.024);
+    writeInstance(shoulderClamp, 1, 0, 0, -0.125, 0, 0, 0, 0.2, 0.2, 0.024);
+    writeInstance(shoulderClamp, 2, side * 0.04, -0.055, 0.15, 0, 0, side * 0.4, 0.026, 0.11, 0.022);
+    shoulderClamp.instanceMatrix.needsUpdate = true;
+    mesh(createLugGeometry(THREE, 0.058, 0.08, 0.26), bronzeMat, side * 0.03, -0.17, 0, shoulderPivot);
 
     const elbowPivot = new THREE.Group();
     elbowPivot.rotation.order = 'ZYX';
@@ -1115,6 +1339,21 @@ export function createAgentRobotMesh(THREE, config = {}) {
     group.add(holder);
     return holder;
   };
+  // Glyphs are thin bars drawn from (x1, y1) to (x2, y2), one InstancedMesh per glyph set.
+  const glyphGeo = track(new THREE.BoxGeometry(1, 0.011, 0.008));
+  const glyphBar = (instanced, index, [x1, y1, x2, y2], show = true, z = 0.012) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const s = show ? 1 : 0;
+    writeInstance(instanced, index, (x1 + x2) / 2, (y1 + y2) / 2, z, 0, 0, Math.atan2(dy, dx), Math.hypot(dx, dy) * s, s, s);
+  };
+  const glyphs = (holder, segments, mat = accentMat) => {
+    const instanced = instances(glyphGeo, mat, holder, segments.length);
+    instanced.frustumCulled = false;
+    segments.forEach((segment, index) => glyphBar(instanced, index, segment));
+    instanced.instanceMatrix.needsUpdate = true;
+    return instanced;
+  };
   const panelEdges = (holder, width, height) => {
     const geo = new THREE.PlaneGeometry(width, height);
     const lines = new THREE.LineSegments(
@@ -1137,26 +1376,75 @@ export function createAgentRobotMesh(THREE, config = {}) {
   mesh(new THREE.PlaneGeometry(0.34, 0.46), holoMatFor(), 0, 0, 0, docHolo);
   panelEdges(docHolo, 0.34, 0.46);
   const docBars = scanBars(docHolo, 0.22, 4, 0.28);
-  mesh(new THREE.PlaneGeometry(0.28, 0.06), labelMat, 0, 0.16, 0.02, docHolo);
+  mesh(new THREE.PlaneGeometry(0.28, 0.06), labelMat, 0, 0.14, 0.02, docHolo);
+  // Folded top-right corner, so the doc reads as a page rather than a panel.
+  const dogEarGeo = new THREE.BufferGeometry();
+  dogEarGeo.setAttribute('position', new THREE.Float32BufferAttribute([0.11, 0.23, 0, 0.11, 0.17, 0, 0.17, 0.17, 0], 3));
+  dogEarGeo.computeVertexNormals();
+  mesh(dogEarGeo, accentMat, 0, 0, 0.014, docHolo);
 
+  // Code: a "</>" mark over indented lines that type in from the left.
   const codeHolo = makeHolo();
   mesh(new THREE.PlaneGeometry(0.42, 0.3), holoMatFor(), 0, 0, 0, codeHolo);
   panelEdges(codeHolo, 0.42, 0.3);
-  const codeBars = scanBars(codeHolo, 0.28, 5, 0.2);
+  glyphs(codeHolo, [
+    [-0.145, 0.125, -0.185, 0.105],
+    [-0.185, 0.105, -0.145, 0.085],
+    [-0.135, 0.085, -0.105, 0.125],
+    [-0.095, 0.125, -0.055, 0.105],
+    [-0.055, 0.105, -0.095, 0.085],
+  ]);
+  const CODE_INDENTS = [0, 0.04, 0.08, 0.02];
+  const codeBars = scanBars(codeHolo, 0.22, CODE_INDENTS.length, 0.16);
+  codeBars.forEach((bar, index) => {
+    bar.geometry.translate(0.11, 0, 0);
+    bar.position.x = -0.13 + CODE_INDENTS[index];
+    bar.position.y -= 0.03;
+  });
 
+  // Tests: a checklist. Rows pass top to bottom, and the running row shows a cross.
   const testsHolo = makeHolo();
   mesh(new THREE.PlaneGeometry(0.32, 0.4), holoMatFor(), 0, 0, 0, testsHolo);
   panelEdges(testsHolo, 0.32, 0.4);
-  const testTicks = [-0.1, -0.02, 0.06, 0.14].map((y) =>
-    mesh(new THREE.BoxGeometry(0.04, 0.04, 0.012), accentMat, -0.1, y, 0.02, testsHolo)
-  );
+  const TEST_ROWS = [0.14, 0.06, -0.02, -0.1];
+  glyphs(testsHolo, TEST_ROWS.map((y, index) => [-0.045, y, 0.095 - index * 0.015, y]));
+  const tickSegments = (y) => [
+    [-0.125, y, -0.11, y - 0.015],
+    [-0.11, y - 0.015, -0.08, y + 0.02],
+  ];
+  const crossSegments = (y) => [
+    [-0.12, y + 0.018, -0.084, y - 0.018],
+    [-0.12, y - 0.018, -0.084, y + 0.018],
+  ];
+  const testChecks = glyphs(testsHolo, TEST_ROWS.flatMap(tickSegments));
+  const testCross = glyphs(testsHolo, crossSegments(TEST_ROWS[0]), warnMat);
+  let testsPainted = -1;
+  const paintTests = (passed) => {
+    if (passed === testsPainted) return;
+    testsPainted = passed;
+    TEST_ROWS.forEach((y, row) => {
+      tickSegments(y).forEach((segment, i) => glyphBar(testChecks, row * 2 + i, segment, row < passed));
+    });
+    const running = passed < TEST_ROWS.length;
+    crossSegments(TEST_ROWS[Math.min(passed, TEST_ROWS.length - 1)]).forEach((segment, i) =>
+      glyphBar(testCross, i, segment, running)
+    );
+    testChecks.instanceMatrix.needsUpdate = true;
+    testCross.instanceMatrix.needsUpdate = true;
+  };
   const testProgress = mesh(new THREE.BoxGeometry(0.22, 0.018, 0.012), accentMat, 0, -0.16, 0.02, testsHolo);
 
+  // Terminal: a dark screen with a "> _" prompt line.
   const terminalHolo = makeHolo();
+  mesh(new THREE.PlaneGeometry(0.38, 0.24), glassMat, 0, 0, -0.006, terminalHolo);
   mesh(new THREE.PlaneGeometry(0.4, 0.26), holoMatFor(), 0, 0, 0, terminalHolo);
   panelEdges(terminalHolo, 0.4, 0.26);
   const termBars = scanBars(terminalHolo, 0.26, 3, 0.14);
-  const termCursor = mesh(new THREE.BoxGeometry(0.03, 0.04, 0.012), accentMat, 0.1, -0.06, 0.02, terminalHolo);
+  glyphs(terminalHolo, [
+    [-0.175, -0.045, -0.15, -0.06],
+    [-0.15, -0.06, -0.175, -0.075],
+  ]);
+  const termCursor = mesh(new THREE.BoxGeometry(0.03, 0.04, 0.012), accentMat, -0.12, -0.06, 0.02, terminalHolo);
 
   const orbHolo = makeHolo();
   mesh(new THREE.SphereGeometry(0.11, 20, 16), holoMatFor(), 0, 0, 0, orbHolo);
@@ -1200,7 +1488,14 @@ export function createAgentRobotMesh(THREE, config = {}) {
   const rightPalm = new THREE.Vector3();
   const palmWorld = new THREE.Vector3();
   const gazePoint = new THREE.Vector3();
-  const amberColor = new THREE.Color(PALETTE.amber);
+  const lampColors = {
+    amber: new THREE.Color(PALETTE.amber),
+    red: new THREE.Color(PALETTE.red),
+    green: new THREE.Color(PALETTE.green),
+  };
+  const ACCENT_LAMP = lampForStatus();
+  const eyeBoost = detail === 'simple' ? 1.15 : 1;
+  const holsterScale = detail === 'simple' ? HOLSTER_SCALE.simple : HOLSTER_SCALE.full;
 
   // --- Animation & Physics State Machine -----------------------------------
   let state = 'idle';
@@ -1230,6 +1525,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
   };
   let actionName = null;
   let actionLabel = '';
+  let runStatus = '';
   let lastPoseKey = '';
   let poseStarted = 0;
   let holoShown = null;
@@ -1238,6 +1534,11 @@ export function createAgentRobotMesh(THREE, config = {}) {
   let ritualPhaseShown = '';
   let pulseAt = -10;
   let pointerNear = 0;
+  const foldSpring = makeSpring(0);
+  let foldTarget = 0;
+  let neighbour = 0;
+  let glanceAt = 6 + Math.random() * 6;
+  let glanceUntil = 0;
   const motionQuery =
     typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduceMotion = Boolean(motionQuery && motionQuery.matches);
@@ -1311,6 +1612,21 @@ export function createAgentRobotMesh(THREE, config = {}) {
       // A ritual repaints the label when the next packet arrives, not while one is being filed.
       if (!RITUAL_ACTIONS.includes(actionName)) paintDocLabel(actionLabel || 'Document');
     },
+    setStatus(next) {
+      runStatus = String(next || '');
+    },
+    /** 0 stands, 1 folds fully. instant skips the spring, for a robot that arrives folded. */
+    setFold(target, { instant = false } = {}) {
+      foldTarget = clamp(Number(target) || 0, 0, 1);
+      if (instant) snapJoint(foldSpring, foldTarget);
+    },
+    get fold() {
+      return foldSpring.value;
+    },
+    /** Which side the nearest other robot is on (-1 left, 1 right, 0 none), for the idle glance. */
+    setNeighbour(direction) {
+      neighbour = Math.sign(Number(direction) || 0);
+    },
     get ritual() {
       return RITUAL_ACTIONS.includes(actionName) ? ritualPhase(now - ritualStart, reduceMotion) : null;
     },
@@ -1345,6 +1661,19 @@ export function createAgentRobotMesh(THREE, config = {}) {
       const k = quiet ? 1 : 1 - Math.exp(-stepDt * 8);
       const age = t - stateStart;
       const waving = t < waveUntil;
+      // The fold spring overshoots a little on unfolding, which reads as the robot springing open.
+      const fold = clamp(
+        quiet ? snapJoint(foldSpring, foldTarget) : stepJoint(foldSpring, foldTarget, stepDt, 7),
+        -0.05,
+        1
+      );
+      const folded = Math.max(0, fold);
+      torso.position.y = 0.8 - 0.1 * fold;
+      leftArm.shoulderPivot.position.y = 1.02 - 0.1 * fold;
+      rightArm.shoulderPivot.position.y = 1.02 - 0.1 * fold;
+      head.position.y = 1.6 - 0.26 * fold;
+      ringInnerGroup.scale.setScalar(1 - 0.45 * folded);
+      ringOuterGroup.scale.setScalar(1 - 0.45 * folded);
 
       if (quiet && !dragState.active) {
         bankSpring.rx = 0;
@@ -1369,7 +1698,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
         group.position.y = state === 'blocked' ? -0.02 : 0.04;
       } else {
         const bobSpeed = state === 'coding' ? 2.4 : state === 'scanning' ? 2.1 : 1.6;
-        const bobAmp = dragState.active ? 0.012 : state === 'idle' ? 0.016 : 0.028;
+        const bobAmp = (dragState.active ? 0.012 : state === 'idle' ? 0.016 : 0.028) * (1 - 0.8 * folded);
         group.position.y = 0.04 + Math.sin(t * bobSpeed) * bobAmp;
         if (state === 'blocked') group.position.y -= 0.05;
         ringInnerGroup.rotation.y += stepDt * 0.45 * (dragState.active ? 1.5 : 1);
@@ -1378,8 +1707,8 @@ export function createAgentRobotMesh(THREE, config = {}) {
       }
       statusLamp.material.emissiveIntensity = quiet ? 1.05 : 1.12;
 
-      const thrusterScale = dragState.active ? 1.35 : 1.05;
-      thrusterGlow.scale.set(thrusterScale, dragState.active ? 0.42 : 0.32, 1);
+      const thrusterScale = (dragState.active ? 1.35 : 1.05) * (1 - 0.5 * folded);
+      thrusterGlow.scale.set(thrusterScale, (dragState.active ? 0.42 : 0.32) * (1 - 0.5 * folded), 1);
       thrusterCore.scale.y = dragState.active ? 1.25 : 1;
 
       if (!quiet && state === 'celebrating' && age < 1.5) {
@@ -1421,6 +1750,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
           rSX: -0.25,
           rSZ: 0.46 + Math.abs(dragState.vx) * 0.006,
           rEX: -0.55,
+          holster: 'shoulder',
           showProp: false,
         });
       } else if (waving) {
@@ -1438,6 +1768,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
           rEX: -0.15,
           rEZ: 1.6 + swing * 0.45 * amp,
           rHZ: Math.sin(t * 11 - 0.6) * 0.25 * amp,
+          holster: 'shoulder',
           showProp: false,
         });
       } else if (actionName && ACTION_POSES[actionName]) {
@@ -1445,6 +1776,7 @@ export function createAgentRobotMesh(THREE, config = {}) {
       } else {
         pose = (STATE_POSES[state] || STATE_POSES.idle)(t, motionAmp, poseAge);
       }
+      pose = foldPose(pose, folded);
 
       leftArm.shoulderPivot.rotation.x = applyJoint(joints.lSX, pose.lSX);
       leftArm.shoulderPivot.rotation.z = applyJoint(joints.lSZ, pose.lSZ);
@@ -1495,9 +1827,9 @@ export function createAgentRobotMesh(THREE, config = {}) {
       } else if (pose.hologram === 'tests') {
         testsHolo.position.set(leftPalm.x + 0.02, leftPalm.y + 0.3, leftPalm.z + 0.08);
         testsHolo.rotation.set(-0.45, 0, 0);
-        const passed = Math.floor(t * 1.25) % (testTicks.length + 1);
-        testTicks.forEach((tick, index) => tick.scale.setScalar(index < passed ? 1 : 0.2));
-        testProgress.scale.x = 0.15 + (passed / testTicks.length) * 0.85;
+        const passed = Math.floor(t * 1.25) % (TEST_ROWS.length + 1);
+        paintTests(passed);
+        testProgress.scale.x = 0.15 + (passed / TEST_ROWS.length) * 0.85;
       } else if (pose.hologram === 'terminal') {
         terminalHolo.position.set(rightPalm.x - 0.02, rightPalm.y + 0.24, rightPalm.z + 0.14);
         terminalHolo.rotation.set(-0.3, -0.2, 0);
@@ -1797,6 +2129,14 @@ export function createAgentRobotMesh(THREE, config = {}) {
         }
       }
 
+      // Now and then an idle robot glances at its nearest neighbour.
+      if (!quiet && neighbour && expression === 'idle' && folded < 0.5 && pointerNear === 0 && t > glanceAt) {
+        glanceUntil = t + 1.3;
+        glanceAt = t + 7 + Math.random() * 7;
+      }
+      const glancing = !quiet && t < glanceUntil && expression === 'idle' && !dragState.active;
+      if (glancing) eyeOx += neighbour * 0.035;
+
       visorScanBeam.visible = showScanBeam && !quiet;
       if (showScanBeam) {
         visorScanBeam.position.y = -0.02 + Math.sin(t * 4.8) * 0.14;
@@ -1817,7 +2157,6 @@ export function createAgentRobotMesh(THREE, config = {}) {
 
         eye.bar.visible = !happy;
         eye.glint.visible = !happy && !blinking;
-        eye.glintSub.visible = !happy && !blinking;
         eye.arc.visible = happy;
 
         eye.browShutter.visible = browVisible && !happy;
@@ -1835,10 +2174,10 @@ export function createAgentRobotMesh(THREE, config = {}) {
           eye.browShutter.rotation.z = lerp(eye.browShutter.rotation.z, bTargetRz, k);
         }
 
-        eye.group.scale.x = lerp(eye.group.scale.x, eyeSx, k);
+        eye.group.scale.x = lerp(eye.group.scale.x, eyeSx * eyeBoost, k);
         eye.group.scale.y = lerp(
           eye.group.scale.y,
-          blinking ? 0.07 : eyeSy * asymSy,
+          (blinking ? 0.07 : eyeSy * asymSy * (1 - 0.8 * folded)) * eyeBoost,
           Math.min(1, k * 2.4)
         );
         eye.group.rotation.z = lerp(eye.group.rotation.z, rz, k);
@@ -1849,8 +2188,9 @@ export function createAgentRobotMesh(THREE, config = {}) {
       // --- 3. Head Tracking & Torso Twist ----------------------------------
       const idleLook =
         !quiet && !usingGaze && expression === 'idle' && !dragState.active ? Math.sin(t * 0.45) * 0.08 : usingGaze ? 0 : headPan;
-      head.rotation.y = lerp(head.rotation.y, usingGaze ? gazeYaw : look.x * 0.42 + idleLook, k);
-      head.rotation.x = lerp(head.rotation.x, usingGaze ? gazePitch : look.y * 0.24 + headNod, k);
+      const glanceYaw = glancing ? neighbour * 0.38 : 0;
+      head.rotation.y = lerp(head.rotation.y, usingGaze ? gazeYaw : look.x * 0.42 + idleLook + glanceYaw, k);
+      head.rotation.x = lerp(head.rotation.x, (usingGaze ? gazePitch : look.y * 0.24 + headNod) + folded * 0.35, k);
       head.rotation.z = lerp(head.rotation.z, headTiltZ, k);
       torso.rotation.y = lerp(
         torso.rotation.y,
@@ -1858,23 +2198,36 @@ export function createAgentRobotMesh(THREE, config = {}) {
         k
       );
 
-      const statusColor = !dragState.active && (expression === 'waiting' || state === 'blocked') ? amberColor : accent;
+      const lamp = dragState.active ? ACCENT_LAMP : lampForStatus({ status: runStatus, state, action: actionName });
+      const statusColor = lamp.color === 'accent' ? accent : lampColors[lamp.color];
       statusMat.color.copy(statusColor);
       statusMat.emissive.copy(statusColor);
       statusSpriteMat.color.copy(statusColor);
-      statusMat.emissiveIntensity = quiet || expression === 'waiting' || state === 'blocked' ? 1.08 : 1.16;
+      race.material = lamp.ring ? statusMat : brassMat;
+      statusMat.emissiveIntensity = quiet || lamp.color !== 'accent' ? 1.08 : 1.16;
+      let signal = 0;
+      if (!quiet && lamp.pulse === 'breathe') signal = (Math.sin(t * 2.4) * 0.5 + 0.5) * 0.7;
+      else if (!quiet && lamp.pulse === 'double') {
+        const beat = t % 1.4;
+        signal = beat < 0.12 || (beat > 0.26 && beat < 0.38) ? 1.2 : 0;
+      }
       const pulse = quiet ? 0 : Math.max(0, 1 - (t - pulseAt) / 0.6);
-      statusMat.emissiveIntensity += pulse * 1.6;
-      coreHalo.scale.setScalar(0.18 * (1 + pulse * 1.4));
-      statusSpriteMat.opacity = 0.16 + pulse * 0.4;
+      statusMat.emissiveIntensity += pulse * 1.6 + signal;
+      coreHalo.scale.setScalar(0.18 * (1 + pulse * 1.4 + signal * 0.5));
+      statusSpriteMat.opacity = 0.16 + pulse * 0.4 + signal * 0.2;
       accentMat.emissiveIntensity = !quiet && expression === 'replying' ? 1.15 + Math.sin(t * 4) * 0.12 : 1.15;
 
       // Role prop follows the pose. Arm joints were already sprung above.
       holoKeyDeck.visible = pose.showKeyDeck && !waving && !dragState.active;
-      propHolder.visible = pose.showProp;
-      propHolder.position.x = lerp(propHolder.position.x, pose.propX, k);
-      propHolder.position.y = lerp(propHolder.position.y, pose.propY, k);
-      propHolder.position.z = lerp(propHolder.position.z, pose.propZ, k);
+      // A busy pose holsters the prop at a smaller size instead of hiding the role.
+      const holster = pose.showProp ? null : HOLSTER_SPOTS[pose.holster];
+      propHolder.visible = pose.showProp || Boolean(holster);
+      propHolder.position.x = lerp(propHolder.position.x, holster ? holster.x : pose.propX, k);
+      propHolder.position.y = lerp(propHolder.position.y, holster ? holster.y : pose.propY, k);
+      propHolder.position.z = lerp(propHolder.position.z, holster ? holster.z : pose.propZ, k);
+      propHolder.scale.setScalar(lerp(propHolder.scale.x, holster ? holsterScale : 1, k));
+      // The bike inside the cube is unreadable at holster size and costs about a dozen draw calls.
+      if (bikeSpinner) bikeSpinner.visible = !holster;
       if (quiet) {
         propHolder.rotation.x = 0;
         if (bikeSpinner) bikeSpinner.rotation.y = 0.35;
@@ -1948,6 +2301,9 @@ async function createWebglStage(THREE, canvas, options) {
   let activityState = 'idle';
   let action = null;
   let actionLabel = '';
+  let status = '';
+  let foldTarget = 0;
+  let neighbour = 0;
   const frozen = Boolean(options.frozen);
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduceMotion = Boolean(motionQuery && motionQuery.matches);
@@ -1965,12 +2321,21 @@ async function createWebglStage(THREE, canvas, options) {
 
   const applyExposure = () => {
     const lightTheme = theme === 'light';
-    renderer.toneMappingExposure = lightTheme ? 1.02 : 1.12;
-    hemi.intensity = lightTheme ? 0.62 : 0.38;
-    key.intensity = lightTheme ? 1.85 : 2.2;
+    renderer.toneMappingExposure = lightTheme ? 0.96 : 1.12;
+    hemi.intensity = lightTheme ? 0.55 : 0.38;
+    key.intensity = lightTheme ? 1.75 : 2.2;
     fill.intensity = lightTheme ? 0.32 : 0.4;
     rim.intensity = lightTheme ? 0.45 : 0.68;
   };
+
+  // The back rim light leans toward the role accent, so each robot carries a faint edge of its colour.
+  const rimBase = new THREE.Color(0xf0c27a);
+  const rimAccent = new THREE.Color();
+  const tintRim = () => {
+    rimAccent.set(accent || '#3b82f6');
+    rim.color.copy(rimBase).lerp(rimAccent, 0.35);
+  };
+  tintRim();
 
   const restingTier = () =>
     selectRenderTier({ ...presentation, visible: true, documentHidden: false, reduceMotion: false, frozen: false });
@@ -1986,6 +2351,9 @@ async function createWebglStage(THREE, canvas, options) {
     robot = createAgentRobotMesh(THREE, { theme, accent, prop, detail });
     if (previousState) robot.setState(previousState);
     robot.setAction(action, actionLabel);
+    robot.setStatus(status);
+    robot.setFold(foldTarget, { instant: true });
+    robot.setNeighbour(neighbour);
     builtDetail = detail;
     pivot.add(robot.group);
   }
@@ -2118,8 +2486,22 @@ async function createWebglStage(THREE, canvas, options) {
 
   return {
     mode: 'webgl',
-    setAgent({ accent: nextAccent, prop: nextProp, activityState: nextState, action: nextAction, actionLabel: nextLabel } = {}) {
-      if (nextAccent) accent = nextAccent;
+    setAgent({
+      accent: nextAccent,
+      prop: nextProp,
+      activityState: nextState,
+      action: nextAction,
+      actionLabel: nextLabel,
+      status: nextStatus,
+    } = {}) {
+      if (nextStatus !== undefined) {
+        status = String(nextStatus || '');
+        robot.setStatus(status);
+      }
+      if (nextAccent && nextAccent !== accent) {
+        accent = nextAccent;
+        tintRim();
+      }
       if (nextProp) prop = nextProp;
       if (nextAccent || nextProp) robot.setRole({ accent: nextAccent, prop: nextProp });
       if (nextState) {
@@ -2150,6 +2532,17 @@ async function createWebglStage(THREE, canvas, options) {
     wave() {
       robot.wave();
       mark();
+    },
+    setFold(target, { instant = false } = {}) {
+      const next = Math.max(0, Math.min(1, Number(target) || 0));
+      if (next === foldTarget && !instant) return;
+      foldTarget = next;
+      robot.setFold(foldTarget, { instant });
+      mark();
+    },
+    setNeighbour(direction) {
+      neighbour = Math.sign(Number(direction) || 0);
+      robot.setNeighbour(neighbour);
     },
     /** Click response: stamps the packet during a ritual so the work is not interrupted, otherwise waves. */
     acknowledge() {
@@ -2193,6 +2586,7 @@ async function createWebglStage(THREE, canvas, options) {
         programs: renderer.info.programs?.length || 0,
         frameMsP95: sorted[index] || 0,
         frames: sorted.length,
+        fold: Number(robot.fold.toFixed(2)),
       };
     },
     dispose() {
@@ -2230,6 +2624,11 @@ function createFallbackStage(canvas, options) {
   let rafId = 0;
   let waveUntil = 0;
   let dragMotion = { dragging: false, vx: 0, vy: 0 };
+  let activity = 'idle';
+  let actionName = null;
+  let runStatus = '';
+  let fold = 0;
+  const hex = (value) => `#${value.toString(16).padStart(6, '0')}`;
   const actionState = {
     reading: 'refining',
     searching: 'scanning',
@@ -2278,33 +2677,39 @@ function createFallbackStage(canvas, options) {
     ctx.ellipse(0, 62, 46, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Same status lamp and fold as the 3D robot: the head sinks, the eyes narrow, the arms tuck.
+    const lamp = lampForStatus({ status: runStatus, state: activity, action: actionName });
+    const drop = 16 * fold;
+    const eyeH = 8 * (1 - 0.8 * fold);
+
     ctx.fillStyle = plate;
     ctx.beginPath();
     ctx.roundRect(-34, -8, 68, 54, 10);
     ctx.fill();
-    ctx.fillStyle = '#b8883a';
+    ctx.fillStyle = lamp.ring ? hex(PALETTE[lamp.color]) : '#b8883a';
     ctx.beginPath();
     ctx.arc(0, 16, 7, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = shell;
     ctx.beginPath();
-    ctx.roundRect(-40, -74, 80, 56, 14);
+    ctx.roundRect(-40, -74 + drop, 80, 56, 14);
     ctx.fill();
     ctx.fillStyle = '#b8883a';
-    ctx.fillRect(-46, -50, 7, 16);
-    ctx.fillRect(39, -50, 7, 16);
+    ctx.fillRect(-46, -50 + drop, 7, 16);
+    ctx.fillRect(39, -50 + drop, 7, 16);
     ctx.fillStyle = '#0b1220';
     ctx.beginPath();
-    ctx.roundRect(-28, -60, 56, 30, 8);
+    ctx.roundRect(-28, -60 + drop, 56, 30, 8);
     ctx.fill();
     ctx.fillStyle = accent;
-    ctx.fillRect(-16, -50, 10, 8);
-    ctx.fillRect(6, -50, 10, 8);
+    ctx.fillRect(-16, -46 + drop - eyeH / 2, 10, eyeH);
+    ctx.fillRect(6, -46 + drop - eyeH / 2, 10, eyeH);
 
-    const waving = performance.now() < waveUntil;
+    const waving = performance.now() < waveUntil && fold < FOLD_STOW_AT;
+    const tuck = 8 * fold;
     ctx.fillStyle = '#b8883a';
-    ctx.fillRect(-50, 12, 12, 16);
+    ctx.fillRect(-50 + tuck, 12 - tuck, 12, 16);
     if (waving) {
       ctx.save();
       ctx.translate(54, -24);
@@ -2312,7 +2717,7 @@ function createFallbackStage(canvas, options) {
       ctx.fillRect(-6, -16, 12, 16);
       ctx.restore();
     } else {
-      ctx.fillRect(38, 12, 12, 16);
+      ctx.fillRect(38 - tuck, 12 - tuck, 12, 16);
     }
     ctx.restore();
     if (!reduceMotion && visible && !document.hidden) rafId = requestAnimationFrame(draw);
@@ -2327,10 +2732,13 @@ function createFallbackStage(canvas, options) {
 
   return {
     mode: '2d',
-    setAgent({ accent: nextAccent, activityState, action } = {}) {
+    setAgent({ accent: nextAccent, activityState, action, status } = {}) {
       if (nextAccent) accent = nextAccent;
       if (action && actionState[action]) state = actionState[action];
       else if (activityState) state = activityState;
+      if (activityState) activity = activityState;
+      actionName = action || null;
+      if (status !== undefined) runStatus = String(status || '');
       if (reduceMotion) draw(0);
     },
     setTheme(next) {
@@ -2345,6 +2753,11 @@ function createFallbackStage(canvas, options) {
     acknowledge() {
       this.wave();
     },
+    setFold(target) {
+      fold = Math.max(0, Math.min(1, Number(target) || 0));
+      if (reduceMotion) draw(0);
+    },
+    setNeighbour() {},
     spinBy() {},
     endSpin() {},
     setDragMotion(motion = {}) {

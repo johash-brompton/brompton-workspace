@@ -3,6 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `3.0` Dev Total SPs. The tier does not change the Jira headings.
+> **Names**: `testRidePageConfig` group, hero (**PageHero**), phone image (**mobileImage**), Closest store, map box (`#test-ride-map`), Send Request button (`#test-ride-submit`), loader (*useBloomreachVsfConfig*).
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -10,50 +11,64 @@
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
-Ship `/find-a-store/test-ride` as a one-column phone page: a hero, three empty sections, and a Send Request button. The wide image stays an empty string. BS-3901 owns the desktop layout that puts the map beside the list.
-
----
-
 ### Bloomreach
-- Each market already has a Vue Storefront config document. Add an optional `testRidePageConfig` group for this page.
-- BS-3812 owns the form-field group, including `sendRequestLabel`. This page group leaves that key out and shows the words Send Request as a constant until the key exists.
-  - heroImage (String of JSON, same shape as bike registration `backgroundImage`)
-  - heroImageAltText (String)
-  - heading (Rich text)
-  - intro (Rich text)
-  - modelSectionHeading (String)
-  - closestStoreSectionHeading (String)
-  - contactSectionHeading (String)
+- These changes land once BS-3812 is merged.
+- An optional `testRidePageConfig` group will have to be added to each market's Vue Storefront config document
+  - heroImage (String of JSON, the bike registration `backgroundImage` shape) and heroImageAltText (String)
+  - heading (Rich text) and intro (Rich text)
+  - modelSectionHeading, closestStoreSectionHeading, and contactSectionHeading (String)
+- `sendRequestLabel` should be left out of this group, because BS-3812 owns that key
 
-### `types/bloomreach/VueStorefrontConfigBR.ts`
-- `VueStorefrontConfigBR` at lines 125-135 keeps its existing sections required.
-- Add optional `testRidePageConfig?` and export `VueStorefrontTestRidePageConfigBR`.
+### types\bloomreach\VueStorefrontConfigBR.ts
+- An optional **testRidePageConfig** should be added to **VueStorefrontConfigBR** between lines 125 and 135, and **VueStorefrontTestRidePageConfigBR** should be exported
+- The existing required sections will have to be maintained as-is
 
-### `stores/bloomreachVsfConfig.ts`
-- Add `testRidePageConfig: VueStorefrontTestRidePageConfigBR | null` on `BloomreachVsfConfigStoreState` at lines 14-24.
-- Initialise that field to `null` beside the other sections at lines 27-36.
+### stores\bloomreachVsfConfig.ts
+- **testRidePageConfig** should be added to **BloomreachVsfConfigStoreState** between lines 14 and 24, typed as `VueStorefrontTestRidePageConfigBR | null`
+- That field should be set to `null` beside the other sections between lines 27 and 36
+- The getters will have to be maintained as-is
 
-### `composables/useBloomreachVsfConfig/index.ts`
-- Add `testRidePageConfig` to the `storeToRefs` list at lines 24-34.
-- In `load()`, set `testRidePageConfig.value = document.testRidePageConfig ?? null` next to the copies at lines 53-69.
-- The loader supplies no UK English fallback. The page does, and it logs the missing key.
+### composables\useBloomreachVsfConfig\index.ts
+- **testRidePageConfig** should be added to the **storeToRefs** list between lines 24 and 34
+- In **load()**, `testRidePageConfig.value = document.testRidePageConfig ?? null` should be set next to the copies between lines 53 and 69
+- The private **sanitizeHtmlValue**, the checkbox sanitizing, the 502 and 503 warning, and the loader's lack of a UK English fallback will have to be maintained as-is
 
-### `nuxt.config.js`
-- The finder flag is lines 238-250. Before `sortRoutes` at line 253, push a sibling of `store-finder` named `test-ride-request`, with path `/find-a-store/test-ride` and component `pages/TestRide/TestRide.vue`.
-- The catch-all at lines 232-235 stays. This route block adds no `env` key.
+### nuxt.config.js
+- A `test-ride-request` route with path `/find-a-store/test-ride` and component `pages/TestRide/TestRide.vue` should be pushed as a sibling of `store-finder`
+  - It goes inside the finder flag between lines 238 and 250, before **sortRoutes** in line 253
+- No `pages/find-a-store/test-ride.vue` should be created, so the URL stays behind the finder flag
+- The catch-all route, the finder routes, the HTTP cache **matchRoute**, and the `env` keys will have to be maintained as-is
 
-### `pages/TestRide/TestRide.vue`
-- Create this file. The `pages/TestRide/` folder is absent from the repository today.
-- Mount `PageHero`. `desktopImage` and `mobileImage` are both required at `components/brompton/organisms/PageHero/PageHero.vue` lines 110-116. Pass the phone image as `mobileImage` and pass `desktopImage=""`.
-- Read heading and intro from `testRidePageConfig`, then sanitize them with the allow-list at `composables/useBloomreachVsfConfig/index.ts` lines 10-18 before `v-html`. Sanitize the three section headings the same way.
-- Section ids are `test-ride-model`, `test-ride-closest-store`, and `test-ride-contact`. The empty map box inside Closest store uses id `test-ride-map`.
-- Place button `test-ride-submit` (`type="button"`) after the contact section. Its label is the constant `Send Request`.
-- A missing heading shows `Try a Brompton`. A missing intro shows `Submit this form and the store will contact you to schedule an appointment.` Missing section headings show `Model(s)`, `Closest store`, and `Contact details`. `Logger.error` records each missing key and no customer data.
-- The page never calls `useStoreFinder()`, so `sf_results` at `composables/useStoreFinder/index.ts` line 25 stays on Find a Store.
+### pages\TestRide\TestRide.vue
+- A new page can be created here with **defineComponent** and **setup()** from `@nuxtjs/composition-api`, following the bike registration page
+- **PageHero** should be mounted with the parsed **heroImage** `cdn_url` (from the first item of an array) as **mobileImage**, `desktopImage=""`, and no call-to-action props
+  - When **heroImage** is missing or does not parse, **mobileImage** should be `""` and `testRidePageConfig.heroImage` logged
+  - A missing **heroImageAltText** gives an empty alt and no log
+- The heading, the intro, and the three section headings should be sanitized before `v-html` with a copy of the allow-list `b`, `i`, `em`, `strong`, and `a` with `href` and `target`
+- Sections `test-ride-model`, `test-ride-closest-store`, and `test-ride-contact` should be added, with an empty map box `test-ride-map` inside Closest store
+- `#test-ride-submit` should be added after the contact section as `type="button"` and the last child of the page root
+- A missing heading should show `Try a Brompton`, and a missing intro should show `Submit this form and the store will contact you to schedule an appointment.`
+  - Missing section headings show `Model(s)`, `Closest store`, and `Contact details`
+  - **Logger.error** should record each missing key once, with no customer data
+- **Assumption**: The button label is the constant `Send Request` and is not logged, because this group leaves out `sendRequestLabel`. Once the BS-3812 key is on the branch, the button can read `sendRequestLabel` instead.
+- *useStoreFinder*, **StoreFinderMap**, **StoreFinderBTRF**, and `sf_results` on Find a Store will have to be maintained as-is, with no import and no `<br-component>` on this page
 
-### `pages/TestRide/TestRide.scss`
-- Keep one column at every width, and give the map region a sized empty box inside Closest store. The side-by-side map belongs to BS-3901.
-- `PageHero` height stays in `components/brompton/organisms/PageHero/PageHero.scss` lines 6-37 (`min-height: 80vh`, and `500px` from `for-desktop`).
+### pages\TestRide\TestRide.scss
+- This new file should use one column at every width, with a sized empty box for the map region inside Closest store
+- **PageHero.scss** will have to be maintained as-is
+
+### tests\unit\composables\useBloomreachVsfConfig\load.spec.ts
+- A test can be added that checks a document with `testRidePageConfig` stores that object
+- A test can be added that checks a document without it stores `null`, not `undefined`
+
+### pages\TestRide\TestRide.spec.ts
+- This new spec should mock *useLogger*, because Jest sets the real logger to `none`
+- A test can be added that checks a populated config renders the parsed `cdn_url` on `.page-hero__mobile-img`, no `.page-hero__desktop-img`, and the heading, intro, and section headings in order
+  - `#test-ride-map` sits inside Closest store, `#test-ride-submit` reads `Send Request` as the last child, and no `br-component` renders
+- A test can be added that checks the module does not import *useStoreFinder*, **StoreFinderMap**, **StoreFinderBTRF**, **StoreFinder.vue**, or **sendBookTestRideEmail**
+- A test can be added that checks a null config renders the UK English sentences and no phone image, and logs each missing key except the button label
+- A test can be added that checks a missing **heroImageAltText** gives an empty alt with no log
+- A test can be added that checks a `script` tag in the heading is dropped and an allowed link remains
 ````
 
 ---

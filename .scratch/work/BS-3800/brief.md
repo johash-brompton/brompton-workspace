@@ -157,4 +157,4 @@ The same `storeFinderResults` list is passed to the list (`StoreFinder.vue:33`),
 
 ### Bucket C — True Business / Customer Contradictions (Escalated in `po-questions.md`)
 
-- None. Find a Store order was Bucket C until Product answered. Dave confirmed Reading A (nearest-first on Find a Store, then A–Z on ties). See Bucket A above.
+- None. Find a Store order was Bucket C until Product answered. Dave confirmed Reading A (nearest-first on Find a Store, then A to Z on ties). See Bucket A above.

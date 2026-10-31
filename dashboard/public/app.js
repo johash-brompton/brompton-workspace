@@ -33,6 +33,8 @@ const state = {
   blueprintDrawerOpen: true,
   isEditingTicketArtifact: false,
   showTicketProperties: false,
+  railInline: false, // below 1280px the rail renders above the tabs when this is on
+  agentState: null, // latest robot sessions, used by the rail's Agent activity card
   acFilter: 'ALL', // 'ALL' | 'RED' | 'GREEN' (requirement cards on Overview)
   readinessFilter: [], // empty = any status; else BLOCKED | PO | READY, matched as a union
   waveGrouping: true, // group Epic children by implementation wave
@@ -142,14 +144,6 @@ function destroyBlueprintMount() {
   blueprintMount = null;
 }
 
-function formatDevSpBadge(devStoryPoints) {
-  if (!devStoryPoints || typeof devStoryPoints.total !== 'number') return '';
-  const tier = devStoryPoints.tier || '?';
-  return `<span class="badge badge-sp" title="${escapeHtml(
-    TIER_LABELS[tier] || `Tier ${tier}`
-  )}">${escapeHtml(String(devStoryPoints.total))} SP · Tier ${escapeHtml(tier)}</span>`;
-}
-
 function renderDevSpCardHtml(devStoryPoints) {
   if (!devStoryPoints || typeof devStoryPoints.total !== 'number') {
     return `
@@ -160,41 +154,81 @@ function renderDevSpCardHtml(devStoryPoints) {
   }
   const tier = devStoryPoints.tier || '?';
   const days = Number(devStoryPoints.total).toFixed(1);
-  const refs = Array.isArray(devStoryPoints.referenceTickets)
-    ? devStoryPoints.referenceTickets.map((r) => escapeHtml(r)).join(', ')
-    : '';
+  const factors = [
+    { key: 'base', label: 'Base', title: 'Base implementation scope', value: devStoryPoints.baseScopeSp },
+    { key: 'ui', label: 'UI / SDK', title: 'UI, styling and browser SDKs', value: devStoryPoints.uiAndSdkSp },
+    { key: 'cms', label: 'CMS / Ext', title: 'CMS, admin and external systems', value: devStoryPoints.cmsAndExternalSp },
+    { key: 'ssr', label: 'SSR / Blast', title: 'SSR, hydration and blast radius', value: devStoryPoints.ssrAndBlastRadiusSp },
+  ];
+  const factorTotal = factors.reduce((sum, f) => sum + (Number(f.value) || 0), 0);
+  const bar = factors
+    .filter((f) => Number(f.value) > 0)
+    .map(
+      (f) =>
+        `<span class="effort-seg effort-${f.key}" style="flex-grow:${Number(f.value)}" title="${escapeHtml(f.label)} ${escapeHtml(
+          String(f.value)
+        )} SP"></span>`
+    )
+    .join('');
+  const legend = factors
+    .map(
+      (f) =>
+        `<span class="effort-legend-item" title="${escapeHtml(f.title)}"><span class="effort-swatch effort-${f.key}"></span>${escapeHtml(
+          f.label
+        )} <strong>${escapeHtml(String(f.value ?? '—'))}</strong></span>`
+    )
+    .join('');
+  const refs = (Array.isArray(devStoryPoints.referenceTickets) ? devStoryPoints.referenceTickets : []).map(parseReferenceTicket);
   return `
-    <div class="dev-sp-card">
-      <div class="dev-sp-card-header">
-        <div>
-          <div class="dev-sp-card-title">Dev Total SPs</div>
-          <div class="dev-sp-total">${escapeHtml(String(devStoryPoints.total))} SP <span class="text-muted">(~${escapeHtml(days)} tracked days)</span></div>
-        </div>
-        <span class="badge badge-tier-${escapeHtml(String(tier).toLowerCase())}">${escapeHtml(
-          TIER_LABELS[tier] || `Tier ${tier}`
-        )}</span>
+    <section class="dev-sp-strip" aria-label="Dev story points">
+      <div class="dev-sp-cell">
+        <div class="stat-label">Dev estimate</div>
+        <div class="stat-value">${escapeHtml(String(devStoryPoints.total))}<span class="stat-unit">SP</span></div>
+        <div class="stat-sub">About ${escapeHtml(days)} tracked days</div>
+        <span class="badge badge-tier-${escapeHtml(String(tier).toLowerCase())}">${escapeHtml(TIER_LABELS[tier] || `Tier ${tier}`)}</span>
       </div>
-      <div class="dev-sp-factors">
-        <span class="dev-sp-factor" title="Base implementation scope"><strong>Base</strong> ${escapeHtml(
-          String(devStoryPoints.baseScopeSp ?? '—')
-        )}</span>
-        <span class="dev-sp-factor" title="UI, styling &amp; browser SDKs"><strong>UI/SDK</strong> ${escapeHtml(
-          String(devStoryPoints.uiAndSdkSp ?? '—')
-        )}</span>
-        <span class="dev-sp-factor" title="CMS, admin &amp; external systems"><strong>CMS/Ext</strong> ${escapeHtml(
-          String(devStoryPoints.cmsAndExternalSp ?? '—')
-        )}</span>
-        <span class="dev-sp-factor" title="SSR, hydration &amp; blast radius"><strong>SSR/Blast</strong> ${escapeHtml(
-          String(devStoryPoints.ssrAndBlastRadiusSp ?? '—')
-        )}</span>
+      <div class="dev-sp-cell dev-sp-effort">
+        <div class="stat-label">Where the effort goes</div>
+        <div class="effort-bar" role="img" aria-label="Effort split">${bar || '<span class="effort-seg effort-empty"></span>'}</div>
+        <div class="effort-legend">${legend}</div>
+        ${factorTotal && factorTotal !== Number(devStoryPoints.total) ? `<div class="stat-sub">Factors add to ${escapeHtml(String(factorTotal))} SP</div>` : ''}
+      </div>
+      <div class="dev-sp-cell dev-sp-refs">
+        <div class="stat-label">Sized against</div>
+        ${
+          refs.length
+            ? `<ul class="sized-against">${refs
+                .map(
+                  (r) => `<li>
+                    <span class="sized-id">${escapeHtml(r.id || r.raw)}</span>
+                    <span class="sized-scope" title="${escapeHtml(r.scope)}">${escapeHtml(r.scope)}</span>
+                    ${r.sp != null ? `<span class="sized-sp">${escapeHtml(String(r.sp))} SP</span>` : ''}
+                  </li>`
+                )
+                .join('')}</ul>`
+            : '<p class="stat-sub">No comparison tickets recorded.</p>'
+        }
       </div>
       ${
         devStoryPoints.rationale
-          ? `<p class="dev-sp-rationale">${escapeHtml(devStoryPoints.rationale)}</p>`
+          ? `<div class="dev-sp-rationale callout callout-info">${INFO_ICON}<p>${escapeHtml(devStoryPoints.rationale)}</p></div>`
           : ''
       }
-      ${refs ? `<p class="dev-sp-refs text-muted">Sizing comparisons: ${refs}</p>` : ''}
-    </div>`;
+    </section>`;
+}
+
+const INFO_ICON =
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+
+/** Splits "BS-3429 (5.5 SP — scope)" into its parts; anything else is kept whole as the scope. */
+function parseReferenceTicket(raw) {
+  const text = String(raw || '');
+  const match = text.match(/^\s*(BS-\d+)\s*\(\s*(\d+(?:\.\d+)?)\s*SP\s*[—–-]\s*(.+?)\)\s*$/i);
+  if (!match) {
+    const id = text.match(/BS-\d+/i)?.[0]?.toUpperCase() || '';
+    return { raw: text, id, sp: null, scope: id ? text.replace(id, '').replace(/^[\s:—–-]+/, '') : text };
+  }
+  return { raw: text, id: match[1].toUpperCase(), sp: Number(match[2]), scope: match[3] };
 }
 
 // ---------------------------------------------------------------------------
@@ -208,6 +242,47 @@ function escapeHtml(str = '') {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function parseDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** "26 Oct", or "26 Oct 2025" outside the current year. Date-only strings carry no time. */
+function formatShortDate(value) {
+  const date = parseDate(value);
+  if (!date) return value ? String(value) : '';
+  const base = `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
+  return date.getFullYear() === new Date().getFullYear() ? base : `${base} ${date.getFullYear()}`;
+}
+
+function formatDateTime(value) {
+  const date = parseDate(value);
+  if (!date) return value ? String(value) : '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return formatShortDate(value);
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return `Today at ${time}`;
+  return `${formatShortDate(value)}, ${time}`;
+}
+
+function timeAgo(value) {
+  const date = parseDate(value);
+  if (!date) return '';
+  const seconds = Math.round((Date.now() - date.getTime()) / 1000);
+  if (seconds < 45) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  return formatShortDate(value);
 }
 
 function showToast(message) {
@@ -733,7 +808,8 @@ function syncTicketFilterChrome() {
   setFilterSummary('statusFilterSummary', selectedFilterLabels(state.readinessFilter, READINESS_FILTER_LABELS).join(', '));
   setFilterSummary('scopeFilterSummary', state.roadmapScope === 'scaffolded' ? 'Scaffolded' : '');
   setFilterSummary('advancedFilterSummary', advancedFilterLabels().join(', '));
-  setFilterSummary('listFilterSummary', state.waveGrouping ? 'By wave' : 'Flat');
+  setFilterSummary('listFilterSummary', state.waveGrouping ? 'wave' : 'none');
+  syncReadinessSegment();
 
   const scopeAll = document.getElementById('roadmapScopeAllBtn');
   const scopeScaffolded = document.getElementById('roadmapScopeScaffoldedBtn');
@@ -744,6 +820,57 @@ function syncTicketFilterChrome() {
   markFilterChoice(scopeScaffolded, state.roadmapScope === 'scaffolded');
   markFilterChoice(document.getElementById('waveGroupingBtn'), state.waveGrouping);
   markFilterChoice(document.getElementById('flatListBtn'), !state.waveGrouping);
+}
+
+/** Every row the sidebar can show: scaffolded tickets plus roadmap children without a workspace yet. */
+function allSidebarItems() {
+  if (!state.overview) return [];
+  const items = state.overview.tickets.map((t) => t.manifest);
+  const known = new Set(items.map((m) => m.ticketId));
+  for (const h of Object.values(state.overview.epicHierarchies || {})) {
+    for (const c of h.children || []) {
+      if (!c.scaffolded && !known.has(c.ticketId)) {
+        known.add(c.ticketId);
+        items.push(c);
+      }
+    }
+  }
+  return items;
+}
+
+function readinessSegmentCounts() {
+  const counts = { ALL: 0, READY: 0, BLOCKED: 0, PO: 0 };
+  for (const item of allSidebarItems()) {
+    if (item.ticketType === 'EPIC') continue;
+    const f = getReadinessFlags(item);
+    counts.ALL += 1;
+    if (f.blocked) counts.BLOCKED += 1;
+    else if (f.ready) counts.READY += 1;
+    if (f.hasPo) counts.PO += 1;
+  }
+  return counts;
+}
+
+function activeReadinessSegment() {
+  if (state.readinessFilter.length === 0) return 'ALL';
+  if (state.readinessFilter.length === 1) return state.readinessFilter[0];
+  return null;
+}
+
+function syncReadinessSegment() {
+  const segment = document.getElementById('readinessSegment');
+  if (!segment) return;
+  const counts = readinessSegmentCounts();
+  const active = activeReadinessSegment();
+  segment.querySelectorAll('[data-readiness-seg]').forEach((btn) => {
+    const key = btn.getAttribute('data-readiness-seg');
+    const on = key === active;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  segment.querySelectorAll('[data-seg-count]').forEach((el) => {
+    el.textContent = String(counts[el.getAttribute('data-seg-count')] ?? 0);
+  });
 }
 
 function toggleFilterPanel(name) {
@@ -1070,11 +1197,13 @@ async function fetchOverview() {
   const res = await fetch('/api/overview');
   if (!res.ok) throw new Error('Failed to load workspace overview');
   state.overview = await res.json();
+  state.agentState = state.overview.agentState || state.agentState;
 
   if (!state.activeTicketId && state.overview.tickets.length > 0) {
     state.activeTicketId = state.overview.tickets[0].manifest.ticketId;
   }
   renderAll();
+  publishTicketIndex();
   robotPod?.setAgentState(state.overview.agentState);
   applyHookHint(state.overview.agentState);
 }
@@ -1163,27 +1292,46 @@ const STAGE_SHORT_LABELS = {
   DONE: 'Done',
 };
 
+const CHECK_SVG =
+  '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
+
 function renderStageStepperHtml(m) {
   const stages = Object.keys(STAGE_LABELS);
   const currentIdx = Math.max(0, stages.indexOf(m.workflowStage));
+  const updated = formatShortDate(m.lastUpdated);
   const steps = stages
     .map((st, idx) => {
       const status = idx < currentIdx ? 'done' : idx === currentIdx ? 'current' : 'todo';
-      const mark = status === 'done' ? '&#10003;' : String(idx + 1);
+      const finished = status === 'done' || (status === 'current' && st === 'DONE');
+      const mark = finished ? CHECK_SVG : String(idx + 1);
+      const last = idx === stages.length - 1;
       return `
         <button
           type="button"
-          class="stage-step stage-step-${status}"
+          class="stage-step stage-step-${status}${last ? ' stage-step-last' : ''}"
           data-stage="${st}"
           ${status === 'current' ? 'aria-current="step"' : ''}
           title="${status === 'current' ? 'Current stage' : `Move ${escapeHtml(m.ticketId)} to ${escapeHtml(formatStageLabel(st))}`}"
         >
-          <span class="stage-step-mark">${mark}</span>
+          <span class="stage-step-track">
+            <span class="stage-step-mark">${mark}</span>
+            ${last ? '' : '<span class="stage-step-line" aria-hidden="true"></span>'}
+          </span>
           <span class="stage-step-label">${escapeHtml(STAGE_SHORT_LABELS[st] || st)}</span>
+          ${status === 'current' && updated ? `<span class="stage-step-meta">Updated ${escapeHtml(updated)}</span>` : ''}
         </button>`;
     })
-    .join('<span class="stage-step-join" aria-hidden="true"></span>');
+    .join('');
   return `<nav class="stage-stepper" aria-label="Workflow stage for ${escapeHtml(m.ticketId)}">${steps}</nav>`;
+}
+
+const NEXT_STEP_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>';
+
+function nextActionTone(m) {
+  if (m.jiraSync?.lastError && m.jiraSync?.stale !== true) return 'red';
+  if (m.jiraSync?.stale === true || m.workflowStage === 'BLOCKED_ON_PO') return 'amber';
+  return 'blue';
 }
 
 function renderNextActionBarHtml(m, rec, ticketType) {
@@ -1191,6 +1339,7 @@ function renderNextActionBarHtml(m, rec, ticketType) {
     rec.slashCommand || (ticketType === 'BUG' ? `/triage-bug ${m.ticketId}` : `/refine-story ${m.ticketId}`);
   const showPrimary = Boolean(rec.slashCommand);
   const secondary = rec.secondaryCommand || '';
+  const primaryShort = primary.split(' ').slice(0, 2).join(' ');
   const frontier = rec.frontierEscalationRecommended
     ? `
       <div class="frontier-alert" role="alert">
@@ -1199,16 +1348,19 @@ function renderNextActionBarHtml(m, rec, ticketType) {
       </div>`
     : '';
   return `
-    <div class="next-action-bar">
+    <div class="next-action-bar tone-${nextActionTone(m)}">
+      <span class="next-action-icon">${NEXT_STEP_ICON}</span>
       <div class="next-action-text">
-        <span class="next-action-kicker">Next step</span>
-        <span class="next-action-label">${escapeHtml(rec.label || 'Review ticket')}</span>
+        <div class="next-action-headline">
+          <span class="next-action-kicker">Next step</span>
+          <span class="next-action-label">${escapeHtml(rec.label || 'Review ticket')}</span>
+        </div>
         <span class="next-action-guidance">${escapeHtml(rec.guidance || '')}</span>
       </div>
       <div class="next-action-controls">
-        <span class="badge badge-neutral" title="Capability tier suggested for this step">Model: ${escapeHtml(
+        <span class="next-action-model" title="Capability tier suggested for this step">Model <strong>${escapeHtml(
           rec.model || 'Tier Standard'
-        )}</span>
+        )}</strong></span>
         ${
           secondary
             ? `<button type="button" class="btn btn-secondary btn-sm btn-slash-quick" data-cmd="${escapeHtml(
@@ -1218,10 +1370,10 @@ function renderNextActionBarHtml(m, rec, ticketType) {
         }
         ${
           showPrimary
-            ? `<button type="button" class="btn btn-primary btn-sm" id="copyPrimarySlashBtn" data-copy-label="Copy Prompt: ${escapeHtml(
-                primary.split(' ').slice(0, 2).join(' ')
+            ? `<button type="button" class="btn btn-primary btn-sm" id="copyPrimarySlashBtn" data-copy-label="Copy prompt: ${escapeHtml(
+                primaryShort
               )}" title="${escapeHtml(primary)}">
-          Copy Prompt: <code>${escapeHtml(primary.split(' ').slice(0, 2).join(' '))}</code>
+          Copy prompt <code>${escapeHtml(primaryShort)}</code>
         </button>`
             : ''
         }
@@ -1263,6 +1415,33 @@ function epicProgressHtml(progress) {
   return `<span class="epic-progress" role="img" aria-label="${escapeHtml(label)}"><span class="epic-progress-bar"><span class="epic-progress-fill epic-progress-green" style="width:${greenPct}%"></span><span class="epic-progress-fill epic-progress-red" style="width:${redPct}%"></span></span></span>`;
 }
 
+const ROW_STATE_LABELS = {
+  done: 'Done',
+  blocked: 'Blocked',
+  progress: 'In review',
+  ready: 'Ready',
+  todo: 'In refinement',
+  draft: 'Not scaffolded',
+};
+
+function rowStateKey(item) {
+  const stage = item.workflowStage || null;
+  if (stage === 'DONE') return 'done';
+  if (item.statusColor === 'RED' || stage === 'BLOCKED_ON_PO' || Number(item.requirementsSummary?.red || 0) > 0) {
+    return 'blocked';
+  }
+  if (stage === 'IN_REVIEW') return 'progress';
+  if (stage === 'READY_TO_IMPLEMENT') return 'ready';
+  if (item.scaffolded === false) return item.statusColor === 'GREEN' ? 'ready' : 'draft';
+  if (item.statusColor === 'GREEN' && !stage) return 'ready';
+  return 'todo';
+}
+
+function stateDotHtml(key) {
+  const label = ROW_STATE_LABELS[key] || key;
+  return `<span class="state-dot state-${escapeHtml(key)}" role="img" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"></span>`;
+}
+
 function renderCompactTicketCardHtml(item, { isEpic = false } = {}) {
   const isActive =
     item.ticketId === state.activeTicketId ||
@@ -1286,7 +1465,7 @@ function renderCompactTicketCardHtml(item, { isEpic = false } = {}) {
       data-scaffolded="${item.scaffolded === false ? 'false' : 'true'}"
       data-is-epic="${isEpic ? 'true' : 'false'}"
     >
-      ${isEpic ? '' : '<span class="ticket-chevron-spacer" aria-hidden="true"></span>'}
+      ${isEpic ? '' : stateDotHtml(rowStateKey(item))}
       ${ticketTypeIconHtml(type)}
       <span class="ticket-id-badge">${escapeHtml(item.ticketId)}</span>
       ${showTitle ? `<span class="ticket-card-line2">${escapeHtml(title)}</span>` : ''}
@@ -1369,6 +1548,11 @@ function renderTicketSidebar() {
 
   const countEl = document.getElementById('ticketFilterCount');
   if (countEl) countEl.textContent = ticketPlaceLine(visibleCount);
+  const totalPill = document.getElementById('ticketTotalPill');
+  if (totalPill) {
+    totalPill.textContent = String(epicGroups.reduce((sum, g) => sum + g.children.length, 0) + standalone.length);
+  }
+  document.getElementById('ticketPlaceLine')?.classList.toggle('hidden', !filtersActive);
 
   const resetBtn = document.getElementById('resetTicketFiltersBtn');
   if (resetBtn) resetBtn.classList.toggle('hidden', !filtersActive);
@@ -1522,6 +1706,309 @@ function renderTicketSidebar() {
       renderTicketDetail();
     });
   });
+}
+
+// ---------------------------------------------------------------------------
+// Right rail: details, agent activity, acceptance criteria, related tickets
+// ---------------------------------------------------------------------------
+
+const narrowRailQuery = window.matchMedia('(max-width: 1280px)');
+
+function findRoadmapChild(ticketId) {
+  for (const h of Object.values(state.overview?.epicHierarchies || {})) {
+    const child = (h.children || []).find((c) => c.ticketId === ticketId);
+    if (child) return { hierarchy: h, child };
+  }
+  return null;
+}
+
+function findTicket(ticketId) {
+  return state.overview?.tickets.find((t) => t.manifest.ticketId === ticketId) || null;
+}
+
+function selectTicketById(ticketId) {
+  if (!ticketId || !confirmDiscardEdits()) return;
+  const ticket = findTicket(ticketId);
+  if (ticket) {
+    state.previewRoadmapChild = null;
+    state.activeTicketId = ticketId;
+  } else {
+    const found = findRoadmapChild(ticketId);
+    if (!found || found.child.scaffolded) return;
+    state.previewRoadmapChild = found.child;
+    state.activeTicketId = found.hierarchy.epicId;
+  }
+  state.isEditingTicketArtifact = false;
+  state.acFilter = 'ALL';
+  if (state.activeView !== 'tickets') switchView('tickets');
+  renderTicketSidebar();
+  renderTicketDetail();
+}
+
+function stripInlineMarkdown(text = '') {
+  return String(text)
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .trim();
+}
+
+function railRow(label, valueHtml) {
+  return `<div class="rail-row"><dt>${escapeHtml(label)}</dt><dd>${valueHtml || '<span class="text-muted">—</span>'}</dd></div>`;
+}
+
+function railTicketRowHtml({ id, title, sp, stateKey, linkable }) {
+  const inner = `
+    ${stateKey ? stateDotHtml(stateKey) : ''}
+    <span class="rail-ticket-id">${escapeHtml(id)}</span>
+    <span class="rail-ticket-title" title="${escapeHtml(title || '')}">${escapeHtml(title || '')}</span>
+    ${sp != null && sp !== '' ? `<span class="rail-ticket-sp">${escapeHtml(String(sp))}</span>` : ''}`;
+  return linkable
+    ? `<button type="button" class="rail-ticket" data-rail-ticket="${escapeHtml(id)}">${inner}</button>`
+    : `<a class="rail-ticket" href="https://brompton.atlassian.net/browse/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer" title="Not in this workspace. Opens Jira.">${inner}</a>`;
+}
+
+function rowItemForId(ticketId) {
+  const ticket = findTicket(ticketId);
+  if (ticket) {
+    const m = ticket.manifest;
+    return { item: { ...m, scaffolded: true }, title: m.title, sp: m.devStoryPoints?.total, linkable: true };
+  }
+  const found = findRoadmapChild(ticketId);
+  if (found) return { item: found.child, title: found.child.title, sp: found.child.devStoryPoints?.total, linkable: true };
+  return null;
+}
+
+function agentActivityEntries(m) {
+  const agents = state.agentState?.agents || [];
+  const entries = [];
+  for (const agent of agents) {
+    if (agent.ticketId !== m.ticketId) continue;
+    const who = agent.name || 'Agent';
+    for (const step of agent.timeline || []) {
+      if (step?.label) entries.push({ at: step.at, text: step.label, who, kind: 'agent' });
+    }
+    if (!(agent.timeline || []).length && agent.message && agent.updatedAt) {
+      entries.push({ at: agent.updatedAt, text: agent.message, who, kind: 'agent' });
+    }
+  }
+  if (m.jiraSync?.lastSyncedAt) entries.push({ at: m.jiraSync.lastSyncedAt, text: 'Jira baseline synced', who: 'Jira check', kind: 'jira' });
+  if (m.jiraSync?.lastCheckedAt && m.jiraSync.lastCheckedAt !== m.jiraSync.lastSyncedAt) {
+    entries.push({
+      at: m.jiraSync.lastCheckedAt,
+      text: m.jiraSync.stale ? 'Jira changes found' : 'Jira checked, no changes',
+      who: 'Jira check',
+      kind: m.jiraSync.stale ? 'alert' : 'jira',
+    });
+  }
+  if (m.lastUpdated) entries.push({ at: m.lastUpdated, text: 'Manifest updated', who: 'Workspace', kind: 'file' });
+  return entries
+    .filter((e) => parseDate(e.at))
+    .sort((a, b) => parseDate(b.at) - parseDate(a.at))
+    .slice(0, 4);
+}
+
+const ACTIVITY_ICONS = {
+  agent: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>',
+  jira: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  file: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>',
+};
+
+function relatedTicketRows(m) {
+  const rows = [];
+  const seen = new Set([m.ticketId]);
+  const push = (id, extra = {}) => {
+    const key = String(id || '').toUpperCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    const local = rowItemForId(key);
+    rows.push({
+      id: key,
+      title: extra.title || local?.title || '',
+      sp: extra.sp ?? local?.sp ?? null,
+      stateKey: local ? rowStateKey(local.item) : null,
+      linkable: Boolean(local),
+      reason: extra.reason,
+    });
+  };
+  for (const dep of m.dependsOn || []) push(dep, { reason: 'Depends on' });
+  for (const ref of m.devStoryPoints?.referenceTickets || []) {
+    const parsed = parseReferenceTicket(ref);
+    if (parsed.id) push(parsed.id, { title: parsed.scope, sp: parsed.sp, reason: 'Sized against' });
+  }
+  const epicId = m.ticketType === 'EPIC' ? m.ticketId : m.parentEpicId;
+  const siblings = (getEpicHierarchy(epicId)?.children || []).filter((c) => c.ticketId !== m.ticketId);
+  const samePhase = siblings.filter((c) => m.implementationPhase && c.implementationPhase === m.implementationPhase);
+  for (const c of [...samePhase, ...siblings].slice(0, 4)) push(c.ticketId, { reason: m.ticketType === 'EPIC' ? 'Child story' : 'Same epic' });
+  return rows.slice(0, 6);
+}
+
+function renderTicketRailHtml(ticket, propertiesEditorHtml) {
+  const m = ticket.manifest;
+  const type = m.ticketType || 'STORY';
+  const epicId = getEpicIdForTicket(m);
+  const repos = (m.targetRepositories || []).map((r) => `<code class="rail-code">${escapeHtml(r)}</code>`).join(' ');
+  const commit = String(m.verifiedCommit || '').match(/[0-9a-f]{7,40}/i)?.[0];
+  const commitBranch = String(m.verifiedCommit || '').split('@')[0].trim();
+  const stageKey = rowStateKey({ ...m, scaffolded: true });
+  const robotsHidden = document.getElementById('toggleRobotPodBtn')?.getAttribute('aria-pressed') === 'false';
+
+  const details = `
+    <section class="rail-section">
+      <header class="rail-head">
+        <h3>Details</h3>
+        <button type="button" class="link-btn" id="togglePropsBtn" aria-expanded="${state.showTicketProperties ? 'true' : 'false'}" title="Edit counts, flags, and metadata">${
+          state.showTicketProperties ? 'Done' : 'Edit'
+        }</button>
+      </header>
+      ${propertiesEditorHtml || ''}
+      <dl class="rail-dl">
+        ${railRow('Status', `<span class="rail-status">${stateDotHtml(stageKey)}${escapeHtml(formatStageLabel(m.workflowStage))}</span>`)}
+        ${railRow('Type', escapeHtml(formatTypeLabel(type)))}
+        ${
+          epicId && epicId !== m.ticketId
+            ? railRow('Epic', `<button type="button" class="link-btn rail-link" data-rail-ticket="${escapeHtml(epicId)}">${escapeHtml(epicId)}</button>`)
+            : ''
+        }
+        ${m.implementationPhase ? railRow('Wave', escapeHtml(m.implementationPhase)) : ''}
+        ${railRow('Model', escapeHtml(m.recommendedModel || 'Tier Standard'))}
+        ${railRow(repos.includes('</code> <code') ? 'Repositories' : 'Repository', repos)}
+        ${commit ? railRow('Verified', `<code class="rail-code">${escapeHtml(commitBranch && commitBranch !== commit ? `${commitBranch} @ ` : '')}${escapeHtml(commit.slice(0, 8))}</code>`) : ''}
+        ${railRow('PO questions', escapeHtml(String(m.openPoQuestionsCount ?? 0)))}
+        ${railRow('Fallback', m.workingFallbackAvailable ? 'Ready' : 'Not yet')}
+        ${railRow('Updated', escapeHtml(formatDateTime(m.lastUpdated)))}
+        ${m.jiraSync?.lastCheckedAt ? railRow('Jira check', escapeHtml(timeAgo(m.jiraSync.lastCheckedAt))) : ''}
+      </dl>
+    </section>`;
+
+  const entries = agentActivityEntries(m);
+  const activity = `
+    <section class="rail-section">
+      <header class="rail-head">
+        <h3>Agent activity</h3>
+        ${robotsHidden ? '<button type="button" class="link-btn" id="railShowRobotsBtn">Show robots</button>' : ''}
+      </header>
+      ${
+        entries.length
+          ? `<ol class="rail-activity">${entries
+              .map(
+                (e) => `<li class="activity-${e.kind}">
+                  <span class="activity-icon">${ACTIVITY_ICONS[e.kind] || ACTIVITY_ICONS.file}</span>
+                  <div><p>${escapeHtml(e.text)}</p><span>${escapeHtml(e.who)}, ${escapeHtml(timeAgo(e.at))}</span></div>
+                </li>`
+              )
+              .join('')}</ol>`
+          : '<p class="rail-empty">No agent has worked on this ticket yet.</p>'
+      }
+    </section>`;
+
+  const matrix = ticket.briefStructured?.matrixRows || [];
+  const greenCount = matrix.filter((r) => r.statusColor !== 'RED').length;
+  const criteria = matrix.length
+    ? `
+    <section class="rail-section">
+      <header class="rail-head">
+        <h3>Acceptance criteria</h3>
+        <span class="rail-head-meta">${greenCount} of ${matrix.length}</span>
+      </header>
+      <ul class="rail-criteria">
+        ${matrix
+          .slice(0, 3)
+          .map((r) => {
+            const red = r.statusColor === 'RED';
+            return `<li class="${red ? 'is-red' : 'is-green'}">
+              <span class="criteria-icon">${red ? '&times;' : CHECK_SVG}</span>
+              <span class="criteria-text" title="${escapeHtml(stripInlineMarkdown(r.requestedBehavior))}">${escapeHtml(
+                stripInlineMarkdown(r.requestedBehavior) || r.id
+              )}</span>
+            </li>`;
+          })
+          .join('')}
+      </ul>
+      ${
+        matrix.length > 3
+          ? `<button type="button" class="link-btn rail-more" data-rail-goto="overview">${matrix.length - 3} more ${
+              matrix.length - 3 === 1 ? 'criterion' : 'criteria'
+            }</button>`
+          : ''
+      }
+    </section>`
+    : '';
+
+  const related = relatedTicketRows(m);
+  const relatedHtml = related.length
+    ? `
+    <section class="rail-section">
+      <header class="rail-head"><h3>Related tickets</h3></header>
+      <div class="rail-tickets">${related.map((r) => railTicketRowHtml(r)).join('')}</div>
+    </section>`
+    : '';
+
+  return details + activity + criteria + relatedHtml;
+}
+
+function wireTicketRail(root) {
+  root.querySelectorAll('[data-rail-ticket]').forEach((btn) => {
+    btn.addEventListener('click', () => selectTicketById(btn.getAttribute('data-rail-ticket')));
+  });
+  root.querySelectorAll('[data-rail-goto]').forEach((btn) => {
+    btn.addEventListener('click', () => goToSubTab(btn.getAttribute('data-rail-goto')));
+  });
+  root.querySelector('#railShowRobotsBtn')?.addEventListener('click', () => {
+    document.getElementById('toggleRobotPodBtn')?.click();
+    renderTicketRail(getActiveTicket(), '');
+  });
+}
+
+let lastRailSignature = '';
+
+/** Renders into the side rail, or above the tabs on narrow screens when the Details toggle is on. */
+function renderTicketRail(ticket, propertiesEditorHtml = '') {
+  const aside = document.getElementById('ticketRailPane');
+  const inline = document.getElementById('ticketRailInline');
+  const narrow = narrowRailQuery.matches;
+  const target = narrow ? (state.railInline ? inline : null) : aside;
+  for (const el of [aside, inline]) {
+    if (el && el !== target) el.innerHTML = '';
+  }
+  lastRailSignature = '';
+  if (!target || !ticket) return;
+  target.innerHTML = renderTicketRailHtml(ticket, propertiesEditorHtml);
+  lastRailSignature = railSignature(ticket);
+  wireTicketRail(target);
+}
+
+function railSignature(ticket) {
+  const m = ticket?.manifest;
+  if (!m) return '';
+  return JSON.stringify(agentActivityEntries(m));
+}
+
+/** Agent state changes arrive often; only the activity card can change, so skip identical renders. */
+function refreshRailActivity() {
+  if (state.activeView !== 'tickets' || state.showTicketProperties || state.previewRoadmapChild) return;
+  const ticket = getActiveTicket();
+  if (!ticket || railSignature(ticket) === lastRailSignature) return;
+  renderTicketRail(ticket, '');
+}
+
+/** Shares a light ticket index with the To do view, which links BS ids found in task notes. */
+function publishTicketIndex() {
+  const tickets = allSidebarItems().map((item) => {
+    const key = rowStateKey(item);
+    return {
+      ticketId: item.ticketId,
+      title: item.title || '',
+      sp: typeof item.devStoryPoints?.total === 'number' ? item.devStoryPoints.total : null,
+      state: key,
+      stateLabel: ROW_STATE_LABELS[key] || '',
+      stageLabel: item.workflowStage ? formatStageLabel(item.workflowStage) : '',
+      scaffolded: item.scaffolded !== false,
+    };
+  });
+  window.bromptonTicketIndex = tickets;
+  window.dispatchEvent(new CustomEvent('workspace-tickets', { detail: { tickets } }));
 }
 
 function renderUnscaffoldedPreviewHtml(child) {
@@ -1829,6 +2316,7 @@ function renderTicketDetailInner() {
 
   if (state.previewRoadmapChild) {
     pane.innerHTML = renderUnscaffoldedPreviewHtml(state.previewRoadmapChild);
+    renderTicketRail(null);
     document.getElementById('scaffoldRoadmapChildBtn')?.addEventListener('click', () => {
       openScaffoldModalForRoadmapChild(state.previewRoadmapChild);
     });
@@ -1840,10 +2328,11 @@ function renderTicketDetailInner() {
 
   const ticket = getActiveTicket();
   if (!ticket) {
+    renderTicketRail(null);
     pane.innerHTML = `
-      <div class="doc-surface">
-        <h2>No Ticket Selected</h2>
-        <p class="text-muted">Click <strong>+ New Ticket</strong> in the top bar to create a ticket workspace.</p>
+      <div class="doc-surface empty-state">
+        <h2>No ticket selected</h2>
+        <p class="text-muted">Use <strong>New ticket</strong> in the top bar to create a ticket workspace.</p>
       </div>`;
     return;
   }
@@ -1864,69 +2353,45 @@ function renderTicketDetailInner() {
   const currentTicketType = m.ticketType || 'STORY';
   const relatedEpicId = getEpicIdForTicket(m);
 
-  const propertiesDrawerHtml = state.showTicketProperties
+  const propertiesEditorHtml = state.showTicketProperties
     ? `
       <div class="ticket-props-bar">
-        <div class="control-item">
-          <label>
-            Type:
-            <select id="ticketTypeSelector" class="select-compact" aria-label="Ticket type">
-              ${ticketTypes
-                .map(
-                  (tt) =>
-                    `<option value="${tt}" ${currentTicketType === tt ? 'selected' : ''}>${escapeHtml(
-                      formatTypeLabel(tt)
-                    )}</option>`
-                )
-                .join('')}
-            </select>
+        <label class="prop-field">
+          <span>Type</span>
+          <select id="ticketTypeSelector" class="select-compact" aria-label="Ticket type">
+            ${ticketTypes
+              .map(
+                (tt) =>
+                  `<option value="${tt}" ${currentTicketType === tt ? 'selected' : ''}>${escapeHtml(
+                    formatTypeLabel(tt)
+                  )}</option>`
+              )
+              .join('')}
+          </select>
+        </label>
+        <div class="prop-field-pair">
+          <label class="prop-field">
+            <span>Criteria ready</span>
+            <input type="number" id="greenReqsInput" class="input-compact" value="${reqs.green}" min="0" max="50" />
+          </label>
+          <label class="prop-field">
+            <span>Criteria blocked</span>
+            <input type="number" id="redReqsInput" class="input-compact" value="${reqs.red}" min="0" max="50" />
           </label>
         </div>
-
-        <div class="control-item">
-          <span>Requirements:</span>
-          <label class="badge badge-green">
-            Ready:
-            <input type="number" id="greenReqsInput" value="${reqs.green}" min="0" max="50" />
-          </label>
-          <label class="badge badge-red">
-            Blocked:
-            <input type="number" id="redReqsInput" value="${reqs.red}" min="0" max="50" />
-          </label>
-        </div>
-
-        <div class="control-item">
-          <label>
-            Open PO Questions:
-            <input type="number" id="openPoCountInput" class="input-compact" value="${m.openPoQuestionsCount}" min="0" max="20" style="width:52px;" />
-          </label>
-        </div>
-
-        <div class="control-item">
-          <span>Repos:</span>
-          ${(m.targetRepositories || [])
-            .map((r) => `<span class="badge badge-neutral">${escapeHtml(r)}</span>`)
-            .join('') || '<span class="text-muted">None</span>'}
-        </div>
-
-        ${
-          m.implementationOrder != null
-            ? `<div class="control-item">
-                <span class="badge badge-blue">Step ${escapeHtml(String(m.implementationOrder))}</span>
-                <span class="text-muted">${escapeHtml(m.implementationPhase || '')}</span>
-              </div>`
-            : ''
-        }
-
-        <div class="control-item">
-          <label>
-            Dev SPs:
+        <label class="prop-field">
+          <span>Open PO questions</span>
+          <input type="number" id="openPoCountInput" class="input-compact" value="${m.openPoQuestionsCount}" min="0" max="20" />
+        </label>
+        <div class="prop-field-pair">
+          <label class="prop-field">
+            <span>Dev SPs</span>
             <input type="number" id="devSpTotalInput" class="input-compact" value="${
               dsp?.total != null ? dsp.total : ''
-            }" min="0" max="20" step="0.5" style="width:64px;" placeholder="—" />
+            }" min="0" max="20" step="0.5" placeholder="—" />
           </label>
-          <label>
-            Tier:
+          <label class="prop-field">
+            <span>Tier</span>
             <select id="devSpTierSelector" class="select-compact" aria-label="Complexity tier">
               <option value="" ${!dsp?.tier ? 'selected' : ''}>—</option>
               <option value="S" ${dsp?.tier === 'S' ? 'selected' : ''}>S Concise</option>
@@ -1935,20 +2400,14 @@ function renderTicketDetailInner() {
             </select>
           </label>
         </div>
-
-        <label class="control-item checkbox-inline">
+        <label class="prop-check">
           <input type="checkbox" id="workingFallbackToggle" ${m.workingFallbackAvailable ? 'checked' : ''} />
-          <span>Fallback Ready</span>
+          <span>Fallback ready</span>
         </label>
-
-        <label class="control-item checkbox-inline">
+        <label class="prop-check">
           <input type="checkbox" id="wikiStowedToggle" ${m.wikiStowed ? 'checked' : ''} />
-          <span>Saved to Knowledge Base</span>
+          <span>Saved to knowledge base</span>
         </label>
-
-        <span class="props-meta-right">
-          Commit: <code>${escapeHtml((m.verifiedCommit || 'dev').slice(0, 22))}</code> &bull; Updated ${escapeHtml(m.lastUpdated || '')}
-        </span>
       </div>
     `
     : '';
@@ -2017,7 +2476,7 @@ function renderTicketDetailInner() {
       },
       jira: {
         title: 'Jira Technical Analysis',
-        subtitle: 'Recommendation, then each system and file to change. Copy for Jira pastes this into the Technical Analysis field.',
+        subtitle: 'Each system and file to change, with the line numbers. Copy for Jira pastes this into the Technical Analysis field.',
         copyButton: `<button class="btn btn-primary" id="copyJiraTechBlockBtn">Copy for Jira</button>`,
         body: renderMarkdown(jiraBody || '_No Jira Technical Analysis yet._'),
       },
@@ -2028,16 +2487,19 @@ function renderTicketDetailInner() {
         body: renderMarkdown(agentBody || '_No AI Agent Spec yet. Run `/technical-analysis` to generate `agent-tech-spec.md`._'),
       },
     }[mode];
-    const modeButton = (id, label) =>
-      `<button type="button" class="tech-spec-mode-btn ${mode === id ? 'active' : ''}" data-tech-mode="${id}">${label}</button>`;
+    const modeButton = (id, label, title) =>
+      `<button type="button" class="tech-spec-mode-btn ${mode === id ? 'active' : ''}" data-tech-mode="${id}" title="${title}">${label}</button>`;
     documentBodyHtml = `
-      <div class="doc-surface">
-        ${renderDevSpCardHtml(dsp)}
+      ${renderDevSpCardHtml(dsp)}
+      <div class="tech-spec-mode-row">
         <div class="tech-spec-mode-toggle" role="tablist" aria-label="Tech Spec view mode">
-          ${modeButton('blueprint', 'Implementation Blueprint')}
-          ${modeButton('jira', 'Jira Technical Analysis (Human / Three Amigos)')}
-          ${modeButton('agent', 'AI Agent Spec (9-Point Implementation)')}
+          ${modeButton('blueprint', 'Implementation blueprint', 'Implementation Blueprint')}
+          ${modeButton('jira', 'Jira technical analysis', 'Jira Technical Analysis (Human / Three Amigos)')}
+          ${modeButton('agent', 'Agent spec (9 points)', 'AI Agent Spec (9-Point Implementation)')}
         </div>
+        ${m.lastUpdated ? `<span class="tech-spec-meta">Updated ${escapeHtml(formatDateTime(m.lastUpdated))}</span>` : ''}
+      </div>
+      <div class="doc-surface">
         <div class="doc-action-bar">
           <div>
             <h3 class="doc-section-title">${modeCopy.title}</h3>
@@ -2077,83 +2539,92 @@ function renderTicketDetailInner() {
     `;
   }
 
-  pane.innerHTML = `
-    <!-- Compact 1-Line Ticket Header -->
-    <div class="ticket-header-card">
-      <div class="ticket-header-bar">
-        <div class="ticket-header-left">
-          <a href="${escapeHtml(m.jiraUrl)}" target="_blank" rel="noopener noreferrer" class="ticket-jira-link" title="Open in Jira">
-            ${escapeHtml(m.ticketId)} &#8599;
-          </a>
-          <h2 class="ticket-main-title">${escapeHtml(m.title)}</h2>
-          <span class="badge ${getTypeBadgeClass(currentTicketType)}">${escapeHtml(formatTypeLabel(currentTicketType))}</span>
-          ${
-            m.implementationOrder != null
-              ? `<span class="step-pill">Step ${escapeHtml(String(m.implementationOrder))}</span>`
-              : ''
-          }
-          ${
-            m.parentEpicId
-              ? `<span class="badge badge-neutral">Epic: ${escapeHtml(m.parentEpicId)}</span>`
-              : ''
-          }
-          ${
-            reqs.red > 0
-              ? `<span class="badge badge-red">${reqs.red} Blocked</span>`
-              : reqs.green > 0
-                ? `<span class="badge badge-green">${reqs.green} Ready</span>`
-                : ''
-          }
-          ${formatDevSpBadge(dsp)}
-          ${currentTicketType === 'BUG' ? renderBugTriageBadgesHtml(m.bugTriage) : ''}
-        </div>
+  const epicCrumb = relatedEpicId && relatedEpicId !== m.ticketId;
+  const rawEpicTitle = epicCrumb ? getEpicHierarchy(relatedEpicId)?.title || '' : '';
+  const epicTitle = rawEpicTitle.toUpperCase() === String(relatedEpicId).toUpperCase() ? '' : rawEpicTitle;
+  const stageTone = { 'badge-green': 'green', 'badge-red': 'red', 'badge-amber': 'amber', 'badge-blue': 'blue', 'badge-purple': 'purple' }[
+    getStageBadgeClass(m.workflowStage)
+  ] || 'neutral';
+  const tierWord = { S: 'concise', M: 'standard', L: 'deep' }[dsp?.tier] || '';
 
+  pane.innerHTML = `
+    <header class="ticket-header-card">
+      <nav class="ticket-breadcrumb" aria-label="Ticket location">
+        ${
+          epicCrumb
+            ? `<${findTicket(relatedEpicId) ? `button type="button" class="crumb-link" data-select-ticket="${escapeHtml(relatedEpicId)}"` : 'span class="crumb-link crumb-static"'}>
+                ${TYPE_ICON_SVG.EPIC}<span class="crumb-id">${escapeHtml(relatedEpicId)}</span>
+                ${epicTitle ? `<span class="crumb-title">${escapeHtml(epicTitle)}</span>` : ''}
+              </${findTicket(relatedEpicId) ? 'button' : 'span'}>
+              <span class="crumb-sep" aria-hidden="true">/</span>`
+            : ''
+        }
+        <span class="crumb-current">${escapeHtml(m.ticketId)}</span>
+      </nav>
+
+      <div class="ticket-title-row">
+        <h2 class="ticket-main-title">${escapeHtml(m.title)}</h2>
         <div class="ticket-header-right">
           ${
             relatedEpicId
               ? `<button class="btn btn-secondary btn-sm" id="openEpicDiagramHeaderBtn" title="Open chronological Epic map and UML architecture diagram">
-                  Epic &amp; UML Map
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
+                  Epic and UML map
                 </button>`
               : ''
           }
-
-          <button
-            class="btn btn-secondary btn-sm ${state.showTicketProperties ? 'active' : ''}"
-            id="togglePropsBtn"
-            aria-expanded="${state.showTicketProperties ? 'true' : 'false'}"
-            title="Edit counts, flags, and metadata"
-          >
-            Properties
+          <a href="${escapeHtml(m.jiraUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm ticket-jira-link" title="Open ${escapeHtml(m.ticketId)} in Jira">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+            Open in Jira
+          </a>
+          <button type="button" class="btn btn-secondary btn-sm rail-toggle-btn" id="railInlineToggleBtn" aria-expanded="${state.railInline ? 'true' : 'false'}">
+            Details
           </button>
         </div>
       </div>
 
+      <div class="ticket-chip-row">
+        <span class="chip chip-${stageTone}"><span class="chip-dot"></span>${escapeHtml(formatStageLabel(m.workflowStage))}</span>
+        <span class="chip">${ticketTypeIconHtml(currentTicketType)}${escapeHtml(formatTypeLabel(currentTicketType))}</span>
+        ${dsp?.tier ? `<span class="chip chip-tier-${escapeHtml(dsp.tier.toLowerCase())}">Tier ${escapeHtml(dsp.tier)}${tierWord ? `, ${tierWord}` : ''}</span>` : ''}
+        ${typeof dsp?.total === 'number' ? `<span class="chip"><strong>${escapeHtml(String(dsp.total))}</strong> story points</span>` : ''}
+        ${
+          reqs.red > 0
+            ? `<span class="chip chip-red"><strong>${reqs.red}</strong> criteria blocked</span>`
+            : reqs.green > 0
+              ? `<span class="chip"><strong>${reqs.green}</strong> criteria ready</span>`
+              : ''
+        }
+        ${m.implementationOrder != null ? `<span class="chip">Step <strong>${escapeHtml(String(m.implementationOrder))}</strong></span>` : ''}
+        ${currentTicketType === 'BUG' ? renderBugTriageBadgesHtml(m.bugTriage) : ''}
+      </div>
+
       ${renderStageStepperHtml(m)}
       ${renderNextActionBarHtml(m, rec, currentTicketType)}
+    </header>
 
-      ${propertiesDrawerHtml}
-    </div>
+    <div id="ticketRailInline" class="rail-inline"></div>
 
     <!-- Clean 4-Tab Document Navigation -->
     <div class="doc-tabs-bar">
       <div class="doc-tabs" role="tablist">
         <button class="doc-tab ${state.activeTicketSubTab === 'overview' ? 'active' : ''}" data-subtab="overview">
-          Overview &amp; Triage
+          Overview and triage
         </button>
         <button class="doc-tab ${state.activeTicketSubTab === 'po' ? 'active' : ''}" data-subtab="po">
-          PO Questions
-          ${m.openPoQuestionsCount > 0 ? `<span class="tab-pill badge-amber">${m.openPoQuestionsCount}</span>` : ''}
+          PO questions
+          ${m.openPoQuestionsCount > 0 ? `<span class="tab-pill tab-pill-amber">${m.openPoQuestionsCount}</span>` : ''}
         </button>
         <button class="doc-tab ${state.activeTicketSubTab === 'techspec' ? 'active' : ''}" data-subtab="techspec">
-          Tech Spec
+          Tech spec
           ${
             dsp?.tier
-              ? `<span class="tab-pill badge-sp">Tier ${escapeHtml(dsp.tier)}</span>`
+              ? `<span class="tab-pill tab-pill-tier">Tier ${escapeHtml(dsp.tier)}</span>`
               : ''
           }
         </button>
         <button class="doc-tab ${state.activeTicketSubTab === 'prqa' ? 'active' : ''}" data-subtab="prqa">
-          PR &amp; QA Handover
+          PR and QA handover
         </button>
       </div>
     </div>
@@ -2163,6 +2634,17 @@ function renderTicketDetailInner() {
       ${documentBodyHtml}
     </div>
   `;
+
+  // The rail holds the properties inputs, so it renders before the wiring below looks them up.
+  renderTicketRail(ticket, propertiesEditorHtml);
+
+  pane.querySelectorAll('[data-select-ticket]').forEach((btn) => {
+    btn.addEventListener('click', () => selectTicketById(btn.getAttribute('data-select-ticket')));
+  });
+  document.getElementById('railInlineToggleBtn')?.addEventListener('click', () => {
+    state.railInline = !state.railInline;
+    renderTicketDetail();
+  });
 
   // Wire header interactions
   pane.querySelectorAll('.stage-step[data-stage]').forEach((btn) => {
@@ -3074,6 +3556,61 @@ function renderEpicDiagramModal() {
 // VIEW 2: Knowledge Base (.wiki/)
 // ---------------------------------------------------------------------------
 
+function wikiBreadcrumbHtml(relPath, file) {
+  const section = file ? WIKI_CATEGORY_LABELS[file.category] || file.category : '';
+  const name = String(relPath || '').split('/').pop();
+  return `
+    <nav class="ticket-breadcrumb" aria-label="Document location">
+      <span>Knowledge base</span>
+      ${section ? `<span class="crumb-sep" aria-hidden="true">/</span><span>${escapeHtml(section)}</span>` : ''}
+      <span class="crumb-sep" aria-hidden="true">/</span>
+      <span class="crumb-current">${escapeHtml(name)}</span>
+    </nav>`;
+}
+
+function renderWikiRail(file, relPath) {
+  const rail = document.getElementById('wikiRailPane');
+  if (!rail) return;
+  if (!relPath) {
+    rail.innerHTML = '';
+    return;
+  }
+  const headings = [...document.querySelectorAll('#wikiDetailPane .doc-reader-content :is(h1, h2, h3)')];
+  const outline = headings
+    .map((h, i) => ({ i, level: Number(h.tagName.slice(1)), text: h.textContent.trim() }))
+    .filter((h) => h.text && h.level > 1)
+    .slice(0, 40);
+  rail.innerHTML = `
+    <section class="rail-section">
+      <header class="rail-head"><h3>Document</h3></header>
+      <dl class="rail-dl">
+        ${railRow('Section', escapeHtml(file ? WIKI_CATEGORY_LABELS[file.category] || file.category : '—'))}
+        ${railRow('Path', `<code class="rail-code">${escapeHtml(relPath)}</code>`)}
+        ${file?.lineCount ? railRow('Lines', escapeHtml(String(file.lineCount))) : ''}
+        ${file?.lastModified ? railRow('Modified', escapeHtml(formatDateTime(file.lastModified))) : ''}
+        ${railRow('Access', state.activeWikiImmutable ? 'Read-only reference' : 'Editable')}
+      </dl>
+    </section>
+    ${
+      outline.length
+        ? `<section class="rail-section">
+            <header class="rail-head"><h3>On this page</h3><span class="rail-head-meta">${outline.length}</span></header>
+            <ol class="rail-outline">${outline
+              .map(
+                (h) =>
+                  `<li class="outline-l${h.level}"><button type="button" data-outline-index="${h.i}">${escapeHtml(h.text)}</button></li>`
+              )
+              .join('')}</ol>
+          </section>`
+        : ''
+    }`;
+  rail.querySelectorAll('[data-outline-index]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      headings[Number(btn.getAttribute('data-outline-index'))]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+}
+
 function renderWikiView() {
   const listEl = document.getElementById('wikiFileListContainer');
   const detailEl = document.getElementById('wikiDetailPane');
@@ -3114,32 +3651,45 @@ function renderWikiViewInner() {
     return true;
   });
 
-  listEl.innerHTML = filtered
-    .map((f) => {
-      const active = f.relPath === state.activeWikiRelPath;
-      const categoryLabel = WIKI_CATEGORY_LABELS[f.category] || f.category;
-      return `
-        <div class="ticket-card ${active ? 'active' : ''}" data-wiki-path="${escapeHtml(f.relPath)}">
+  const countPill = document.getElementById('wikiCountPill');
+  if (countPill) countPill.textContent = String(filtered.length);
+
+  listEl.innerHTML = filtered.length
+    ? filtered
+        .map((f) => {
+          const active = f.relPath === state.activeWikiRelPath;
+          const categoryLabel = WIKI_CATEGORY_LABELS[f.category] || f.category;
+          return `
+        <div class="ticket-card ${active ? 'active' : ''}" data-wiki-path="${escapeHtml(f.relPath)}" role="button" tabindex="0">
+          <div class="ticket-card-title">${escapeHtml(f.title)}</div>
           <div class="ticket-card-top">
             <span class="ticket-id-badge">${escapeHtml(f.wikiRelPath)}</span>
-            <span class="badge ${f.immutable ? 'badge-neutral' : 'badge-blue'}">
-              ${escapeHtml(categoryLabel)}
-            </span>
+            <span class="wiki-category ${f.immutable ? 'is-reference' : ''}">${escapeHtml(categoryLabel)}</span>
           </div>
-          <div class="ticket-card-title">${escapeHtml(f.title)}</div>
         </div>
       `;
-    })
-    .join('');
+        })
+        .join('')
+    : '<div class="empty-sidebar-note"><p>No documents match this filter.</p></div>';
 
   listEl.querySelectorAll('.ticket-card').forEach((card) => {
     card.addEventListener('click', () => {
       loadWikiFile(card.getAttribute('data-wiki-path'));
     });
+    card.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      loadWikiFile(card.getAttribute('data-wiki-path'));
+    });
   });
 
+  const activeFile = files.find((f) => f.relPath === state.activeWikiRelPath) || null;
+  const crumbs = wikiBreadcrumbHtml(state.activeWikiRelPath, activeFile);
+
   if (state.isEditingWiki && !state.activeWikiImmutable) {
+    renderWikiRail(null, '');
     detailEl.innerHTML = `
+      ${crumbs}
       <div class="doc-surface">
         <div class="doc-action-bar">
           <div>
@@ -3181,25 +3731,25 @@ function renderWikiViewInner() {
   }
 
   detailEl.innerHTML = `
-    <div class="doc-surface">
-      <div class="doc-action-bar">
-        <div>
-          <h3 class="doc-section-title"><code>${escapeHtml(state.activeWikiRelPath)}</code></h3>
-        </div>
-        <div class="doc-action-buttons">
-          <button class="btn btn-secondary" id="copyWikiLintBtn">Copy <code>/wiki-lint</code></button>
-          ${
-            state.activeWikiImmutable
-              ? `<span class="badge badge-neutral">Reference Doc (Read-Only)</span>`
-              : `<button class="btn btn-primary" id="editWikiFileBtn">Edit Document</button>`
-          }
-        </div>
+    ${crumbs}
+    <div class="wiki-title-row">
+      <h2 class="ticket-main-title">${escapeHtml(activeFile?.title || state.activeWikiRelPath.split('/').pop())}</h2>
+      <div class="ticket-header-right">
+        <button class="btn btn-secondary btn-sm" id="copyWikiLintBtn">Copy <code>/wiki-lint</code></button>
+        ${
+          state.activeWikiImmutable
+            ? `<span class="chip">Reference doc, read-only</span>`
+            : `<button class="btn btn-primary btn-sm" id="editWikiFileBtn">Edit document</button>`
+        }
       </div>
+    </div>
+    <div class="doc-surface">
       <div class="doc-reader-content">
         ${renderMarkdown(state.activeWikiContent)}
       </div>
     </div>
   `;
+  renderWikiRail(activeFile, state.activeWikiRelPath);
 
   document.getElementById('copyWikiLintBtn')?.addEventListener('click', () => {
     copyToClipboard('/wiki-lint', 'Copied /wiki-lint for Agent Chat');
@@ -3830,6 +4380,13 @@ function setupEventListeners() {
       : state.readinessFilter.filter((item) => item !== value);
     renderTicketSidebar();
   });
+  document.getElementById('readinessSegment')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-readiness-seg]');
+    if (!btn) return;
+    const key = btn.getAttribute('data-readiness-seg');
+    state.readinessFilter = key === 'ALL' || activeReadinessSegment() === key ? [] : [key];
+    renderTicketSidebar();
+  });
   document.getElementById('waveGroupingBtn')?.addEventListener('click', () => {
     state.waveGrouping = true;
     state.openFilterPanel = null;
@@ -4083,9 +4640,13 @@ function connectSseLiveReload() {
   evtSource.onmessage = async (event) => {
     try {
       const payload = JSON.parse(event.data);
-      if (payload.type === 'agent-state-updated') {
+      if (payload.type === 'connected') {
+        robotPod?.refreshAgents();
+      } else if (payload.type === 'agent-state-updated') {
         robotPod?.setAgentState(payload.agentState);
         applyHookHint(payload.agentState);
+        state.agentState = payload.agentState;
+        refreshRailActivity();
       } else if (payload.type === 'workspace-updated') {
         // Never re-render underneath an open editor: the user's text lives in the textarea.
         if (!isEditingAnything()) {
@@ -4131,6 +4692,12 @@ function connectSseLiveReload() {
     },
   });
   connectSseLiveReload();
+  narrowRailQuery.addEventListener('change', () => {
+    if (isEditingAnything()) return;
+    renderTicketDetail();
+    renderWikiView();
+  });
+  window.addEventListener('open-ticket', (e) => selectTicketById(e.detail?.ticketId));
   let loaded = false;
   for (let attempt = 0; !loaded && attempt < 5; attempt += 1) {
     try {

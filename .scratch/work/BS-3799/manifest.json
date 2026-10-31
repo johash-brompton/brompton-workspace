@@ -5,7 +5,7 @@
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3799",
   "ticketType": "STORY",
   "workflowStage": "READY_TO_IMPLEMENT",
-  "recommendedModel": "Grok 4.7 high",
+  "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
@@ -33,7 +33,7 @@
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-28",
+  "lastUpdated": "2026-10-31",
   "artifacts": {
     "brief": ".scratch/work/BS-3799/brief.md",
     "poQuestions": ".scratch/work/BS-3799/po-questions.md",

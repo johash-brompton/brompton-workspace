@@ -1,7 +1,7 @@
 # `<TICKET-ID>` — 9-Point AI-Agent Technical Spec (`agent-tech-spec.md`)
 
 > **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact file paths, line ranges, interfaces, and Red-Green verifier steps.
-> **Not for Jira paste**: The Jira field copy lives in `jira-tech-analysis.md` (a short recommendation, a divider, then one section per system or file).
+> **Not for Jira paste**: The Jira field copy lives in `jira-tech-analysis.md` (one section per system or file, with "Currently ..., so ..." pairs and modal change bullets).
 > **Model Fit**: Prefer **Tier Standard** for single-repo stories; escalate if cross-repo, SSR hydration, or checkout/payment.
 
 ---

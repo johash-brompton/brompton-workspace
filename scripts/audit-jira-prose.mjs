@@ -112,7 +112,7 @@ function houseErrors(fence) {
     errors.push({
       code: "LEGACY_FORMAT",
       message:
-        "The Jira fence still uses the old tier headings. Use the recommendation, divider, and system or file sections.",
+        "The Jira fence still uses the old tier headings. Use one section per system or repository file.",
     });
   }
   const metadata = lines.some((line) => {
@@ -130,28 +130,19 @@ function houseErrors(fence) {
     });
   }
 
-  const dividerIndex = lines.findIndex((line) => line.trim() === "---");
-  if (dividerIndex < 0) {
+  const firstHeadingIndex = lines.findIndex((line) => /^#{1,6}\s+\S/.test(line.trim()));
+  const preambleEnd = firstHeadingIndex < 0 ? lines.length : firstHeadingIndex;
+  const preamble = lines.slice(0, preambleEnd);
+  const dividerIndex = preamble.findIndex((line) => line.trim() === "---");
+  const hasOpening = preamble.some((line) => {
+    const trimmed = line.trim();
+    return trimmed && trimmed !== "---" && !trimmed.startsWith("<!--");
+  });
+  if (hasOpening && dividerIndex < 0) {
     errors.push({
       code: "MISSING_DIVIDER",
       message:
-        "The Jira fence needs a --- divider between the recommendation and the system or file sections.",
-    });
-    return errors;
-  }
-
-  const recommendation = lines
-    .slice(0, dividerIndex)
-    .filter((line) => {
-      const trimmed = line.trim();
-      return trimmed && !trimmed.startsWith("#") && !trimmed.startsWith("<!--");
-    })
-    .join(" ");
-  if (wordCount(recommendation) < 4) {
-    errors.push({
-      code: "MISSING_RECOMMENDATION",
-      message:
-        "The Jira fence needs a short recommendation or current-behaviour sentence before the divider.",
+        "An opening sentence needs a --- divider before the first system or file section. Most analyses start at the first section and need neither.",
     });
   }
 
@@ -213,7 +204,154 @@ function houseErrors(fence) {
   return errors;
 }
 
-export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings = [] }) {
+const CHANGE_MARKER = new RegExp(
+  [
+    String.raw`\b(?:can|should|must)\b`,
+    String.raw`\bwill\s+(?:also\s+|still\s+)?(?:be|have\s+to|need\s+to)\b`,
+    String.raw`\b(?:needs?|has|have)\s+to\b`,
+    String.raw`\b(?:is|are)\s+to\s+be\b`,
+    String.raw`\b(?:add|create|register|move|remove|replace|reuse|call|pass|rename|update|wrap|delete|change|mock|render|mount|set|read|extract|export|import|push|use|initialise|initialize)\b`,
+  ].join("|"),
+  "i"
+);
+const EXPLICIT_KEEP = /\bmaintained as-is\b|\bas it is\b|\bunchanged\b|\bno changes to\b/i;
+const KEEP_WORDS = /\b(?:stays?|stay|remains?|leaves?|leave|keeps?|does not|do not|doesn't|don't)\b|\bkeep\b[^.]*\bout\b/i;
+const LABELLED = /^\*\*(?:open choice|assumption)\*\*/i;
+const DEPENDENCY = /\bcreated by\b|\bcreates\b|\bdepends on\b|\bonce\b[^.]*\bmerged\b|\bafter\s+BS-\d+|\blands? once\b/i;
+const MANUAL_CHECK = /\bmanual check\b|\bin a browser\b/i;
+const SCHEMA_FIELD = /^[\w\s'-]+\([\w\s|]+\)\.?$/;
+const CATALOGUE_VALUE = /^`[^`]+`(?:,?\s+(?:and\s+)?`[^`]+`)*\s+(?:is|are|share)\b/;
+const LINE_REF = /\blines?\s+\d+|\bL\?|\bL\d+/;
+const NEW_FILE = /\bnew (?:page|file|component|composable|spec)\b|\bcan be created\b|\bcreate this file\b/i;
+const CONDITIONAL = [
+  /\b(?:if|when)\b[^.]*\balready\b/i,
+  /\buntil\b[^.]*\b(?:fills?|lands?|adds?|creates?|ships?|merges?)\b/i,
+];
+
+function stripBullet(line) {
+  return line.replace(/^\s*[-*]\s+/, "").trim();
+}
+
+function fileSections(fence) {
+  const sections = [];
+  let current = null;
+  let bullet = null;
+  for (const raw of fence.split(/\r?\n/)) {
+    const line = raw.replace(/\s+$/, "");
+    const trimmed = line.trim();
+    if (/^#{1,6}\s+\S/.test(trimmed)) {
+      current = { title: headingTitle(trimmed), bullets: [] };
+      sections.push(current);
+      bullet = null;
+      continue;
+    }
+    if (!current || !trimmed) continue;
+    if (/^[-*]\s+/.test(line)) {
+      bullet = { text: stripBullet(line), subs: [] };
+      current.bullets.push(bullet);
+    } else if (/^\s+[-*]\s+/.test(line) && bullet) {
+      bullet.subs.push(stripBullet(line));
+    } else if (bullet) {
+      bullet.text = `${bullet.text} ${trimmed}`;
+    }
+  }
+  return sections;
+}
+
+function isKeepBullet(text) {
+  return EXPLICIT_KEEP.test(text) || (KEEP_WORDS.test(text) && !CHANGE_MARKER.test(text));
+}
+
+function snippet(text) {
+  return text.length > 80 ? `${text.slice(0, 77)}...` : text;
+}
+
+function clarityFindings(fence, manifest = {}) {
+  const errors = [];
+  const warnings = [];
+  const sections = fileSections(fence);
+  const filesNotCreatedYet = (sections[0]?.bullets ?? []).some(
+    ({ text }) => /\bcreated by\s+BS-\d+|\bBS-\d+\s+creates\b/i.test(text)
+  );
+
+  for (const section of sections) {
+    const system = isSystemHeading(section.title);
+    let keepCount = 0;
+    for (const { text, subs } of section.bullets) {
+      if (LABELLED.test(text)) continue;
+      if (system && (SCHEMA_FIELD.test(text.replace(/[`*_]/g, "")) || CATALOGUE_VALUE.test(text))) continue;
+      if (DEPENDENCY.test(text) && /\bBS-\d+/.test(text)) continue;
+      if (MANUAL_CHECK.test(text)) continue;
+      if (isKeepBullet(text)) {
+        keepCount += 1;
+        continue;
+      }
+      const ownChange = CHANGE_MARKER.test(text);
+      const subChange = subs.some((sub) => CHANGE_MARKER.test(sub));
+      if (!ownChange && !subChange) {
+        errors.push({
+          code: "STATE_WITHOUT_CHANGE",
+          message: `In "${section.title}", this bullet describes the code without saying what changes. Pair it with "so ... can be / should be ..." or move it to the agent spec: "${snippet(text)}"`,
+        });
+      } else if (!ownChange && !/^(?:currently|today)\b/i.test(text)) {
+        warnings.push({
+          code: "UNMARKED_STATE",
+          message: `In "${section.title}", a current-state bullet does not start with "Currently": "${snippet(text)}"`,
+        });
+      }
+    }
+    if (keepCount > 1) {
+      errors.push({
+        code: "KEEP_SPRAWL",
+        message: `"${section.title}" has ${keepCount} keep-as-is bullets. Merge them into one bullet ("... will have to be maintained as-is").`,
+      });
+    }
+    const allText = section.bullets.flatMap(({ text, subs }) => [text, ...subs]).join(" ");
+    if (
+      !system &&
+      !filesNotCreatedYet &&
+      isPathHeading(section.title) &&
+      section.bullets.length &&
+      !LINE_REF.test(allText) &&
+      !DEPENDENCY.test(allText) &&
+      !NEW_FILE.test(allText)
+    ) {
+      warnings.push({
+        code: "MISSING_LINE_REF",
+        message: `"${section.title}" names no line ("in line 149", "between lines 99 and 234"). Add the line the next edit needs.`,
+      });
+    }
+  }
+
+  for (const { text, subs } of sections.flatMap((section) => section.bullets)) {
+    for (const sentence of [text, ...subs]) {
+      if (CONDITIONAL.some((pattern) => pattern.test(sentence))) {
+        errors.push({
+          code: "CONDITIONAL_INSTRUCTION",
+          message: `An instruction branches on another ticket's output. Check the code and state the result, or ask: "${snippet(sentence)}"`,
+        });
+      }
+    }
+  }
+
+  const dependsOn = Array.isArray(manifest.dependsOn) ? manifest.dependsOn : [];
+  if (dependsOn.length) {
+    const first = sections[0]?.bullets ?? [];
+    const stated = first.some(({ text }) =>
+      DEPENDENCY.test(text) && dependsOn.some((id) => text.includes(id))
+    );
+    if (!stated) {
+      errors.push({
+        code: "MISSING_DEPENDENCY",
+        message: `manifest.dependsOn lists ${dependsOn.join(", ")}, but the first section does not say so. Add a first bullet such as "This file is created by ${dependsOn[0]}, so these changes land once that story is merged." or "These changes land once ${dependsOn[0]} is merged."`,
+      });
+    }
+  }
+
+  return { errors, warnings };
+}
+
+export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings = [], manifest = {} }) {
   const errors = [];
   const warnings = [];
   const fence = extractFence(text);
@@ -250,6 +388,9 @@ export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings
   for (const problem of houseErrors(fence)) {
     addError(problem.code, problem.message);
   }
+  const clarity = clarityFindings(fence, manifest);
+  for (const problem of clarity.errors) addError(problem.code, problem.message);
+  for (const problem of clarity.warnings) addWarning(problem.code, problem.message);
 
   const sentences = sentencesFromFence(fence);
   for (const { sentence, lineNumber } of sentences) {
@@ -263,7 +404,7 @@ export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings
         `Line ${lineNumber} uses a noun phrase where an actor and verb may be clearer: "${sentence}"`
       );
     }
-    if (wordCount(sentence) >= 45 && (sentence.match(/,/g) ?? []).length >= 4) {
+    if (wordCount(sentence) >= 35 && (sentence.match(/,/g) ?? []).length >= 2) {
       addWarning(
         "CATALOG_SENTENCE",
         `Line ${lineNumber} contains ${wordCount(sentence)} words and several list clauses.`
@@ -284,8 +425,10 @@ export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings
         .toLowerCase(),
       lineNumber,
     }));
+  const houseOpener = /^(?:currently|today|the|a|an|all|this)\b|\b(?:can|should|will|must)\b/;
   for (let index = 2; index < bulletOpenings.length; index += 1) {
     const group = bulletOpenings.slice(index - 2, index + 1);
+    if (houseOpener.test(group[0].opening)) continue;
     if (group.every(({ opening }) => opening === group[0].opening)) {
       addWarning(
         "REPEATED_OPENING",
@@ -295,7 +438,15 @@ export function analyzeDocument({ text, file = "jira-tech-analysis.md", siblings
     }
   }
 
-  const lengths = sentences.map(({ sentence }) => wordCount(sentence)).filter((count) => count >= 4);
+  const bulletLines = new Set(
+    narrativeLines(fence)
+      .filter(({ line }) => /^[-*]\s+/.test(line))
+      .map(({ lineNumber }) => lineNumber)
+  );
+  const lengths = sentences
+    .filter(({ lineNumber }) => !bulletLines.has(lineNumber))
+    .map(({ sentence }) => wordCount(sentence))
+    .filter((count) => count >= 4);
   if (lengths.length >= 6 && standardDeviation(lengths) < 3.5) {
     addWarning(
       "UNIFORM_RHYTHM",
@@ -375,6 +526,7 @@ export function auditTickets(ids) {
       text: ticket.text,
       file: path.relative(ROOT, ticket.file).replaceAll("\\", "/"),
       siblings: relatedDocuments(ticket, allTickets),
+      manifest: ticket.manifest,
     }),
   }));
 }

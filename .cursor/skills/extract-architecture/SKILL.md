@@ -3,28 +3,29 @@ name: extract-architecture
 description: Extracts architecture, call graphs, composables, and cross-system invariants from live Brompton repositories (brompton-vsf, brompton-cornerstone, brompton-integrations) into the 3-Layer LLM Wiki (.wiki/). Use when the user invokes /extract, /extract-architecture, asks to map a repository (Tier A repo-map), or wants to extract a deep domain slice (Tier B <domain-or-path>) into .wiki/.
 ---
 
-# `/extract` — Codebase Architecture & Knowledge Extraction Skill
+# `/extract-architecture` — Codebase Architecture & Knowledge Extraction Skill
 
 Extracts live codebase structure, end-to-end feature flows, and cross-system invariants from `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` into `.wiki/` so sessions never start from scratch.
 
 ## 1. Model Fit & Frontier Escalation Banner
 Always output this banner first:
-- **Tier A (`/extract repo-map`)**: `🎯 Model Fit: Tier Fast | Operating Mode: Scout (Read-Only Product Code)`
-- **Tier B (`/extract <domain-or-path>`)**: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Read-Only Product Code)`
+- **Tier A (`/extract-architecture repo-map`)**: `🎯 Model Fit: Tier Fast | Operating Mode: Scout (Read-Only Product Code)`
+- **Tier B (`/extract-architecture <domain-or-path>`)**: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Read-Only Product Code)`
 - **Frontier Escalation Check**: If extracting a cross-repo payment/financing state machine (`brompton-cornerstone` + `brompton-integrations` + `brompton-vsf`), display:
   `⚠️ FRONTIER MODEL ESCALATION RECOMMENDED: Cross-repo state machine detected. Use the largest available model.`
 
 ## 2. Mode Determination
 Determine which extraction tier the user requested:
-- **`/extract repo-map`** (or no arguments) $\rightarrow$ Run **Tier A: Macro Repository Cartography**.
-- **`/extract <domain-or-path>`** (e.g., `/extract store-finder`, `/extract checkout`, `/extract cyclescheme`, `/extract bloomreach-cms`) $\rightarrow$ Run **Tier B: Deep Vertical Domain Slice Extraction**.
+- **`/extract-architecture repo-map`** (or no arguments) $\rightarrow$ Run **Tier A: Macro Repository Cartography**.
+- **`/extract-architecture <domain-or-path>`** (e.g., `/extract-architecture store-finder`, `/extract-architecture checkout`, `/extract-architecture cyclescheme`, `/extract-architecture bloomreach-cms`) $\rightarrow$ Run **Tier B: Deep Vertical Domain Slice Extraction**.
 
 ---
 
-## 3. Tier A Workflow: Macro Repository Cartography (`/extract repo-map`)
+## 3. Tier A Workflow: Macro Repository Cartography (`/extract-architecture repo-map`)
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
+- [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read `.wiki/INDEX.md` and check which Brompton repos exist in workspace
 - [ ] Step 1b: Run `scripts/graphify-sync.ps1`, then read god nodes and community hubs from `.scratch/graphify/*/graphify-out/GRAPH_REPORT.md`
 - [ ] Step 2: Delegate the scan to the `wiki-cartographer` subagent (`AGENTS.md` §2 rule 8)
@@ -37,18 +38,20 @@ Copy and track this checklist:
    - Check for `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` in the workspace or sibling directories.
    - Record current branch and `git rev-parse --short HEAD` for each repo found.
 2. **Extract Macro Skeleton** (seed it from Graphify `GRAPH_REPORT.md` hubs, then confirm against these files):
-   - **`brompton-vsf`**: `package.json`, `nuxt.config.js` (routes, plugins, `env` mappings), `types/storefront/index.ts` (11 storefronts), `composables/` catalog, `integrations/src/` server middleware services, `pages/`.
-   - **`brompton-cornerstone`**: `package.json`, `config.json`, `assets/js/theme/` (`checkout.js`, `api.js`, CycleScheme, JobRad, Randem scripts), `templates/pages/`.
-   - **`brompton-integrations`**: `package.json`, Lambda domain services (`indexing`, `transactionalemails`, `backinstock`, `sync`, `seo`, `redirect`, `verification`), Terraform config.
+   - Graphify does not index lockfiles, `Dockerfile*`, SAM `template.yaml` `Runtime`, or workflow `node-version`, so read them directly (see "Graphify does not see" in `AGENTS.md` §2 rule 8).
+   - **`brompton-vsf`**: `package.json` (`dependencies`, `resolutions`, `engines`), `yarn.lock`, `Dockerfile*`, `.github/workflows/*.yml` `node-version`, `nuxt.config.js` (routes, plugins, `env` mappings), `types/storefront/index.ts` (11 storefronts), `composables/` catalog, `integrations/src/` server middleware services, `pages/`.
+   - **`brompton-cornerstone`**: `package.json` (`dependencies`, `resolutions`, `engines`), `yarn.lock`, `.github/workflows/*.yml` `node-version`, `config.json`, `assets/js/theme/` (`checkout.js`, `api.js`, CycleScheme, JobRad, Randem scripts), `templates/pages/`.
+   - **`brompton-integrations`**: `package.json`, per-function `package-lock.json`, SAM `template.yaml` `Runtime`, `Dockerfile*`, `.github/workflows/*.yml` `node-version`, Lambda domain services (`indexing`, `transactionalemails`, `backinstock`, `sync`, `seo`, `redirect`, `verification`), Terraform config.
 3. **File Into `.wiki/architecture/`**:
    - Update the architecture pages with verified commit SHAs, file paths, and plain-English descriptions.
 
 ---
 
-## 4. Tier B Workflow: Deep Domain Slice Extraction (`/extract <domain-or-path>`)
+## 4. Tier B Workflow: Deep Domain Slice Extraction (`/extract-architecture <domain-or-path>`)
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
+- [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read `.wiki/INDEX.md` and existing `.wiki/domain/` + `.wiki/invariants/` pages
 - [ ] Step 2: Use Graphify `explain` / `path` for the slice, then trace UI entrypoints -> composables/state -> middleware/APIs -> locking tests. Grep Vue templates, Stencil HTML, and runtime string keys that the graph cannot see.
 - [ ] Step 3: Identify Cross-System Invariants & Multi-Market (11 Storefronts) behavior

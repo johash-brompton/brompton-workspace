@@ -9,7 +9,8 @@
 ## 1. Executive Summary
 - **Ticket**: BS-3804 — Request form: contact details, T&Cs, opt-in and validation
 - **Target Repository**: `brompton-vsf` (storefront app plus `integrations/src/` server middleware in the same repo)
-- **Verified Against**: branch `dev` @ `0a068e28`
+- **Verified Against**: branch `dev` @ `724f0182` (first written at `0a068e28`)
+- **Verified Codebase**: `brompton-vsf` HEAD `724f0182`, `origin/dev` `724f0182` (fetched 28 Oct 2026). The five commits after `0a068e28` change CI workflows, the Dockerfiles, `README.md`, and the Node version only. Every line cited below was re-read at `origin/dev` and is unchanged.
 - **Dev Total SPs**: `4.0` · **Complexity Tier**: `L`
 - **Specification Basis**: Final Agreed Requirements (6 GREEN / 0 RED)
 - **One-sentence outcome**: The test-ride request page built by BS-3801 gains a "Your contact details" section with name, email, a dialling-code-prefixed phone, a required terms tick with a config-driven panel, an optional marketing tick, Send-Request validation that scrolls to the first error, browser autofill, and a profile write of the chosen bikes.
@@ -56,19 +57,22 @@ This story must not violate the following. Each is cited at `brompton-vsf` @ `0a
 | File | Change | Preserve |
 | :--- | :--- | :--- |
 | `` `integrations/src/testRide/testRideService.ts` `` | At the Joi schema (`:253-258`), change `testRideDate`/`testRideTime` from `Joi.string().required()` to `Joi.string().allow('').optional()`. At the customer-properties command (`:124-129`), add `bike_type: params.bikeType` so the profile stores the chosen bikes. Keep `bike_type` on the enquiry event (`:149`). | Do NOT reorder `getNextEnquiryId` (`:61-70`) — BS-3805 owns that. Keep `phoneNumber` optional (`:253`). Keep consent categories/country (`:196-216`). The overlay still sends non-empty date/time, so its success path is unchanged. |
-| `` `<page file created by BS-3801>` `` | Mount the new contact section in the request-page layout. Confirm the exact page path when BS-3801 lands. | Do not alter BS-3802's model control or BS-3803's shop selection. |
+| `` `pages/TestRide/TestRide.vue` `` | BS-3801 creates this file, its `#test-ride-contact` section, and the `#test-ride-submit` button (`type="button"`, the last child of the page root). Mount `TestRideRequestContact` inside `#test-ride-contact`, and make the `#test-ride-submit` click call the section's submit handler (Open choice O1). | Do not alter BS-3802's model control or BS-3803's shop selection. Keep `#test-ride-submit` on the page where BS-3801 put it. |
 
 ### Create
 | File | Purpose |
 | :--- | :--- |
-| `` `components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.vue` `` (final name per BS-3801 page conventions) | The "Your contact details" section: first/last name, email, phone with dialling-code default, required terms checkbox + `SfModal` panel, optional marketing checkbox, and the Send Request button. Validates on submit, marks every invalid field, scrolls to the first with `getElementScrollPosition`, and calls `sendBookTestRideEmail`/`sendTestRideEvent`. Element id `test-ride-contact`. |
-| `` `components/brompton/molecules/<TestRideRequestContact>/<TestRideRequestContact>.spec.ts` `` | Locks the dialling-code default per storefront, the required terms tick, scroll-without-submit on invalid, the four `autocomplete` tokens, and the terms panel opening (including empty body). |
-| `` `<a small dialling-code map module>` `` (e.g. alongside the component, or in `composables/useStoreFinder/assets` neighbourhood keyed by ISO country) | Maps each storefront's default-centre ISO country to a dialling code. BE +32, FR +33, DE +49, IT +39, JP +81, NL +31, SG +65, ES +34, US +1, GB +44 (UK and Global). |
+| `` `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue` `` | The "Your contact details" section: first/last name, email, phone with dialling-code default, required terms checkbox + `SfModal` panel, and optional marketing checkbox. Exposes the submit handler the page's `#test-ride-submit` calls. That handler validates, marks every invalid field, scrolls to the first with `getElementScrollPosition`, and calls `sendBookTestRideEmail`, then `sendTestRideEvent` only on `is_valid`. Mounts inside the page's `#test-ride-contact` section. |
+| `` `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts` `` | Locks the dialling-code default per storefront, the required terms tick, scroll-without-submit on invalid, the four `autocomplete` tokens, and the terms panel opening (including empty body). |
+| `` `components/brompton/molecules/TestRideRequestContact/diallingCodes.ts` `` | Maps each storefront's default-centre ISO country to a dialling code. BE +32, FR +33, DE +49, IT +39, JP +81, NL +31, SG +65, ES +34, US +1, GB +44 (UK and Global). |
+| `` `integrations/test/testRide/testRideService.spec.ts` `` | The first `testRideService` spec. `origin/dev` @ `724f0182` has no spec for this service; `integrations/test/` holds the integration Jest project (`integrations/package.json` script `test` is `jest`). Locks the relaxed email date and time rules and the profile `bike_type`. |
+
+**Open choice O1 (Send Request wiring)**: BS-3801 places `#test-ride-submit` on the page, and BS-3807 emits `request-sent` from this section inside the `is_valid` branch. The page button can call the section's submit handler through a component ref, or the button can move into this section. This spec assumes the ref call, so `#test-ride-submit` stays where BS-3801 and its tests put it. The developers picking up BS-3801 and BS-3804 confirm at refinement; with no reply, build the ref call.
 
 ### Key contracts (interfaces, `ssrRef` keys, env mappings)
 - `` `getElementScrollPosition` `` — `` `helpers/ui-helpers.ts:31-38` `` (header-aware scroll target)
 - `` `marketingSignUpCheckboxLabel` `` — `` `stores/bloomreachVsfConfig.ts:39` `` (reuse; do NOT reuse `termsAndConditionsCheckboxLabel` at `:40`)
-- `` `termsSheetBody` and the BS-3812 label/phone-error keys `` — read via `useBloomreachVsfConfig` with a local UK-English fallback per key
+- `` `termsSheetBody` and the BS-3812 label/phone-error keys `` — read with BS-3812's `useTestRideCopy().text(key)`, which returns the UK English sentence for a blank key and logs `testRideConfig.<key>` once. Keys used here: `firstNameLabel`, `firstNameError`, `lastNameLabel`, `lastNameError`, `emailLabel`, `emailError`, `phoneLabel`, `phoneError`, `termsCheckboxLabel`, `termsSheetBody`. Do not add a second fallback in this section
 - Default-centre ISO country: `` `composables/useStoreFinder/assets/index.ts:53-55` `` (Global = GB), `` `:149-151` `` (United Kingdom)
 - No new `NUXT_ENV_*` mapping is required.
 
@@ -77,7 +81,7 @@ This story must not violate the following. Each is cited at `brompton-vsf` @ `0a
 ## 5. Technical Blockers & Story Dependencies
 | Item | Status | Impact |
 | :--- | :--- | :--- |
-| BS-3801 (request page shell + page route) | Open (sibling, Wave 2) | This section needs the page to mount on. Confirm the final page path and layout slot when BS-3801 lands. |
+| BS-3801 (request page shell + page route) | Open (sibling, Wave 2) | This section needs the page to mount on. BS-3801 creates `pages/TestRide/TestRide.vue`, `#test-ride-contact`, and `#test-ride-submit`; none of them is on `origin/dev` @ `724f0182`. Button wiring is Open choice O1. |
 | BS-3802 (bike control + comma-separated string) | Open (sibling) | Supplies the `bike_type` string this section writes to the profile. This story consumes the string; it does not build the control. |
 | BS-3803 (selected shop) | Open (sibling) | Supplies the chosen shop the request is sent to. |
 | BS-3812 (copy keys: labels, phone error, `termsSheetBody`) | Open (sibling) | Supplies Bloomreach config keys. An empty `termsSheetBody` is acceptable (empty panel + logged missing key). |
@@ -90,7 +94,7 @@ This story must not violate the following. Each is cited at `brompton-vsf` @ `0a
 ## 6. Blast Radius & 11 Storefronts
 - **Shared callers**: `integrations/src/testRide/testRideService.ts` is called by the overlay `StoreFinderBTRF.vue` (`:212-228`) and will be called by the new section. The Joi relaxation and the new `bike_type` property are the only shared-service edits.
 - **Locking tests**: `StoreFinderBTRF.spec.ts` does not lock the disabled Send state and does not snapshot the customer-properties command (per brief recon). Run the test-ride service tests and overlay tests as the regression baseline; confirm no spec asserts `testRideDate`/`testRideTime` as required before relaxing them.
-- **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts`). Every storefront renders the same section and validation; each starts the phone box with its own dialling code from the fixed map, and Global starts at +44 because its default centre is GB. Labels and the phone error read each market's Bloomreach copy with a local UK-English fallback. A market with no published `termsSheetBody` opens an empty panel and logs the missing key.
+- **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts`). Every storefront renders the same section and validation; each starts the phone box with its own dialling code from the fixed map, and Global starts at +44 because its default centre is GB. Labels and the phone error read each market's Bloomreach copy through `useTestRideCopy`, which shows the UK English sentence when that market's key is blank. A market with no published `termsSheetBody` opens an empty panel and logs the missing key.
 - **Env mapping trap**: None. No new `process.env`/`NUXT_ENV_*` value is read, so no `nuxt.config.js` `env: {}` entry is needed.
 
 ---
@@ -98,7 +102,7 @@ This story must not violate the following. Each is cited at `brompton-vsf` @ `0a
 ## 7. CMS / Env / Config Dependencies
 | Dependency | Owner action | Fallback if missing |
 | :--- | :--- | :--- |
-| BS-3812 field labels + single phone error (Bloomreach `vue-storefront/config`) | Market editors publish per channel | Local UK-English string in the component; log the missing key |
+| BS-3812 field labels + single phone error (Bloomreach `vue-storefront/config`) | Market editors publish per channel | `useTestRideCopy` returns the UK English sentence and logs the missing key |
 | `termsSheetBody` (Bloomreach) | Legal publishes the security-hold clause + privacy link as HTML | Empty panel; tick still works; missing key logged |
 | `marketingSignUpCheckboxLabel` (`bloomreachVsfConfig.ts:39`) | Already populated | Existing default |
 | Dialling-code map | Code-owned fixed map | N/A (deterministic constant) |
@@ -116,24 +120,24 @@ This story must not violate the following. Each is cited at `brompton-vsf` @ `0a
 ## 9. Verifier Loop, Locking Tests & QA Smoke Plan
 
 ### Red-Green Verifier Loop (`/implement-ticket`)
-1. **Baseline Green**: Run the existing `testRideService` tests and `StoreFinderBTRF.spec.ts`; confirm green and confirm no spec asserts `testRideDate`/`testRideTime` as required.
+1. **Baseline Green**: Run `StoreFinderBTRF.spec.ts` and confirm it is green. No `testRideService` spec exists yet, so no spec asserts `testRideDate`/`testRideTime` as required.
 2. **Red**: Add the new contact-section spec cases below and confirm they fail.
 3. **Green**: Implement the section, the dialling-code map, the Joi relaxation, and the `bike_type` property until tests and linters pass.
 4. **Regression**: Re-run the overlay and service specs listed in §6.
 
-> Test file naming: `.spec.ts` in `brompton-vsf`. The `integrations/` middleware uses per-function test files; match the existing `testRideService` test location.
+> Test file naming: `.spec.ts` in `brompton-vsf`. The `integrations/` middleware tests live under `integrations/test/`; `origin/dev` @ `724f0182` has no `testRideService` spec, so this story creates `integrations/test/testRide/testRideService.spec.ts`.
 
 ### Unit test cases to add or update
 | Spec file | Case | Expected |
 | :--- | :--- | :--- |
-| `` `<TestRideRequestContact>.spec.ts` `` | Phone default per storefront | UK/Global → `+44`; DE → `+49`; JP → `+81`; US → `+1` (etc.) |
-| `` `<TestRideRequestContact>.spec.ts` `` | Required terms unticked on Send | Terms field marked invalid; no send call fires |
-| `` `<TestRideRequestContact>.spec.ts` `` | Invalid form on Send | Every invalid field marked; `getElementScrollPosition` targets the first; API not called |
-| `` `<TestRideRequestContact>.spec.ts` `` | Autofill tokens | Inputs carry `given-name`, `family-name`, `email`, `tel`; no `autocomplete="off"` on the form |
-| `` `<TestRideRequestContact>.spec.ts` `` | Terms panel | Link opens `SfModal` with `termsSheetBody`; empty body opens an empty panel and logs the missing key (mock `~/composables/useLogger`) |
-| `` `<TestRideRequestContact>.spec.ts` `` | Valid send writes bikes | Profile receives `bike_type` as the BS-3802 comma-space string; a two-line value such as `C Line, Electric C Line` is passed |
-| `` `testRideService` test file `` | Empty date/time accepted | `testRideDate`/`testRideTime` empty strings pass Joi; non-empty still passes (overlay unchanged) |
-| `` `testRideService` test file `` | `bike_type` on profile | Customer-properties command now includes `bike_type`; enquiry event still includes it |
+| `` `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts` `` | Phone default per storefront | UK/Global → `+44`; DE → `+49`; JP → `+81`; US → `+1` (etc.) |
+| `` `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts` `` | Required terms unticked on Send | Terms field marked invalid; no send call fires |
+| `` `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts` `` | Invalid form on Send | Every invalid field marked; `getElementScrollPosition` targets the first; API not called |
+| `` `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts` `` | Autofill tokens | Inputs carry `given-name`, `family-name`, `email`, `tel`; no `autocomplete="off"` on the form |
+| `` `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts` `` | Terms panel | Link opens `SfModal` with `termsSheetBody`; empty body opens an empty panel and logs the missing key (mock `~/composables/useLogger`) |
+| `` `components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts` `` | Valid send writes bikes | Profile receives `bike_type` as the BS-3802 comma-space string; a two-line value such as `C Line, Electric C Line` is passed |
+| `` `integrations/test/testRide/testRideService.spec.ts` `` | Empty date/time accepted | `testRideDate`/`testRideTime` empty strings pass Joi; non-empty still passes (overlay unchanged) |
+| `` `integrations/test/testRide/testRideService.spec.ts` `` | `bike_type` on profile | Customer-properties command now includes `bike_type`; enquiry event still includes it |
 
 ### QA smoke (human)
 - [ ] Happy path: UK shop, fill all fields, tick terms, Send Request with no date entered → request goes through; phone started at +44.

@@ -8,13 +8,13 @@ description: Health-checks and lints the 3-Layer LLM Wiki (.wiki/) against recen
 Audits `.wiki/` against recent git history in `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` as well as internal consistency across `.wiki/INDEX.md`, `.wiki/architecture/`, `.wiki/invariants/`, `.wiki/domain/`, and `.wiki/decisions/`.
 
 ## 1. Model Fit Banner
-Always output this banner first:
-- `🎯 Model Fit: Tier Fast | Operating Mode: Scout (Read-Only Product Code)`
+The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Fast | Operating Mode: Scout (Read-Only Product Code)`; nothing else goes above the report.
 
 ## 2. Wiki Lint Checklist
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
+- [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read `.wiki/INDEX.md` and list all files under `.wiki/`
 - [ ] Step 2: Check for Orphan Pages (files in `.wiki/` not listed in `.wiki/INDEX.md`) and Broken Links
 - [ ] Step 3: Check Git-Diff Drift in `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` against recorded `Last Verified Commit` SHAs

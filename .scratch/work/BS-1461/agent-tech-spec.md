@@ -64,28 +64,28 @@
 
 | File | Purpose |
 | :--- | :--- |
-| `tests/unit/lang/findAStoreCopy.spec.ts` | Lock the six dictionaries for the keys this story adds or changes. There is no existing language-file spec to extend. |
+| None after review | `tests/unit/lang/findAStoreCopy.spec.ts` was created in commit `b2a1d1b6` and removed in the review commit on 29 October 2026, at Sindujan Krishnamoorthy's request on PR #1810. No unit test reads the language files now. |
 
 ### Key table (sheet → code key)
 
-`LEAVE` means the file already matches the sheet. Do not touch that key. `ADD` means the key is absent today, including from `en.js`, so the customer currently sees the key text.
+`LEAVE` means the file already matches the sheet. Do not touch that key. `ADD` means the key is absent today, including from `en.js`, so the customer currently sees the key text. `REVIEW` marks the 14 cells changed away from the sheet on 29 October 2026 after Kamil Stepien's review on PR #1810 (`review-fix-plan.md` section 2).
 
 | Code key | de | fr | es | it | nl | ja |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `Store count` | `{n}` | `{n}` | `{n}` | `{n}` | `{n}` | `{n}` |
-| `available near` | ADD `Händler in der Nähe` | ADD `Magasins à proximité` | ADD `Tiendas disponibles cerca` | ADD `Negozi disponibili nelle vicinanze` | ADD `Nabije beschikbare winkels` | UPDATE `お近くの店舗` (today `近くの在庫あり` at `ja.js` around `:408`) |
+| `available near` | REVIEW `Händler in der Nähe von` | REVIEW `Magasins à proximité de` | REVIEW `Tiendas disponibles cerca de` | REVIEW `Negozi disponibili nelle vicinanze di` | REVIEW `Beschikbare winkels in de buurt van` | UPDATE `お近くの店舗` (today `近くの在庫あり` at `ja.js` around `:408`) |
 | `Bike Type` | LEAVE `Bike Modell` | LEAVE `Type de vélo` | LEAVE `Tipo de bicicleta` | UPDATE `Modello di bici` | UPDATE `Fietstype` | UPDATE `モデル選択` |
 | `Preferred Date and Time` | UPDATE `Bevorzugtes Datum & Zeit` | UPDATE `Date et horaire souhaités` | UPDATE `Fecha y horario preferidos` | UPDATE `Data e orario desiderati` | UPDATE `Voorkeursdatum en -tijd` | LEAVE `希望日時` |
-| `Book a Test Ride` | UPDATE `Probefahrt buchen` | UPDATE `Réserver un essai` | UPDATE `Agenda una prueba de manejo` | UPDATE `Prenota un test ride` | UPDATE `Boek een testrit` | LEAVE `試乗を予約する` |
+| `Book a Test Ride` | UPDATE `Probefahrt buchen` | UPDATE `Réserver un essai` | REVIEW `Reservar una prueba` | REVIEW `Prenota una prova` | UPDATE `Boek een testrit` | LEAVE `試乗を予約する` |
 | `As soon as possible` | LEAVE `Sobald wie möglich` | LEAVE `Dès que possible` | LEAVE `Lo antes posible` | LEAVE `Appena possibile` | LEAVE `Zo snel mogelijk` | UPDATE `最短でのご案内を希望` |
-| `Apply` | LEAVE `Anfragen` | UPDATE `Confirmer` | UPDATE `Confirmar` | UPDATE `Confermare` | UPDATE `Bevestig` | LEAVE `申し込む` |
+| `Apply` | LEAVE `Anfragen` | UPDATE `Confirmer` | UPDATE `Confirmar` | REVIEW `Conferma` | UPDATE `Bevestig` | LEAVE `申し込む` |
 | `Time` | LEAVE `Zeit` | UPDATE `Horaire` | LEAVE `Hora` | UPDATE `Orario` | LEAVE `Tijd` | LEAVE `時間` |
 | `Morning` | LEAVE | LEAVE | LEAVE | LEAVE | LEAVE `Ochtend` | LEAVE |
 | `Afternoon` | LEAVE | LEAVE `Après-midi` | LEAVE | LEAVE | LEAVE `Middag` | LEAVE |
-| `All Bike Types` | ADD `Alle Bike Typen` | ADD `Tous les modèles` | ADD `Todos modelos de bicicletas` | ADD `Tutti modelli di bici` | ADD `Alle fietstypes` | ADD `すべてのモデル` |
-| `Not Sure` | ADD `Nicht sicher` | ADD `Je ne sais pas` | ADD `No estoy seguro` | ADD `Non sono sicuro` | ADD `Onzeker` | ADD `未定` |
-| `Product availability:` | ADD `Produktverfügbarkeit` | ADD `Disponibilité des produits` | ADD `Disponibilidad del producto` | ADD `Disponibilità del prodotto` | ADD `Product beschikbaarheid` | ADD `取扱モデル` |
-| `Services available:` | ADD `Verfügbare Dienstleistungen` | ADD `Services disponibles` | ADD `Servicios disponibles` | ADD `Servizi disponibili` | ADD `Diensten beschikbaar` | ADD `サービス内容` |
+| `All Bike Types` | REVIEW `Alle Modelle` | ADD `Tous les modèles` | REVIEW `Todos los modelos de bicicletas` | REVIEW `Tutti i modelli di bici` | ADD `Alle fietstypes` | ADD `すべてのモデル` |
+| `Not Sure` | ADD `Nicht sicher` | ADD `Je ne sais pas` | ADD `No estoy seguro` | ADD `Non sono sicuro` | REVIEW `Weet ik niet` | ADD `未定` |
+| `Product availability:` | ADD `Produktverfügbarkeit` | ADD `Disponibilité des produits` | ADD `Disponibilidad del producto` | ADD `Disponibilità del prodotto` | REVIEW `Productbeschikbaarheid` | ADD `取扱モデル` |
+| `Services available:` | ADD `Verfügbare Dienstleistungen` | ADD `Services disponibles` | ADD `Servicios disponibles` | ADD `Servizi disponibili` | REVIEW `Beschikbare diensten` | ADD `サービス内容` |
 
 The colon is part of the code key for the two headings (`StoreFinderDetails.vue:40` and `:54`). The sheet sentences do not include a colon. Store the sheet sentence as the value.
 
@@ -190,15 +190,15 @@ Sheet cells that must not be pasted as they stand, if Option B is approved later
 
 | Spec file | Scenario and exact input | Oracle | Target mutant killed |
 | :--- | :--- | :--- | :--- |
-| `tests/unit/lang/findAStoreCopy.spec.ts` | Load `de.js` and read `Store count` and `available near`. | `Store count` is `{n}` with no plural pipe. `available near` is `Händler in der Nähe`. The same file's other keys in the section 4 table match that table, and none is `''`. | Reverting `Store count` to `{n} Store \| {n} Stores`, or deleting `available near`, fails this case. |
-| `tests/unit/lang/findAStoreCopy.spec.ts` | Load `ja.js` and read `As soon as possible`, `Store count`, and `available near`. | `As soon as possible` is `最短でのご案内を希望`. `Store count` is `{n}`. `available near` is `お近くの店舗`. | Restoring `できるだけ早く`, `店舗数`, or `近くの在庫あり` fails this case. |
-| `tests/unit/lang/findAStoreCopy.spec.ts` | Load `fr.js`, `es.js`, `it.js`, and `nl.js` and read every key in the section 4 table, including `nl.js` Morning and Afternoon. | Each value equals the section 4 table. `es.js` `Apply` is `Confirmar`. `nl.js` Morning is `Ochtend` and Afternoon is `Middag`. | A wrong sheet cell, including Spanish `Apply` left as `Aplicar` or Dutch Morning left as the English key, fails this case. |
 | `StoreFinderForm.spec.ts` | Mock `$t('C Line')` to `Translated C Line` and `$t('Test Rides')` to `Translated Test Rides`. Render the bike-type and store-type options. | The C Line option text is `Translated C Line` and its value is `C_Line_Dealer__c`. The Test Rides option text and value are both `Test Rides`. | Replacing `{{ $t(bikeType.name) }}` with `{{ bikeType.name }}`, or wrapping `storeType.name` in `$t`, fails this case. |
 | `StoreFinderContactFormField.spec.ts` | Mount with `inputType="dropdown"`, `options: ['Not Sure']`, and `$t('Not Sure')` returning `Translated Not Sure`. Select that option. | The option text is `Translated Not Sure`. The value attribute is `Not Sure`. The input event emits `Not Sure`. The existing input and textarea cases still pass. | Removing `:value="option"` makes the value the translated sentence and fails this case. |
 
+The dictionary spec that once locked the key table was removed after review on 29 October 2026. A wrong or missing value in the six language files no longer fails Jest, so the key table is checked by review and by the QA smoke below.
+
 ### QA smoke (human)
 
-- [ ] Happy path: On the German shop, search Find a Store and confirm a bold number, then "Händler in der Nähe", then the address. The bike-type list shows "Alle Bike Typen". C Line still filters C Line shops.
+- [ ] Happy path: On the German shop, search Find a Store and confirm a bold number, then "Händler in der Nähe von", then the address. The bike-type list shows "Alle Modelle". C Line still filters C Line shops.
+- [ ] Review phrases: On the French, Spanish, Italian, and Dutch shops the nearby phrase leads into the address. Dutch "Not Sure" reads "Weet ik niet", Spanish booking reads "Reservar una prueba", and the Italian date picker button reads "Conferma".
 - [ ] Booking value: On the German booking form, choose "Nicht sicher" and submit a test request. The dealer email and `bike_type` still say "Not Sure".
 - [ ] Dutch edge: Morning is "Ochtend", Afternoon is "Middag", and the store-type list still begins with "All Stores".
 - [ ] Japanese edge: The bold count is a number, the nearby words are "お近くの店舗", and "As soon as possible" reads "最短でのご案内を希望". A Line still reads "A Line".

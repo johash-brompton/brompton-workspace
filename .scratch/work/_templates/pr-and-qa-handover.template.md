@@ -1,4 +1,11 @@
-# `<TICKET-ID>` — Pull Request & QA Handover (`pr-and-qa-handover.md`)
+<!--
+Dashboard parser contract: do not rename or renumber these headings or reorder these fences:
+- `## 1.` (the branch and commit heading), followed by its three-backtick `text` fence
+- `## 2.` (the pull request description heading), whose four-backtick `markdown` fence is the first in the file
+- `## 3.` (the Jira QA handover heading), whose four-backtick `markdown` fence is the second in the file
+- The dashboard finds these headings by their title text, so keep the three titles below byte-exact; this comment paraphrases them on purpose
+-->
+# `<TICKET-ID>`: Pull Request & QA Handover (`pr-and-qa-handover.md`)
 
 > **Human-Controlled Git Rule**: Agents never run `git commit`, `git push`, or `gh pr create`. Use the copy-ready blocks below when you create your PR and hand the ticket over to QA.
 
@@ -39,7 +46,7 @@ Commit: feat(<TICKET-ID>): <concise summary of surgical change>
 ## 3. Copy-Ready Jira `@QA` Handover Comment
 
 ````markdown
-### Ready for QA — <TICKET-ID>
+### Ready for QA: <TICKET-ID>
 
 **What was built:**
 - ...

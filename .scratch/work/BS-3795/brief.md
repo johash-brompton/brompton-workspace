@@ -1,7 +1,7 @@
 # `BS-3795` — DE checkout issues (Bug Triage & Probable RCA Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **⚠️ FRONTIER MODEL ESCALATION RECOMMENDED**: the customer failure sits in BigCommerce checkout (`checkout.js`), including the subscription address gate and the JobRad payment branch. Use Claude Opus/Sonnet or GPT-5.6 for `/implement`.
+> **⚠️ FRONTIER MODEL ESCALATION RECOMMENDED**: the customer failure sits in BigCommerce checkout (`checkout.js`), including the subscription address gate and the JobRad payment branch. Use the largest available model for `/implement-ticket`.
 > **Status**: `READY_FOR_TECH_SPEC` (`2` GREEN / `1` RED)
 > **Type**: `BUG` | **Severity**: `HIGH` | **Priority**: `P2` | **RCA Confidence**: `MEDIUM`
 > **Disposition**: `Schedule in Sprint`
@@ -128,7 +128,7 @@ Onfido stores the country it was given. The test locks that value as `GBR`.
 ### 2.1 Your 30-Second Triage Pitch (Classification, Severity vs. Priority & Disposition)
 
 - **Point 1 (What is broken & where)**: On the German checkout, the theme rebuilds the shipping country list from the channel allow-list, and subscription checkout accepts the Onfido country only when that list has a matching three-letter `iso3`. The theme does not contain a dealer-address check.
-- **Point 2 (Severity vs. Priority — kept separate)**: Severity is high because an Austrian customer cannot place an order and a verified German subscription cannot leave shipping, while ordinary German checkout is described as still working. Priority is P2 because the defect has been known since August, it is already In Dev, and it is not a whole-shop outage. Jira's priority name `Must` was not copied onto this score.
+- **Point 2 (Severity vs. Priority, kept separate)**: Severity is high because an Austrian customer cannot place an order and a verified German subscription cannot leave shipping, while ordinary German checkout is described as still working. Priority is P2 because the defect has been known since August, it is already In Dev, and it is not a whole-shop outage. Jira's priority name `Must` was not copied onto this score.
 - **Point 3 (Disposition & blockers)**: Schedule it in the sprint. Product has already stated both outcomes. Read the live German country list before editing, because that one payload decides whether Austria is a data change, a billing-country change, or both, and whether `iso3` is already present.
 
 ### 2.2 Why This Fix Is the Simplest Surgical Path (Ponytail Ladder & Invariants)

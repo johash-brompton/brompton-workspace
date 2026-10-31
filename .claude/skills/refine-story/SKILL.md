@@ -3,7 +3,7 @@ name: refine-story
 description: Runs Co-BA Dev Refinement in Scout Mode for a Jira story or epic. Performs silent codebase/wiki recon, applies the Ponytail 7-Rung Resolution Ladder and 3-Bucket Scenario Triage, and generates dashboard-ready artifacts (.scratch/work/<TICKET-ID>/manifest.json, brief.md with "How to Defend This in Refinement", and copy-ready po-questions.md). Use when the user invokes /refine, /refine-story, or asks to refine, triage, or prepare PO questions for a Jira ticket.
 ---
 
-# `/refine` — Co-BA Dev Refinement & Question Triage Skill
+# `/refine-story` — Co-BA Dev Refinement & Question Triage Skill
 
 Executes Brompton's no-BA **Dev Refinement** workflow in **Scout Mode** (100% read-only on product repos and Jira). Eliminates trivial questions using the **Ponytail 7-Rung Resolution Ladder**, explains the ticket in connected plain English, equips the developer with a **"How to Defend This in Refinement"** mental model, and outputs copy-ready Product Owner questions only for genuine feasibility or business conflicts.
 
@@ -16,16 +16,17 @@ Always output this banner first:
 
 ## 2. Refinement Execution Checklist
 
-Copy and track this checklist:
+Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 0 (Jira Drift Gate): If `.scratch/work/<TICKET-ID>/` already holds refined artifacts, STOP regenerating. Check `manifest.json` `jiraSync.stale` (or run `node dashboard/jira-sync.mjs check <TICKET-ID>`). When Jira changed, show the alert and route to `/sync-ticket <TICKET-ID>` instead of rebuilding from scratch.
+- [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read Jira ticket, parent Epic (`Feature Descriptions` vs `Story Description`), edit history timestamps, and comments (Read-Only)
 - [ ] Step 2: Consult `.wiki/INDEX.md`, then delegate recon to the `codebase-navigator` subagent (`AGENTS.md` §2 rule 8; Graphify query first when `.wiki/` lacks the file and lines) + JIT file-back to `.wiki/`
 - [ ] Step 3: Delegate to the `ba-refinement-analyst` subagent (`AGENTS.md` §2 rule 8) for the 7-Rung Resolution Ladder & 3-Bucket Scenario Triage
 - [ ] Step 4: Write `.scratch/work/<TICKET-ID>/brief.md` (using `_templates/brief.template.md`), then run the Humanizer pass on the prose of sections 1, 2, and 4
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/po-questions.md` (using `_templates/po-questions.template.md`), then run the Humanizer pass on the copy fence only
 - [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`), including `openPoQuestionsCount`. Artifact paths are workspace-relative (`.scratch/work/<TICKET-ID>/brief.md`), never a bare file name
-- [ ] Step 6b: Run `node scripts/audit-po-questions.mjs <TICKET-ID>` and resolve every error before the Jira baseline
+- [ ] Step 6b: Run `node scripts/audit-po-questions.mjs <TICKET-ID>` and `node scripts/audit-prose-tells.mjs <TICKET-ID>`. Resolve every error before the Jira baseline, and read each tell warning
 - [ ] Step 7: Baseline the Jira state: run `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later edits and comments raise a notification (requires Cursor CLI + read-only Atlassian MCP; if unavailable, say so in the report)
 ```
 
@@ -72,7 +73,8 @@ Always read the templates in `.scratch/work/_templates/` first and generate:
 
 ## 5. Humanizer pass (embedded, scoped)
 
-After the draft is written, read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md`, then rewrite in embedded mode. Return only the final text. The overrides win when a pattern conflicts with a Brompton rule.
+Read `.cursor/skills/humanizer/SKILL.md` and `.cursor/skills/humanizer/brompton-overrides.md` before Step 4. What to rewrite in Steps 4 and 5 is set by the scope table in `brompton-overrides.md`; the overrides win on conflict.
 
-- **`brief.md` prose in sections 1, 2, and 4**: the walkthrough paragraphs, the three pitch points, the reuse / rejected-alternative / invariants lines, the ready answers, and the Bucket bullets. Keep every `##` and `###` heading exactly (`## 1.` to `## 4.`, `### 2.1`–`### 2.3`, `### Bucket A`–`### Bucket C`). Do not touch section 3, code blocks, or Mermaid.
-- **`po-questions.md` copy fence only**: the opening paragraph, each option, the decision paragraph, and the fallback. Keep the four-backtick fence, the bold template labels, and the internal evidence section unchanged. When no question is open, replace the whole fence with one or two plain sentences (see `brompton-overrides.md` override 12). Do not add a heading, a list, or a confirmation comment. Save `openPoQuestionsCount` first, then `node scripts/audit-po-questions.mjs <TICKET-ID>` checks that fence.
+- Rewrite each scoped section in embedded mode as soon as you draft it (`brief.md` sections 1, 2, and 4 one at a time, then the `po-questions.md` fence), not in one pass at the end.
+- When no question is open, the fence is one or two plain sentences (the zero-question rule in the overrides). Save `openPoQuestionsCount` first, then `node scripts/audit-po-questions.mjs <TICKET-ID>` checks that fence.
+- The artifact stays clean. Add one chat line per file: `Humanizer: <file> sections <list>, <n> tells removed (§ids)`.
