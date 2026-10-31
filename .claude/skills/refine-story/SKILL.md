@@ -25,7 +25,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 3: Delegate to the `ba-refinement-analyst` subagent (`AGENTS.md` §2 rule 8) for the 7-Rung Resolution Ladder & 3-Bucket Scenario Triage
 - [ ] Step 4: Write `.scratch/work/<TICKET-ID>/brief.md` (using `_templates/brief.template.md`), then run the Humanizer pass on the prose of sections 1, 2, and 4
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/po-questions.md` (using `_templates/po-questions.template.md`), then run the Humanizer pass on the copy fence only
-- [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`), including `openPoQuestionsCount`
+- [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`), including `openPoQuestionsCount`. Artifact paths are workspace-relative (`.scratch/work/<TICKET-ID>/brief.md`), never a bare file name
 - [ ] Step 6b: Run `node scripts/audit-po-questions.mjs <TICKET-ID>` and `node scripts/audit-prose-tells.mjs <TICKET-ID>`. Resolve every error before the Jira baseline, and read each tell warning
 - [ ] Step 7: Baseline the Jira state: run `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later edits and comments raise a notification (requires Cursor CLI + read-only Atlassian MCP; if unavailable, say so in the report)
 ```

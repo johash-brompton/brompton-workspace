@@ -260,11 +260,15 @@ if (fs.existsSync(workDir)) {
         fail(`${dirName}/manifest.json: ticketId (${m.ticketId}) does not match folder name`);
         continue;
       }
-      // Verify declared non-null artifact paths exist
+      // Verify declared non-null artifact paths sit in this ticket's folder and exist
       let artifactsOk = true;
+      const ticketPrefix = `.scratch/work/${dirName}/`;
       for (const [key, relPath] of Object.entries(m.artifacts || {})) {
         if (!relPath) continue;
-        if (!fs.existsSync(path.join(WORKSPACE, relPath))) {
+        if (!relPath.startsWith(ticketPrefix)) {
+          fail(`${dirName}/manifest.json: artifact '${key}' path ${relPath} must start with ${ticketPrefix}`);
+          artifactsOk = false;
+        } else if (!fs.existsSync(path.join(WORKSPACE, relPath))) {
           fail(`${dirName}/manifest.json: artifact '${key}' points to missing file ${relPath}`);
           artifactsOk = false;
         }

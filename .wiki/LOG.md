@@ -922,3 +922,11 @@
 - **Layer 3 Files Updated**: `AGENTS.md`, `README.md`, `.cursor/skills/{technical-analysis,refine-story,triage-bug,sync-ticket,extract-architecture}/SKILL.md`, `.claude/skills/` mirror via `scripts/setup-workspace.mjs`
 - **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75) (unchanged)
 
+## [2026-11-01] evolve | Manifest artifact paths must sit in the ticket folder
+- **Mode**: `feature`
+- **Why**: The `/refine-story BS-3622` run of 2026-10-31 wrote `artifacts.brief` and `artifacts.poQuestions` as bare `brief.md` and `po-questions.md`. `scripts/verify-workspace.mjs` resolves artifact paths from the workspace root, so `npm test` failed, while the dashboard (which loads fixed file names from the ticket folder) showed nothing wrong. Nothing validates manifests against the schema, which only said `"type": "string"`.
+- **Change**: `manifest.schema.json` gives every artifact path a `.scratch/work/<TICKET-ID>/<file>` pattern and a description, and `jiraTechAnalysis` now allows `null` (six manifests already used it for "not written yet"). `scripts/verify-workspace.mjs` fails a path outside `.scratch/work/<folder>/` with a message that names the expected prefix, before the existence check. `refine-story` Step 6 states the path format.
+- **Layer 3 Files Updated**: `.scratch/work/_templates/manifest.schema.json`, `scripts/verify-workspace.mjs`, `.cursor/skills/refine-story/SKILL.md` (mirrored to `.claude/skills/`)
+- **Verified**: All 21 manifests on `main` and all 22 in the local checkout already pass the new rule. A planted bare `brief.md` in BS-3799 fails with `must start with .scratch/work/BS-3799/`.
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75) (unchanged)
+
