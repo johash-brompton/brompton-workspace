@@ -282,18 +282,21 @@
     },
     "artifacts": {
       "type": "object",
+      "description": "Every path is workspace-relative and inside this ticket's folder, such as .scratch/work/BS-1234/brief.md. A bare file name such as brief.md resolves from the workspace root and fails npm test. Use null for an artifact not written yet.",
       "properties": {
-        "brief": { "type": "string" },
-        "poQuestions": { "type": "string" },
-        "jiraTechAnalysis": { "type": "string" },
-        "agentTechSpec": { "type": ["string", "null"] },
+        "brief": { "type": "string", "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$" },
+        "poQuestions": { "type": "string", "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$" },
+        "jiraTechAnalysis": { "type": ["string", "null"], "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$" },
+        "agentTechSpec": { "type": ["string", "null"], "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$" },
         "implementationPlan": {
           "type": ["string", "null"],
+          "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$",
           "description": "Version 2 adaptive Implementation Blueprint map authored from agent-tech-spec.md and checked by scripts/audit-implementation-blueprint.mjs."
         },
-        "prAndQaHandover": { "type": ["string", "null"] },
+        "prAndQaHandover": { "type": ["string", "null"], "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$" },
         "postmanCollection": {
           "type": ["string", "null"],
+          "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$",
           "description": "Optional importable Postman request JSON written by /implement-ticket when an endpoint or payload changes. No product repository holds a Postman collection."
         }
       }
