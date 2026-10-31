@@ -31,7 +31,7 @@
   "artifacts": {
     "brief": ".scratch/work/BS-1189/brief.md",
     "poQuestions": ".scratch/work/BS-1189/po-questions.md",
-    "jiraTechAnalysis": ".scratch/work/BS-1189/jira-tech-analysis.md",
+    "jiraTechAnalysis": null,
     "agentTechSpec": null,
     "implementationPlan": null,
     "prAndQaHandover": null,
