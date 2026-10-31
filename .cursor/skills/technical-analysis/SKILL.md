@@ -24,8 +24,8 @@ Always output this banner first:
 ```markdown
 - [ ] Step 0 (Pre-Flight Jira Drift Gate): Read `manifest.json` `jiraSync.stale`. If true, or if `node dashboard/jira-sync.mjs check --slot-aware <TICKET-ID>` finds changes, STOP and show the alert. Ask the user to run `/sync-ticket <TICKET-ID>` first so the spec is never written against stale requirements. Continue only if the user explicitly says to proceed anyway.
 - [ ] Step 1: Read `.scratch/work/<TICKET-ID>/brief.md` (if present) and `.wiki/INDEX.md` + `.wiki/invariants/cross-system-contracts.md`
-- [ ] Step 2: Run `codebase-navigator` (Graphify `query_graph` before broad Grep/Read) to verify exact file paths, signatures, exports, and line numbers
-- [ ] Step 3: Run `blast-radius-auditor` (`graphify affected --depth 2`, plus Grep for Vue templates / Stencil HTML)
+- [ ] Step 2: Delegate to the `codebase-navigator` subagent (`AGENTS.md` §2 rule 8) to verify exact file paths, signatures, exports, and line numbers (Graphify `query_graph` before broad Grep/Read)
+- [ ] Step 3: Delegate to the `blast-radius-auditor` subagent (`AGENTS.md` §2 rule 8) for the blast-radius audit (`graphify affected --depth 2`, plus Grep for Vue templates / Stencil HTML)
 - [ ] Step 4: Check RED blockers — label Final Agreed Requirements vs Explicit Working Fallback
 - [ ] Step 5: Calculate Dev Total SPs (4-factor rubric) and assign Complexity Tier S / M / L
 - [ ] Step 6: Draft `jira-tech-analysis.md` from `_templates/jira-tech-analysis.template.md`. Put only the house-format block in the Jira fence. Delete every system or file section this story does not change.

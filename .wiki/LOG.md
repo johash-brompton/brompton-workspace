@@ -811,3 +811,10 @@
   - Fetch priority can improve scheduling but cannot guarantee LCP below 2.5 seconds.
 
 
+## [2026-11-01] evolve | Make subagent delegation explicit in every host
+- **Mode**: `feature`
+- **Why**: Skill steps said "Run `codebase-navigator`" without saying to launch a subagent. Cursor delegated (76 `subagentStart` events in its project logs); Claude Code did the work inline in the main conversation (0 Agent calls in the `/technical-analysis BS-1189` run of 2026-10-29 and in both `/refine-story` runs), so the context budget in `AGENTS.md` §2 rule 8 was not protected.
+- **Change**: `AGENTS.md` §2 rule 8 gains a host-neutral **Delegated steps** bullet: a step that says "Delegate to the `<name>` subagent" launches that workspace subagent (`.cursor/agents/` or its `.claude/agents/` mirror), never runs inline, and fails loud when the tool cannot launch it. Delegation steps now use that wording in `technical-analysis` (Steps 2-3), `refine-story` (Steps 2-3), `triage-bug` (Step 2, Stages 5-6), `sync-ticket` (Step 4), and `extract-architecture` (Step 2, which drops its inline escape hatch).
+- **Layer 3 Files Updated**: `AGENTS.md`, `README.md`, `.cursor/skills/{technical-analysis,refine-story,triage-bug,sync-ticket,extract-architecture}/SKILL.md`, `.claude/skills/` mirror via `scripts/setup-workspace.mjs`
+- **Rule Line Budgets**: `00-core` (45/75), `01-arch` (37/75), `02-triage` (42/75) (unchanged)
+
