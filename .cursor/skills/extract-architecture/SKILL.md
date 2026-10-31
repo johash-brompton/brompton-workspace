@@ -28,7 +28,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read `.wiki/INDEX.md` and check which Brompton repos exist in workspace
 - [ ] Step 1b: Run `scripts/graphify-sync.ps1`, then read god nodes and community hubs from `.scratch/graphify/*/graphify-out/GRAPH_REPORT.md`
-- [ ] Step 2: Delegate scan to `wiki-cartographer` (or scan root configs if running inline)
+- [ ] Step 2: Delegate the scan to the `wiki-cartographer` subagent (`AGENTS.md` §2 rule 8)
 - [ ] Step 3: Update `.wiki/architecture/brompton-vsf.md`, `brompton-cornerstone.md`, `brompton-integrations.md`
 - [ ] Step 4: Update `.wiki/INDEX.md` and append audit entry to `.wiki/LOG.md`
 ```

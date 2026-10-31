@@ -25,7 +25,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 0 (Jira Drift Gate): If `.scratch/work/<TICKET-ID>/` already holds triage artifacts, check `manifest.json` `jiraSync.stale` (or run `node dashboard/jira-sync.mjs check <TICKET-ID>`). When Jira changed, show the alert and route to `/sync-ticket <TICKET-ID>` instead of rebuilding.
 - [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read Jira Bug (summary, steps, expected/actual, environment, comments, attachments, linked issues) + read-only JQL duplicate search
-- [ ] Step 2: Consult `.wiki/INDEX.md`, query Graphify, run `codebase-navigator` Symptom→RCA trace + JIT file-back
+- [ ] Step 2: Consult `.wiki/INDEX.md`, query Graphify, then delegate the Symptom→RCA trace to the `codebase-navigator` subagent (`AGENTS.md` §2 rule 8) + JIT file-back
 - [ ] Step 3: Classify failure source/type; score Severity vs. Priority separately; build Probable RCA (Symptom, Evidence, Candidate Cause, Confidence, Alternatives, Next Verification Step)
 - [ ] Step 4: Run Bug 3-Bucket Triage + recommend explicit Disposition
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/brief.md` from `_templates/bug-brief.template.md`, then run the Humanizer pass on the prose of sections 1, 2, and 4 (not the RCA hypothesis table)
@@ -70,7 +70,7 @@ Structured RCA output (hypotheses, not confirmed truth until verified):
 5. Alternative Hypotheses
 6. Next Verification Step (what to run/check before `/implement-ticket`)
 
-Delegate call-chain tracing to `codebase-navigator` (Symptom-to-RCA protocol).
+Delegate call-chain tracing to the `codebase-navigator` subagent (`AGENTS.md` §2 rule 8; Symptom-to-RCA protocol).
 
 ### Stage 6 — Bug 3-Bucket Triage & Disposition
 Before any `@QA` / `@PO` question, climb the Ponytail ladder and place items in:
@@ -80,7 +80,7 @@ Before any `@QA` / `@PO` question, climb the Ponytail ladder and place items in:
 
 **Disposition** (pick one): `Immediate Fix` | `Schedule in Sprint` | `Await QA/PO Clarification` | `Close with Rationale (Duplicate / By Design)`
 
-Delegate Bucket classification to `ba-refinement-analyst` (Bug Triage & RCA Audit Protocol).
+Delegate Bucket classification to the `ba-refinement-analyst` subagent (`AGENTS.md` §2 rule 8; Bug Triage & RCA Audit Protocol).
 
 ### Stage 7 — Surgical Fix Plan (Dual Output + Dev Total SPs)
 Follow the same dual-output contract as `/technical-analysis` (see that skill for the SP rubric and tier rules), with bug-specific framing:
