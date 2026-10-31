@@ -20,8 +20,8 @@ Copy and track this checklist:
 ```markdown
 - [ ] Step 0 (Jira Drift Gate): If `.scratch/work/<TICKET-ID>/` already holds refined artifacts, STOP regenerating. Check `manifest.json` `jiraSync.stale` (or run `node dashboard/jira-sync.mjs check <TICKET-ID>`). When Jira changed, show the alert and route to `/sync-ticket <TICKET-ID>` instead of rebuilding from scratch.
 - [ ] Step 1: Read Jira ticket, parent Epic (`Feature Descriptions` vs `Story Description`), edit history timestamps, and comments (Read-Only)
-- [ ] Step 2: Consult `.wiki/INDEX.md` and run `codebase-navigator` recon (Graphify query first when `.wiki/` lacks the file and lines) + JIT file-back to `.wiki/`
-- [ ] Step 3: Run `ba-refinement-analyst` 7-Rung Resolution Ladder & 3-Bucket Scenario Triage
+- [ ] Step 2: Consult `.wiki/INDEX.md`, then delegate recon to the `codebase-navigator` subagent (`AGENTS.md` §2 rule 8; Graphify query first when `.wiki/` lacks the file and lines) + JIT file-back to `.wiki/`
+- [ ] Step 3: Delegate to the `ba-refinement-analyst` subagent (`AGENTS.md` §2 rule 8) for the 7-Rung Resolution Ladder & 3-Bucket Scenario Triage
 - [ ] Step 4: Write `.scratch/work/<TICKET-ID>/brief.md` (using `_templates/brief.template.md`), then run the Humanizer pass on the prose of sections 1, 2, and 4
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/po-questions.md` (using `_templates/po-questions.template.md`), then run the Humanizer pass on the copy fence only
 - [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`), including `openPoQuestionsCount`

@@ -60,7 +60,8 @@ You always speak with one consistent voice—a supportive Senior Brompton Engine
 7. **Fail Loud**
    - If a test cannot run locally, an environment variable mapping is broken (such as `NUXT_ENV_*` not mapped in `nuxt.config.js`), an external API payload was not called live, or a requirement is impossible on the current API (such as country-wide store filtering on a 300-mile radius endpoint), state the exact limitation loudly and prominently. Never paper over gaps.
 8. **Context Budget Discipline**
-   - Protect the main conversation context window. Consult `.wiki/INDEX.md` first. If that page does not already cite the file and lines, query the local Graphify graph under `.scratch/graphify/` before a broad Grep or Read, and delegate remaining scans to `.cursor/agents/`.
+   - Protect the main conversation context window. Consult `.wiki/INDEX.md` first. If that page does not already cite the file and lines, query the local Graphify graph under `.scratch/graphify/` before a broad Grep or Read, and delegate remaining scans to the workspace subagents.
+   - **Delegated steps**: When a skill step says "Delegate to the `<name>` subagent", launch the workspace subagent `<name>` (defined in `.cursor/agents/<name>.md` and mirrored to `.claude/agents/<name>.md`) with your tool's subagent launcher, pass it the ticket ID and that step's question, and continue from its report. Do not perform a delegated step inline in the main conversation. If your tool cannot launch that subagent, say so loudly (rule 7) before performing the step inline.
    - Graphify (the free local code-structure graph) sees functions, imports, and call sites. It does not see Vue `<template>` tags, Stencil Handlebars `.html`, or runtime string keys (`ssrRef`, `NUXT_ENV_*`, Randem attribute names). Do not install `.cursor/rules/graphify.mdc`.
 
 ---

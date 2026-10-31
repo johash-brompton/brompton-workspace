@@ -28,7 +28,7 @@ Always output first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Rea
 - [ ] Step 1: Read manifest.json (jiraSync), brief.md, po-questions.md, and jira-tech-analysis.md / agent-tech-spec.md / implementation-plan.json if they exist
 - [ ] Step 2: Run the check, then fetch the live ticket, its comments, its changelog, and the parent Epic Feature Descriptions (read-only)
 - [ ] Step 3: Checkpoint — show the delta and the documents it will touch. Continue at once when the user invoked the command for a delta they already saw.
-- [ ] Step 4: Re-triage with `ba-refinement-analyst` (3 buckets, only for the changed content)
+- [ ] Step 4: Delegate re-triage to the `ba-refinement-analyst` subagent (`AGENTS.md` §2 rule 8; 3 buckets, only for the changed content)
 - [ ] Step 5: Update the documents surgically (rules below), then run the Humanizer pass and the relevant editorial references on the rewritten prose
 - [ ] Step 6: Update manifest.json, including `openPoQuestionsCount`. Run `node scripts/audit-po-questions.mjs BS-XXXX` and resolve every error. Run `node scripts/audit-implementation-blueprint.mjs BS-XXXX` when the blueprint exists and resolve every error, then reset the Jira baseline
 - [ ] Step 7: Report what changed in each file and what is still open
