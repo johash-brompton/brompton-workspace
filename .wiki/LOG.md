@@ -875,6 +875,46 @@
 - **Behaviour change**: opening an empty chat tab (`sessionStart`) no longer shows a robot until a prompt is sent.
 - **Verified**: `npm test` passes every check. The bubble CSS was not checked in a browser in this session.
 
+## [2026-10-28] evolve | Jira Technical Analysis in the engineering manager's format
+- **Mode**: `feature`
+- **Why**: A cold review of the BS-3901 analysis found it written for someone who already knew the answer: present-tense descriptions mixed with changes, eight scattered "stays / leave / does not" lines, dependencies mid-bullet, "If X is already there" instructions, line numbers on unchanged code, and hero, banner, and picture for one element. It passed both prose audits. The Humanizer rounds of 19, 21, and 26 Oct targeted AI tells, and nothing defined a change bullet. Several rules pushed the other way: §4A asked for "what is already there and what to change" with no marker, gates 2 and 3 and Humanizer §11 turned every bullet into an actor sentence, the same-opening rule pushed name rotation, and the template example paired a bare state line with a change. The engineering manager then supplied a sample Login page analysis as the target format.
+- **Layer 3 Files Updated**:
+  - `.scratch/work/_templates/jira-tech-analysis.template.md` (the manager's sample as the example, rules for "Currently ..., so ..." pairs, modal change bullets, inline lines, the dependency first bullet, one keep-as-is bullet, bold symbols, italic routes, and a **Names** line above the fence; no opening or divider unless the finding is no change)
+  - `.cursor/skills/technical-analysis/SKILL.md` (§4A rewritten, merge-alone check in Step 4, gates 2 and 3 scoped to sub-bullets, new gates 9 and 10, Phase D deletion-only pass, new audit codes in Step 9)
+  - `scripts/audit-jira-prose.mjs` (opening and divider optional; `STATE_WITHOUT_CHANGE`, `KEEP_SPRAWL`, `CONDITIONAL_INSTRUCTION`, `MISSING_DEPENDENCY` errors; `UNMARKED_STATE`, `MISSING_LINE_REF` warnings; rhythm judged on paragraphs only; house openers exempt from `REPEATED_OPENING`; `CATALOG_SENTENCE` at 35 words and 2 commas) and `scripts/audit-jira-prose.test.mjs` (the manager's sample and the pre-fix BS-3901 fence as fixtures)
+  - `.cursor/skills/humanizer/brompton-overrides.md` (override 8, bold and italic allowed in the fence, self-check), `references/jira-quality-standard.md`, `references/editorial-strategies.md`
+  - `.cursor/skills/triage-bug/SKILL.md`, `.cursor/skills/sync-ticket/SKILL.md`, `.scratch/work/_templates/agent-tech-spec.template.md`, `dashboard/public/app.js` (Jira card subtitle), `README.md`, `USAGE_GUIDE.md`
+  - `.scratch/work/BS-3901/jira-tech-analysis.md` rewritten as the first analysis in the new format
+- **Left unchanged**: Other `.scratch/work/BS-*/jira-tech-analysis.md` files fail the new checks and stay until `/technical-analysis` runs for that ticket. `verify-workspace.mjs` runs only the audit unit tests, so `npm test` is unaffected.
+- **Rule Line Budgets**: `00-core` (27/75), `01-arch` (38/75), `02-triage` (26/75)
+- **Safety unchanged**: Jira remains 100% read-only; Git remains human-controlled; product repos untouched
+
+## [2026-10-29] evolve | Brommie companion visual upgrade
+- **Mode**: `feature`
+- **Why**: While a robot worked, its role prop was hidden, so only the accent told roles apart. The doc, code, tests, and terminal holograms shared one panel template. Waiting and blocked shared amber, and done or error showed only in the CSS chip. Pods vanished instantly, and nothing but the tiny bike in the blueprint cube tied the look to Brompton. The pale light-theme shell washed out on the white page.
+- **Files Updated** (branch `robot-visual-upgrade`):
+  - `dashboard/public/robot-companion.js`: holstered props, distinct holograms, `lampForStatus()`, Brompton hinge clamps, main tube and lathe lugs, the fold (`foldPose()`, `restingFold()`, `setFold`, `setNeighbour`), torso seams, accent rim tint, helper visor streak, darker light palette, merged eye catch-lights, and the 2D fallback lamp and fold.
+  - `dashboard/public/robot-pod.js`: passes run status, arrival and parked fold, fold-then-fade departure, nearest-neighbour direction.
+  - `dashboard/public/styles.css`: `.robot-companion-overlay.is-leaving`.
+  - `dashboard/robot-companion.test.mjs`: holster, status lamp, fold, and resting-fold tests.
+  - `.wiki/architecture/dashboard-robot.md` and `.wiki/INDEX.md`.
+- **Verified**: `npm test` passes every check, and 57 robot and session tests pass. In the browser, signed hook events drove one session through arrival, parking, and departure; every pose draws at most 89 calls with 15 programs. Frame time was not measured, because Chrome throttled the automated tab.
+
+## [2026-10-29] query-fileback | BS-1189 technical analysis
+- **Actor**: `/technical-analysis BS-1189`
+- **Verified Codebase**: `brompton-cornerstone` `dev`, local `HEAD` = `origin/dev` = `50f418e1`
+- **Pages Updated**: `.wiki/architecture/brompton-cornerstone.md` §6 (no template test harness, ESLint skips specs, `grunt check` contents, deploy workflow lines, missing `playwright/tests`, 29 October measurement result)
+- **Artifacts**: `.scratch/work/BS-1189/jira-tech-analysis.md`, `agent-tech-spec.md`, `implementation-plan.json`; `manifest.json` sized at 1.0 SP (Tier S) and moved to `READY_TO_IMPLEMENT`
+- **Limitation**: The Jira drift check did not run (the dashboard Cursor CLI has no Atlassian login, and this session was not granted the Brompton Atlassian site).
+
+## [2026-10-30] stow | BS-1189 - Checkout logo fetchpriority
+- **Pages Updated**: `.wiki/architecture/brompton-cornerstone.md` section 6 (implementation record, CRLF lint trap, no template test left, open dev-store measurement), `.wiki/INDEX.md`, `.scratch/work/BS-1189/manifest.json` (`wikiStowed: true`)
+- **Key Knowledge Compounded**: One-attribute change at `templates/pages/checkout.html:59` on a working tree over `50f418e1`; `grunt check` fails on Windows CRLF regardless of the change; LCP gain is unproven until dev-store runs are recorded. No ADR: no new settled decision.
+
+## [2026-10-31] query-fileback | BS-3622 header country selector
+- **Pages**: `.wiki/domain/country-selector.md` (new), `.wiki/INDEX.md`
+- **Source**: `brompton-vsf` `origin/dev` @ `724f0182`
+
 ## [2026-11-01] evolve | Make subagent delegation explicit in every host
 - **Mode**: `feature`
 - **Why**: Skill steps said "Run `codebase-navigator`" without saying to launch a subagent. Cursor delegated (76 `subagentStart` events in its project logs); Claude Code did the work inline in the main conversation (0 Agent calls in the `/technical-analysis BS-1189` run of 2026-10-29 and in both `/refine-story` runs), so the context budget in `AGENTS.md` §2 rule 8 was not protected.

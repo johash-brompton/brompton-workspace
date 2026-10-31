@@ -895,7 +895,27 @@ export function createAgentRobotMesh(THREE, config = {}) {
     instanceDummy.scale.set(1, 1, 1);
   };
 
-  // --- Hover base, one mechanical inner ring, one outer ring -----------------
+  // A flat bicycle wheel: rubber tyre, rim, brass hub, and spokes laced alternately above
+  // and below the rim plane so they cross like a real wheel.
+  const bikeWheel = (parent, radius, rimMat) => {
+    mesh(new THREE.TorusGeometry(radius, 0.03, 12, 64), rubberMat, 0, 0, 0, parent).rotation.x = Math.PI / 2;
+    const rimRadius = radius - 0.03;
+    mesh(new THREE.TorusGeometry(rimRadius, 0.012, 8, 64), rimMat, 0, 0, 0, parent).rotation.x = Math.PI / 2;
+    const hubRadius = 0.05;
+    mesh(new THREE.CylinderGeometry(hubRadius, hubRadius, 0.06, 16), brassMat, 0, 0, 0, parent);
+    const spokeCount = detail === 'full' ? 16 : 8;
+    const spokeLength = rimRadius - hubRadius;
+    const spokeMid = hubRadius + spokeLength / 2;
+    const spokes = instances(new THREE.BoxGeometry(spokeLength, 0.006, 0.006), trimMat, parent, spokeCount);
+    for (let i = 0; i < spokeCount; i += 1) {
+      const a = (i * Math.PI * 2) / spokeCount;
+      const side = i % 2 === 0 ? 1 : -1;
+      writeInstance(spokes, i, Math.cos(a) * spokeMid, side * 0.012, Math.sin(a) * spokeMid, 0, -a, side * -0.04);
+    }
+    spokes.instanceMatrix.needsUpdate = true;
+  };
+
+  // --- Hover base, two flat Brompton wheels spinning opposite ways -----------
   const baseGroup = new THREE.Group();
   baseGroup.position.y = 0.05;
   group.add(baseGroup);
@@ -908,19 +928,12 @@ export function createAgentRobotMesh(THREE, config = {}) {
   const ringInnerGroup = new THREE.Group();
   ringInnerGroup.position.y = -0.14;
   baseGroup.add(ringInnerGroup);
-  mesh(new THREE.TorusGeometry(0.52, 0.028, 12, 64), brassMat, 0, 0, 0, ringInnerGroup).rotation.x = Math.PI / 2;
-  const notchGeo = new THREE.BoxGeometry(0.08, 0.025, 0.04);
-  const notches = instances(notchGeo, brassMat, ringInnerGroup, 4);
-  for (let i = 0; i < 4; i += 1) {
-    const a = (i * Math.PI) / 2;
-    writeInstance(notches, i, Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52, 0, -a, 0);
-  }
-  notches.instanceMatrix.needsUpdate = true;
+  bikeWheel(ringInnerGroup, 0.52, brassMat);
 
   const ringOuterGroup = new THREE.Group();
   ringOuterGroup.position.y = -0.22;
   baseGroup.add(ringOuterGroup);
-  mesh(new THREE.TorusGeometry(0.78, 0.02, 10, 72), trimMat, 0, 0, 0, ringOuterGroup).rotation.x = Math.PI / 2;
+  bikeWheel(ringOuterGroup, 0.78, trimMat);
 
   const thrusterGlow = new THREE.Sprite(thrusterSpriteMat);
   thrusterGlow.scale.set(0.72, 0.22, 1);

@@ -109,7 +109,11 @@ export function createAgentRunner({
     if (!tool) return '';
     const name = bareToolName(tool.toolName);
     if (name === 'Shell') {
-      const decision = assessCommand(tool.input?.command || '', session.runMode || 'scout');
+      const decision = assessCommand(
+        tool.input?.command || '',
+        session.runMode || 'scout',
+        tool.input?.workingDirectory || workspaceRoot
+      );
       if (decision.decision === 'deny') return decision.userMessage;
     }
     if (WRITE_TOOLS.has(name)) {

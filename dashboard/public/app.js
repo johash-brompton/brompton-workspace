@@ -2476,7 +2476,7 @@ function renderTicketDetailInner() {
       },
       jira: {
         title: 'Jira Technical Analysis',
-        subtitle: 'Recommendation, then each system and file to change. Copy for Jira pastes this into the Technical Analysis field.',
+        subtitle: 'Each system and file to change, with the line numbers. Copy for Jira pastes this into the Technical Analysis field.',
         copyButton: `<button class="btn btn-primary" id="copyJiraTechBlockBtn">Copy for Jira</button>`,
         body: renderMarkdown(jiraBody || '_No Jira Technical Analysis yet._'),
       },
