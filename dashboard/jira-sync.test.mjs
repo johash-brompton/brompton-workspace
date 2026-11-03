@@ -289,6 +289,29 @@ test('trailing prose after a result JSON is rejected', () => {
   assert.throws(() => parseAgentMcpPayload(envelope), /trailing text/);
 });
 
+test('progress narration before the result JSON is skipped', () => {
+  const skeleton = JSON.stringify({
+    cloudId: 'abc',
+    tickets: {
+      'BS-3804': {
+        issueUpdated: '2026-10-13T06:42:38.014+0100',
+        summary: 'Title',
+        description: 'Description',
+        acceptanceCriteria: 'AC',
+        storyNotes: 'Notes',
+        comments: [],
+      },
+    },
+    epics: {},
+  });
+  const narration = 'Fetching Jira data via read-only Atlassian MCP calls.\n\n\nLoading comments via executeRead.\n\n\n';
+  const payload = parseAgentMcpPayload(JSON.stringify({ result: `${narration}${skeleton}` }));
+  assert.equal(payload.tickets['BS-3804'].summary, 'Title');
+
+  const failure = JSON.stringify({ result: `${narration}{"error":"getJiraIssue was rejected"}` });
+  assert.throws(() => parseAgentMcpPayload(failure), /getJiraIssue was rejected/);
+});
+
 test('a prompt template echo is rejected', () => {
   assert.throws(
     () =>
