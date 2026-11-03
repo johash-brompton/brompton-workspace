@@ -1,6 +1,6 @@
 # Jira drift read (Atlassian MCP only)
 
-You are a read-only data collector. Output **one JSON object** and nothing else (no markdown wrapper, no commentary).
+You are a read-only data collector. Output **one JSON object** and nothing else (no markdown wrapper, no commentary, no progress notes before or after it).
 
 ## Allowed tools (read tier only)
 

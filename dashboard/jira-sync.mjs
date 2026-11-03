@@ -293,6 +293,25 @@ function assertLivePayload(payload) {
   return payload;
 }
 
+/**
+ * Parses the collector JSON from a CLI result string. The model sometimes narrates its
+ * reads first, so a JSON object that starts a line and runs to the end is accepted.
+ * Text after the JSON still fails, because a closing remark can contradict the data.
+ */
+function parseResultText(result) {
+  const text = result.trim();
+  const starts = [0];
+  for (let i = text.indexOf('\n{'); i !== -1; i = text.indexOf('\n{', i + 1)) starts.push(i + 1);
+  for (const start of starts) {
+    try {
+      return JSON.parse(text.slice(start));
+    } catch {
+      // try the next line that opens an object
+    }
+  }
+  throw new Error('Cursor CLI result has trailing text after the collector output');
+}
+
 /** Extracts the tickets/epics JSON object from Cursor CLI stdout. */
 export function parseAgentMcpPayload(stdout) {
   const text = String(stdout || '').trim();
@@ -303,12 +322,7 @@ export function parseAgentMcpPayload(stdout) {
     rejectCollectorFailure(obj);
     if (obj?.tickets && typeof obj.tickets === 'object') return assertLivePayload(obj);
     if (obj?.result && typeof obj.result === 'string') {
-      let parsedInner;
-      try {
-        parsedInner = JSON.parse(obj.result);
-      } catch {
-        throw new Error('Cursor CLI result has trailing text after the collector output');
-      }
+      const parsedInner = parseResultText(obj.result);
       rejectCollectorFailure(parsedInner);
       if (parsedInner?.tickets && typeof parsedInner.tickets === 'object') return assertLivePayload(parsedInner);
     }
