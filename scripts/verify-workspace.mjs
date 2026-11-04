@@ -8,7 +8,7 @@
 //   3. Runtime Shell Safety Guard Self-Test: Verifies guard-shell.mjs blocks git mutations,
 //      gh PR creation, and Jira write calls while allowing read-only commands in both hook schemas.
 //   4. Ticket Manifest Integrity: Verifies every .scratch/work/{BS,SEC}-*/manifest.json parses cleanly
-//      and has required fields + existing artifact files.
+//      and has required fields + existing artifact files. No ticket JSON file may start with a UTF-8 BOM.
 //   4b. Product Owner fences: a closed fence stays plain prose of one or two sentences.
 //   4c. Prose tells: brief.md sections 1, 2, 4 and the Product Owner fence (errors fail, warnings print).
 //   5. Jira MCP sync: parseAgentMcpPayload, baseline + stale diff via BROMPTON_TEST_MCP_JSON fixture.
@@ -248,6 +248,13 @@ if (fs.existsSync(workDir)) {
     .sort();
 
   for (const dirName of ticketDirs) {
+    // Windows PowerShell 5.1 writes a UTF-8 BOM, which JSON.parse rejects (BS-3799 blanked the dashboard).
+    for (const file of fs.readdirSync(path.join(workDir, dirName)).filter((f) => f.endsWith('.json'))) {
+      const head = fs.readFileSync(path.join(workDir, dirName, file)).subarray(0, 3);
+      if (head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) {
+        fail(`${dirName}/${file}: starts with a UTF-8 BOM. Re-save it with the Edit tool or Node, not PowerShell.`);
+      }
+    }
     const manifestPath = path.join(workDir, dirName, 'manifest.json');
     if (!fs.existsSync(manifestPath)) {
       fail(`${dirName}: missing manifest.json`);

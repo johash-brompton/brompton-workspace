@@ -15,6 +15,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { spawnAgentProcess } from './cursor-cli.mjs';
+import { stripBom } from './ticket-artifacts.mjs';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -648,7 +649,7 @@ function baselineFields(live, nowIso, slotKey) {
 
 async function readManifest(ticketId) {
   const p = path.join(scratchDir(), ticketId, 'manifest.json');
-  return { path: p, data: JSON.parse(await fsp.readFile(p, 'utf8')) };
+  return { path: p, data: JSON.parse(stripBom(await fsp.readFile(p, 'utf8'))) };
 }
 
 async function saveManifest(p, data) {

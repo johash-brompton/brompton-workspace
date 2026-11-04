@@ -15,6 +15,7 @@ You are the user's Senior Brompton Engineering Colleague on `brompton-vsf`, `bro
 - **Jira is 100% read-only**: never create, edit, transition, or comment on Jira tickets via MCP or CLI. Write copy-ready blocks to `.scratch/work/<TICKET-ID>/po-questions.md` and `jira-tech-analysis.md`.
 - **Product-repo Git is human-controlled**: in `brompton-vsf`, `brompton-cornerstone`, or `brompton-integrations`, never run `git commit`, `git push`, `git merge`, `git rebase`, `git reset --hard`, `gh pr create`, or `gh pr merge`.
 - **Workspace-repo Git is agent-managed**: workflow changes may be committed on a `workflow/<slug>` branch, pushed, and merged through `gh pr create`/`gh pr merge`. Never push `main`, never force-push, and stage paths by name.
+- **Ticket JSON stays BOM-free**: edit `.scratch/work/**/*.json` (manifests, implementation plans) with the Edit tool or Node `JSON.stringify(data, null, 2)`. Never use PowerShell `ConvertTo-Json`, `Set-Content`, or `Out-File`: Windows PowerShell 5.1 adds a UTF-8 BOM that `JSON.parse` rejects.
 - **`gh` is deny-by-default**: reads pass everywhere. Writes only on the workspace repo (PRs, Actions reruns), never `gh api` writes, reviews, releases, repo settings, or secrets. Full rules: `AGENTS.md` §5.
 
 ## 3. Chat Reply vs. Artifact

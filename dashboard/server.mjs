@@ -8,7 +8,7 @@ import * as jiraSync from './jira-sync.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
-import { ARTIFACT_TEMPLATES, TICKET_ARTIFACT_FILES, extractCopyBlocks, fillTemplate } from './ticket-artifacts.mjs';
+import { ARTIFACT_TEMPLATES, TICKET_ARTIFACT_FILES, extractCopyBlocks, fillTemplate, stripBom } from './ticket-artifacts.mjs';
 import {
   FALLBACK_IDLE_MS,
   HOOK_FRESH_MS,
@@ -345,7 +345,7 @@ function unmetDependencies(manifest) {
   const deps = Array.isArray(manifest.dependsOn) ? manifest.dependsOn : [];
   return deps.filter((depId) => {
     try {
-      const dep = JSON.parse(fs.readFileSync(path.join(SCRATCH_WORK_DIR, depId, 'manifest.json'), 'utf8'));
+      const dep = JSON.parse(stripBom(fs.readFileSync(path.join(SCRATCH_WORK_DIR, depId, 'manifest.json'), 'utf8')));
       return !['IN_REVIEW', 'DONE'].includes(dep.workflowStage);
     } catch {
       return true; // no local manifest means we cannot confirm it is built
@@ -479,7 +479,7 @@ function computeRecommendedAction(manifest) {
 
 async function readSafeText(filePath) {
   try {
-    return await fsp.readFile(filePath, 'utf8');
+    return stripBom(await fsp.readFile(filePath, 'utf8'));
   } catch {
     return '';
   }
@@ -583,8 +583,13 @@ async function listAllTickets() {
 
     const tickets = [];
     for (const id of ticketDirs) {
-      const t = await loadTicket(id, true);
-      if (t) tickets.push(t);
+      // One unreadable manifest must not blank every other ticket.
+      try {
+        const t = await loadTicket(id, true);
+        if (t) tickets.push(t);
+      } catch (err) {
+        console.error(`[dashboard] Skipped ${id}: .scratch/work/${id}/manifest.json is not valid JSON (${err.message})`);
+      }
     }
     return tickets;
   } catch {
