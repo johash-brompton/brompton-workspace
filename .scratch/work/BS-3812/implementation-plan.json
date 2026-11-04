@@ -115,13 +115,14 @@
           {"path": "tests/unit/composables/useTestRideCopy/read.spec.ts", "change": "create", "detail": "Verify filled, blank, missing, whitespace, empty legal body, log-once, and placeholder-template behaviour."}
         ],
         "snippets": [],
-        "contracts": ["Use Logger.error with the key name and no second argument.", "termsSheetBody defaults to an empty string and still logs.", "Production callers never call resetLoggedTestRideCopyKeys."],
-        "dependencies": [],
+        "contracts": ["Use Logger.error with the key name and no second argument.", "termsSheetBody defaults to an empty string and still logs.", "notAvailableMessage defaults to the BS-3799 scenario 5 sentence: No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance.", "Production callers never call resetLoggedTestRideCopyKeys."],
+        "dependencies": ["David Tidy supplies final field names, wording, and translations; the catalogue is the working set until then."],
         "decisions": [{"id": "empty-legal-default", "status": "settled", "summary": "The legal body default remains empty; the implementation must not invent a privacy URL or legal sentence."}],
         "tests": [
           {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Filled ctaLabel", "oracle": "Ride this week is returned and Logger.error is not called."},
           {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Blank, missing, or whitespace formHeading", "oracle": "Try a Brompton is returned and testRideConfig.formHeading is logged once without another argument."},
           {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Empty termsSheetBody", "oracle": "An empty string is returned and testRideConfig.termsSheetBody is logged once."},
+          {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Blank notAvailableMessage", "oracle": "The 300-mile sentence from the BS-3799 acceptance criteria is returned and testRideConfig.notAvailableMessage is logged once."},
           {"specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts", "scenario": "Blank area and store templates", "oracle": "The UK-English strings retain [area] and [store] for their owning screens to replace."}
         ],
         "markets": "A blank key on any channel, including Global, uses the code constant rather than reading the UK channel.",

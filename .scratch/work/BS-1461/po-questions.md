@@ -7,12 +7,34 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-No product decision is open on BS-1461. Development uses the translation sheet as the wording for this story, and the store-type list stays on the story that was parked on 9 September 2026.
+@David Tidy thank you for confirming the translation sheet. Three small decisions remain before we finish BS-1461.
+
+1. Store-type dropdown (All Stores, Test Rides, Junction, Service Only, Electric Bike Retailers, Gold Retailer, Retailer). The sheet has a column for these. BS-1544, which covers the same list, was parked on 9 September 2026.
+   - Reading A: translate the dropdown on this story using the sheet cells you confirmed, including the Dutch "Namiddag" for All Stores.
+   - Reading B: leave the dropdown in English here and translate it when BS-1544 restarts.
+   - Customer effect: with A, German, French, Italian, Japanese, Dutch, and Spanish shoppers see the dropdown in their language. With B, they see it in English until BS-1544 is done.
+   - If we hear nothing, we will go with B, because BS-1544 has no acceptance criteria.
+
+2. Three labels that are on the page but not in the sheet: "Brompton Bike Hire Dock" (a store-type option), "Workshop and servicing", and "Test rides" (both on the store details). Please send the wording for the six languages, or confirm they can stay in English. If we hear nothing, they stay in English.
+
+3. Wording for the "available near" line and 13 other phrases. In review on 28 October 2026, we changed these from the sheet so they read naturally. For example, the German line ends "Händler in der Nähe von" so it flows into the address, where the sheet says "Händler in der Nähe".
+   - Reading A: use the sheet wording exactly as you confirmed it.
+   - Reading B: keep the reviewed wording, which differs from the sheet in German, French, Spanish, Italian, and Dutch.
+   - Customer effect: with A, the address follows the phrase with no linking word. With B, the line reads as a sentence, but the text no longer matches the sheet.
+   - If we hear nothing, we will go with A, because you confirmed the sheet as correct.
 ````
 
 ---
 
 ## Internal Engineering Evidence & Fallback Notes (Do Not Copy into Jira)
+
+### Jira delta of 4 November 2026 (`/sync-ticket`)
+
+Kamil Stepien's comment `471184` (29 October 2026) asked David Tidy to confirm three labels that are in the code and not in the sheet (Brompton Bike Hire Dock, Workshop and servicing, Test rides) and four sheet cells that looked wrong (Dutch All Stores `Namiddag`, Italian Electric Bike Retailers `Rivendiri Electric`, Dutch Electric Bike Retailers `Electric Only`, Japanese Electric Bike Retailers blank). Kamil's comment `471942` (4 November 2026) reports that David believes every translation in the sheet is correct, and tells Johash Perera to implement the changes per the sheet. It does not answer the three code-only labels. It does not say whether the store-type column belongs to this story or to parked BS-1544. It does not mention the 14 phrases changed after the PR #1810 review.
+
+- **Question 1 default (Reading B)**: The 26 October 2026 reason for skipping the store-type list was that the sheet cells looked wrong. David has now confirmed those cells, so that reason is gone. The other reason stays: BS-1544 has no acceptance criteria and is parked. This sync did not read the sheet (an external Google Sheets read was not authorised in this session), so no store-type wording is copied into the spec. If Product picks Reading A, re-read the sheet column first, and add `$t(storeType.name)` with the English `:value` kept so `getFilteredStores` still matches `Level__c`.
+- **Question 2 default**: The three labels are not in the sheet, and David's confirmation covers sheet cells only. Do not invent wording.
+- **Question 3 default (Reading A)**: This reverses the 29 October 2026 developer decision to accept the review on PR #1810. The newer, explicit Product instruction is to implement per the sheet, so the default restores the sheet wording on the 14 `REVIEW` cells in `agent-tech-spec.md` section 4. The developer may keep the reviewed wording instead. If so, record that David's confirmation covers the sheet and not the reviewed phrases.
 
 ### Decision recorded (26 October 2026): use this if a concern is raised later
 

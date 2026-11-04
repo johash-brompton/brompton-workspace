@@ -16,7 +16,14 @@ No product decision is open on BS-3803.
 
 ### Expanded empty state (22 Oct 2026)
 
-See `.scratch/work/BS-3799-3803-expanded-empty-state-requirements.md` and the copy-ready block on BS-3799 `po-questions.md`. This story owns UI wiring, loading state, map/cards reuse, and selection on `/find-a-store/test-ride`.
+The 22 Oct 2026 expanded-empty-state note (600-mile search) is superseded and no longer linked here. David Tidy edited the BS-3799 criteria on 22 Oct, and Kamil Stepien removed the 600-mile scenario (AC4) on 3 Nov 2026. The current rules are in `.scratch/work/BS-3799/agent-tech-spec.md`: the page searches 300 miles. BS-3799's helper returns the participating list only, and BS-3812 supplies the not-available copy. This story owns UI wiring, loading state, map and cards, and selection on `/find-a-store/test-ride`.
+
+### Jira changes synced (4 Nov 2026)
+
+- **AC1**: David Tidy removed the no-prompt wording from AC1 (comment 4 Nov 2026 09:44 UTC, after Asitha Navaratne's 28 Oct comment). That matches the 15 Oct decision below. AC1 still says "the current GeoIP function", which does not exist in the code, so the prompt stays.
+- **Junction pinning**: David Tidy, 4 Nov 2026 (BS-3798 comment): pinning is removed. BS-3800 owns it. Nothing changes on this page.
+- **Model filter**: David Tidy, 4 Nov 2026 (BS-3798 comment): choosing a model narrows the shops through the existing calls. BS-3802 owns it. This page keeps one participating array so that story can narrow it.
+- **Epic Feature Descriptions (3 Nov 2026)**: Prototype 1.4 is marked do not use and 1.8 is added. Assumptions A2, A3, and A7 no longer appear in that field. None of this changes a requirement of this story.
 
 ### Product decision recorded (15 Oct 2026)
 
@@ -31,7 +38,7 @@ See `.scratch/work/BS-3799-3803-expanded-empty-state-requirements.md` and the co
 ### Why Bucket A Items Were Filtered Out (Not Asked Above)
 
 - **Distance order, alphabetical tie-break, Junction label, and whether Find a store changes**: Owned by BS-3800. This story's note says so. Epic question 1 is that conflict. Do not ask it again here.
-- **Which shops participate, and a market with none**: Owned by BS-3799. An empty result is "none near this place" inside the 300-mile search. Epic question 4 covers hiding the entry points. This form shows that story's not-available state.
+- **Which shops participate, and a market with none**: Owned by BS-3799. An empty result is "none near this place" inside the 300-mile search. Epic question 4 covers hiding the entry points. This form shows the not-available sentence that BS-3812 stores.
 - **Choosing a model**: Owned by BS-3802 and epic question 2. This page renders the list it is given.
 - **Page heading, intro, and lower page content**: Owned by BS-3801.
 - **The words in `[area]`**: The formatted address after a successful allow or Search. The usual city name only when the prompt does not yield a place. The sentence stays "Showing locations near [area]". BS-3812 stores it.

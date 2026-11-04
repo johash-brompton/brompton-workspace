@@ -7,12 +7,20 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-No product decision is open on BS-3799. Randem Retail still has to supply a complete shop list for each market, which sits outside the nearby search the website uses today.
+No product decision is open on BS-3799.
 ````
 
 ---
 
 ## Internal Engineering Evidence & Fallback Notes (Do Not Copy into Jira)
+
+### Jira sync — 3 Nov 2026
+
+- **Delta**: Johash Perera commented at 2026-10-30 08:24 UTC (comment `471227`) that Randem Retail has no market-wide lookup and proposed a per-market Bloomreach setting for scenario 4. Kamil Stepien replied at 2026-11-03 08:55 UTC (comment `471658`, David Tidy copied): "The decision here is to continue with the current approach and remove the AC4 from the list." David struck scenario 4 through at 09:44 UTC (changelog `1195263`). Scenarios 1, 2, and 5 are unchanged, and scenario 3 stays struck. Comment count is 8.
+- **Field changes with no requirement effect**: David set Story Points to `3` at 2026-10-27 15:32 UTC and moved the story into Website dev sprint 41, then sprint 42 on 28 Oct. Kamil assigned it to Johash Perera at 08:55 UTC on 3 Nov and moved it to 30. Ready for Dev at 08:58 UTC. Dev Total SPs is still `1.5` and QA Total SPs is still `1`.
+- **Parent epic**: BS-3798 changed colour only on 3 Nov. Feature Descriptions still carry assumption A4 from the 27 Oct edit.
+- **Bucket**: A. The Product Owner's strike-through is newer than A4 and more specific, so the newer edit wins. Both readings of "current approach" give the customer the same site: entry points show in every market, and a location search with no participating shop shows the 300-mile message. The Bloomreach switch from comment `471227` existed only to make scenario 4 possible, so it is dropped. The Randem complete market list and `getMarketTestRideAvailability` leave this story. No product question opens.
+- **Housekeeping, not a question**: David can remove A4 from the epic Feature Descriptions when he next edits it. Dev Total SPs in Jira should come down to `1.0`, which the developer enters by hand.
 
 ### Jira sync — 27 Oct 2026
 
@@ -23,9 +31,11 @@ No product decision is open on BS-3799. Randem Retail still has to supply a comp
 ### Jira sync — 23 Oct 2026
 
 - **Delta**: David Tidy edited Story Acceptance Criteria at 2026-10-22 16:22 BST (changelog entry `1187555`). Scenario 1 now names the Randem Retail store API. Scenario 3 (blank email, exclude and log) is struck through. Scenario 4 (whole-market hide) is unchanged and not struck. Scenario 5 is new: an empty 300-mile search for the submitted location shows "No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance". Comment count is still 6. Epic BS-3798 unchanged since 2026-10-13.
-- **Decision, 27 Oct 2026**: Engineering keeps scenario 4 and scenario 5 together. Scenario 5 stays the message after a successful 300-mile search. Scenario 4 hides the test ride bar, the article card, and the bike-page block and link only when a complete Randem market list contains no shop flagged Test ride. A failed, partial, or unpublished market response leaves those entry points visible. Global has no country, so that storefront stays visible. The supplier cost of the new Randem query is accepted. It is not a Product question.
+- **Decision, 27 Oct 2026 (superseded on 3 Nov 2026)**: Engineering keeps scenario 4 and scenario 5 together. Scenario 5 stays the message after a successful 300-mile search. Scenario 4 hides the test ride bar, the article card, and the bike-page block and link only when a complete Randem market list contains no shop flagged Test ride. A failed, partial, or unpublished market response leaves those entry points visible. Global has no country, so that storefront stays visible. The supplier cost of the new Randem query is accepted. It is not a Product question.
 
-### Settled market-availability contract
+### Superseded — market-availability contract (27 Oct 2026)
+
+Kamil's 3 Nov decision and David's strike-through of scenario 4 remove everything in this section. It stays here as history only.
 
 - **What our code will do**: `getMarketTestRideAvailability` reads a complete market shop array with the same Test ride rule as `getParticipatingTestRideStores`. It returns `present`, `empty`, or `unknown`. BS-3808, BS-3810, BS-3811, and the test-ride page hide only on `empty`. The page receives that word, not the shop records, because those records carry dealer email and phone.
 - **What Randem must supply**: A market query whose empty array means the market has no shops. `GET /distance/nearby` stays the 300-mile search. It is not called again to imitate a market list.
@@ -52,4 +62,4 @@ No product decision is open on BS-3799. Randem Retail still has to supply a comp
 ### AC4 — Answered 21 Oct 2026, written as scenario 5 on 22 Oct 2026
 
 - **David Tidy**, comment on BS-3799 at 2026-10-21 09:48: keep entry points visible; when no participating shops match the search, show a message and invite the customer to try again with different parameters.
-- **Engineering mapping**: BS-3803 shows the scenario 5 message when `getParticipatingTestRideStores` returns `[]` after a successful nearby search. BS-3808, BS-3810, and BS-3811 hide when `getMarketTestRideAvailability` returns `empty`. This story does not change `getFilteredStores`, `checkTestRidesAvailableAtStore`, `helpers.spec.ts:236-267`, or `StoreFinderDetails.spec.ts`, and the form page does not call `useStoreFinder.search`.
+- **Engineering mapping**: BS-3803 shows the scenario 5 message when `getParticipatingTestRideStores` returns `[]` after a successful nearby search. Since 3 Nov 2026, BS-3808, BS-3810, and BS-3811 show their entry points in every market. This story does not change `getFilteredStores`, `checkTestRidesAvailableAtStore`, `helpers.spec.ts:236-267`, or `StoreFinderDetails.spec.ts`, and the form page does not call `useStoreFinder.search`.

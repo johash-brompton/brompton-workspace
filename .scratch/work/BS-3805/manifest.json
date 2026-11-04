@@ -30,10 +30,10 @@
   "umlLayer": "integrations",
   "lastUpdated": "2026-10-27",
   "devStoryPoints": {
-    "total": 2.0,
+    "total": 2,
     "tier": "M",
-    "baseScopeSp": 1.0,
-    "uiAndSdkSp": 0.0,
+    "baseScopeSp": 1,
+    "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0.5,
     "ssrAndBlastRadiusSp": 0.5,
     "rationale": "One existing dealer-email method checks the request before it takes an enquiry number, adds the submission time on the current campaign, returns a rejected send as a failure, and lets the following profile update accept an empty preferred slot, with a new Jest file. Base 1.0 (one method plus its unit spec) + UI 0.0 (no new screen) + CMS/External 0.5 (the Engage template must print the submission time) + SSR/Blast 0.5 (the shop-page booking shares that send and must keep its slot and its successful result).",
@@ -67,9 +67,49 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-10-27T11:11:49.934Z",
-    "lastCheckedAt": "2026-10-27T11:11:49.934Z",
-    "lastCheckedSlot": "2026-10-27:afternoon",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-11-04T08:52:17.713Z",
+    "lastCheckedSlot": "2026-11-04:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "AC_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-03T09:38:03.514+0000",
+        "summary": "Acceptance Criteria was edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NOTES_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-03T09:38:03.514+0000",
+        "summary": "Story Notes were edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "EPIC_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-03T09:38:03.514+0000",
+        "summary": "The parent Epic Feature Descriptions were edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ]
   }
 }

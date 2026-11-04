@@ -17,7 +17,7 @@
     "green": 6,
     "red": 0
   },
-  "openPoQuestionsCount": 0,
+  "openPoQuestionsCount": 3,
   "workingFallbackAvailable": true,
   "wikiStowed": true,
   "implementationOrder": 1,
@@ -25,12 +25,12 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "jiraSync": {
-    "issueUpdated": "2026-10-28T09:08:53.850+0000",
-    "parentEpicUpdated": "2026-09-09T10:41:13.976+0100",
-    "commentCount": 5,
-    "lastCommentId": "470792",
+    "issueUpdated": "2026-11-04T10:09:27.978+0000",
+    "parentEpicUpdated": "2026-11-03T09:18:49.349+0000",
+    "commentCount": 7,
+    "lastCommentId": "471942",
     "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-10-28T07:41:22.993+0000",
+    "lastCommentUpdated": "2026-11-04T07:39:02.743+0000",
     "fieldsHash": {
       "summary": "7ca385c060d0",
       "description": null,
@@ -38,13 +38,13 @@
       "storyNotes": "2d2d4abef9b0",
       "epicFeatureDescriptions": "4b3802cf4071"
     },
-    "lastSyncedAt": "2026-10-28T20:39:35.201Z",
-    "lastCheckedAt": "2026-10-28T20:39:35.201Z",
-    "lastCheckedSlot": null,
+    "lastSyncedAt": "2026-11-04T10:14:57.627Z",
+    "lastCheckedAt": "2026-11-04T10:14:57.627Z",
+    "lastCheckedSlot": "2026-11-04:afternoon",
     "stale": false,
     "pendingChanges": []
   },
-  "lastUpdated": "2026-10-29",
+  "lastUpdated": "2026-11-04",
   "devStoryPoints": {
     "total": 1.5,
     "tier": "S",

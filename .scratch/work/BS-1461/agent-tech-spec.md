@@ -111,7 +111,8 @@ Do not add keys for `A Line`, `C Line`, `P Line`, `T Line`, `G Line`, or the ele
 | `BS-1544` Translate store accreditation levels | Parked 9 September 2026. No acceptance criteria. | Do not wrap `storeType.name` in `$t`. |
 | `BS-2503` dealer-email translation | Parked. | `:value="option"` keeps the English bike name in the email and in `bike_type`. |
 | Bloomreach article `find-a-store-page-container` | Not read in refinement. | A dictionary edit cannot change it. |
-| Sheet cells that are wrong or blank | Known. Listed in the future-reference note below. | Do not paste them in this story. |
+| Sheet cells that are wrong or blank | David Tidy confirmed the sheet as correct (Kamil Stepien comment `471942`, 4 November 2026). The cells in the note below are now Product-confirmed wording. | They matter only if the store-type dropdown joins this story (`po-questions.md` question 1, default: no). |
+| Product questions of 4 November 2026 | Three open, each with a default: store-type dropdown (default: stay English), three labels not in the sheet (default: stay English), 14 `REVIEW` cells against the sheet (default: restore the sheet wording). | The key table in section 4 is unchanged until the developer decides question 3. |
 
 ### Future reference if a concern is raised later
 
@@ -132,7 +133,7 @@ Left in place on purpose:
 - Japanese `First Name` = 姓 and `Last Name` = 名 (`lang/ja.js` around `:83-84`). The account screens use the same keys (`ProfileUpdateForm.vue`, `ShippingAddressForm.vue`). The sheet does not include them.
 - Japanese `Message` is the 1000-character warning, not a field label (`lang/ja.js` around `:447`). The sheet does not include it.
 
-Sheet cells that must not be pasted as they stand, if Option B is approved later:
+Sheet cells the developer held back on 26 October 2026, now confirmed correct by David Tidy on 4 November 2026. Re-read the sheet before pasting any of them, and only if question 1 picks Reading A:
 
 - Dutch All Stores is `Namiddag`, the Dutch word for afternoon.
 - Dutch Electric Bike Retailers is `Electric Only`, which is a different accreditation value and is not a dropdown row.

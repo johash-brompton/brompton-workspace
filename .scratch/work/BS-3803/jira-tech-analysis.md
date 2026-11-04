@@ -13,6 +13,7 @@
 ````markdown
 ### Bloomreach
 - The `testRidePageConfig` group is created by BS-3801, so these changes land once that story, BS-3799, and BS-3800 are merged
+- A fourth optional string should carry the not-available sentence that BS-3812 owns (currently `notAvailableMessage`), with the UK English sentence from BS-3799's spec as the fallback and **Logger.error** called with the key name when it is blank
 - Three optional strings should be added to `testRidePageConfig`, and a blank key should show the UK English sentence below and call **Logger.error** with the key name
   - The log line should carry no coordinates and no shop email
 - `showingLocationsNear` is "Showing locations near {area}", with `{area}` replaced by `formatted_address`
@@ -35,7 +36,7 @@
 - When the first result's country `iso2` is in **storeFinderCountries**, the area should be labelled with `formatted_address`, that `iso2` kept for the next typed search, and the search run from those coordinates
   - A UK-shop customer who allows a United States location is searched around those coordinates, because `US` is in **storeFinderCountries**
 - Only **findNearestStores** should be taken from *useRandem*, and it should be called with `measure: 'mi'`, `radius: 300`, and the coordinates
-- The nearby shops should be passed through **getParticipatingTestRideStores** from BS-3799, sorted by numeric `distance` then `storeName` from A to Z, with index 0 selected
+- The nearby shops should be passed through **getParticipatingTestRideStores** from BS-3799 (written on its local branch, not yet on `dev`), which returns the list only, sorted by numeric `distance` then `storeName` from A to Z, with index 0 selected
   - The participating array should sit in one ref, so BS-3802 can narrow those shops
 - When geolocation is missing, denied, or times out, or the country is missing or unserved, Find a Store's matching `$t` sentence should show and the usual city should be searched
   - `GEO_ERROR_CODES.PERMISSION_DENIED` is `1`, and a timeout or any other failure uses `$t('Something went wrong.')`
@@ -47,7 +48,7 @@
 - A resolved place should replace the area, run the nearby search, reset the visible shops to four, and select the first shop, without calling **useStoreFinder.search()**
 - When geocoding returns nothing, the unresolved-place sentence should show and the previous area, shops, selection, and camera should stay
 - When **findNearestStores** returns `undefined`, the previous shops should stay and the unresolved-place sentence should not show
-- A resolved place with an empty participating list should replace the previous shops, clear the selection, and show the BS-3799 not-available message and `/find-a-store` link
+- A resolved place with an empty participating list should replace the previous shops, clear the selection, and show the not-available message from BS-3812 and the `/find-a-store` link
 - `visibleCount` should start at 4 and grow by 4 on each Load more, and a card click or a marker click should store one selected id
 - **Assumption**: The nearby call sends no country, so a shop more than 300 miles from the point is hidden while a shop across a border can appear in the list.
 - `sf_results`, `sf_findNearestStoresResponse`, `sf_selectedLocation`, `sf_useAsync`, *useStoreFinder*, **getFilteredStores**, and the `dataLayer` will have to be maintained as-is, with no write or push from this composable

@@ -30,10 +30,10 @@
   "devStoryPoints": {
     "total": 2.5,
     "tier": "M",
-    "baseScopeSp": 2.0,
-    "uiAndSdkSp": 0.0,
+    "baseScopeSp": 2,
+    "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0.5,
-    "ssrAndBlastRadiusSp": 0.0,
+    "ssrAndBlastRadiusSp": 0,
     "rationale": "One customer acknowledgement on the existing Engage send, with its own validation, a template id through the API image, and unit tests. The request page that calls it stays on BS-3804. No new screen and no change to the shared shop-email method.",
     "referenceTickets": [
       "BS-3662 (2.5 SP — Convert Login from popup to dedicated page: new page, new route, header change)",
@@ -63,9 +63,36 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-10-28T07:12:38.948Z",
-    "lastCheckedAt": "2026-10-28T07:12:38.948Z",
-    "lastCheckedSlot": null,
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-11-04T08:52:17.715Z",
+    "lastCheckedSlot": "2026-11-04:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "EPIC_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-03T09:38:04.753+0000",
+        "summary": "The parent Epic Feature Descriptions were edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-03T09:38:04.753+0000",
+        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ]
   }
 }

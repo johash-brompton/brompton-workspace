@@ -8,9 +8,15 @@
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
-  "targetRepositories": ["brompton-vsf"],
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
   "verifiedCommit": "brompton-vsf origin/dev @ 724f0182 (2026-10-27)",
-  "requirementsSummary": { "total": 3, "green": 2, "red": 1 },
+  "requirementsSummary": {
+    "total": 3,
+    "green": 2,
+    "red": 1
+  },
   "openPoQuestionsCount": 1,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
@@ -19,18 +25,65 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "jiraSync": {
-    "lastSyncedAt": "2026-10-31T06:00:00.000Z",
-    "issueUpdated": "2026-10-28T09:08:53.678+0000",
+    "issueUpdated": "2026-11-03T10:53:29.531+0000",
     "parentEpicUpdated": null,
     "commentCount": 4,
     "lastCommentId": "470790",
     "lastCommentAuthor": "Kamil Stepien",
     "lastCommentUpdated": "2026-10-28T07:39:21.995+0000",
-    "fieldsHash": null,
-    "lastCheckedAt": "2026-10-31T06:00:00.000Z",
-    "lastCheckedSlot": null,
-    "stale": false,
-    "pendingChanges": []
+    "fieldsHash": {
+      "summary": "6cd60dfbfe37",
+      "description": null,
+      "acceptanceCriteria": "d643de85ad25",
+      "storyNotes": "64d66850882f",
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-11-04T06:53:30.382Z",
+    "lastCheckedAt": "2026-11-04T08:52:17.695Z",
+    "lastCheckedSlot": "2026-11-04:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NO_BASELINE",
+        "author": null,
+        "timestamp": "2026-11-04T06:53:30.382Z",
+        "summary": "Jira check failed to keep a baseline for BS-3622. Review the ticket before treating it as unchanged.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-03T10:53:29.531+0000",
+        "summary": "Jira updated this issue after the docs were last saved, and the stored baseline was empty so the field diff could not run.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-11-04T07:29:57.761+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy proceeding with the assumption that the current active list of channels will be used; 1. UK 2. US 3. Singapore 4. France 5. Ger...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Kamil Stepien",
+        "timestamp": "2026-11-04T07:41:49.078+0000",
+        "summary": "New comment by Kamil Stepien: @Asitha Navaratne will create PR in few minutes.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
+      }
+    ]
   },
   "lastUpdated": "2026-10-31",
   "artifacts": {

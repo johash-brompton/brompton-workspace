@@ -23,12 +23,13 @@
 - `termsCheckboxLabel` is "I agree to the test ride terms and conditions".
 - `showingLocationsNear` is "Showing locations near [area]", and `confirmationBody` is "[store] will contact you shortly."
 - `locationNotFoundMessage` is "We could not find that location. Check it and try again."
-- `loadMoreStoresLabel` is "Load more stores". `findAStoreLinkLabel` is "Find a store". `notAvailableMessage` is "Test rides are not available in this market." BS-3799 chooses when the customer sees that sentence.
+- `loadMoreStoresLabel` is "Load more stores". `findAStoreLinkLabel` is "Find a store". `notAvailableMessage` is "No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance". BS-3803 shows it when the BS-3799 shop helper returns an empty list after a successful nearby search.
 - `whatToExpectStoreWillContact` is "The store will contact you." `whatToExpectIdAndCard` is "Bring photo ID and a card." `whatToExpectSecurityHold` is "Some stores require a security hold."
 - `confirmationHeading` is "Request sent!"
 - `availabilityMessage` is "Availability may vary. Please call to confirm for specific models."
 - `callStoreLabel` is "Call store". `emailStoreLabel` is "Email store". `directionsLabel` is "Directions".
 - `acknowledgementSubject` is "Your test ride request". BS-3806 reads that subject when it sends the customer email.
+- **Assumption**: The key names and sentences above are the working set until David Tidy supplies the final field names, wording, and translations (his comment of 4 Nov 2026). A rename touches the type, the defaults, and the reader spec only. Translations are Bloomreach content on each shop's channel.
 - **Assumption**: `termsSheetBody` ships as an empty string, because Legal has not published the security-hold clause and the privacy policy link. The reader returns it and logs `testRideConfig.termsSheetBody`.
 
 ### types\bloomreach\VueStorefrontConfigBR.ts
@@ -78,6 +79,7 @@
 - A test can be added that checks a filled `ctaLabel` such as `Ride this week` is returned as stored and **Logger.error** is not called
 - A test can be added that checks a blank `formHeading` returns "Try a Brompton" and logs `testRideConfig.formHeading` once, with no second log on a later read
 - A test can be added that checks an empty `termsSheetBody` returns `''` and logs `testRideConfig.termsSheetBody` once
+- A test can be added that checks a blank `notAvailableMessage` returns the 300-mile sentence from the BS-3799 acceptance criteria and logs `testRideConfig.notAvailableMessage` once
 - A test can be added that checks blank `showingLocationsNear` and `confirmationBody` return their sentences with `[area]` and `[store]` still in place
 ````
 

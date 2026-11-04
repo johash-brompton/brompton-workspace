@@ -4,7 +4,7 @@
   "title": "Sort nearby stores by distance and name",
   "summary": "Find a Store and the future request form use one locale-aware order: nearest shops first, shop name for equal distances, and no Junction pinning.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf origin/dev @ 724f0182",
   "estimate": {
     "total": 2,
     "tier": "M"
@@ -23,7 +23,7 @@
         "files": [],
         "snippets": [],
         "contracts": ["Randem Retail remains the source of nearby stores.", "The search remains a 300-mile point-radius query."],
-        "dependencies": ["BS-3799 supplies the participating-store list used later by the request form."],
+        "dependencies": ["Nothing blocks the finder work. BS-3799's participating-store list is used only by the request form wiring later."],
         "decisions": [],
         "tests": [],
         "markets": "The same nearby-search boundary applies to all 11 storefronts.",
@@ -128,7 +128,7 @@
         "files": [],
         "snippets": [],
         "contracts": ["The request form sorts its participating list directly with the shared comparator.", "The form does not reuse finder membership filtering."],
-        "dependencies": ["BS-3799 provides participating shops.", "BS-3803 creates the Closest store section and mounts the form wiring."],
+        "dependencies": ["BS-3799 provides participating shops, and its helper is not on origin/dev yet.", "BS-3803 creates the Closest store section and mounts the form wiring."],
         "decisions": [],
         "tests": [],
         "markets": "The request form uses the same locale-aware ordering in every storefront.",

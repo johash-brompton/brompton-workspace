@@ -2,7 +2,7 @@
 
 > **Maintenance Rule (`AGENTS.md` §4)**: Always read this index before scanning live repositories. Every page in `.wiki/` must be cataloged here with its category, source repository, last-verified commit SHA, and a one-line summary.
 
-- **Last Wiki Update**: `2026-10-30` (BS-1189 implemented: `fetchpriority` on the checkout logo, CRLF lint trap, measurement still open; earlier 2026-10-28: BS-1189 checkout logo delivery and LCP verification boundary; dashboard design-system page removed; BS-3807 sheet props, error layout, and previous-route gap on [book-a-test-ride.md](domain/book-a-test-ride.md) and [page-surfaces.md](domain/page-surfaces.md); BS-3901 page-width shells; BS-3892 indexing Node 18 and the axios lockfile correction)
+- **Last Wiki Update**: `2026-11-04` (BS-3799 participating-stores helper on [book-a-test-ride.md](domain/book-a-test-ride.md); earlier 2026-10-30: BS-1189 implemented: `fetchpriority` on the checkout logo, CRLF lint trap, measurement still open; earlier 2026-10-28: BS-1189 checkout logo delivery and LCP verification boundary; dashboard design-system page removed; BS-3807 sheet props, error layout, and previous-route gap on [book-a-test-ride.md](domain/book-a-test-ride.md) and [page-surfaces.md](domain/page-surfaces.md); BS-3901 page-width shells; BS-3892 indexing Node 18 and the axios lockfile correction)
 - **Primary Verified Commit (`brompton-vsf`)**: `dev` @ `0a068e28`
 
 ---

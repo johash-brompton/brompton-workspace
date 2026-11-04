@@ -11,7 +11,7 @@
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf origin/dev @ 724f0182",
   "requirementsSummary": {
     "total": 4,
     "green": 4,
@@ -28,11 +28,9 @@
   "wikiStowed": true,
   "implementationOrder": 3,
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
-  "dependsOn": [
-    "BS-3799"
-  ],
+  "dependsOn": [],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-28",
+  "lastUpdated": "2026-11-04",
   "artifacts": {
     "brief": ".scratch/work/BS-3800/brief.md",
     "poQuestions": ".scratch/work/BS-3800/po-questions.md",
@@ -55,12 +53,12 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-10-27T09:28:11.936+0000",
-    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
-    "commentCount": 3,
-    "lastCommentId": "469790",
-    "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-10-21T09:47:00.717+0100",
+    "issueUpdated": "2026-11-04T07:43:11.916+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 4,
+    "lastCommentId": "471948",
+    "lastCommentAuthor": "Kamil Stepien",
+    "lastCommentUpdated": "2026-11-04T07:43:11.916+0000",
     "fieldsHash": {
       "summary": "c34c73bd67e0",
       "description": null,
@@ -68,9 +66,9 @@
       "storyNotes": "54386beac1a3",
       "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-27T09:31:22.390Z",
-    "lastCheckedAt": "2026-10-27T09:31:22.390Z",
-    "lastCheckedSlot": "2026-10-27:afternoon",
+    "lastSyncedAt": "2026-11-04T17:28:29.699Z",
+    "lastCheckedAt": "2026-11-04T17:28:29.699Z",
+    "lastCheckedSlot": "2026-11-04:night",
     "stale": false,
     "pendingChanges": []
   }

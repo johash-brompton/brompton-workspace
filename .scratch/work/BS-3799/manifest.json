@@ -4,23 +4,24 @@
   "title": "Test ride stores: consume participating stores from Randem Retail",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3799",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "DONE",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf dev @ 724f0182",
+  "implementedOn": "brompton-vsf feature/BS-3799-participating-test-ride-stores @ 0d0c3677 (local only, not pushed, no PR)",
   "requirementsSummary": {
-    "total": 4,
-    "green": 4,
+    "total": 3,
+    "green": 3,
     "red": 0
   },
   "openPoQuestionsCount": 0,
   "requirementDelta": {
-    "capturedAt": "2026-10-23",
-    "artifact": "Jira BS-3799 Story Acceptance Criteria, David Tidy 2026-10-22T16:22:17+01:00 (changelog 1187555)",
+    "capturedAt": "2026-11-03",
+    "artifact": "Jira BS-3799 Story Acceptance Criteria, David Tidy 2026-11-03T09:44:30Z (changelog 1195263, scenario 4 struck) after Kamil Stepien comment 471658",
     "supersedes": ".scratch/work/BS-3799-3803-expanded-empty-state-requirements.md (600-mile expanded search, saved 2026-10-22 13:17 IST)",
     "pairedStories": [
       "BS-3803",
@@ -28,45 +29,56 @@
     ]
   },
   "workingFallbackAvailable": false,
-  "wikiStowed": false,
+  "wikiStowed": true,
   "implementationOrder": 2,
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-10-31",
+  "lastUpdated": "2026-11-04",
   "artifacts": {
     "brief": ".scratch/work/BS-3799/brief.md",
     "poQuestions": ".scratch/work/BS-3799/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-3799/jira-tech-analysis.md",
-    "prAndQaHandover": null,
+    "prAndQaHandover": ".scratch/work/BS-3799/pr-and-qa-handover.md",
     "agentTechSpec": ".scratch/work/BS-3799/agent-tech-spec.md",
     "implementationPlan": ".scratch/work/BS-3799/implementation-plan.json"
   },
   "devStoryPoints": {
-    "total": 1.5,
+    "total": 1,
     "tier": "S",
     "baseScopeSp": 1,
     "uiAndSdkSp": 0,
-    "cmsAndExternalSp": 0.5,
+    "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "One new file calls the existing two-flag Book a Test Ride check and maps a complete market list to present, empty, or unknown, with one unit spec. The 0.5 covers the Randem complete-market query on the existing token. The 300-mile request, failure state, message render, and entry-point screens remain with BS-3803, BS-3808, BS-3810, BS-3811, and BS-3812. The nearby search is not used to prove a market is empty.",
+    "rationale": "One new export in helpers/index.ts calls the existing two-flag Book a Test Ride check on the nearby shops, with one unit spec in helpers/. Kamil Stepien removed AC4 on 3 Nov 2026, so the market-availability function and the Randem market query that held 0.5 are gone. The 300-mile request, failure state, and message render remain with BS-3803 and BS-3812. Jira Dev Total SPs still reads 1.5 and needs a manual update.",
     "referenceTickets": [
       "BS-3430 (1.0 SP — grid position for a list-page component)",
       "BS-1461 (1.5 SP — booking option label and English value)"
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-10-22T16:22:17.352+0100",
-    "parentEpicUpdated": "2026-10-13T07:16:03.134+0100",
-    "commentCount": 6,
-    "lastCommentId": "469800",
-    "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-10-21T10:17:12.553+0100",
-    "lastCommentPreview": "Will be using RR for this than Salesforce. @David Tidy will be amending the ticket",
-    "lastSyncedAt": "2026-10-23T09:30:00.000Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.367Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "issueUpdated": "2026-11-04T10:09:30.995+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 9,
+    "lastCommentId": "471947",
+    "lastCommentAuthor": "Kamil Stepien",
+    "lastCommentUpdated": "2026-11-04T07:42:39.725+0000",
+    "fieldsHash": {
+      "summary": "2002348c66b2",
+      "description": null,
+      "acceptanceCriteria": "f58f5df16837",
+      "storyNotes": "f08230727e65",
+      "epicFeatureDescriptions": "0295fb73b89b"
+    },
+    "lastSyncedAt": "2026-11-04T17:01:37.034Z",
+    "lastCheckedAt": "2026-11-04T17:01:37.034Z",
+    "lastCheckedSlot": "2026-11-04:night",
     "stale": false,
     "pendingChanges": []
+  },
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-11-04",
+    "blockerCount": 0
   }
 }

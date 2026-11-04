@@ -65,9 +65,36 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-10-27T11:17:02.939Z",
-    "lastCheckedAt": "2026-10-27T11:17:02.939Z",
-    "lastCheckedSlot": "2026-10-27:afternoon",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-11-04T08:52:17.717Z",
+    "lastCheckedSlot": "2026-11-04:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "EPIC_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-03T09:38:06.098+0000",
+        "summary": "The parent Epic Feature Descriptions were edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-11-04T08:39:18.218+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne This has been tested and confirmed as possible using a weblayer and Bloomreach CRM, so won’t be needed",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      }
+    ]
   }
 }

@@ -1,7 +1,7 @@
 # `BS-1461` — Add missing translations to VSF language file for find a store (Colleague Refinement Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **Status**: `READY_TO_IMPLEMENT` (`6` GREEN / `0` RED Requirements)
+> **Status**: `READY_TO_IMPLEMENT` (`6` GREEN / `0` RED Requirements). Synced 4 November 2026: three Product questions are open, each with a default (see section 4).
 > **Spec basis (26 October 2026)**: The developer closed the open question. This story updates the phrases in the translation sheet. The acceptance criteria of 1 September 2026 still say the copy is entirely in the local language. The defense note is question 2 in section 2.3, and the leftover list is in `agent-tech-spec.md` section 5.
 > **Jira**: [`BS-1461`](https://brompton.atlassian.net/browse/BS-1461) | **Parent Epic**: [`BS-1443`](https://brompton.atlassian.net/browse/BS-1443)
 > **Verified Codebase**: `brompton-vsf` branch `dev` @ `0a068e28` (`2026-10-14`)
@@ -148,10 +148,13 @@ Belgium loads the English dictionary, and a missing phrase falls back to UK Engl
 - **Settled Item 8**: On 26 October 2026 the developer closed the open question. This story updates the phrases named in the translation sheet. The acceptance criteria of 1 September 2026 still say the copy is entirely in the local language. Question 2 in section 2.3 is the note to use if someone later asks why those extra labels were left. The leftover list is in `agent-tech-spec.md` section 5.
 - **Settled Item 9**: On 29 October 2026 the developer accepted the review on PR #1810. Kamil Stepien's review of 28 October 2026 found weak sheet phrases, and Sindujan Krishnamoorthy asked to remove the dictionary spec. Fourteen phrases now differ from the sheet. In German, French, Spanish, Italian, and Dutch the nearby phrase ends with a linking word so it reads into the address. The Dutch Not Sure and heading wording, the Spanish and Italian articles and booking headings, German All Bike Types, and Italian Apply were also corrected. The matrix in section 3 still quotes the sheet wording from refinement. The current values are in the `agent-tech-spec.md` key table, marked `REVIEW`, and in `review-fix-plan.md` section 2. This is a developer and reviewer decision, not a Product confirmation.
 
+- **Settled Item 10**: On 4 November 2026 Kamil Stepien (comment `471942`) reported that David Tidy believes every translation in the sheet is correct. That settles the four cells Kamil queried on 29 October 2026 (comment `471184`): Dutch All Stores `Namiddag`, Italian Electric Bike Retailers `Rivendiri Electric`, Dutch Electric Bike Retailers `Electric Only`, and the blank Japanese Electric Bike Retailers cell. They are Product-confirmed wording. They only reach the page if the store-type dropdown is built on this story (Bucket C, question 1).
+
 ### Bucket B — Technical Feasibility Mismatches (Escalated in `po-questions.md`)
 
-- **None**. The article under the map stays in Bloomreach. That limit is part of the 26 October 2026 scope note in section 2.3.
+- **Three labels missing from the sheet** (question 2): Brompton Bike Hire Dock, Workshop and servicing, Test rides. Kamil asked David on 29 October 2026. David's reply, as reported on 4 November 2026, covers the sheet only. Fallback: leave them in English. The article under the map stays in Bloomreach (26 October 2026 scope note, section 2.3).
 
 ### Bucket C — True Business / Customer Contradictions (Escalated in `po-questions.md`)
 
-- **None**. The sheet-versus-whole-page conflict was closed on 26 October 2026. The defense note is question 2 in section 2.3.
+- **Store-type dropdown** (question 1): The newer instruction is to implement per the sheet, and the sheet has a store-type column. BS-1544, the parked story for the same list, has no acceptance criteria. Default: leave it in English.
+- **Reviewed phrases against the sheet** (question 3): The 29 October 2026 review fixes (14 cells) differ from the sheet that Product has now confirmed. Default: restore the sheet wording.

@@ -2,10 +2,10 @@
   "version": 2,
   "ticketId": "BS-3799",
   "title": "Filter nearby Randem shops for test-ride participation",
-  "summary": "The test-ride request journey receives only nearby shops that pass the existing Book a Test Ride check, and entry points hide when a complete Randem market list has no participating shop. Find a Store keeps its existing filters and state.",
+  "summary": "The test-ride request journey receives only nearby shops that pass the existing Book a Test Ride check. Entry points show in every market since AC4 was removed on 3 Nov 2026. Find a Store keeps its existing filters and state.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
-  "estimate": {"total": 1.5, "tier": "S"},
+  "verifiedCommit": "brompton-vsf dev @ 724f0182",
+  "estimate": {"total": 1.0, "tier": "S"},
   "runtimeNodes": [
     {
       "id": "test-ride-page-submits-location",
@@ -52,31 +52,31 @@
     {
       "id": "helper-filters-test-ride-flag",
       "title": "Participation helper keeps shops that pass both flags",
-      "outcome": "The helper returns the original shop when the Test ride flag and the show-email flag are both true, and the market function maps a complete list to present, empty, or unknown.",
+      "outcome": "The helper returns the original shop when the Test ride flag and the show-email flag are both true.",
       "order": 3,
       "category": "application",
-      "status": "ready",
+      "status": "complete",
       "roles": ["overview", "product", "developer", "qa", "risks"],
       "evidence": {
         "narrative": "The new helper calls the existing Book a Test Ride check and does not edit it. A blank email stays. Finder visibility and store type do not remove a shop that already passed both flags.",
-        "files": [{"path": "composables/useStoreFinder/getParticipatingTestRideStores.ts", "change": "create", "detail": "Export the Test ride filter and getMarketTestRideAvailability."}],
+        "files": [{"path": "composables/useStoreFinder/helpers/index.ts", "change": "modify", "detail": "Add the getParticipatingTestRideStores export. No existing export changes."}],
         "snippets": [
           {
             "id": "get-participating-test-ride-stores",
             "kind": "proposed",
             "language": "ts",
             "title": "Participating test-ride store filter",
-            "code": "export const getParticipatingTestRideStores = (\n  stores: FindNearestStoresResponseItem[] | null | undefined\n): FindNearestStoresResponseItem[] =>\n  (stores ?? []).filter(\n    item => !!item?.locationInformation && checkTestRidesAvailableAtStore(item.locationInformation)\n  );",
+            "code": "export const getParticipatingTestRideStores = (\n  stores: FindNearestStoresResponseItem[] | null | undefined\n): FindNearestStoresResponseItem[] =>\n  (stores ?? []).filter(item => checkTestRidesAvailableAtStore(item?.locationInformation));",
             "sourceSection": "4"
           }
         ],
         "contracts": ["The helper accepts an array, null, or undefined and always returns an array.", "It calls checkTestRidesAvailableAtStore, so both flags are compared without letter-case sensitivity.", "The helper preserves object identity, input order, and the input array.", "It does not read emailAddress, Show_on_Dealer_Locater__c, Level__c, or numeric storeType."],
-        "dependencies": ["Randem must publish the complete market-list operation before the live call is added. The pure functions can land before that path exists."],
-        "decisions": [{"id": "whole-market-hide", "status": "settled", "summary": "Engineering decided on 27 Oct 2026 to keep scenario 4. A complete Randem market list drives the hide. An empty 300-mile nearby response does not. Unknown and Global keep the entry points visible."}],
+        "dependencies": [],
+        "decisions": [{"id": "whole-market-hide", "status": "settled", "summary": "Kamil Stepien removed AC4 on 3 Nov 2026 and David Tidy struck it. Randem Retail cannot list a whole market, so no market function, Randem market query, or Bloomreach switch is built."}],
         "tests": [
-          {"specFile": "tests/unit/composables/useStoreFinder/getParticipatingTestRideStores.spec.ts", "scenario": "Pass shops with both flags true, both flags TRUE, one flag false or missing, and malformed records.", "oracle": "Both-flag records remain in either letter case. A false or missing flag is dropped. Malformed records do not throw. Null, undefined, or empty input returns an empty array."},
-          {"specFile": "tests/unit/composables/useStoreFinder/getParticipatingTestRideStores.spec.ts", "scenario": "Pass a both-flag shop with a blank email, a hidden dealer-locator flag, and no Level__c, plus a Test ride shop whose show-email flag is false.", "oracle": "The both-flag shop remains. The show-email false shop is dropped."},
-          {"specFile": "tests/unit/composables/useStoreFinder/getParticipatingTestRideStores.spec.ts", "scenario": "Pass eligibleA, an ineligible record, and eligibleB.", "oracle": "The result is eligibleA then eligibleB using the original objects, and the input stays unchanged."}
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers/getParticipatingTestRideStores.spec.ts", "scenario": "Pass shops with both flags true, both flags TRUE, one flag false or missing, and malformed records.", "oracle": "Both-flag records remain in either letter case. A false or missing flag is dropped. Malformed records do not throw. Null, undefined, or empty input returns an empty array."},
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers/getParticipatingTestRideStores.spec.ts", "scenario": "Pass a both-flag shop with a blank email, a hidden dealer-locator flag, and no Level__c, plus a Test ride shop whose show-email flag is false.", "oracle": "The both-flag shop remains. The show-email false shop is dropped."},
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers/getParticipatingTestRideStores.spec.ts", "scenario": "Pass eligibleA, an ineligible record, and eligibleB.", "oracle": "The result is eligibleA then eligibleB using the original objects, and the input stays unchanged."}
         ],
         "markets": "The same flag rule applies to all eleven storefronts without reading a storefront name.",
         "security": "The helper logs nothing and callers must not render dealer email from the returned record.",
@@ -121,11 +121,11 @@
         "snippets": [],
         "contracts": ["BS-3812 owns the Bloomreach vue-storefront/config copy and UK English fallback.", "A request failure must show a lookup error, not the no-participating-shops message.", "No second 600-mile search is allowed."],
         "dependencies": ["BS-3803 must implement successful-empty versus request-failure rendering.", "BS-3812 must replace its old default with the scenario 5 sentence."],
-        "decisions": [{"id": "entry-point-visibility", "status": "settled", "summary": "The test ride bar, article card, and bike-page links hide only when the market availability result is empty. A failed market list and the Global storefront leave them visible. The 300-mile message still follows a successful empty nearby search."}],
+        "decisions": [{"id": "entry-point-visibility", "status": "settled", "summary": "The test ride bar, article card, and bike-page links show in every market since AC4 was removed on 3 Nov 2026. The 300-mile message follows a successful empty nearby search."}],
         "tests": [
           {"specFile": "manual-smoke", "scenario": "Submit a place more than 300 miles from every participating test shop after the sibling stories are present.", "oracle": "The page shows the scenario 5 300-mile message and no shop cards."},
           {"specFile": "manual-smoke", "scenario": "Force the Randem nearby request to fail.", "oracle": "The page shows its lookup error and does not claim that no shops offer test rides."},
-          {"specFile": "manual-smoke", "scenario": "Check a market whose complete list has a participating shop, a market whose complete list has none, a failed market list, and the Global shop.", "oracle": "Entry points stay visible for a participating shop, a failed list, and Global. They hide only for a successful empty market list."}
+          {"specFile": "manual-smoke", "scenario": "Open a storefront whose test data has no participating shop.", "oracle": "The test ride bar, article card, and bike-page links still appear."}
         ],
         "markets": "Bloomreach copy is per market with a page-supplied UK English fallback. The helper itself is market-neutral.",
         "security": "The empty state adds no analytics event, PII, cookie, or secret.",
@@ -141,39 +141,18 @@
   ],
   "buildSteps": [
     {
-      "id": "step-1-confirm-whole-market-fallback",
+      "id": "step-1-create-participation-helper",
       "number": 1,
-      "title": "Apply the decided market-availability rule",
-      "outcome": "Scenario 4 stays. The availability result is empty only for a successful complete market list with no participating shop, and entry points hide only in that case.",
-      "status": "ready",
-      "runtimeNodeIds": ["helper-filters-test-ride-flag", "successful-empty-search-shows-local-message"],
-      "roles": ["overview", "product", "developer", "qa", "risks"],
-      "evidence": {
-        "narrative": "Engineering decided on 27 Oct 2026 to keep the whole-market hide and to separate it from the 300-mile message. The pure function can be tested before Randem publishes the list operation.",
-        "files": [],
-        "snippets": [],
-        "contracts": ["Do not call GET /distance/nearby to decide the market.", "Do not add a 600-mile expansion.", "Global and a failed market response stay visible."],
-        "dependencies": ["Randem publishes a complete market list before the live server call is added."],
-        "decisions": [{"id": "scenario-4-resolution", "status": "settled", "summary": "Keep scenario 4. Drive it from a complete Randem market list. Keep scenario 5 for the location search."}],
-        "tests": [],
-        "markets": "The decision affects entry-point visibility across all eleven storefronts.",
-        "security": "The decision introduces no customer-data handling.",
-        "sources": [{"section": "1", "note": "Fallback basis"}, {"section": "5", "note": "RED whole-market blocker"}, {"section": "6", "note": "Market-radius limitation"}]
-      }
-    },
-    {
-      "id": "step-2-create-participation-helper",
-      "number": 2,
       "title": "Create and verify the pure participation helper",
-      "outcome": "The new file keeps shops that pass both flags and maps a complete market list to present, empty, or unknown, without changing shared finder state.",
-      "status": "ready",
+      "outcome": "The new helper export keeps shops that pass both flags, without changing shared finder state.",
+      "status": "complete",
       "runtimeNodeIds": ["helper-filters-test-ride-flag"],
       "roles": ["overview", "developer", "qa", "risks"],
       "evidence": {
-        "narrative": "Write the dedicated tests first, add the minimal direct-import helper, and rerun the finder locking tests.",
+        "narrative": "Write the dedicated tests first, add the minimal helper export in helpers/index.ts, and rerun the finder locking tests.",
         "files": [
-          {"path": "composables/useStoreFinder/getParticipatingTestRideStores.ts", "change": "create", "detail": "Call the existing two-flag Book a Test Ride check and map a complete market list to present, empty, or unknown."},
-          {"path": "tests/unit/composables/useStoreFinder/getParticipatingTestRideStores.spec.ts", "change": "create", "detail": "Cover eligibility, excluded gates, malformed input, null input, order, identity, and immutability."}
+          {"path": "composables/useStoreFinder/helpers/index.ts", "change": "modify", "detail": "Add the getParticipatingTestRideStores export, which calls the existing two-flag Book a Test Ride check on each nearby shop."},
+          {"path": "tests/unit/composables/useStoreFinder/helpers/getParticipatingTestRideStores.spec.ts", "change": "create", "detail": "Cover eligibility, excluded gates, malformed input, null input, order, identity, and immutability."}
         ],
         "snippets": [
           {
@@ -181,15 +160,15 @@
             "kind": "proposed",
             "language": "ts",
             "title": "Participating test-ride store filter",
-            "code": "export const getParticipatingTestRideStores = (\n  stores: FindNearestStoresResponseItem[] | null | undefined\n): FindNearestStoresResponseItem[] =>\n  (stores ?? []).filter(\n    item => !!item?.locationInformation && checkTestRidesAvailableAtStore(item.locationInformation)\n  );",
+            "code": "export const getParticipatingTestRideStores = (\n  stores: FindNearestStoresResponseItem[] | null | undefined\n): FindNearestStoresResponseItem[] =>\n  (stores ?? []).filter(item => checkTestRidesAvailableAtStore(item?.locationInformation));",
             "sourceSection": "4"
           }
         ],
-        "contracts": ["Call checkTestRidesAvailableAtStore on each locationInformation.", "Do not import a logger or useStoreFinder.", "Do not edit an existing barrel or shared helper."],
-        "dependencies": ["The market-availability decision in step 1 is settled. The pure helper does not wait on the unpublished Randem path."],
+        "contracts": ["Call checkTestRidesAvailableAtStore on each locationInformation.", "Do not import a logger or useStoreFinder.", "Add one export to helpers/index.ts. Do not change any existing export."],
+        "dependencies": [],
         "decisions": [],
         "tests": [
-          {"specFile": "tests/unit/composables/useStoreFinder/getParticipatingTestRideStores.spec.ts", "scenario": "Run every section 9 participation fixture.", "oracle": "A shop stays when both flags are true in either letter case. A false or missing flag drops it. A blank email, a hidden dealer-locator flag, and a missing store type do not. Malformed inputs are safe, and output preserves order plus identity."},
+          {"specFile": "tests/unit/composables/useStoreFinder/helpers/getParticipatingTestRideStores.spec.ts", "scenario": "Run every section 9 participation fixture.", "oracle": "A shop stays when both flags are true in either letter case. A false or missing flag drops it. A blank email, a hidden dealer-locator flag, and a missing store type do not. Malformed inputs are safe, and output preserves order plus identity."},
           {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Run the existing finder helper suite.", "oracle": "The Find a Store Test Rides filter remains unchanged."},
           {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Run the existing store finder composable suite.", "oracle": "The 300-mile request and shared refs remain unchanged."},
           {"specFile": "StoreFinderDetails.spec.ts", "scenario": "Run the existing store details suite.", "oracle": "The Book a Test Ride button retains its two-flag rule."}
@@ -200,8 +179,8 @@
       }
     },
     {
-      "id": "step-3-integrate-through-sibling-stories",
-      "number": 3,
+      "id": "step-2-integrate-through-sibling-stories",
+      "number": 2,
       "title": "Integrate the helper through the request-page sibling stories",
       "outcome": "BS-3803 consumes the helper after successful searches, BS-3812 supplies the message, and QA can verify cards, empty state, errors, and unchanged finder behavior.",
       "status": "depends_on",

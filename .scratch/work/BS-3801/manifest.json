@@ -26,14 +26,14 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-28",
+  "lastUpdated": "2026-11-04",
   "jiraSync": {
-    "issueUpdated": "2026-10-27T09:28:12.163+0000",
-    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
-    "commentCount": 2,
-    "lastCommentId": "469803",
-    "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-10-21T10:21:15.036+0100",
+    "issueUpdated": "2026-11-04T08:37:14.764+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 3,
+    "lastCommentId": "471980",
+    "lastCommentAuthor": "David Tidy",
+    "lastCommentUpdated": "2026-11-04T08:36:52.871+0000",
     "fieldsHash": {
       "summary": "c8967caedc0c",
       "description": null,
@@ -41,9 +41,9 @@
       "storyNotes": "b8c3b02eb28f",
       "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-27T10:35:21.524Z",
-    "lastCheckedAt": "2026-10-27T10:35:21.524Z",
-    "lastCheckedSlot": null,
+    "lastSyncedAt": "2026-11-04T17:27:31.421Z",
+    "lastCheckedAt": "2026-11-04T17:27:31.421Z",
+    "lastCheckedSlot": "2026-11-04:night",
     "stale": false,
     "pendingChanges": []
   },

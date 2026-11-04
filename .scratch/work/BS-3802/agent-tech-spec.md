@@ -9,7 +9,7 @@
 ## 1. Executive Summary
 - **Ticket**: `BS-3802` — Request form: choose model(s) of interest
 - **Target Repository**: `brompton-vsf`
-- **Verified Against**: branch `dev` @ commit `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`)
+- **Verified Against**: branch `dev` @ commit `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`); `origin/dev` @ `724f0182` re-checked on 4 Nov 2026 with no diff in `composables/useStoreFinder`, `StoreFinderBTRF`, `StoreFinderCF`, `pages/Product`, or `pages/TestRide`
 - **Dev Total SPs**: `2.5` · **Complexity Tier**: `M`
 - **Specification Basis**: Final Agreed Requirements. David Tidy, 21 Oct 2026 09:59 UK, struck grey-out and Interest only. On 22 Oct 2026 16:24 UK the shop-list scenario keeps stores that stock those exact models and are flagged as Test Ride. On 27 Oct 2026 09:25 UK the first group is named Standard.
 - **One-sentence outcome**: On the Model(s) section of the test-ride request page, the customer picks Any model or one or more of the nine lines, and the Closest store cards keep participating shops listed for every chosen line and flagged for a test ride.
@@ -41,7 +41,7 @@
 
 | Rung | Finding |
 | :--- | :--- |
-| 1. History & Sibling Check | David Tidy struck Interest only and the grey-out scenario at 09:59 UK on 21 Oct 2026. Asitha Navaratne at 10:21 the same morning: "items will not be greyed out". At 16:24 UK on 22 Oct the shop-list scenario requires stores that stock those exact models and are flagged as Test Ride. At 09:25 UK on 27 Oct the first group is named Standard. Feature Descriptions, re-saved 09:19 UK the same day, still puts demo-bike availability by store out of this phase and still says Renewed bikes are not available for test ride. BS-3803 keeps a participating array for this story to narrow. |
+| 1. History & Sibling Check | David Tidy struck Interest only and the grey-out scenario at 09:59 UK on 21 Oct 2026. Asitha Navaratne at 10:21 the same morning: "items will not be greyed out". At 16:24 UK on 22 Oct the shop-list scenario requires stores that stock those exact models and are flagged as Test Ride. At 09:25 UK on 27 Oct the first group is named Standard. Feature Descriptions, re-saved 09:19 UK the same day, still puts demo-bike availability by store out of this phase and still says Renewed bikes are not available for test ride. BS-3803 keeps a participating array for this story to narrow. David Tidy's 4 Nov 2026 08:48 UTC reply on BS-3798 says the model and shop limits already exist and should use the existing calls. That fits this spec: the helper reuses the existing selling flags on the participating list and makes no new call. |
 | 2. Wiki → Graph → Code | `.wiki/domain/book-a-test-ride.md` and `.wiki/invariants/cross-system-contracts.md` match `dev` @ `0a068e28`. The nine labels, the one-line filter, the Test Rides branch, and the overlay select were re-read at the lines in section 2. |
 | 3. Existing Composable / Service | Reuse `StoreAttributeName` and the labels in `ATTRIBUTE_META_CONFIG`. Copy the compare in `hasAttribute` (`helpers/index.ts:49-51`). Do not call `useStoreFinder`, `useRandem`, or `getFilteredStores`. |
 | 4. Platform Native | A native button plus checkboxes. Read `route.query.model` in `setup()` so the first HTML can show the pre-selected line. No new `ssrRef` key. |

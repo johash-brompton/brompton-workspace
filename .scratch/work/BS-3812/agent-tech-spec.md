@@ -12,7 +12,7 @@
 - **Target Repository**: `brompton-vsf`
 - **Verified Against**: branch `dev` @ commit `0a068e28`
 - **Dev Total SPs**: `3.5` · **Complexity Tier**: `M`
-- **Specification Basis**: Final Agreed Requirements. `openPoQuestionsCount` is 0. Legal still publishes `termsSheetBody` before the form goes live. That empty value is the specified state until then.
+- **Specification Basis**: Final Agreed Requirements. `openPoQuestionsCount` is 0. Legal still publishes `termsSheetBody` before the form goes live. That empty value is the specified state until then. Synced 4 Nov 2026: David Tidy will supply final field names, wording, and translations, so the catalogue is the working set. The `notAvailableMessage` default now follows BS-3799 scenario 5.
 - **One-sentence outcome**: Each market's `vue-storefront/config` document can hold the new test ride sentences, and a reader shows the shipped UK English sentence when a key is blank, logging the key name with `Logger.error`.
 
 Bloomreach is the content system. The VSF config is the document `vue-storefront/config`. Vue Storefront, also called Alokai, is the website. The reader does not draw the bar, the card, the request page, or the confirmation panel.
@@ -83,7 +83,7 @@ Quoted defaults are sentences a sibling acceptance criterion already prints. Whe
 | `showingLocationsNear` | Showing locations near [area] | BS-3803 substitutes the place name. This reader returns the template |
 | `locationNotFoundMessage` | We could not find that location. Check it and try again. | BS-3803. The sentence is not quoted |
 | `loadMoreStoresLabel` | Load more stores | BS-3803 |
-| `notAvailableMessage` | Test rides are not available in this market. | BS-3812 and BS-3799. When the sentence appears stays on BS-3799 |
+| `notAvailableMessage` | No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance | BS-3799 scenario 5, as edited by David Tidy on 3 Nov 2026. BS-3803 shows it when the participating-shop helper returns an empty list after a successful nearby search. The earlier default, "Test rides are not available in this market.", belonged to the whole-market hide that Kamil Stepien removed on 3 Nov, so it is retired |
 | `findAStoreLinkLabel` | Find a store | BS-3799 link |
 | `whatToExpectStoreWillContact` | The store will contact you. | BS-3806 and BS-3807 |
 | `whatToExpectIdAndCard` | Bring photo ID and a card. | BS-3806 |
@@ -142,10 +142,11 @@ Do not add `heroImage` or `heroImageAltText`. BS-3801 adds those two fields on t
 ## 5. Technical Blockers & Story Dependencies
 | Item | Status | Impact |
 | :--- | :--- | :--- |
-| Open product questions | Resolved | None. The 9 Oct 2026 acceptance criteria are the build. Asitha's 15 Oct field list has no reply on the ticket. The catalogue in section 3 is the check the brief already made. |
+| Open product questions | Resolved | None. The 9 Oct 2026 acceptance criteria are the build. |
+| Field names, wording, and translations | Owned by David Tidy, does not block | Asitha Navaratne's 15 Oct list asked the team to verify the fields. Kamil Stepien commented on 3 Nov that the story needs fields, and David Tidy replied on 4 Nov that he will provide field names, wording, and translations. The catalogue in section 3 is the working set until David's list arrives. If he renames a key or changes a sentence, the change lands in `VueStorefrontTestRideConfigBR`, `TEST_RIDE_COPY_DEFAULTS`, and `read.spec.ts` only, and sibling stories that call `useTestRideCopy().text(key)` update the key name. Translations are Bloomreach content on each market's channel, never code constants. Re-run `/sync-ticket BS-3812` when David posts. |
 | Legal terms | Open as content, not as a code blocker | `termsSheetBody` ships empty. The form story can open an empty panel. Do not hard-code a privacy URL. |
 | BS-3801 group name | Coordination, does not block this story | BS-3801 `dependsOn` includes `BS-3812`, and its agent spec currently creates `testRidePageConfig` with keys `heading`, `intro`, `closestStoreSectionHeading`, and fallbacks "Model(s)" and "Contact details". This story creates the one group, `testRideConfig`, with `formHeading`, `formIntro`, `modelSectionHeading`, `storeSectionHeading`, and `contactSectionHeading`. BS-3801 adds `heroImage` and `heroImageAltText` on this interface and reads these keys. A second group would split the heading from the rest of the sentences. |
-| BS-3799 not-available timing | Does not block | This story stores `notAvailableMessage` and `findAStoreLinkLabel`. When the sentence shows, and the 300-mile search limit, stay on BS-3799. |
+| BS-3799 and BS-3803 not-available sentence | Does not block | This story stores `notAvailableMessage` and `findAStoreLinkLabel`. BS-3799 scenario 5 sets the sentence, and BS-3803 shows it when `getParticipatingTestRideStores` returns an empty list after a successful nearby search. A failed request is not that case. The whole-market hide is gone, so the bar, card, and links show in every market and read no availability from this story. |
 | BS-3805 and BS-3806 sends | Do not block | `acknowledgementSubject` is the config string. The Engage template body stays in Engage. This story does not call `TestRideService`. |
 | BS-3808, BS-3809, BS-3810, BS-3811 | Do not block | Those stories call `useTestRideCopy().text(...)` for the bar, the tab, the card, and the button. This story does not mount them. |
 | Store-page overlay | Resolved, leave it | `StoreFinderBTRF.vue` stays on `$t` plus the shared marketing getter. |
@@ -198,6 +199,7 @@ Do not add `heroImage` or `heroImageAltText`. BS-3801 adds those two fields on t
 | `tests/unit/composables/useTestRideCopy/read.spec.ts` | `ctaLabel` is `Ride this week` | Returns `Ride this week`. `Logger.error` is not called. Mock `~/composables/useLogger`. |
 | `tests/unit/composables/useTestRideCopy/read.spec.ts` | `formHeading` is `''`, missing, or whitespace. Section `null` counts as missing | Returns `Try a Brompton`. `Logger.error` is called once with `testRideConfig.formHeading` and no other argument. A second read in the same test does not call it again. `resetLoggedTestRideCopyKeys()` runs in `beforeEach`. |
 | `tests/unit/composables/useTestRideCopy/read.spec.ts` | `termsSheetBody` is `''` | Returns `''`. `Logger.error` is called once with `testRideConfig.termsSheetBody`. |
+| `tests/unit/composables/useTestRideCopy/read.spec.ts` | `notAvailableMessage` is blank | Returns "No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance" and logs `testRideConfig.notAvailableMessage` once. The expected sentence is copied from the BS-3799 acceptance criteria, not from the constant. |
 | `tests/unit/composables/useTestRideCopy/read.spec.ts` | `showingLocationsNear` and `confirmationBody` are blank | Returns `Showing locations near [area]` and `[store] will contact you shortly.` The reader does not replace the brackets. |
 
 ### QA smoke (human)
@@ -205,6 +207,7 @@ Do not add `heroImage` or `heroImageAltText`. BS-3801 adds those two fields on t
 - [ ] On the French shop, open that panel. The field labels are still French. The marketing tick still matches the French settings sentence.
 - [ ] In the reader spec, a filled button label is returned unchanged, a blank form heading becomes "Try a Brompton", and the error log names `testRideConfig.formHeading` with no customer name, email, or phone.
 - [ ] With `termsSheetBody` empty, the reader returns an empty string and logs that key. A blank `termsCheckboxLabel` returns "I agree to the test ride terms and conditions".
+- [ ] With `notAvailableMessage` blank, the reader returns the 300-mile sentence above, not "Test rides are not available in this market." Check on the United Kingdom, United States, and Global storefronts, and confirm no `useBloomreachVsfConfig` change falls back to the UK document.
 - [ ] Header, a product page, checkout login, and registration still show their current Bloomreach sentences after a document that omits the new group.
 
 ### Postman
