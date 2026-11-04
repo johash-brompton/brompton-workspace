@@ -27,6 +27,12 @@ Before touching any file in `brompton-vsf`, `brompton-cornerstone`, or `brompton
    - Implement only the `GREEN` requirements first.
 3. **Branch Check**: Verify current branch (`git status` / `git branch`). Run `git fetch --all --prune` first and confirm the base branch matches `origin/dev` (or `origin/development`) before creating the feature branch. Standard convention is branching from `dev`/`development` (`feature/BS-<NUMBER>-<short-slug>`). Never run `git commit` or `git push`.
 4. **Prerequisite Gate**: Read `manifest.json` `dependsOn`. For each prerequisite, read its manifest stage and check that the files or symbols it introduces exist on the current branch. If one is missing, STOP and ask whether to (a) branch from the prerequisite's feature branch, or (b) build only the self-contained parts. Never recreate a prerequisite's file or helper inside this ticket, because two branches would then collide on merge.
+5. **Review Fix Pass Gate**: If `manifest.json` `seniorReview.verdict` is `BLOCKED`, this run is a fix pass, not a fresh build:
+   - Read `.scratch/work/<TICKET-ID>/review-findings.md`. If it is missing, STOP and send the user to `/senior-review <TICKET-ID>`.
+   - Stay on the existing `feature/<TICKET-ID>-*` branch with its local diff. Do not cut a new branch, and do not reset or discard the diff. In the Branch Check, compare the base with `origin/dev` and report any drift without moving the branch.
+   - Work only the listed blockers. For each `code` blocker, run the loop in section 3 with that blocker's **Test that must catch it** as the Red test. For each `decision` blocker, STOP and ask the developer before you touch it.
+   - Gates 0 to 4 still apply. Nits stay untouched unless the developer asks.
+   - In Step 6, update the existing handover. Append one line per blocker to the **Fix Pass Log** in `review-findings.md`. When every `code` blocker is fixed and every `decision` blocker is answered, set `seniorReview.verdict` to `FIXES_APPLIED` and `seniorReview.fixesAppliedAt` to today, keep `workflowStage` at `IN_REVIEW`, and end with `Next: /senior-review <TICKET-ID>`. Otherwise leave the verdict at `BLOCKED` and name what is still open.
 
 ---
 
@@ -90,6 +96,6 @@ Run this after Step 5 passes and before the handover file is finalized. Use the 
 5. Do not submit a form that emails a dealer, takes a payment, or places an order. On a booking story, choose the option, read the outgoing field (the option value or the form state), and stop before send.
 6. Write each check as `PASS`, `FAIL`, or `SKIPPED` with the URL, the `LOCALHOST_ISO_CODE` key, the locale that key loads, and what was on screen.
 
-If any check is `FAIL`, write it into the handover and leave `workflowStage` at `READY_TO_IMPLEMENT`. Set `IN_REVIEW` only when every check passed, or every check was skipped for a reason in this section.
+If any check is `FAIL`, write it into the handover and leave `workflowStage` at `READY_TO_IMPLEMENT`. Set `IN_REVIEW` only when every check passed, or every check was skipped for a reason in this section. In a Review Fix Pass (section 2, gate 5) the stage is already `IN_REVIEW` and stays there: a `FAIL` keeps `seniorReview.verdict` at `BLOCKED` and goes into the Fix Pass Log instead.
 
 **Fail loud**: When the server is up on the wrong language, stop and name the `LOCALHOST_ISO_CODE` value. Do not record a pass for a locale the server did not load.

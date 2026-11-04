@@ -71,6 +71,17 @@
     "frontierEscalationReason": {
       "type": ["string", "null"]
     },
+    "seniorReview": {
+      "type": "object",
+      "description": "Written by /senior-review and /implement-ticket. workflowStage stays IN_REVIEW while blockers are open, so tickets that depend on this one still count it as built. BLOCKED routes the dashboard to /implement-ticket; FIXES_APPLIED routes it back to /senior-review; PASSED goes with DONE.",
+      "required": ["verdict"],
+      "properties": {
+        "verdict": { "type": "string", "enum": ["BLOCKED", "FIXES_APPLIED", "PASSED"] },
+        "reviewedAt": { "type": "string" },
+        "blockerCount": { "type": "integer", "minimum": 0 },
+        "fixesAppliedAt": { "type": ["string", "null"] }
+      }
+    },
     "targetRepositories": {
       "type": "array",
       "items": {
@@ -295,6 +306,11 @@
           "description": "Version 2 adaptive Implementation Blueprint map authored from agent-tech-spec.md and checked by scripts/audit-implementation-blueprint.mjs."
         },
         "prAndQaHandover": { "type": ["string", "null"], "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$" },
+        "reviewFindings": {
+          "type": ["string", "null"],
+          "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$",
+          "description": "Blocker list written by /senior-review when the verdict holds a 🔴 BLOCKER, and read by /implement-ticket in its Review Fix Pass."
+        },
         "postmanCollection": {
           "type": ["string", "null"],
           "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$",

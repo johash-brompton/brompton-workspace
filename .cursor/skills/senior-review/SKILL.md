@@ -23,8 +23,16 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 4: Audit Karpathy Simplicity & Taste (Bloat, dead flags, unnecessary abstractions)
 - [ ] Step 5: Audit 11-Storefront Multi-Market, Env Vars (`NUXT_ENV_*`), and Security/PII/GDPR
 - [ ] Step 5a: Audit new tests for one behavior per case, an oracle from the spec, and a killed mutant on each changed logic or template line
-- [ ] Step 6: Output structured Paged-Senior Verdict (`🔴 BLOCKER`, `🟡 NIT / SMELL`, `🟢 VERIFIED SAFE`). When there is no `🔴 BLOCKER`, set `manifest.json` `workflowStage` from `IN_REVIEW` to `DONE` and update `lastUpdated`. When a blocker exists, leave the stage at `IN_REVIEW`.
+- [ ] Step 6: Output structured Paged-Senior Verdict (`🔴 BLOCKER`, `🟡 NIT / SMELL`, `🟢 VERIFIED SAFE`). When there is no `🔴 BLOCKER`, set `manifest.json` `workflowStage` from `IN_REVIEW` to `DONE`, set `seniorReview` to `{ "verdict": "PASSED", "reviewedAt": "<YYYY-MM-DD>", "blockerCount": 0 }`, and update `lastUpdated`. When a blocker exists, run Step 7.
+- [ ] Step 7 (Blocker Handoff): Read `.scratch/work/_templates/review-findings.template.md` and write `.scratch/work/<TICKET-ID>/review-findings.md` from it, one `### B<n>` section per blocker (overwrite the file on a re-review). Leave `workflowStage` at `IN_REVIEW`. Set `seniorReview` to `{ "verdict": "BLOCKED", "reviewedAt": "<YYYY-MM-DD>", "blockerCount": <n> }`, `artifacts.reviewFindings`, and `lastUpdated`. End the reply with `Next: /implement-ticket <TICKET-ID>`.
 ```
+
+## 2a. Blocker Handoff Rules
+- **Never start the fix yourself.** This skill is read-only for product code. Do not launch `/implement-ticket`, a subagent that edits code, or any write in a product repository. Ship Mode starts only when the developer runs `/implement-ticket` (`AGENTS.md` §1.1).
+- **Keep the stage at `IN_REVIEW`.** The dashboard counts `IN_REVIEW` as built when it checks a dependent ticket's prerequisites, so moving the ticket back to `READY_TO_IMPLEMENT` would mark every dependent as blocked. The `seniorReview.verdict` flag routes the fix.
+- **Mark each blocker's fix kind.** Use `code` when `agent-tech-spec.md` already says what is right. Use `decision` when a person must choose, such as a mutation survivor the spec does not require. `/implement-ticket` stops and asks on every `decision` blocker.
+- **Nits do not block.** A verdict with only `🟡 NIT / SMELL` findings passes. List them in the reply, and do not write `review-findings.md`.
+- **Re-review after a fix pass.** When `seniorReview.verdict` is `FIXES_APPLIED`, read the **Fix Pass Log** in `review-findings.md`, confirm each blocker against the new diff, and then apply Step 6 or Step 7 as usual.
 
 ---
 

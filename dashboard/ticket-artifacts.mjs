@@ -8,7 +8,13 @@ export const TICKET_ARTIFACT_FILES = {
   agentTechSpec: 'agent-tech-spec.md',
   implementationPlan: 'implementation-plan.json',
   prAndQaHandover: 'pr-and-qa-handover.md',
+  reviewFindings: 'review-findings.md',
 };
+
+/** True when /senior-review left blockers that /implement-ticket has not yet fixed. */
+export function hasOpenReviewBlockers(manifest = {}) {
+  return manifest.workflowStage === 'IN_REVIEW' && manifest.seniorReview?.verdict === 'BLOCKED';
+}
 
 /** Drops the UTF-8 BOM that Windows PowerShell 5.1 writes, which JSON.parse rejects. */
 export function stripBom(text = '') {
@@ -20,6 +26,7 @@ export const ARTIFACT_TEMPLATES = {
   jiraTechAnalysis: 'jira-tech-analysis.template.md',
   agentTechSpec: 'agent-tech-spec.template.md',
   prAndQaHandover: 'pr-and-qa-handover.template.md',
+  reviewFindings: 'review-findings.template.md',
 };
 
 /**
