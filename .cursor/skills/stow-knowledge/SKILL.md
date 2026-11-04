@@ -20,6 +20,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 4: Fold new cross-system boundaries or traps into `.wiki/invariants/cross-system-contracts.md`
 - [ ] Step 5: Create or update ADR in `.wiki/decisions/ADR-XXX-<slug>.md` for settled architectural/product decisions
 - [ ] Step 6: Update `.wiki/INDEX.md`, append to `.wiki/LOG.md`, and mark `wikiStowed: true` in `.scratch/work/<TICKET-ID>/manifest.json`
+- [ ] Step 6a (Shipped): When the handover names a PR, read its `state`, `mergeCommit`, and `baseRefName` with a read-only `gh pr view --json` call. If `state` is `MERGED`, set `shippedTo` in the manifest to `"<baseRefName> @ <first 8 of mergeCommit.oid> (<repo short name> #<number>)"`. The Jira check stops reading the ticket only once this is set, and dependent stories stop seeing it as built-but-not-shipped. Leave `shippedTo` unset for an open or closed PR, and say so
 - [ ] Step 6b: If the ticket added or renamed product code and the repository is present, run `.\scripts\graphify-sync.ps1` first, so the new functions and components exist as nodes before Step 7 names them.
 - [ ] Step 7: If `.scratch/graphify/workspace/graphify-out/graph.json` exists, record verified nodes from the workspace root:
   `graphify save-result --question "<ticket topic>" --answer "<summary>" --nodes <key_node_ids> --outcome useful --memory-dir .scratch/graphify/workspace/graphify-out/memory`

@@ -240,6 +240,45 @@
         }
       }
     },
+    "shippedTo": {
+      "type": ["string", "null"],
+      "description": "Set by /stow-knowledge once the PR is merged, for example \"dev @ 1a2b3c4d (vsf #1820)\". DONE only means the local review passed; the Jira check keeps reading a ticket until this is set, and the dashboard names prerequisites that are built but not shipped."
+    },
+    "consumes": {
+      "type": "array",
+      "description": "Cross-story contracts this ticket relies on, each a row in the provider's agent-tech-spec.md `### Cross-story contracts` table. `hash` is the row fingerprint last read; write entries without it and run `node scripts/check-contracts.mjs ack <TICKET-ID>`.",
+      "items": {
+        "type": "object",
+        "required": ["contract"],
+        "properties": {
+          "contract": { "type": "string", "pattern": "^(BS|SEC)-[0-9]+#C[0-9]+$" },
+          "hash": { "type": "string" },
+          "ackedAt": { "type": "string" }
+        }
+      }
+    },
+    "siblingSync": {
+      "type": ["object", "null"],
+      "description": "Written by scripts/check-contracts.mjs (and derived again on every dashboard read). stale is true while a provider row this ticket consumes changed, was removed, or newly names this ticket.",
+      "properties": {
+        "stale": { "type": "boolean" },
+        "pendingChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "from", "contract", "summary"],
+            "properties": {
+              "type": { "type": "string", "enum": ["SIBLING_CONTRACT_CHANGED", "SIBLING_CONTRACT_ADDED", "SIBLING_CONTRACT_REMOVED"] },
+              "from": { "type": "string" },
+              "contract": { "type": "string" },
+              "timestamp": { "type": ["string", "null"] },
+              "summary": { "type": "string" },
+              "recommendedTargets": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
     "jiraSync": {
       "type": ["object", "null"],
       "description": "Read-only Jira baseline snapshot and drift alert state for detecting story edits or new comments after refinement.",

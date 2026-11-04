@@ -63,6 +63,13 @@ A preserve list names functions, exports, and `ssrRef` keys. Name a whole file o
 ### Key contracts (interfaces, `ssrRef` keys, env mappings)
 - `` `<symbol or key>` `` — `` `<path>:<lines>` ``
 
+### Cross-story contracts
+<Only when another story builds on something this story provides: a function, a copy key, a state rule, a route. Delete the heading when none does. This table is the one place the contract is written. A consumer spec cites `BS-XXXX#C1` and lists it in `manifest.consumes`; it does not restate the rule. `scripts/check-contracts.mjs` fingerprints the Provides and Contract cells, so any edit there flags every consumer.>
+
+| ID | Provides | Consumers | Contract |
+| :--- | :--- | :--- | :--- |
+| C1 | <`symbol()` in `path`, or the copy key, or the rule> | <BS-XXXX, BS-YYYY> | <What a consumer may rely on: inputs, outputs, empty and error cases, who renders what> |
+
 ---
 
 ## 5. Technical Blockers & Story Dependencies

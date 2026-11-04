@@ -11,6 +11,7 @@
 //      and has required fields + existing artifact files. No ticket JSON file may start with a UTF-8 BOM.
 //   4b. Product Owner fences: a closed fence stays plain prose of one or two sentences.
 //   4c. Prose tells: brief.md sections 1, 2, 4 and the Product Owner fence (errors fail, warnings print).
+//   4d. Cross-story contracts: tables parse and consumes references resolve (sibling changes print).
 //   5. Jira MCP sync: parseAgentMcpPayload, baseline + stale diff via BROMPTON_TEST_MCP_JSON fixture.
 
 import fs from 'node:fs';
@@ -337,6 +338,24 @@ if (tellAudit.status === 0) {
   fail(`audit-prose-tells.mjs exited with ${tellAudit.status}: ${tellAudit.stderr || tellSummary} Run \`npm run prose:audit\` for details.`);
 }
 
+// 4d. Cross-story contracts: bad tables and references fail, sibling changes print -----
+console.log('\n== 4d. Checking cross-story contracts (scripts/check-contracts.mjs)');
+const { computeContractState, siblingSyncFor } = await import(
+  pathToFileURL(path.join(WORKSPACE, 'scripts', 'check-contracts.mjs')).href
+);
+const contractState = computeContractState(workDir);
+for (const error of contractState.errors) fail(`${error.ticketId}: ${error.code} ${error.message}`);
+for (const warning of contractState.warnings) console.log(`  [WARN] ${warning.ticketId}: ${warning.code} ${warning.message}`);
+const siblingStale = [...contractState.tickets.keys()].filter((id) => siblingSyncFor(contractState, id).stale);
+if (!contractState.errors.length) {
+  const contractCount = [...contractState.state.values()].reduce((n, s) => n + s.provides.length, 0);
+  pass(
+    `${contractCount} contract(s) parse and every consumes entry resolves${
+      siblingStale.length ? `. Sibling changes waiting on ${siblingStale.join(', ')}: run /sync-ticket` : ''
+    }`
+  );
+}
+
 // 5. Jira MCP drift detector (fixture-backed) ---------------------------------------------
 console.log('\n== 5. Jira MCP sync (dashboard/jira-sync.mjs)');
 const jiraSyncUrl = path.join(WORKSPACE, 'dashboard', 'jira-sync.mjs');
@@ -444,6 +463,7 @@ async function runLiveBotChecks() {
     'scripts/implementation-plan.test.mjs',
     'scripts/audit-po-questions.test.mjs',
     'scripts/audit-prose-tells.test.mjs',
+    'scripts/check-contracts.test.mjs',
     'dashboard/agent-runner.test.mjs',
     'dashboard/request-guard.test.mjs',
     'dashboard/robot-render-policy.test.mjs',

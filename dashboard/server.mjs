@@ -5,6 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as jiraSync from './jira-sync.mjs';
+import { computeContractState, siblingSyncFor } from '../scripts/check-contracts.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
@@ -360,6 +361,19 @@ function unmetDependencies(manifest) {
   });
 }
 
+/** Prerequisites that count as built but are not on dev yet (no `shippedTo` in their manifest). */
+function unshippedDependencies(manifest) {
+  const deps = Array.isArray(manifest.dependsOn) ? manifest.dependsOn : [];
+  return deps.filter((depId) => {
+    try {
+      const dep = JSON.parse(stripBom(fs.readFileSync(path.join(SCRATCH_WORK_DIR, depId, 'manifest.json'), 'utf8')));
+      return ['IN_REVIEW', 'DONE'].includes(dep.workflowStage) && !dep.shippedTo;
+    } catch {
+      return false; // unmetDependencies already reports a missing manifest
+    }
+  });
+}
+
 function getRecommendedAction(manifest) {
   const action = computeRecommendedAction(manifest);
   const idx = STAGE_ORDER.indexOf(manifest.workflowStage);
@@ -392,6 +406,16 @@ function computeRecommendedAction(manifest) {
       label: 'Jira story updated: review changes and sync docs',
       guidance:
         'New Jira comments or edits were found. Open the notification bell to review them, then run /sync-ticket before the next step.',
+    };
+  }
+  if (manifest.siblingSync?.stale === true) {
+    const from = [...new Set((manifest.siblingSync.pendingChanges || []).map((c) => c.from))];
+    return {
+      slashCommand: `/sync-ticket ${id}`,
+      secondaryCommand: `/teach-me ${id}`,
+      model: manifest.recommendedModel || 'Tier Standard',
+      label: 'Sibling story changed: sync the contract it provides',
+      guidance: `${from.join(', ') || 'A sibling story'} changed a contract this story relies on. Run /sync-ticket before the next step.`,
     };
   }
   switch (manifest.workflowStage) {
@@ -452,10 +476,12 @@ function computeRecommendedAction(manifest) {
         label: 'Implement ticket changes',
         guidance: (() => {
           const unmet = unmetDependencies(manifest);
+          const unshipped = unshippedDependencies(manifest);
           const base = 'Run unit tests and implement the code changes for this story.';
-          return unmet.length
-            ? `${base} Prerequisite stories not yet finished: ${unmet.join(', ')}. Confirm the branch base before you start.`
-            : base;
+          const notes = [];
+          if (unmet.length) notes.push(`Prerequisite stories not yet finished: ${unmet.join(', ')}.`);
+          if (unshipped.length) notes.push(`Built but not on dev yet: ${unshipped.join(', ')}.`);
+          return notes.length ? `${base} ${notes.join(' ')} Confirm the branch base before you start.` : base;
         })(),
       };
     case 'IN_REVIEW':
@@ -542,7 +568,7 @@ function normalizeTicketType(manifest, briefMarkdown = '') {
 // Matches .wiki/INDEX.md. The older c95612fb snapshot was retired because two of its claims were wrong.
 const DEFAULT_VERIFIED_COMMIT = 'dev @ 0a068e281f008dd6860dc5165d2b8417fcaded02';
 
-async function loadTicket(ticketId, includeFullArtifacts = false) {
+async function loadTicket(ticketId, includeFullArtifacts = false, contractState = null) {
   const ticketDir = path.join(SCRATCH_WORK_DIR, ticketId);
   const manifestPath = path.join(ticketDir, 'manifest.json');
   const rawManifest = await readSafeText(manifestPath);
@@ -556,6 +582,9 @@ async function loadTicket(ticketId, includeFullArtifacts = false) {
   const { brief } = artifacts;
 
   manifest.ticketType = normalizeTicketType(manifest, brief);
+  // Sibling contract drift is derived on every read, so a stale or missing siblingSync on disk never hides it.
+  const siblingSync = siblingSyncFor(contractState || computeContractState(SCRATCH_WORK_DIR), ticketId);
+  if (siblingSync.stale || manifest.siblingSync) manifest.siblingSync = siblingSync;
 
   const copyBlocks = extractCopyBlocks(artifacts);
   const briefStructured = parseBriefSections(brief);
@@ -602,10 +631,11 @@ async function listAllTickets() {
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     const tickets = [];
+    const contractState = computeContractState(SCRATCH_WORK_DIR);
     for (const id of ticketDirs) {
       // One unreadable manifest must not blank every other ticket.
       try {
-        const t = await loadTicket(id, true);
+        const t = await loadTicket(id, true, contractState);
         if (t) tickets.push(t);
       } catch (err) {
         console.error(`[dashboard] Skipped ${id}: .scratch/work/${id}/manifest.json is not valid JSON (${err.message})`);
