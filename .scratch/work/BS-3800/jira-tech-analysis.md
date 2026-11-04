@@ -12,11 +12,10 @@
 
 ````markdown
 ### composables\useStoreFinder\helpers\nearestStoreOrder.ts
-- These changes land once BS-3799 is merged.
 - A new file should export **compareStoresByDistanceThenName**, which orders by distance and uses `localeCompare` on the shop name for an equal distance
   - The locale is `en-GB` when the caller passes none, and a missing name sorts last
 - **getJunctionStoreLabel** should return `marker_image_alt`, which is `Brompton Junction Store`, for a Junction shop and `null` for every other accreditation
-- Both functions should be exported for BS-3803, which uses them on the request form
+- Both functions should be exported for BS-3803, which uses them to sort the participating shops from BS-3799 on the request form
 - `marker_image_alt` in `composables/useStoreFinder/assets/index.ts` will have to be maintained as-is
 
 ### composables\useStoreFinder\helpers\index.ts

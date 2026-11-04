@@ -1,9 +1,9 @@
 # ADR-001 — Nearest shop first on Find a Store and the test ride form
 
-- **Status**: Accepted by Product (Dave, 22 Oct 2026). Absent from `brompton-vsf` branch `dev` @ `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`).
+- **Status**: Accepted by Product (Dave, 22 Oct 2026). Confirmed again in Jira on 4 Nov 2026 (David Tidy on BS-3798: "The Junction pinning has been requested to be removed"). Absent from `brompton-vsf` `origin/dev` @ `724f0182` (full `724f01820f0c21bedb9158ce753da36927e2abad`). The sort, label, and test lines cited below are unchanged between `0a068e28` and `724f0182`.
 - **Ticket**: [BS-3800](https://brompton.atlassian.net/browse/BS-3800)
 - **Parent**: [BS-3798](https://brompton.atlassian.net/browse/BS-3798)
-- **Depends on**: BS-3799 (which shops participate), BS-3803 (where the form gets a place, and the Closest store section)
+- **Build order**: The Find a Store half (sort, label, tests) needs neither BS-3799 nor BS-3803. Only the request-form wiring needs BS-3799 (which shops participate) and BS-3803 (where the form gets a place, and the Closest store section). BS-3799's helper `getParticipatingTestRideStores` exists only on the local branch `feature/BS-3799-participating-test-ride-stores` @ `0d0c3677` (now in `composables/useStoreFinder/helpers/index.ts:121-124`, verified 2026-11-04) and only filters; it does not sort.
 
 ## Context
 

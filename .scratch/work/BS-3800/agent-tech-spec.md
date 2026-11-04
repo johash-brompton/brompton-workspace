@@ -3,14 +3,15 @@
 > **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact file paths, line ranges, interfaces, and Red-Green verifier steps.
 > **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier M).
 > **Model Fit**: Tier Standard. Single repository. No checkout or payment change.
-> **Regenerated**: 27 Oct 2026. The Epic now identifies prototype v1.8 as the current visual reference, and BS-3800 moved to "Ready for Sprint Planning!". The requirements and implementation contract did not change. Code evidence remains verified against `dev` at `0a068e28`.
+> **Synced**: 4 Nov 2026. Kamil Stepien assigned the start to Asitha Navaratne, and David Tidy confirmed on BS-3798 that Junction pinning is removed. The requirements and implementation contract did not change. The dependency wording did: BS-3799 is not a prerequisite for the Find a Store half (§5). Code evidence was re-checked against `origin/dev` @ `724f0182`; none of the cited files differ from `0a068e28`.
+> **Earlier sync**: 27 Oct 2026. The Epic named prototype v1.8 as the visual reference, and BS-3800 moved to "Ready for Sprint Planning!".
 
 ---
 
 ## 1. Executive Summary
 - **Ticket**: `BS-3800` — Store sorting: nearest first, remove Junction pinning (form and store finder)
 - **Target Repository**: `brompton-vsf`
-- **Verified Against**: branch `dev` @ commit `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`)
+- **Verified Against**: `origin/dev` @ commit `724f0182` (full `724f01820f0c21bedb9158ce753da36927e2abad`). Line numbers first read at `0a068e28` and unchanged.
 - **Dev Total SPs**: `2.0` · **Complexity Tier**: `M`
 - **Specification Basis**: Product confirmed (Dave, 22 Oct 2026). Nearest shops come first on Find a Store and on the form, and equal distances sort alphabetically by `storeName`.
 - **One-sentence outcome**: Find a Store sorts every filter by distance and then shop name with no Junction pin, its result cards show "Brompton Junction Store" on Junction shops, and the "Closest store" section of the request page uses the same compare and pre-selects the nearest participating shop.
@@ -121,10 +122,12 @@ When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exis
 | Item | Status | Impact |
 | :--- | :--- | :--- |
 | Find a Store order | **Resolved** (Dave, 22 Oct 2026) | Implement nearest-first in `getFilteredStores` for every filter. |
-| BS-3799 participating shops | Not on this branch | The compare takes whatever list BS-3799 produces; this story does not reimplement participation rules. |
+| BS-3799 participating shops | **Not a prerequisite for the finder half.** Only the form wiring uses it. `getParticipatingTestRideStores` is on local branch `feature/BS-3799-participating-test-ride-stores` @ `0d0c3677`, not on `origin/dev` @ `724f0182`, and it only filters. | Build and ship the finder sort, the label, and the three locking tests from `origin/dev` now. The form sorts the BS-3799 result with `compareStoresByDistanceThenName` later. Both stories edit `helpers/index.ts` in different hunks (BS-3799 adds an export after `checkTestRidesAvailableAtStore`; this story changes the sort and signature), so expect a trivial merge. Do not branch from or copy the BS-3799 helper. |
 | BS-3803 "Closest store" section | Depends on this story | Export the compare and label for BS-3803; the form wiring lands when that section exists. |
 | `DEFAULT_JUNCTION_PRIORITY_RADIUS` | Live on `dev` | Leave the constant and the metafield read in place; both stop affecting order. |
-| Jira delta sync | **Resolved on 27 Oct** | A direct read-only Jira check confirmed that the Epic only replaced the prototype reference and BS-3800 only changed Sprint. The acceptance criteria, comments, Product decision, and implementation contract remain unchanged. |
+| Jira story text still contradicts | Open in Jira, settled here | The Jira story note still says "This should not change current store finder behaviour", and the Technical Analysis field says TBD. Dave (22 Oct), Asitha (21 Oct comment) and David Tidy (4 Nov, BS-3798) all say Junction pinning goes. Follow AC2 and this spec, not the note. |
+| Jira delta sync (4 Nov) | **Resolved** | Epic Feature Descriptions edited 3 Nov: scope bullet and [A5] still say distance-only on both lists with the Junction label. The edit diff was not read, so no other change is ruled out. Kamil's comment only assigns the start. |
+| Jira delta sync (27 Oct) | **Resolved on 27 Oct** | A direct read-only Jira check confirmed that the Epic only replaced the prototype reference and BS-3800 only changed Sprint. The acceptance criteria, comments, Product decision, and implementation contract remain unchanged. |
 
 ---
 

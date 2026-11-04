@@ -141,7 +141,7 @@
         "snippets": [],
         "contracts": ["Use code key spelling and preserve blank or excluded sheet cells."],
         "dependencies": ["The approved translation sheet supplies the wording."],
-        "decisions": [{"id": "translation-scope", "status": "settled", "summary": "This fallback implements the phrases present in the sheet and records the remaining untranslated areas for later stories."}, {"id": "review-copy-override", "status": "settled", "summary": "After review on 29 October 2026, 14 sheet phrases were corrected and the dictionary spec was removed."}],
+        "decisions": [{"id": "translation-scope", "status": "settled", "summary": "This fallback implements the phrases present in the sheet and records the remaining untranslated areas for later stories."}, {"id": "review-copy-override", "status": "open", "summary": "After review on 29 October 2026, 14 sheet phrases were corrected. On 4 November 2026 Product confirmed the sheet and asked for the sheet wording. Default: restore the sheet wording. Question 3 in po-questions.md."}, {"id": "store-type-dropdown", "status": "open", "summary": "The sheet has a store-type column and BS-1544 is parked. Default: leave the dropdown in English. Question 1 in po-questions.md."}, {"id": "labels-not-in-sheet", "status": "open", "summary": "Brompton Bike Hire Dock, Workshop and servicing, and Test rides have no sheet wording. Default: stay in English. Question 2 in po-questions.md."}],
         "tests": [],
         "markets": "Only Germany, France, Spain, Italy, the Netherlands, and Japan receive dictionary changes.",
         "security": "This step changes static copy and introduces no customer data.",

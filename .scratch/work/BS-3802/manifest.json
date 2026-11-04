@@ -11,7 +11,7 @@
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28 (re-checked at 724f0182)",
   "requirementsSummary": {
     "total": 7,
     "green": 7,
@@ -26,7 +26,7 @@
     "BS-3801"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-28",
+  "lastUpdated": "2026-11-04",
   "artifacts": {
     "brief": ".scratch/work/BS-3802/brief.md",
     "poQuestions": ".scratch/work/BS-3802/po-questions.md",
@@ -48,22 +48,22 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "issueUpdated": "2026-11-04T08:37:22.587+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 2,
+    "lastCommentId": "469804",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-10-21T10:21:48.761+0100",
     "fieldsHash": {
-      "summary": null,
+      "summary": "2dce4dd77981",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "c78ed570ed66",
+      "storyNotes": "3624e734faf8",
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.266Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.374Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-11-04T17:21:36.980Z",
+    "lastCheckedAt": "2026-11-04T17:21:36.980Z",
+    "lastCheckedSlot": "2026-11-04:night",
     "stale": false,
     "pendingChanges": []
   }

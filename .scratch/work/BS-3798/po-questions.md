@@ -9,27 +9,7 @@
 ````markdown
 ## Questions for Product (BS-3798)
 
-I've reviewed the online test ride feature, the child stories, the prototype, and how the website works today. Four points still describe different outcomes for the customer. Could you confirm which behaviour you want so we can build from one version?
-
-Question 5 is closed. On 15 Oct 2026 you confirmed that the test ride form asks for location permission and presents the browser prompt.
-
-### 1. Order of shops on Find a store
-
-- **Option A (Nearest shop first on both lists)**: On the test ride form and on Find a store, the closest shop is first. A Brompton Junction shop sits further down when another shop is closer. The Brompton Junction label stays on Junction shops.
-- **Option B (Leave Find a store as it is)**: The test ride form lists the closest participating shop first. Find a store keeps today's order, where a Junction shop can stay above a closer shop.
-
-**Why we need a decision**: The sorting story's acceptance criteria, and the feature description saved later the same day, say both lists are nearest-first. A note on that story, saved the same minute as the acceptance criteria, says Find a store should keep its current behaviour.
-
-**Recommended fallback if we need to proceed before a decision**: Option A. The later feature description and the acceptance criteria agree, and the Junction label stays either way.
-
-### 2. What choosing a model does to the shop list
-
-- **Option A (Tell the shop only)**: The customer can pick one or more models, or Any model. Every participating shop stays on the list. Nothing is greyed out. The email tells the shop which models the customer hopes to ride. Renewed bikes are not offered.
-- **Option B (Narrow the list to shops listed for those ranges)**: After the customer picks models, they only see shops that are listed as selling those ranges. If they pick a shop first, ranges that shop is not listed as selling are greyed out and cannot be selected.
-
-**Why we need a decision**: The model story contains both behaviours. We can tell which ranges a shop is listed as selling. We cannot see whether a demo bike is in that shop today, and the feature says demo-bike availability is out of scope for this phase.
-
-**Recommended fallback if we need to proceed before a decision**: Option A. That is the original scenario, and it matches the out-of-scope line on demo bikes.
+I've reviewed the online test ride feature, the child stories, the prototype, and how the website works today. Two points still describe different outcomes for the customer. Could you confirm which behaviour you want so we can build from one version? The numbers match the earlier thread on this epic.
 
 ### 3. When the test ride bar appears on an article
 
@@ -45,7 +25,7 @@ Question 5 is closed. On 15 Oct 2026 you confirmed that the test ride form asks 
 - **Option A (Always show the entry points)**: The bar, the article card, and the bike-page links always show. If the search finds no participating shop near the place we are using, the form says a test ride is not available near them and links to Find a store.
 - **Option B (Hide the entry points when the market's usual city has none)**: If a search around that market's usual city finds no participating shop, hide the bar, the article card, and the bike-page links, and show the not-available message on the form.
 
-**Why we need a decision**: The website can look for shops inside a 300-mile circle around one place. An empty result means there is no participating shop near that place. It does not mean the whole country has none. In a large market such as the United States, a shop far from the usual starting city can sit outside that first search.
+**Why we need a decision**: The shop list story dropped its whole-market rule on 3 Nov, but the bar story and the bike page story still say to hide their entry points when the market has no participating shop. The website can look for shops inside a 300-mile circle around one place. An empty result means there is no participating shop near that place. It does not mean the whole country has none. In a large market such as the United States, a shop far from the usual starting city can sit outside that first search.
 
 **Recommended fallback if we need to proceed before a decision**: Option A. We only claim "none near this place", which is what the search can actually tell us.
 ````
@@ -66,22 +46,20 @@ Question 5 is closed. On 15 Oct 2026 you confirmed that the test ride form asks 
 - **Article card at halfway**: Developer note on BS-3810 asks us to choose the mechanism. Block guides: insert after the middle block (`RenderContent.vue`). HTML articles (`BlogArticle.vue`, `SalesforceArticle.vue`): insert after the nearest paragraph around halfway. Do not ask Product to choose the mechanism.
 - **Model-line pre-selection data**: BigCommerce `Product` has no line enum. Under Option A, match the product name or `BRAND__Text` against the known line labels. No match leaves Any model.
 - **UK copy fallback**: Build it in the new test-ride config reader. `useBloomreachVsfConfig` does not fall back to UK English today. Log a missing key at error level.
-- **Asitha Technical Analysis**: Cleared back to TBD on 13 Oct for BS-3799, BS-3800, BS-3801, BS-3805, BS-3807, and BS-3808. BS-3802 still says "Stores will have to be filtered by exact model as well" (13 Oct 07:05). That is a lean toward Option B of question 2, and it does not remove the Interest only scenario, so the question still stands.
+- **Asitha Technical Analysis**: Cleared back to TBD on 13 Oct for BS-3799, BS-3800, BS-3801, BS-3805, BS-3807, and BS-3808. BS-3802 still says "Stores will have to be filtered by exact model as well" (13 Oct 07:05). David's 4 Nov answer on question 2 now settles this in favour of filtering by the existing calls.
 
 ### Technical Mapping for Each Open Question
 
-- **Question 1 Technical Impact**:
-  - **If Option A is chosen**: Change the All Stores branch of `getFilteredStores` in `brompton-vsf/composables/useStoreFinder/helpers/index.ts` so Junction distance no longer outranks a closer shop. Add an alphabetical tie-break. Update `tests/unit/composables/useStoreFinder/helpers.spec.ts` (Junction-at-30-before-retailer-at-5) and `useStoreFinder.spec.ts` (metafield radius cases). Map and result list both read `sf_results`, so they follow together.
-  - **If Option B is chosen**: Add a flag so only the test-ride page skips Junction pinning. Leave the All Stores path and those locking tests unchanged. The form still pre-selects the nearest participating shop and tie-breaks by name.
-- **Question 2 Technical Impact**:
-  - **If Option A is chosen**: Multi-select writes the chosen labels into the dealer email and the Engage `bike_type` string. The shop query stays "test ride + email". No change to `getFilteredStores` bike filtering for Find a store.
-  - **If Option B is chosen**: Filter with the existing dealer-line attributes (`C_Line_Dealer__c` and the rest of `ATTRIBUTE_META_CONFIG`). Case-insensitive `true`, consistent with the button. Do not call a stock endpoint. `Electric_A_Line` is not in the map and is not in the story. Grey-out state lives in the form only.
 - **Question 3 Technical Impact**:
   - **If Option A is chosen**: Home mounts the bar in `layouts/default.vue` on load. Article pages mount it after an 80% scroll listener and unmount or hide it on leave. Inline card is separate. Category routes and the product page do not mount it. Session minimise (BS-3809) applies to whichever surface is showing the bar.
   - **If Option B is chosen**: Home and article pages mount the bar on load. The 80% scenario in BS-3810 is dropped. The halfway card still ships.
 - **Question 4 Technical Impact**:
   - **If Option A is chosen**: Bar, card, and product-page links render in all 11 storefronts. The form's empty state uses the config "not available" copy plus a link to `/find-a-store` when the 300-mile result has no participating shop. Global still has commerce switched off, so the product-page links only matter on storefronts that render the bike page.
   - **If Option B is chosen**: On each storefront, run the existing default-city search and hide the entry points when that circle has no participating shop. Document the false hide for shops outside the circle, especially the United States around New York. The form page still needs the empty copy for a postcode search that returns nothing.
-### Answered question (do not re-ask)
+### Answered questions (do not re-ask)
+
+- **Question 1, answered 4 Nov 2026 08:46 UTC by David Tidy**: Junction pinning on Find a store "has been requested to be removed", so the nearest shop comes first. This matches Option A and [ADR-001](../../../.wiki/decisions/ADR-001-nearest-store-order.md), which records the earlier 22 Oct confirmation and the alphabetical tie-break. Change `getFilteredStores` for both lists and update the locking specs named in the ADR.
+- **Question 2, answered 4 Nov 2026 08:48 UTC by David Tidy**: He believes that choosing a model already limits the shops to those that stock it, and that choosing a shop already limits the models to those it stocks. The same calls apply with a different UX, so Option B with existing calls. In code, `getFilteredStores` already filters by `bikeType` through `hasAttribute` on the dealer-line flags (`composables/useStoreFinder/helpers/index.ts:109-110`, `origin/dev`). Reuse that, call no stock endpoint, and keep grey-out state in the form only. Dealer-line flags show ranges sold, not demo bikes on the floor. The BS-3802 "Interest only" scenario is superseded by this answer, but the story text still carries it. David wrote "I believe", so confirm in refinement that he accepts the dealer-line flag as "stocks".
+- **Question 4, narrowed 3 Nov 2026**: Kamil Stepien removed AC4 (market with no participating stores) from BS-3799, so the form always opens and shows the not-available state when a search is empty. The bar story BS-3808 and the bike page story BS-3811 still carry a hide-when-market-empty scenario, and Asitha's 21 Oct note on BS-3811 says David would request an API from Randem Retail for it. That part stays open.
 
 - **Question 5, answered 15 Oct 2026**: Present the browser location prompt when the BS-3803 location section opens, using `getCurrentPosition` with the options already in `StoreFinderForm.vue:233-237`. On allow, reverse-geocode and search from that point. On deny, an unsupported browser, a timeout, or a country outside the storefront's service countries, show the existing message and search `storeFinderDefaultLocations`. Find a Store still prompts only from its location button. Do not call `useStoreFinder()` from the new page.

@@ -3,9 +3,9 @@
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
 > **Status**: `READY_TO_IMPLEMENT` (7 GREEN / 0 RED Requirements)
 > **Jira**: [BS-3802](https://brompton.atlassian.net/browse/BS-3802) | **Parent Epic**: [BS-3798](https://brompton.atlassian.net/browse/BS-3798)
-> **Verified Codebase**: `brompton-vsf` branch `dev` @ `0a068e28` (`2026-10-15`)
+> **Verified Codebase**: `brompton-vsf` branch `dev` @ `0a068e28` (`2026-10-15`); re-checked at `origin/dev` @ `724f0182` (`2026-10-27`), no change in the files cited below
 
-David Tidy closed the shop-list choice on this story on 21 and 22 Oct 2026. The parent feature pack may still show the older question until that pack is synced.
+David Tidy closed the shop-list choice on this story on 21 and 22 Oct 2026. On 4 Nov 2026 at 08:48 UTC he answered the matching question on the parent epic: he believes the model-to-shop and shop-to-model limits already exist and "should use the existing calls". That matches the design below, so nothing is reopened.
 
 ---
 
@@ -197,6 +197,8 @@ flowchart TD
 - **The prototype link does not reopen the shop list**: The 09:19 save marked prototype 1.4 "DO NOT USE" and pointed at prototype 1.8. The child scenarios from 21 and 22 Oct are the customer behaviour.
 - **Bike-page pre-select is a known line on the link**: [BS-3811](https://brompton.atlassian.net/browse/BS-3811) Technical Analysis says that story handles the redirect with a query parameter. This story pre-selects one of the nine labels and allows more. A missing or unknown label shows Any model. The product has no line enum, so the mapping is name and `BRAND__Text`, with the longer Electric name winning.
 - **The email and the profile receive the labels later**: [BS-3804](https://brompton.atlassian.net/browse/BS-3804) and [BS-3805](https://brompton.atlassian.net/browse/BS-3805). This story keeps the selected labels, or Any model, for those stories to send.
+- **Epic reply on 4 Nov 2026 (David Tidy, 08:48 UTC, reply to Johash Perera's question 1 on BS-3798)**: He believes that choosing a model already limits the shops returned, that choosing a shop already limits the models shown, and that this story only presents it differently and "should use the existing calls". Checked against `origin/dev` @ `724f0182`. Model to shops is true for one line at a time: Find a Store keeps a shop when that line's flag lowercases to `true` (`composables/useStoreFinder/helpers/index.ts:109-111`). Shop to models is true on the shop-page overlay, which hides lines whose flag is not exactly `true` (`StoreFinderBTRF.vue:158-162`); it hides, it does not grey out. Both read the same flags, such as `C_Line_Dealer__c`, which say the shop is listed as selling that range and say nothing about a demo bike on the floor. "Existing calls" holds: this story makes no new Randem or Salesforce call and filters the participating list [BS-3803](https://brompton.atlassian.net/browse/BS-3803) already holds. Two parts of the claim do not carry over. The existing filter takes one line, so choosing several needs the new helper. The store-first narrowing of models stays out because David struck that scenario on 21 Oct 2026 and no scenario has been re-added. The old "only tell the shop, or limit the shops" question is therefore answered in favour of limiting the shops, which is Bucket A. The same epic reply also drops Junction pinning, which belongs to BS-3803 and not this story.
+- **Jira Story Points set to 4.5 (David Tidy, 4 Nov 2026 08:37 UTC)**: A sizing field edit, not a requirement. Our Dev Total stays 2.5.
 - **AND versus OR is settled with the shop list**: "Those exact models" means the shop is listed for every selected line. A shop listed for only one of them stays off the list.
 
 ### Bucket B — Technical Feasibility Mismatches (Escalated in `po-questions.md`)

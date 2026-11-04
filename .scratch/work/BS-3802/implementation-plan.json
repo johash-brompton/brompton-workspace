@@ -4,7 +4,7 @@
   "title": "Choose test-ride models and narrow participating shops",
   "summary": "Customers choose Any model or one or more bike lines. Chosen lines keep participating shops listed for every line and flagged for a test ride, and every line stays clickable.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28 (re-checked at 724f0182)",
   "estimate": {
     "total": 2.5,
     "tier": "M"

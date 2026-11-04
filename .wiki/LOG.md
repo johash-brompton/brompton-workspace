@@ -971,6 +971,16 @@
 - **Verified**: Blueprint audit tests 22/22 (6 new), implementation-plan and PO audit tests 7/7 each. Eight mutants of the new checks each fail a test. Across all 16 ticket blueprints, `PRESERVE_CONFLICT` fired only on BS-3799 (now fixed), and putting the old line back fails it again. `FOLLOWS_MISSING` warns on 26 Create rows in 13 older specs, and warnings do not fail `npm test`. The committed BS-3799 files audit with zero errors. `npm test` passes and matches the baseline. Mirrors are byte-identical. The BS-3799 spec and plan edits stay uncommitted with the developer's other ticket edits.
 - **Rule Line Budgets**: `00-core` (30/75), `01-arch` (44/75), `02-triage` (26/75) (unchanged)
 
+## [2026-11-04] sync-ticket | BS-3801 — BS-3901 link and Junction pinning removal checked, no requirement change
+- **Delta**: David Tidy's 4 Nov 08:36 UTC comment links BS-3901 (desktop clone, criteria unchanged). The 28 Oct Feature Descriptions edit dropped assumptions A2, A3, and A7. His 4 Nov 08:46 UTC reply says Junction pinning on Find a Store was requested to be removed, which matches ADR-001 (Dave, 22 Oct) for BS-3800.
+- **Result**: BS-3801 builds an empty Closest store section and sorts nothing, so no requirement, estimate, or plan row changed. BS-3800 and BS-3803 sorting assumptions stand.
+- **Fail loud**: The slot check timed out (Cursor CLI, 60 s). The delta was read through Atlassian MCP.
+
+## [2026-11-04] stow | BS-3799 — Participating test ride stores helper
+- **Pages Updated**: `.wiki/domain/book-a-test-ride.md` (2026-11-04 BS-3799 note), `.wiki/decisions/ADR-001-nearest-store-order.md` (helper location), `.wiki/INDEX.md`.
+- **Key Knowledge Compounded**: `getParticipatingTestRideStores` lives at `brompton-vsf` `feature/BS-3799-participating-test-ride-stores` @ `0d0c3677` (local, no PR) in `useStoreFinder/helpers/index.ts:121-124`. It is a pure filter on the existing two-flag check, null-safe via `hasAttribute`, with no sort and no market query. AC4 was removed by Kamil Stepien on 3 Nov, so no market-availability function exists. The loose-file placement was corrected to `helpers/index.ts`. BS-3800, BS-3801, and BS-3803 consume it. Dev Total SPs on Jira still reads 1.5 against the 1.0 estimate.
+- **Not stowed**: no new invariant; `cross-system-contracts.md` already holds the logger test trap from this ticket.
+
 ## [2026-11-04] evolve | Flag sibling stories when a contract they rely on changes
 - **Mode**: `feature`
 - **Why**: BS-3799's requirements changed on 22 Oct (600-mile search replaced) and 3 Nov (AC4 removed). Both times the workflow wrote the sibling impact into BS-3799's own files (`agent-tech-spec.md:122-123`, `LOG.md` 23 Oct "Fail loud") and nothing reached BS-3803 or BS-3812. `dependsOn` only points forward, the Jira check cannot see a sibling's change because the consumer's own Jira text does not move, each contract was restated in three specs with no owner, and `jira-sync.mjs` dropped BS-3799 from checks at `DONE` while its branch was still unpushed. Diagnosis: `.scratch/work/_workflow/sibling-propagation-proposal.md`.

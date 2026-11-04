@@ -4,7 +4,7 @@
   "title": "Build location-led test-ride store selection",
   "summary": "The test-ride page requests a location, finds participating shops through Google Maps and Randem Retail, and lets the customer select one without changing the shared Find a Store journey.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf dev @ 724f0182",
   "estimate": {
     "total": 5,
     "tier": "L"
@@ -17,18 +17,50 @@
       "order": 1,
       "category": "customer",
       "status": "depends_on",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "BS-3801 must first create pages/TestRide/TestRide.vue and the test-ride-request route; this story fills only its Closest store section.",
-        "files": [{"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the location sentence, place search, error, four-card list, and dedicated map while preserving the other page sections."}],
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "Mount the location sentence, place search, error, four-card list, and dedicated map while preserving the other page sections."
+          }
+        ],
         "snippets": [],
-        "contracts": ["Do not create pages/find-a-store/test-ride.vue or register a second route.", "Do not import useStoreFinder or write any sf_* state."],
-        "dependencies": ["BS-3801 supplies pages/TestRide/TestRide.vue, the route, and #test-ride-map."],
-        "decisions": [{"id": "permission-prompt", "status": "settled", "summary": "The 15 Oct 2026 confirmation requires the browser location permission prompt despite the older acceptance-criterion sentence."}],
+        "contracts": [
+          "Do not create pages/find-a-store/test-ride.vue or register a second route.",
+          "Do not import useStoreFinder or write any sf_* state."
+        ],
+        "dependencies": [
+          "BS-3801 supplies pages/TestRide/TestRide.vue, the route, and #test-ride-map."
+        ],
+        "decisions": [
+          {
+            "id": "permission-prompt",
+            "status": "settled",
+            "summary": "The 15 Oct 2026 confirmation requires the browser location permission prompt. David Tidy removed the no-prompt wording from AC1 on 4 Nov 2026, so the criteria no longer conflict with it."
+          }
+        ],
         "tests": [],
         "markets": "The section appears on all 11 storefronts when the existing store-finder feature flag publishes the route.",
         "security": "The section does not collect a customer name, email, or phone.",
-        "sources": [{"section": "1", "note": "Outcome and sibling boundary"}, {"section": "5", "note": "BS-3801 hard dependency"}]
+        "sources": [
+          {
+            "section": "1",
+            "note": "Outcome and sibling boundary"
+          },
+          {
+            "section": "5",
+            "note": "BS-3801 hard dependency"
+          }
+        ]
       }
     },
     {
@@ -38,18 +70,50 @@
       "order": 2,
       "category": "interface",
       "status": "depends_on",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "The browser calls geolocation on mount with the existing finder options. Failure shows the matching translated sentence and falls back to the configured city without logging coordinates.",
-        "files": [{"path": "composables/useTestRideLocation/index.ts", "change": "create", "detail": "Own ordinary refs, mounted geolocation, fallback city selection, typed-place resolution, nearby search, sorting, and selection."}],
+        "files": [
+          {
+            "path": "composables/useTestRideLocation/index.ts",
+            "change": "create",
+            "detail": "Own ordinary refs, mounted geolocation, fallback city selection, typed-place resolution, nearby search, sorting, and selection."
+          }
+        ],
         "snippets": [],
-        "contracts": ["Use enableHighAccuracy false, timeout 10000, and maximumAge 30000.", "Use ordinary refs and onMounted; do not use useAsync or ssrRef."],
-        "dependencies": ["BS-3801 supplies the page mount point."],
+        "contracts": [
+          "Use enableHighAccuracy false, timeout 10000, and maximumAge 30000.",
+          "Use ordinary refs and onMounted; do not use useAsync or ssrRef."
+        ],
+        "dependencies": [
+          "BS-3801 supplies the page mount point."
+        ],
         "decisions": [],
-        "tests": [{"specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts", "scenario": "Mount, allow, deny, unsupported, timeout, and invalid country", "oracle": "The composable uses the stated geolocation options, searches the allowed point or storefront default, and never writes shared sf_* refs."}],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
+            "scenario": "Mount, allow, deny, unsupported, timeout, and invalid country",
+            "oracle": "The composable uses the stated geolocation options, searches the allowed point or storefront default, and never writes shared sf_* refs."
+          }
+        ],
         "markets": "Fallback centres are Brussels, Paris, Berlin, London for Global and UK, Milan, Tokyo, Amsterdam, Singapore, Valencia, and New York.",
         "security": "Device coordinates go to Google geocoding and Randem Retail only; no coordinates enter logs or dataLayer.",
-        "sources": [{"section": "4", "note": "Permission, fallback, and typed-place behaviour"}, {"section": "8", "note": "Location-data boundary"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Permission, fallback, and typed-place behaviour"
+          },
+          {
+            "section": "8",
+            "note": "Location-data boundary"
+          }
+        ]
       }
     },
     {
@@ -59,18 +123,44 @@
       "order": 3,
       "category": "external",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "A selected suggestion uses its geometry; otherwise forward geocoding is restricted to the current lookup country. Zero results preserve the previous area, shops, selection, and camera.",
         "files": [],
         "snippets": [],
-        "contracts": ["Reuse NUXT_ENV_STORE_FINDER_API_KEY and NUXT_ENV_STORE_FINDER_MAP_ID.", "Google Maps loads geocoding, places, maps, marker, and core through the existing loader pattern."],
-        "dependencies": ["Google Maps provides Geocoder, Places, and Advanced Markers."],
+        "contracts": [
+          "Reuse NUXT_ENV_STORE_FINDER_API_KEY and NUXT_ENV_STORE_FINDER_MAP_ID.",
+          "Google Maps loads geocoding, places, maps, marker, and core through the existing loader pattern."
+        ],
+        "dependencies": [
+          "Google Maps provides Geocoder, Places, and Advanced Markers."
+        ],
         "decisions": [],
-        "tests": [{"specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts", "scenario": "Typed suggestion, forward geocode, and zero geocode results", "oracle": "A resolved point starts a search; an unresolved place shows the configured error and preserves the previous view."}],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
+            "scenario": "Typed suggestion, forward geocode, and zero geocode results",
+            "oracle": "A resolved point starts a search; an unresolved place shows the configured error and preserves the previous view."
+          }
+        ],
         "markets": "Typed searches remain restricted to the active lookup country, while an allowed geolocation may be in another supported service country.",
         "security": "The map uses the existing public client key; no new credential is introduced.",
-        "sources": [{"section": "4", "note": "Typed-place and Google loader rules"}, {"section": "7", "note": "Existing map environment variables"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Typed-place and Google loader rules"
+          },
+          {
+            "section": "7",
+            "note": "Existing map environment variables"
+          }
+        ]
       }
     },
     {
@@ -80,18 +170,46 @@
       "order": 4,
       "category": "external",
       "status": "depends_on",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "A fresh useRandem call sends latitude, longitude, radius 300, and measure mi. Undefined preserves the previous list; a resolved point with no participating shop produces the not-available state.",
         "files": [],
         "snippets": [],
-        "contracts": ["findNearestStores uses measure 'mi' and radius 300.", "Randem Retail is the store source; Salesforce is not queried or written.", "The 300-mile point search cannot prove a whole market is empty."],
-        "dependencies": ["BS-3799 supplies getParticipatingTestRideStores and the not-available message."],
+        "contracts": [
+          "findNearestStores uses measure 'mi' and radius 300.",
+          "Randem Retail is the store source; Salesforce is not queried or written.",
+          "The 300-mile point search cannot prove a whole market is empty."
+        ],
+        "dependencies": [
+          "BS-3799 supplies getParticipatingTestRideStores (list only). It exists on the local branch feature/BS-3799-participating-test-ride-stores @ 0d0c3677 and is not on origin/dev @ 724f0182.",
+          "BS-3812 supplies the not-available message copy that this page renders."
+        ],
         "decisions": [],
-        "tests": [{"specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts", "scenario": "Randem undefined and empty participating results", "oracle": "Undefined keeps prior shops; an empty filtered result clears shops, selection, and pins and exposes the not-available state."}],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
+            "scenario": "Randem undefined and empty participating results",
+            "oracle": "Undefined keeps prior shops; an empty filtered result clears shops, selection, and pins and exposes the not-available state."
+          }
+        ],
         "markets": "The radius can cross a border and large markets can hide distant shops until the customer enters another place.",
         "security": "Dealer email and phone can exist on returned records but must not be rendered.",
-        "sources": [{"section": "2", "note": "Randem Retail and Salesforce boundaries"}, {"section": "4", "note": "Two distinct empty outcomes"}]
+        "sources": [
+          {
+            "section": "2",
+            "note": "Randem Retail and Salesforce boundaries"
+          },
+          {
+            "section": "4",
+            "note": "Two distinct empty outcomes"
+          }
+        ]
       }
     },
     {
@@ -101,24 +219,63 @@
       "order": 5,
       "category": "application",
       "status": "depends_on",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "The dedicated list shows shop name, address, and distance, never links to store details, and never exposes email or phone.",
         "files": [
-          {"path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.vue", "change": "create", "detail": "Render four selectable cards, add four on Load more, and keep selection in the request page."},
-          {"path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts", "change": "create", "detail": "Lock pagination, displayed fields, in-place selection, and absence of dealer email."}
+          {
+            "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.vue",
+            "change": "create",
+            "detail": "Render four selectable cards, add four on Load more, and keep selection in the request page."
+          },
+          {
+            "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
+            "change": "create",
+            "detail": "Lock pagination, displayed fields, in-place selection, and absence of dealer email."
+          }
         ],
         "snippets": [],
-        "contracts": ["Call BS-3799's getParticipatingTestRideStores rather than copying its flag rules.", "Do not use getFilteredStores or the Junction priority radius."],
-        "dependencies": ["BS-3799 supplies the participation helper.", "BS-3800 owns any later Junction label.", "BS-3802 owns later model filtering.", "BS-3812 supplies the three copy keys through Bloomreach."],
+        "contracts": [
+          "Call BS-3799's getParticipatingTestRideStores rather than copying its flag rules.",
+          "Do not use getFilteredStores or the Junction priority radius."
+        ],
+        "dependencies": [
+          "BS-3799 supplies the participation helper, still on its local branch and not yet on dev.",
+          "BS-3800 owns the Junction label and the removal of Junction pinning (decided 4 Nov 2026).",
+          "BS-3802 owns model filtering (David Tidy, 4 Nov 2026: use the existing calls).",
+          "BS-3812 supplies the three copy keys through Bloomreach."
+        ],
         "decisions": [],
         "tests": [
-          {"specFile": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts", "scenario": "Four cards, Load more, and in-place selection", "oracle": "Four cards appear first, the next four appear on request, the button hides at the end, and card text excludes emailAddress."},
-          {"specFile": "TestRideStoreList.spec.ts", "scenario": "Section 9 list-test reference", "oracle": "The colocated list spec proves pagination, displayed fields, in-place selection, and absence of dealer email."}
+          {
+            "specFile": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
+            "scenario": "Four cards, Load more, and in-place selection",
+            "oracle": "Four cards appear first, the next four appear on request, the button hides at the end, and card text excludes emailAddress."
+          },
+          {
+            "specFile": "TestRideStoreList.spec.ts",
+            "scenario": "Section 9 list-test reference",
+            "oracle": "The colocated list spec proves pagination, displayed fields, in-place selection, and absence of dealer email."
+          }
         ],
         "markets": "The same list behaviour applies to every storefront; missing market copy uses the page's UK-English fallback until BS-3812 content is filled.",
         "security": "No dealer contact detail or customer PII is displayed or tracked.",
-        "sources": [{"section": "4", "note": "Visible slice, order, and list file"}, {"section": "6", "note": "Shared finder isolation"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Visible slice, order, and list file"
+          },
+          {
+            "section": "6",
+            "note": "Shared finder isolation"
+          }
+        ]
       }
     },
     {
@@ -128,24 +285,66 @@
       "order": 6,
       "category": "application",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "The map uses #test-ride-map, greedy gestures, disabled wheel zoom, and no popup navigation. Marker clicks select and scroll to the matching card without fetching again.",
         "files": [
-          {"path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.vue", "change": "create", "detail": "Create a dedicated map and Advanced Markers for the visible slice with selection events and contained camera behaviour."},
-          {"path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts", "change": "create", "detail": "Lock constructor options, camera framing, marker selection, and absence of navigation or new nearby searches."}
+          {
+            "path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.vue",
+            "change": "create",
+            "detail": "Create a dedicated map and Advanced Markers for the visible slice with selection events and contained camera behaviour."
+          },
+          {
+            "path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts",
+            "change": "create",
+            "detail": "Lock constructor options, camera framing, marker selection, and absence of navigation or new nearby searches."
+          }
         ],
         "snippets": [],
-        "contracts": ["Use scrollwheel false and gestureHandling greedy.", "Do not modify or mount StoreFinderMap."],
-        "dependencies": ["Google Maps supplies maps, marker, and core libraries."],
-        "decisions": [{"id": "map-gesture", "status": "settled", "summary": "Greedy gestures satisfy the requirement that dragging pans the map while the wheel continues to scroll the page."}],
+        "contracts": [
+          "Use scrollwheel false and gestureHandling greedy.",
+          "Do not modify or mount StoreFinderMap."
+        ],
+        "dependencies": [
+          "Google Maps supplies maps, marker, and core libraries."
+        ],
+        "decisions": [
+          {
+            "id": "map-gesture",
+            "status": "settled",
+            "summary": "Greedy gestures satisfy the requirement that dragging pans the map while the wheel continues to scroll the page."
+          }
+        ],
         "tests": [
-          {"specFile": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts", "scenario": "Constructor, visible-pin camera, and marker click", "oracle": "The map uses the required options, frames visible pins, emits the shop id, does not route, and does not fetch stores on pan or zoom."},
-          {"specFile": "TestRideStoreMap.spec.ts", "scenario": "Section 9 map-test reference", "oracle": "The colocated map spec proves constructor options, visible-pin framing, no navigation, and no search on pan or zoom."}
+          {
+            "specFile": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts",
+            "scenario": "Constructor, visible-pin camera, and marker click",
+            "oracle": "The map uses the required options, frames visible pins, emits the shop id, does not route, and does not fetch stores on pan or zoom."
+          },
+          {
+            "specFile": "TestRideStoreMap.spec.ts",
+            "scenario": "Section 9 map-test reference",
+            "oracle": "The colocated map spec proves constructor options, visible-pin framing, no navigation, and no search on pan or zoom."
+          }
         ],
         "markets": "Map behaviour is identical across all storefronts and uses the already deployed finder key and map id.",
         "security": "No new analytics event is emitted; Google Tag Manager receives no location or customer data.",
-        "sources": [{"section": "4", "note": "Map file and camera behaviour"}, {"section": "8", "note": "Google Tag Manager restriction"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Map file and camera behaviour"
+          },
+          {
+            "section": "8",
+            "note": "Google Tag Manager restriction"
+          }
+        ]
       }
     },
     {
@@ -155,28 +354,132 @@
       "order": 7,
       "category": "result",
       "status": "depends_on",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "A successful search resets the window to four and selects the nearest participating shop. This story stops before sending a request.",
-        "files": [{"path": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts", "change": "create", "detail": "Prove location resolution, nearby search, failure preservation, empty results, copy fallbacks, sorting, and shared-state isolation."}],
+        "files": [
+          {
+            "path": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
+            "change": "create",
+            "detail": "Prove location resolution, nearby search, failure preservation, empty results, copy fallbacks, sorting, and shared-state isolation."
+          }
+        ],
         "snippets": [],
-        "contracts": ["BS-3804 sends the form later.", "The page never mutates sf_results, sf_findNearestStoresResponse, sf_selectedLocation, or sf_useAsync."],
-        "dependencies": ["BS-3804 consumes the selected shop for submission."],
+        "contracts": [
+          "BS-3804 sends the form later.",
+          "The page never mutates sf_results, sf_findNearestStoresResponse, sf_selectedLocation, or sf_useAsync."
+        ],
+        "dependencies": [
+          "BS-3804 consumes the selected shop for submission."
+        ],
         "decisions": [],
-        "tests": [{"specFile": "manual-smoke", "scenario": "Allow, deny, typed-place, empty-result, Load more, and Find a Store regression", "oracle": "The request page keeps its own selected shop and camera while /find-a-store retains its independent search state."}],
+        "tests": [
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Allow, deny, typed-place, empty-result, Load more, and Find a Store regression",
+            "oracle": "The request page keeps its own selected shop and camera while /find-a-store retains its independent search state."
+          }
+        ],
         "markets": "QA checks UK and US fallback cities and confirms the shared journey across the remaining storefronts.",
         "security": "No dataLayer event is added and no booking email is sent by this story.",
-        "sources": [{"section": "9", "note": "Automated and manual verifier plan"}, {"section": "8", "note": "No-send and no-analytics boundary"}]
+        "sources": [
+          {
+            "section": "9",
+            "note": "Automated and manual verifier plan"
+          },
+          {
+            "section": "8",
+            "note": "No-send and no-analytics boundary"
+          }
+        ]
       }
     }
   ],
   "runtimeEdges": [
-    {"id": "open-requests-location", "from": "customer-opens-closest-store", "to": "browser-requests-location", "label": "Mounting the section starts the permission request", "roles": ["overview", "product", "developer", "qa", "risks"]},
-    {"id": "location-resolves-point", "from": "browser-requests-location", "to": "google-resolves-search-point", "label": "Allowed coordinates or fallback city are geocoded", "roles": ["overview", "product", "developer", "qa", "risks"]},
-    {"id": "point-queries-randem", "from": "google-resolves-search-point", "to": "randem-returns-nearby-stores", "label": "Resolved latitude and longitude request nearby shops", "roles": ["overview", "product", "developer", "qa", "risks"]},
-    {"id": "stores-fill-list", "from": "randem-returns-nearby-stores", "to": "page-sorts-and-lists-stores", "label": "Participating records are sorted into four-card slices", "roles": ["overview", "product", "developer", "qa", "risks"]},
-    {"id": "list-draws-pins", "from": "page-sorts-and-lists-stores", "to": "map-frames-visible-pins", "label": "The visible card slice supplies the map pins", "roles": ["overview", "product", "developer", "qa", "risks"]},
-    {"id": "pins-sync-selection", "from": "map-frames-visible-pins", "to": "customer-keeps-selected-store", "label": "Card and marker actions synchronize one selected shop", "roles": ["overview", "product", "developer", "qa", "risks"]}
+    {
+      "id": "open-requests-location",
+      "from": "customer-opens-closest-store",
+      "to": "browser-requests-location",
+      "label": "Mounting the section starts the permission request",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "location-resolves-point",
+      "from": "browser-requests-location",
+      "to": "google-resolves-search-point",
+      "label": "Allowed coordinates or fallback city are geocoded",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "point-queries-randem",
+      "from": "google-resolves-search-point",
+      "to": "randem-returns-nearby-stores",
+      "label": "Resolved latitude and longitude request nearby shops",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "stores-fill-list",
+      "from": "randem-returns-nearby-stores",
+      "to": "page-sorts-and-lists-stores",
+      "label": "Participating records are sorted into four-card slices",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "list-draws-pins",
+      "from": "page-sorts-and-lists-stores",
+      "to": "map-frames-visible-pins",
+      "label": "The visible card slice supplies the map pins",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "pins-sync-selection",
+      "from": "map-frames-visible-pins",
+      "to": "customer-keeps-selected-store",
+      "label": "Card and marker actions synchronize one selected shop",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    }
   ],
   "buildSteps": [
     {
@@ -185,22 +488,60 @@
       "title": "Build isolated location and nearby-store state",
       "outcome": "The page can resolve allowed, fallback, and typed locations, query Randem Retail, filter through BS-3799, and preserve prior state on lookup failures.",
       "status": "depends_on",
-      "runtimeNodeIds": ["browser-requests-location", "google-resolves-search-point", "randem-returns-nearby-stores"],
-      "roles": ["overview", "developer", "qa", "risks"],
+      "runtimeNodeIds": [
+        "browser-requests-location",
+        "google-resolves-search-point",
+        "randem-returns-nearby-stores"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "Start with the composable tests, then implement ordinary local state and the exact failure distinctions without touching useStoreFinder.",
         "files": [
-          {"path": "composables/useTestRideLocation/index.ts", "change": "create", "detail": "Implement geolocation, Google place resolution, Randem nearby search, participation filtering, sorting, copy fallbacks, and selection."},
-          {"path": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts", "change": "create", "detail": "Cover mount, failures, typed place, undefined Randem, empty participation, and missing config."}
+          {
+            "path": "composables/useTestRideLocation/index.ts",
+            "change": "create",
+            "detail": "Implement geolocation, Google place resolution, Randem nearby search, participation filtering, sorting, copy fallbacks, and selection."
+          },
+          {
+            "path": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
+            "change": "create",
+            "detail": "Cover mount, failures, typed place, undefined Randem, empty participation, and missing config."
+          }
         ],
         "snippets": [],
-        "contracts": ["Fresh useRandem instance; no useStoreFinder import.", "BS-3799 helper is a prerequisite and Salesforce stays outside the flow."],
-        "dependencies": ["BS-3799 participation helper", "BS-3801 request page shell"],
+        "contracts": [
+          "Fresh useRandem instance; no useStoreFinder import.",
+          "BS-3799 helper is a prerequisite and Salesforce stays outside the flow."
+        ],
+        "dependencies": [
+          "BS-3799 participation helper (branch feature/BS-3799-participating-test-ride-stores @ 0d0c3677 must reach dev)",
+          "BS-3801 request page shell"
+        ],
         "decisions": [],
-        "tests": [{"specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts", "scenario": "Complete location-state matrix", "oracle": "Every success and failure path produces the state defined in section 9 without changing shared finder refs."}],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
+            "scenario": "Complete location-state matrix",
+            "oracle": "Every success and failure path produces the state defined in section 9 without changing shared finder refs."
+          }
+        ],
         "markets": "Exercise UK, US, and the configured defaults for all 11 storefronts.",
         "security": "Coordinates are not logged and no customer or dealer contact detail is exposed.",
-        "sources": [{"section": "4", "note": "Composable file and required behaviour"}, {"section": "9", "note": "Composable Red-Green cases"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Composable file and required behaviour"
+          },
+          {
+            "section": "9",
+            "note": "Composable Red-Green cases"
+          }
+        ]
       }
     },
     {
@@ -209,27 +550,81 @@
       "title": "Build synchronized store cards and map",
       "outcome": "Four-card pagination, visible pins, camera framing, and in-place selection work together without reusing components that navigate away from the form.",
       "status": "ready",
-      "runtimeNodeIds": ["page-sorts-and-lists-stores", "map-frames-visible-pins", "customer-keeps-selected-store"],
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "runtimeNodeIds": [
+        "page-sorts-and-lists-stores",
+        "map-frames-visible-pins",
+        "customer-keeps-selected-store"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "Create dedicated list and map components so the public finder keeps its constructor, navigation, and shared state.",
         "files": [
-          {"path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.vue", "change": "create", "detail": "Render paged cards and emit selection."},
-          {"path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts", "change": "create", "detail": "Verify card content, pagination, and no navigation or dealer email."},
-          {"path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.vue", "change": "create", "detail": "Render Advanced Markers and synchronize camera and selection."},
-          {"path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts", "change": "create", "detail": "Verify map options, pin framing, and contained clicks."}
+          {
+            "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.vue",
+            "change": "create",
+            "detail": "Render paged cards and emit selection."
+          },
+          {
+            "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
+            "change": "create",
+            "detail": "Verify card content, pagination, and no navigation or dealer email."
+          },
+          {
+            "path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.vue",
+            "change": "create",
+            "detail": "Render Advanced Markers and synchronize camera and selection."
+          },
+          {
+            "path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts",
+            "change": "create",
+            "detail": "Verify map options, pin framing, and contained clicks."
+          }
         ],
         "snippets": [],
-        "contracts": ["Pins correspond only to visible cards.", "Pan and zoom never trigger findNearestStores."],
-        "dependencies": ["Existing Google Maps loader options and environment values"],
-        "decisions": [{"id": "map-gesture", "status": "settled", "summary": "Use greedy map gestures with wheel zoom disabled."}],
+        "contracts": [
+          "Pins correspond only to visible cards.",
+          "Pan and zoom never trigger findNearestStores."
+        ],
+        "dependencies": [
+          "Existing Google Maps loader options and environment values"
+        ],
+        "decisions": [
+          {
+            "id": "map-gesture",
+            "status": "settled",
+            "summary": "Use greedy map gestures with wheel zoom disabled."
+          }
+        ],
         "tests": [
-          {"specFile": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts", "scenario": "Paged cards and selection", "oracle": "The visible list and selected card follow the story rules."},
-          {"specFile": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts", "scenario": "Map options and visible pins", "oracle": "The camera and marker events follow the visible slice without navigation or fetches."}
+          {
+            "specFile": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
+            "scenario": "Paged cards and selection",
+            "oracle": "The visible list and selected card follow the story rules."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts",
+            "scenario": "Map options and visible pins",
+            "oracle": "The camera and marker events follow the visible slice without navigation or fetches."
+          }
         ],
         "markets": "The same card and map controls run on every storefront.",
         "security": "Cards omit email and phone, and the components emit no Google Tag Manager event.",
-        "sources": [{"section": "4", "note": "List and map files"}, {"section": "9", "note": "Component verifier cases"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "List and map files"
+          },
+          {
+            "section": "9",
+            "note": "Component verifier cases"
+          }
+        ]
       }
     },
     {
@@ -238,19 +633,61 @@
       "title": "Wire the page and prove finder isolation",
       "outcome": "The BS-3801 page mounts the new controls and all new, locking, and manual checks prove that the public Find a Store journey remains independent.",
       "status": "depends_on",
-      "runtimeNodeIds": ["customer-opens-closest-store", "customer-keeps-selected-store"],
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "runtimeNodeIds": [
+        "customer-opens-closest-store",
+        "customer-keeps-selected-store"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "Wire only after BS-3801 lands, then run the locking finder suites and manual journey across location outcomes.",
-        "files": [{"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount location controls, cards, map, errors, and copy inside the existing Closest store section."}],
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "Mount location controls, cards, map, errors, and copy inside the existing Closest store section."
+          }
+        ],
         "snippets": [],
-        "contracts": ["Preserve the hero, model, contact, and dynamic-page-container sections.", "Leave StoreFinderMap, StoreFinderResults, StoreFinderForm, useStoreFinder, nuxt.config.js, and GTM files unchanged."],
-        "dependencies": ["BS-3801 page and route", "BS-3812 copy catalogue"],
-        "decisions": [{"id": "permission-prompt", "status": "settled", "summary": "Show the browser permission prompt when this section mounts."}],
-        "tests": [{"specFile": "manual-smoke", "scenario": "End-to-end location and public-finder regression", "oracle": "The customer can select a nearby participating shop while /find-a-store retains its own list, prompt timing, links, and booking overlay."}],
+        "contracts": [
+          "Preserve the hero, model, contact, and dynamic-page-container sections.",
+          "Leave StoreFinderMap, StoreFinderResults, StoreFinderForm, useStoreFinder, nuxt.config.js, and GTM files unchanged."
+        ],
+        "dependencies": [
+          "BS-3801 page and route",
+          "BS-3812 copy catalogue"
+        ],
+        "decisions": [
+          {
+            "id": "permission-prompt",
+            "status": "settled",
+            "summary": "Show the browser permission prompt when this section mounts."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "manual-smoke",
+            "scenario": "End-to-end location and public-finder regression",
+            "oracle": "The customer can select a nearby participating shop while /find-a-store retains its own list, prompt timing, links, and booking overlay."
+          }
+        ],
         "markets": "Check UK allow and deny, US deny, missing channel copy, and the common behaviour across all storefronts.",
         "security": "Confirm card text has no dealer email and no location or PII reaches dataLayer.",
-        "sources": [{"section": "6", "note": "Locking tests and 11-storefront blast radius"}, {"section": "9", "note": "QA smoke plan"}]
+        "sources": [
+          {
+            "section": "6",
+            "note": "Locking tests and 11-storefront blast radius"
+          },
+          {
+            "section": "9",
+            "note": "QA smoke plan"
+          }
+        ]
       }
     }
   ]

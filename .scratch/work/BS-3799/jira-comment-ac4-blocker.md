@@ -28,6 +28,8 @@ Please note this for the Product Owner: a person will need to maintain this sett
 
 ## Internal Notes (Do Not Copy into Jira)
 
+- **Outcome, 3 Nov 2026**: Johash posted this as comment `471227` at 08:24 UTC on 30 Oct. Kamil Stepien replied at 08:55 UTC on 3 Nov to continue with the current approach and remove AC4, and David Tidy struck scenario 4 at 09:44 UTC. The Bloomreach setting below is not built. The notes after this one are history.
+
 - **Conflict with the earlier engineering decision**: `brief.md` and `po-questions.md` record a 27 Oct 2026 decision to hide the entry points from a complete Randem market list, and they list a Bloomreach switch as "Rejected" (an editor would have to keep it in step with the Test ride flag). This comment reverses that, on the basis that Randem cannot supply the market list. Treat this as a new engineering decision, and run `/sync-ticket BS-3799` after posting so `brief.md`, `po-questions.md`, `agent-tech-spec.md` and `implementation-plan.json` match (AC4 row, `getMarketTestRideAvailability`, and the 1.5 SP estimate).
 - **Codebase Reality** (from `brief.md`, `brompton-vsf` `dev` @ `0a068e28`): nearby search is `GET /distance/nearby` with `radius: 300`, `measure: 'mi'` (`composables/useStoreFinder/index.ts:43-52`). It sends no country, and `getFilteredStores` does not read `country`.
 - **Working Fallback (provisional)**: per-market Bloomreach flag in the `vue-storefront/config` document, read through `useBloomreachVsfConfig`. Per the architecture rule, that composable does not fall back to UK English on a missing market key, so the consuming page supplies its own default (visible) and logs the missing key.

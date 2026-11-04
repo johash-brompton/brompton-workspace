@@ -11,7 +11,7 @@
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf dev @ 724f0182",
   "requirementsSummary": {
     "total": 7,
     "green": 7,
@@ -19,15 +19,15 @@
   },
   "openPoQuestionsCount": 0,
   "requirementDelta": {
-    "capturedAt": "2026-10-22",
-    "artifact": ".scratch/work/BS-3799-3803-expanded-empty-state-requirements.md",
-    "supersedes": "BS-3803 empty participating list clears cards and shows not-available only",
+    "capturedAt": "2026-11-04",
+    "artifact": ".scratch/work/BS-3799/agent-tech-spec.md",
+    "supersedes": "BS-3803 empty participating list clears cards and shows not-available only; the 22 Oct 600-mile expanded-empty-state note is itself superseded (AC4 removed 3 Nov 2026)",
     "pairedStories": [
       "BS-3799",
       "BS-3812"
     ]
   },
-  "lastUpdated": "2026-10-22",
+  "lastUpdated": "2026-11-04",
   "workingFallbackAvailable": false,
   "wikiStowed": false,
   "implementationOrder": 6,
@@ -53,29 +53,44 @@
     "uiAndSdkSp": 1,
     "cmsAndExternalSp": 0.5,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "Vertical slice on the BS-3801 page section: location composable, four-card list, dedicated Google Map, and specs. Maps, Places, and geolocation are the UI/SDK point. Shared finder state stays untouched, so the SSR factor is zero. Re-verified on dev @ 0a068e28 on 19 Oct 2026; the test-ride page file is not on that commit yet.",
+    "rationale": "Vertical slice on the BS-3801 page section: location composable, four-card list, dedicated Google Map, and specs. Maps, Places, and geolocation are the UI/SDK point. Shared finder state stays untouched, so the SSR factor is zero. Re-verified on origin/dev @ 724f0182 on 4 Nov 2026; the test-ride page file is not on that commit yet and BS-3799 helper is only on a local branch.",
     "referenceTickets": [
       "BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)"
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-10-28T06:28:48.114+0000",
-    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
-    "commentCount": 2,
-    "lastCommentId": "470783",
-    "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-10-28T06:28:48.114+0000",
-    "lastCommentPreview": "@David Tidy we might need to adjust the following AC #1 (not prompting user),",
+    "issueUpdated": "2026-11-04T09:44:16.060+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 3,
+    "lastCommentId": "472020",
+    "lastCommentAuthor": "David Tidy",
+    "lastCommentUpdated": "2026-11-04T09:44:07.455+0000",
     "fieldsHash": {
       "summary": "97ce3ca49887",
       "description": null,
-      "acceptanceCriteria": "be25ee312a12",
+      "acceptanceCriteria": "832260810560",
       "storyNotes": "64931af21d58",
       "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-28T07:13:12.753Z",
-    "lastCheckedAt": "2026-10-28T07:13:12.753Z",
-    "lastCheckedSlot": null,
+    "lastSyncedAt": "2026-11-04T17:23:27.878Z",
+    "lastCheckedAt": "2026-11-04T17:23:27.878Z",
+    "lastCheckedSlot": "2026-11-04:night",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "consumes": [
+    {
+      "contract": "BS-3799#C1",
+      "hash": "826ad7cc0855",
+      "ackedAt": "2026-11-04"
+    },
+    {
+      "contract": "BS-3799#C2",
+      "hash": "26d7ea8ac1cd",
+      "ackedAt": "2026-11-04"
+    }
+  ],
+  "siblingSync": {
     "stale": false,
     "pendingChanges": []
   }

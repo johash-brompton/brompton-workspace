@@ -52,23 +52,102 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": null,
+    "issueUpdated": "2026-11-04T05:22:58.626+0000",
     "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "commentCount": 12,
+    "lastCommentId": "471928",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-11-04T04:49:35.738+0000",
     "fieldsHash": {
-      "summary": null,
-      "description": null,
+      "summary": "421a46dfefcd",
+      "description": "a3524ac8ac23",
       "acceptanceCriteria": null,
       "storyNotes": null,
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.255Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.360Z",
-    "lastCheckedSlot": "2026-10-23:night",
-    "stale": false,
-    "pendingChanges": []
+    "lastSyncedAt": "2026-11-04T06:53:30.384Z",
+    "lastCheckedAt": "2026-11-04T08:52:17.698Z",
+    "lastCheckedSlot": "2026-11-04:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NO_BASELINE",
+        "author": null,
+        "timestamp": "2026-11-04T06:53:30.384Z",
+        "summary": "Jira check failed to keep a baseline for BS-3795. Review the ticket before treating it as unchanged.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Kamil Stepien",
+        "timestamp": "2026-11-02T08:45:29.953+0000",
+        "summary": "New comment by Kamil Stepien: Onfido returns the address fields which populate the checkout fields. The fields are grayed out if onfido works correctly - for the DE it i...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Udana Rathnayaka",
+        "timestamp": "2026-11-03T07:54:57.690+0000",
+        "summary": "New comment by Udana Rathnayaka: Tested in DEV. Please merge to UAT. @Asitha Navaratne @David Tidy",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-11-04T04:49:35.738+0000",
+        "summary": "New comment by Asitha Navaratne: Merged to UAT, currently being tested by @David Tidy We will be releasing the other tickets to UAT after this is complete",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-04T05:22:58.626+0000",
+        "summary": "Jira updated this issue after the docs were last saved, and the stored baseline was empty so the field diff could not run.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "DESCRIPTION_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-04T07:44:02.498+0000",
+        "summary": "The story description was edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ]
   }
 }

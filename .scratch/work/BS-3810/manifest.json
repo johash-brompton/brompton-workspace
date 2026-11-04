@@ -14,10 +14,10 @@
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 3,
-    "green": 1,
-    "red": 2
+    "green": 2,
+    "red": 1
   },
-  "openPoQuestionsCount": 2,
+  "openPoQuestionsCount": 1,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
   "implementationOrder": 13,
@@ -28,7 +28,7 @@
     "BS-3812"
   ],
   "umlLayer": "entry-points",
-  "lastUpdated": "2026-10-21",
+  "lastUpdated": "2026-11-04",
   "artifacts": {
     "brief": ".scratch/work/BS-3810/brief.md",
     "poQuestions": ".scratch/work/BS-3810/po-questions.md",
@@ -37,22 +37,22 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": null,
-    "parentEpicUpdated": null,
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "issueUpdated": "2026-11-03T09:54:55.399+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 3,
+    "lastCommentId": "471725",
+    "lastCommentAuthor": "Kamil Stepien",
+    "lastCommentUpdated": "2026-11-03T09:54:49.449+0000",
     "fieldsHash": {
-      "summary": null,
+      "summary": "dd789ca360a0",
       "description": null,
-      "acceptanceCriteria": null,
-      "storyNotes": null,
-      "epicFeatureDescriptions": null
+      "acceptanceCriteria": "1c4e23278901",
+      "storyNotes": "d2b08c7a0694",
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-23T11:23:02.280Z",
-    "lastCheckedAt": "2026-10-23T14:31:34.388Z",
-    "lastCheckedSlot": "2026-10-23:night",
+    "lastSyncedAt": "2026-11-04T09:53:35.421Z",
+    "lastCheckedAt": "2026-11-04T09:53:35.421Z",
+    "lastCheckedSlot": "2026-11-04:afternoon",
     "stale": false,
     "pendingChanges": []
   }
