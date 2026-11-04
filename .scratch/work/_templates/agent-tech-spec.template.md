@@ -35,8 +35,8 @@ Document which rungs settled the design before any new logic:
 | 3. Existing Composable / Service | <Reuse `useX` / `YService`?> |
 | 4. Platform Native | <Nuxt 2 / Stencil / Lambda primitive?> |
 | 5. Installed Package | <Existing dependency?> |
-| 6. Minimal Extension | <Optional param / small helper?> |
-| 7. New Logic (only if needed) | <Surgical new function + dedicated unit test> |
+| 6. Minimal Extension | <Optional param / small helper? A new helper is a new export in the existing `helpers/index.ts`> |
+| 7. New Logic (only if needed) | <Surgical new function + dedicated unit test, placed per `01-brompton-architecture.mdc` §3> |
 
 **Chosen approach**: <Connected paragraph: cause → mechanism → customer effect>
 
@@ -45,15 +45,17 @@ Document which rungs settled the design before any new logic:
 ## 4. Exact Files to Modify & Create
 For each file: current responsibility, surgical change, exports/callers to preserve, and related `.spec.ts`.
 
+A preserve list names functions, exports, and `ssrRef` keys. Name a whole file only when nothing in it may change. Adding a new export to `helpers/index.ts` is a Modify row, not a breach of the preserve list.
+
 ### Modify
 | File | Change | Preserve |
 | :--- | :--- | :--- |
 | `` `<path>` `` | <What to add/change; cite current lines> | <Callers / tests> |
 
 ### Create (if any)
-| File | Purpose |
-| :--- | :--- |
-| `` `<path>` `` | <Why needed; keep minimal> |
+| File | Purpose | Follows |
+| :--- | :--- | :--- |
+| `` `<path>` `` | <Why needed; keep minimal> | <Existing sibling with the same layout, e.g. `` `composables/useCategory/helpers/index.ts` ``> |
 
 ### Key contracts (interfaces, `ssrRef` keys, env mappings)
 - `` `<symbol or key>` `` — `` `<path>:<lines>` ``
