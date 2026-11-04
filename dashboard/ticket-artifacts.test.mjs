@@ -9,6 +9,7 @@ import {
   TICKET_ARTIFACT_FILES,
   extractCopyBlocks,
   fillTemplate,
+  hasOpenReviewBlockers,
   stripBom,
 } from './ticket-artifacts.mjs';
 import { hasImplementationPlan, resolveTechSpecMode, techSpecArtifactKey } from './public/tech-spec-mode.js';
@@ -68,6 +69,31 @@ test('remaining editor templates still fill ticket metadata', () => {
   const tpl = fs.readFileSync(path.join(TEMPLATES_DIR, ARTIFACT_TEMPLATES.jiraTechAnalysis), 'utf8');
   const filled = fillTemplate(tpl, { ticketId: 'BS-42', title: 'Show nearby shops' });
   assert.equal(filled.includes('BS-42'), true);
+});
+
+test('review findings load from the ticket folder and the editor offers their template', () => {
+  assert.equal(TICKET_ARTIFACT_FILES.reviewFindings, 'review-findings.md');
+  const tpl = fs.readFileSync(path.join(TEMPLATES_DIR, ARTIFACT_TEMPLATES.reviewFindings), 'utf8');
+  assert.equal(fillTemplate(tpl, { ticketId: 'BS-42', title: 'Show nearby shops' }).includes('/implement-ticket BS-42'), true);
+  const schema = JSON.parse(fs.readFileSync(path.join(TEMPLATES_DIR, 'manifest.schema.json'), 'utf8'));
+  assert.equal('reviewFindings' in schema.properties.artifacts.properties, true);
+  assert.deepEqual(schema.properties.seniorReview.properties.verdict.enum, ['BLOCKED', 'FIXES_APPLIED', 'PASSED']);
+});
+
+test('open review blockers need an IN_REVIEW ticket with a BLOCKED verdict', () => {
+  assert.equal(hasOpenReviewBlockers({ workflowStage: 'IN_REVIEW', seniorReview: { verdict: 'BLOCKED' } }), true);
+});
+
+test('fixes applied after a review route back to the reviewer', () => {
+  assert.equal(hasOpenReviewBlockers({ workflowStage: 'IN_REVIEW', seniorReview: { verdict: 'FIXES_APPLIED' } }), false);
+});
+
+test('an IN_REVIEW ticket with no review flag keeps the current review route', () => {
+  assert.equal(hasOpenReviewBlockers({ workflowStage: 'IN_REVIEW' }), false);
+});
+
+test('a stale BLOCKED flag on another stage does not route to the fix pass', () => {
+  assert.equal(hasOpenReviewBlockers({ workflowStage: 'DONE', seniorReview: { verdict: 'BLOCKED' } }), false);
 });
 
 test('the Tech Spec tab opens the version 2 blueprint first', () => {

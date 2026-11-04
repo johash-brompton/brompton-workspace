@@ -8,7 +8,14 @@ import * as jiraSync from './jira-sync.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
-import { ARTIFACT_TEMPLATES, TICKET_ARTIFACT_FILES, extractCopyBlocks, fillTemplate, stripBom } from './ticket-artifacts.mjs';
+import {
+  ARTIFACT_TEMPLATES,
+  TICKET_ARTIFACT_FILES,
+  extractCopyBlocks,
+  fillTemplate,
+  hasOpenReviewBlockers,
+  stripBom,
+} from './ticket-artifacts.mjs';
 import {
   FALLBACK_IDLE_MS,
   HOOK_FRESH_MS,
@@ -452,6 +459,19 @@ function computeRecommendedAction(manifest) {
         })(),
       };
     case 'IN_REVIEW':
+      // The stage stays IN_REVIEW so dependents still count this ticket as built; the review flag routes the fix.
+      if (hasOpenReviewBlockers(manifest)) {
+        const count = manifest.seniorReview.blockerCount;
+        return {
+          slashCommand: `/implement-ticket ${id}`,
+          secondaryCommand: `/senior-review ${id}`,
+          model: manifest.frontierEscalationRecommended
+            ? 'Largest available model'
+            : manifest.recommendedModel || 'Tier Standard',
+          label: 'Fix review blockers',
+          guidance: `Senior review found ${count ? `${count} blocker${count === 1 ? '' : 's'}` : 'blockers'}. Read the Review findings tab, run /implement-ticket to fix them on the same branch, then review again.`,
+        };
+      }
       return {
         slashCommand: `/senior-review ${id}`,
         secondaryCommand: `/stow-knowledge ${id}`,
@@ -1142,6 +1162,7 @@ async function scaffoldNewTicket(payload) {
       agentTechSpec: null,
       implementationPlan: null,
       prAndQaHandover: null,
+      reviewFindings: null,
     },
   };
   if (epicRoadmap !== undefined) {

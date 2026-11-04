@@ -23,7 +23,7 @@ const state = {
   overview: null,
   activeView: 'tickets',
   activeTicketId: null,
-  activeTicketSubTab: 'overview', // 'overview' | 'po' | 'techspec' | 'prqa'
+  activeTicketSubTab: 'overview', // 'overview' | 'po' | 'techspec' | 'prqa' | 'review'
   activeTechSpecMode: null, // null opens the Implementation Blueprint | 'blueprint' | 'jira' | 'agent'
   blueprintPresentOpen: false,
   blueprintQuery: '',
@@ -111,6 +111,7 @@ const TAB_TO_ARTIFACT_KEY = {
   po: 'poQuestions',
   techspec: 'jiraTechAnalysis', // overridden by activeTechSpecMode when on Tech Spec tab
   prqa: 'prAndQaHandover',
+  review: 'reviewFindings',
 };
 
 const ARTIFACT_FILENAMES = {
@@ -120,6 +121,7 @@ const ARTIFACT_FILENAMES = {
   agentTechSpec: 'agent-tech-spec.md',
   implementationPlan: 'implementation-plan.json',
   prAndQaHandover: 'pr-and-qa-handover.md',
+  reviewFindings: 'review-findings.md',
 };
 
 const TIER_LABELS = {
@@ -1331,6 +1333,7 @@ const NEXT_STEP_ICON =
 function nextActionTone(m) {
   if (m.jiraSync?.lastError && m.jiraSync?.stale !== true) return 'red';
   if (m.jiraSync?.stale === true || m.workflowStage === 'BLOCKED_ON_PO') return 'amber';
+  if (m.workflowStage === 'IN_REVIEW' && m.seniorReview?.verdict === 'BLOCKED') return 'amber';
   return 'blue';
 }
 
@@ -2537,6 +2540,24 @@ function renderTicketDetailInner() {
         )}
       </div>
     `;
+  } else if (state.activeTicketSubTab === 'review') {
+    documentBodyHtml = `
+      <div class="doc-surface">
+        <div class="doc-action-bar">
+          <div>
+            <h3 class="doc-section-title">Senior Review Findings</h3>
+            <p class="doc-section-subtitle">Blockers from <code>/senior-review</code> that <code>/implement-ticket</code> fixes on the same branch</p>
+          </div>
+          <div class="doc-action-buttons">
+            <button class="btn btn-secondary" id="toggleEditArtifactBtn">Edit</button>
+          </div>
+        </div>
+        ${renderMarkdown(
+          ticket.rawArtifacts?.reviewFindings ||
+            '_No review findings. `/senior-review` writes `review-findings.md` only when it finds a blocker._'
+        )}
+      </div>
+    `;
   }
 
   const epicCrumb = relatedEpicId && relatedEpicId !== m.ticketId;
@@ -2605,7 +2626,7 @@ function renderTicketDetailInner() {
 
     <div id="ticketRailInline" class="rail-inline"></div>
 
-    <!-- Clean 4-Tab Document Navigation -->
+    <!-- Clean 5-Tab Document Navigation -->
     <div class="doc-tabs-bar">
       <div class="doc-tabs" role="tablist">
         <button class="doc-tab ${state.activeTicketSubTab === 'overview' ? 'active' : ''}" data-subtab="overview">
@@ -2625,6 +2646,14 @@ function renderTicketDetailInner() {
         </button>
         <button class="doc-tab ${state.activeTicketSubTab === 'prqa' ? 'active' : ''}" data-subtab="prqa">
           PR and QA handover
+        </button>
+        <button class="doc-tab ${state.activeTicketSubTab === 'review' ? 'active' : ''}" data-subtab="review">
+          Review findings
+          ${
+            m.workflowStage === 'IN_REVIEW' && m.seniorReview?.verdict === 'BLOCKED'
+              ? `<span class="tab-pill tab-pill-amber">${escapeHtml(String(m.seniorReview.blockerCount ?? '!'))}</span>`
+              : ''
+          }
         </button>
       </div>
     </div>
@@ -3902,10 +3931,10 @@ let lastDetailKey = '';
 let lastWikiKey = '';
 let syncBadgeTimer = null;
 
-const SUBTAB_ORDER = ['overview', 'po', 'techspec', 'prqa'];
+const SUBTAB_ORDER = ['overview', 'po', 'techspec', 'prqa', 'review'];
 
 const SHORTCUTS = [
-  ['1 - 4', 'Switch ticket tab (Overview, PO Questions, Tech Spec, PR & QA)'],
+  ['1 - 5', 'Switch ticket tab (Overview, PO Questions, Tech Spec, PR & QA, Review Findings)'],
   ['[ and ]', 'Previous or next ticket in the sidebar (Alt+Up / Alt+Down also work)'],
   ['Ctrl+K', 'Search tickets and docs'],
   ['Ctrl+S', 'Save while editing a document'],
@@ -4009,7 +4038,7 @@ function handleGlobalShortcuts(e) {
 
   if (e.key === '[') stepTicket(-1);
   else if (e.key === ']') stepTicket(1);
-  else if (/^[1-4]$/.test(e.key) && getActiveTicket() && !state.previewRoadmapChild) {
+  else if (/^[1-5]$/.test(e.key) && getActiveTicket() && !state.previewRoadmapChild) {
     goToSubTab(SUBTAB_ORDER[Number(e.key) - 1]);
   }
 }
