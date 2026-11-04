@@ -663,7 +663,8 @@ export async function listCheckableTicketIds() {
     if (!e.isDirectory() || e.name.startsWith('_') || !/^BS-\d+$/.test(e.name)) continue;
     try {
       const { data } = await readManifest(e.name);
-      if (data.workflowStage !== 'DONE') ids.push(e.name);
+      // DONE means the local review passed. Requirements can still move until the code is on dev.
+      if (!data.shippedTo) ids.push(e.name);
     } catch {
       // skip folders without a manifest
     }

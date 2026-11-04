@@ -56,6 +56,23 @@ test('drift notifications name the blueprint only when it exists', () => {
   }
 });
 
+test('a DONE ticket stays in the Jira check list until shippedTo is set', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jira-shipped-'));
+  const prior = process.env.BROMPTON_TEST_SCRATCH_DIR;
+  process.env.BROMPTON_TEST_SCRATCH_DIR = dir;
+  try {
+    fs.mkdirSync(path.join(dir, 'BS-1'));
+    fs.writeFileSync(path.join(dir, 'BS-1', 'manifest.json'), '{"workflowStage":"DONE"}');
+    fs.mkdirSync(path.join(dir, 'BS-2'));
+    fs.writeFileSync(path.join(dir, 'BS-2', 'manifest.json'), '{"workflowStage":"DONE","shippedTo":"dev @ 1234abcd"}');
+    assert.deepEqual(await listCheckableTicketIds(), ['BS-1']);
+  } finally {
+    if (prior === undefined) delete process.env.BROMPTON_TEST_SCRATCH_DIR;
+    else process.env.BROMPTON_TEST_SCRATCH_DIR = prior;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a manifest with a UTF-8 BOM stays in the Jira check list', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jira-bom-'));
   const prior = process.env.BROMPTON_TEST_SCRATCH_DIR;

@@ -1332,7 +1332,7 @@ const NEXT_STEP_ICON =
 
 function nextActionTone(m) {
   if (m.jiraSync?.lastError && m.jiraSync?.stale !== true) return 'red';
-  if (m.jiraSync?.stale === true || m.workflowStage === 'BLOCKED_ON_PO') return 'amber';
+  if (m.jiraSync?.stale === true || m.siblingSync?.stale === true || m.workflowStage === 'BLOCKED_ON_PO') return 'amber';
   if (m.workflowStage === 'IN_REVIEW' && m.seniorReview?.verdict === 'BLOCKED') return 'amber';
   return 'blue';
 }
@@ -4104,8 +4104,10 @@ const notifState = { open: false, status: null, checking: false };
 function getJiraNotifications() {
   return (state.overview?.tickets || []).flatMap((t) => {
     const sync = t.manifest.jiraSync;
-    if (!sync) return [];
     const rows = [];
+    // A sibling contract change is found by scripts/check-contracts.mjs, not by the Jira check.
+    if (t.manifest.siblingSync?.stale === true) rows.push({ manifest: t.manifest, sync: t.manifest.siblingSync, kind: 'sibling' });
+    if (!sync) return rows;
     if (sync.stale === true) rows.push({ manifest: t.manifest, sync, kind: 'stale' });
     if (sync.lastError) rows.push({ manifest: t.manifest, sync, kind: 'failed' });
     return rows;
@@ -4190,7 +4192,7 @@ function renderNotifications() {
           <div class="notif-card" data-ticket-id="${escapeHtml(m.ticketId)}">
             <div class="notif-card-head">
               <span class="ticket-id-badge">${escapeHtml(m.ticketId)}</span>
-              <span class="notif-card-title">${escapeHtml(m.title || '')}</span>
+              <span class="notif-card-title">${kind === 'sibling' ? 'Sibling change: ' : ''}${escapeHtml(m.title || '')}</span>
             </div>
             <ul class="notif-changes">
               ${
@@ -4202,7 +4204,7 @@ function renderNotifications() {
                           `<li><span class="notif-change-time">${escapeHtml(formatNotifTime(c.timestamp))}</span> ${escapeHtml(c.summary)}</li>`
                       )
                       .join('')
-                  : '<li>Jira changed since the last sync.</li>'
+                  : `<li>${kind === 'sibling' ? 'A sibling story changed a contract this story relies on.' : 'Jira changed since the last sync.'}</li>`
               }
               ${changes.length > 6 ? `<li class="text-muted">and ${changes.length - 6} more</li>` : ''}
             </ul>
@@ -4216,7 +4218,11 @@ function renderNotifications() {
             <div class="notif-actions">
               <button type="button" class="btn btn-primary btn-xs" data-notif-copy="${escapeHtml(m.ticketId)}">Copy <code>/sync-ticket ${escapeHtml(m.ticketId)}</code></button>
               <button type="button" class="btn btn-secondary btn-xs" data-notif-open="${escapeHtml(m.ticketId)}">Open ticket</button>
-              <button type="button" class="btn btn-secondary btn-xs" data-notif-dismiss="${escapeHtml(m.ticketId)}" title="Mark as read without changing any document">Dismiss</button>
+              ${
+                kind === 'sibling'
+                  ? ''
+                  : `<button type="button" class="btn btn-secondary btn-xs" data-notif-dismiss="${escapeHtml(m.ticketId)}" title="Mark as read without changing any document">Dismiss</button>`
+              }
             </div>
           </div>`;
         })
