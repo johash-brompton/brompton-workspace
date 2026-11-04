@@ -57,6 +57,9 @@ A preserve list names functions, exports, and `ssrRef` keys. Name a whole file o
 | :--- | :--- | :--- |
 | `` `<path>` `` | <Why needed; keep minimal> | <Existing sibling with the same layout, e.g. `` `composables/useCategory/helpers/index.ts` ``> |
 
+### Leave these files unchanged
+<Files where nothing may change, as backticked paths. A file in a Modify or Create row never goes here: the audit reports `PRESERVE_CONFLICT`. Name the functions and exports to keep in that row's Preserve cell instead.>
+
 ### Key contracts (interfaces, `ssrRef` keys, env mappings)
 - `` `<symbol or key>` `` — `` `<path>:<lines>` ``
 

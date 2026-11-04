@@ -33,6 +33,7 @@ Before touching any file in `brompton-vsf`, `brompton-cornerstone`, or `brompton
    - Work only the listed blockers. For each `code` blocker, run the loop in section 3 with that blocker's **Test that must catch it** as the Red test. For each `decision` blocker, STOP and ask the developer before you touch it.
    - Gates 0 to 4 still apply. Nits stay untouched unless the developer asks.
    - In Step 6, update the existing handover. Append one line per blocker to the **Fix Pass Log** in `review-findings.md`. When every `code` blocker is fixed and every `decision` blocker is answered, set `seniorReview.verdict` to `FIXES_APPLIED` and `seniorReview.fixesAppliedAt` to today, keep `workflowStage` at `IN_REVIEW`, and end with `Next: /senior-review <TICKET-ID>`. Otherwise leave the verdict at `BLOCKED` and name what is still open.
+6. **Rework Gate**: If `workflowStage` is `DONE` or `seniorReview.verdict` is `PASSED`, and this run changes product code, the earlier review no longer covers the diff. Stay on the existing `feature/<TICKET-ID>-*` branch. In Step 6, remove `seniorReview`, set `workflowStage` as section 5 allows (`IN_REVIEW` when every smoke check passed or was skipped for a stated reason, otherwise `READY_TO_IMPLEMENT`), update `lastUpdated`, and end with `Next: /senior-review <TICKET-ID>`. A run that changes only workspace artifacts leaves both fields alone.
 
 ---
 
