@@ -9,6 +9,7 @@ import {
   TICKET_ARTIFACT_FILES,
   extractCopyBlocks,
   fillTemplate,
+  stripBom,
 } from './ticket-artifacts.mjs';
 import { hasImplementationPlan, resolveTechSpecMode, techSpecArtifactKey } from './public/tech-spec-mode.js';
 
@@ -74,6 +75,13 @@ test('the Tech Spec tab opens the version 2 blueprint first', () => {
   assert.equal(hasImplementationPlan(ticket), true);
   assert.equal(resolveTechSpecMode(null), 'blueprint');
   assert.equal(techSpecArtifactKey('blueprint'), 'implementationPlan');
+});
+
+test('a manifest saved by Windows PowerShell with a UTF-8 BOM still parses', () => {
+  const raw = '﻿{\r\n    "ticketId":  "BS-1"\r\n}';
+  assert.deepEqual(JSON.parse(stripBom(raw)), { ticketId: 'BS-1' });
+  assert.equal(stripBom('{"a":"﻿"}'), '{"a":"﻿"}');
+  assert.equal(stripBom(''), '');
 });
 
 test('invalid and removed modes fall back safely', () => {

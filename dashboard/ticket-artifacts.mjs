@@ -10,6 +10,11 @@ export const TICKET_ARTIFACT_FILES = {
   prAndQaHandover: 'pr-and-qa-handover.md',
 };
 
+/** Drops the UTF-8 BOM that Windows PowerShell 5.1 writes, which JSON.parse rejects. */
+export function stripBom(text = '') {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 /** Templates the editor offers for artifacts that no skill has generated yet. */
 export const ARTIFACT_TEMPLATES = {
   jiraTechAnalysis: 'jira-tech-analysis.template.md',

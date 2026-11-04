@@ -938,3 +938,11 @@
 - **Verified**: Guard tests pass on `main` and on a feature branch; a bare `git commit` is denied on `main` and allowed on `workflow/*`. The updater was run in a throwaway clone: a local commit on `main` exits 1 and pulls nothing, a feature branch pulls nothing, and a `main` one commit behind with an uncommitted edit fast-forwards and keeps the edit.
 - **Rule Line Budgets**: `00-core` (29/75), `01-arch` (38/75), `02-triage` (26/75) (unchanged)
 
+
+## [2026-11-04] evolve | Keep ticket JSON BOM-free and stop one bad manifest blanking the dashboard
+- **Mode**: `feature`
+- **Why**: `/implement-ticket BS-3799` rewrote `.scratch/work/BS-3799/manifest.json` with Windows PowerShell 5.1 `ConvertTo-Json`, which saved it with a UTF-8 BOM. `JSON.parse` rejected the file, and because `listAllTickets` in `dashboard/server.mjs` wrapped the whole loop in one `try`, the dashboard returned 0 of 23 tickets. `jira-sync.mjs` `listCheckableTicketIds` also silently dropped that ticket from the drift checks. `npm test` check 4 would have caught it, but it only runs before a workspace PR.
+- **Change**: `stripBom` in `dashboard/ticket-artifacts.mjs` is applied in `readSafeText`, `unmetDependencies`, and `jira-sync.mjs` `readManifest`. `listAllTickets` loads each ticket in its own `try` and logs the folder it skipped. `scripts/verify-workspace.mjs` check 4 fails on any ticket `.json` that starts with a BOM. `00-core` §2 tells agents to edit ticket JSON with the Edit tool or Node, never PowerShell `ConvertTo-Json`, `Set-Content`, or `Out-File`.
+- **Layer 3 Files Updated**: `.cursor/rules/00-core-colleague-and-safety.mdc`, `scripts/verify-workspace.mjs`, `dashboard/server.mjs`, `dashboard/jira-sync.mjs`, `dashboard/ticket-artifacts.mjs`, `dashboard/ticket-artifacts.test.mjs`, `dashboard/jira-sync.test.mjs`
+- **Verified**: New unit tests failed before the fix and pass after it (28/28). An isolated copy of the dashboard on port 4399 returned the BOM ticket and the normal ticket and logged the corrupt one as skipped. The new verify check failed on that copy's BOM manifest. BS-3799's manifest was re-saved without a BOM, and the live dashboard returns all 23 tickets again.
+- **Rule Line Budgets**: `00-core` (30/75), `01-arch` (38/75), `02-triage` (26/75)

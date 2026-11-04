@@ -12,6 +12,7 @@ import {
   checkTicketWithLive,
   diffFingerprint,
   isUsableFingerprint,
+  listCheckableTicketIds,
   parseAgentMcpPayload,
   payloadToFingerprintMap,
   shouldSkipSlot,
@@ -48,6 +49,21 @@ test('drift notifications name the blueprint only when it exists', () => {
       'agent-tech-spec.md',
       'implementation-plan.json',
     ]);
+  } finally {
+    if (prior === undefined) delete process.env.BROMPTON_TEST_SCRATCH_DIR;
+    else process.env.BROMPTON_TEST_SCRATCH_DIR = prior;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a manifest with a UTF-8 BOM stays in the Jira check list', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jira-bom-'));
+  const prior = process.env.BROMPTON_TEST_SCRATCH_DIR;
+  process.env.BROMPTON_TEST_SCRATCH_DIR = dir;
+  try {
+    fs.mkdirSync(path.join(dir, 'BS-1'));
+    fs.writeFileSync(path.join(dir, 'BS-1', 'manifest.json'), '﻿{"workflowStage":"IN_REVIEW"}');
+    assert.deepEqual(await listCheckableTicketIds(), ['BS-1']);
   } finally {
     if (prior === undefined) delete process.env.BROMPTON_TEST_SCRATCH_DIR;
     else process.env.BROMPTON_TEST_SCRATCH_DIR = prior;
