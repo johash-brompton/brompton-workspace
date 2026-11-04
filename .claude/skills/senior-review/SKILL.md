@@ -20,7 +20,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 1: Run read-only `git status` and `git diff` in target repository + read `.scratch/work/<TICKET-ID>/agent-tech-spec.md` (fallback: `jira-tech-analysis.md`)
 - [ ] Step 2: Check Untouched Shared Callers (Read full files importing modified functions)
 - [ ] Step 3: Check Cross-System Invariants (`.wiki/invariants/cross-system-contracts.md`)
-- [ ] Step 4: Audit Karpathy Simplicity & Taste (Bloat, dead flags, unnecessary abstractions)
+- [ ] Step 4: Audit Karpathy Simplicity & Taste (Bloat, dead flags, unnecessary abstractions). List every new file in the diff (`git status --short` shows untracked ones) next to its folder's siblings, and check each against `.cursor/rules/01-brompton-architecture.mdc` §3. A loose file at a `composables/use<Name>/` root, or a new file whose layout no sibling shares, is a `🔴 BLOCKER` with fix kind `decision`, because the spec chose that path. It drops to `🟡 NIT` only when the spec's `Follows` cell names a matching sibling.
 - [ ] Step 5: Audit 11-Storefront Multi-Market, Env Vars (`NUXT_ENV_*`), and Security/PII/GDPR
 - [ ] Step 5a: Audit new tests for one behavior per case, an oracle from the spec, and a killed mutant on each changed logic or template line
 - [ ] Step 6: Output structured Paged-Senior Verdict (`🔴 BLOCKER`, `🟡 NIT / SMELL`, `🟢 VERIFIED SAFE`). When there is no `🔴 BLOCKER`, set `manifest.json` `workflowStage` from `IN_REVIEW` to `DONE`, set `seniorReview` to `{ "verdict": "PASSED", "reviewedAt": "<YYYY-MM-DD>", "blockerCount": 0 }`, and update `lastUpdated`. When a blocker exists, run Step 7.

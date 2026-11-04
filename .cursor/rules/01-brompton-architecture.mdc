@@ -36,3 +36,9 @@ Always ground technical analysis, refinement, and code changes in the verified a
    - `useBloomreachVsfConfig` does not fall back to UK English when a market key is missing, and it must not be changed to do so. The consuming page or component supplies its own UK English fallback and logs the missing key.
 7. **PII, GDPR & GTM Hygiene**:
    - Never include raw or hashed customer PII (`email`, `phone`, `name`) in new GTM `dataLayer` events (do not copy the legacy `book_a_test_ride_form` hashed PII pattern into new tracking work).
+
+## 3. Code Placement Conventions (`brompton-vsf`)
+- Each `composables/use<Name>/` folder holds `index.ts` (the composable), `helpers/index.ts` (pure helpers callers import directly), and `types/index.ts`. A few also have `assets/` or `events/`. A new pure helper is a new export in `helpers/index.ts`, never a loose file at the folder root (BS-3799 broke this with `useStoreFinder/getParticipatingTestRideStores.ts`).
+- Surgical Changes protects functions, exports, and their callers, not whole files. Adding an export to `helpers/index.ts` is a Modify row and changes no shared caller.
+- Composable method specs are `tests/unit/composables/use<Name>/<method>.spec.ts`. Helper specs go in that folder's `helpers.spec.ts` or `helpers/<fn>.spec.ts` (as `useCategory` does).
+- Any other new file follows the layout of its nearest sibling, and the spec's Create row names that sibling.

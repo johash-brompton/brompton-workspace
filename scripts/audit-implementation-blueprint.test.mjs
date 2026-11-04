@@ -236,6 +236,37 @@ test('rejects a generic label, missing file, missing test, and metadata drift', 
   assert.equal(codes(result).includes('PLAN_ESTIMATE'), true);
 });
 
+const warningCodes = (result) => result.warnings.map(({ code }) => code);
+const createSpec = (rows) => agentSpec.replace(
+  '## 9.',
+  ['### Create', '| File | Purpose | Follows |', '| :--- | :--- | :--- |', ...rows, '## 9.'].join('\n')
+);
+
+test('warns when Section 4 creates a loose file at a composable root', () => {
+  const spec = createSpec(['| `composables/useStoreFinder/getParticipatingTestRideStores.ts` | Filter shops. | |']);
+  const result = analyzePlan({ plan: validPlan(), agentSpec: spec, manifest });
+  assert.equal(warningCodes(result).includes('COMPOSABLE_LAYOUT'), true);
+});
+
+test('a composable root file passes when Follows names a root-level sibling', () => {
+  const spec = createSpec([
+    '| `composables/useFacetsState/extra-state.ts` | Seed state. | `composables/useFacetsState/initial-facets-state.ts` |',
+  ]);
+  const result = analyzePlan({ plan: validPlan(), agentSpec: spec, manifest });
+  assert.equal(warningCodes(result).includes('COMPOSABLE_LAYOUT'), false);
+});
+
+test('conventional composable files and modify rows do not warn', () => {
+  const spec = createSpec([
+    '| `composables/useTestRide/index.ts` | New composable. | |',
+    '| `composables/useTestRide/helpers/index.ts` | Pure helpers. | `composables/useCart/helpers/index.ts` |',
+    '| `composables/useTestRide/types/index.ts` | Types. | `composables/useCart/types/index.ts` |',
+    '| `tests/unit/composables/useTestRide/helpers.spec.ts` | Helper spec. | `tests/unit/composables/useStoreFinder/helpers.spec.ts` |',
+  ]).replace('`pages/Example.vue`', '`composables/useFacetsState/initial-facets-state.ts`');
+  const result = analyzePlan({ plan: validPlan(), agentSpec: spec, manifest });
+  assert.equal(warningCodes(result).includes('COMPOSABLE_LAYOUT'), false);
+});
+
 test('rejects open Product work that is hidden from evidence', () => {
   const result = analyzePlan({
     plan: validPlan(),

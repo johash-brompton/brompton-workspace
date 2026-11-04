@@ -48,6 +48,7 @@ const GENERIC_LABELS = [
   /tests that prove the change/i,
   /what qa checks by hand/i,
 ];
+const LOOSE_COMPOSABLE_FILE = /^composables\/use[^/]+\/(?!index\.)[^/]+\.(?:ts|js)$/;
 const VALID_ROLES = new Set(['overview', 'product', 'developer', 'qa', 'risks']);
 const VALID_STATUSES = new Set(['ready', 'blocked', 'depends_on', 'complete']);
 
@@ -128,7 +129,7 @@ export function agentSpecFileRecords(agentSpec = '') {
       const cells = trimmed.slice(1, -1).split('|').map((cell) => cell.trim());
       if (/^file$/i.test(cells[0].replace(/`/g, ''))) continue;
       for (const filePath of pathsIn(cells[0] || '')) {
-        records.push({ path: filePath, change });
+        records.push(change === 'create' ? { path: filePath, change, follows: pathsIn(cells[2] || '') } : { path: filePath, change });
       }
     }
   }
@@ -290,6 +291,15 @@ export function validateImplementationPlan(plan, { agentSpec = '', manifest = {}
   }
   for (const filePath of planFiles) {
     if (specFiles.size && !agentSpec.includes(filePath)) add('PLAN_INVENTED_FILE', `Plan file ${filePath} is not in the agent spec.`);
+  }
+  // A brompton-vsf composable keeps helpers in helpers/index.ts. A loose root file passes only with a root-level sibling in Follows.
+  for (const record of agentSpecFileRecords(agentSpec)) {
+    if (record.change !== 'create' || !LOOSE_COMPOSABLE_FILE.test(record.path)) continue;
+    if (record.follows.some((sibling) => LOOSE_COMPOSABLE_FILE.test(sibling))) continue;
+    warn(
+      'COMPOSABLE_LAYOUT',
+      `Section 4 creates ${record.path} at a composable root. Put a helper in helpers/index.ts, or name a root-level sibling in the Follows column.`
+    );
   }
 
   const planTests = new Set(evidence.flatMap((item) => (item.tests || []).map((test) => test.specFile)));
