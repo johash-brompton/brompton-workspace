@@ -267,6 +267,50 @@ test('conventional composable files and modify rows do not warn', () => {
   assert.equal(warningCodes(result).includes('COMPOSABLE_LAYOUT'), false);
 });
 
+const withSection4 = (lines) => agentSpec.replace('## 9.', [...lines, '## 9.'].join('\n'));
+
+test('rejects a Modify file that the preserve heading also lists', () => {
+  const spec = withSection4(['### Leave these files unchanged', '', '`nuxt.config.js` and `pages/Example.vue`.']);
+  const result = analyzePlan({ plan: validPlan(), agentSpec: spec, manifest });
+  assert.equal(codes(result).includes('PRESERVE_CONFLICT'), true);
+});
+
+test('rejects a Modify file that an inline preserve line also lists', () => {
+  const spec = withSection4(['Leave these files unchanged: `nuxt.config.js`, `pages/Example.vue`.']);
+  const result = analyzePlan({ plan: validPlan(), agentSpec: spec, manifest });
+  assert.equal(codes(result).includes('PRESERVE_CONFLICT'), true);
+});
+
+test('a preserve list of other files, and the Modify path under a later heading, pass', () => {
+  const spec = withSection4([
+    '### Leave these files unchanged',
+    '',
+    '`nuxt.config.js` and `pages/Other.vue`.',
+    '### Behaviour',
+    'Only the new export changes in `pages/Example.vue`.',
+  ]);
+  const result = analyzePlan({ plan: validPlan(), agentSpec: spec, manifest });
+  assert.equal(codes(result).includes('PRESERVE_CONFLICT'), false);
+});
+
+test('warns when a Create row has no Follows sibling', () => {
+  const emptyCell = createSpec(['| `pages/New.vue` | New page. | |']);
+  const twoColumns = withSection4(['### Create', '| File | Purpose |', '| :--- | :--- |', '| `pages/New.vue` | New page. |']);
+  for (const spec of [emptyCell, twoColumns]) {
+    assert.equal(warningCodes(analyzePlan({ plan: validPlan(), agentSpec: spec, manifest })).includes('FOLLOWS_MISSING'), true);
+  }
+});
+
+test('a filled Follows cell does not warn', () => {
+  const spec = createSpec(['| `pages/New.vue` | New page. | `pages/Example.vue` |']);
+  assert.equal(warningCodes(analyzePlan({ plan: validPlan(), agentSpec: spec, manifest })).includes('FOLLOWS_MISSING'), false);
+});
+
+test('a third column with another header is not read as Follows', () => {
+  const spec = withSection4(['### Create', '| File | Purpose | Notes |', '| :--- | :--- | :--- |', '| `pages/New.vue` | New page. | `pages/Example.vue` |']);
+  assert.equal(warningCodes(analyzePlan({ plan: validPlan(), agentSpec: spec, manifest })).includes('FOLLOWS_MISSING'), true);
+});
+
 test('rejects open Product work that is hidden from evidence', () => {
   const result = analyzePlan({
     plan: validPlan(),

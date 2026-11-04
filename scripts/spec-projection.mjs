@@ -123,17 +123,42 @@ export function agentSpecFileRecords(agentSpec = '') {
   for (const part of section.split(/^###\s+/m)) {
     const change = /^Modify/i.test(part) ? 'modify' : /^Create/i.test(part) ? 'create' : null;
     if (!change) continue;
+    let followsIndex = -1;
     for (const line of part.split(/\r?\n/)) {
       const trimmed = line.trim();
       if (!trimmed.startsWith('|') || /^\|\s*:?-+/.test(trimmed)) continue;
       const cells = trimmed.slice(1, -1).split('|').map((cell) => cell.trim());
-      if (/^file$/i.test(cells[0].replace(/`/g, ''))) continue;
+      if (/^file$/i.test(cells[0].replace(/`/g, ''))) {
+        followsIndex = cells.findIndex((cell) => /^follows$/i.test(cell));
+        continue;
+      }
+      const followsCell = followsIndex > 0 ? cells[followsIndex] || '' : '';
       for (const filePath of pathsIn(cells[0] || '')) {
-        records.push(change === 'create' ? { path: filePath, change, follows: pathsIn(cells[2] || '') } : { path: filePath, change });
+        records.push(
+          change === 'create'
+            ? { path: filePath, change, follows: pathsIn(followsCell), followsText: followsCell }
+            : { path: filePath, change }
+        );
       }
     }
   }
   return records;
+}
+
+// Paths under a "Leave these files unchanged" heading or after an inline "Leave these files unchanged:" in Section 4.
+export function agentSpecPreservedFiles(agentSpec = '') {
+  const found = new Set();
+  let inList = false;
+  for (const line of sectionBody(agentSpec, 4).split(/\r?\n/)) {
+    if (/^###\s+/.test(line)) {
+      inList = /^###\s+Leave these files unchanged/i.test(line);
+      continue;
+    }
+    const inline = line.match(/^Leave these files unchanged:(.*)$/i);
+    if (!inList && !inline) continue;
+    for (const filePath of pathsIn(inline ? inline[1] : line)) found.add(filePath);
+  }
+  return found;
 }
 
 export function agentSpecFiles(agentSpec = '') {
@@ -291,6 +316,15 @@ export function validateImplementationPlan(plan, { agentSpec = '', manifest = {}
   }
   for (const filePath of planFiles) {
     if (specFiles.size && !agentSpec.includes(filePath)) add('PLAN_INVENTED_FILE', `Plan file ${filePath} is not in the agent spec.`);
+  }
+  const preserved = agentSpecPreservedFiles(agentSpec);
+  for (const record of agentSpecFileRecords(agentSpec)) {
+    if (preserved.has(record.path)) {
+      add('PRESERVE_CONFLICT', `Section 4 lists ${record.path} as a file to ${record.change} and as a file to leave unchanged. Name the functions or exports to preserve instead.`);
+    }
+    if (record.change === 'create' && !record.followsText) {
+      warn('FOLLOWS_MISSING', `Section 4 creates ${record.path} without naming an existing sibling in a Follows column.`);
+    }
   }
   // A brompton-vsf composable keeps helpers in helpers/index.ts. A loose root file passes only with a root-level sibling in Follows.
   for (const record of agentSpecFileRecords(agentSpec)) {

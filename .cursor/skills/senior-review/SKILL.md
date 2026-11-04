@@ -17,7 +17,7 @@ Always output this banner first:
 
 Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
-- [ ] Step 1: Run read-only `git status` and `git diff` in target repository + read `.scratch/work/<TICKET-ID>/agent-tech-spec.md` (fallback: `jira-tech-analysis.md`)
+- [ ] Step 1: Run read-only `git status` and `git diff` in target repository + read `.scratch/work/<TICKET-ID>/agent-tech-spec.md` (fallback: `jira-tech-analysis.md`). Run `node scripts/audit-implementation-blueprint.mjs <TICKET-ID>`. The spec is the oracle, so report each audit error and each layout warning (`PRESERVE_CONFLICT`, `COMPOSABLE_LAYOUT`, `FOLLOWS_MISSING`) as a `🟡 NIT / SMELL` on the spec, and name `/technical-analysis <TICKET-ID>` as the fix. A spec finding does not block correct code
 - [ ] Step 2: Check Untouched Shared Callers (Read full files importing modified functions)
 - [ ] Step 3: Check Cross-System Invariants (`.wiki/invariants/cross-system-contracts.md`)
 - [ ] Step 4: Audit Karpathy Simplicity & Taste (Bloat, dead flags, unnecessary abstractions). List every new file in the diff (`git status --short` shows untracked ones) next to its folder's siblings, and check each against `.cursor/rules/01-brompton-architecture.mdc` §3. A loose file at a `composables/use<Name>/` root, or a new file whose layout no sibling shares, is a `🔴 BLOCKER` with fix kind `decision`, because the spec chose that path. It drops to `🟡 NIT` only when the spec's `Follows` cell names a matching sibling.
