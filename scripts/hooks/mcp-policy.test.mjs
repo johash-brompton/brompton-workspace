@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
 import { decideScope } from './guard-scope.mjs';
-import { assessMcpCall, bareToolName } from './mcp-policy.mjs';
+import { formatDecision, isClaudePayload } from './hook-output.mjs';
+import { assessMcpCall, bareToolName, claudeServerOf } from './mcp-policy.mjs';
 import { assessWorkspaceWrite } from './write-scope.mjs';
 
 const decision = (args) => assessMcpCall(args).decision;
@@ -46,4 +47,47 @@ test('a normal chat may write outside the workspace, a scout run may not', () =>
   assert.equal(decideScope(plan, { BROMPTON_RUN_MODE: 'scout' }).permission, 'deny');
   assert.equal(assessWorkspaceWrite('../brompton-vsf/pages/index.vue', 'ship').allowed, true);
   assert.equal(assessWorkspaceWrite('.wiki/raw/a.md', 'ide').allowed, false);
+});
+
+test('Claude Code MCP names carry the server in the mcp__<server>__ prefix', () => {
+  for (const server of ['atlassian', 'claude_ai_Atlassian']) {
+    assert.equal(claudeServerOf(`mcp__${server}__getJiraIssue`), server);
+    assert.equal(decision({ toolName: `mcp__${server}__getJiraIssue` }), 'allow');
+    assert.equal(decision({ toolName: `mcp__${server}__searchJiraIssuesUsingJql` }), 'allow');
+    // Strict allowlist on an Atlassian server: an unknown verb is a write.
+    for (const write of ['editJiraIssue', 'addCommentToJiraIssue', 'transitionJiraIssue', 'createConfluencePage', 'renameThing']) {
+      assert.equal(decision({ toolName: `mcp__${server}__${write}` }), 'deny', write);
+    }
+  }
+  assert.equal(decision({ toolName: 'mcp__claude_ai_GitHub__create_pull_request' }), 'deny');
+  assert.equal(decision({ toolName: 'mcp__graphify__query_graph' }), 'allow');
+  assert.equal(claudeServerOf('plugin-github-github__push_files'), '');
+});
+
+test('guard-scope recognises Claude edit tools and resolves against the project root', () => {
+  const ws = path.resolve('C:/ws');
+  const env = { BROMPTON_RUN_MODE: 'scout', CLAUDE_PROJECT_DIR: ws };
+  for (const tool of ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']) {
+    const product = { hook_event_name: 'PreToolUse', tool_name: tool, cwd: path.join(ws, 'brompton-vsf'), tool_input: { file_path: path.join(ws, 'brompton-vsf', 'pages', 'index.vue') } };
+    assert.equal(decideScope(product, env).permission, 'deny', tool);
+    // cwd sits inside a product repo after a cd, yet a .wiki note is still in scope.
+    const note = { ...product, tool_input: { file_path: path.join(ws, '.wiki', 'domain', 'a.md') } };
+    assert.equal(decideScope(note, env).permission, 'allow', tool);
+  }
+  const raw = { hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(ws, '.wiki', 'raw', 'a.md') } };
+  assert.equal(decideScope(raw, { CLAUDE_PROJECT_DIR: ws }).permission, 'deny');
+});
+
+test('hook output uses Claude hookSpecificOutput for PreToolUse and never grants allow', () => {
+  assert.equal(isClaudePayload({ hook_event_name: 'PreToolUse' }), true);
+  assert.equal(isClaudePayload({ hook_event_name: 'preToolUse' }), false);
+  assert.equal(isClaudePayload({ hook_event_name: 'beforeMCPExecution' }), false);
+  assert.deepEqual(formatDecision(true, 'allow'), {});
+  assert.deepEqual(formatDecision(true, 'deny', 'No.', 'Because.').hookSpecificOutput, {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'deny',
+    permissionDecisionReason: 'No. Because.',
+  });
+  assert.deepEqual(formatDecision(false, 'deny', 'No.', 'Because.'), { permission: 'deny', user_message: 'No.', agent_message: 'Because.' });
+  assert.deepEqual(formatDecision(false, 'allow'), { permission: 'allow' });
 });

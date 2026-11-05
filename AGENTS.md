@@ -137,7 +137,7 @@ Layer 3: AGENTS.md           (This schema defining how agents read, extract, fil
 
 ## 5. Hard Safety Guardrails (Jira, Git, Postman)
 
-Enforced both by instructions and by project hooks (`scripts/hooks/guard-shell.mjs`, `guard-scope.mjs`, `guard-mcp.mjs`, and `agent-telemetry.mjs`), wired into `.cursor/hooks.json` by `scripts/setup-workspace.ps1`. Claude Code runs the same shell guard from `.claude/settings.json`:
+Enforced both by instructions and by project hooks (`scripts/hooks/guard-shell.mjs`, `guard-scope.mjs`, `guard-mcp.mjs`, and `agent-telemetry.mjs`), wired into `.cursor/hooks.json` by `scripts/setup-workspace.ps1`. Claude Code runs the same four scripts from `.claude/settings.json`:
 
 - **Jira is 100% Read-Only**:
   - You may read Jira issues, epics, comments, and field histories via MCP or read-only scripts.
@@ -164,7 +164,7 @@ Enforced both by instructions and by project hooks (`scripts/hooks/guard-shell.m
   - `scripts/hooks/agent-telemetry.mjs` tells the local dashboard which chat is running, which tool it is using, and a short path or command summary. It does not send prompt text, thinking text, or file contents. The robot for that chat follows those events. A run started in the bot follows the CLI stream, and the robot menu shows the replies.
   - Scout runs started from the bot may write only under `.wiki/` (except `.wiki/raw/`) and `.scratch/work/`. `scripts/hooks/guard-scope.mjs` enforces that when `BROMPTON_RUN_MODE=scout`. `/evolve-workflow` may also edit workflow files. `/implement-ticket` runs from the bot only after the developer authorises code changes for that ticket. `guard-shell.mjs` still blocks git commit, push, merge, and rebase in product repositories, and in the workspace repo for every run except `/evolve-workflow`.
   - IDE chats run with `BROMPTON_RUN_MODE` unset (`ide`), so `guard-scope.mjs` does not block product writes there. The agent must still refuse product-repo edits unless `/implement-ticket` was invoked.
-  - `scripts/hooks/guard-mcp.mjs` denies Atlassian `executeWrite` and `executeDestructive`, and GitHub tools that create or edit files, issues, or pull requests. This applies to Cursor IDE chats and to bot runs.
+  - `scripts/hooks/guard-mcp.mjs` denies Atlassian `executeWrite` and `executeDestructive`, and GitHub tools that create or edit files, issues, or pull requests. This applies to Cursor and Claude Code chats and to bot runs.
 - **Postman Collection Sync**:
   - When a ticket modifies or introduces an API endpoint or payload (e.g., `TestRideService`, Randem requests, Lambda endpoints), update the local Postman collection JSON in the repository or include the importable Postman request JSON in `.scratch/work/<TICKET-ID>/`. Never fire mutating requests against live production URLs.
 

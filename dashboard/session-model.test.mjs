@@ -611,3 +611,29 @@ test('a lead left waiting on a question parks once nobody answers', () => {
   sweep(state, 1_100 + WAITING_CURSOR_TTL_MS + PARKED_CURSOR_TTL_MS + 2);
   assert.equal(state.sessions.length, 0);
 });
+
+test('Claude Code hook events and tool names drive the same session as Cursor ones', () => {
+  const state = createLiveState();
+  const base = { session_id: 'claude-1' };
+  const prompt = summariseHookPayload({ ...base, hook_event_name: 'UserPromptSubmit', prompt: '/refine-story BS-3799 secret hunter2' });
+  assert.equal(prompt.eventName, 'beforeSubmitPrompt');
+  assert.equal(prompt.conversationId, 'claude-1');
+  assert.equal(JSON.stringify(prompt).includes('hunter2'), false);
+  ingestHook(state, prompt, 1_000);
+  ingestHook(
+    state,
+    summariseHookPayload({ ...base, hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: 'C:/ws/.scratch/work/BS-3799/brief.md' } }),
+    2_000
+  );
+  assert.equal(state.sessions.length, 1);
+  assert.equal(state.sessions[0].activityState, 'coding');
+  const shell = summariseHookPayload({ ...base, hook_event_name: 'PreToolUse', tool_name: 'PowerShell', tool_input: { command: 'yarn test' } });
+  assert.equal(shell.toolName, 'Shell');
+  assert.equal(shell.commandSummary, 'running tests');
+  assert.equal(summariseHookPayload({ ...base, hook_event_name: 'PreToolUse', tool_name: 'mcp__atlassian__getJiraIssue' }).toolName, 'MCP:getJiraIssue');
+  const sub = summariseHookPayload({ ...base, hook_event_name: 'SubagentStop', agent_type: 'codebase-navigator', agent_id: 'a1' });
+  assert.equal(sub.eventName, 'subagentStop');
+  assert.equal(sub.subagentType, 'codebase-navigator');
+  assert.equal(sub.subagentId, 'a1');
+  assert.equal(summariseHookPayload({ ...base, hook_event_name: 'Stop' }).eventName, 'stop');
+});

@@ -70,6 +70,11 @@ export function bareToolName(name) {
     .trim();
 }
 
+export function claudeServerOf(toolName) {
+  const match = /^mcp__(.+?)__/.exec(String(toolName || ''));
+  return match ? match[1] : '';
+}
+
 function serverKind(serverName) {
   const server = String(serverName || '').toLowerCase();
   if (!server) return 'unknown';
@@ -93,6 +98,9 @@ function asObject(value) {
  * it. `input` lets CallDynamicTool be unwrapped to the tool it really calls.
  */
 export function assessMcpCall({ toolName, serverName, input } = {}) {
+  // Claude Code names MCP tools mcp__<server>__<tool> (mcp__atlassian__getJiraIssue,
+  // mcp__claude_ai_Atlassian__editJiraIssue) and sends no separate server field.
+  if (!serverName) serverName = claudeServerOf(toolName);
   const tool = bareToolName(toolName);
   if (tool === 'CallDynamicTool') {
     const args = asObject(input);

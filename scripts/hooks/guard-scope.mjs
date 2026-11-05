@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// preToolUse write scope for dashboard bot runs.
-// Cursor's preToolUse payload includes tool_input and expects { permission },
-// so this file does not use the Claude hookSpecificOutput shape (that heuristic
-// belongs to guard-shell, which serves both hosts).
+// Write scope for dashboard bot runs, in Cursor (preToolUse) and Claude Code (PreToolUse).
+// decideScope() returns the Cursor shape ({ permission, ... }). runCli() prints it
+// as Claude's hookSpecificOutput when the payload's event is "PreToolUse".
 //
 // BROMPTON_RUN_MODE=scout|config|ship is set by the dashboard runner. A normal
 // Cursor chat has no such variable and is treated as "ide": product edits stay
@@ -13,11 +12,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeHookStdin } from './hook-stdin.mjs';
+import { formatDecision, isClaudePayload } from './hook-output.mjs';
 import { assessMcpCall } from './mcp-policy.mjs';
 import { assessWorkspaceWrite, toWorkspaceRelative } from './write-scope.mjs';
 
 const WORKSPACE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const WRITE_TOOLS = new Set(['Write', 'StrReplace', 'EditNotebook', 'Delete', 'ApplyPatch']);
+// Cursor: Write, StrReplace, EditNotebook, Delete, ApplyPatch. Claude Code: Write, Edit, MultiEdit, NotebookEdit.
+const WRITE_TOOLS = new Set(['Write', 'StrReplace', 'EditNotebook', 'Delete', 'ApplyPatch', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
 function asObject(value) {
   if (value && typeof value === 'object') return value;
@@ -54,7 +55,11 @@ export function decideScope(payload, env = process.env) {
   if (!WRITE_TOOLS.has(tool)) return { permission: 'allow' };
 
   const raw = String(filePathOf(input) || '');
-  const root = payload?.cwd || env.CURSOR_PROJECT_DIR || WORKSPACE;
+  // Claude's cwd follows the agent's last cd and its file paths are absolute,
+  // so resolve against the project root rather than the shell's folder.
+  const root = isClaudePayload(payload)
+    ? env.CLAUDE_PROJECT_DIR || WORKSPACE
+    : payload?.cwd || env.CURSOR_PROJECT_DIR || WORKSPACE;
 
   if ((mode === 'scout' || mode === 'config') && !raw) {
     return deny('This run cannot write because the file path was missing.');
@@ -67,8 +72,11 @@ export function decideScope(payload, env = process.env) {
   return { permission: 'allow' };
 }
 
+let claude = false;
+
 function emit(decision) {
-  process.stdout.write(`${JSON.stringify(decision)}\n`);
+  const out = formatDecision(claude, decision.permission, decision.user_message, decision.agent_message);
+  process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 
 function runCli() {
@@ -80,6 +88,7 @@ function runCli() {
       raw = '';
     }
     const payload = raw && raw.trim() ? JSON.parse(raw) : {};
+    claude = isClaudePayload(payload);
     emit(decideScope(payload));
     process.exit(0);
   } catch {
