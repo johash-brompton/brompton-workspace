@@ -137,6 +137,12 @@ Do not add `heroImage` or `heroImageAltText`. BS-3801 adds those two fields on t
 - `DOCUMENT_IDENTIFIER` — `'vue-storefront/config'` at `composables/useBloomreachVsfConfig/index.ts:35`. Not exported.
 - No new `ssrRef` key. No new `process.env` read.
 
+### Cross-story contracts
+
+| ID | Provides | Consumers | Contract |
+| :--- | :--- | :--- | :--- |
+| C1 | `useTestRideCopy().text(key)` in `composables/useTestRideCopy/index.ts`, exported from `composables/index.ts`, with the keys `showingLocationsNear`, `locationNotFoundMessage`, `loadMoreStoresLabel`, and `notAvailableMessage` | BS-3803 | Returns the current market's sanitized string when it has non-whitespace text. Otherwise returns the UK English constant in the catalogue and calls `Logger.error('testRideConfig.<key>')` once per JavaScript context. `showingLocationsNear` is returned as a template containing `[area]`, and the caller substitutes it. A renamed key or a changed constant is a change to this row. |
+
 ---
 
 ## 5. Technical Blockers & Story Dependencies

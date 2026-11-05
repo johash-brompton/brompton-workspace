@@ -1,0 +1,765 @@
+{
+  "version": 2,
+  "ticketId": "BS-3813",
+  "title": "Analytics: track test ride CTA clicks and request submissions",
+  "summary": "Four new dataLayer events let the Digital Product Manager compute the sticky bar click-through rate and count test ride requests, with no personal data, while the existing cta_click and book_a_test_ride_form events stay unchanged.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ 524ef2c5",
+  "estimate": {
+    "total": 2,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "visitor-taps-test-ride-button",
+      "order": 1,
+      "category": "customer",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "title": "Visitor taps a test ride button",
+      "outcome": "The visitor taps the bar, article card, PDP link, PDP block, or shop panel button on a page in their market.",
+      "evidence": {
+        "narrative": "Five surfaces start a test ride. Four are created by sibling stories, and the shop panel button already exists.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue",
+            "change": "modify",
+            "detail": "Second push after line 145 in bookTestRideClickHandler."
+          },
+          {
+            "path": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue",
+            "change": "modify",
+            "detail": "Push on the bar button click."
+          },
+          {
+            "path": "pages/Product/Product.vue",
+            "change": "modify",
+            "detail": "Push on the PDP link click."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3808",
+          "BS-3810",
+          "BS-3811 merged first; the shop panel button exists today."
+        ],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "Click Book a test ride with storefront Spain",
+            "oracle": "cta_click, then test_ride_cta_click with store_finder."
+          }
+        ],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Exact files to modify"
+          }
+        ]
+      }
+    },
+    {
+      "id": "builders-create-event-objects",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "title": "Builders create the event objects",
+      "outcome": "Pure builders in the useGTM events module return the exact keys for each of the four events, and a helper turns the route into a page type.",
+      "evidence": {
+        "narrative": "One module owns the field names so every surface emits the same shape.",
+        "files": [
+          {
+            "path": "composables/useGTM/events/index.ts",
+            "change": "modify",
+            "detail": "Four builders and two types below line 309."
+          },
+          {
+            "path": "composables/useGTM/helpers/index.ts",
+            "change": "modify",
+            "detail": "New export getTestRidePageType."
+          },
+          {
+            "path": "composables/useGTM/index.ts",
+            "change": "unchanged",
+            "detail": "dataLayerPush is reused as it is."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "gtm-builders-and-page-type",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "Four event builders and the page type helper",
+            "code": "export type TestRideCtaSource = 'sticky_bar' | 'article_card' | 'pdp_link' | 'pdp_block' | 'store_finder';\nexport type TestRidePageType = 'home' | 'article' | 'product' | 'store_finder' | 'other';\n\nexport const buildTestRideCtaClickEvent = (source: TestRideCtaSource, pageType: TestRidePageType, storefront: string) => ({\n  event: 'test_ride_cta_click',\n  source,\n  page_type: pageType,\n  storefront\n});\n\nexport const buildTestRideBarImpressionEvent = (pageType: TestRidePageType, storefront: string) => ({\n  event: 'test_ride_bar_impression',\n  page_type: pageType,\n  storefront\n});\n\nexport const buildTestRideBarActionEvent = (action: 'minimise' | 'restore', pageType: TestRidePageType, storefront: string) => ({\n  event: 'test_ride_bar_action',\n  action,\n  page_type: pageType,\n  storefront\n});\n\nexport const buildTestRideRequestSubmittedEvent = (storeId: string, models: string, storefront: string) => ({\n  event: 'test_ride_request_submitted',\n  store_id: storeId,\n  models,\n  storefront\n});\n\nexport const getTestRidePageType = (routeName: string | null | undefined, path: string): TestRidePageType => {\n  if (routeName === 'blog-article') return 'article';\n  if (routeName === 'product') return 'product';\n  if (routeName === 'store-finder' || routeName === 'store-finder-details') return 'store_finder';\n  if (routeName === 'all') return path === '/' ? 'home' : 'article';\n  return 'other';\n};",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [
+          "dataLayerPush accepts any key (types/index.ts:44-47)."
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "page-type-helper",
+            "status": "settled",
+            "summary": "Assumption: other catch-all pages are articles. Reuse a BS-3808 or BS-3810 classifier if one ships."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach and fence"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bar-impression-and-action",
+      "order": 3,
+      "category": "interface",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "title": "Bar sends impression and minimise events",
+      "outcome": "The first time the full bar is visible on a path it sends one impression, and minimise and restore each send an action event.",
+      "evidence": {
+        "narrative": "The impression flag is a plain variable reset on route change and written only in the browser, so server render cannot mark it sent.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue",
+            "change": "modify",
+            "detail": "impressedPath guard, onMounted call, route and minimised watcher."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3808 bar and BS-3809 minimise tab merged."
+        ],
+        "decisions": [
+          {
+            "id": "impression-timing",
+            "status": "settled",
+            "summary": "Once per path, when the full bar is visible; a page that opens minimised impresses on restore."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Click the Test ride a Brompton button on route all at /",
+            "oracle": "test_ride_cta_click with sticky_bar and home."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Impression function runs twice on the same path",
+            "oracle": "One test_ride_bar_impression."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Mount with testRideBarMinimised 1, then click the tab",
+            "oracle": "No impression on mount; restore action then one impression."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Click minimise then the tab",
+            "oracle": "minimise then restore actions and no test_ride_cta_click."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Route changes from / to /blog/a",
+            "oracle": "Second impression with page_type article."
+          }
+        ],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Impression flag"
+          }
+        ]
+      }
+    },
+    {
+      "id": "request-sent-sheet-opens",
+      "order": 4,
+      "category": "interface",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "title": "Request sent sheet opens after a valid send",
+      "outcome": "After the shop email succeeds, the request page opens the Request sent sheet and pushes the submission event with the shop id and models.",
+      "evidence": {
+        "narrative": "The push sits directly after presentTestRideConfirmation in the request-sent handler, so a failed send pushes nothing. The shop id is locationId from the Randem Retail shop record the request page already holds.",
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "Push buildTestRideRequestSubmittedEvent after presentTestRideConfirmation."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3801 page, BS-3805 shop email result, BS-3807 sheet merged."
+        ],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Emit request-sent with locationId L1 and model string C Line",
+            "oracle": "test_ride_request_submitted with store_id L1 and models C Line."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Component emits nothing after a failed send",
+            "oracle": "No test_ride_request_submitted push."
+          }
+        ],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "TestRide.vue row"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datalayer-receives-events",
+      "order": 5,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "title": "Browser dataLayer receives the events",
+      "outcome": "Google Tag Manager reads the four new event names. Someone must map them in the container, which sits outside the repository.",
+      "evidence": {
+        "narrative": "The module is enabled only when NODE_ENV is production, so a local run does not show the live container.",
+        "files": [
+          {
+            "path": "nuxt.config.js",
+            "change": "unchanged",
+            "detail": "gtm block at lines 277-283 stays as it is."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "Container mapping by the analytics owner."
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "7",
+            "note": "Container dependency"
+          }
+        ]
+      }
+    },
+    {
+      "id": "report-shows-click-through",
+      "order": 6,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "title": "Report shows click-through and requests",
+      "outcome": "The Digital Product Manager divides sticky_bar clicks by impressions per page and market, and counts submissions per shop id.",
+      "evidence": {
+        "narrative": "Baseline click-through is about 1% and the target is at least 3%.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "1",
+            "note": "Executive summary"
+          }
+        ]
+      }
+    },
+    {
+      "id": "qa-checks-datalayer",
+      "order": 7,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ],
+      "title": "QA reads the dataLayer in a production build",
+      "outcome": "QA clicks each surface and reads window.dataLayer for the expected keys, and confirms the legacy cta_click and book_a_test_ride_form events still fire.",
+      "evidence": {
+        "narrative": "Jest proves the shapes. Only a production build proves the container receives them.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useGTM/events.spec.ts",
+            "scenario": "buildTestRideRequestSubmittedEvent with locationId 123",
+            "oracle": "Exact key set, and no email, hashed_em, hashed_phone_no, or dealer_email."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "request-sent with locationId L1 and models C Line",
+            "oracle": "test_ride_request_submitted with store_id L1 after the sheet flag is true."
+          }
+        ],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Verifier loop"
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "tap-to-builder",
+      "from": "visitor-taps-test-ride-button",
+      "to": "builders-create-event-objects",
+      "label": "Click handler builds the event",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "builder-to-bar",
+      "from": "builders-create-event-objects",
+      "to": "bar-impression-and-action",
+      "label": "Bar reuses the same builders",
+      "roles": [
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "bar-to-layer",
+      "from": "bar-impression-and-action",
+      "to": "datalayer-receives-events",
+      "label": "dataLayerPush sends the event",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "sheet-to-layer",
+      "from": "request-sent-sheet-opens",
+      "to": "datalayer-receives-events",
+      "label": "Submission event after the sheet opens",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "layer-to-report",
+      "from": "datalayer-receives-events",
+      "to": "report-shows-click-through",
+      "label": "Container maps names to reports",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "report-to-qa",
+      "from": "report-shows-click-through",
+      "to": "qa-checks-datalayer",
+      "label": "Checked by hand",
+      "roles": [
+        "overview",
+        "qa"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-builders-and-helper",
+      "number": 1,
+      "title": "Add the builders and page type helper",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "outcome": "Write events.spec.ts and the helpers.spec.ts cases first, see them fail, then add the four builders and getTestRidePageType.",
+      "runtimeNodeIds": [
+        "builders-create-event-objects"
+      ],
+      "evidence": {
+        "narrative": "Shared code with no sibling dependency, so it can start first.",
+        "files": [
+          {
+            "path": "composables/useGTM/events/index.ts",
+            "change": "modify",
+            "detail": "Four builders and two types."
+          },
+          {
+            "path": "composables/useGTM/helpers/index.ts",
+            "change": "modify",
+            "detail": "getTestRidePageType."
+          },
+          {
+            "path": "tests/unit/composables/useGTM/events.spec.ts",
+            "change": "create",
+            "detail": "One case per builder, following helpers.spec.ts."
+          },
+          {
+            "path": "tests/unit/composables/useGTM/helpers.spec.ts",
+            "change": "modify",
+            "detail": "getTestRidePageType cases."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useGTM/helpers.spec.ts",
+            "scenario": "getTestRidePageType for (all, \"/\") and (all, \"/guides/x\")",
+            "oracle": "home and article."
+          }
+        ],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red-Green loop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-shop-panel-click",
+      "number": 2,
+      "title": "Push the click beside cta_click on the shop panel",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "outcome": "Add the second push after line 145 of StoreFinderDetails.vue, reading the storefront inside the handler.",
+      "runtimeNodeIds": [
+        "visitor-taps-test-ride-button"
+      ],
+      "evidence": {
+        "narrative": "This surface exists today, so it can ship before the siblings.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue",
+            "change": "modify",
+            "detail": "One push in bookTestRideClickHandler."
+          },
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "change": "modify",
+            "detail": "Click case."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "Click Book a test ride with storefront Spain",
+            "oracle": "cta_click first, then test_ride_cta_click with store_finder."
+          }
+        ],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Unit test cases"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-bar-card-pdp-clicks",
+      "number": 3,
+      "title": "Push clicks from the bar, card, and PDP",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "outcome": "After BS-3808, BS-3810, and BS-3811 merge, add one push to each button handler with its source and page type.",
+      "runtimeNodeIds": [
+        "visitor-taps-test-ride-button"
+      ],
+      "evidence": {
+        "narrative": "File names for the card and PDP block come from the merged siblings.",
+        "files": [
+          {
+            "path": "pages/Product/Product.vue",
+            "change": "modify",
+            "detail": "pdp_link push."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3808",
+          "BS-3810",
+          "BS-3811 merged."
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "5",
+            "note": "Blockers"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-impression-and-action",
+      "number": 4,
+      "title": "Add the bar impression and action events",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "outcome": "After BS-3809 merges, add the impressedPath guard, the mount and watcher call, and the minimise and restore pushes.",
+      "runtimeNodeIds": [
+        "bar-impression-and-action"
+      ],
+      "evidence": {
+        "narrative": "Tests first for the once-per-path rule and the minimised-on-open case.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "change": "modify",
+            "detail": "Impression, action, and click cases."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3809 merged."
+        ],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Click the Test ride a Brompton button on route all at /",
+            "oracle": "test_ride_cta_click with sticky_bar and home."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Impression function runs twice on the same path",
+            "oracle": "One test_ride_bar_impression."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Mount with testRideBarMinimised 1, then click the tab",
+            "oracle": "No impression on mount; restore action then one impression."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Click minimise then the tab",
+            "oracle": "minimise then restore actions and no test_ride_cta_click."
+          },
+          {
+            "specFile": "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
+            "scenario": "Route changes from / to /blog/a",
+            "oracle": "Second impression with page_type article."
+          }
+        ],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Unit test cases"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-5-submission-event",
+      "number": 5,
+      "title": "Push the submission event on the request page",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "outcome": "After BS-3807 merges, push test_ride_request_submitted directly after presentTestRideConfirmation in the request-sent handler.",
+      "runtimeNodeIds": [
+        "request-sent-sheet-opens",
+        "datalayer-receives-events"
+      ],
+      "evidence": {
+        "narrative": "Locking spec: nothing asserts book_a_test_ride_form, so StoreFinderBTRF.vue stays unedited.",
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "One push in the request-sent handler."
+          },
+          {
+            "path": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue",
+            "change": "unchanged",
+            "detail": "Legacy event at lines 242-253."
+          },
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "modify",
+            "detail": "Two submission cases."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3801, BS-3805, BS-3807 merged."
+        ],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "No request-sent emitted",
+            "oracle": "No test_ride_request_submitted push."
+          }
+        ],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Unit test cases"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-6-production-smoke",
+      "number": 6,
+      "title": "Smoke test the dataLayer in a production build",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ],
+      "outcome": "Run a production build, click each surface, read window.dataLayer, and ask the analytics owner to map the four names.",
+      "runtimeNodeIds": [
+        "qa-checks-datalayer",
+        "report-shows-click-through"
+      ],
+      "evidence": {
+        "narrative": "Final human check.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share the code; the storefront field carries the channel name.",
+        "security": "No name, email, phone, hash, shop email, date, or time in any new event.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "QA smoke"
+          }
+        ]
+      }
+    }
+  ]
+}

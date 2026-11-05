@@ -988,3 +988,12 @@
 - **Layer 3 Files Updated**: `scripts/check-contracts.mjs`, `scripts/check-contracts.test.mjs`, `scripts/verify-workspace.mjs` (check 4d), `dashboard/jira-sync.mjs`, `dashboard/jira-sync.test.mjs`, `dashboard/server.mjs`, `dashboard/public/app.js`, `.scratch/work/_templates/manifest.schema.json`, `.scratch/work/_templates/agent-tech-spec.template.md`, `.cursor/skills/{sync-ticket,technical-analysis,implement-ticket,refine-story,senior-review,stow-knowledge}/SKILL.md` (mirrored to `.claude/skills/`), `AGENTS.md`, `USAGE_GUIDE.md`
 - **Verified**: `check-contracts.test.mjs` 12/12; six mutants (consumers in the hash, no seen-check on added rows, removed rows ignored, rewrite on every check, ack keeps removed rows, duplicate IDs allowed) each fail a test. `jira-sync.test.mjs` 21/21 with a new shippedTo case. Backfill: BS-3799 now provides C1 (the helper) and C2 (the scenario 5 message); BS-3803 consumes C1 and C2, BS-3812 consumes C2, both acked after the 4 Nov sibling syncs. On a copy of those folders, reverting C2's sentence to "in this market" flagged BS-3803 and BS-3812 and left BS-3802 alone. `npm test` passes. The dashboard was not booted, because its startup schedules a Jira check against the live manifests.
 - **Rule Line Budgets**: `00-core` (30/75), `01-arch` (44/75), `02-triage` (26/75) (unchanged)
+
+---
+
+## [2026-11-05] query-fileback | BS-3813 Phase 1 plan checked against brompton-vsf origin/dev
+- **Actor**: Scout chat (read-only product code)
+- **Verified Codebase**: `brompton-vsf` `origin/dev` @ `524ef2c5`; local checkout was on `feature/BS-3799-participating-test-ride-stores` @ `0d0c3677`.
+- **What happened**: A Phase 1 split of BS-3813 (builders first) was drafted from ticket artifacts only, then checked against the code after the developer pointed to the BS-3799 placement mistake. Line refs, file existence, and the spec-mocking and storefront-name patterns were corrected.
+- **Lessons for future agents**: Branch product work from `origin/dev`, not a sibling ticket's branch. Read the component and its spec before planning a push or a spec mock. New pure helpers go in `helpers/index.ts`.
+- **Record**: `.scratch/work/BS-3813/jira-tech-analysis-phase1-builders.md` (section "Findings Record").

@@ -145,6 +145,12 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `pages/StoreFi
 - `#test-ride-submit` — remains `type="button"` and the last child of the page root. The banner is the first content child and has no `test-ride__band` class.
 - `NUXT_ENV_STORE_FINDER_ENABLED` — still read only while BS-3801 builds the route. This story adds no `process.env` read.
 
+### Cross-story contracts
+
+| ID | Provides | Consumers | Contract |
+| :--- | :--- | :--- | :--- |
+| C1 | `.test-ride__store-row` containing `#test-ride-map` and then `#test-ride-store-cards`, inside `#test-ride-closest-store` in `pages/TestRide/TestRide.vue` | BS-3803 | The section heading stays outside the row. The map cell comes first in the markup. Below 1024 pixels the cards sit under the map. From 1024 pixels the two cells share the width equally and `order: -1` puts the cards on the left. The card cell is empty until BS-3803 mounts `TestRideStoreList` in it. This story sets no map height and no zoom. |
+
 ---
 
 ## 5. Technical Blockers & Story Dependencies

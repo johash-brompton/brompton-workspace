@@ -49,50 +49,27 @@
     "implementationPlan": ".scratch/work/BS-3806/implementation-plan.json"
   },
   "jiraSync": {
-    "issueUpdated": "2026-10-27T09:28:13.400+0000",
-    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "issueUpdated": "2026-11-04T09:50:22.469+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 1,
+    "lastCommentId": "472025",
+    "lastCommentAuthor": "David Tidy",
+    "lastCommentUpdated": "2026-11-04T09:50:22.469+0000",
     "fieldsHash": {
       "summary": "0fa4e0696a47",
       "description": null,
-      "acceptanceCriteria": "367564ebb8f5",
-      "storyNotes": "6cdd07c4efaa",
+      "acceptanceCriteria": "9fbaf156cdeb",
+      "storyNotes": "2c20d10bc733",
       "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-28T07:12:38.948Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.715Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "EPIC_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:38:04.753+0000",
-        "summary": "The parent Epic Feature Descriptions were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      },
-      {
-        "type": "ISSUE_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:38:04.753+0000",
-        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      }
-    ]
+    "lastSyncedAt": "2026-11-05T10:38:36.559Z",
+    "lastCheckedAt": "2026-11-05T10:38:36.559Z",
+    "lastCheckedSlot": "2026-11-05:afternoon",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
   }
 }

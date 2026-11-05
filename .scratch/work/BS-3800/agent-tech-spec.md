@@ -115,6 +115,13 @@ When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exis
 - `sf_findNearestStoresResponse`: never sorted in place.
 - `marker_image_alt`: read only; the phrase is `Brompton Junction Store` (`assets/index.ts:186`).
 
+### Cross-story contracts
+
+| ID | Provides | Consumers | Contract |
+| :--- | :--- | :--- | :--- |
+| C1 | `compareStoresByDistanceThenName(storeA, storeB, locale = 'en-GB')` in `composables/useStoreFinder/helpers/nearestStoreOrder.ts`, re-exported from `helpers/index.ts` | BS-3803 | A pure compare for `Array.prototype.sort` on `FindNearestStoresResponseItem`. Numeric `distance` ascending. Equal distance orders `locationInformation.storeName` with `localeCompare` in `locale`. A missing name sorts last. It reads no Junction priority radius and mutates nothing. |
+| C2 | `getJunctionStoreLabel(location)` in the same file, re-exported from `helpers/index.ts` | BS-3803 | Returns `storeAccreditations[JUNCTION].marker_image_alt` ("Brompton Junction Store") when `getStoreAccreditationLevel(location)` is the Junction level from `Level__c`, otherwise `null`. Pure, no logging. |
+
 ---
 
 ## 5. Technical Blockers & Story Dependencies
