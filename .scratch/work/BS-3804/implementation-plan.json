@@ -93,7 +93,7 @@
         "files": [],
         "snippets": [],
         "contracts": ["Call sendBookTestRideEmail before sendTestRideEvent.", "Salesforce has no store read or write role in this request."],
-        "dependencies": ["BS-3803 supplies the selected shop and its dealer destination."],
+        "dependencies": ["BS-3803#C3 selectedStore from useTestRideLocation() supplies the selected shop and its dealer destination. It is null when no shop is selected, and its emailAddress may be blank and is never rendered, logged, or pushed to dataLayer."],
         "decisions": [],
         "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Valid Send Request", "oracle": "The dealer-email call runs with the selected shop and the event call runs only after an is_valid response."}],
         "markets": "The selected dealer comes from the market's BS-3803 store search.",

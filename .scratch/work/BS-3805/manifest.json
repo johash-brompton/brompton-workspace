@@ -28,7 +28,7 @@
     "BS-3804"
   ],
   "umlLayer": "integrations",
-  "lastUpdated": "2026-10-27",
+  "lastUpdated": "2026-11-05",
   "devStoryPoints": {
     "total": 2,
     "tier": "M",
@@ -53,63 +53,34 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-10-27T09:28:13.158+0000",
-    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
-    "commentCount": 1,
-    "lastCommentId": "468388",
-    "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-10-13T06:43:33.542+0100",
+    "issueUpdated": "2026-11-04T09:50:30.832+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 2,
+    "lastCommentId": "472023",
+    "lastCommentAuthor": "David Tidy",
+    "lastCommentUpdated": "2026-11-04T09:47:58.248+0000",
     "fieldsHash": {
       "summary": "9839bb1ea2e1",
       "description": null,
-      "acceptanceCriteria": "29ce83c6dcc6",
-      "storyNotes": "84db682006d3",
+      "acceptanceCriteria": "a37a9e6e4a14",
+      "storyNotes": "7fd03f0c7267",
       "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-10-27T11:11:49.934Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.713Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "AC_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:38:03.514+0000",
-        "summary": "Acceptance Criteria was edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      },
-      {
-        "type": "NOTES_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:38:03.514+0000",
-        "summary": "Story Notes were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      },
-      {
-        "type": "EPIC_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:38:03.514+0000",
-        "summary": "The parent Epic Feature Descriptions were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      }
-    ]
-  }
+    "lastSyncedAt": "2026-11-05T10:30:01.130Z",
+    "lastCheckedAt": "2026-11-05T10:30:01.130Z",
+    "lastCheckedSlot": "2026-11-05:afternoon",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "consumes": [
+    {
+      "contract": "BS-3803#C3",
+      "hash": "4d5419d19c82",
+      "ackedAt": "2026-11-05"
+    }
+  ]
 }

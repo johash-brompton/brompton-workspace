@@ -11,7 +11,7 @@
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 724f0182",
+  "verifiedCommit": "brompton-vsf origin/dev @ 81ca1423",
   "requirementsSummary": {
     "total": 7,
     "green": 7,
@@ -27,7 +27,7 @@
       "BS-3812"
     ]
   },
-  "lastUpdated": "2026-11-04",
+  "lastUpdated": "2026-11-05",
   "workingFallbackAvailable": false,
   "wikiStowed": false,
   "implementationOrder": 6,
@@ -35,7 +35,9 @@
   "dependsOn": [
     "BS-3799",
     "BS-3800",
-    "BS-3801"
+    "BS-3801",
+    "BS-3812",
+    "BS-3901"
   ],
   "umlLayer": "page-form",
   "artifacts": {
@@ -53,7 +55,7 @@
     "uiAndSdkSp": 1,
     "cmsAndExternalSp": 0.5,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "Vertical slice on the BS-3801 page section: location composable, four-card list, dedicated Google Map, and specs. Maps, Places, and geolocation are the UI/SDK point. Shared finder state stays untouched, so the SSR factor is zero. Re-verified on origin/dev @ 724f0182 on 4 Nov 2026; the test-ride page file is not on that commit yet and BS-3799 helper is only on a local branch.",
+    "rationale": "Vertical slice on the BS-3801 page section and BS-3901 card column: location composable, four-card list, dedicated Google Map, and specs. Maps, Places, and geolocation are the UI/SDK point. The sort, Junction label, participating rule, and copy fallback come from BS-3800, BS-3799, and BS-3812. Shared finder state stays untouched, so the SSR factor is zero. Re-verified on origin/dev @ 81ca1423 on 5 Nov 2026. At 5.0 the map is the only clean split.",
     "referenceTickets": [
       "BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)"
     ]
@@ -88,6 +90,26 @@
       "contract": "BS-3799#C2",
       "hash": "26d7ea8ac1cd",
       "ackedAt": "2026-11-04"
+    },
+    {
+      "contract": "BS-3800#C1",
+      "hash": "c01fa05fdc52",
+      "ackedAt": "2026-11-05"
+    },
+    {
+      "contract": "BS-3800#C2",
+      "hash": "653f0d651f16",
+      "ackedAt": "2026-11-05"
+    },
+    {
+      "contract": "BS-3812#C1",
+      "hash": "d625f55d2751",
+      "ackedAt": "2026-11-05"
+    },
+    {
+      "contract": "BS-3901#C1",
+      "hash": "c10943197297",
+      "ackedAt": "2026-11-05"
     }
   ],
   "siblingSync": {

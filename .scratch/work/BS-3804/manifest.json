@@ -29,7 +29,7 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-10-28",
+  "lastUpdated": "2026-11-05",
   "devStoryPoints": {
     "total": 4,
     "tier": "L",
@@ -53,63 +53,34 @@
     "implementationPlan": ".scratch/work/BS-3804/implementation-plan.json"
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-03T09:38:02.095+0000",
-    "parentEpicUpdated": "2026-11-03T09:46:44.486+0000",
-    "commentCount": 1,
-    "lastCommentId": "468387",
-    "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-10-13T06:42:37.942+0100",
+    "issueUpdated": "2026-11-04T09:50:34.099+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 2,
+    "lastCommentId": "472022",
+    "lastCommentAuthor": "David Tidy",
+    "lastCommentUpdated": "2026-11-04T09:46:01.076+0000",
     "fieldsHash": {
       "summary": "e5834e943354",
       "description": null,
       "acceptanceCriteria": "c9711a9eb2c3",
       "storyNotes": "295b008309d7",
-      "epicFeatureDescriptions": "47aa214b38e3"
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-11-04T06:53:30.398Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.712Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NO_BASELINE",
-        "author": null,
-        "timestamp": "2026-11-04T06:53:30.398Z",
-        "summary": "Jira check failed to keep a baseline for BS-3804. Review the ticket before treating it as unchanged.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      },
-      {
-        "type": "ISSUE_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:38:02.095+0000",
-        "summary": "Jira updated this issue after the docs were last saved, and the stored baseline was empty so the field diff could not run.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      },
-      {
-        "type": "EPIC_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:38:02.095+0000",
-        "summary": "The parent Epic Feature Descriptions were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      }
-    ]
-  }
+    "lastSyncedAt": "2026-11-05T10:21:56.981Z",
+    "lastCheckedAt": "2026-11-05T10:21:56.981Z",
+    "lastCheckedSlot": "2026-11-05:afternoon",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "consumes": [
+    {
+      "contract": "BS-3803#C3",
+      "hash": "4d5419d19c82",
+      "ackedAt": "2026-11-05"
+    }
+  ]
 }

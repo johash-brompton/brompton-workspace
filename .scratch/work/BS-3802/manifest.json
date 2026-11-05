@@ -66,5 +66,36 @@
     "lastCheckedSlot": "2026-11-04:night",
     "stale": false,
     "pendingChanges": []
+  },
+  "siblingSync": {
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-3803",
+        "contract": "C1",
+        "timestamp": "2026-11-05",
+        "summary": "BS-3803 now lists this story as a consumer of C1: participatingShops from useTestRideLocation() in composables/useTestRideLocation/index.ts.",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      },
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-3803",
+        "contract": "C2",
+        "timestamp": "2026-11-05",
+        "summary": "BS-3803 now lists this story as a consumer of C2: stores and selectedStoreId props, and the select event, on TestRideStoreList and TestRide….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   }
 }

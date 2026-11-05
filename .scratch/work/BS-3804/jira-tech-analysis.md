@@ -32,6 +32,7 @@
 - The terms link should open an **SfModal** with `termsSheetBody`
   - An empty `termsSheetBody` opens an empty panel and still lets the customer tick the box
 - The submit handler should mark every empty or invalid field and an unticked terms box, scroll to the first with **getElementScrollPosition**, and send nothing
+- The submit handler should read the shop from `selectedStore` (BS-3803 contract `C3`) and send nothing when it is `null`, and the shop's `emailAddress` should reach **sendBookTestRideEmail** without being rendered, logged, or pushed to `dataLayer`
 - A valid submit should call **sendBookTestRideEmail**, then **sendTestRideEvent** only when the result has `is_valid: true`, with the BS-3802 model string as `bikeType`
 - No analytics event should be pushed from this section, because BS-3813 owns the page event
 - **StoreFinderBTRF.vue**, its date and time fields, its disabled Send button, and account registration's terms label will have to be maintained as-is

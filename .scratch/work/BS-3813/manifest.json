@@ -4,14 +4,14 @@
   "title": "Analytics: track test ride CTA clicks and request submissions",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3813",
   "ticketType": "STORY",
-  "workflowStage": "READY_FOR_TECH_SPEC",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf origin/dev @ 524ef2c5",
   "requirementsSummary": {
     "total": 4,
     "green": 4,
@@ -31,17 +31,37 @@
     "BS-3811"
   ],
   "umlLayer": "analytics-config",
-  "lastUpdated": "2026-10-21",
+  "lastUpdated": "2026-11-05",
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-11-05",
+    "blockerCount": 0,
+    "scope": "phase1 only"
+  },
+  "implementationPhases": {
+    "phase1": {
+      "status": "BUILT_IN_REVIEW",
+      "branch": "feature/BS-3813-test-ride-analytics-builders",
+      "baseSha": "81ca1423",
+      "scope": "four builders, getTestRidePageType, StoreFinderDetails second push",
+      "smoke": "SKIPPED (local Randem returned no shops)"
+    },
+    "phase2": {
+      "status": "BLOCKED_ON_SIBLINGS",
+      "waitingOn": ["BS-3805", "BS-3807", "BS-3808", "BS-3809", "BS-3810", "BS-3811"]
+    }
+  },
   "artifacts": {
     "brief": ".scratch/work/BS-3813/brief.md",
     "poQuestions": ".scratch/work/BS-3813/po-questions.md",
-    "jiraTechAnalysis": null,
-    "agentTechSpec": null,
-    "prAndQaHandover": null
+    "jiraTechAnalysis": ".scratch/work/BS-3813/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-3813/agent-tech-spec.md",
+    "prAndQaHandover": ".scratch/work/BS-3813/pr-and-qa-handover.md",
+    "implementationPlan": ".scratch/work/BS-3813/implementation-plan.json"
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-03T09:17:37.618+0000",
-    "parentEpicUpdated": "2026-11-03T09:46:44.486+0000",
+    "issueUpdated": "2026-11-04T17:23:59.117+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
     "commentCount": 0,
     "lastCommentId": null,
     "lastCommentAuthor": null,
@@ -51,43 +71,29 @@
       "description": null,
       "acceptanceCriteria": "aea88a5fccfb",
       "storyNotes": "869015e42dde",
-      "epicFeatureDescriptions": "47aa214b38e3"
+      "epicFeatureDescriptions": "0295fb73b89b"
     },
-    "lastSyncedAt": "2026-11-04T06:53:30.427Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.727Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NO_BASELINE",
-        "author": null,
-        "timestamp": "2026-11-04T06:53:30.427Z",
-        "summary": "Jira check failed to keep a baseline for BS-3813. Review the ticket before treating it as unchanged.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "ISSUE_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:17:37.618+0000",
-        "summary": "Jira updated this issue after the docs were last saved, and the stored baseline was empty so the field diff could not run.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "EPIC_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:17:37.618+0000",
-        "summary": "The parent Epic Feature Descriptions were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      }
+    "lastSyncedAt": "2026-11-04T18:17:10.445Z",
+    "lastCheckedAt": "2026-11-04T18:17:10.445Z",
+    "lastCheckedSlot": "2026-11-04:night",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "devStoryPoints": {
+    "total": 2,
+    "tier": "M",
+    "baseScopeSp": 1.5,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "Five small pure functions plus six one-line pushes in files other stories create, each with a spec; the impression flag must stay browser-only.",
+    "referenceTickets": [
+      "BS-1461 (1.5 SP — add missing translations to the VSF language file for Find a Store)",
+      "BS-3805 (2.0 SP — send the test ride request email to the shop)"
     ]
   }
 }
