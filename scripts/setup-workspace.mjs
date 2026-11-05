@@ -6,11 +6,12 @@
 //   1. Mirrors .cursor/skills and .cursor/agents into .claude/skills and .claude/agents.
 //   2. Installs Cursor hooks (.cursor/hooks.json): shell guard, scout write scope,
 //      MCP write guard, and live-bot telemetry. Claude Code's .claude/settings.json
-//      is tracked in git and points at the same shell guard.
+//      is tracked in git and runs the same four scripts via $CLAUDE_PROJECT_DIR.
 //   3. Installs local Git post-merge and post-checkout hooks (when .git/ exists) so
 //      future `git pull` runs automatically re-sync mirrors and hooks.
 //   4. Writes the Graphify MCP config for both tools (.cursor/mcp.json and .mcp.json) from
-//      scripts/mcp.template.json, using this machine's paths.
+//      scripts/mcp.template.json, using this machine's paths, and adds the read-only
+//      Atlassian remote MCP to .mcp.json for Claude Code.
 //   5. Reports which product repositories were found (inside this folder or next to it).
 
 import fs from 'node:fs';
@@ -69,7 +70,7 @@ if (fs.existsSync(staleCopy)) {
   fs.rmSync(staleCopy, { recursive: true, force: true });
 }
 logInfo(`.cursor/hooks.json now runs the hook scripts in ${hooksDir}`);
-logInfo('.claude/settings.json already runs the same script (tracked in git)');
+logInfo('.claude/settings.json already runs the same four scripts (tracked in git)');
 
 // 3. Local Git post-merge & post-checkout hooks (when .git/ exists) -----------------------
 const gitHooksDir = path.join(WORKSPACE, '.git', 'hooks');
@@ -117,14 +118,20 @@ function findExecutable(binName) {
   return null;
 }
 
-logStep('Writing Graphify MCP config');
+// Claude Code reads Jira through the same read-only Atlassian remote MCP that Cursor
+// users add at user level (~/.cursor/mcp.json), so it is written to .mcp.json only.
+// Writes are still blocked by guard-mcp.mjs and the deny list in .claude/settings.json.
+const CLAUDE_ATLASSIAN_MCP = { type: 'http', url: 'https://mcp.atlassian.com/v2/mcp' };
+
+logStep('Writing Graphify and Atlassian MCP config');
 if (skipMcp) {
   logInfo('Skipped (--skip-mcp)');
 } else {
+  const claudeServers = {};
   const exe = findExecutable('graphify-mcp');
   if (!exe) {
     logWarn(
-      'graphify-mcp was not found, so MCP config was not written. Install it with: uv tool install "graphifyy[mcp,terraform,leiden]" --python 3.12 and re-run this script.'
+      'graphify-mcp was not found, so Graphify MCP config was not written. Install it with: uv tool install "graphifyy[mcp,terraform,leiden]" --python 3.12 and re-run this script.'
     );
   } else {
     const graph = path.join(WORKSPACE, '.scratch', 'graphify', 'workspace', 'graphify-out', 'graph.json');
@@ -133,12 +140,15 @@ if (skipMcp) {
       .replace('__GRAPHIFY_MCP_EXE__', exe.replace(/\\/g, '/'))
       .replace('__GRAPH_JSON__', graph.replace(/\\/g, '/'));
     fs.writeFileSync(path.join(WORKSPACE, '.cursor', 'mcp.json'), json, 'utf8');
-    fs.writeFileSync(path.join(WORKSPACE, '.mcp.json'), json, 'utf8');
-    logInfo(`Wrote .cursor/mcp.json and .mcp.json using ${exe}`);
+    Object.assign(claudeServers, JSON.parse(json).mcpServers);
+    logInfo(`Wrote .cursor/mcp.json using ${exe}`);
     if (!fs.existsSync(graph)) {
       logWarn(`No graph yet at ${graph}. Run npm run graph (or .\\scripts\\graphify-sync.ps1) once the product repositories are present.`);
     }
   }
+  claudeServers.atlassian = CLAUDE_ATLASSIAN_MCP;
+  fs.writeFileSync(path.join(WORKSPACE, '.mcp.json'), `${JSON.stringify({ mcpServers: claudeServers }, null, 2)}\n`, 'utf8');
+  logInfo(`Wrote .mcp.json for Claude Code (${Object.keys(claudeServers).join(', ')}). Sign in to Atlassian on first use with /mcp.`);
 }
 
 // 5. Product repository discovery -----------------------------------------------------------

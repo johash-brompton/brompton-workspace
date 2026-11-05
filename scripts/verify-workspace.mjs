@@ -562,6 +562,47 @@ async function runLiveBotChecks() {
   if (permissionOf(githubWrite) === 'deny') pass('MCP guard blocks GitHub pull requests');
   else fail(`create_pull_request should be deny, got ${githubWrite.stdout}`);
 
+  // Claude Code: the same guards must answer in hookSpecificOutput, or Claude ignores the deny.
+  function claudeDecisionOf(result) {
+    try {
+      const parsed = JSON.parse((result.stdout || '').trim());
+      return parsed.hookSpecificOutput?.permissionDecision || (Object.keys(parsed).length === 0 ? 'defer' : null);
+    } catch {
+      return null;
+    }
+  }
+  const claudeCases = [
+    ['Claude Edit of product code in a scout run is denied', 'guard-scope.mjs', { tool_name: 'Edit', tool_input: { file_path: path.join(WORKSPACE, 'brompton-vsf', 'pages', 'index.vue') } }, { BROMPTON_RUN_MODE: 'scout' }, 'deny'],
+    ['Claude Write to .wiki/raw is denied', 'guard-scope.mjs', { tool_name: 'Write', tool_input: { file_path: path.join(WORKSPACE, '.wiki', 'raw', 'notes.md') } }, {}, 'deny'],
+    ['Claude Edit of a ticket note defers to the normal prompt', 'guard-scope.mjs', { tool_name: 'Edit', tool_input: { file_path: path.join(WORKSPACE, '.scratch', 'work', 'BS-3799', 'brief.md') } }, { BROMPTON_RUN_MODE: 'scout' }, 'defer'],
+    ['Claude Atlassian write is denied', 'guard-mcp.mjs', { tool_name: 'mcp__atlassian__editJiraIssue', tool_input: {} }, {}, 'deny'],
+    ['Claude Atlassian read defers to the normal prompt', 'guard-mcp.mjs', { tool_name: 'mcp__atlassian__getJiraIssue', tool_input: {} }, {}, 'defer'],
+  ];
+  for (const [label, script, payload, env, expected] of claudeCases) {
+    const result = runHook(script, { hook_event_name: 'PreToolUse', cwd: WORKSPACE, ...payload }, { CLAUDE_PROJECT_DIR: WORKSPACE, ...env });
+    const actual = claudeDecisionOf(result);
+    if (actual === expected) pass(`${label} -> ${actual}`);
+    else fail(`${label}: expected ${expected}, got ${result.stdout}`);
+  }
+
+  const claudeSettings = JSON.parse(fs.readFileSync(path.join(WORKSPACE, '.claude', 'settings.json'), 'utf8'));
+  const claudePre = claudeSettings.hooks?.PreToolUse || [];
+  const claudeWired = (matcher, script) =>
+    claudePre.some(
+      (entry) =>
+        (entry.matcher || '') === matcher &&
+        entry.hooks?.some((h) => h.command?.includes(`$CLAUDE_PROJECT_DIR/scripts/hooks/${script}`))
+    );
+  for (const [matcher, script] of [
+    ['Bash|PowerShell', 'guard-shell.mjs'],
+    ['Write|Edit|MultiEdit|NotebookEdit', 'guard-scope.mjs'],
+    ['mcp__.*', 'guard-mcp.mjs'],
+    ['', 'agent-telemetry.mjs'],
+  ]) {
+    if (claudeWired(matcher, script)) pass(`.claude/settings.json runs ${script} on PreToolUse "${matcher || '*'}" via $CLAUDE_PROJECT_DIR`);
+    else fail(`.claude/settings.json does not run ${script} on PreToolUse "${matcher || '*'}" via $CLAUDE_PROJECT_DIR`);
+  }
+
   const telemetry = runHook('agent-telemetry.mjs', {
     hook_event_name: 'preToolUse',
     conversation_id: 'conv-test',

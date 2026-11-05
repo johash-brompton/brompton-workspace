@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// beforeMCPExecution guard for every Cursor session, including IDE chats.
-// Denies Atlassian writes and GitHub mutations. Reads stay allowed.
+// MCP write guard for Cursor (beforeMCPExecution) and Claude Code (PreToolUse, matcher mcp__.*),
+// including IDE chats. Denies Atlassian writes and GitHub mutations. Reads stay allowed.
 // Permission hooks block on invalid JSON, so this always prints a decision.
 
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { formatDecision, isClaudePayload } from './hook-output.mjs';
 import { assessMcpCall } from './mcp-policy.mjs';
 import { decodeHookStdin } from './hook-stdin.mjs';
 
+let claude = false;
+
 function emit(decision) {
-  const out = { permission: decision.decision };
-  if (decision.userMessage) out.user_message = decision.userMessage;
-  if (decision.agentMessage) out.agent_message = decision.agentMessage;
+  const out = formatDecision(claude, decision.decision, decision.userMessage, decision.agentMessage);
   process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 
@@ -24,6 +25,7 @@ function runCli() {
       raw = '';
     }
     const payload = raw && raw.trim() ? JSON.parse(raw) : {};
+    claude = isClaudePayload(payload);
     emit(
       assessMcpCall({
         toolName: payload.tool_name,

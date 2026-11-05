@@ -173,15 +173,46 @@ function asObject(value) {
   return {};
 }
 
+// Claude Code hook events and tools, translated to the Cursor names the model keys on.
+const CLAUDE_EVENTS = {
+  SessionStart: 'sessionStart',
+  SessionEnd: 'sessionEnd',
+  UserPromptSubmit: 'beforeSubmitPrompt',
+  PreToolUse: 'preToolUse',
+  PostToolUse: 'postToolUse',
+  PostToolUseFailure: 'postToolUseFailure',
+  SubagentStart: 'subagentStart',
+  SubagentStop: 'subagentStop',
+  Stop: 'stop',
+};
+const CLAUDE_TOOLS = {
+  Bash: 'Shell',
+  PowerShell: 'Shell',
+  Edit: 'StrReplace',
+  MultiEdit: 'StrReplace',
+  NotebookEdit: 'EditNotebook',
+  Agent: 'Task',
+  AskUserQuestion: 'AskQuestion',
+};
+
+function cursorToolName(name) {
+  const tool = String(name || '');
+  if (CLAUDE_TOOLS[tool]) return CLAUDE_TOOLS[tool];
+  // mcp__<server>__<tool> is how Claude names MCP tools; Cursor reports MCP:<tool>.
+  const mcp = /^mcp__.+?__(.+)$/.exec(tool);
+  return mcp ? `MCP:${mcp[1]}` : tool;
+}
+
 /** Structural summary only. Prompt text, thinking, and file contents are dropped. */
 export function summariseHookPayload(payload) {
   const source = payload && typeof payload === 'object' ? payload : {};
-  const eventName = String(source.hook_event_name || '');
+  const rawEvent = String(source.hook_event_name || '');
+  const eventName = CLAUDE_EVENTS[rawEvent] || rawEvent;
   // subagentStart and subagentStop fire on the parent chat. The child's own
   // events carry its conversation_id plus parent_tool_call_id (the Task call).
   const conversationId = String(source.conversation_id || source.session_id || source.parent_conversation_id || '');
   const toolInput = asObject(source.tool_input);
-  const toolName = String(source.tool_name || '');
+  const toolName = cursorToolName(source.tool_name);
   const filePath = shortPath(pathFromToolInput(toolInput));
   const commandSummary = toolName === 'Shell' || source.command ? shortCommand(toolInput.command || source.command || '') : '';
   let skillId = null;
@@ -199,8 +230,9 @@ export function summariseHookPayload(payload) {
   return {
     eventName,
     conversationId,
-    subagentType: source.subagent_type ? String(source.subagent_type) : '',
-    subagentId: String(source.subagent_id || (eventName === 'subagentStart' ? source.tool_call_id || '' : '')),
+    // Claude sends agent_type / agent_id on SubagentStart and SubagentStop.
+    subagentType: String(source.subagent_type || source.agent_type || ''),
+    subagentId: String(source.subagent_id || source.agent_id || (eventName === 'subagentStart' ? source.tool_call_id || '' : '')),
     parentToolCallId: String(source.parent_tool_call_id || ''),
     childConversationId: String(source.child_conversation_id || ''),
     toolName,
