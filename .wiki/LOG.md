@@ -1048,3 +1048,19 @@
 - **Not changed**: the dashboard robot roles, so a `spec-reviewer` run shows with the default look. No rule file changed.
 - **Not yet done**: a real review run with both reviewers.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75) (unchanged)
+
+---
+
+## [2026-11-06] extract | System map for the dashboard Galaxy view
+- **Actor**: IDE chat (workspace branch `workflow/galaxy-view`)
+- **Operating mode**: read-only toward product repos (`git fetch`, `git show origin/dev:<path>`, `git grep`).
+- **Verified commits** (`origin/dev`; local `HEAD` lags in vsf and cornerstone):
+  - `brompton-vsf` @ `81ca1423` (local `HEAD` `00907fa3`)
+  - `brompton-cornerstone` @ `8f8f586d` (local `HEAD` `3d2b7c55`)
+  - `brompton-integrations` @ `a09f3b2`
+- **Pages created**: `.wiki/systems.json`, with 15 systems, 19 cited edges and 32 curated domains with path globs. `scripts/galaxy-build.mjs` turns it into `.scratch/galaxy/galaxy.json`.
+- **New findings**:
+  - Cornerstone checkout never calls CycleScheme or JobRad directly. It calls the VSF middleware (`api.js:83-132`). The middleware calls the CycleScheme API (`integrations/src/cycleScheme/cycleSchemeService.ts:43`). The JobRad middleware only updates the BigCommerce order, and no JobRad API call was found.
+  - The `inventory` Lambda app exposes two API Gateway routes into SQS: `/product-change` for BigCommerce and `/inventory-update` for Randem (`inventory/template.yaml:59-81`). The senders are assumed, so both edges are `verified: false`.
+  - No vsf source file imports `algoliasearch`. Search runs through `vue-instantsearch` (`plugins/vue-instantsearch.js:1-4`), and the call site has not been traced, so that edge is `verified: false`.
+- **Stale inputs**: the Graphify graph for vsf is at `0a068e28` and for cornerstone at `7c4cd041`. Both are behind `origin/dev`.

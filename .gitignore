@@ -14,6 +14,8 @@
 
 # Machine-specific or rebuilt locally
 /.scratch/graphify/
+/.scratch/galaxy/
+/.scratch/galaxy-mockups/
 /.scratch/tmp*
 /.scratch/agent-sessions*.json
 /.scratch/agent-runs/

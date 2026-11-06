@@ -466,6 +466,7 @@ async function runLiveBotChecks() {
     'scripts/audit-po-questions.test.mjs',
     'scripts/audit-prose-tells.test.mjs',
     'scripts/check-contracts.test.mjs',
+    'scripts/galaxy-build.test.mjs',
     'dashboard/agent-runner.test.mjs',
     'dashboard/request-guard.test.mjs',
     'dashboard/robot-render-policy.test.mjs',

@@ -25,6 +25,7 @@
 | [brompton-cornerstone.md](architecture/brompton-cornerstone.md) | `brompton-cornerstone` | `dev` @ `25dff781` (`2026-10-28`) | BigCommerce Stencil checkout (`checkout.js`, `api.js`), CycleScheme (UK), JobRad (DE), the channel shipping-country allow-list, subscription Onfido address fill, Randem pickup copy, address autocomplete, GTM events, and the BS-1189 checkout-logo/LCP verification boundary. |
 | [brompton-integrations.md](architecture/brompton-integrations.md) | `brompton-integrations` | `dev` @ `edfdf56` (`2026-10-27`) | SAM/Lambda domains (`indexing`, `transactionalemails`, `backinstock`, `sync`, `seo`, `redirect`, `verification`, `testride`, `inventory`), enquiry counter, Terraform, and the Onfido address metafield (`line_1`, `city`, alpha-3 `country`). Indexing functions are omitted when `ENVIRONMENT` is `dev`. |
 | [dashboard-robot.md](architecture/dashboard-robot.md) | Workspace dashboard | `2026-10-29` | Brommie render tiers, local Three.js r186 vendor route, design-lab materials, Brompton hinge details, holstered props and status lamp, fold transitions, reduced-motion drawing, and the draw-call budget. |
+| [systems.json](systems.json) | All 3 repos + external services | `origin/dev`: vsf `81ca1423`, cornerstone `8f8f586d`, integrations `a09f3b2` (`2026-11-06`) | Hand-checked system map for the dashboard Galaxy view. It has 15 systems, 19 cited data flows (4 still `verified: false`) and 32 curated domains with path globs. Build it with `npm run galaxy`. |
 
 ---
 

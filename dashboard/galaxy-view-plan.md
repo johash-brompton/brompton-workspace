@@ -1,0 +1,54 @@
+# Galaxy View: Plan
+
+A 3D map in the dashboard that shows how the Brompton platform fits together. Its main use is learning and navigating the whole system. The reference mockup is `.scratch/galaxy-mockups/galaxy-3d.html`. It is local and not tracked, so serve it with the `galaxy-mockups` preview config.
+
+## Decisions (agreed 6 Nov 2026)
+
+| Question | Decision | Why |
+| :--- | :--- | :--- |
+| 2D or 3D | 3D | The developer preferred flying between systems after trying both mockups. |
+| Where it lives | A fourth dashboard tab, **Galaxy** | Reuses the vendored Three.js and importmap, and sits next to the Wiki tab it links into. |
+| Source of the system map | Hand-checked `.wiki/systems.json` | Every connection cites a file, a line range and a commit, like the rest of the wiki. Inferring connections from code was rejected as less trustworthy. |
+| What a "domain" is | Hand-curated, with path globs per repo | Graphify's automatic clusters are mostly test and config noise. In vsf the biggest are `countryCode`, `@playwright/test`, `pinia` and the jest globals. |
+| How deep the 3D view goes | Systems, then domains, then files. Functions are listed in the side panel. | vsf alone has about 1,000 source files and 4,500 functions in the graph. Only the files of the focused domain are drawn. |
+| Extras in v1 | Guided tours, staleness markers, ticket overlay, links to the wiki and code | All four were chosen. |
+
+## Zoom levels
+
+1. **Galaxy.** Our three repositories, the visitor and the external services. Lines are the data flows recorded in `systems.json`.
+2. **Solar system.** The hand-curated domains of one repository on an orbit ring. Each connection moves to the domain it comes from.
+3. **Planet.** Files in the focused domain, taken from Graphify by glob, with import and call links between them.
+4. **Side panel.** A plain-English summary, citations, functions, callers and imports, plus links to open the wiki page or the file.
+
+## Phases
+
+### Phase 1: Data layer (this branch)
+- `.wiki/systems.json` holds the systems, the cited connections and the domains with their globs. Each connection is checked against `origin/dev` when it is written.
+- `scripts/galaxy-build.mjs` merges `systems.json` with `.scratch/graphify/<repo>/graphify-out/graph.json` and writes `.scratch/galaxy/galaxy.json`. For each domain it records the files, and for each file its functions and import/call links. It also records each graph's `built_at_commit`.
+  - Test, spec, e2e, mock, fixture and config files are dropped.
+  - A file that no domain claims goes into that repo's **Other** domain, so nothing silently disappears.
+  - It validates `systems.json`: unknown ids, missing citations, domains pointing at missing systems, and globs that match no files.
+- `scripts/galaxy-build.test.mjs` is added to `npm test`.
+- npm script: `npm run galaxy`.
+
+### Phase 2: Galaxy tab
+- `dashboard/public/galaxy-view.js` is ported from the mockup and loads the vendored `three` through the existing importmap.
+- `GET /api/galaxy` serves `galaxy.json`, and a nav tab and view panel are added in `index.html`.
+- Labels are thinned out so they don't overlap. Only the focused level and the hovered node are labelled.
+- Rendering stays lazy: file planets are built only for the focused domain.
+
+### Phase 3: Panel and staleness
+- Buttons open the wiki page in the Wiki tab or the file in the editor (`vscode://file/...`).
+- The panel lists a file's functions, imports and callers.
+- **Staleness:** a node or line turns amber when its cited commit is behind `origin/dev` and the cited file changed since then. It also turns amber when the Graphify graph's commit differs from the repo's `origin/dev`. The build step computes this with read-only `git log`.
+
+### Phase 4: Guided tours
+- Journeys are written by hand in `.wiki/tours/*.json`: Find a store, Book a test ride and Checkout hand-off. Each stop names a node and a plain-English caption, and the camera moves to each stop in turn.
+
+### Phase 5: Ticket overlay
+- Pick a ticket and read its `agent-tech-spec.md` section 4 ("Exact Files to Modify & Create" and "Leave these files unchanged") plus `manifest.json` `targetRepositories`.
+- Files to modify or create glow. Files that must stay unchanged get an outline. Their domains and systems are lit too.
+
+## Guardrails
+- Read-only toward product repositories. The build reads Graphify output and runs `git show`, `git log` and `git rev-parse` only.
+- `systems.json` is Layer 2 wiki content, so its citations follow the wiki citation standard: repo, path, line range and commit.
