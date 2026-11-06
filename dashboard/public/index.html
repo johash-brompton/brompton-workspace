@@ -6,6 +6,7 @@
   <title>Brompton Workspace</title>
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/todos/todos.css" />
+  <link rel="stylesheet" href="/galaxy.css" />
 </head>
 <body>
   <header class="topbar">
@@ -33,6 +34,9 @@
         <button class="nav-tab" data-view="todos" role="tab">
           To do
           <span class="tab-pill" id="navTodoCount">0</span>
+        </button>
+        <button class="nav-tab" data-view="galaxy" role="tab">
+          Galaxy
         </button>
       </nav>
     </div>
@@ -268,6 +272,9 @@
     </section>
 
     <section id="view-todos" class="view-panel" aria-label="To do"></section>
+
+    <!-- Galaxy: 3D system map from .scratch/galaxy/galaxy.json, filled by galaxy-view.js -->
+    <section id="view-galaxy" class="view-panel" aria-label="Galaxy system map"></section>
   </main>
 
   <!-- Slide-Over Drawer: Commands & Workspace Status -->
@@ -515,5 +522,6 @@
   </script>
   <script type="module" src="/app.js"></script>
   <script type="module" src="/todos/todos.js"></script>
+  <script type="module" src="/galaxy-view.js"></script>
 </body>
 </html>

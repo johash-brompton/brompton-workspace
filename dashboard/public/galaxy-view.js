@@ -1,0 +1,756 @@
+// Galaxy tab: a 3D map of the Brompton platform built from .scratch/galaxy/galaxy.json (GET /api/galaxy).
+// Systems and domains are always drawn. File planets and file links exist only for the focused domain.
+// The view starts the first time the tab opens and stops rendering while the tab is hidden.
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  LEVEL,
+  buildIndex,
+  crumbs,
+  declutter,
+  domainReveal,
+  domainRingRadius,
+  edgeEndpoint,
+  edgeTouches,
+  fileOffsets,
+  flyDistance,
+  focusedDomain,
+  formatCite,
+  labelCandidates,
+  parentOf,
+  relatedSet,
+  searchNodes,
+  systemOf,
+  systemReveal,
+} from './galaxy-model.js';
+
+const COLORS = {
+  repo: '#ffcf6b',
+  external: '#6bc7ff',
+  client: '#b48cff',
+  domain: '#ff8fb1',
+  file: '#9dffb0',
+  edge: '#7d8cff',
+  spark: '#c9d0ff',
+  warn: '#ffb347',
+  bg: '#05060d',
+};
+const HOME_TARGET = new THREE.Vector3(100, 0, 190);
+const PANEL_SPACE = 392;
+
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+function buildShell(root) {
+  root.innerHTML = `
+    <div class="galaxy-stage"></div>
+    <div class="galaxy-labels" aria-hidden="true"></div>
+    <div class="galaxy-topbar">
+      <div class="galaxy-title">Galaxy</div>
+      <div class="galaxy-search">
+        <input type="search" placeholder="Jump to… (e.g. useRandem)" aria-label="Jump to a system, domain or file" autocomplete="off" />
+        <div class="galaxy-search-results hidden" role="listbox"></div>
+      </div>
+      <nav class="galaxy-crumbs" aria-label="Galaxy breadcrumbs"></nav>
+    </div>
+    <div class="galaxy-legend">
+      <span class="dot" style="background:${COLORS.repo}"></span>Repo
+      <span class="dot" style="background:${COLORS.external}"></span>External service
+      <span class="dot" style="background:${COLORS.client}"></span>Visitor
+      <span class="dot" style="background:${COLORS.domain}"></span>Domain
+      <span class="dot" style="background:${COLORS.file}"></span>File
+      <span class="dash"></span>Unverified
+      <div class="hint">Drag to orbit · right-drag to pan · scroll to zoom · click to fly in · Esc to go back out</div>
+    </div>
+    <aside class="galaxy-panel"><p class="galaxy-muted">Loading the galaxy map…</p></aside>`;
+  return {
+    stage: root.querySelector('.galaxy-stage'),
+    labels: root.querySelector('.galaxy-labels'),
+    search: root.querySelector('.galaxy-search input'),
+    results: root.querySelector('.galaxy-search-results'),
+    crumbs: root.querySelector('.galaxy-crumbs'),
+    panel: root.querySelector('.galaxy-panel'),
+  };
+}
+
+function glowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(255,255,255,.45)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+// ---------------------------------------------------------------------------
+// Side panel
+// ---------------------------------------------------------------------------
+
+function renderPanel(model, id, el) {
+  const { idx, galaxy } = model;
+  const link = (x) => {
+    const n = idx.get(x);
+    if (!n) return `<span class="galaxy-muted">${esc(x)}</span>`;
+    const title = n.level === LEVEL.FILE ? ` title="${esc(n.path)}"` : '';
+    return `<a data-go="${esc(x)}"${title}>${esc(n.name)}</a>`;
+  };
+  const conn = (e, dir) => {
+    const other = dir === 'out' ? e.to : e.from;
+    const arrow = dir === 'out' ? '→' : '←';
+    return `<div class="galaxy-conn ${e.verified ? '' : 'unverified'}">${arrow} ${link(other)}
+      ${e.verified ? '<span class="galaxy-tag-ok">verified</span>' : '<span class="galaxy-tag-unv">unverified</span>'}
+      <div>${esc(e.label)}</div><div class="galaxy-cite">${esc(formatCite(e.cite))}</div></div>`;
+  };
+  const connSection = (out, inc) =>
+    (out.length ? `<h3>Talks to</h3>${out.map((e) => conn(e, 'out')).join('')}` : '') +
+    (inc.length ? `<h3>Called by</h3>${inc.map((e) => conn(e, 'in')).join('')}` : '');
+  const edges = galaxy.edges || [];
+
+  if (!id) {
+    const graphs = Object.entries(galaxy.graphs || {})
+      .map(([k, g]) => `<div class="galaxy-cite">${esc(k)}: ${g.files} files, graph @ ${esc(String(g.builtAtCommit || '').slice(0, 8))}</div>`)
+      .join('');
+    const warnings = (galaxy.warnings || []).length
+      ? `<h3>Build warnings</h3>${galaxy.warnings.map((w) => `<div class="galaxy-cite warn">${esc(typeof w === 'string' ? w : JSON.stringify(w))}</div>`).join('')}`
+      : '';
+    el.innerHTML = `<h2>Brompton platform</h2>
+      <p>Every star is a system. Gold stars are our repositories, blue ones are external services, and the lines are data flows. Each line cites the file and commit where it was checked.</p>
+      <p>Amber dashed lines have not been confirmed in code yet.</p>
+      <h3>Repositories</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind === 'repo').map((s) => link(s.id)).join('')}</div>
+      <h3>External services</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind !== 'repo').map((s) => link(s.id)).join('')}</div>
+      <h3>Built from</h3>${graphs}
+      <div class="galaxy-cite">Generated ${esc(galaxy.generatedAt || '')}</div>${warnings}`;
+    return;
+  }
+
+  const n = idx.get(id);
+  const badge = n.level === LEVEL.SYSTEM ? n.kind : n.level;
+  let h = `<div><span class="galaxy-badge k-${esc(n.kind)}">${esc(badge)}</span></div><h2>${esc(n.name)}</h2>`;
+  if (n.level === LEVEL.SYSTEM) {
+    h += `<p>${esc(n.about)}</p>`;
+    const sha = n.repo ? galaxy.verifiedAt?.[n.repo] : null;
+    if (sha) h += `<div class="galaxy-cite">Connections verified at ${esc(n.repo)} @ ${esc(sha)}</div>`;
+    if (n.wiki) h += `<div class="galaxy-cite">${esc(n.wiki)}</div>`;
+    const ds = galaxy.domains.filter((d) => d.system === id);
+    if (ds.length) {
+      h += `<h3>Inside (${ds.length} domains)</h3><div class="galaxy-list">${ds
+        .map((d) => `${link(d.id).replace('</a>', ` <span class="galaxy-count">${d.files.length}</span></a>`)}`)
+        .join('')}</div>`;
+    }
+    h += connSection(edges.filter((e) => e.from === id), edges.filter((e) => e.to === id));
+  } else if (n.level === LEVEL.DOMAIN) {
+    h += `<p>${esc(n.about)}</p>`;
+    if (n.wiki) h += `<div class="galaxy-cite">${esc(n.wiki)}</div>`;
+    h += connSection(edges.filter((e) => e.fromDomain === id), edges.filter((e) => e.toDomain === id));
+    const files = [...(n.files || [])].sort((a, b) => idx.get(a)?.name.localeCompare(idx.get(b)?.name));
+    h += `<h3>Files (${files.length})</h3>` + (files.length ? `<div class="galaxy-list">${files.map(link).join('')}</div>` : '<p class="galaxy-muted">No files matched this domain\'s globs.</p>');
+    if (n.globs?.length) h += `<h3>Globs</h3>${n.globs.map((g) => `<div class="galaxy-cite">${esc(g)}</div>`).join('')}`;
+  } else {
+    const sys = idx.get(systemOf(model, id));
+    const graph = galaxy.graphs?.[sys?.graph || sys?.id];
+    const sha = String(graph?.builtAtCommit || '').slice(0, 8);
+    h += `<div class="galaxy-cite">${esc(sys?.repo || sys?.name || '')} ${esc(n.path)}${sha ? ` @ ${esc(sha)}` : ''}</div>`;
+    h += `<div class="galaxy-cite">In ${link(n.domain)}</div>`;
+    const fns = n.functions || [];
+    if (fns.length) {
+      h += `<h3>Functions (${fns.length})</h3><ul class="galaxy-fns">${fns
+        .map((f) => `<li><code>${esc(f.name)}</code><span class="galaxy-line">line ${esc(f.line)}</span></li>`)
+        .join('')}</ul>`;
+    }
+    const imports = model.imports.get(id) || [];
+    const callers = model.callers.get(id) || [];
+    if (imports.length) h += `<h3>Imports (${imports.length})</h3><div class="galaxy-list">${imports.map(link).join('')}</div>`;
+    if (callers.length) h += `<h3>Used by (${callers.length})</h3><div class="galaxy-list">${callers.map(link).join('')}</div>`;
+    const out = edges.filter((e) => e.fromFile === id);
+    const inc = edges.filter((e) => e.toFile === id);
+    if (out.length) h += `<h3>Leaves the system</h3>${out.map((e) => conn(e, 'out')).join('')}`;
+    if (inc.length) h += `<h3>Called from outside</h3>${inc.map((e) => conn(e, 'in')).join('')}`;
+  }
+  el.innerHTML = h;
+  el.scrollTop = 0;
+}
+
+function renderCrumbs(model, id, el) {
+  el.innerHTML = [`<a data-go="">Galaxy</a>`]
+    .concat(crumbs(model, id).map((c) => `<a data-go="${esc(c)}">${esc(model.idx.get(c).name)}</a>`))
+    .join(' › ');
+}
+
+// ---------------------------------------------------------------------------
+// Scene
+// ---------------------------------------------------------------------------
+
+function createGalaxy(root, galaxy) {
+  const ui = buildShell(root);
+  const model = buildIndex(galaxy);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  ui.stage.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(COLORS.bg);
+  scene.fog = new THREE.FogExp2(COLORS.bg, 0.00018);
+  const camera = new THREE.PerspectiveCamera(50, 1, 1, 20000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.25;
+  controls.minDistance = 15;
+  controls.maxDistance = 5000;
+
+  // Background stars: one draw call.
+  {
+    const n = 4000;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const r = 3000 + Math.random() * 4000;
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(2 * Math.random() - 1);
+      arr.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.6, r * Math.sin(ph) * Math.sin(th)], i * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#cfd6ff', size: 2, sizeAttenuation: false, fog: false })));
+  }
+  const glowTex = glowTexture();
+
+  // ---- systems and domains (always drawn) ----
+  const nodes = new Map(); // id -> { pos, core, halo, alpha, radius }
+  const pickables = [];
+  const sphere = new THREE.SphereGeometry(1, 32, 16);
+  function makeNode(id, pos, radius, color) {
+    const group = new THREE.Group();
+    group.position.copy(pos);
+    const core = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color, transparent: true }));
+    core.scale.setScalar(radius);
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    halo.scale.setScalar(radius * 6);
+    core.userData.id = id;
+    group.add(core, halo);
+    scene.add(group);
+    pickables.push(core);
+    nodes.set(id, { pos: pos.clone(), group, core, halo, radius, alpha: 1 });
+  }
+  for (const s of galaxy.systems) {
+    const [x, z] = s.layout || [0, 0];
+    const y = ((hash(s.id) % 400) - 200) * (s.kind === 'repo' ? 0.3 : 1);
+    makeNode(s.id, new THREE.Vector3(x, y, z), s.kind === 'repo' ? 34 : 20, COLORS[s.kind] || COLORS.external);
+  }
+  const rings = [];
+  for (const s of galaxy.systems) {
+    const ds = galaxy.domains.filter((d) => d.system === s.id);
+    if (!ds.length) continue;
+    const c = nodes.get(s.id).pos;
+    const R = domainRingRadius(ds.length);
+    const tilt = new THREE.Euler(0.45, 0, 0.2);
+    const ringPts = [];
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      ringPts.push(new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R).applyEuler(tilt).add(c));
+    }
+    const ring = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(ringPts),
+      new THREE.LineDashedMaterial({ color: COLORS.domain, dashSize: 4, gapSize: 8, transparent: true })
+    );
+    ring.computeLineDistances();
+    scene.add(ring);
+    rings.push({ ring, system: s.id });
+    ds.forEach((d, i) => {
+      const a = (i / ds.length) * Math.PI * 2;
+      const p = new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R).applyEuler(tilt).add(c);
+      makeNode(d.id, p, 7, COLORS.domain);
+    });
+  }
+
+  // ---- system edges: one line each, sparks share one Points object ----
+  const edgeList = galaxy.edges.filter((e) => nodes.has(e.from) && nodes.has(e.to));
+  const SEG = 40;
+  const edges = edgeList.map((e, i) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 3), 3));
+    const mat = e.verified
+      ? new THREE.LineBasicMaterial({ color: COLORS.edge, transparent: true })
+      : new THREE.LineDashedMaterial({ color: COLORS.warn, dashSize: 10, gapSize: 10, transparent: true });
+    const line = new THREE.Line(geo, mat);
+    line.frustumCulled = false;
+    scene.add(line);
+    return { e, i, geo, mat, line, curve: new THREE.QuadraticBezierCurve3() };
+  });
+  const sparkCount = edges.length * 3;
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sparkCount * 3), 3));
+  sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sparkCount * 3), 3));
+  const sparks = new THREE.Points(
+    sparkGeo,
+    new THREE.PointsMaterial({ map: glowTex, size: 9, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  sparks.frustumCulled = false;
+  scene.add(sparks);
+
+  // ---- focused domain: file planets (instanced) and file links ----
+  const files = { domain: null, ids: [], pos: new Map(), index: new Map(), mesh: null, glow: null, links: null, linkPairs: [] };
+  const fileBase = new THREE.Color(COLORS.file);
+  const tmpColor = new THREE.Color();
+  const tmpMatrix = new THREE.Matrix4();
+
+  function disposeFiles() {
+    for (const obj of [files.mesh, files.glow, files.links]) {
+      if (!obj) continue;
+      scene.remove(obj);
+      obj.geometry.dispose();
+      obj.material.dispose();
+    }
+    Object.assign(files, { domain: null, ids: [], pos: new Map(), index: new Map(), mesh: null, glow: null, links: null, linkPairs: [] });
+  }
+
+  function buildFiles(domainId) {
+    if (files.domain === domainId) return;
+    disposeFiles();
+    const domain = domainId ? model.idx.get(domainId) : null;
+    if (!domain || !domain.files?.length || !nodes.has(domainId)) return;
+    const center = nodes.get(domainId).pos;
+    const ids = domain.files;
+    const offsets = fileOffsets(ids.length);
+    files.domain = domainId;
+    files.ids = ids;
+    const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(2.4, 16, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true }), ids.length);
+    const glowPos = new Float32Array(ids.length * 3);
+    const glowCol = new Float32Array(ids.length * 3);
+    ids.forEach((id, i) => {
+      const p = new THREE.Vector3(...offsets[i]).add(center);
+      files.pos.set(id, p);
+      files.index.set(id, i);
+      tmpMatrix.makeTranslation(p.x, p.y, p.z);
+      mesh.setMatrixAt(i, tmpMatrix);
+      mesh.setColorAt(i, fileBase);
+      glowPos.set([p.x, p.y, p.z], i * 3);
+      glowCol.set([fileBase.r, fileBase.g, fileBase.b], i * 3);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.userData.fileIds = ids;
+    const glowGeo = new THREE.BufferGeometry();
+    glowGeo.setAttribute('position', new THREE.BufferAttribute(glowPos, 3));
+    glowGeo.setAttribute('color', new THREE.BufferAttribute(glowCol, 3));
+    const glow = new THREE.Points(
+      glowGeo,
+      new THREE.PointsMaterial({ map: glowTex, size: 14, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const inDomain = new Set(ids);
+    const pairs = (galaxy.fileLinks || []).filter((l) => inDomain.has(l.from) && inDomain.has(l.to));
+    const linkPos = new Float32Array(pairs.length * 6);
+    const linkCol = new Float32Array(pairs.length * 6);
+    pairs.forEach((l, k) => {
+      const a = files.pos.get(l.from);
+      const b = files.pos.get(l.to);
+      linkPos.set([a.x, a.y, a.z, b.x, b.y, b.z], k * 6);
+    });
+    const linkGeo = new THREE.BufferGeometry();
+    linkGeo.setAttribute('position', new THREE.BufferAttribute(linkPos, 3));
+    linkGeo.setAttribute('color', new THREE.BufferAttribute(linkCol, 3));
+    const links = new THREE.LineSegments(linkGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true }));
+    scene.add(mesh, glow, links);
+    Object.assign(files, { mesh, glow, links, linkPairs: pairs });
+  }
+
+  // ---- labels: own DOM layer so overlapping labels can be dropped ----
+  const labelEls = new Map();
+  function labelEl(id) {
+    let el = labelEls.get(id);
+    if (!el) {
+      const n = model.idx.get(id);
+      el = document.createElement('div');
+      el.className = `galaxy-lbl ${n.level === LEVEL.SYSTEM ? n.kind : n.level}`;
+      el.textContent = n.name;
+      el.style.display = 'none';
+      ui.labels.appendChild(el);
+      labelEls.set(id, el);
+    }
+    return el;
+  }
+
+  // ---- selection and fly-to ----
+  let selected = null;
+  let hover = null;
+  const fly = { active: false, pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
+  function posOf(id) {
+    return nodes.get(id)?.pos || files.pos.get(id) || null;
+  }
+  function flyTo(point, dist) {
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    if (dir.lengthSq() < 0.1) dir.set(0, 0.5, 1).normalize();
+    fly.tgt.copy(point);
+    fly.pos.copy(point).add(dir.multiplyScalar(dist));
+    fly.active = true;
+  }
+  function go(id) {
+    selected = id && model.idx.has(id) ? id : null;
+    buildFiles(focusedDomain(model, selected));
+    renderPanel(model, selected, ui.panel);
+    renderCrumbs(model, selected, ui.crumbs);
+    controls.autoRotate = !selected;
+    if (!selected) return flyTo(HOME_TARGET, flyDistance(model, null));
+    const p = posOf(selected);
+    if (p) flyTo(p, flyDistance(model, selected));
+  }
+
+  const wireGo = (el) =>
+    el.addEventListener('click', (ev) => {
+      const a = ev.target.closest('[data-go]');
+      if (a) go(a.dataset.go || null);
+    });
+  wireGo(ui.panel);
+  wireGo(ui.crumbs);
+
+  // Jump-to search with a small result list (many files share names such as index.ts).
+  let hits = [];
+  function showResults() {
+    hits = searchNodes(model, ui.search.value);
+    ui.results.classList.toggle('hidden', !hits.length);
+    ui.results.innerHTML = hits
+      .map(
+        (n, i) => `<button type="button" role="option" data-hit="${i}"><span class="galaxy-badge k-${esc(n.kind)}">${esc(
+          n.level === LEVEL.SYSTEM ? n.kind : n.level
+        )}</span>${esc(n.name)}<span class="galaxy-hit-path">${esc(n.level === LEVEL.FILE ? n.path : n.system || '')}</span></button>`
+      )
+      .join('');
+  }
+  function pickHit(i) {
+    const n = hits[i];
+    ui.search.value = '';
+    ui.results.classList.add('hidden');
+    if (n) go(n.id);
+  }
+  ui.search.addEventListener('input', showResults);
+  ui.search.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') pickHit(0);
+    if (e.key === 'Escape') {
+      ui.search.value = '';
+      ui.results.classList.add('hidden');
+      ui.search.blur();
+    }
+  });
+  ui.search.addEventListener('blur', () => setTimeout(() => ui.results.classList.add('hidden'), 150));
+  ui.results.addEventListener('mousedown', (e) => {
+    const b = e.target.closest('[data-hit]');
+    if (b) {
+      e.preventDefault();
+      pickHit(Number(b.dataset.hit));
+    }
+  });
+
+  let active = true;
+  let fileAlpha = 0;
+  function onKey(e) {
+    if (!active || e.key !== 'Escape') return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+    go(parentOf(model, selected));
+  }
+  window.addEventListener('keydown', onKey);
+  controls.addEventListener('start', () => {
+    fly.active = false;
+    controls.autoRotate = false;
+  });
+
+  // ---- picking ----
+  const ray = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  const canvas = renderer.domElement;
+  const projected = new THREE.Vector3();
+  function alphaOf(id) {
+    if (nodes.has(id)) return nodes.get(id).alpha;
+    return files.pos.has(id) ? fileAlpha : 0;
+  }
+  function pick(ev) {
+    const r = canvas.getBoundingClientRect();
+    const px = ev.clientX - r.left;
+    const py = ev.clientY - r.top;
+    mouse.set((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    const targets = pickables.filter((m) => nodes.get(m.userData.id).alpha > 0.4);
+    if (files.mesh && fileAlpha > 0.4) targets.push(files.mesh);
+    const hit = ray.intersectObjects(targets, false)[0];
+    if (hit) return hit.object === files.mesh ? files.ids[hit.instanceId] : hit.object.userData.id;
+    // Forgiving pick: the nearest node centre on screen within 18px.
+    let best = null;
+    let bd = 18;
+    const consider = (id, p) => {
+      if (alphaOf(id) < 0.4) return;
+      projected.copy(p).project(camera);
+      if (projected.z > 1) return;
+      const d = Math.hypot(((projected.x + 1) / 2) * r.width - px, ((1 - projected.y) / 2) * r.height - py);
+      if (d < bd) {
+        bd = d;
+        best = id;
+      }
+    };
+    for (const [id, n] of nodes) consider(id, n.pos);
+    for (const [id, p] of files.pos) consider(id, p);
+    return best;
+  }
+  let down = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, y: e.clientY };
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && e.button === 0) go(pick(e));
+    down = null;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (down) return;
+    hover = pick(e);
+    canvas.style.cursor = hover ? 'pointer' : 'grab';
+  });
+  canvas.addEventListener('pointerleave', () => {
+    hover = null;
+  });
+
+  // ---- sizing ----
+  let width = 1;
+  let height = 1;
+  function resize() {
+    width = Math.max(1, root.clientWidth);
+    height = Math.max(1, root.clientHeight);
+    renderer.setSize(width, height);
+    camera.aspect = width / height;
+    // Centre the scene in the space left of the side panel.
+    const pw = width > 760 ? PANEL_SPACE : 0;
+    camera.setViewOffset(width + pw, height, pw, 0, width, height);
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(() => resize());
+  ro.observe(root);
+  resize();
+  camera.position.set(100, 750, 1300);
+  controls.target.copy(HOME_TARGET);
+  go(null);
+
+  // ---- frame loop ----
+  // Plain timer (THREE.Clock is deprecated in r186). `elapsed` only advances while the tab renders.
+  const clock = { last: performance.now(), elapsed: 0 };
+  const sparkColor = new THREE.Color();
+  const verifiedSpark = new THREE.Color(COLORS.spark);
+  const warnSpark = new THREE.Color(COLORS.warn);
+  const lastLabels = new Set();
+
+  function frame() {
+    const now = performance.now();
+    const dt = Math.min(1, (now - clock.last) / 1000);
+    clock.last = now;
+    clock.elapsed += dt;
+    const t = clock.elapsed;
+    if (fly.active) {
+      const k = 1 - Math.exp(-dt / 0.2); // time-based easing, so a throttled frame rate still lands
+      camera.position.lerp(fly.pos, k);
+      controls.target.lerp(fly.tgt, k);
+      if (camera.position.distanceTo(fly.pos) < 1) fly.active = false;
+    }
+    controls.update();
+
+    // Semantic fade.
+    const cam = camera.position;
+    const focus = hover || selected;
+    const rel = relatedSet(model, focus);
+    const reveal = {};
+    for (const s of galaxy.systems) {
+      reveal[s.id] = systemReveal(cam.distanceTo(nodes.get(s.id).pos));
+      nodes.get(s.id).alpha = 1;
+    }
+    for (const d of galaxy.domains) if (nodes.has(d.id)) nodes.get(d.id).alpha = reveal[d.system] ?? 0;
+    fileAlpha = files.domain ? domainReveal(cam.distanceTo(nodes.get(files.domain).pos)) * (nodes.get(files.domain).alpha) : 0;
+
+    for (const [id, n] of nodes) {
+      const dim = rel && !rel.has(id) ? 0.22 : 1;
+      const a = n.alpha * dim;
+      n.core.material.opacity = a;
+      n.halo.material.opacity = a * 0.9;
+      n.group.visible = n.alpha > 0.02;
+      n.core.scale.setScalar(n.radius * (selected === id ? 1.25 + 0.08 * Math.sin(t * 4) : 1));
+    }
+    for (const r of rings) {
+      r.ring.material.opacity = reveal[r.system] * 0.35;
+      r.ring.visible = reveal[r.system] > 0.02;
+    }
+    if (files.mesh) {
+      const show = fileAlpha > 0.02;
+      files.mesh.visible = files.glow.visible = files.links.visible = show;
+      files.mesh.material.opacity = fileAlpha;
+      files.glow.material.opacity = fileAlpha * 0.8;
+      files.links.material.opacity = fileAlpha * 0.7;
+      if (show) {
+        const glowCol = files.glow.geometry.attributes.color;
+        files.ids.forEach((id, i) => {
+          const dim = rel && !rel.has(id) ? 0.25 : 1;
+          tmpColor.copy(fileBase).multiplyScalar(dim);
+          files.mesh.setColorAt(i, tmpColor);
+          glowCol.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
+          tmpMatrix.makeScale(...Array(3).fill(selected === id ? 1.3 + 0.08 * Math.sin(t * 4) : 1));
+          const p = files.pos.get(id);
+          tmpMatrix.setPosition(p.x, p.y, p.z);
+          files.mesh.setMatrixAt(i, tmpMatrix);
+        });
+        files.mesh.instanceColor.needsUpdate = true;
+        files.mesh.instanceMatrix.needsUpdate = true;
+        glowCol.needsUpdate = true;
+        const lc = files.links.geometry.attributes.color;
+        const focusLevel = focus ? model.idx.get(focus)?.level : null;
+        files.linkPairs.forEach((l, k) => {
+          // A focused file lights only its own links; otherwise every link stays lit.
+          const on = focusLevel !== LEVEL.FILE || l.from === focus || l.to === focus;
+          tmpColor.copy(fileBase).multiplyScalar(on ? 0.8 : 0.18);
+          lc.setXYZ(k * 2, tmpColor.r, tmpColor.g, tmpColor.b);
+          lc.setXYZ(k * 2 + 1, tmpColor.r, tmpColor.g, tmpColor.b);
+        });
+        lc.needsUpdate = true;
+      }
+    }
+
+    // Edges slide from the star to the domain to the file as those come into view.
+    const sparkPos = sparkGeo.attributes.position;
+    const sparkCol = sparkGeo.attributes.color;
+    const end = (sys, dom, file) => {
+      const domain = dom && nodes.has(dom) ? { pos: nodes.get(dom).pos.toArray(), alpha: nodes.get(dom).alpha } : null;
+      const f = file && files.pos.has(file) ? { pos: files.pos.get(file).toArray(), alpha: fileAlpha } : null;
+      return new THREE.Vector3(...edgeEndpoint(nodes.get(sys).pos.toArray(), domain, f));
+    };
+    for (const E of edges) {
+      const e = E.e;
+      const a = end(e.from, e.fromDomain, e.fromFile);
+      const b = end(e.to, e.toDomain, e.toFile);
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      mid.y += a.distanceTo(b) * 0.18;
+      E.curve.v0.copy(a);
+      E.curve.v1.copy(mid);
+      E.curve.v2.copy(b);
+      const arr = E.geo.attributes.position.array;
+      for (let k = 0; k <= SEG; k++) {
+        const p = E.curve.getPoint(k / SEG);
+        arr[k * 3] = p.x;
+        arr[k * 3 + 1] = p.y;
+        arr[k * 3 + 2] = p.z;
+      }
+      E.geo.attributes.position.needsUpdate = true;
+      E.geo.computeBoundingSphere();
+      if (!e.verified) E.line.computeLineDistances();
+      const on = edgeTouches(e, focus);
+      E.mat.opacity = on ? 0.75 : 0.07;
+      sparkColor.copy(e.verified ? verifiedSpark : warnSpark).multiplyScalar(on ? 1 : 0.08);
+      for (let k = 0; k < 3; k++) {
+        const p = E.curve.getPoint((t / 2.6 + k / 3 + E.i * 0.137) % 1);
+        sparkPos.setXYZ(E.i * 3 + k, p.x, p.y, p.z);
+        sparkCol.setXYZ(E.i * 3 + k, sparkColor.r, sparkColor.g, sparkColor.b);
+      }
+    }
+    sparkPos.needsUpdate = true;
+    sparkCol.needsUpdate = true;
+
+    renderer.render(scene, camera);
+    placeLabels(rel);
+  }
+
+  function placeLabels(rel) {
+    const wanted = labelCandidates(model, selected, hover);
+    const items = [];
+    for (const id of wanted) {
+      const p = posOf(id);
+      if (!p) continue;
+      const a = alphaOf(id);
+      if (a < 0.15) continue;
+      projected.copy(p).project(camera);
+      if (projected.z > 1 || Math.abs(projected.x) > 1.1 || Math.abs(projected.y) > 1.1) continue;
+      const n = model.idx.get(id);
+      const radiusPx = n.level === LEVEL.SYSTEM ? 14 : n.level === LEVEL.DOMAIN ? 8 : 5;
+      const x = ((projected.x + 1) / 2) * width;
+      const y = ((1 - projected.y) / 2) * height - radiusPx;
+      const fontW = n.level === LEVEL.SYSTEM ? 7.6 : 6.4;
+      const priority = id === hover ? 4 : id === selected ? 3 : n.level === LEVEL.SYSTEM ? 2 : 1;
+      items.push({ id, x, y, w: n.name.length * fontW + 12, h: 18, priority, a: a * (rel && !rel.has(id) ? 0.35 : 1) });
+    }
+    const keep = declutter(items);
+    for (const id of lastLabels) {
+      if (!keep.has(id)) {
+        labelEls.get(id).style.display = 'none';
+        lastLabels.delete(id);
+      }
+    }
+    for (const it of items) {
+      if (!keep.has(it.id)) continue;
+      const el = labelEl(it.id);
+      el.style.display = '';
+      el.style.opacity = String(it.a);
+      el.style.transform = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px) translate(-50%, -100%)`;
+      el.classList.toggle('is-hover', it.id === hover);
+      lastLabels.add(it.id);
+    }
+  }
+
+  // rAF can be throttled in a hidden pane; the easing above is time-based so it still lands.
+  let raf = 0;
+  function loop() {
+    raf = 0;
+    if (!active) return;
+    frame();
+    raf = requestAnimationFrame(loop);
+  }
+  function setActive(on) {
+    active = on;
+    if (on && !raf) {
+      clock.last = performance.now();
+      resize();
+      raf = requestAnimationFrame(loop);
+    } else if (!on && raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  }
+  setActive(true);
+
+  return { setActive, go, get selected() { return selected; }, renderer };
+}
+
+// ---------------------------------------------------------------------------
+// Lazy mount
+// ---------------------------------------------------------------------------
+
+let instance = null;
+let loading = null;
+let tabActive = false;
+
+async function mount() {
+  const root = document.getElementById('view-galaxy');
+  if (!root) return;
+  root.innerHTML = '<div class="galaxy-message">Loading the galaxy map…</div>';
+  try {
+    const res = await fetch('/api/galaxy', { cache: 'no-store' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || `The galaxy map could not be loaded (HTTP ${res.status}).`);
+    instance = createGalaxy(root, body);
+    instance.setActive(tabActive && document.visibilityState !== 'hidden');
+  } catch (err) {
+    loading = null;
+    root.innerHTML = `<div class="galaxy-message"><h2>Galaxy map unavailable</h2><p>${esc(err.message)}</p>
+      <button type="button" class="btn btn-secondary btn-xs" data-galaxy-retry>Try again</button></div>`;
+    root.querySelector('[data-galaxy-retry]')?.addEventListener('click', () => {
+      if (!loading) loading = mount();
+    });
+  }
+}
+
+window.addEventListener('workspace-view', (e) => {
+  tabActive = e.detail?.view === 'galaxy';
+  if (tabActive && !loading) loading = mount();
+  instance?.setActive(tabActive && document.visibilityState !== 'hidden');
+});
+document.addEventListener('visibilitychange', () => {
+  instance?.setActive(tabActive && document.visibilityState !== 'hidden');
+});

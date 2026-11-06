@@ -9,6 +9,7 @@ import { computeContractState, siblingSyncFor } from '../scripts/check-contracts
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
+import { loadGalaxy } from './galaxy-route.mjs';
 import {
   ARTIFACT_TEMPLATES,
   TICKET_ARTIFACT_FILES,
@@ -54,6 +55,7 @@ const VENDOR_MIME = {
 const SCRATCH_WORK_DIR = path.join(WORKSPACE_ROOT, '.scratch', 'work');
 const TEMPLATES_DIR = path.join(SCRATCH_WORK_DIR, '_templates');
 const WIKI_DIR = path.join(WORKSPACE_ROOT, '.wiki');
+const GALAXY_PATH = path.join(WORKSPACE_ROOT, '.scratch', 'galaxy', 'galaxy.json');
 const CURSOR_DIR = path.join(WORKSPACE_ROOT, '.cursor');
 
 const PORT = Number(process.env.PORT || 4321);
@@ -1826,6 +1828,12 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         return sendJson(res, 502, { error: `Could not acknowledge ${ticketId}: ${err.message}` });
       }
+    }
+
+    // 9b2. Galaxy tab data, built by `npm run galaxy`. Read-only.
+    if (req.method === 'GET' && pathname === '/api/galaxy') {
+      const result = await loadGalaxy(GALAXY_PATH);
+      return sendJson(res, result.status, result.body);
     }
 
     // 9c. Pinned local Three.js r186. Nothing else under node_modules is exposed.

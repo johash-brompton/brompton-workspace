@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  FADE,
+  FILE_LABEL_LIMIT,
+  buildIndex,
+  fileName,
+  crumbs,
+  declutter,
+  domainReveal,
+  edgeEndpoint,
+  edgeTouches,
+  fileOffsets,
+  flyDistance,
+  focusedDomain,
+  formatCite,
+  labelCandidates,
+  parentOf,
+  relatedSet,
+  searchNodes,
+  systemReveal,
+} from './public/galaxy-model.js';
+
+const RANDEM = 'vsf:composables/useRandem/index.ts';
+const FINDER = 'vsf:composables/useStoreFinder/index.ts';
+const PAGE = 'vsf:pages/StoreFinder/index.vue';
+const GTM = 'vsf:composables/useGTM/index.ts';
+
+function sample() {
+  return {
+    systems: [
+      { id: 'vsf', name: 'brompton-vsf', kind: 'repo', repo: 'brompton-vsf', layout: [0, 0] },
+      { id: 'randem', name: 'Randem Retail', kind: 'external', layout: [-520, -320] },
+      { id: 'cornerstone', name: 'brompton-cornerstone', kind: 'repo', layout: [460, 240] },
+    ],
+    domains: [
+      { id: 'vsf.storefinder', system: 'vsf', name: 'Store Finder', files: [RANDEM, FINDER, PAGE] },
+      { id: 'vsf.shared', system: 'vsf', name: 'Shared', files: [GTM] },
+      { id: 'cs.checkout', system: 'cornerstone', name: 'Checkout', files: [] },
+    ],
+    files: {
+      [RANDEM]: { path: 'composables/useRandem/index.ts', system: 'vsf', domain: 'vsf.storefinder', functions: [{ name: 'useRandem()', line: 19 }] },
+      [FINDER]: { path: 'composables/useStoreFinder/index.ts', system: 'vsf', domain: 'vsf.storefinder', functions: [] },
+      [PAGE]: { path: 'pages/StoreFinder/index.vue', system: 'vsf', domain: 'vsf.storefinder', functions: [] },
+      [GTM]: { path: 'composables/useGTM/index.ts', system: 'vsf', domain: 'vsf.shared', functions: [] },
+    },
+    edges: [
+      { from: 'vsf', to: 'randem', verified: true, fromDomain: 'vsf.storefinder', fromFile: RANDEM, label: 'GET /distance/nearby' },
+      { from: 'cornerstone', to: 'vsf', verified: false, fromDomain: 'cs.checkout', toDomain: 'vsf.shared', label: 'x' },
+    ],
+    fileLinks: [
+      { from: FINDER, to: RANDEM, weight: 2 },
+      { from: PAGE, to: FINDER, weight: 1 },
+      { from: PAGE, to: GTM, weight: 1 },
+    ],
+  };
+}
+
+test('index names files by basename and records imports and callers from fileLinks', () => {
+  const m = buildIndex(sample());
+  assert.equal(m.idx.get(RANDEM).name, 'useRandem/index.ts');
+  assert.equal(m.idx.get(PAGE).name, 'StoreFinder/index.vue');
+  assert.equal(fileName('scripts/build.mjs'), 'build.mjs');
+  assert.equal(fileName('index.js'), 'index.js');
+  assert.equal(m.idx.get(RANDEM).level, 'file');
+  assert.deepEqual(m.imports.get(PAGE), [FINDER, GTM]);
+  assert.deepEqual(m.callers.get(RANDEM), [FINDER]);
+});
+
+test('focus: only a selected domain or file focuses a domain, and Esc climbs one level', () => {
+  const m = buildIndex(sample());
+  assert.equal(focusedDomain(m, null), null);
+  assert.equal(focusedDomain(m, 'vsf'), null);
+  assert.equal(focusedDomain(m, 'vsf.storefinder'), 'vsf.storefinder');
+  assert.equal(focusedDomain(m, RANDEM), 'vsf.storefinder');
+  assert.equal(parentOf(m, RANDEM), 'vsf.storefinder');
+  assert.equal(parentOf(m, 'vsf.storefinder'), 'vsf');
+  assert.equal(parentOf(m, 'vsf'), null);
+  assert.deepEqual(crumbs(m, RANDEM), ['vsf', 'vsf.storefinder', RANDEM]);
+  assert.deepEqual(crumbs(m, 'missing'), []);
+});
+
+test('fade: domains appear as the camera nears a system, files as it nears a domain', () => {
+  assert.equal(systemReveal(FADE.systemNear - 1), 1);
+  assert.equal(systemReveal(FADE.systemFar + 1), 0);
+  const mid = systemReveal((FADE.systemNear + FADE.systemFar) / 2);
+  assert.ok(mid > 0.45 && mid < 0.55);
+  assert.equal(domainReveal(FADE.domainNear), 1);
+  assert.equal(domainReveal(FADE.domainFar), 0);
+  assert.ok(systemReveal(600) > systemReveal(800));
+});
+
+test('edge endpoint sits on the star, then slides to the domain, then to the file', () => {
+  const star = [0, 0, 0];
+  const domain = { pos: [100, 0, 0], alpha: 0 };
+  const file = { pos: [100, 0, 40], alpha: 0 };
+  assert.deepEqual(edgeEndpoint(star, domain, file), [0, 0, 0]);
+  assert.deepEqual(edgeEndpoint(star, { ...domain, alpha: 0.5 }, null), [50, 0, 0]);
+  assert.deepEqual(edgeEndpoint(star, { ...domain, alpha: 1 }, file), [100, 0, 0]);
+  assert.deepEqual(edgeEndpoint(star, { ...domain, alpha: 1 }, { ...file, alpha: 1 }), [100, 0, 40]);
+  // A file that is not drawn (not in the focused domain) leaves the end on the domain.
+  assert.deepEqual(edgeEndpoint(star, { ...domain, alpha: 1 }, null), [100, 0, 0]);
+  assert.deepEqual(edgeEndpoint(star, { ...domain, alpha: 7 }, null), [100, 0, 0]);
+});
+
+test('edges and related nodes light up for the focused node at every level', () => {
+  const m = buildIndex(sample());
+  const [toRandem, fromCs] = m.galaxy.edges;
+  assert.equal(edgeTouches(toRandem, null), true);
+  assert.equal(edgeTouches(toRandem, RANDEM), true);
+  assert.equal(edgeTouches(toRandem, 'vsf.storefinder'), true);
+  assert.equal(edgeTouches(fromCs, 'vsf.storefinder'), false);
+  const rel = relatedSet(m, RANDEM);
+  for (const id of [RANDEM, 'vsf', 'randem', 'vsf.storefinder', FINDER]) assert.ok(rel.has(id), id);
+  assert.equal(rel.has(GTM), false);
+  assert.ok(relatedSet(m, 'vsf').has('vsf.shared'));
+  assert.equal(relatedSet(m, null), null);
+});
+
+test('labels: only the focused level plus the hovered node', () => {
+  const m = buildIndex(sample());
+  assert.deepEqual([...labelCandidates(m, null, null)].sort(), ['cornerstone', 'randem', 'vsf']);
+  assert.deepEqual([...labelCandidates(m, 'vsf', null)].sort(), ['vsf', 'vsf.shared', 'vsf.storefinder']);
+  const domain = labelCandidates(m, 'vsf.storefinder', 'randem');
+  assert.ok(domain.has(RANDEM) && domain.has(PAGE) && domain.has('randem'));
+  assert.equal(domain.has('vsf'), false);
+});
+
+test('labels: a crowded domain labels only the selected file and its neighbours', () => {
+  const g = sample();
+  const many = Array.from({ length: FILE_LABEL_LIMIT + 5 }, (_, i) => `vsf:shared/f${i}.ts`);
+  for (const id of many) g.files[id] = { path: id.slice(4), system: 'vsf', domain: 'vsf.shared', functions: [] };
+  g.domains[1].files = [GTM, ...many];
+  g.fileLinks.push({ from: many[0], to: GTM, weight: 1 });
+  const m = buildIndex(g);
+  assert.deepEqual([...labelCandidates(m, 'vsf.shared', null)], ['vsf.shared']);
+  assert.deepEqual([...labelCandidates(m, GTM, null)].sort(), [GTM, many[0], 'vsf.shared'].sort());
+});
+
+test('declutter keeps the higher-priority label when two overlap', () => {
+  const keep = declutter([
+    { id: 'a', x: 100, y: 100, w: 60, h: 18, priority: 1 },
+    { id: 'b', x: 110, y: 104, w: 60, h: 18, priority: 4 },
+    { id: 'c', x: 400, y: 100, w: 60, h: 18, priority: 1 },
+  ]);
+  assert.deepEqual([...keep].sort(), ['b', 'c']);
+});
+
+test('file layout spreads every file on a shell and fly distance grows with the domain', () => {
+  const pts = fileOffsets(212);
+  assert.equal(pts.length, 212);
+  const keys = new Set(pts.map((p) => p.map((v) => v.toFixed(2)).join()));
+  assert.equal(keys.size, 212);
+  assert.deepEqual(fileOffsets(0), []);
+  const m = buildIndex(sample());
+  assert.equal(flyDistance(m, null), 1350);
+  assert.equal(flyDistance(m, 'vsf'), 380);
+  assert.equal(flyDistance(m, 'randem'), 220);
+  assert.equal(flyDistance(m, 'cs.checkout'), 170);
+  assert.equal(flyDistance(m, RANDEM), 80);
+});
+
+test('search ranks an exact or stem match above path matches, and cites format as path:lines @ sha', () => {
+  const m = buildIndex(sample());
+  assert.equal(searchNodes(m, 'store finder')[0].id, 'vsf.storefinder');
+  assert.equal(searchNodes(m, 'useRandem')[0].id, RANDEM);
+  assert.deepEqual(searchNodes(m, '   '), []);
+  assert.equal(
+    formatCite({ repo: 'brompton-vsf', path: 'composables/useRandem/index.ts', lines: '9-17', sha: '81ca1423' }),
+    'brompton-vsf composables/useRandem/index.ts:9-17 @ 81ca1423'
+  );
+  assert.equal(formatCite(null), '');
+});
