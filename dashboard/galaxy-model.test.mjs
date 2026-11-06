@@ -4,7 +4,14 @@ import {
   FADE,
   FILE_LABEL_LIMIT,
   buildIndex,
+  citeLine,
+  citedFileId,
+  edgeStaleReason,
+  editorUrl,
   fileName,
+  graphStaleReason,
+  staleIds,
+  staleReasons,
   crumbs,
   declutter,
   domainReveal,
@@ -170,4 +177,54 @@ test('search ranks an exact or stem match above path matches, and cites format a
     'brompton-vsf composables/useRandem/index.ts:9-17 @ 81ca1423'
   );
   assert.equal(formatCite(null), '');
+});
+
+test('editorUrl builds vscode://file links into the workspace checkout, with an optional line', () => {
+  assert.equal(
+    editorUrl('C:\\Users\\dev\\Brompton Workspace', 'brompton-vsf', 'composables/useRandem/index.ts', 9),
+    'vscode://file/C:/Users/dev/Brompton%20Workspace/brompton-vsf/composables/useRandem/index.ts:9'
+  );
+  assert.equal(editorUrl('/home/dev/ws/', 'brompton-cornerstone', 'assets/js/theme/checkout.js'), 'vscode://file/home/dev/ws/brompton-cornerstone/assets/js/theme/checkout.js');
+  assert.equal(editorUrl('/ws', 'r', 'pages/[id]#x.vue'), 'vscode://file/ws/r/pages/%5Bid%5D%23x.vue');
+  assert.equal(editorUrl(undefined, 'r', 'a.ts'), null);
+  assert.equal(citeLine('9-17, 86, 101'), 9);
+  assert.equal(citeLine('293'), 293);
+  assert.equal(citeLine(''), null);
+});
+
+/** sample() with a stale cite on useRandem, a stale vsf graph and GTM changed since the graph. */
+function staleSample() {
+  const g = sample();
+  g.systems[0].repo = 'brompton-vsf';
+  g.edges[0].cite = { repo: 'brompton-vsf', path: 'composables/useRandem/index.ts', lines: '9-17', sha: '81ca1423' };
+  g.edges[0].stale = true;
+  g.edges[0].staleness = { status: 'stale', originDev: 'aaaabbbbcccc', commits: [{ sha: '11112222', subject: 'one' }, { sha: '33334444', subject: 'two' }] };
+  g.graphs = { vsf: { graph: 'vsf', builtAtCommit: '0a068e281f00', stale: true, behind: 13, changedFiles: 1, originDev: { ref: 'origin/dev', sha: '81ca1423' } } };
+  g.files[GTM].changedSinceGraph = true;
+  return g;
+}
+
+test('stale reasons say what changed and name the next step', () => {
+  const g = staleSample();
+  const r = edgeStaleReason(g.edges[0]);
+  assert.equal(r.text, 'useRandem/index.ts changed in 2 commits since 81ca1423 (origin/dev is aaaabbbb).');
+  assert.match(r.next, /update its lines and sha in \.wiki\/systems\.json/);
+  assert.equal(edgeStaleReason(g.edges[1]), null);
+  const gr = graphStaleReason(g.graphs.vsf);
+  assert.equal(gr.text, 'The vsf graph was built at 0a068e28, but origin/dev is 81ca1423 (13 commits apart, 1 file changed).');
+  assert.equal(gr.next, 'Run npm run graph, then npm run galaxy.');
+  assert.equal(graphStaleReason({ stale: false }), null);
+});
+
+test('stale nodes: the repo of a stale graph, domains and files hit by a stale cite or changed since the graph', () => {
+  const m = buildIndex(staleSample());
+  assert.equal(citedFileId(m, m.galaxy.edges[0]), RANDEM);
+  assert.deepEqual(staleReasons(m, 'vsf').map((r) => r.kind), ['graph']);
+  assert.deepEqual(staleReasons(m, RANDEM).map((r) => r.kind), ['edge']);
+  assert.deepEqual(staleReasons(m, GTM).map((r) => r.kind), ['graph']);
+  assert.match(staleReasons(m, 'vsf.shared')[0].text, /^1 file here changed between the graph's commit 0a068e28 and origin\/dev 81ca1423/);
+  assert.deepEqual(staleReasons(m, 'vsf.storefinder').map((r) => r.kind), ['edge']);
+  assert.deepEqual([...staleIds(m)].sort(), [GTM, RANDEM, 'vsf', 'vsf.shared', 'vsf.storefinder'].sort());
+  // Nothing is stale when the data carries no staleness at all (an older galaxy.json).
+  assert.equal(staleIds(buildIndex(sample())).size, 0);
 });

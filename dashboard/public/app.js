@@ -4733,6 +4733,13 @@ function connectSseLiveReload() {
     renderWikiView();
   });
   window.addEventListener('open-ticket', (e) => selectTicketById(e.detail?.ticketId));
+  // The Galaxy tab's "Open in Wiki" button: same path as an internal wiki link.
+  window.addEventListener('open-wiki', (e) => {
+    const rel = String(e.detail?.path || '');
+    if (!rel.startsWith('.wiki/')) return;
+    switchView('wiki');
+    loadWikiFile(rel);
+  });
   let loaded = false;
   for (let attempt = 0; !loaded && attempt < 5; attempt += 1) {
     try {

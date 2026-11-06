@@ -71,6 +71,8 @@
 #view-galaxy .galaxy-legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 5px 0 10px; vertical-align: middle; }
 #view-galaxy .galaxy-legend .dot:first-child { margin-left: 0; }
 #view-galaxy .galaxy-legend .dash { display: inline-block; width: 18px; border-top: 2px dashed var(--g-warn); margin: 0 5px 0 10px; vertical-align: middle; }
+#view-galaxy .galaxy-legend .solid { display: inline-block; width: 18px; border-top: 2px solid var(--g-warn); margin: 0 5px 0 10px; vertical-align: middle; }
+#view-galaxy .galaxy-legend .ring { display: inline-block; width: 8px; height: 8px; border: 2px dashed var(--g-warn); border-radius: 50%; margin: 0 5px 0 10px; vertical-align: middle; }
 #view-galaxy .galaxy-legend .hint { margin-top: 4px; }
 
 #view-galaxy .galaxy-panel {
@@ -104,6 +106,23 @@
 #view-galaxy .galaxy-fns li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid rgba(42, 49, 80, 0.5); }
 #view-galaxy .galaxy-line { color: var(--g-muted); font-size: 12px; white-space: nowrap; }
 #view-galaxy .galaxy-muted { color: var(--g-muted); }
+#view-galaxy .galaxy-panel h3.warn { color: var(--g-warn); }
+#view-galaxy .galaxy-conn.stale { border-left-style: double; border-left-width: 4px; border-left-color: var(--g-warn); }
+#view-galaxy .galaxy-tag-stale { color: #1a1206; background: var(--g-warn); border-radius: 8px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+#view-galaxy .galaxy-stale { border: 1px solid rgba(255, 179, 71, 0.45); background: rgba(255, 179, 71, 0.08); border-radius: 6px; padding: 6px 8px; margin: 6px 0; font-size: 13px; }
+#view-galaxy .galaxy-next { color: var(--g-warn); margin-top: 4px; font-size: 12px; }
+#view-galaxy .galaxy-commits { margin: 4px 0 0; padding-left: 16px; font-size: 12px; color: var(--g-muted); }
+#view-galaxy .galaxy-actions { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+#view-galaxy .galaxy-btn {
+  display: inline-block; background: rgba(125, 140, 255, 0.16); border: 1px solid var(--g-line); color: var(--g-text);
+  border-radius: 6px; padding: 3px 10px; font: 500 12px system-ui, "Segoe UI", sans-serif; cursor: pointer; text-decoration: none;
+}
+#view-galaxy .galaxy-btn:hover { background: rgba(125, 140, 255, 0.3); }
+#view-galaxy .galaxy-cite .galaxy-btn { padding: 0 6px; font-size: 11px; margin-left: 4px; }
+#view-galaxy .galaxy-list a.stale { border-color: var(--g-warn); color: var(--g-warn); }
+#view-galaxy .galaxy-fns a { color: var(--g-text); text-decoration: none; }
+#view-galaxy .galaxy-fns a:hover { text-decoration: underline; }
+.galaxy-lbl.stale { box-shadow: inset 0 -2px 0 var(--g-warn, #ffb347); }
 #view-galaxy .galaxy-message { max-width: 520px; margin: 80px auto; padding: 20px; background: var(--g-panel); border: 1px solid var(--g-line); border-radius: 10px; }
 #view-galaxy .galaxy-message h2 { margin: 0 0 8px; font-size: 18px; }
 
