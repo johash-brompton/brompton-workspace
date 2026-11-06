@@ -1,0 +1,261 @@
+// Pure rules for the Galaxy tab: lookups, focus, semantic fade, edge endpoints, labels and layout.
+// No DOM and no Three.js here, so dashboard/galaxy-model.test.mjs can run them under node --test.
+
+export const LEVEL = { SYSTEM: 'system', DOMAIN: 'domain', FILE: 'file' };
+
+// Fade distances (world units). Domains appear as the camera nears their system,
+// files as it nears their domain.
+export const FADE = {
+  systemNear: 520,
+  systemFar: 900,
+  domainNear: 110,
+  domainFar: 220,
+};
+
+export const FILE_LABEL_LIMIT = 30;
+
+export function smoothstep(a, b, v) {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** How visible a system's domains are, from the camera's distance to the system (1 near, 0 far). */
+export function systemReveal(distance) {
+  return 1 - smoothstep(FADE.systemNear, FADE.systemFar, distance);
+}
+
+/** How visible a domain's files are, from the camera's distance to the domain. */
+export function domainReveal(distance) {
+  return 1 - smoothstep(FADE.domainNear, FADE.domainFar, distance);
+}
+
+/** A file's display name. Index files take their folder too, so `useRandem/index.ts` is not just `index.ts`. */
+export function fileName(path) {
+  const parts = String(path || '').split('/').filter(Boolean);
+  const base = parts[parts.length - 1] || String(path || '');
+  if (/^index.[a-z]+$/i.test(base) && parts.length > 1) return `${parts[parts.length - 2]}/${base}`;
+  return base;
+}
+
+/**
+ * Builds one lookup over systems, domains and files, plus per-node edge and link lists.
+ * `files` in galaxy.json is an object keyed by id like `vsf:composables/useRandem/index.ts`.
+ */
+export function buildIndex(galaxy) {
+  const idx = new Map();
+  for (const s of galaxy.systems || []) idx.set(s.id, { ...s, level: LEVEL.SYSTEM });
+  for (const d of galaxy.domains || []) idx.set(d.id, { ...d, level: LEVEL.DOMAIN, kind: 'domain' });
+  const files = galaxy.files || {};
+  for (const [id, f] of Object.entries(files)) {
+    idx.set(id, { ...f, id, name: fileName(f.path), level: LEVEL.FILE, kind: 'file' });
+  }
+  const imports = new Map();
+  const callers = new Map();
+  for (const l of galaxy.fileLinks || []) {
+    if (!imports.has(l.from)) imports.set(l.from, []);
+    imports.get(l.from).push(l.to);
+    if (!callers.has(l.to)) callers.set(l.to, []);
+    callers.get(l.to).push(l.from);
+  }
+  return { idx, imports, callers, galaxy };
+}
+
+export function systemOf(model, id) {
+  const n = model.idx.get(id);
+  if (!n) return null;
+  if (n.level === LEVEL.SYSTEM) return n.id;
+  if (n.level === LEVEL.DOMAIN) return n.system;
+  return n.system || model.idx.get(n.domain)?.system || null;
+}
+
+/** The domain whose files are drawn: the selected domain, or the selected file's domain. */
+export function focusedDomain(model, selected) {
+  const n = selected ? model.idx.get(selected) : null;
+  if (!n) return null;
+  if (n.level === LEVEL.DOMAIN) return n.id;
+  if (n.level === LEVEL.FILE) return n.domain;
+  return null;
+}
+
+/** Where Esc goes: file → domain → system → galaxy (null). */
+export function parentOf(model, id) {
+  const n = id ? model.idx.get(id) : null;
+  if (!n) return null;
+  if (n.level === LEVEL.FILE) return n.domain;
+  if (n.level === LEVEL.DOMAIN) return n.system;
+  return null;
+}
+
+export function crumbs(model, id) {
+  const out = [];
+  let cur = id && model.idx.has(id) ? id : null;
+  while (cur) {
+    out.unshift(cur);
+    cur = parentOf(model, cur);
+  }
+  return out;
+}
+
+/** Camera distance when flying to a node. */
+export function flyDistance(model, id) {
+  const n = id ? model.idx.get(id) : null;
+  if (!n) return 1350;
+  if (n.level === LEVEL.SYSTEM) return n.kind === 'repo' ? 380 : 220;
+  if (n.level === LEVEL.DOMAIN) {
+    const count = (n.files || []).length;
+    return count ? Math.max(110, fileOrbitRadius(count) * 2.6) : 170;
+  }
+  return 80;
+}
+
+/** Radius of the ring that holds a system's domains, wider when there are many. */
+export function domainRingRadius(count) {
+  return Math.max(110, count * 9);
+}
+
+/** Radius of the shell of file planets around a domain. */
+export function fileOrbitRadius(count) {
+  return 16 + 2.4 * Math.sqrt(Math.max(0, count));
+}
+
+/** Evenly spread points on a sphere (Fibonacci lattice), as [x, y, z] offsets. */
+export function fileOffsets(count, radius = fileOrbitRadius(count)) {
+  if (count <= 0) return [];
+  if (count === 1) return [[radius, 0, 0]];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (i / (count - 1)) * 2;
+    const r = Math.sqrt(1 - y * y);
+    const th = golden * i;
+    out.push([Math.cos(th) * r * radius, y * radius * 0.7, Math.sin(th) * r * radius]);
+  }
+  return out;
+}
+
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+/**
+ * One end of a system edge. It sits on the system star, slides to the domain as the domain
+ * fades in, then to the file as that file fades in. Missing positions are skipped.
+ */
+export function edgeEndpoint(systemPos, domain, file) {
+  let p = systemPos.slice();
+  if (domain?.pos) p = lerp3(p, domain.pos, clamp01(domain.alpha));
+  if (file?.pos) p = lerp3(p, file.pos, clamp01(file.alpha));
+  return p;
+}
+
+function clamp01(v) {
+  return Math.max(0, Math.min(1, Number(v) || 0));
+}
+
+/** Ids that stay bright when `id` is hovered or selected: its edges' ends, links, and children. */
+export function relatedSet(model, id) {
+  if (!id || !model.idx.has(id)) return null;
+  const set = new Set([id]);
+  const n = model.idx.get(id);
+  for (const e of model.galaxy.edges || []) {
+    const ends = [
+      [e.from, e.fromDomain, e.fromFile],
+      [e.to, e.toDomain, e.toFile],
+    ];
+    if (ends.some((end) => end.includes(id))) {
+      for (const end of ends) for (const x of end) if (x) set.add(x);
+    }
+  }
+  for (const x of model.imports.get(id) || []) set.add(x);
+  for (const x of model.callers.get(id) || []) set.add(x);
+  if (n.level === LEVEL.SYSTEM) {
+    for (const d of model.galaxy.domains || []) if (d.system === id) set.add(d.id);
+  } else if (n.level === LEVEL.DOMAIN) {
+    for (const f of n.files || []) set.add(f);
+    set.add(n.system);
+  } else {
+    set.add(n.domain);
+    set.add(systemOf(model, id));
+  }
+  return set;
+}
+
+/** True when the edge touches the focused node at any of its levels. */
+export function edgeTouches(edge, id) {
+  if (!id) return true;
+  return [edge.from, edge.to, edge.fromDomain, edge.toDomain, edge.fromFile, edge.toFile].includes(id);
+}
+
+/**
+ * Which nodes get a label. Only the focused level and the hovered node are labelled:
+ * the galaxy labels its systems, a system its domains, a domain its files (when few enough).
+ */
+export function labelCandidates(model, selected, hover) {
+  const out = new Set();
+  const n = selected ? model.idx.get(selected) : null;
+  if (!n) {
+    for (const s of model.galaxy.systems || []) out.add(s.id);
+  } else if (n.level === LEVEL.SYSTEM) {
+    out.add(n.id);
+    for (const d of model.galaxy.domains || []) if (d.system === n.id) out.add(d.id);
+  } else {
+    const domainId = n.level === LEVEL.DOMAIN ? n.id : n.domain;
+    const domain = model.idx.get(domainId);
+    out.add(domainId);
+    const files = domain?.files || [];
+    if (files.length <= FILE_LABEL_LIMIT) for (const f of files) out.add(f);
+    if (n.level === LEVEL.FILE) {
+      out.add(n.id);
+      for (const x of model.imports.get(n.id) || []) if (files.includes(x)) out.add(x);
+      for (const x of model.callers.get(n.id) || []) if (files.includes(x)) out.add(x);
+    }
+  }
+  if (hover && model.idx.has(hover)) out.add(hover);
+  return out;
+}
+
+/**
+ * Greedy overlap removal for screen-space labels. Items are { id, x, y, w, h, priority };
+ * higher priority places first. Returns the set of ids that fit without overlapping.
+ */
+export function declutter(items, pad = 2) {
+  const placed = [];
+  const keep = new Set();
+  const sorted = [...items].sort((a, b) => b.priority - a.priority);
+  for (const it of sorted) {
+    const box = { l: it.x - it.w / 2 - pad, r: it.x + it.w / 2 + pad, t: it.y - it.h - pad, b: it.y + pad };
+    if (placed.some((p) => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t)) continue;
+    placed.push(box);
+    keep.add(it.id);
+  }
+  return keep;
+}
+
+/** Jump-to search: exact name, then name prefix, then name or path substring. */
+export function searchNodes(model, query, limit = 8) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const scored = [];
+  for (const n of model.idx.values()) {
+    const name = String(n.name || '').toLowerCase();
+    const extra = String(n.path || n.id || '').toLowerCase();
+    let score = 0;
+    if (name === q) score = 4;
+    else if (name.replace(/\.[a-z]+$/, '') === q) score = 3.5;
+    else if (name.startsWith(q)) score = 3;
+    else if (name.includes(q)) score = 2;
+    else if (extra.includes(q)) score = 1;
+    if (!score) continue;
+    const levelBoost = n.level === LEVEL.SYSTEM ? 0.3 : n.level === LEVEL.DOMAIN ? 0.2 : 0;
+    scored.push({ n, score: score + levelBoost, len: extra.length });
+  }
+  scored.sort((a, b) => b.score - a.score || a.len - b.len);
+  return scored.slice(0, limit).map((s) => s.n);
+}
+
+/** `brompton-vsf composables/useRandem/index.ts:9-17 @ 81ca1423` */
+export function formatCite(cite) {
+  if (!cite) return '';
+  if (typeof cite === 'string') return cite;
+  const lines = cite.lines ? `:${cite.lines}` : '';
+  const sha = cite.sha ? ` @ ${cite.sha}` : '';
+  return `${cite.repo || ''} ${cite.path || ''}${lines}${sha}`.trim();
+}

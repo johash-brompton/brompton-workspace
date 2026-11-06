@@ -472,6 +472,8 @@ async function runLiveBotChecks() {
     'dashboard/robot-render-policy.test.mjs',
     'dashboard/robot-companion.test.mjs',
     'dashboard/three-vendor.test.mjs',
+    'dashboard/galaxy-route.test.mjs',
+    'dashboard/galaxy-model.test.mjs',
     'dashboard/robot-contrast.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
