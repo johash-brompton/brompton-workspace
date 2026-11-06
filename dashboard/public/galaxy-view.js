@@ -7,11 +7,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   LEVEL,
   buildIndex,
+  citeLine,
   crumbs,
   declutter,
   domainReveal,
   domainRingRadius,
   edgeEndpoint,
+  edgeStaleReason,
+  editorUrl,
+  graphStaleReason,
   edgeTouches,
   fileOffsets,
   flyDistance,
@@ -21,6 +25,8 @@ import {
   parentOf,
   relatedSet,
   searchNodes,
+  staleIds,
+  staleReasons,
   systemOf,
   systemReveal,
 } from './galaxy-model.js';
@@ -62,6 +68,8 @@ function buildShell(root) {
       <span class="dot" style="background:${COLORS.domain}"></span>Domain
       <span class="dot" style="background:${COLORS.file}"></span>File
       <span class="dash"></span>Unverified
+      <span class="solid"></span>Stale cite
+      <span class="ring"></span>Stale node
       <div class="hint">Drag to orbit · right-drag to pan · scroll to zoom · click to fly in · Esc to go back out</div>
     </div>
     <aside class="galaxy-panel"><p class="galaxy-muted">Loading the galaxy map…</p></aside>`;
@@ -88,24 +96,63 @@ function glowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+/** A thin ring, drawn around stale systems and domains so it reads apart from their colour. */
+function ringTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.strokeStyle = 'rgba(255,255,255,1)';
+  x.lineWidth = 7;
+  x.setLineDash([14, 8]);
+  x.beginPath();
+  x.arc(64, 64, 54, 0, Math.PI * 2);
+  x.stroke();
+  return new THREE.CanvasTexture(c);
+}
+
 // ---------------------------------------------------------------------------
 // Side panel
 // ---------------------------------------------------------------------------
 
 function renderPanel(model, id, el) {
   const { idx, galaxy } = model;
+  const root = galaxy.workspaceRoot;
   const link = (x) => {
     const n = idx.get(x);
     if (!n) return `<span class="galaxy-muted">${esc(x)}</span>`;
     const title = n.level === LEVEL.FILE ? ` title="${esc(n.path)}"` : '';
     return `<a data-go="${esc(x)}"${title}>${esc(n.name)}</a>`;
   };
+  // vscode:// links open the product repo checkout inside this workspace; nothing leaves the page.
+  const editorLink = (repo, relPath, line, label = 'Open in editor') => {
+    const url = editorUrl(root, repo, relPath, line);
+    return url ? `<a class="galaxy-btn" href="${esc(url)}" title="${esc(`${repo}/${relPath}${line ? `:${line}` : ''}`)}">${esc(label)}</a>` : '';
+  };
+  const wikiButton = (wiki) => (wiki ? `<div class="galaxy-actions"><button type="button" class="galaxy-btn" data-wiki="${esc(wiki)}">Open in Wiki</button><span class="galaxy-cite">${esc(wiki)}</span></div>` : '');
+  const reasonBlock = (r) =>
+    `<div class="galaxy-stale"><div>${esc(r.text)}</div>${
+      r.commits?.length
+        ? `<ul class="galaxy-commits">${r.commits.map((c) => `<li><code>${esc(c.sha)}</code> ${esc(c.subject)}</li>`).join('')}</ul>`
+        : ''
+    }<div class="galaxy-next">Next: ${esc(r.next)}</div></div>`;
+  const staleSection = (all, shown = []) => {
+    const reasons = all.filter((r) => !shown.includes(r.edge));
+    return reasons.length ? `<h3 class="warn">Stale</h3>${reasons.map(reasonBlock).join('')}` : '';
+  };
   const conn = (e, dir) => {
     const other = dir === 'out' ? e.to : e.from;
     const arrow = dir === 'out' ? '→' : '←';
-    return `<div class="galaxy-conn ${e.verified ? '' : 'unverified'}">${arrow} ${link(other)}
-      ${e.verified ? '<span class="galaxy-tag-ok">verified</span>' : '<span class="galaxy-tag-unv">unverified</span>'}
-      <div>${esc(e.label)}</div><div class="galaxy-cite">${esc(formatCite(e.cite))}</div></div>`;
+    const tags = [
+      e.verified ? '<span class="galaxy-tag-ok">verified</span>' : '<span class="galaxy-tag-unv">unverified</span>',
+      e.stale ? '<span class="galaxy-tag-stale">stale</span>' : '',
+      e.staleness?.status === 'unknown' ? '<span class="galaxy-tag-unv" title="' + esc(e.staleness.reason) + '">not checked</span>' : '',
+    ].join('');
+    const r = edgeStaleReason(e);
+    const c = e.cite || {};
+    return `<div class="galaxy-conn ${e.verified ? '' : 'unverified'} ${e.stale ? 'stale' : ''}">${arrow} ${link(other)} ${tags}
+      <div>${esc(e.label)}</div>
+      <div class="galaxy-cite">${esc(formatCite(c))} ${editorLink(c.repo, c.path, citeLine(c.lines), 'open')}</div>
+      ${r ? reasonBlock(r) : ''}</div>`;
   };
   const connSection = (out, inc) =>
     (out.length ? `<h3>Talks to</h3>${out.map((e) => conn(e, 'out')).join('')}` : '') +
@@ -114,17 +161,24 @@ function renderPanel(model, id, el) {
 
   if (!id) {
     const graphs = Object.entries(galaxy.graphs || {})
-      .map(([k, g]) => `<div class="galaxy-cite">${esc(k)}: ${g.files} files, graph @ ${esc(String(g.builtAtCommit || '').slice(0, 8))}</div>`)
+      .map(([k, g]) => {
+        const dev = g.originDev ? ` · ${esc(g.originDev.ref)} @ ${esc(g.originDev.sha)}` : '';
+        const fetched = g.fetchedAt ? ` · fetched ${esc(new Date(g.fetchedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}` : ' · never fetched';
+        const r = graphStaleReason(g);
+        return `<div class="galaxy-cite ${g.stale || g.fetchOld ? 'warn' : ''}">${esc(k)}: ${g.files} files, graph @ ${esc(String(g.builtAtCommit || '').slice(0, 8))}${dev}${fetched}</div>${r ? reasonBlock(r) : ''}`;
+      })
       .join('');
+    const staleEdges = edges.filter((e) => e.stale);
     const warnings = (galaxy.warnings || []).length
       ? `<h3>Build warnings</h3>${galaxy.warnings.map((w) => `<div class="galaxy-cite warn">${esc(typeof w === 'string' ? w : JSON.stringify(w))}</div>`).join('')}`
       : '';
     el.innerHTML = `<h2>Brompton platform</h2>
       <p>Every star is a system. Gold stars are our repositories, blue ones are external services, and the lines are data flows. Each line cites the file and commit where it was checked.</p>
-      <p>Amber dashed lines have not been confirmed in code yet.</p>
+      <p>Amber dashed lines have not been confirmed in code yet. A solid amber line cites a file that has changed on origin/dev since it was checked, and an amber ring marks a system, domain or file whose map may be out of date.</p>
       <h3>Repositories</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind === 'repo').map((s) => link(s.id)).join('')}</div>
       <h3>External services</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind !== 'repo').map((s) => link(s.id)).join('')}</div>
       <h3>Built from</h3>${graphs}
+      <div class="galaxy-cite">${staleEdges.length ? `${staleEdges.length} of ${edges.length} cited connections are stale.` : `All ${edges.length} cited files are unchanged on origin/dev since they were checked.`}</div>
       <div class="galaxy-cite">Generated ${esc(galaxy.generatedAt || '')}</div>${warnings}`;
     return;
   }
@@ -132,11 +186,13 @@ function renderPanel(model, id, el) {
   const n = idx.get(id);
   const badge = n.level === LEVEL.SYSTEM ? n.kind : n.level;
   let h = `<div><span class="galaxy-badge k-${esc(n.kind)}">${esc(badge)}</span></div><h2>${esc(n.name)}</h2>`;
+  const reasons = staleReasons(model, id);
   if (n.level === LEVEL.SYSTEM) {
     h += `<p>${esc(n.about)}</p>`;
     const sha = n.repo ? galaxy.verifiedAt?.[n.repo] : null;
     if (sha) h += `<div class="galaxy-cite">Connections verified at ${esc(n.repo)} @ ${esc(sha)}</div>`;
-    if (n.wiki) h += `<div class="galaxy-cite">${esc(n.wiki)}</div>`;
+    h += wikiButton(n.wiki);
+    h += staleSection(reasons);
     const ds = galaxy.domains.filter((d) => d.system === id);
     if (ds.length) {
       h += `<h3>Inside (${ds.length} domains)</h3><div class="galaxy-list">${ds
@@ -146,29 +202,39 @@ function renderPanel(model, id, el) {
     h += connSection(edges.filter((e) => e.from === id), edges.filter((e) => e.to === id));
   } else if (n.level === LEVEL.DOMAIN) {
     h += `<p>${esc(n.about)}</p>`;
-    if (n.wiki) h += `<div class="galaxy-cite">${esc(n.wiki)}</div>`;
-    h += connSection(edges.filter((e) => e.fromDomain === id), edges.filter((e) => e.toDomain === id));
+    h += wikiButton(n.wiki);
+    const out = edges.filter((e) => e.fromDomain === id);
+    const inc = edges.filter((e) => e.toDomain === id);
+    h += staleSection(reasons, [...out, ...inc]);
+    h += connSection(out, inc);
     const files = [...(n.files || [])].sort((a, b) => idx.get(a)?.name.localeCompare(idx.get(b)?.name));
-    h += `<h3>Files (${files.length})</h3>` + (files.length ? `<div class="galaxy-list">${files.map(link).join('')}</div>` : '<p class="galaxy-muted">No files matched this domain\'s globs.</p>');
+    const fileLink = (f) => (idx.get(f)?.changedSinceGraph ? link(f).replace('<a ', '<a class="stale" ') : link(f));
+    h += `<h3>Files (${files.length})</h3>` + (files.length ? `<div class="galaxy-list">${files.map(fileLink).join('')}</div>` : '<p class="galaxy-muted">No files matched this domain\'s globs.</p>');
     if (n.globs?.length) h += `<h3>Globs</h3>${n.globs.map((g) => `<div class="galaxy-cite">${esc(g)}</div>`).join('')}`;
   } else {
     const sys = idx.get(systemOf(model, id));
-    const graph = galaxy.graphs?.[sys?.graph || sys?.id];
+    const graph = galaxy.graphs?.[sys?.id];
     const sha = String(graph?.builtAtCommit || '').slice(0, 8);
     h += `<div class="galaxy-cite">${esc(sys?.repo || sys?.name || '')} ${esc(n.path)}${sha ? ` @ ${esc(sha)}` : ''}</div>`;
+    h += `<div class="galaxy-actions">${editorLink(sys?.repo, n.path, null)}</div>`;
     h += `<div class="galaxy-cite">In ${link(n.domain)}</div>`;
+    const out = edges.filter((e) => e.fromFile === id);
+    const inc = edges.filter((e) => e.toFile === id);
+    h += staleSection(reasons, [...out, ...inc]);
     const fns = n.functions || [];
     if (fns.length) {
       h += `<h3>Functions (${fns.length})</h3><ul class="galaxy-fns">${fns
-        .map((f) => `<li><code>${esc(f.name)}</code><span class="galaxy-line">line ${esc(f.line)}</span></li>`)
+        .map((f) => {
+          const url = editorUrl(root, sys?.repo, n.path, f.line);
+          const name = url ? `<a href="${esc(url)}" title="Open at line ${esc(f.line)}"><code>${esc(f.name)}</code></a>` : `<code>${esc(f.name)}</code>`;
+          return `<li>${name}<span class="galaxy-line">line ${esc(f.line)}</span></li>`;
+        })
         .join('')}</ul>`;
     }
     const imports = model.imports.get(id) || [];
     const callers = model.callers.get(id) || [];
     if (imports.length) h += `<h3>Imports (${imports.length})</h3><div class="galaxy-list">${imports.map(link).join('')}</div>`;
     if (callers.length) h += `<h3>Used by (${callers.length})</h3><div class="galaxy-list">${callers.map(link).join('')}</div>`;
-    const out = edges.filter((e) => e.fromFile === id);
-    const inc = edges.filter((e) => e.toFile === id);
     if (out.length) h += `<h3>Leaves the system</h3>${out.map((e) => conn(e, 'out')).join('')}`;
     if (inc.length) h += `<h3>Called from outside</h3>${inc.map((e) => conn(e, 'in')).join('')}`;
   }
@@ -221,6 +287,8 @@ function createGalaxy(root, galaxy) {
     scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#cfd6ff', size: 2, sizeAttenuation: false, fog: false })));
   }
   const glowTex = glowTexture();
+  const ringTex = ringTexture();
+  const stale = staleIds(model);
 
   // ---- systems and domains (always drawn) ----
   const nodes = new Map(); // id -> { pos, core, halo, alpha, radius }
@@ -237,9 +305,15 @@ function createGalaxy(root, galaxy) {
     halo.scale.setScalar(radius * 6);
     core.userData.id = id;
     group.add(core, halo);
+    let ring = null;
+    if (stale.has(id)) {
+      ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex, color: COLORS.warn, transparent: true, depthWrite: false }));
+      ring.scale.setScalar(radius * 3.4);
+      group.add(ring);
+    }
     scene.add(group);
     pickables.push(core);
-    nodes.set(id, { pos: pos.clone(), group, core, halo, radius, alpha: 1 });
+    nodes.set(id, { pos: pos.clone(), group, core, halo, ring, radius, alpha: 1 });
   }
   for (const s of galaxy.systems) {
     const [x, z] = s.layout || [0, 0];
@@ -278,9 +352,12 @@ function createGalaxy(root, galaxy) {
   const edges = edgeList.map((e, i) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 3), 3));
-    const mat = e.verified
-      ? new THREE.LineBasicMaterial({ color: COLORS.edge, transparent: true })
-      : new THREE.LineDashedMaterial({ color: COLORS.warn, dashSize: 10, gapSize: 10, transparent: true });
+    // Unverified: amber dashes. Stale cite: solid amber. Both: short amber dots.
+    let mat;
+    if (e.verified && !e.stale) mat = new THREE.LineBasicMaterial({ color: COLORS.edge, transparent: true });
+    else if (e.verified) mat = new THREE.LineBasicMaterial({ color: COLORS.warn, transparent: true });
+    else if (e.stale) mat = new THREE.LineDashedMaterial({ color: COLORS.warn, dashSize: 3, gapSize: 6, transparent: true });
+    else mat = new THREE.LineDashedMaterial({ color: COLORS.warn, dashSize: 10, gapSize: 10, transparent: true });
     const line = new THREE.Line(geo, mat);
     line.frustumCulled = false;
     scene.add(line);
@@ -300,6 +377,8 @@ function createGalaxy(root, galaxy) {
   // ---- focused domain: file planets (instanced) and file links ----
   const files = { domain: null, ids: [], pos: new Map(), index: new Map(), mesh: null, glow: null, links: null, linkPairs: [] };
   const fileBase = new THREE.Color(COLORS.file);
+  const fileStale = new THREE.Color(COLORS.warn);
+  const fileColor = (id) => (stale.has(id) ? fileStale : fileBase);
   const tmpColor = new THREE.Color();
   const tmpMatrix = new THREE.Matrix4();
 
@@ -332,9 +411,10 @@ function createGalaxy(root, galaxy) {
       files.index.set(id, i);
       tmpMatrix.makeTranslation(p.x, p.y, p.z);
       mesh.setMatrixAt(i, tmpMatrix);
-      mesh.setColorAt(i, fileBase);
+      const col = fileColor(id);
+      mesh.setColorAt(i, col);
       glowPos.set([p.x, p.y, p.z], i * 3);
-      glowCol.set([fileBase.r, fileBase.g, fileBase.b], i * 3);
+      glowCol.set([col.r, col.g, col.b], i * 3);
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.userData.fileIds = ids;
@@ -369,7 +449,7 @@ function createGalaxy(root, galaxy) {
     if (!el) {
       const n = model.idx.get(id);
       el = document.createElement('div');
-      el.className = `galaxy-lbl ${n.level === LEVEL.SYSTEM ? n.kind : n.level}`;
+      el.className = `galaxy-lbl ${n.level === LEVEL.SYSTEM ? n.kind : n.level}${stale.has(id) ? ' stale' : ''}`;
       el.textContent = n.name;
       el.style.display = 'none';
       ui.labels.appendChild(el);
@@ -405,6 +485,9 @@ function createGalaxy(root, galaxy) {
 
   const wireGo = (el) =>
     el.addEventListener('click', (ev) => {
+      const w = ev.target.closest('[data-wiki]');
+      // app.js owns the Wiki tab: it switches to it and opens the page there.
+      if (w) return window.dispatchEvent(new CustomEvent('open-wiki', { detail: { path: w.dataset.wiki } }));
       const a = ev.target.closest('[data-go]');
       if (a) go(a.dataset.go || null);
     });
@@ -574,6 +657,7 @@ function createGalaxy(root, galaxy) {
       const a = n.alpha * dim;
       n.core.material.opacity = a;
       n.halo.material.opacity = a * 0.9;
+      if (n.ring) n.ring.material.opacity = a * (0.75 + 0.25 * Math.sin(t * 2.2));
       n.group.visible = n.alpha > 0.02;
       n.core.scale.setScalar(n.radius * (selected === id ? 1.25 + 0.08 * Math.sin(t * 4) : 1));
     }
@@ -591,7 +675,7 @@ function createGalaxy(root, galaxy) {
         const glowCol = files.glow.geometry.attributes.color;
         files.ids.forEach((id, i) => {
           const dim = rel && !rel.has(id) ? 0.25 : 1;
-          tmpColor.copy(fileBase).multiplyScalar(dim);
+          tmpColor.copy(fileColor(id)).multiplyScalar(dim);
           files.mesh.setColorAt(i, tmpColor);
           glowCol.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
           tmpMatrix.makeScale(...Array(3).fill(selected === id ? 1.3 + 0.08 * Math.sin(t * 4) : 1));
@@ -641,10 +725,10 @@ function createGalaxy(root, galaxy) {
       }
       E.geo.attributes.position.needsUpdate = true;
       E.geo.computeBoundingSphere();
-      if (!e.verified) E.line.computeLineDistances();
+      if (E.mat.isLineDashedMaterial) E.line.computeLineDistances();
       const on = edgeTouches(e, focus);
       E.mat.opacity = on ? 0.75 : 0.07;
-      sparkColor.copy(e.verified ? verifiedSpark : warnSpark).multiplyScalar(on ? 1 : 0.08);
+      sparkColor.copy(e.verified && !e.stale ? verifiedSpark : warnSpark).multiplyScalar(on ? 1 : 0.08);
       for (let k = 0; k < 3; k++) {
         const p = E.curve.getPoint((t / 2.6 + k / 3 + E.i * 0.137) % 1);
         sparkPos.setXYZ(E.i * 3 + k, p.x, p.y, p.z);

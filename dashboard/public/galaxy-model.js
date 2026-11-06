@@ -259,3 +259,127 @@ export function formatCite(cite) {
   const sha = cite.sha ? ` @ ${cite.sha}` : '';
   return `${cite.repo || ''} ${cite.path || ''}${lines}${sha}`.trim();
 }
+
+// ---------------------------------------------------------------------------
+// Links and staleness (phase 3)
+// ---------------------------------------------------------------------------
+
+/** First line number in a cite's `lines`, so "9-17, 86, 101" opens at 9. */
+export function citeLine(lines) {
+  const m = /\d+/.exec(String(lines ?? ''));
+  return m ? Number(m[0]) : null;
+}
+
+/**
+ * A `vscode://file/<absolute path>[:line]` link into the workspace's product repo checkout.
+ * Returns null when the workspace root is unknown. Backslashes become slashes and each
+ * segment is URI-encoded, so `Brompton Workspace` survives as `Brompton%20Workspace`.
+ */
+export function editorUrl(workspaceRoot, repo, relPath, line) {
+  if (!workspaceRoot || !repo || !relPath) return null;
+  const full = [workspaceRoot, repo, relPath]
+    .join('/')
+    .replace(/[\\/]+/g, '/')
+    .replace(/^\//, '');
+  const encoded = full
+    .split('/')
+    .map((seg, i) => (i === 0 && /^[a-z]:$/i.test(seg) ? seg : encodeURIComponent(seg)))
+    .join('/');
+  return `vscode://file/${encoded}${line ? `:${line}` : ''}`;
+}
+
+const short = (sha) => String(sha || '').slice(0, 8);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The system id whose repo matches a cite's repo, for turning a cite into a file node id. */
+function systemForRepo(model, repo) {
+  for (const s of model.galaxy.systems || []) if (s.repo === repo) return s.id;
+  return null;
+}
+
+/** Node id of the file an edge cites, when that file is in the galaxy. */
+export function citedFileId(model, edge) {
+  const sys = systemForRepo(model, edge.cite?.repo);
+  const id = sys ? `${sys}:${edge.cite.path}` : null;
+  return id && model.idx.has(id) ? id : null;
+}
+
+/** "useRandem/index.ts changed in 2 commits since 81ca1423", with the next step. */
+export function edgeStaleReason(edge) {
+  if (!edge?.stale) return null;
+  const s = edge.staleness || {};
+  const n = (s.commits || []).length;
+  const dev = s.originDev ? ` (origin/dev is ${short(s.originDev)})` : '';
+  return {
+    kind: 'edge',
+    edge,
+    text: `${fileName(edge.cite.path)} changed in ${n ? plural(n, 'commit') : 'some commits'} since ${short(edge.cite.sha)}${dev}.`,
+    next: 'Re-check the cite against origin/dev and update its lines and sha in .wiki/systems.json.',
+    commits: s.commits || [],
+  };
+}
+
+/** Why the repo's Graphify graph is stale, or null when it matches origin/dev. */
+export function graphStaleReason(graph) {
+  if (!graph?.stale) return null;
+  const behind = graph.behind != null ? ` (${plural(graph.behind, 'commit')} apart, ${plural(graph.changedFiles || 0, 'file')} changed)` : '';
+  return {
+    kind: 'graph',
+    text: `The ${graph.graph} graph was built at ${short(graph.builtAtCommit)}, but ${graph.originDev?.ref || 'origin/dev'} is ${short(graph.originDev?.sha)}${behind}.`,
+    next: 'Run npm run graph, then npm run galaxy.',
+  };
+}
+
+/** Graph of the system a node belongs to. */
+function graphOf(model, id) {
+  const sys = model.idx.get(systemOf(model, id));
+  return sys ? model.galaxy.graphs?.[sys.id] || null : null;
+}
+
+/**
+ * Every reason a node is stale, newest-first in importance: stale cites first, then the graph.
+ * Systems are stale when their graph is; domains when a stale cite lands on them or they hold
+ * files changed since the graph; files when they are cited by a stale edge or changed since the graph.
+ */
+export function staleReasons(model, id) {
+  const n = id ? model.idx.get(id) : null;
+  if (!n) return [];
+  const out = [];
+  const edges = model.galaxy.edges || [];
+  if (n.level === LEVEL.SYSTEM) {
+    const g = model.galaxy.graphs?.[n.id];
+    const r = graphStaleReason(g);
+    if (r) out.push(r);
+    return out;
+  }
+  if (n.level === LEVEL.DOMAIN) {
+    for (const e of edges) if (e.stale && (e.fromDomain === id || e.toDomain === id)) out.push(edgeStaleReason(e));
+    const changed = (n.files || []).filter((f) => model.idx.get(f)?.changedSinceGraph).length;
+    if (changed) {
+      const g = graphOf(model, id);
+      out.push({
+        kind: 'graph',
+        text: `${plural(changed, 'file')} here changed between the graph's commit ${short(g?.builtAtCommit)} and ${g?.originDev?.ref || 'origin/dev'} ${short(g?.originDev?.sha)}.`,
+        next: 'Run npm run graph, then npm run galaxy.',
+      });
+    }
+    return out;
+  }
+  for (const e of edges) if (e.stale && (citedFileId(model, e) === id || e.fromFile === id || e.toFile === id)) out.push(edgeStaleReason(e));
+  if (n.changedSinceGraph) {
+    const g = graphOf(model, id);
+    out.push({
+      kind: 'graph',
+      text: `This file changed between the graph's commit ${short(g?.builtAtCommit)} and ${g?.originDev?.ref || 'origin/dev'} ${short(g?.originDev?.sha)}, so its functions and links may be out of date.`,
+      next: 'Run npm run graph, then npm run galaxy.',
+    });
+  }
+  return out;
+}
+
+/** Set of node ids that draw the stale marker. */
+export function staleIds(model) {
+  const out = new Set();
+  for (const id of model.idx.keys()) if (staleReasons(model, id).length) out.add(id);
+  return out;
+}

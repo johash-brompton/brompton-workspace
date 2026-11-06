@@ -41,6 +41,8 @@ A 3D map in the dashboard that shows how the Brompton platform fits together. It
 - Buttons open the wiki page in the Wiki tab or the file in the editor (`vscode://file/...`).
 - The panel lists a file's functions, imports and callers.
 - **Staleness:** a node or line turns amber when its cited commit is behind `origin/dev` and the cited file changed since then. It also turns amber when the Graphify graph's commit differs from the repo's `origin/dev`. The build step computes this with read-only `git log`.
+  - Built: `galaxy.json` carries `edges[].stale` and `edges[].staleness` (status `fresh`, `stale` or `unknown`, plus the commits that touched the cited file), `graphs[].originDev`, `.stale`, `.behind`, `.changedFiles` and `.fetchedAt`, `files[].changedSinceGraph`, and `workspaceRoot` for the `vscode://file` links. The build never fetches. It warns when a repo was last fetched more than 24 hours ago, and a missing checkout leaves its cites `unknown`.
+  - In the view, unverified lines stay amber dashed, a stale cite is solid amber (dotted when it is both), and stale systems and domains get a dashed amber ring. Files that changed since the graph turn amber. The panel says what changed and names the next step.
 
 ### Phase 4: Guided tours
 - Journeys are written by hand in `.wiki/tours/*.json`: Find a store, Book a test ride and Checkout hand-off. Each stop names a node and a plain-English caption, and the camera moves to each stop in turn.

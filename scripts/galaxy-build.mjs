@@ -3,11 +3,14 @@
 // Reads the hand-checked system map (.wiki/systems.json) and the local Graphify graphs
 // (.scratch/graphify/<graph>/graphify-out/graph.json), assigns every source file to a
 // curated domain by glob, and writes .scratch/galaxy/galaxy.json.
-// Read-only toward product repositories: it never opens them, only Graphify's output.
+// Read-only toward product repositories: it reads Graphify's output and runs read-only git
+// (rev-parse, cat-file, log, diff --name-only, rev-list) to mark stale citations and graphs.
+// It never fetches; it reports how long ago each repo was last fetched instead.
 //
 //   node scripts/galaxy-build.mjs           build and write galaxy.json
 //   node scripts/galaxy-build.mjs --check   validate systems.json only
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -181,6 +184,146 @@ export function buildGalaxy(map, graphs) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Staleness (read-only git)
+// ---------------------------------------------------------------------------
+
+const DEV_REFS = ['origin/dev', 'origin/development'];
+// A last fetch older than this means origin/dev itself may be behind GitHub.
+export const FETCH_STALE_HOURS = 24;
+
+/** Runs a read-only git command in `dir`. Returns trimmed stdout, or null when git fails. */
+function git(dir, args) {
+  const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', windowsHide: true });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+function hasCommit(dir, sha) {
+  return Boolean(sha) && git(dir, ['cat-file', '-e', `${sha}^{commit}`]) !== null;
+}
+
+/**
+ * What the local checkout knows about its integration branch, without fetching.
+ * { present, ref, sha, fetchedAt }: ref and sha are null when neither origin/dev nor
+ * origin/development exists, and present is false when the checkout is missing.
+ */
+export function readRepoState(dir) {
+  if (!fs.existsSync(path.join(dir, '.git'))) return { present: false, ref: null, sha: null, fetchedAt: null };
+  let ref = null;
+  let sha = null;
+  for (const r of DEV_REFS) {
+    sha = git(dir, ['rev-parse', '--verify', '--quiet', `${r}^{commit}`]);
+    if (sha) {
+      ref = r;
+      break;
+    }
+  }
+  // FETCH_HEAD is rewritten on every fetch; a worktree keeps it in the common git dir.
+  const common = git(dir, ['rev-parse', '--git-common-dir']);
+  const fetchHead = common ? path.resolve(dir, common, 'FETCH_HEAD') : null;
+  const fetchedAt = fetchHead && fs.existsSync(fetchHead) ? fs.statSync(fetchHead).mtime.toISOString() : null;
+  return { present: true, ref, sha, fetchedAt };
+}
+
+/** Commits between `from` and `to` that touched `file`, newest first. */
+export function commitsTouching(dir, from, to, file) {
+  const out = git(dir, ['log', '--format=%H%x09%cI%x09%s', `${from}..${to}`, '--', file]);
+  if (!out) return [];
+  return out.split('\n').map((line) => {
+    const [sha, date, ...subject] = line.split('\t');
+    return { sha: sha.slice(0, 8), date, subject: subject.join('\t') };
+  });
+}
+
+/**
+ * Whether one cited file changed between the cite's commit and origin/dev.
+ * Returns { stale, status, commits, reason }; status is fresh, stale or unknown.
+ */
+export function citeStaleness(dir, state, cite) {
+  const unknown = (reason) => ({ stale: false, status: 'unknown', commits: [], reason });
+  if (!state.present) return unknown(`The ${cite.repo} checkout is missing, so this cite could not be checked.`);
+  if (!state.sha) return unknown(`${cite.repo} has no origin/dev or origin/development branch locally.`);
+  if (!hasCommit(dir, cite.sha)) return unknown(`Commit ${cite.sha} is not in the local ${cite.repo} clone.`);
+  const changed = git(dir, ['diff', '--name-only', cite.sha, state.sha, '--', cite.path]);
+  if (changed === null) return unknown(`git diff failed for ${cite.path}.`);
+  if (!changed) return { stale: false, status: 'fresh', commits: [], reason: null };
+  return { stale: true, status: 'stale', commits: commitsTouching(dir, cite.sha, state.sha, cite.path), reason: null };
+}
+
+const shortSha = (sha) => (sha ? sha.slice(0, 8) : null);
+const sameCommit = (a, b) => a.startsWith(b) || b.startsWith(a);
+
+/**
+ * Adds staleness to a built galaxy, in place, and returns it.
+ *  - edges[].stale and edges[].staleness: the cited file changed between cite.sha and origin/dev.
+ *  - graphs[id].originDev, .stale and .behind: Graphify's built_at_commit differs from origin/dev.
+ *  - files[id].changedSinceGraph: the file changed between the graph's commit and origin/dev.
+ * A missing checkout leaves stale false with status "unknown" instead of failing the build.
+ */
+export function addStaleness(galaxy, { workspaceRoot, now = Date.now() }) {
+  const states = new Map();
+  const stateOf = (repo) => {
+    if (!states.has(repo)) states.set(repo, readRepoState(path.join(workspaceRoot, repo)));
+    return states.get(repo);
+  };
+
+  for (const system of galaxy.systems.filter((s) => s.kind === 'repo')) {
+    const meta = galaxy.graphs[system.id];
+    if (!meta) continue;
+    const dir = path.join(workspaceRoot, system.repo);
+    const state = stateOf(system.repo);
+    Object.assign(meta, {
+      repo: system.repo,
+      checkout: state.present,
+      originDev: state.sha ? { ref: state.ref, sha: shortSha(state.sha) } : null,
+      fetchedAt: state.fetchedAt,
+      fetchOld: false,
+      stale: null,
+      behind: null,
+      changedFiles: 0,
+    });
+    if (!state.present) {
+      galaxy.warnings.push(`No ${system.repo} checkout in the workspace, so its staleness was not checked.`);
+      continue;
+    }
+    if (!state.sha) {
+      galaxy.warnings.push(`${system.repo} has no origin/dev or origin/development, so its staleness was not checked.`);
+      continue;
+    }
+    const hours = state.fetchedAt ? (now - Date.parse(state.fetchedAt)) / 36e5 : Infinity;
+    if (hours > FETCH_STALE_HOURS) {
+      meta.fetchOld = true;
+      const when = state.fetchedAt ? `${Math.round(hours / 24)} day(s) ago` : 'never';
+      galaxy.warnings.push(`${system.repo} was last fetched ${when}, so ${state.ref} may be behind GitHub. Run git fetch there before trusting these markers.`);
+    }
+    const built = meta.builtAtCommit;
+    if (!built) continue;
+    meta.stale = !sameCommit(state.sha, built);
+    if (!meta.stale) continue;
+    if (!hasCommit(dir, built)) {
+      galaxy.warnings.push(`The ${system.id} graph was built at ${shortSha(built)}, which is not in the local ${system.repo} clone.`);
+      continue;
+    }
+    meta.behind = Number(git(dir, ['rev-list', '--count', `${built}..${state.sha}`])) || 0;
+    const changed = new Set((git(dir, ['diff', '--name-only', built, state.sha]) || '').split('\n').filter(Boolean));
+    for (const f of Object.values(galaxy.files)) {
+      if (f.system === system.id && changed.has(f.path)) {
+        f.changedSinceGraph = true;
+        meta.changedFiles += 1;
+      }
+    }
+  }
+
+  for (const e of galaxy.edges) {
+    const c = e.cite || {};
+    const state = stateOf(c.repo);
+    const s = citeStaleness(path.join(workspaceRoot, c.repo), state, c);
+    e.stale = s.stale;
+    e.staleness = { status: s.status, originDev: shortSha(state.sha), commits: s.commits, reason: s.reason };
+  }
+  return galaxy;
+}
+
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
@@ -202,16 +345,22 @@ function main(argv) {
     const file = path.join(GRAPHIFY_DIR, s.graph, 'graphify-out', 'graph.json');
     graphs[s.graph] = fs.existsSync(file) ? readJson(file) : null;
   }
-  const galaxy = buildGalaxy(map, graphs);
+  const galaxy = addStaleness(buildGalaxy(map, graphs), { workspaceRoot: ROOT });
+  // The dashboard builds vscode://file links from this. galaxy.json stays local under .scratch/.
+  galaxy.workspaceRoot = ROOT;
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(OUT_FILE, `${JSON.stringify(galaxy)}\n`);
 
   console.log(`Wrote ${path.relative(ROOT, OUT_FILE)}`);
   for (const [id, g] of Object.entries(galaxy.graphs)) {
     const other = galaxy.domains.find((d) => d.id === `${id}.other`)?.files.length || 0;
-    console.log(`  ${id}: ${g.files} files from graph @ ${g.builtAtCommit ? g.builtAtCommit.slice(0, 8) : 'missing'}, ${other} in Other`);
+    const dev = g.originDev ? `${g.originDev.ref} @ ${g.originDev.sha}` : 'no origin/dev';
+    const stale = g.stale ? `, STALE (${g.behind ?? '?'} commits, ${g.changedFiles} files changed)` : '';
+    console.log(`  ${id}: ${g.files} files from graph @ ${g.builtAtCommit ? g.builtAtCommit.slice(0, 8) : 'missing'} vs ${dev}${stale}, ${other} in Other`);
   }
-  console.log(`  ${galaxy.fileLinks.length} file links, ${galaxy.edges.length} system edges`);
+  const staleEdges = galaxy.edges.filter((e) => e.stale).length;
+  const unchecked = galaxy.edges.filter((e) => e.staleness?.status === 'unknown').length;
+  console.log(`  ${galaxy.fileLinks.length} file links, ${galaxy.edges.length} system edges (${staleEdges} stale, ${unchecked} not checked)`);
   if (galaxy.warnings.length) {
     console.log(`  ${galaxy.warnings.length} warning(s):`);
     galaxy.warnings.forEach((w) => console.log(`    - ${w}`));
