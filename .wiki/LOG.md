@@ -1033,3 +1033,18 @@
   - `USAGE_GUIDE.md` bug brief and Step 6 descriptions.
 - **Effect on existing tickets**: the first run flagged three explanatory "called Exponea in the code" lines (BS-3808, BS-3809, BS-3810). The preferred-term rule clears them, and `npm run prose:audit` is back to its one earlier warning.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75) (unchanged)
+
+---
+
+## [2026-11-06] evolve | /senior-review runs two independent reviewers (AI Hero proposal Phase 5)
+- **Mode**: `feature`
+- **Source**: `.scratch/work/_workflow/aihero-skills-adoption-proposal.md` §6.2 and §9 Phase 5, adapted from `code-review` in `mattpocock/skills` @ `4ae2317` (partly read).
+- **Layer 3 Files Updated**:
+  - New `.cursor/agents/spec-reviewer.md` (read-only): checks the diff against `agent-tech-spec.md` only. Required changes present, nothing unrequested, "leave unchanged" files untouched, contract rows honoured, and tests asserting the spec's value and killing each changed-line mutant.
+  - `.cursor/agents/blast-radius-auditor.md` gains Diff Review Mode. It is the standards reviewer for callers, invariants, placement, markets, env, PII, test shape, and logging.
+  - `.cursor/skills/senior-review/SKILL.md` Steps 2 to 5 launch both in parallel with fresh context and no shared opinions. The main review opens every cited line before a finding counts, merges duplicates, makes any contradiction between the two a `decision` blocker, and reports both lists side by side. Steps 6 and 7 are unchanged. Without subagent support, the run says so loudly and does both checklists inline.
+  - `_templates/review-findings.template.md` adds **Found by** per blocker and a **Reviewers** count line. The dashboard renders this file as Markdown and parses no heading.
+  - `README.md` subagent list and `USAGE_GUIDE.md` Stage 6.
+- **Not changed**: the dashboard robot roles, so a `spec-reviewer` run shows with the default look. No rule file changed.
+- **Not yet done**: a real review run with both reviewers.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75) (unchanged)
