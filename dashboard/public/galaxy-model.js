@@ -383,3 +383,62 @@ export function staleIds(model) {
   for (const id of model.idx.keys()) if (staleReasons(model, id).length) out.add(id);
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Guided tours (phase 4)
+// ---------------------------------------------------------------------------
+
+/** Index of the stop after moving `delta` from `index`, kept inside the tour. */
+export function tourStep(tour, index, delta) {
+  const last = Math.max(0, (tour?.stops?.length || 0) - 1);
+  return Math.max(0, Math.min(last, (Number(index) || 0) + delta));
+}
+
+/** The node a stop flies to: its own node, else the build's fallback, else null. */
+export function tourStopFocus(model, stop) {
+  if (!stop) return null;
+  if (model.idx.has(stop.node)) return stop.node;
+  if (stop.fallback && model.idx.has(stop.fallback)) return stop.fallback;
+  return null;
+}
+
+/** The system edge a stop highlights, matched by from/to, or null. */
+export function tourStopEdge(galaxy, stop) {
+  if (!stop?.edge) return null;
+  return (galaxy.edges || []).find((e) => e.from === stop.edge.from && e.to === stop.edge.to) || null;
+}
+
+/** Ids kept bright during a stop: the focused node's related set plus every end of the stop's edge. */
+export function tourRelated(model, stop) {
+  const focus = tourStopFocus(model, stop);
+  const set = relatedSet(model, focus) || new Set();
+  const e = tourStopEdge(model.galaxy, stop);
+  if (e) for (const x of [e.from, e.to, e.fromDomain, e.toDomain, e.fromFile, e.toFile]) if (x) set.add(x);
+  return set;
+}
+
+/** What a key does while a tour is open: next, back, exit, or null to let it through. */
+export function tourKeyAction(key) {
+  if (key === 'ArrowRight') return 'next';
+  if (key === 'ArrowLeft') return 'back';
+  if (key === 'Escape') return 'exit';
+  return null;
+}
+
+/** "Stop 3 of 7". */
+export function tourCounter(tour, index) {
+  return `Stop ${index + 1} of ${tour?.stops?.length || 0}`;
+}
+
+/** Why a stop's cite is stale, with the next step, or null when it is fresh. */
+export function tourStopStaleReason(stop) {
+  if (!stop?.stale) return null;
+  const s = stop.staleness || {};
+  const n = (s.commits || []).length;
+  const dev = s.originDev ? ` (origin/dev is ${short(s.originDev)})` : '';
+  return {
+    text: `${fileName(stop.cite.path)} changed in ${n ? plural(n, 'commit') : 'some commits'} since ${short(stop.cite.sha)}${dev}, so this caption may be out of date.`,
+    next: 'Re-read the cited lines at origin/dev and update the stop in .wiki/tours.',
+    commits: s.commits || [],
+  };
+}

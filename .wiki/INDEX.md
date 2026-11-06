@@ -26,6 +26,7 @@
 | [brompton-integrations.md](architecture/brompton-integrations.md) | `brompton-integrations` | `dev` @ `edfdf56` (`2026-10-27`) | SAM/Lambda domains (`indexing`, `transactionalemails`, `backinstock`, `sync`, `seo`, `redirect`, `verification`, `testride`, `inventory`), enquiry counter, Terraform, and the Onfido address metafield (`line_1`, `city`, alpha-3 `country`). Indexing functions are omitted when `ENVIRONMENT` is `dev`. |
 | [dashboard-robot.md](architecture/dashboard-robot.md) | Workspace dashboard | `2026-10-29` | Brommie render tiers, local Three.js r186 vendor route, design-lab materials, Brompton hinge details, holstered props and status lamp, fold transitions, reduced-motion drawing, and the draw-call budget. |
 | [systems.json](systems.json) | All 3 repos + external services | `origin/dev`: vsf `81ca1423`, cornerstone `8f8f586d`, integrations `a09f3b2` (`2026-11-06`) | Hand-checked system map for the dashboard Galaxy view. It has 15 systems, 19 cited data flows (4 still `verified: false`) and 32 curated domains with path globs. Build it with `npm run galaxy`. |
+| [tours/](tours/) | All 3 repos + external services | `origin/dev`: vsf `81ca1423`, cornerstone `8f8f586d`, integrations `a09f3b2b` (`2026-11-06`) | Guided tours for the dashboard Galaxy view: Find a store (7 stops), Book a test ride (9) and Checkout hand-off (10). Each stop names a system, domain or file, an optional `systems.json` edge, and a 2–4 sentence caption with its own cite. `npm run galaxy` validates them and marks a stop stale when its cited file changes. |
 
 ---
 

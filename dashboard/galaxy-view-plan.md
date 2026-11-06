@@ -46,6 +46,8 @@ A 3D map in the dashboard that shows how the Brompton platform fits together. It
 
 ### Phase 4: Guided tours
 - Journeys are written by hand in `.wiki/tours/*.json`: Find a store, Book a test ride and Checkout hand-off. Each stop names a node and a plain-English caption, and the camera moves to each stop in turn.
+  - Built: each stop has `node` (system, domain or `<system>:<path>` file id), an optional `edge` `{ from, to }` that must already be in `systems.json`, a `title`, a 2–4 sentence `caption` and a `cite` (repo, path, lines, sha). `galaxy-build.mjs` fails on unknown nodes, unknown edges and missing cites, warns when a file stop is not in the graph (the view then shows the domain whose globs claim it), and marks a stop `stale` the same way as an edge.
+  - In the view, the **Tours** menu and the home panel start a tour. The card shows the stop counter, the hop, the caption, the cite with Open in editor, and Back, Next (Finish on the last stop) and Exit. Arrow keys step and Esc exits. A stop's edge is the one bright line while the tour is open.
 
 ### Phase 5: Ticket overlay
 - Pick a ticket and read its `agent-tech-spec.md` section 4 ("Exact Files to Modify & Create" and "Leave these files unchanged") plus `manifest.json` `targetRepositories`.

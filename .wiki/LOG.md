@@ -1064,3 +1064,20 @@
   - The `inventory` Lambda app exposes two API Gateway routes into SQS: `/product-change` for BigCommerce and `/inventory-update` for Randem (`inventory/template.yaml:59-81`). The senders are assumed, so both edges are `verified: false`.
   - No vsf source file imports `algoliasearch`. Search runs through `vue-instantsearch` (`plugins/vue-instantsearch.js:1-4`), and the call site has not been traced, so that edge is `verified: false`.
 - **Stale inputs**: the Graphify graph for vsf is at `0a068e28` and for cornerstone at `7c4cd041`. Both are behind `origin/dev`.
+
+---
+
+## [2026-11-06] extract | Guided tours for the dashboard Galaxy view
+- **Actor**: IDE chat (workspace branch `workflow/galaxy-tours`)
+- **Operating mode**: read-only toward product repos (`git fetch --all --prune`, `git show origin/dev:<path>`, `git grep`).
+- **Verified commits** (`origin/dev`; local `HEAD` lags in vsf and cornerstone):
+  - `brompton-vsf` @ `81ca1423` (local `HEAD` `00907fa3`)
+  - `brompton-cornerstone` @ `8f8f586d` (local `HEAD` `3d2b7c55`)
+  - `brompton-integrations` @ `a09f3b2b`
+- **Pages created**: `.wiki/tours/find-a-store.json` (7 stops), `.wiki/tours/book-a-test-ride.json` (9 stops) and `.wiki/tours/checkout-hand-off.json` (10 stops). Every stop cites repo, path, lines and sha, and every caption was written from the cited lines at `origin/dev`, not from the wiki. `npm run galaxy` validates them and marks a stop stale when its cited file changes.
+- **New findings**:
+  - `TestRideService.sendBookTestRideEmail` fetches the enquiry number before it validates the form (`integrations/src/testRide/testRideService.ts:64-70`), so a booking that fails validation still uses up a number.
+  - `useRandem.findNearestStores` swallows Randem errors and returns nothing (`composables/useRandem/index.ts:81-94`), so a Randem outage shows the "no stores in this location" message rather than an error.
+  - The config Cornerstone checkout loads from `/bigcommerce/config` is the sales channel's Channel Metafields plus the checkout site URL (`integrations/src/service/configurationService.ts:19-50`), not the Bloomreach `vue-storefront/config` document.
+  - Cornerstone finds the right storefront to call back through the `vsf-site-url` cookie that `useHostedCheckout` sets on `.brompton.com` (`composables/useHostedCheckout/index.ts:36-42`, cornerstone `assets/js/theme/api.js:10-12`). Without the cookie, `middlewareFetch` calls `localhost:8181`.
+  - `JobRadService` accepts only an incomplete order on the German channel (`DE_CHANNEL_ID`) and moves it to manual verification required (`integrations/src/jobRad/jobRadService.ts:62-94`).

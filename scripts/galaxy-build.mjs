@@ -8,7 +8,7 @@
 // It never fetches; it reports how long ago each repo was last fetched instead.
 //
 //   node scripts/galaxy-build.mjs           build and write galaxy.json
-//   node scripts/galaxy-build.mjs --check   validate systems.json only
+//   node scripts/galaxy-build.mjs --check   validate systems.json and .wiki/tours only
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,6 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SYSTEMS_FILE = path.join(ROOT, '.wiki', 'systems.json');
 const GRAPHIFY_DIR = path.join(ROOT, '.scratch', 'graphify');
 const OUT_FILE = path.join(ROOT, '.scratch', 'galaxy', 'galaxy.json');
+const TOURS_DIR = path.join(ROOT, '.wiki', 'tours');
 
 // Relations that mean "this file depends on that file".
 const LINK_RELATIONS = new Set([
@@ -84,6 +85,99 @@ export function validateSystems(map) {
     if (!c.repo || !c.path || !c.lines || !c.sha) errors.push(`${name}: cite needs repo, path, lines and sha.`);
   });
   return errors;
+}
+
+// ---------------------------------------------------------------------------
+// Guided tours (.wiki/tours/*.json)
+// ---------------------------------------------------------------------------
+
+const TOUR_TEXT = ['id', 'title', 'summary'];
+const STOP_TEXT = ['node', 'title', 'caption'];
+
+/** Splits a file node id `vsf:composables/useRandem/index.ts` into its system and path. */
+export function splitFileId(id) {
+  const i = String(id).indexOf(':');
+  return i > 0 ? { system: id.slice(0, i), path: id.slice(i + 1) } : null;
+}
+
+/**
+ * Checks tours against systems.json only, so it also runs under --check without graphs.
+ * Every stop needs a node that is a system, a domain or a `<repo system>:<path>` file id,
+ * a title, a caption and a full cite. An edge must be one systems.json already records.
+ * Returns a list of problems; empty means valid. Whether a file is in the graph is a
+ * build-time warning (see resolveTours), because Graphify output is local and may lag.
+ */
+export function validateTours(tours, map) {
+  const errors = [];
+  const systems = new Map((map.systems || []).map((s) => [s.id, s]));
+  const domains = new Set((map.domains || []).map((d) => d.id));
+  const edgeKeys = new Set((map.edges || []).map((e) => `${e.from}\u0000${e.to}`));
+  const ids = new Set();
+  for (const t of tours) {
+    const name = `Tour "${t.id || t._file || '?'}"`;
+    for (const k of TOUR_TEXT) if (!t[k] || typeof t[k] !== 'string') errors.push(`${name}: missing ${k}.`);
+    if (t.id && ids.has(t.id)) errors.push(`${name}: the id is used by another tour.`);
+    ids.add(t.id);
+    if (!Array.isArray(t.stops) || !t.stops.length) {
+      errors.push(`${name}: has no stops.`);
+      continue;
+    }
+    t.stops.forEach((s, i) => {
+      const where = `${name} stop ${i + 1}`;
+      for (const k of STOP_TEXT) if (!s[k] || typeof s[k] !== 'string') errors.push(`${where}: missing ${k}.`);
+      if (s.node && !systems.has(s.node) && !domains.has(s.node)) {
+        const f = splitFileId(s.node);
+        if (!f || !f.path) errors.push(`${where}: unknown node "${s.node}".`);
+        else if (systems.get(f.system)?.kind !== 'repo') errors.push(`${where}: file node "${s.node}" does not start with a repo system id.`);
+      }
+      if (s.edge !== undefined) {
+        if (!s.edge?.from || !s.edge?.to) errors.push(`${where}: edge needs from and to.`);
+        else if (!edgeKeys.has(`${s.edge.from}\u0000${s.edge.to}`)) errors.push(`${where}: unknown edge ${s.edge.from} → ${s.edge.to}; it must be an edge in systems.json.`);
+      }
+      const c = s.cite || {};
+      if (!c.repo || !c.path || !c.lines || !c.sha) errors.push(`${where}: cite needs repo, path, lines and sha.`);
+    });
+  }
+  return errors;
+}
+
+/**
+ * Copies validated tours into the galaxy. A file stop whose file is not in the graph is kept
+ * with a warning and a `fallback` node (the domain whose globs claim the path, else its
+ * system), so the view still has somewhere to fly.
+ */
+export function resolveTours(tours, galaxy, map) {
+  const out = [];
+  for (const t of tours) {
+    const stops = t.stops.map((s) => {
+      const stop = { node: s.node, title: s.title, caption: s.caption, cite: s.cite };
+      if (s.edge) stop.edge = { from: s.edge.from, to: s.edge.to };
+      const f = splitFileId(s.node);
+      if (f && !galaxy.files[s.node]) {
+        const home = (map.domains || []).find((d) => d.system === f.system && d.globs.some((g) => globToRegExp(g).test(f.path)));
+        stop.fallback = home ? home.id : f.system;
+        galaxy.warnings.push(`Tour "${t.id}": stop "${s.title}" points at ${s.node}, which is not in the graph; it will show ${stop.fallback} instead.`);
+      }
+      return stop;
+    });
+    out.push({ id: t.id, title: t.title, summary: t.summary, stops });
+  }
+  return out;
+}
+
+/** Reads every .wiki/tours/*.json, sorted by file name. Unreadable JSON is an error. */
+export function loadTours(dir) {
+  const tours = [];
+  const errors = [];
+  if (!fs.existsSync(dir)) return { tours, errors };
+  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+    try {
+      tours.push({ ...JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8').replace(/^﻿/, '')), _file: name });
+    } catch (err) {
+      errors.push(`Tour file ${name} is not valid JSON (${err.message}).`);
+    }
+  }
+  return { tours, errors };
 }
 
 /** Turns Graphify's "L12" into 12. */
@@ -321,6 +415,16 @@ export function addStaleness(galaxy, { workspaceRoot, now = Date.now() }) {
     e.stale = s.stale;
     e.staleness = { status: s.status, originDev: shortSha(state.sha), commits: s.commits, reason: s.reason };
   }
+  // Tour stops cite code the same way edges do, so they get the same marker.
+  for (const t of galaxy.tours || []) {
+    for (const stop of t.stops) {
+      const c = stop.cite || {};
+      const state = stateOf(c.repo);
+      const s = citeStaleness(path.join(workspaceRoot, c.repo), state, c);
+      stop.stale = s.stale;
+      stop.staleness = { status: s.status, originDev: shortSha(state.sha), commits: s.commits, reason: s.reason };
+    }
+  }
   return galaxy;
 }
 
@@ -336,8 +440,15 @@ function main(argv) {
     errors.forEach((e) => console.error(`  - ${e}`));
     return 1;
   }
+  const loaded = loadTours(TOURS_DIR);
+  const tourErrors = [...loaded.errors, ...validateTours(loaded.tours, map)];
+  if (tourErrors.length) {
+    console.error(`.wiki/tours has ${tourErrors.length} problem(s):`);
+    tourErrors.forEach((e) => console.error(`  - ${e}`));
+    return 1;
+  }
   if (argv.includes('--check')) {
-    console.log(`systems.json is valid: ${map.systems.length} systems, ${map.edges.length} edges, ${map.domains.length} domains.`);
+    console.log(`systems.json is valid: ${map.systems.length} systems, ${map.edges.length} edges, ${map.domains.length} domains; ${loaded.tours.length} tours.`);
     return 0;
   }
   const graphs = {};
@@ -345,7 +456,9 @@ function main(argv) {
     const file = path.join(GRAPHIFY_DIR, s.graph, 'graphify-out', 'graph.json');
     graphs[s.graph] = fs.existsSync(file) ? readJson(file) : null;
   }
-  const galaxy = addStaleness(buildGalaxy(map, graphs), { workspaceRoot: ROOT });
+  const built = buildGalaxy(map, graphs);
+  built.tours = resolveTours(loaded.tours, built, map);
+  const galaxy = addStaleness(built, { workspaceRoot: ROOT });
   // The dashboard builds vscode://file links from this. galaxy.json stays local under .scratch/.
   galaxy.workspaceRoot = ROOT;
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
@@ -361,6 +474,8 @@ function main(argv) {
   const staleEdges = galaxy.edges.filter((e) => e.stale).length;
   const unchecked = galaxy.edges.filter((e) => e.staleness?.status === 'unknown').length;
   console.log(`  ${galaxy.fileLinks.length} file links, ${galaxy.edges.length} system edges (${staleEdges} stale, ${unchecked} not checked)`);
+  const stops = galaxy.tours.flatMap((t) => t.stops);
+  console.log(`  ${galaxy.tours.length} tours, ${stops.length} stops (${stops.filter((s) => s.stale).length} stale cites)`);
   if (galaxy.warnings.length) {
     console.log(`  ${galaxy.warnings.length} warning(s):`);
     galaxy.warnings.forEach((w) => console.log(`    - ${w}`));

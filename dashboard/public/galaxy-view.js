@@ -29,6 +29,13 @@ import {
   staleReasons,
   systemOf,
   systemReveal,
+  tourCounter,
+  tourKeyAction,
+  tourRelated,
+  tourStep,
+  tourStopEdge,
+  tourStopFocus,
+  tourStopStaleReason,
 } from './galaxy-model.js';
 
 const COLORS = {
@@ -59,8 +66,26 @@ function buildShell(root) {
         <input type="search" placeholder="Jump to… (e.g. useRandem)" aria-label="Jump to a system, domain or file" autocomplete="off" />
         <div class="galaxy-search-results hidden" role="listbox"></div>
       </div>
+      <div class="galaxy-tours">
+        <button type="button" class="galaxy-tour-btn" aria-haspopup="menu" aria-expanded="false">Tours ▾</button>
+        <div class="galaxy-tour-menu hidden" role="menu"></div>
+      </div>
       <nav class="galaxy-crumbs" aria-label="Galaxy breadcrumbs"></nav>
     </div>
+    <section class="galaxy-tour hidden" aria-label="Guided tour" aria-live="polite">
+      <div class="galaxy-tour-head"><span class="galaxy-tour-name"></span><span class="galaxy-tour-count"></span></div>
+      <h3 class="galaxy-tour-title"></h3>
+      <div class="galaxy-tour-hop"></div>
+      <p class="galaxy-tour-caption"></p>
+      <div class="galaxy-tour-stale"></div>
+      <div class="galaxy-tour-cite"></div>
+      <div class="galaxy-tour-nav">
+        <button type="button" class="galaxy-btn" data-tour-nav="back">← Back</button>
+        <button type="button" class="galaxy-btn primary" data-tour-nav="next">Next →</button>
+        <button type="button" class="galaxy-btn" data-tour-nav="exit">Exit</button>
+        <span class="galaxy-tour-keys">← → to step · Esc to exit</span>
+      </div>
+    </section>
     <div class="galaxy-legend">
       <span class="dot" style="background:${COLORS.repo}"></span>Repo
       <span class="dot" style="background:${COLORS.external}"></span>External service
@@ -80,6 +105,10 @@ function buildShell(root) {
     results: root.querySelector('.galaxy-search-results'),
     crumbs: root.querySelector('.galaxy-crumbs'),
     panel: root.querySelector('.galaxy-panel'),
+    legend: root.querySelector('.galaxy-legend'),
+    tourBtn: root.querySelector('.galaxy-tour-btn'),
+    tourMenu: root.querySelector('.galaxy-tour-menu'),
+    tour: root.querySelector('.galaxy-tour'),
   };
 }
 
@@ -175,6 +204,7 @@ function renderPanel(model, id, el) {
     el.innerHTML = `<h2>Brompton platform</h2>
       <p>Every star is a system. Gold stars are our repositories, blue ones are external services, and the lines are data flows. Each line cites the file and commit where it was checked.</p>
       <p>Amber dashed lines have not been confirmed in code yet. A solid amber line cites a file that has changed on origin/dev since it was checked, and an amber ring marks a system, domain or file whose map may be out of date.</p>
+      ${(galaxy.tours || []).length ? `<h3>Guided tours</h3>${galaxy.tours.map((t) => `<div class="galaxy-conn"><a data-tour="${esc(t.id)}">${esc(t.title)}</a> <span class="galaxy-count">${t.stops.length} stops</span><div>${esc(t.summary)}</div></div>`).join('')}` : ''}
       <h3>Repositories</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind === 'repo').map((s) => link(s.id)).join('')}</div>
       <h3>External services</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind !== 'repo').map((s) => link(s.id)).join('')}</div>
       <h3>Built from</h3>${graphs}
@@ -485,6 +515,8 @@ function createGalaxy(root, galaxy) {
 
   const wireGo = (el) =>
     el.addEventListener('click', (ev) => {
+      const tourLink = ev.target.closest('[data-tour]');
+      if (tourLink) return startTour(tourLink.dataset.tour);
       const w = ev.target.closest('[data-wiki]');
       // app.js owns the Wiki tab: it switches to it and opens the page there.
       if (w) return window.dispatchEvent(new CustomEvent('open-wiki', { detail: { path: w.dataset.wiki } }));
@@ -531,13 +563,98 @@ function createGalaxy(root, galaxy) {
     }
   });
 
+  // ---- guided tours ----
+  const tours = galaxy.tours || [];
+  const tour = { current: null, index: 0, stop: null, edge: null };
+  const tourEls = {
+    name: ui.tour.querySelector('.galaxy-tour-name'),
+    count: ui.tour.querySelector('.galaxy-tour-count'),
+    title: ui.tour.querySelector('.galaxy-tour-title'),
+    hop: ui.tour.querySelector('.galaxy-tour-hop'),
+    caption: ui.tour.querySelector('.galaxy-tour-caption'),
+    stale: ui.tour.querySelector('.galaxy-tour-stale'),
+    cite: ui.tour.querySelector('.galaxy-tour-cite'),
+    back: ui.tour.querySelector('[data-tour-nav="back"]'),
+    next: ui.tour.querySelector('[data-tour-nav="next"]'),
+  };
+  ui.tourMenu.innerHTML = tours.length
+    ? tours.map((t) => `<button type="button" role="menuitem" data-tour="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.summary)}</span></button>`).join('')
+    : '<p class="galaxy-muted">No tours in .wiki/tours yet. Run npm run galaxy.</p>';
+  const setMenu = (open) => {
+    ui.tourMenu.classList.toggle('hidden', !open);
+    ui.tourBtn.setAttribute('aria-expanded', String(open));
+  };
+  ui.tourBtn.addEventListener('click', () => setMenu(ui.tourMenu.classList.contains('hidden')));
+  ui.tourMenu.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-tour]');
+    if (!b) return;
+    setMenu(false);
+    startTour(b.dataset.tour);
+  });
+  root.addEventListener('pointerdown', (ev) => {
+    if (!ev.target.closest('.galaxy-tours')) setMenu(false);
+  });
+  ui.tour.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-tour-nav]');
+    if (!b || !tour.current) return;
+    const nav = b.dataset.tourNav;
+    if (nav === 'exit') return exitTour();
+    if (nav === 'next' && tour.index === tour.current.stops.length - 1) return exitTour();
+    showStop(tourStep(tour.current, tour.index, nav === 'next' ? 1 : -1));
+  });
+
+  function startTour(id) {
+    const t = tours.find((x) => x.id === id);
+    if (!t) return;
+    tour.current = t;
+    ui.tour.classList.remove('hidden');
+    ui.legend.classList.add('hidden');
+    showStop(0);
+  }
+  function exitTour() {
+    Object.assign(tour, { current: null, index: 0, stop: null, edge: null });
+    ui.tour.classList.add('hidden');
+    ui.legend.classList.remove('hidden');
+  }
+  function showStop(i) {
+    const t = tour.current;
+    const stop = t.stops[i];
+    tour.index = i;
+    tour.stop = stop;
+    tour.edge = tourStopEdge(galaxy, stop);
+    // go() builds the focused domain's file planets, renders the panel and flies the camera.
+    go(tourStopFocus(model, stop));
+    const name = (x) => esc(model.idx.get(x)?.name || x);
+    const c = stop.cite || {};
+    const url = editorUrl(galaxy.workspaceRoot, c.repo, c.path, citeLine(c.lines));
+    tourEls.name.textContent = t.title;
+    tourEls.count.textContent = tourCounter(t, i);
+    tourEls.title.textContent = stop.title;
+    tourEls.hop.innerHTML = tour.edge ? `${name(tour.edge.from)} → ${name(tour.edge.to)}: ${esc(tour.edge.label)}` : '';
+    tourEls.caption.textContent = stop.caption;
+    const r = tourStopStaleReason(stop);
+    const missing = !model.idx.has(stop.node) ? `<div>${esc(stop.node)} is not in the graph, so the map shows ${name(stop.fallback || '')} instead.</div>` : '';
+    tourEls.stale.innerHTML = r || missing ? `<div class="galaxy-stale">${missing}${r ? `<div>${esc(r.text)}</div><div class="galaxy-next">Next: ${esc(r.next)}</div>` : ''}</div>` : '';
+    tourEls.cite.innerHTML = `${esc(formatCite(c))}${url ? ` <a class="galaxy-btn" href="${esc(url)}">Open in editor</a>` : ''}`;
+    tourEls.back.disabled = i === 0;
+    tourEls.next.textContent = i === t.stops.length - 1 ? 'Finish' : 'Next →';
+  }
+
   let active = true;
   let fileAlpha = 0;
   function onKey(e) {
-    if (!active || e.key !== 'Escape') return;
+    if (!active) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
-    go(parentOf(model, selected));
+    if (tour.current) {
+      const action = tourKeyAction(e.key);
+      if (!action) return;
+      e.preventDefault();
+      if (action === 'exit') exitTour();
+      else showStop(tourStep(tour.current, tour.index, action === 'next' ? 1 : -1));
+      return;
+    }
+    if (e.key === 'Escape') go(parentOf(model, selected));
   }
   window.addEventListener('keydown', onKey);
   controls.addEventListener('start', () => {
@@ -643,7 +760,7 @@ function createGalaxy(root, galaxy) {
     // Semantic fade.
     const cam = camera.position;
     const focus = hover || selected;
-    const rel = relatedSet(model, focus);
+    const rel = tour.stop && !hover ? tourRelated(model, tour.stop) : relatedSet(model, focus);
     const reveal = {};
     for (const s of galaxy.systems) {
       reveal[s.id] = systemReveal(cam.distanceTo(nodes.get(s.id).pos));
@@ -726,9 +843,12 @@ function createGalaxy(root, galaxy) {
       E.geo.attributes.position.needsUpdate = true;
       E.geo.computeBoundingSphere();
       if (E.mat.isLineDashedMaterial) E.line.computeLineDistances();
-      const on = edgeTouches(e, focus);
-      E.mat.opacity = on ? 0.75 : 0.07;
-      sparkColor.copy(e.verified && !e.stale ? verifiedSpark : warnSpark).multiplyScalar(on ? 1 : 0.08);
+      // On a tour stop with an edge, that edge is the one bright line; others touching the node stay faint.
+      const touring = Boolean(tour.edge) && !hover;
+      const lit = touring && e === tour.edge;
+      const on = touring ? lit : edgeTouches(e, focus);
+      E.mat.opacity = lit ? 1 : on ? 0.75 : touring && edgeTouches(e, focus) ? 0.25 : 0.07;
+      sparkColor.copy(e.verified && !e.stale ? verifiedSpark : warnSpark).multiplyScalar(lit ? 1.6 : on ? 1 : 0.08);
       for (let k = 0; k < 3; k++) {
         const p = E.curve.getPoint((t / 2.6 + k / 3 + E.i * 0.137) % 1);
         sparkPos.setXYZ(E.i * 3 + k, p.x, p.y, p.z);
@@ -744,6 +864,7 @@ function createGalaxy(root, galaxy) {
 
   function placeLabels(rel) {
     const wanted = labelCandidates(model, selected, hover);
+    if (tour.edge) wanted.add(tour.edge.from).add(tour.edge.to);
     const items = [];
     for (const id of wanted) {
       const p = posOf(id);
@@ -799,7 +920,15 @@ function createGalaxy(root, galaxy) {
   }
   setActive(true);
 
-  return { setActive, go, get selected() { return selected; }, renderer };
+  return {
+    setActive,
+    go,
+    startTour,
+    exitTour,
+    get selected() { return selected; },
+    get tour() { return tour.current ? { id: tour.current.id, index: tour.index } : null; },
+    renderer,
+  };
 }
 
 // ---------------------------------------------------------------------------
