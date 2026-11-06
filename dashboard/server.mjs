@@ -10,6 +10,7 @@ import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
 import { loadGalaxy } from './galaxy-route.mjs';
+import { listOverlayTickets, loadTicketOverlay } from './galaxy-ticket.mjs';
 import {
   ARTIFACT_TEMPLATES,
   TICKET_ARTIFACT_FILES,
@@ -1833,6 +1834,16 @@ const server = http.createServer(async (req, res) => {
     // 9b2. Galaxy tab data, built by `npm run galaxy`. Read-only.
     if (req.method === 'GET' && pathname === '/api/galaxy') {
       const result = await loadGalaxy(GALAXY_PATH);
+      return sendJson(res, result.status, result.body);
+    }
+
+    // 9b3. Galaxy ticket overlay: tickets with a tech spec, and one ticket's planned files on the map. Read-only.
+    if (req.method === 'GET' && pathname === '/api/galaxy/tickets') {
+      return sendJson(res, 200, { tickets: await listOverlayTickets(SCRATCH_WORK_DIR) });
+    }
+    const galaxyTicketMatch = pathname.match(/^\/api\/galaxy\/ticket\/([^/]+)$/);
+    if (req.method === 'GET' && galaxyTicketMatch) {
+      const result = await loadTicketOverlay({ workDir: SCRATCH_WORK_DIR, galaxyPath: GALAXY_PATH, ticketId: decodeURIComponent(galaxyTicketMatch[1]) });
       return sendJson(res, result.status, result.body);
     }
 

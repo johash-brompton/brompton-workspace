@@ -442,3 +442,72 @@ export function tourStopStaleReason(stop) {
     commits: s.commits || [],
   };
 }
+
+// ---------------------------------------------------------------------------
+// Ticket overlay (phase 5)
+// ---------------------------------------------------------------------------
+
+export const OVERLAY_KINDS = ['modify', 'create', 'leaveUnchanged'];
+const KIND_RANK = { modify: 3, create: 2, leaveUnchanged: 1 };
+
+/**
+ * What the view needs from a GET /api/galaxy/ticket/:id response.
+ * fileKind: file id → modify | create | leaveUnchanged (modify wins when a spec lists a file twice).
+ * ghostsByDomain: domain id → [{ path, kind, note }] for files not in the graph (new files, tests).
+ * lit: every system, domain and file id in the footprint, kept bright while the overlay is on.
+ * Ids that the current galaxy does not know are ignored, so a stale overlay cannot break the scene.
+ */
+export function overlayState(model, overlay) {
+  const fileKind = new Map();
+  const ghostsByDomain = new Map();
+  const lit = new Set();
+  if (!overlay) return { fileKind, ghostsByDomain, lit };
+  for (const kind of OVERLAY_KINDS) {
+    for (const e of overlay[kind] || []) {
+      if (e.match === 'unmatched') continue;
+      for (const id of e.fileIds || []) {
+        if (!model.idx.has(id)) continue;
+        if ((KIND_RANK[kind] || 0) > (KIND_RANK[fileKind.get(id)] || 0)) fileKind.set(id, kind);
+        lit.add(id);
+      }
+      for (const d of e.domains || []) {
+        if (!model.idx.has(d)) continue;
+        lit.add(d);
+        const sys = model.idx.get(d).system;
+        if (sys) lit.add(sys);
+      }
+      if (e.system && model.idx.has(e.system)) lit.add(e.system);
+      if (e.ghost && e.domains?.[0] && model.idx.has(e.domains[0])) {
+        const d = e.domains[0];
+        if (!ghostsByDomain.has(d)) ghostsByDomain.set(d, []);
+        const list = ghostsByDomain.get(d);
+        if (!list.some((g) => g.path === e.path)) list.push({ path: e.path, kind, note: e.note || '' });
+      }
+    }
+  }
+  return { fileKind, ghostsByDomain, lit };
+}
+
+/** Ids kept bright while the overlay is on: the footprint plus whatever is focused or hovered. */
+export function overlayRelated(state, focus, hover) {
+  const set = new Set(state?.lit || []);
+  if (focus) set.add(focus);
+  if (hover) set.add(hover);
+  return set;
+}
+
+/** "3 to modify · 2 new · 4 to keep · 1 unmatched", for the picker card. */
+export function overlaySummary(overlay) {
+  if (!overlay) return '';
+  // Placed entries only, so the counts agree with the panel; unmatched paths get their own count.
+  const count = (kind) => (overlay[kind] || []).filter((e) => e.match !== 'unmatched').length;
+  const parts = [`${count('modify')} to modify`, `${count('create')} new`, `${count('leaveUnchanged')} to keep`];
+  const unmatched = (overlay.unmatched || []).length;
+  if (unmatched) parts.push(`${unmatched} unmatched`);
+  return parts.join(' · ');
+}
+
+/** Ghost planet positions: a shell just outside the domain's real files, so new files read as apart. */
+export function ghostOffsets(ghostCount, fileCount) {
+  return fileOffsets(ghostCount, fileOrbitRadius(fileCount) + 9);
+}

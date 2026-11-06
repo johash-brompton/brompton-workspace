@@ -1,0 +1,33 @@
+{
+  "schema": "brompton-galaxy/galaxy@1",
+  "systems": [
+    { "id": "visitor", "name": "Visitor browser", "kind": "client" },
+    { "id": "vsf", "name": "brompton-vsf", "kind": "repo", "repo": "brompton-vsf", "graph": "vsf" },
+    { "id": "cornerstone", "name": "brompton-cornerstone", "kind": "repo", "repo": "brompton-cornerstone", "graph": "cornerstone" },
+    { "id": "integrations", "name": "brompton-integrations", "kind": "repo", "repo": "brompton-integrations", "graph": "integrations" }
+  ],
+  "edges": [],
+  "domains": [
+    { "id": "vsf.storefinder", "system": "vsf", "name": "Store Finder", "globs": ["composables/useStoreFinder/**", "composables/useRandem/**", "components/brompton/molecules/StoreFinderMap/**"], "files": ["vsf:composables/useStoreFinder/index.ts", "vsf:composables/useStoreFinder/helpers/index.ts", "vsf:composables/useRandem/index.ts", "vsf:composables/useRandem/types/index.ts", "vsf:components/brompton/molecules/StoreFinderMap/StoreFinderMap.vue"] },
+    { "id": "vsf.shell", "system": "vsf", "name": "Shell", "globs": ["lang/**", "nuxt.config.js", "composables/useGTM/**"], "files": ["vsf:lang/de.js", "vsf:lang/fr.js", "vsf:nuxt.config.js", "vsf:composables/useGTM/index.ts"] },
+    { "id": "vsf.other", "system": "vsf", "name": "Other", "files": ["vsf:middleware.config.js"], "generated": true },
+    { "id": "cs.checkout", "system": "cornerstone", "name": "Checkout", "globs": ["assets/js/theme/checkout.js"], "files": ["cornerstone:assets/js/theme/checkout.js"] },
+    { "id": "int.indexing", "system": "integrations", "name": "Indexing", "globs": ["indexing/**"], "files": ["integrations:indexing/functions/product-update/src/handler.ts"] }
+  ],
+  "files": {
+    "vsf:composables/useStoreFinder/index.ts": { "path": "composables/useStoreFinder/index.ts", "system": "vsf", "domain": "vsf.storefinder", "functions": [] },
+    "vsf:composables/useStoreFinder/helpers/index.ts": { "path": "composables/useStoreFinder/helpers/index.ts", "system": "vsf", "domain": "vsf.storefinder", "functions": [] },
+    "vsf:composables/useRandem/index.ts": { "path": "composables/useRandem/index.ts", "system": "vsf", "domain": "vsf.storefinder", "functions": [] },
+    "vsf:composables/useRandem/types/index.ts": { "path": "composables/useRandem/types/index.ts", "system": "vsf", "domain": "vsf.storefinder", "functions": [] },
+    "vsf:components/brompton/molecules/StoreFinderMap/StoreFinderMap.vue": { "path": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.vue", "system": "vsf", "domain": "vsf.storefinder", "functions": [] },
+    "vsf:lang/de.js": { "path": "lang/de.js", "system": "vsf", "domain": "vsf.shell", "functions": [] },
+    "vsf:lang/fr.js": { "path": "lang/fr.js", "system": "vsf", "domain": "vsf.shell", "functions": [] },
+    "vsf:nuxt.config.js": { "path": "nuxt.config.js", "system": "vsf", "domain": "vsf.shell", "functions": [] },
+    "vsf:composables/useGTM/index.ts": { "path": "composables/useGTM/index.ts", "system": "vsf", "domain": "vsf.shell", "functions": [] },
+    "vsf:middleware.config.js": { "path": "middleware.config.js", "system": "vsf", "domain": "vsf.other", "functions": [] },
+    "cornerstone:assets/js/theme/checkout.js": { "path": "assets/js/theme/checkout.js", "system": "cornerstone", "domain": "cs.checkout", "functions": [] },
+    "integrations:indexing/functions/product-update/src/handler.ts": { "path": "indexing/functions/product-update/src/handler.ts", "system": "integrations", "domain": "int.indexing", "functions": [] }
+  },
+  "fileLinks": [],
+  "warnings": []
+}

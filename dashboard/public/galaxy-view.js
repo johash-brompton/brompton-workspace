@@ -17,11 +17,17 @@ import {
   editorUrl,
   graphStaleReason,
   edgeTouches,
+  fileName,
   fileOffsets,
   flyDistance,
+  ghostOffsets,
   focusedDomain,
   formatCite,
   labelCandidates,
+  OVERLAY_KINDS,
+  overlayRelated,
+  overlayState,
+  overlaySummary,
   parentOf,
   relatedSet,
   searchNodes,
@@ -47,6 +53,7 @@ const COLORS = {
   edge: '#7d8cff',
   spark: '#c9d0ff',
   warn: '#ffb347',
+  ticket: '#f4f1ff',
   bg: '#05060d',
 };
 const HOME_TARGET = new THREE.Vector3(100, 0, 190);
@@ -70,8 +77,24 @@ function buildShell(root) {
         <button type="button" class="galaxy-tour-btn" aria-haspopup="menu" aria-expanded="false">Tours ▾</button>
         <div class="galaxy-tour-menu hidden" role="menu"></div>
       </div>
+      <label class="galaxy-ticket-pick">
+        <select aria-label="Show a ticket's planned files"><option value="">Ticket overlay…</option></select>
+      </label>
       <nav class="galaxy-crumbs" aria-label="Galaxy breadcrumbs"></nav>
     </div>
+    <section class="galaxy-ticket hidden" aria-label="Ticket overlay" aria-live="polite">
+      <div class="galaxy-tour-head"><span class="galaxy-ticket-id"></span><span class="galaxy-ticket-stage"></span></div>
+      <h3 class="galaxy-tour-title galaxy-ticket-title"></h3>
+      <div class="galaxy-ticket-summary"></div>
+      <div class="galaxy-ticket-key">
+        <span class="k-glow"></span>Modify <span class="k-ghost"></span>New file <span class="k-outline"></span>Leave unchanged <span class="k-lit"></span>Domain or system touched
+      </div>
+      <div class="galaxy-tour-nav">
+        <button type="button" class="galaxy-btn primary" data-ticket-nav="files">Ticket files</button>
+        <button type="button" class="galaxy-btn" data-ticket-nav="clear">Clear overlay</button>
+        <span class="galaxy-tour-keys">Esc on the galaxy view clears it</span>
+      </div>
+    </section>
     <section class="galaxy-tour hidden" aria-label="Guided tour" aria-live="polite">
       <div class="galaxy-tour-head"><span class="galaxy-tour-name"></span><span class="galaxy-tour-count"></span></div>
       <h3 class="galaxy-tour-title"></h3>
@@ -109,6 +132,8 @@ function buildShell(root) {
     tourBtn: root.querySelector('.galaxy-tour-btn'),
     tourMenu: root.querySelector('.galaxy-tour-menu'),
     tour: root.querySelector('.galaxy-tour'),
+    ticketPick: root.querySelector('.galaxy-ticket-pick select'),
+    ticket: root.querySelector('.galaxy-ticket'),
   };
 }
 
@@ -126,13 +151,13 @@ function glowTexture() {
 }
 
 /** A thin ring, drawn around stale systems and domains so it reads apart from their colour. */
-function ringTexture() {
+function ringTexture(dashed = true) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const x = c.getContext('2d');
   x.strokeStyle = 'rgba(255,255,255,1)';
-  x.lineWidth = 7;
-  x.setLineDash([14, 8]);
+  x.lineWidth = dashed ? 7 : 9;
+  if (dashed) x.setLineDash([14, 8]);
   x.beginPath();
   x.arc(64, 64, 54, 0, Math.PI * 2);
   x.stroke();
@@ -278,6 +303,71 @@ function renderCrumbs(model, id, el) {
     .join(' › ');
 }
 
+const KIND_TITLE = { modify: 'Modify', create: 'Create', leaveUnchanged: 'Leave unchanged' };
+const MATCH_TEXT = { file: 'in the graph', glob: 'folder or glob', domain: 'ghost in its domain', other: 'ghost in Other', unmatched: 'unmatched' };
+
+/** Side panel for the ticket overlay: the ticket's files grouped by kind, then the paths the map could not place. */
+function renderTicketPanel(model, overlay, el) {
+  const { idx, galaxy } = model;
+  const nodeLink = (id, label) => (idx.has(id) ? `<a data-go="${esc(id)}">${esc(label || idx.get(id).name)}</a>` : esc(label || id));
+  const row = (e) => {
+    const target = e.fileIds?.length === 1 ? e.fileIds[0] : e.domains?.[0];
+    const shown = e.fileIds?.length === 1 ? nodeLink(e.fileIds[0], e.path) : esc(e.path);
+    const where = e.fileIds?.length > 1
+      ? `${e.fileIds.length} files in ${e.domains.map((d) => nodeLink(d)).join(', ')}`
+      : e.domains?.length && e.fileIds?.length !== 1 ? `in ${e.domains.map((d) => nodeLink(d)).join(', ')}` : target ? `in ${nodeLink(idx.get(target)?.domain || '')}` : '';
+    // Only files that exist get an editor link; a planned new file would open an empty buffer.
+    const url = e.match === 'file' ? editorUrl(galaxy.workspaceRoot, e.repo, idx.get(e.fileIds[0])?.path || e.path, null) : null;
+    return `<div class="galaxy-conn galaxy-ticket-row k-${esc(e.kind)}">
+      <div>${shown} <span class="galaxy-tag-unv galaxy-tag-match">${esc(MATCH_TEXT[e.match] || e.match)}</span></div>
+      <div class="galaxy-cite">${esc(e.repo || 'repo not decided')} ${where}${url ? ` <a class="galaxy-btn" href="${esc(url)}" title="${esc(`${e.repo}/${e.path}`)}">Open in editor</a>` : ''}</div>
+      ${e.note ? `<div class="galaxy-muted galaxy-small">${esc(e.note)}</div>` : ''}</div>`;
+  };
+  let h = `<div><span class="galaxy-badge k-ticket">ticket</span></div><h2>${esc(overlay.ticketId)}</h2>
+    <p>${esc(overlay.title)}</p>
+    <div class="galaxy-cite">${esc(overlay.workflowStage || '')}${overlay.targetRepositories?.length ? ` · ${esc(overlay.targetRepositories.join(', '))}` : ''}</div>
+    <p class="galaxy-muted">From section 4 of .scratch/work/${esc(overlay.ticketId)}/agent-tech-spec.md. Modified files glow, new files are ghost planets in the domain whose globs claim them, and files to leave unchanged are outlined. Click a file or domain to fly to it.</p>`;
+  for (const w of overlay.warnings || []) h += `<div class="galaxy-stale">${esc(w)}</div>`;
+  for (const kind of OVERLAY_KINDS) {
+    const list = (overlay[kind] || []).filter((e) => e.match !== 'unmatched');
+    h += `<h3>${KIND_TITLE[kind]} (${list.length})</h3>`;
+    h += list.length ? list.map(row).join('') : '<p class="galaxy-muted">None.</p>';
+  }
+  const unmatched = overlay.unmatched || [];
+  if (unmatched.length) {
+    h += `<h3 class="warn">Not on the map (${unmatched.length})</h3>`;
+    h += unmatched
+      .map((e) => `<div class="galaxy-conn unverified"><div><code>${esc(e.path)}</code> <span class="galaxy-count">${esc(KIND_TITLE[e.kind] || e.kind)} · ${esc(e.repo || 'repo not decided')}</span></div>
+        <div class="galaxy-muted galaxy-small">${esc(e.reason || '')}</div>
+        ${e.candidates?.length ? `<div class="galaxy-list">${e.candidates.map((c) => nodeLink(c, idx.get(c)?.path)).join('')}</div>` : ''}</div>`)
+      .join('');
+  }
+  el.innerHTML = h;
+  el.scrollTop = 0;
+}
+
+/** A short note at the top of a node's panel saying what the open ticket plans for it. */
+function ticketNote(model, overlay, state, id) {
+  if (!overlay || !id) return '';
+  const n = model.idx.get(id);
+  if (!n) return '';
+  const back = `<a data-ticket-files>${esc(overlay.ticketId)}</a>`;
+  if (n.level === LEVEL.FILE && state.fileKind.has(id)) {
+    return `<div class="galaxy-ticket-note">${back} plans to <b>${esc(KIND_TITLE[state.fileKind.get(id)].toLowerCase())}</b> this file.</div>`;
+  }
+  const domainId = n.level === LEVEL.FILE ? n.domain : n.level === LEVEL.DOMAIN ? n.id : null;
+  if (domainId && state.lit.has(domainId)) {
+    const files = (model.idx.get(domainId).files || []).filter((f) => state.fileKind.has(f)).length;
+    const ghosts = state.ghostsByDomain.get(domainId) || [];
+    const parts = [];
+    if (files) parts.push(`${files} existing file${files === 1 ? '' : 's'}`);
+    if (ghosts.length) parts.push(`${ghosts.length} file${ghosts.length === 1 ? '' : 's'} not in the graph: ${ghosts.map((g) => `<code>${esc(fileName(g.path))}</code> (${esc(KIND_TITLE[g.kind].toLowerCase())})`).join(', ')}`);
+    return `<div class="galaxy-ticket-note">${back} touches ${parts.join(' and ') || 'this domain'} here.</div>`;
+  }
+  if (n.level === LEVEL.SYSTEM && state.lit.has(id)) return `<div class="galaxy-ticket-note">${back} touches this system.</div>`;
+  return '';
+}
+
 // ---------------------------------------------------------------------------
 // Scene
 // ---------------------------------------------------------------------------
@@ -318,7 +408,10 @@ function createGalaxy(root, galaxy) {
   }
   const glowTex = glowTexture();
   const ringTex = ringTexture();
+  const solidRingTex = ringTexture(false);
   const stale = staleIds(model);
+  // Ticket overlay (phase 5). Only one mode at a time: opening a ticket exits a tour and vice versa.
+  const overlay = { data: null, state: overlayState(model, null), seq: 0 };
 
   // ---- systems and domains (always drawn) ----
   const nodes = new Map(); // id -> { pos, core, halo, alpha, radius }
@@ -343,7 +436,24 @@ function createGalaxy(root, galaxy) {
     }
     scene.add(group);
     pickables.push(core);
-    nodes.set(id, { pos: pos.clone(), group, core, halo, ring, radius, alpha: 1 });
+    nodes.set(id, { pos: pos.clone(), group, core, halo, ring, ticket: null, radius, alpha: 1 });
+  }
+
+  // A solid ring in the ticket colour around every system and domain the open ticket touches.
+  // It is wider than the dashed amber stale ring, so both can show on one node.
+  function applyNodeRings() {
+    for (const [id, n] of nodes) {
+      const want = overlay.state.lit.has(id);
+      if (want && !n.ticket) {
+        n.ticket = new THREE.Sprite(new THREE.SpriteMaterial({ map: solidRingTex, color: COLORS.ticket, transparent: true, depthWrite: false }));
+        n.ticket.scale.setScalar(n.radius * 4.6);
+        n.group.add(n.ticket);
+      } else if (!want && n.ticket) {
+        n.group.remove(n.ticket);
+        n.ticket.material.dispose();
+        n.ticket = null;
+      }
+    }
   }
   for (const s of galaxy.systems) {
     const [x, z] = s.layout || [0, 0];
@@ -405,28 +515,95 @@ function createGalaxy(root, galaxy) {
   scene.add(sparks);
 
   // ---- focused domain: file planets (instanced) and file links ----
-  const files = { domain: null, ids: [], pos: new Map(), index: new Map(), mesh: null, glow: null, links: null, linkPairs: [] };
+  const emptyFiles = () => ({
+    domain: null, ids: [], pos: new Map(), index: new Map(), mesh: null, glow: null, links: null, linkPairs: [],
+    marks: null, ghosts: null, ghostPos: new Map(), ghostInfo: new Map(),
+  });
+  const files = emptyFiles();
   const fileBase = new THREE.Color(COLORS.file);
   const fileStale = new THREE.Color(COLORS.warn);
-  const fileColor = (id) => (stale.has(id) ? fileStale : fileBase);
+  const fileTicket = new THREE.Color(COLORS.ticket);
+  // A file the open ticket modifies glows in the ticket colour; staleness then shows as an amber outline instead.
+  const fileColor = (id) => (overlay.state.fileKind.get(id) === 'modify' ? fileTicket : stale.has(id) ? fileStale : fileBase);
   const tmpColor = new THREE.Color();
   const tmpMatrix = new THREE.Matrix4();
 
+  const disposeObj = (obj) => {
+    if (!obj) return;
+    scene.remove(obj);
+    obj.geometry.dispose();
+    obj.material.dispose();
+  };
+  function disposeFileOverlay() {
+    disposeObj(files.marks);
+    disposeObj(files.ghosts);
+    Object.assign(files, { marks: null, ghosts: null, ghostPos: new Map(), ghostInfo: new Map() });
+  }
   function disposeFiles() {
-    for (const obj of [files.mesh, files.glow, files.links]) {
-      if (!obj) continue;
-      scene.remove(obj);
-      obj.geometry.dispose();
-      obj.material.dispose();
+    for (const obj of [files.mesh, files.glow, files.links]) disposeObj(obj);
+    disposeFileOverlay();
+    Object.assign(files, emptyFiles());
+  }
+
+  // Ticket marks for the focused domain: outlines on files to leave unchanged (amber on a stale file the
+  // ticket modifies), and wireframe ghost planets for files that are not in the graph yet.
+  function buildFileOverlay() {
+    disposeFileOverlay();
+    if (!files.domain || !overlay.data) return;
+    const marked = files.ids.filter((id) => {
+      const kind = overlay.state.fileKind.get(id);
+      return kind === 'leaveUnchanged' || (kind === 'modify' && stale.has(id));
+    });
+    if (marked.length) {
+      const pos = new Float32Array(marked.length * 3);
+      const col = new Float32Array(marked.length * 3);
+      const keep = new THREE.Color(COLORS.ticket);
+      marked.forEach((id, i) => {
+        const p = files.pos.get(id);
+        const c = overlay.state.fileKind.get(id) === 'leaveUnchanged' ? keep : fileStale;
+        pos.set([p.x, p.y, p.z], i * 3);
+        col.set([c.r, c.g, c.b], i * 3);
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      files.marks = new THREE.Points(geo, new THREE.PointsMaterial({ map: solidRingTex, size: 13, vertexColors: true, transparent: true, depthWrite: false }));
+      scene.add(files.marks);
     }
-    Object.assign(files, { domain: null, ids: [], pos: new Map(), index: new Map(), mesh: null, glow: null, links: null, linkPairs: [] });
+    const ghosts = overlay.state.ghostsByDomain.get(files.domain) || [];
+    if (ghosts.length) {
+      const center = nodes.get(files.domain).pos;
+      const offsets = ghostOffsets(ghosts.length, files.ids.length);
+      const mesh = new THREE.InstancedMesh(
+        new THREE.SphereGeometry(2.6, 12, 8),
+        new THREE.MeshBasicMaterial({ color: COLORS.ticket, wireframe: true, transparent: true }),
+        ghosts.length
+      );
+      ghosts.forEach((g, i) => {
+        const p = new THREE.Vector3(...offsets[i]).add(center);
+        const id = `ghost:${g.path}`;
+        files.ghostPos.set(id, p);
+        files.ghostInfo.set(id, { id, name: `${fileName(g.path)} (${g.kind === 'create' ? 'new' : 'not in graph'})`, level: LEVEL.FILE, kind: 'file', ghost: true });
+        tmpMatrix.makeTranslation(p.x, p.y, p.z);
+        mesh.setMatrixAt(i, tmpMatrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      files.ghosts = mesh;
+      scene.add(mesh);
+    }
   }
 
   function buildFiles(domainId) {
     if (files.domain === domainId) return;
     disposeFiles();
     const domain = domainId ? model.idx.get(domainId) : null;
-    if (!domain || !domain.files?.length || !nodes.has(domainId)) return;
+    if (!domain || !nodes.has(domainId)) return;
+    if (!domain.files?.length) {
+      // A domain with no files can still hold a ticket's ghost planets.
+      files.domain = domainId;
+      buildFileOverlay();
+      return;
+    }
     const center = nodes.get(domainId).pos;
     const ids = domain.files;
     const offsets = fileOffsets(ids.length);
@@ -470,16 +647,18 @@ function createGalaxy(root, galaxy) {
     const links = new THREE.LineSegments(linkGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true }));
     scene.add(mesh, glow, links);
     Object.assign(files, { mesh, glow, links, linkPairs: pairs });
+    buildFileOverlay();
   }
 
   // ---- labels: own DOM layer so overlapping labels can be dropped ----
   const labelEls = new Map();
+  const nodeInfo = (id) => model.idx.get(id) || files.ghostInfo.get(id) || null;
   function labelEl(id) {
     let el = labelEls.get(id);
     if (!el) {
-      const n = model.idx.get(id);
+      const n = nodeInfo(id);
       el = document.createElement('div');
-      el.className = `galaxy-lbl ${n.level === LEVEL.SYSTEM ? n.kind : n.level}${stale.has(id) ? ' stale' : ''}`;
+      el.className = `galaxy-lbl ${n.level === LEVEL.SYSTEM ? n.kind : n.level}${stale.has(id) ? ' stale' : ''}${n.ghost ? ' ghost' : ''}`;
       el.textContent = n.name;
       el.style.display = 'none';
       ui.labels.appendChild(el);
@@ -493,7 +672,7 @@ function createGalaxy(root, galaxy) {
   let hover = null;
   const fly = { active: false, pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
   function posOf(id) {
-    return nodes.get(id)?.pos || files.pos.get(id) || null;
+    return nodes.get(id)?.pos || files.pos.get(id) || files.ghostPos.get(id) || null;
   }
   function flyTo(point, dist) {
     const dir = camera.position.clone().sub(controls.target).normalize();
@@ -505,9 +684,19 @@ function createGalaxy(root, galaxy) {
   function go(id) {
     selected = id && model.idx.has(id) ? id : null;
     buildFiles(focusedDomain(model, selected));
-    renderPanel(model, selected, ui.panel);
+    if (!selected && overlay.data) renderTicketPanel(model, overlay.data, ui.panel);
+    else {
+      renderPanel(model, selected, ui.panel);
+      const note = ticketNote(model, overlay.data, overlay.state, selected);
+      if (note) ui.panel.insertAdjacentHTML('afterbegin', note);
+    }
     renderCrumbs(model, selected, ui.crumbs);
-    controls.autoRotate = !selected;
+    controls.autoRotate = !selected && !overlay.data;
+    if (!selected && overlay.data) {
+      // Frame the footprint: the one system it touches, or the whole galaxy when it spans several.
+      const systems = galaxy.systems.filter((s) => overlay.state.lit.has(s.id));
+      if (systems.length === 1) return flyTo(nodes.get(systems[0].id).pos, flyDistance(model, systems[0].id));
+    }
     if (!selected) return flyTo(HOME_TARGET, flyDistance(model, null));
     const p = posOf(selected);
     if (p) flyTo(p, flyDistance(model, selected));
@@ -517,6 +706,7 @@ function createGalaxy(root, galaxy) {
     el.addEventListener('click', (ev) => {
       const tourLink = ev.target.closest('[data-tour]');
       if (tourLink) return startTour(tourLink.dataset.tour);
+      if (ev.target.closest('[data-ticket-files]')) return go(null);
       const w = ev.target.closest('[data-wiki]');
       // app.js owns the Wiki tab: it switches to it and opens the page there.
       if (w) return window.dispatchEvent(new CustomEvent('open-wiki', { detail: { path: w.dataset.wiki } }));
@@ -606,6 +796,7 @@ function createGalaxy(root, galaxy) {
   function startTour(id) {
     const t = tours.find((x) => x.id === id);
     if (!t) return;
+    clearOverlay({ rerender: false });
     tour.current = t;
     ui.tour.classList.remove('hidden');
     ui.legend.classList.add('hidden');
@@ -616,6 +807,79 @@ function createGalaxy(root, galaxy) {
     ui.tour.classList.add('hidden');
     ui.legend.classList.remove('hidden');
   }
+  // ---- ticket overlay ----
+  const ticketEls = {
+    id: ui.ticket.querySelector('.galaxy-ticket-id'),
+    stage: ui.ticket.querySelector('.galaxy-ticket-stage'),
+    title: ui.ticket.querySelector('.galaxy-ticket-title'),
+    summary: ui.ticket.querySelector('.galaxy-ticket-summary'),
+  };
+  fetch('/api/galaxy/tickets', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : { tickets: [] }))
+    .then(({ tickets = [] }) => {
+      ui.ticketPick.insertAdjacentHTML(
+        'beforeend',
+        tickets
+          .map((t) => {
+            const repos = t.targetRepositories.map((r) => r.replace(/^brompton-/, '')).join('+');
+            const title = t.title.length > 60 ? `${t.title.slice(0, 59)}…` : t.title;
+            return `<option value="${esc(t.ticketId)}">${esc(t.ticketId)} · ${esc(repos || '?')} · ${esc(title)}</option>`;
+          })
+          .join('')
+      );
+      if (!tickets.length) ui.ticketPick.insertAdjacentHTML('beforeend', '<option disabled>No ticket has an agent-tech-spec.md yet</option>');
+    })
+    .catch(() => {});
+  ui.ticketPick.addEventListener('change', () => (ui.ticketPick.value ? showTicket(ui.ticketPick.value) : clearOverlay()));
+  ui.ticket.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-ticket-nav]');
+    if (!b) return;
+    if (b.dataset.ticketNav === 'clear') clearOverlay();
+    else go(null);
+  });
+
+  async function showTicket(id) {
+    const seq = ++overlay.seq;
+    exitTour();
+    try {
+      const res = await fetch(`/api/galaxy/ticket/${encodeURIComponent(id)}`, { cache: 'no-store' });
+      const body = await res.json().catch(() => ({}));
+      if (seq !== overlay.seq) return; // a newer pick or a clear won
+      if (!res.ok) throw new Error(body.error || `The ticket overlay could not be loaded (HTTP ${res.status}).`);
+      applyOverlay(body);
+    } catch (err) {
+      if (seq !== overlay.seq) return;
+      clearOverlay({ rerender: false });
+      ui.panel.innerHTML = `<h2>${esc(id)}</h2><div class="galaxy-stale">${esc(err.message)}</div>`;
+    }
+  }
+  function applyOverlay(data) {
+    overlay.data = data;
+    overlay.state = overlayState(model, data);
+    applyNodeRings();
+    buildFileOverlay();
+    ui.ticketPick.value = data.ticketId;
+    ticketEls.id.textContent = data.ticketId;
+    ticketEls.stage.textContent = data.workflowStage || '';
+    ticketEls.title.textContent = data.title || '';
+    ticketEls.summary.textContent = overlaySummary(data);
+    ui.ticket.classList.remove('hidden');
+    ui.legend.classList.add('hidden');
+    go(null);
+  }
+  function clearOverlay({ rerender = true } = {}) {
+    overlay.seq += 1;
+    ui.ticketPick.value = '';
+    if (!overlay.data) return;
+    overlay.data = null;
+    overlay.state = overlayState(model, null);
+    applyNodeRings();
+    buildFileOverlay();
+    ui.ticket.classList.add('hidden');
+    ui.legend.classList.remove('hidden');
+    if (rerender) go(selected);
+  }
+
   function showStop(i) {
     const t = tour.current;
     const stop = t.stops[i];
@@ -654,7 +918,10 @@ function createGalaxy(root, galaxy) {
       else showStop(tourStep(tour.current, tour.index, action === 'next' ? 1 : -1));
       return;
     }
-    if (e.key === 'Escape') go(parentOf(model, selected));
+    if (e.key === 'Escape') {
+      if (!selected && overlay.data) clearOverlay();
+      else go(parentOf(model, selected));
+    }
   }
   window.addEventListener('keydown', onKey);
   controls.addEventListener('start', () => {
@@ -669,7 +936,7 @@ function createGalaxy(root, galaxy) {
   const projected = new THREE.Vector3();
   function alphaOf(id) {
     if (nodes.has(id)) return nodes.get(id).alpha;
-    return files.pos.has(id) ? fileAlpha : 0;
+    return files.pos.has(id) || files.ghostPos.has(id) ? fileAlpha : 0;
   }
   function pick(ev) {
     const r = canvas.getBoundingClientRect();
@@ -760,7 +1027,9 @@ function createGalaxy(root, galaxy) {
     // Semantic fade.
     const cam = camera.position;
     const focus = hover || selected;
-    const rel = tour.stop && !hover ? tourRelated(model, tour.stop) : relatedSet(model, focus);
+    const rel = tour.stop && !hover
+      ? tourRelated(model, tour.stop)
+      : overlay.data ? overlayRelated(overlay.state, selected, hover) : relatedSet(model, focus);
     const reveal = {};
     for (const s of galaxy.systems) {
       reveal[s.id] = systemReveal(cam.distanceTo(nodes.get(s.id).pos));
@@ -775,6 +1044,7 @@ function createGalaxy(root, galaxy) {
       n.core.material.opacity = a;
       n.halo.material.opacity = a * 0.9;
       if (n.ring) n.ring.material.opacity = a * (0.75 + 0.25 * Math.sin(t * 2.2));
+      if (n.ticket) n.ticket.material.opacity = n.alpha * (0.6 + 0.35 * Math.sin(t * 1.6));
       n.group.visible = n.alpha > 0.02;
       n.core.scale.setScalar(n.radius * (selected === id ? 1.25 + 0.08 * Math.sin(t * 4) : 1));
     }
@@ -795,7 +1065,8 @@ function createGalaxy(root, galaxy) {
           tmpColor.copy(fileColor(id)).multiplyScalar(dim);
           files.mesh.setColorAt(i, tmpColor);
           glowCol.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
-          tmpMatrix.makeScale(...Array(3).fill(selected === id ? 1.3 + 0.08 * Math.sin(t * 4) : 1));
+          const planned = overlay.state.fileKind.get(id) === 'modify' ? 1.55 + 0.12 * Math.sin(t * 3) : 1;
+          tmpMatrix.makeScale(...Array(3).fill(selected === id ? 1.3 + 0.08 * Math.sin(t * 4) : planned));
           const p = files.pos.get(id);
           tmpMatrix.setPosition(p.x, p.y, p.z);
           files.mesh.setMatrixAt(i, tmpMatrix);
@@ -814,6 +1085,15 @@ function createGalaxy(root, galaxy) {
         });
         lc.needsUpdate = true;
       }
+    }
+
+    if (files.marks) {
+      files.marks.visible = fileAlpha > 0.02;
+      files.marks.material.opacity = fileAlpha * (0.75 + 0.25 * Math.sin(t * 2));
+    }
+    if (files.ghosts) {
+      files.ghosts.visible = fileAlpha > 0.02;
+      files.ghosts.material.opacity = fileAlpha * (0.5 + 0.25 * Math.sin(t * 1.5));
     }
 
     // Edges slide from the star to the domain to the file as those come into view.
@@ -865,6 +1145,11 @@ function createGalaxy(root, galaxy) {
   function placeLabels(rel) {
     const wanted = labelCandidates(model, selected, hover);
     if (tour.edge) wanted.add(tour.edge.from).add(tour.edge.to);
+    if (overlay.data) {
+      // The footprint's own files and ghosts are always labelled in the focused domain, however many files it has.
+      for (const id of files.ids) if (overlay.state.fileKind.has(id)) wanted.add(id);
+      for (const id of files.ghostPos.keys()) wanted.add(id);
+    }
     const items = [];
     for (const id of wanted) {
       const p = posOf(id);
@@ -873,12 +1158,14 @@ function createGalaxy(root, galaxy) {
       if (a < 0.15) continue;
       projected.copy(p).project(camera);
       if (projected.z > 1 || Math.abs(projected.x) > 1.1 || Math.abs(projected.y) > 1.1) continue;
-      const n = model.idx.get(id);
+      const n = nodeInfo(id);
+      if (!n) continue;
       const radiusPx = n.level === LEVEL.SYSTEM ? 14 : n.level === LEVEL.DOMAIN ? 8 : 5;
       const x = ((projected.x + 1) / 2) * width;
       const y = ((1 - projected.y) / 2) * height - radiusPx;
       const fontW = n.level === LEVEL.SYSTEM ? 7.6 : 6.4;
-      const priority = id === hover ? 4 : id === selected ? 3 : n.level === LEVEL.SYSTEM ? 2 : 1;
+      const planned = overlay.state.lit.has(id) || n.ghost;
+      const priority = id === hover ? 4 : id === selected ? 3 : n.level === LEVEL.SYSTEM || planned ? 2 : 1;
       items.push({ id, x, y, w: n.name.length * fontW + 12, h: 18, priority, a: a * (rel && !rel.has(id) ? 0.35 : 1) });
     }
     const keep = declutter(items);
@@ -895,6 +1182,7 @@ function createGalaxy(root, galaxy) {
       el.style.opacity = String(it.a);
       el.style.transform = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px) translate(-50%, -100%)`;
       el.classList.toggle('is-hover', it.id === hover);
+      el.classList.toggle('ticket', overlay.state.lit.has(it.id));
       lastLabels.add(it.id);
     }
   }
@@ -927,6 +1215,9 @@ function createGalaxy(root, galaxy) {
     exitTour,
     get selected() { return selected; },
     get tour() { return tour.current ? { id: tour.current.id, index: tour.index } : null; },
+    showTicket,
+    clearOverlay,
+    get overlay() { return overlay.data ? { ticketId: overlay.data.ticketId, lit: [...overlay.state.lit] } : null; },
     renderer,
   };
 }
