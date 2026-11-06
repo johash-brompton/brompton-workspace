@@ -254,6 +254,31 @@ export const hash = (value) =>
     ? null
     : crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex').slice(0, 12);
 
+/**
+ * Version 2 hashes field text after normalizeFieldText. The CLI model retypes Jira text
+ * instead of copying bytes, so zero-width characters and whitespace vary between runs.
+ */
+export const FIELDS_HASH_VERSION = 2;
+
+export function normalizeFieldText(value) {
+  if (typeof value !== 'string') return value;
+  return value
+    .normalize('NFC')
+    .replace(/[​-‍⁠﻿]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const fieldHash = (value) => hash(normalizeFieldText(value));
+
+/** True when two Jira timestamps are the same instant (`+0000` and `+00:00` both occur). */
+export function sameInstant(a, b) {
+  if (a === b) return true;
+  const ta = Date.parse(String(a || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  const tb = Date.parse(String(b || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  return Number.isFinite(ta) && ta === tb;
+}
+
 const preview = (text, n = 140) => {
   const t = String(text).replace(/\s+/g, ' ').trim();
   return t.length > n ? `${t.slice(0, n - 1)}...` : t;
@@ -283,12 +308,13 @@ export function buildFingerprintFromMcpPayload(ticketId, ticketRaw, epicRaw) {
     lastCommentUpdated: last ? last.updated : null,
     lastCommentPreview: last ? last.text : null,
     comments,
+    fieldsHashVersion: FIELDS_HASH_VERSION,
     fieldsHash: {
-      summary: hash(ticketRaw.summary),
-      description: hash(ticketRaw.description),
-      acceptanceCriteria: hash(ticketRaw.acceptanceCriteria),
-      storyNotes: hash(ticketRaw.storyNotes),
-      epicFeatureDescriptions: epicRaw ? hash(epicFeature) : null,
+      summary: fieldHash(ticketRaw.summary),
+      description: fieldHash(ticketRaw.description),
+      acceptanceCriteria: fieldHash(ticketRaw.acceptanceCriteria),
+      storyNotes: fieldHash(ticketRaw.storyNotes),
+      epicFeatureDescriptions: epicRaw ? fieldHash(epicFeature) : null,
     },
   };
 }
@@ -704,19 +730,25 @@ export function diffFingerprint(manifest, baseline, live) {
     });
   }
 
+  // Jira moves `updated` on every field edit, so a field hash is compared only when that time
+  // moved. With an unchanged time, a hash difference is the CLI model retyping text, not an edit.
+  const issueMoved = !sameInstant(baseline.issueUpdated, live.issueUpdated);
+  const epicMoved = !baseline.parentEpicUpdated || !sameInstant(baseline.parentEpicUpdated, live.parentEpicUpdated);
+  // A baseline hashed by another version cannot name the edited field.
+  const comparable = (baseline.fieldsHashVersion || 1) === (live.fieldsHashVersion || 1);
   const bh = baseline.fieldsHash || {};
   const lh = live.fieldsHash;
   const pairs = [
-    ['acceptanceCriteria', 'AC_UPDATED', 'Acceptance Criteria was edited in Jira.'],
-    ['storyNotes', 'NOTES_UPDATED', 'Story Notes were edited in Jira.'],
-    ['description', 'DESCRIPTION_UPDATED', 'The story description was edited in Jira.'],
-    ['summary', 'SUMMARY_UPDATED', 'The story title was changed in Jira.'],
-    ['epicFeatureDescriptions', 'EPIC_UPDATED', 'The parent Epic Feature Descriptions were edited in Jira.'],
+    ['acceptanceCriteria', 'AC_UPDATED', 'Acceptance Criteria was edited in Jira.', issueMoved],
+    ['storyNotes', 'NOTES_UPDATED', 'Story Notes were edited in Jira.', issueMoved],
+    ['description', 'DESCRIPTION_UPDATED', 'The story description was edited in Jira.', issueMoved],
+    ['summary', 'SUMMARY_UPDATED', 'The story title was changed in Jira.', issueMoved],
+    ['epicFeatureDescriptions', 'EPIC_UPDATED', 'The parent Epic Feature Descriptions were edited in Jira.', epicMoved],
   ];
-  for (const [key, type, summary] of pairs) {
-    if (bh[key] !== undefined && bh[key] !== lh[key]) push(type, summary);
+  for (const [key, type, summary, moved] of pairs) {
+    if (comparable && moved && bh[key] !== undefined && bh[key] !== lh[key]) push(type, summary);
   }
-  if (baseline.issueUpdated && live.issueUpdated && baseline.issueUpdated !== live.issueUpdated && changes.length === 0) {
+  if (baseline.issueUpdated && live.issueUpdated && issueMoved && changes.length === 0) {
     push(
       'ISSUE_UPDATED',
       'Jira updated the issue and none of the hashed fields explain it. Review the ticket history.'

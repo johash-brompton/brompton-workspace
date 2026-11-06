@@ -143,16 +143,15 @@ export function resolveClaudeLaunch(bin, args) {
 
 /**
  * Runs `claude` with `input` on stdin and resolves { stdout, stderr, code }.
- * Claude Code 2.1.318 runs the SessionEnd hook with CLAUDE_PROJECT_DIR empty, so
- * agent-telemetry.mjs prints a "Cannot find module" error to stderr on every run.
- * That hook only reports telemetry, so the error is ignored here.
+ * Points the CLI at Git Bash (see findGitBash) so the project hooks run.
  */
 export function runClaude(bin, args, { cwd, input = '', timeoutMs, label = 'Claude CLI' }) {
   const launch = resolveClaudeLaunch(bin, args);
+  const gitBash = findGitBash();
   return new Promise((resolve, reject) => {
     const child = spawn(launch.command, launch.args, {
       cwd,
-      env: { ...process.env },
+      env: { ...process.env, ...(gitBash ? { CLAUDE_CODE_GIT_BASH_PATH: gitBash } : {}) },
       stdio: ['pipe', 'pipe', 'pipe'],
       shell: false,
       windowsHide: true,
@@ -188,6 +187,32 @@ export function runClaude(bin, args, { cwd, input = '', timeoutMs, label = 'Clau
     });
     child.stdin.end(input);
   });
+}
+
+/**
+ * Git Bash for the CLI's hook shell on Windows. Claude Code only looks in the default
+ * install folders, so a per-user Git install (AppData\Local\Programs\Git) is missed. The
+ * CLI then runs hooks through PowerShell, where "$CLAUDE_PROJECT_DIR" is an empty PowerShell
+ * variable, guard-mcp.mjs cannot be found, and every Atlassian call is denied.
+ */
+export function findGitBash() {
+  if (process.platform !== 'win32') return null;
+  if (process.env.CLAUDE_CODE_GIT_BASH_PATH) return process.env.CLAUDE_CODE_GIT_BASH_PATH;
+  try {
+    const out = execSync('where git', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    for (const line of out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+      // <GitRoot>\cmd\git.exe, <GitRoot>\bin\git.exe, or <GitRoot>\<mingw>\bin\git.exe
+      let dir = path.dirname(line);
+      for (let i = 0; i < 3; i += 1) {
+        const bash = path.join(dir, 'bin', 'bash.exe');
+        if (fs.existsSync(bash)) return bash;
+        dir = path.dirname(dir);
+      }
+    }
+  } catch {
+    // git not on PATH
+  }
+  return null;
 }
 
 /** Writes a one-server MCP config for --strict-mcp-config and returns its path and a cleanup. */
