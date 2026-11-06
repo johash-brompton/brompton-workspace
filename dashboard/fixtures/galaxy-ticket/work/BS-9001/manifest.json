@@ -1,0 +1,6 @@
+{
+  "ticketId": "BS-9001",
+  "title": "Test ride stores: participating stores helper",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "targetRepositories": ["brompton-vsf"]
+}

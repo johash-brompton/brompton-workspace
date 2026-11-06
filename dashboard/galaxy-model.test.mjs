@@ -26,6 +26,11 @@ import {
   relatedSet,
   searchNodes,
   systemReveal,
+  fileOrbitRadius,
+  ghostOffsets,
+  overlayRelated,
+  overlayState,
+  overlaySummary,
 } from './public/galaxy-model.js';
 
 const RANDEM = 'vsf:composables/useRandem/index.ts';
@@ -227,4 +232,70 @@ test('stale nodes: the repo of a stale graph, domains and files hit by a stale c
   assert.deepEqual([...staleIds(m)].sort(), [GTM, RANDEM, 'vsf', 'vsf.shared', 'vsf.storefinder'].sort());
   // Nothing is stale when the data carries no staleness at all (an older galaxy.json).
   assert.equal(staleIds(buildIndex(sample())).size, 0);
+});
+
+// ---------------------------------------------------------------------------
+// Ticket overlay (phase 5)
+// ---------------------------------------------------------------------------
+
+
+const overlayGalaxy = {
+  systems: [{ id: 'vsf', name: 'brompton-vsf', kind: 'repo', repo: 'brompton-vsf' }, { id: 'cornerstone', name: 'cs', kind: 'repo' }],
+  domains: [
+    { id: 'vsf.storefinder', system: 'vsf', name: 'Store Finder', files: ['vsf:a.ts', 'vsf:b.ts'] },
+    { id: 'vsf.shell', system: 'vsf', name: 'Shell', files: ['vsf:c.ts'] },
+  ],
+  files: {
+    'vsf:a.ts': { path: 'a.ts', system: 'vsf', domain: 'vsf.storefinder' },
+    'vsf:b.ts': { path: 'b.ts', system: 'vsf', domain: 'vsf.storefinder' },
+    'vsf:c.ts': { path: 'c.ts', system: 'vsf', domain: 'vsf.shell' },
+  },
+  edges: [],
+  fileLinks: [],
+};
+const overlay = {
+  ticketId: 'BS-1',
+  modify: [{ path: 'a.ts', system: 'vsf', fileIds: ['vsf:a.ts'], domains: ['vsf.storefinder'], match: 'file' }],
+  create: [
+    { path: 'new.ts', system: 'vsf', fileIds: [], domains: ['vsf.storefinder'], match: 'domain', ghost: true, note: 'New file' },
+    { path: 'gone.ts', system: 'vsf', fileIds: [], domains: ['vsf.removed'], match: 'domain', ghost: true },
+  ],
+  leaveUnchanged: [
+    { path: 'a.ts', system: 'vsf', fileIds: ['vsf:a.ts'], domains: ['vsf.storefinder'], match: 'file' },
+    { path: 'c.ts', system: 'vsf', fileIds: ['vsf:c.ts', 'vsf:zzz.ts'], domains: ['vsf.shell'], match: 'glob' },
+    { path: 'x.ts', system: null, fileIds: [], domains: [], match: 'unmatched', reason: 'no' },
+  ],
+  unmatched: [{ path: 'x.ts' }],
+};
+
+test('overlayState lights the footprint, ranks modify over keep, and groups ghosts by domain', () => {
+  const model = buildIndex(overlayGalaxy);
+  const s = overlayState(model, overlay);
+  assert.equal(s.fileKind.get('vsf:a.ts'), 'modify');
+  assert.equal(s.fileKind.get('vsf:c.ts'), 'leaveUnchanged');
+  assert.equal(s.fileKind.has('vsf:zzz.ts'), false); // unknown ids are ignored
+  assert.deepEqual([...s.ghostsByDomain.keys()], ['vsf.storefinder']);
+  assert.deepEqual(s.ghostsByDomain.get('vsf.storefinder'), [{ path: 'new.ts', kind: 'create', note: 'New file' }]);
+  assert.deepEqual([...s.lit].sort(), ['vsf', 'vsf.shell', 'vsf.storefinder', 'vsf:a.ts', 'vsf:c.ts']);
+  assert.equal(s.lit.has('cornerstone'), false);
+  assert.deepEqual(overlayState(model, null).lit.size, 0);
+});
+
+test('overlayRelated keeps the footprint bright plus the focused and hovered nodes', () => {
+  const s = overlayState(buildIndex(overlayGalaxy), overlay);
+  const rel = overlayRelated(s, 'cornerstone', 'vsf:b.ts');
+  assert.ok(rel.has('vsf:a.ts') && rel.has('cornerstone') && rel.has('vsf:b.ts'));
+  assert.equal(overlayRelated(s, null, null).has('vsf:b.ts'), false);
+});
+
+test('overlaySummary counts each kind and names unmatched paths only when there are some', () => {
+  assert.equal(overlaySummary(overlay), '1 to modify · 2 new · 2 to keep · 1 unmatched');
+  assert.equal(overlaySummary({ modify: [], create: [], leaveUnchanged: [], unmatched: [] }), '0 to modify · 0 new · 0 to keep');
+  assert.equal(overlaySummary(null), '');
+});
+
+test('ghost planets sit on a shell outside the domain\'s real files', () => {
+  const [p] = ghostOffsets(1, 16);
+  assert.ok(Math.hypot(...p) > fileOrbitRadius(16));
+  assert.deepEqual(ghostOffsets(0, 5), []);
 });

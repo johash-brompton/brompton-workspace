@@ -476,6 +476,7 @@ async function runLiveBotChecks() {
     'dashboard/galaxy-route.test.mjs',
     'dashboard/galaxy-model.test.mjs',
     'dashboard/galaxy-tours.test.mjs',
+    'dashboard/galaxy-ticket.test.mjs',
     'dashboard/robot-contrast.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
