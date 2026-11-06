@@ -83,11 +83,13 @@ Rebuild the graph after a large `git pull` with `npm run graph` (or `.\scripts\g
 
 Graphify 0.9.92 treats `.md` files as documents. `--code-only` therefore indexes TypeScript, Vue scripts, JavaScript, JSON, and Terraform, and it skips `.wiki/` pages. That is the split we want: `.wiki/` keeps the business rules, and the graph keeps callers and imports. Vue `<template>` blocks, Stencil `.html` templates, and runtime string keys are still invisible to the graph, so Grep remains required for those three.
 
-### Step 2c: Jira story-update notifications (Cursor CLI + read-only Atlassian MCP)
+### Step 2c: Jira story-update notifications (Cursor CLI or Claude Code CLI + read-only Atlassian MCP)
 After you refine or size a story, Product Owners often reply in Jira comments or edit Acceptance Criteria, Story Notes, or the parent Epic's Feature Descriptions. The local dashboard can check Jira three times a day and alert you without touching your markdown files.
 
-1. Install the **Cursor CLI** (`agent`) and run `agent login`.
-2. In Cursor, connect the **Atlassian** plugin and grant **read-only** Jira access (the same connection Agent Chat uses).
+1. Set up at least one CLI. With both, the default `JIRA_CHECK_ENGINE=auto` tries Cursor first and reads through Claude when Cursor fails or times out.
+   - **Cursor CLI**: install `agent`, run `agent login`, then connect the **Atlassian** plugin in Cursor with **read-only** Jira access (the same connection Agent Chat uses).
+   - **Claude Code CLI**: install `claude`, run `claude` once in a terminal to sign in, then type `/mcp` and authenticate **atlassian** (the server comes from this workspace's `.mcp.json`). `claude mcp list` should show `atlassian … Connected`. Signing in to the desktop app does not sign in the terminal CLI.
+2. Set `JIRA_CHECK_ENGINE=claude` in `.env` to skip Cursor entirely.
 3. *(Optional)* Copy `.env.example` to `.env` to override check times or the CLI path:
 
 ```powershell
@@ -100,7 +102,7 @@ JIRA_CHECK_SLOTS=09:00,14:00,20:00
 ```
 
 - **Strict 3x-daily schedule**: The checker (`dashboard/jira-sync.mjs`) runs at **09:00 (morning)**, **14:00 (afternoon)**, and **20:00 (night)** in your local time and records completed slots in `.scratch/work/_jira-schedule.json` (git-ignored). If your laptop was asleep at 09:00 and you start the dashboard at 09:45, it runs the morning check once and then stays quiet until 14:00.
-- **Read-only and non-destructive**: Each check is one headless `agent -p` run in **ask** mode that may only call Atlassian **read** tools. When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, `agent-tech-spec.md`, or `implementation-plan.json`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
+- **Read-only and non-destructive**: Each check is one headless `agent -p` run in **ask** mode, or one `claude -p` run with every built-in tool switched off and only the Atlassian **read** tools allowed (`dontAsk` mode refuses anything else). When a new comment or field edit is found, the checker never rewrites `brief.md`, `po-questions.md`, `jira-tech-analysis.md`, `agent-tech-spec.md`, or `implementation-plan.json`. It only sets `jiraSync.stale = true` and writes `jiraSync.pendingChanges` into `manifest.json`, lighting up the top-bar **Notification Bell** so you can review the change and run `/sync-ticket BS-XXXX` when ready.
 - **No Jira API token**: You do not put Atlassian credentials in `.env`. Revoke any old token you used for this workspace if you still have one in a local `.env` file.
 
 If a check stops before it deletes `.scratch/work/_jira-check.lock`, the next check removes the file when the process that wrote it is gone, or when the file is older than the four-minute check limit plus five minutes.
