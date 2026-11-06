@@ -9,6 +9,7 @@ Keep one `### B<n>` section per blocker so /implement-ticket can report each one
 
 - **Reviewed**: YYYY-MM-DD, `<repo>` diff on `feature/<TICKET-ID>-<short-kebab-slug>` against `origin/<branch>` @ `<commit-sha>`
 - **Verdict**: 🔴 BLOCKED (`<n>` blockers, `<n>` nits)
+- **Reviewers**: spec `<n>` findings, standards `<n>` findings, `<n>` dropped after the lines were opened
 
 ---
 
@@ -16,6 +17,7 @@ Keep one `### B<n>` section per blocker so /implement-ticket can report each one
 
 ### B1: <One-line statement of what breaks>
 - **Where**: `<path>:<line>`
+- **Found by**: `spec` (`S<n>`), `standards` (`R<n>`), or `both`. A contradiction between the two reviewers is always fix kind `decision`.
 - **What breaks**: <Who or what is affected, through which mechanism, and what the customer or system sees.>
 - **Fix kind**: `code` (the spec already says what is right) or `decision` (a person decides; `/implement-ticket` stops and asks)
 - **Spec reference**: <`agent-tech-spec.md` section or requirement ID, or "not covered by the spec">

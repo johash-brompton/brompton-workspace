@@ -18,11 +18,14 @@ Always output this banner first:
 Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 1: Run read-only `git status` and `git diff` in target repository + read `.scratch/work/<TICKET-ID>/agent-tech-spec.md` (fallback: `jira-tech-analysis.md`). Run `node scripts/audit-implementation-blueprint.mjs <TICKET-ID>`. The spec is the oracle, so report each audit error and each layout warning (`PRESERVE_CONFLICT`, `COMPOSABLE_LAYOUT`, `FOLLOWS_MISSING`) as a `🟡 NIT / SMELL` on the spec, and name `/technical-analysis <TICKET-ID>` as the fix. A spec finding does not block correct code
-- [ ] Step 2: Check Untouched Shared Callers (Read full files importing modified functions)
-- [ ] Step 3: Check Cross-System Invariants (`.wiki/invariants/cross-system-contracts.md`). Compare the diff with each `### Cross-story contracts` row this ticket provides or cites. Code that no longer matches a provided row is a `🔴 BLOCKER` with fix kind `code` when the spec is right, or a `decision` when the row must change, because sibling stories are built against that row
-- [ ] Step 4: Audit Karpathy Simplicity & Taste (Bloat, dead flags, unnecessary abstractions). List every new file in the diff (`git status --short` shows untracked ones) next to its folder's siblings, and check each against `.cursor/rules/01-brompton-architecture.mdc` §3. A loose file at a `composables/use<Name>/` root, or a new file whose layout no sibling shares, is a `🔴 BLOCKER` with fix kind `decision`, because the spec chose that path. It drops to `🟡 NIT` only when the spec's `Follows` cell names a matching sibling.
-- [ ] Step 5: Audit 11-Storefront Multi-Market, Env Vars (`NUXT_ENV_*`), and Security/PII/GDPR
-- [ ] Step 5a: Audit new tests for one behavior per case, an oracle from the spec, and a killed mutant on each changed logic or template line
+- [ ] Step 2 (Two independent reviewers): Launch two subagents in parallel (`AGENTS.md` §2 rule 8), each with a fresh context. Give each one only the ticket ID, the target repository, the feature branch, and the base (`origin/dev` @ SHA). Do not pass your own reading of the diff, and do not pass one reviewer's report to the other.
+  - `spec-reviewer` checks the diff against `agent-tech-spec.md`: required changes present, nothing unrequested, "leave unchanged" files untouched, `### Cross-story contracts` rows and Key contracts honoured, and each new test asserting the spec's value and killing the mutant on each changed line.
+  - `blast-radius-auditor` in Diff Review Mode checks the same diff against the standards: untouched shared callers, cross-system invariants, simplicity and file placement (`.cursor/rules/01-brompton-architecture.mdc` §3), 11 storefronts, env mapping, security and PII, test shape, and logging.
+  - For a review of a spec with no diff, launch only `blast-radius-auditor` against the spec.
+  - If your tool cannot launch subagents, say so loudly (rule 7) and run both checklists yourself, the spec one first, keeping their findings in separate lists.
+- [ ] Step 3 (Verify): Open every cited line yourself before a finding reaches the verdict. Drop a finding whose line does not show the problem, and say so.
+- [ ] Step 4 (Merge and grade): Merge duplicates (same line, same mechanism) into one finding marked as found by both reviewers. Apply the severity rules below: a provided contract row the code no longer matches is a `🔴 BLOCKER` (`code` when the spec is right, `decision` when the row must change); a loose or unprecedented new file is a `🔴 BLOCKER` with fix kind `decision` unless the spec's `Follows` cell names a matching sibling; a mutation survivor the spec does not require is a `🔴 BLOCKER` with fix kind `decision`. When the two reviewers contradict each other (the spec requires something the standards reviewer says breaks an invariant), the finding is a `🔴 BLOCKER` with fix kind `decision`, and the verdict names both sides.
+- [ ] Step 5 (Report side by side): In the reply and in `review-findings.md`, keep the two reviews visible. List the spec findings and the standards findings under their own labels, so a crowded standards review cannot hide a missing requirement, and the other way round.
 - [ ] Step 6: Output structured Paged-Senior Verdict (`🔴 BLOCKER`, `🟡 NIT / SMELL`, `🟢 VERIFIED SAFE`). When there is no `🔴 BLOCKER`, set `manifest.json` `workflowStage` from `IN_REVIEW` to `DONE`, set `seniorReview` to `{ "verdict": "PASSED", "reviewedAt": "<YYYY-MM-DD>", "blockerCount": 0 }`, and update `lastUpdated`. When a blocker exists, run Step 7.
 - [ ] Step 7 (Blocker Handoff): Read `.scratch/work/_templates/review-findings.template.md` and write `.scratch/work/<TICKET-ID>/review-findings.md` from it, one `### B<n>` section per blocker (overwrite the file on a re-review). Leave `workflowStage` at `IN_REVIEW`. Set `seniorReview` to `{ "verdict": "BLOCKED", "reviewedAt": "<YYYY-MM-DD>", "blockerCount": <n> }`, `artifacts.reviewFindings`, and `lastUpdated`. End the reply with `Next: /implement-ticket <TICKET-ID>`.
 ```
@@ -37,6 +40,8 @@ Track this checklist with the todo tool; do not print it in the reply:
 ---
 
 ## 3. The 5 Paged-Senior Audit Dimensions
+
+These are what the two reviewers in Step 2 cover between them. Dimensions 1 to 4 are the standards reviewer's. Dimension 5 is split: the spec reviewer owns the spec oracle and mutation survivors, and the standards reviewer owns one behaviour per test.
 
 1. **Shared-Caller & Blast-Radius Integrity**:
    - Did a change to `useStoreFinder`, `useRandem`, `TestRideService`, or a shared component silently alter `/find-a-store`, `StoreFinderDetails.vue`, or other pages?
