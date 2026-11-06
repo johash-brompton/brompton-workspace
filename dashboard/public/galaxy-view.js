@@ -19,7 +19,10 @@ import {
   edgeTouches,
   fileName,
   fileOffsets,
+  flowLanes,
+  flowText,
   flyDistance,
+  sparkT,
   ghostOffsets,
   focusedDomain,
   formatCite,
@@ -51,7 +54,9 @@ const COLORS = {
   domain: '#ff8fb1',
   file: '#9dffb0',
   edge: '#7d8cff',
-  spark: '#c9d0ff',
+  // Sparks are near-white so they stand out from the lavender or amber line they ride on.
+  spark: '#e4fbff',
+  sparkWarn: '#fff0c8',
   warn: '#ffb347',
   ticket: '#f4f1ff',
   bg: '#05060d',
@@ -118,6 +123,7 @@ function buildShell(root) {
       <span class="dash"></span>Unverified
       <span class="solid"></span>Stale cite
       <span class="ring"></span>Stale node
+      <span class="flow">▶</span>Data direction
       <div class="hint">Drag to orbit · right-drag to pan · scroll to zoom · click to fly in · Esc to go back out</div>
     </div>
     <aside class="galaxy-panel"><p class="galaxy-muted">Loading the galaxy map…</p></aside>`;
@@ -147,6 +153,21 @@ function glowTexture() {
   g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g;
   x.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+/** A spark: a solid bright core with a short glow, so a few pixels still read as a dot. */
+function sparkTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(255,255,255,.95)');
+  g.addColorStop(0.65, 'rgba(255,255,255,.35)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
 
@@ -195,7 +216,7 @@ function renderPanel(model, id, el) {
   };
   const conn = (e, dir) => {
     const other = dir === 'out' ? e.to : e.from;
-    const arrow = dir === 'out' ? '→' : '←';
+    const { arrow, text: flowLine } = flowText(e.flow, dir);
     const tags = [
       e.verified ? '<span class="galaxy-tag-ok">verified</span>' : '<span class="galaxy-tag-unv">unverified</span>',
       e.stale ? '<span class="galaxy-tag-stale">stale</span>' : '',
@@ -203,7 +224,8 @@ function renderPanel(model, id, el) {
     ].join('');
     const r = edgeStaleReason(e);
     const c = e.cite || {};
-    return `<div class="galaxy-conn ${e.verified ? '' : 'unverified'} ${e.stale ? 'stale' : ''}">${arrow} ${link(other)} ${tags}
+    return `<div class="galaxy-conn ${e.verified ? '' : 'unverified'} ${e.stale ? 'stale' : ''}"><span class="galaxy-flow" title="Which way the data moves">${arrow}</span> ${link(other)} ${tags}
+      <div class="galaxy-cite">${esc(flowLine)}</div>
       <div>${esc(e.label)}</div>
       <div class="galaxy-cite">${esc(formatCite(c))} ${editorLink(c.repo, c.path, citeLine(c.lines), 'open')}</div>
       ${r ? reasonBlock(r) : ''}</div>`;
@@ -227,7 +249,7 @@ function renderPanel(model, id, el) {
       ? `<h3>Build warnings</h3>${galaxy.warnings.map((w) => `<div class="galaxy-cite warn">${esc(typeof w === 'string' ? w : JSON.stringify(w))}</div>`).join('')}`
       : '';
     el.innerHTML = `<h2>Brompton platform</h2>
-      <p>Every star is a system. Gold stars are our repositories, blue ones are external services, and the lines are data flows. Each line cites the file and commit where it was checked.</p>
+      <p>Every star is a system. Gold stars are our repositories, blue ones are external services, and the lines are connections. Sparks and arrowheads travel the way the data moves, which is not always the way the call goes: when the website asks Randem for shops, the sparks run from Randem to the website. Each line cites the file and commit where it was checked.</p>
       <p>Amber dashed lines have not been confirmed in code yet. A solid amber line cites a file that has changed on origin/dev since it was checked, and an amber ring marks a system, domain or file whose map may be out of date.</p>
       ${(galaxy.tours || []).length ? `<h3>Guided tours</h3>${galaxy.tours.map((t) => `<div class="galaxy-conn"><a data-tour="${esc(t.id)}">${esc(t.title)}</a> <span class="galaxy-count">${t.stops.length} stops</span><div>${esc(t.summary)}</div></div>`).join('')}` : ''}
       <h3>Repositories</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind === 'repo').map((s) => link(s.id)).join('')}</div>
@@ -503,16 +525,41 @@ function createGalaxy(root, galaxy) {
     scene.add(line);
     return { e, i, geo, mat, line, curve: new THREE.QuadraticBezierCurve3() };
   });
-  const sparkCount = edges.length * 3;
+  // Each edge gets up to two lanes (one per data direction, see flowLanes). A lane carries
+  // HEADS comets, each a bright head plus TAIL fading points behind it, so motion shows its way.
+  // Sizes are in screen pixels (no distance attenuation), so sparks stay visible from the home view.
+  const HEADS = 3;
+  const TAIL = 4;
+  const TAIL_STEP = 0.022;
+  const PER_LANE = HEADS * (TAIL + 1);
+  const sparkCount = edges.length * 2 * PER_LANE;
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sparkCount * 3), 3));
   sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sparkCount * 3), 3));
   const sparks = new THREE.Points(
     sparkGeo,
-    new THREE.PointsMaterial({ map: glowTex, size: 9, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+    new THREE.PointsMaterial({
+      map: sparkTexture(), size: 8, sizeAttenuation: false, vertexColors: true, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    })
   );
   sparks.frustumCulled = false;
+  sparks.renderOrder = 2;
   scene.add(sparks);
+
+  // Arrowheads near the end where the data arrives: one cone per lane, scaled each frame to a fixed screen size.
+  const arrowGeo = new THREE.ConeGeometry(0.5, 1.4, 12);
+  arrowGeo.rotateX(Math.PI / 2); // point along +Z so lookAt aims the tip
+  for (const E of edges) {
+    E.lanes = flowLanes(E.e.flow);
+    E.arrows = E.lanes.map(() => {
+      const m = new THREE.Mesh(arrowGeo, new THREE.MeshBasicMaterial({ color: E.mat.color, transparent: true, depthWrite: false, fog: false }));
+      m.frustumCulled = false;
+      scene.add(m);
+      return m;
+    });
+  }
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- focused domain: file planets (instanced) and file links ----
   const emptyFiles = () => ({
@@ -1007,7 +1054,9 @@ function createGalaxy(root, galaxy) {
   const clock = { last: performance.now(), elapsed: 0 };
   const sparkColor = new THREE.Color();
   const verifiedSpark = new THREE.Color(COLORS.spark);
-  const warnSpark = new THREE.Color(COLORS.warn);
+  const warnSpark = new THREE.Color(COLORS.sparkWarn);
+  const arrowPos = new THREE.Vector3();
+  const arrowAim = new THREE.Vector3();
   const lastLabels = new Set();
 
   function frame() {
@@ -1128,12 +1177,36 @@ function createGalaxy(root, galaxy) {
       const lit = touring && e === tour.edge;
       const on = touring ? lit : edgeTouches(e, focus);
       E.mat.opacity = lit ? 1 : on ? 0.75 : touring && edgeTouches(e, focus) ? 0.25 : 0.07;
-      sparkColor.copy(e.verified && !e.stale ? verifiedSpark : warnSpark).multiplyScalar(lit ? 1.6 : on ? 1 : 0.08);
-      for (let k = 0; k < 3; k++) {
-        const p = E.curve.getPoint((t / 2.6 + k / 3 + E.i * 0.137) % 1);
-        sparkPos.setXYZ(E.i * 3 + k, p.x, p.y, p.z);
-        sparkCol.setXYZ(E.i * 3 + k, sparkColor.r, sparkColor.g, sparkColor.b);
+      const strength = lit ? 1.4 : on ? 1 : 0.06;
+      sparkColor.copy(e.verified && !e.stale ? verifiedSpark : warnSpark);
+      // Reduced motion: comets hold still; the arrowheads still show the direction.
+      const clockT = reduceMotion ? 0 : t / 2.6;
+      for (let l = 0; l < 2; l++) {
+        const lane = E.lanes[l];
+        for (let h = 0; h < HEADS; h++) {
+          const phase = clockT + h / HEADS + E.i * 0.137 + l * 0.5 / HEADS;
+          for (let k = 0; k <= TAIL; k++) {
+            const idx = (E.i * 2 + l) * PER_LANE + h * (TAIL + 1) + k;
+            if (!lane) { sparkCol.setXYZ(idx, 0, 0, 0); continue; } // additive black draws nothing
+            const p = E.curve.getPoint(sparkT(phase - k * TAIL_STEP, lane));
+            const fade = strength * (k === 0 ? 1 : 0.55 * (1 - k / (TAIL + 1)));
+            sparkPos.setXYZ(idx, p.x, p.y, p.z);
+            sparkCol.setXYZ(idx, sparkColor.r * fade, sparkColor.g * fade, sparkColor.b * fade);
+          }
+        }
       }
+      E.arrows.forEach((m, l) => {
+        const lane = E.lanes[l];
+        // The tip sits short of the receiving node so the node's glow does not swallow it.
+        const at = lane > 0 ? 0.86 : 0.14;
+        E.curve.getPoint(at, arrowPos);
+        E.curve.getPoint(at + lane * 0.02, arrowAim);
+        m.position.copy(arrowPos);
+        m.lookAt(arrowAim);
+        m.scale.setScalar(Math.max(1.5, cam.distanceTo(arrowPos) * 0.011));
+        m.material.opacity = Math.min(1, E.mat.opacity * 1.2);
+        m.visible = E.mat.opacity > 0.05;
+      });
     }
     sparkPos.needsUpdate = true;
     sparkCol.needsUpdate = true;

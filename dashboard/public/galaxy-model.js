@@ -185,6 +185,43 @@ export function edgeTouches(edge, id) {
 }
 
 /**
+ * How data moves along an edge. `from` is always the side whose code starts the call;
+ * `flow` says which way the data then travels, and the sparks and arrowheads follow the data.
+ *   pull:     from asks, to answers (a GET); data travels to → from.
+ *   push:     from sends data to to (a POST, sync, email or webhook).
+ *   both:     from reads and writes; data travels both ways.
+ *   navigate: from sends the browser to to; the visitor moves, not a payload.
+ *   unknown:  the direction is not confirmed in code (only allowed on unverified edges).
+ */
+export const FLOWS = ['pull', 'push', 'both', 'navigate', 'unknown'];
+
+/** Spark lanes for a flow: +1 runs from → to, -1 runs to → from. Unknown flows get none. */
+export function flowLanes(flow) {
+  if (flow === 'pull') return [-1];
+  if (flow === 'push' || flow === 'navigate') return [1];
+  if (flow === 'both') return [1, -1];
+  return [];
+}
+
+/** Position along the curve (0 = from, 1 = to) of a spark at `phase` in `lane`. */
+export function sparkT(phase, lane) {
+  const p = ((phase % 1) + 1) % 1;
+  return lane < 0 ? 1 - p : p;
+}
+
+/** The arrow and sentence the panel shows for an edge, seen from one end ('out' = this node is `from`). */
+export function flowText(flow, dir) {
+  const out = dir === 'out';
+  switch (flow) {
+    case 'pull': return { arrow: out ? '←' : '→', text: out ? 'Calls it; the data comes back here.' : 'Called by it; the data goes back to it.' };
+    case 'push': return { arrow: out ? '→' : '←', text: out ? 'Calls it and sends it data.' : 'Called by it, and receives its data.' };
+    case 'both': return { arrow: '⇄', text: out ? 'Calls it; data goes both ways.' : 'Called by it; data goes both ways.' };
+    case 'navigate': return { arrow: out ? '→' : '←', text: out ? 'Sends the browser there.' : 'The browser arrives here from it.' };
+    default: return { arrow: '?', text: 'Which way the data moves is not confirmed in code yet.' };
+  }
+}
+
+/**
  * Which nodes get a label. Only the focused level and the hovered node are labelled:
  * the galaxy labels its systems, a system its domains, a domain its files (when few enough).
  */

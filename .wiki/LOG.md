@@ -1081,3 +1081,19 @@
   - The config Cornerstone checkout loads from `/bigcommerce/config` is the sales channel's Channel Metafields plus the checkout site URL (`integrations/src/service/configurationService.ts:19-50`), not the Bloomreach `vue-storefront/config` document.
   - Cornerstone finds the right storefront to call back through the `vsf-site-url` cookie that `useHostedCheckout` sets on `.brompton.com` (`composables/useHostedCheckout/index.ts:36-42`, cornerstone `assets/js/theme/api.js:10-12`). Without the cookie, `middlewareFetch` calls `localhost:8181`.
   - `JobRadService` accepts only an incomplete order on the German channel (`DE_CHANNEL_ID`) and moves it to manual verification required (`integrations/src/jobRad/jobRadService.ts:62-94`).
+
+---
+
+## [2026-11-07] extract | Data flow direction on the Galaxy system map
+- **Actor**: IDE chat (workspace branch `workflow/galaxy-flow-direction`)
+- **Operating mode**: read-only toward product repos (`git fetch --all --prune`, `git show origin/dev:<path>`, `git grep`).
+- **Verified commits** (`origin/dev`; local `HEAD` differs in all three):
+  - `brompton-vsf` @ `81ca1423` (local `HEAD` `0a068e28`)
+  - `brompton-cornerstone` @ `8f8f586d` (local `HEAD` `25dff781`)
+  - `brompton-integrations` @ `a09f3b2b` (local `HEAD` `edfdf56`)
+- **Page changed**: `.wiki/systems.json`. Every edge now carries `flow` (`pull`, `push`, `both`, `navigate` or `unknown`) next to `from`/`to`, because `from` records who starts the call and the dashboard drew that as the data direction. `scripts/galaxy-build.mjs` rejects an edge with no flow, a verified edge with `unknown`, and `navigate` from anything but a client. `.wiki/tours/checkout-hand-off.json` stop 3 now names the corrected edge.
+- **New findings**:
+  - `useHostedCheckout` calls BigCommerce `checkoutLogin` and then sets `window.location.href` (`composables/useHostedCheckout/index.ts:26-44`). VSF never calls Cornerstone; the visitor's browser moves there. The edge is now `visitor → cornerstone` with `flow: navigate`, replacing `vsf → cornerstone`.
+  - No code on `brompton-vsf` `origin/dev` creates an Algolia search client. `plugins/vue-instantsearch.js` only registers the plugin and `useSearch` queries BigCommerce GraphQL (`composables/useSearch/index.ts:20-30`). `vsf → algolia` stays unverified with `flow: unknown`.
+  - Adyen is called server-side through `@adyen/api-library` in `integrations/src/adyen/adyenService.ts`; `useAdyen` both reads payment methods and tokenises cards and submits payment details (`composables/useAdyen/index.ts:23, 37, 51, 64, 78`), so `vsf → adyen` is `both`.
+  - Every Cornerstone `middlewareFetch` to the VSF middleware is a POST (`assets/js/theme/api.js:31-159`), reading config and writing CycleScheme and JobRad changes, so `cornerstone → vsf` is `both`.
