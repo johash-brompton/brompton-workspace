@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { buildGalaxy, globToRegExp, isNoise, validateSystems } from './galaxy-build.mjs';
+import { buildGalaxy, globToRegExp, isNoise, loadTours, resolveTours, splitFileId, validateSystems, validateTours } from './galaxy-build.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -133,4 +133,75 @@ test('buildGalaxy survives a missing graph', () => {
 test('the checked-in .wiki/systems.json is valid', () => {
   const map = JSON.parse(fs.readFileSync(path.join(ROOT, '.wiki', 'systems.json'), 'utf8'));
   assert.deepEqual(validateSystems(map), []);
+});
+
+// ---- tours ----
+
+const TOUR = () => ({
+  id: 'shop',
+  title: 'Shop',
+  summary: 'A visitor shops.',
+  stops: [
+    { node: 'web', title: 'Start', caption: 'The site loads.', cite },
+    { node: 'web.shop', title: 'Domain', caption: 'The shop domain.', cite },
+    { node: 'web:src/shop/client.ts', edge: { from: 'web', to: 'api' }, title: 'Call', caption: 'The client calls the API.', cite },
+  ],
+});
+
+test('splitFileId splits on the first colon only', () => {
+  assert.deepEqual(splitFileId('vsf:a/b:c.ts'), { system: 'vsf', path: 'a/b:c.ts' });
+  assert.equal(splitFileId('vsf.storefinder'), null);
+});
+
+test('validateTours accepts systems, domains, file ids and recorded edges', () => {
+  assert.deepEqual(validateTours([TOUR()], MAP()), []);
+});
+
+test('validateTours names unknown nodes, unknown edges, missing cites and text', () => {
+  const t = TOUR();
+  t.stops.push({ node: 'nowhere', title: 'x', caption: 'x', cite });
+  t.stops.push({ node: 'api:some/file.ts', title: 'x', caption: 'x', cite });
+  t.stops.push({ node: 'web', edge: { from: 'api', to: 'web' }, title: 'x', caption: 'x', cite });
+  t.stops.push({ node: 'web', edge: { from: 'web' }, title: 'x', caption: 'x', cite });
+  t.stops.push({ node: 'web', title: 'x', caption: '', cite: { repo: 'r', path: 'a.ts' } });
+  const dupe = { ...TOUR(), summary: '' };
+  const errors = validateTours([t, dupe, { id: 'empty', title: 'E', summary: 'E', stops: [] }], MAP()).join('\n');
+  assert.match(errors, /stop 4: unknown node "nowhere"/);
+  assert.match(errors, /stop 5: file node "api:some\/file.ts" does not start with a repo system id/);
+  assert.match(errors, /stop 6: unknown edge api → web/);
+  assert.match(errors, /stop 7: edge needs from and to/);
+  assert.match(errors, /stop 8: missing caption/);
+  assert.match(errors, /stop 8: cite needs repo, path, lines and sha/);
+  assert.match(errors, /Tour "shop": the id is used by another tour/);
+  assert.match(errors, /Tour "shop": missing summary/);
+  assert.match(errors, /Tour "empty": has no stops/);
+});
+
+test('resolveTours keeps stops and warns with a fallback when a file is not in the graph', () => {
+  const g = buildGalaxy(MAP(), { g: GRAPH() });
+  const t = TOUR();
+  t.stops.push({ node: 'web:src/shop/gone.ts', title: 'Gone', caption: 'x', cite });
+  t.stops.push({ node: 'web:nowhere/gone.ts', title: 'Lost', caption: 'x', cite });
+  const [out] = resolveTours([t], g, MAP());
+  assert.equal(out.stops.length, 5);
+  assert.deepEqual(out.stops[2].edge, { from: 'web', to: 'api' });
+  assert.equal(out.stops[2].fallback, undefined);
+  assert.equal(out.stops[3].fallback, 'web.shop');
+  assert.equal(out.stops[4].fallback, 'web');
+  assert.ok(g.warnings.some((w) => w.includes('web:src/shop/gone.ts, which is not in the graph; it will show web.shop')));
+});
+
+test('the checked-in .wiki/tours are valid against systems.json', () => {
+  const map = JSON.parse(fs.readFileSync(path.join(ROOT, '.wiki', 'systems.json'), 'utf8'));
+  const { tours, errors } = loadTours(path.join(ROOT, '.wiki', 'tours'));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(validateTours(tours, map), []);
+  assert.deepEqual(tours.map((t) => t.id).sort(), ['book-a-test-ride', 'checkout-hand-off', 'find-a-store']);
+  for (const t of tours) {
+    for (const s of t.stops) {
+      // Captions are 2–4 sentences of plain English.
+      const sentences = s.caption.split(/(?<=[.!?])\s+(?=[A-Z'])/).length;
+      assert.ok(sentences >= 2 && sentences <= 4, `${t.id} / ${s.title}: ${sentences} sentences`);
+    }
+  }
 });

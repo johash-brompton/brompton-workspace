@@ -126,7 +126,43 @@
 #view-galaxy .galaxy-message { max-width: 520px; margin: 80px auto; padding: 20px; background: var(--g-panel); border: 1px solid var(--g-line); border-radius: 10px; }
 #view-galaxy .galaxy-message h2 { margin: 0 0 8px; font-size: 18px; }
 
+/* Guided tours (phase 4) */
+#view-galaxy .galaxy-tours { position: relative; }
+#view-galaxy .galaxy-tour-btn {
+  background: var(--g-panel); border: 1px solid var(--g-line); color: var(--g-text);
+  border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer;
+}
+#view-galaxy .galaxy-tour-btn:hover, #view-galaxy .galaxy-tour-btn[aria-expanded="true"] { border-color: var(--g-external); }
+#view-galaxy .galaxy-tour-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; width: 340px; max-width: 80vw; z-index: 7;
+  background: var(--g-panel); border: 1px solid var(--g-line); border-radius: 8px; padding: 4px;
+}
+#view-galaxy .galaxy-tour-menu button {
+  display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--g-text);
+  padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit;
+}
+#view-galaxy .galaxy-tour-menu button:hover { background: rgba(125, 140, 255, 0.14); }
+#view-galaxy .galaxy-tour-menu span { display: block; color: var(--g-muted); font-size: 12px; margin-top: 2px; }
+#view-galaxy .galaxy-tour {
+  position: absolute; left: 12px; bottom: 12px; width: min(560px, calc(100% - 416px)); min-width: 300px; z-index: 6;
+  background: var(--g-panel); border: 1px solid var(--g-external); border-radius: 10px; padding: 12px 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px);
+}
+#view-galaxy .galaxy-tour-head { display: flex; justify-content: space-between; gap: 8px; color: var(--g-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+#view-galaxy .galaxy-tour-name { color: var(--g-external); font-weight: 600; }
+#view-galaxy .galaxy-tour-title { margin: 6px 0 2px; font-size: 16px; color: var(--g-text); }
+#view-galaxy .galaxy-tour-hop { color: var(--g-muted); font-size: 12px; }
+#view-galaxy .galaxy-tour-caption { margin: 6px 0; }
+#view-galaxy .galaxy-tour-cite { color: var(--g-muted); font: 12px ui-monospace, Consolas, monospace; word-break: break-all; }
+#view-galaxy .galaxy-tour-cite .galaxy-btn { margin-left: 6px; }
+#view-galaxy .galaxy-tour-nav { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+#view-galaxy .galaxy-tour-nav .galaxy-btn.primary { background: rgba(107, 199, 255, 0.25); border-color: var(--g-external); }
+#view-galaxy .galaxy-tour-nav .galaxy-btn:disabled { opacity: 0.4; cursor: default; }
+#view-galaxy .galaxy-tour-keys { margin-left: auto; color: var(--g-muted); font-size: 11px; }
+#view-galaxy .galaxy-tour.hidden, #view-galaxy .galaxy-tour-menu.hidden, #view-galaxy .galaxy-legend.hidden { display: none; }
+
 @media (max-width: 760px) {
+  #view-galaxy .galaxy-tour { top: 60px; bottom: auto; left: 8px; right: 8px; width: auto; min-width: 0; }
   #view-galaxy .galaxy-panel { top: auto; left: 8px; right: 8px; height: 45%; width: auto; }
   #view-galaxy .galaxy-topbar { right: 12px; }
   #view-galaxy .galaxy-legend { display: none; }

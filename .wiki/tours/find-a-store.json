@@ -1,0 +1,53 @@
+{
+  "schema": "brompton-galaxy/tour@1",
+  "id": "find-a-store",
+  "title": "Find a store",
+  "summary": "A visitor searches for Brompton shops: the page asks Randem Retail for every shop within 300 miles, then filters and orders the list in the website itself.",
+  "updated": "2026-11-06",
+  "stops": [
+    {
+      "node": "visitor",
+      "edge": { "from": "visitor", "to": "vsf" },
+      "title": "The visitor opens /find-a-store",
+      "caption": "Nuxt registers the /find-a-store route only when the NUXT_ENV_STORE_FINDER_ENABLED environment variable is the string 'true', so a market without it has no Store Finder at all. The shop detail address /find-a-store/stores/:id is a child route that renders the same page component, which is why the list page and a shop's page share one set of state.",
+      "cite": { "repo": "brompton-vsf", "path": "nuxt.config.js", "lines": "238-250", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:pages/StoreFinder/StoreFinder.vue",
+      "title": "The page hands searches to useStoreFinder",
+      "caption": "StoreFinder.vue draws the search form, the result list and the map, but it does no searching itself. It takes the results, loading flags and search function from the useStoreFinder composable, and its searchHandler simply passes whatever the form emits to that search function.",
+      "cite": { "repo": "brompton-vsf", "path": "pages/StoreFinder/StoreFinder.vue", "lines": "13-17, 127-134, 157-159", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue",
+      "title": "Google Places turns typing into a location",
+      "caption": "The form attaches a Google Maps Places Autocomplete restricted to geocode results, so what the visitor types becomes a place with latitude and longitude. When the form is submitted it emits that place together with the chosen store type and bike type, and the page passes all three to the search.",
+      "cite": { "repo": "brompton-vsf", "path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue", "lines": "137-144, 165-178", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:composables/useStoreFinder/index.ts",
+      "title": "The first search runs on the server",
+      "caption": "useStoreFinder keeps the selected location, filters and results in ssrRef values (keys starting sf_), which Nuxt writes into the server-rendered HTML and restores in the browser. A useAsync block searches around the storefront's default location during the server render, so the visitor sees nearby shops before any JavaScript runs, and it skips the analytics search event for that automatic search.",
+      "cite": { "repo": "brompton-vsf", "path": "composables/useStoreFinder/index.ts", "lines": "20-26, 63-76", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:composables/useStoreFinder/index.ts",
+      "title": "Only a new location calls Randem again",
+      "caption": "search compares the new location, store type and bike type with the last ones. Only a changed location triggers a new Randem request, always for 300 miles around the point; changing just the filters re-runs getFilteredStores on the response it already holds, so filtering is instant and costs no API call.",
+      "cite": { "repo": "brompton-vsf", "path": "composables/useStoreFinder/index.ts", "lines": "28-58", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:composables/useRandem/index.ts",
+      "edge": { "from": "vsf", "to": "randem" },
+      "title": "useRandem asks Randem for nearby shops",
+      "caption": "findNearestStores calls GET /distance/nearby on Randem Retail directly with axios, using the base URL and x-randem-application-id key from NUXT_ENV_RANDEM_RETAIL_* variables and a 10-second default timeout. It does not go through the server middleware, so later searches leave from the visitor's browser. A failure is logged and swallowed, the function returns nothing, and the page shows its 'no stores in this location' message rather than an error.",
+      "cite": { "repo": "brompton-vsf", "path": "composables/useRandem/index.ts", "lines": "9-17, 81-94", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:composables/useStoreFinder/helpers/index.ts",
+      "title": "The website filters and orders the shops",
+      "caption": "getFilteredStores drops any shop with no recognised store type or with its show-on-store-finder attribute set to 'false', then applies the store type filter, where test ride and electric filters check Randem attributes instead of the store type. With 'all stores' selected, Junction stores within the junction priority radius jump to the top and the rest sort by distance. The bike type filter runs last, so the order Randem returned is never trusted as-is.",
+      "cite": { "repo": "brompton-vsf", "path": "composables/useStoreFinder/helpers/index.ts", "lines": "57-114", "sha": "81ca1423" }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "schema": "brompton-galaxy/tour@1",
+  "id": "book-a-test-ride",
+  "title": "Book a test ride",
+  "summary": "A visitor books a test ride at a shop: the website's middleware takes an enquiry number from a Lambda counter, emails the dealer through Bloomreach Engage, then records the enquiry on both profiles.",
+  "updated": "2026-11-06",
+  "stops": [
+    {
+      "node": "vsf:components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue",
+      "title": "Only participating shops show the button",
+      "caption": "A shop's detail panel shows the test ride button only when checkTestRidesAvailableAtStore returns true. That helper needs two Randem attributes on the shop, test rides and contactable, both set to the string 'true', so a shop that offers test rides but hides its email gets no booking form.",
+      "cite": { "repo": "brompton-vsf", "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue", "lines": "105, 127", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue",
+      "title": "The form sends the booking",
+      "caption": "On submit the test ride form splits the chosen slot into a date and a time, or sends 'As soon as possible' for both, and calls sendBookTestRideEmail with the customer's details and the shop's name and email. Only when that reply says is_valid does it send the second call, sendTestRideEvent, carrying the enquiry number the first call returned.",
+      "cite": { "repo": "brompton-vsf", "path": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue", "lines": "186-229", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:composables/useRandem/index.ts",
+      "title": "useRandem forwards to the middleware",
+      "caption": "Despite the composable's name, neither test ride call goes to Randem Retail. Both go through $vsf.$testRide, the website's own server middleware, which keeps the Bloomreach Engage and test ride API keys off the browser. sendTestRideEvent also fills in the country from the storeCountryName Channel Metafield, and only falls back to the shop's country when that metafield is empty.",
+      "cite": { "repo": "brompton-vsf", "path": "composables/useRandem/index.ts", "lines": "127-168", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:integrations/src/testRide/testRideService.ts",
+      "edge": { "from": "vsf", "to": "integrations" },
+      "title": "The middleware asks for an enquiry number",
+      "caption": "TestRideService posts to test-ride/enquiry on the test ride API with an x-api-key header, pads the returned number to six digits, and puts the upper-cased environment name in front of it outside production. It fetches the number before it validates the form, so a booking that then fails validation still uses up a number.",
+      "cite": { "repo": "brompton-vsf", "path": "integrations/src/testRide/testRideService.ts", "lines": "27-34, 41-70", "sha": "81ca1423" }
+    },
+    {
+      "node": "integrations:testride/functions/test-ride/src/functions/testRideEnquiryIdHandler.ts",
+      "title": "A Lambda answers POST /test-ride/enquiry",
+      "caption": "In brompton-integrations, this Lambda handler serves the enquiry endpoint. It increments one counter under the key testRideEnquiryId and returns the new value with a timestamp, or a 500 error body if the increment fails.",
+      "cite": { "repo": "brompton-integrations", "path": "testride/functions/test-ride/src/functions/testRideEnquiryIdHandler.ts", "lines": "14-47", "sha": "a09f3b2b" }
+    },
+    {
+      "node": "integrations:testride/functions/test-ride/src/services/dynamoDbService.ts",
+      "title": "DynamoDB keeps the counter",
+      "caption": "incrementCounter runs one DynamoDB update with ADD value 1 and returns the new item, in a table named by TABLE_NAME (default key-value-store). Because the add happens inside DynamoDB in a single request, two bookings at the same moment still get different numbers.",
+      "cite": { "repo": "brompton-integrations", "path": "testride/functions/test-ride/src/services/dynamoDbService.ts", "lines": "23-52", "sha": "a09f3b2b" }
+    },
+    {
+      "node": "vsf:integrations/src/testRide/testRideService.ts",
+      "edge": { "from": "vsf", "to": "bloomreach-engage" },
+      "title": "The dealer gets the email",
+      "caption": "With the enquiry number in hand, the middleware triggers the Bloomreach Engage campaign 'Try Brompton Test Ride Dealer Email'. The recipient is the shop's email address, and the template receives the enquiry number, the customer's details, the bike type and the requested date and time.",
+      "cite": { "repo": "brompton-vsf", "path": "integrations/src/testRide/testRideService.ts", "lines": "72-95", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:integrations/src/service/bloomreachEngagementService.ts",
+      "title": "One shared sender for transactional email",
+      "caption": "triggerTransactionalEmail picks the email language from the locale Channel Metafield, falling back to English, and posts the campaign to Bloomreach Engage's synchronous email endpoint. If that call fails it sets a 500 status and returns is_valid false, which is what stops the form from sending the follow-up event.",
+      "cite": { "repo": "brompton-vsf", "path": "integrations/src/service/bloomreachEngagementService.ts", "lines": "13-52", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:integrations/src/testRide/testRideService.ts",
+      "edge": { "from": "vsf", "to": "bloomreach-engage" },
+      "title": "Both profiles record the enquiry",
+      "caption": "sendTestRideEvent sends one batch of commands to Bloomreach Engage: it updates the customer's profile, records a test_ride_enquiry event, creates or updates the dealer as a profile flagged dealer_store, and records a test_ride_dealer_request event. It also writes consent events, the full marketing set when the customer opted in and only critical updates when they did not.",
+      "cite": { "repo": "brompton-vsf", "path": "integrations/src/testRide/testRideService.ts", "lines": "103-239", "sha": "81ca1423" }
+    }
+  ]
+}

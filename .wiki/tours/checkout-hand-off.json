@@ -1,0 +1,75 @@
+{
+  "schema": "brompton-galaxy/tour@1",
+  "id": "checkout-hand-off",
+  "title": "Checkout hand-off",
+  "summary": "A visitor leaves the website for checkout: VSF logs them into BigCommerce and redirects, Cornerstone renders checkout, and Cornerstone calls back into the VSF middleware for config, CycleScheme and JobRad.",
+  "updated": "2026-11-06",
+  "stops": [
+    {
+      "node": "vsf:components/vue-storefront/CartSidebar.vue",
+      "title": "The cart decides who may check out",
+      "caption": "The cart sidebar first re-checks stock and stops if anything is short. A subscription cart sends a signed-out visitor to log in and an unverified one to the identity check; any other signed-out visitor goes to the /checkout-login page. Only a signed-in customer goes straight to checkoutLogin.",
+      "cite": { "repo": "brompton-vsf", "path": "components/vue-storefront/CartSidebar.vue", "lines": "420-442", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:composables/useHostedCheckout/index.ts",
+      "title": "checkoutLogin asks for a checkout address",
+      "caption": "useHostedCheckout calls the BigCommerce middleware's checkoutLogin with the customer id, the cart id and an email. Before leaving it sets two cookies: order_cart_id for the order confirmation page, and vsf-site-url, which holds the current website host and is shared across .brompton.com. Then it sends the browser to the redirect_url it got back.",
+      "cite": { "repo": "brompton-vsf", "path": "composables/useHostedCheckout/index.ts", "lines": "18-44", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:integrations/src/service/hostedCheckoutService.ts",
+      "edge": { "from": "vsf", "to": "bigcommerce" },
+      "title": "The middleware gets the checkout URL from BigCommerce",
+      "caption": "middleware.config.js routes checkoutLogin to HostedCheckoutService, which asks BigCommerce for the cart's redirect URLs. A signed-in customer gets a login token link on the BigCommerce checkout site instead, so they arrive already logged in; for a guest it writes the email onto the checkout's billing address. If BigCommerce gives no URL the call returns is_valid false and the visitor stays on the website.",
+      "cite": { "repo": "brompton-vsf", "path": "integrations/src/service/hostedCheckoutService.ts", "lines": "18-76", "sha": "81ca1423" }
+    },
+    {
+      "node": "cornerstone:assets/js/theme/checkout.js",
+      "edge": { "from": "vsf", "to": "cornerstone" },
+      "title": "Cornerstone renders checkout",
+      "caption": "The browser is now on BigCommerce's checkout, drawn by the brompton-cornerstone Stencil theme. Its Checkout page class first loads the checkout and the website's config, then adds sale prices, shipping country checks, the CycleScheme and JobRad payment options and channel overrides. For a subscription cart it sends a signed-out or unverified customer back to the website host held in the vsf-site-url cookie.",
+      "cite": { "repo": "brompton-cornerstone", "path": "assets/js/theme/checkout.js", "lines": "13-47", "sha": "8f8f586d" }
+    },
+    {
+      "node": "cornerstone:assets/js/theme/api.js",
+      "edge": { "from": "cornerstone", "to": "vsf" },
+      "title": "The cookie that finds the way back",
+      "caption": "middlewareFetch reads the vsf-site-url cookie that useHostedCheckout set and sends every middleware call to https://<that host>/api, or to localhost:8181 when the cookie is missing. This cookie is how checkout knows which of the eleven storefronts to call back into, so losing it breaks config, CycleScheme and JobRad together.",
+      "cite": { "repo": "brompton-cornerstone", "path": "assets/js/theme/api.js", "lines": "10-23", "sha": "8f8f586d" }
+    },
+    {
+      "node": "cornerstone:assets/js/theme/api.js",
+      "edge": { "from": "cornerstone", "to": "bigcommerce" },
+      "title": "Checkout loads its config",
+      "caption": "fetchConfig first reads the checkout from BigCommerce's storefront API to learn its channel id. It then posts to the website's /bigcommerce/config with that id in the x-bigcommerce-channel-id header, so the middleware answers for the right market.",
+      "cite": { "repo": "brompton-cornerstone", "path": "assets/js/theme/api.js", "lines": "25-51", "sha": "8f8f586d" }
+    },
+    {
+      "node": "vsf:integrations/src/service/configurationService.ts",
+      "title": "The config is the channel's metafields",
+      "caption": "ConfigurationService answers with the checkout site URL plus every Channel Metafield on the sales channel, each key built from its namespace and key in camel case and each value parsed as JSON when it can be. So the settings checkout reads come from BigCommerce Channel Metafields, not from the Bloomreach CMS settings document the website pages use.",
+      "cite": { "repo": "brompton-vsf", "path": "integrations/src/service/configurationService.ts", "lines": "19-50, 72-82", "sha": "81ca1423" }
+    },
+    {
+      "node": "vsf:integrations/src/cycleScheme/cycleSchemeService.ts",
+      "edge": { "from": "cornerstone", "to": "vsf" },
+      "title": "CycleScheme checks the basket",
+      "caption": "When the customer picks CycleScheme, checkout.js calls validateCycleSchemeEligibility with the cart id through middlewareFetch. The middleware looks up which products in that checkout are not eligible and, if any are, answers 400 with the list; Cornerstone then shows its ineligibility popup naming them.",
+      "cite": { "repo": "brompton-vsf", "path": "integrations/src/cycleScheme/cycleSchemeService.ts", "lines": "47-72", "sha": "81ca1423" }
+    },
+    {
+      "node": "cornerstone:assets/js/theme/custom/jobrad.js",
+      "edge": { "from": "cornerstone", "to": "vsf" },
+      "title": "JobRad places the order, then hands it to VSF",
+      "caption": "When the customer confirms JobRad, Cornerstone creates the BigCommerce order if there is none yet, then calls the website's /jobRad/updateOrderForJobRad with the order id. On success it sends the browser to the order confirmation page on the vsf-site-url host; on failure it shows a generic error.",
+      "cite": { "repo": "brompton-cornerstone", "path": "assets/js/theme/custom/jobrad.js", "lines": "100-130", "sha": "8f8f586d" }
+    },
+    {
+      "node": "vsf:integrations/src/jobRad/jobRadService.ts",
+      "title": "VSF updates the order, not JobRad",
+      "caption": "JobRadService accepts only an order that is still in the incomplete state and belongs to the German channel (DE_CHANNEL_ID). It then updates the BigCommerce order with the JobRad billing address and payment method and moves it to manual verification required. No JobRad API is called here, which matches the unverified JobRad line on the map: the website records the leasing choice on the order and a person verifies it.",
+      "cite": { "repo": "brompton-vsf", "path": "integrations/src/jobRad/jobRadService.ts", "lines": "18-94", "sha": "81ca1423" }
+    }
+  ]
+}
