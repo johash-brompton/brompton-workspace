@@ -60,7 +60,13 @@ flowchart TD
 | **Confidence** | `HIGH` / `MEDIUM` / `LOW` |
 | **Supporting Evidence** | Code citations, logs, HTTP status, git blame / recent change |
 | **Alternative Hypotheses** | 1. ... 2. ... |
-| **Next Verification Step** | Exact check to confirm or falsify before `/implement-ticket` |
+| **Next Verification Step** | The first row of the ranked table below: the cheapest check that could prove a hypothesis wrong |
+
+**Ranked hypotheses (cheapest check first).** Every hypothesis above, the probable one included, gets one row. Each says what observation would prove it wrong, so a failed check removes it instead of leaving it "less likely".
+
+| Rank | Hypothesis | Proved wrong if | How to check | Cost |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | ... | <the observation that rules it out> | <read a line at a SHA, a unit test, a local URL, a Postman request, a config or env value> | `minutes` / `hour` / `needs QA or an environment` |
 
 ---
 

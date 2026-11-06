@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { analyzeBrief, analyzePoFence, exitCodeFor } from "./audit-prose-tells.mjs";
+import { analyzeBrief, analyzePoFence, exitCodeFor, parseAvoidedTerms } from "./audit-prose-tells.mjs";
 
 function brief(sections) {
   return [
@@ -144,4 +144,53 @@ test("--warn-only never fails", () => {
   assert.equal(exitCodeFor(results), 1);
   assert.equal(exitCodeFor(results, { warnOnly: true }), 0);
   assert.equal(exitCodeFor([{ ticketId: "BS-2", errors: [], warnings: [{}] }]), 0);
+});
+
+const GLOSSARY_SAMPLE = [
+  "# Glossary",
+  "",
+  "**Bloomreach Engage**: The campaign-email system.",
+  "_Avoid_: Exponea (the older name, still in code), Engage CRM",
+  "",
+  "**Store type**: The customer-facing accreditation.",
+  "_Avoid_: storeType (the numeric field)",
+  "",
+  "**Junction store**: A shop of one store type.",
+].join("\r\n");
+
+test("parses avoided aliases per term and drops reasons in parentheses", () => {
+  assert.deepEqual(parseAvoidedTerms(GLOSSARY_SAMPLE), [
+    { alias: "Exponea", term: "Bloomreach Engage" },
+    { alias: "Engage CRM", term: "Bloomreach Engage" },
+    { alias: "storeType", term: "Store type" },
+  ]);
+});
+
+test("warns on an avoided alias in prose, case-insensitive, and names the preferred term", () => {
+  const avoided = parseAvoidedTerms(GLOSSARY_SAMPLE);
+  const result = analyzeBrief(brief({ 1: "The dealer email goes through exponea." }), "brief.md", avoided);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(codes(result.warnings), ["GLOSSARY_AVOID"]);
+  assert.match(result.warnings[0].message, /Use "Bloomreach Engage"/);
+});
+
+test("ignores avoided aliases inside inline code, longer words, and the matrix", () => {
+  const avoided = parseAvoidedTerms(GLOSSARY_SAMPLE);
+  const result = analyzeBrief(brief({
+    1: "The finder ignores `storeType` and reads the ExponeaClient wrapper.",
+    3: "| AC | Status |\n|---|---|\n| Exponea email | GREEN |",
+  }), "brief.md", avoided);
+  assert.deepEqual(result, { errors: [], warnings: [] });
+});
+
+test("warns on an avoided alias inside the PO fence", () => {
+  const avoided = parseAvoidedTerms(GLOSSARY_SAMPLE);
+  const text = ["# PO", "", "````markdown", "Should Exponea send the email?", "````"].join("\n");
+  assert.deepEqual(codes(analyzePoFence(text, "po-questions.md", avoided).warnings), ["GLOSSARY_AVOID"]);
+});
+
+test("a line that names the preferred term while explaining the alias passes", () => {
+  const avoided = parseAvoidedTerms(GLOSSARY_SAMPLE);
+  const result = analyzeBrief(brief({ 1: "Bloomreach Engage is the email system. The code still calls it Exponea." }), "brief.md", avoided);
+  assert.deepEqual(result, { errors: [], warnings: [] });
 });

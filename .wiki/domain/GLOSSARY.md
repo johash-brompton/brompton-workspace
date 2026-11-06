@@ -3,25 +3,23 @@
 The shared words for the Brompton website, checkout, and integrations: one name per concept, what that thing is, and which other names to avoid. Artifacts take their first-use definitions from here instead of writing a fresh one per ticket (`AGENTS.md` §1.2).
 
 - **Seeded**: `2026-11-06` from existing wiki pages, without re-reading product code. Each entry names the page and citation it came from. Those pages were verified on `brompton-vsf` `dev` @ `0a068e28` and `brompton-cornerstone` `dev` @ `25dff781`. Re-read the cited lines before a definition supports a `brief.md` requirement (`AGENTS.md` §2 rule 5, wiki trust gate).
-- **Format** (from the `domain-modeling` skill in `mattpocock/skills`): `**Term**:` then one or two sentences saying what the thing *is*, not how the code does it. `_Avoid_:` lists aliases seen in tickets or code that should not be used for this concept; the line is left out when no alias has been seen. Implementation details, decisions, and open questions belong in `architecture/`, `domain/`, `invariants/`, or `decisions/`, never here.
+- **Format** (from the `domain-modeling` skill in `mattpocock/skills`): `**Term**:` then one or two sentences saying what the thing *is*, not how the code does it. `_Avoid_:` lists aliases seen in tickets or code that should not be used for this concept, comma-separated, each optionally followed by a reason in parentheses; the line is left out when no alias has been seen. `scripts/audit-prose-tells.mjs` warns when an avoided alias appears in `brief.md` or `po-questions.md` prose outside inline code, so list only words that are wrong in prose, never a word that is also a valid name. Implementation details, decisions, and open questions belong in `architecture/`, `domain/`, `invariants/`, or `decisions/`, never here.
 - **Updated by**: `/stow-knowledge` Step 3, when a ticket settles a term or exposes two words for one thing. Add the new term as soon as it is settled; do not batch.
 
 ---
 
 ## Platforms and systems
 
-**Alokai (Vue Storefront)**: The headless storefront framework that `brompton-vsf`, the customer-facing Brompton website, is built on. Alokai is the current brand name for Vue Storefront 2. Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §1 (`package.json:2-6`).
-_Avoid_: calling `brompton-cornerstone` "the storefront"; that repo is the checkout theme.
+**Alokai (Vue Storefront)**: The headless storefront framework that `brompton-vsf`, the customer-facing Brompton website, is built on. Alokai is the current brand name for Vue Storefront 2. Checkout runs in a separate repo, `brompton-cornerstone` (see BigCommerce Stencil). Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §1 (`package.json:2-6`).
 
 **BigCommerce**: The commerce platform that holds the catalog, cart, and checkout. Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §1.
 
-**BigCommerce Stencil**: BigCommerce's theme system, Handlebars templates plus client-side JavaScript compiled and uploaded to the store. `brompton-cornerstone` is the Stencil theme that renders checkout and the pages BigCommerce still owns. Source: [brompton-cornerstone.md](../architecture/brompton-cornerstone.md) §1.
-_Avoid_: "Cornerstone" for the platform; Cornerstone is the theme's name.
+**BigCommerce Stencil**: BigCommerce's theme system, Handlebars templates plus client-side JavaScript compiled and uploaded to the store. `brompton-cornerstone` is the Stencil theme that renders checkout and the pages BigCommerce still owns. Cornerstone is the name of the theme, so it never names the platform. Source: [brompton-cornerstone.md](../architecture/brompton-cornerstone.md) §1.
 
 **Bloomreach CMS**: The content system that stores website pages and the per-market settings document (`vue-storefront/config`). Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §1 and §3.3.
 
 **Bloomreach Engage**: The customer-profile and campaign-email system, which sends the dealer email for a test ride enquiry. Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §1 and §3.4 (`integrations/src/testRide/testRideService.ts:41-74`).
-_Avoid_: Exponea, the older product name the code still uses in many places.
+_Avoid_: Exponea (the older product name the code still uses in many places)
 
 **Randem Retail**: The dealer and inventory API that supplies the shop list for Find a Store and the test ride overlay. Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §1; [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 1.
 
@@ -44,7 +42,7 @@ _Avoid_: Exponea, the older product name the code still uses in many places.
 ## Shops and test rides
 
 **Store type**: The customer-facing accreditation of a shop, such as `Brompton Junction Store`, `Gold Retailer`, or `Retailer`, read from the Randem attribute `Level__c`. Source: [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 2 (`helpers/index.ts:20-27`).
-_Avoid_: using the numeric Randem `storeType` field for this; the finder ignores it.
+_Avoid_: storeType (the numeric Randem field, which the finder ignores)
 
 **Junction store**: A shop whose store type is `Brompton Junction Store`. Source: [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 2; [ADR-001](../decisions/ADR-001-nearest-store-order.md).
 

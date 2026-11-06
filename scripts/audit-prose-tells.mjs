@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WORK_DIR = path.join(ROOT, ".scratch", "work");
+const GLOSSARY = path.join(ROOT, ".wiki", "domain", "GLOSSARY.md");
 
 // brief.md sections whose prose is humanized. Section 3 is the matrix.
 const PROSE_SECTIONS = new Set(["1", "2", "4"]);
@@ -107,10 +108,41 @@ function proseLines(lines, offset, include = () => true) {
   return out;
 }
 
-export function analyzeProse(entries, file) {
+// Reads `**Term**:` entries and their `_Avoid_:` lines from the glossary.
+// Each alias is comma-separated; a reason in parentheses is dropped.
+export function parseAvoidedTerms(text) {
+  const avoided = [];
+  let term = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    const termMatch = line.match(/^\*\*(.+?)\*\*:/);
+    if (termMatch) term = plain(termMatch[1]);
+    const avoidMatch = line.match(/^_Avoid_:\s*(.+)$/);
+    if (!avoidMatch || !term) continue;
+    for (const part of avoidMatch[1].replace(/\([^)]*\)/g, "").split(",")) {
+      const alias = part.replace(/[`"'*_]/g, "").trim();
+      if (alias) avoided.push({ alias, term });
+    }
+  }
+  return avoided;
+}
+
+function loadAvoidedTerms(file = GLOSSARY) {
+  return fs.existsSync(file) ? parseAvoidedTerms(fs.readFileSync(file, "utf8")) : [];
+}
+
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export function analyzeProse(entries, file, avoided = []) {
   const errors = [];
   const warnings = [];
   const add = (list, code, line, message) => list.push({ code, file, line, message });
+  const aliasPatterns = avoided.map(({ alias, term }) => ({
+    alias,
+    term,
+    pattern: new RegExp(`(?<![\\w-])${escapeRegExp(alias)}(?![\\w-])`, "i"),
+    preferred: new RegExp(`(?<![\\w-])${escapeRegExp(term)}(?![\\w-])`, "i"),
+  }));
 
   for (const { line, text } of entries) {
     if (!text.trim()) continue;
@@ -131,6 +163,13 @@ export function analyzeProse(entries, file) {
     }
     if (CURLY_QUOTE.test(stripped)) {
       add(warnings, "CURLY_QUOTE", line, "Curly quote. Use straight quotes.");
+    }
+    // A line that also names the preferred term is explaining the alias, so it passes.
+    for (const { alias, term, pattern, preferred } of aliasPatterns) {
+      if (pattern.test(stripped) && !preferred.test(stripped)) {
+        add(warnings, "GLOSSARY_AVOID", line,
+          `"${alias}" is listed under _Avoid_ for ${term} in .wiki/domain/GLOSSARY.md. Use "${term}".`);
+      }
     }
   }
 
@@ -188,7 +227,7 @@ export function analyzeProse(entries, file) {
   return { errors, warnings };
 }
 
-export function analyzeBrief(text, file = "brief.md") {
+export function analyzeBrief(text, file = "brief.md", avoided = []) {
   const include = (heading) => {
     if (heading === null) return false;
     const top = heading.match(/^\s*##\s+(\d+)\./);
@@ -202,16 +241,16 @@ export function analyzeBrief(text, file = "brief.md") {
     if (next !== undefined) scope = next;
     return scope;
   });
-  return analyzeProse(entries, file);
+  return analyzeProse(entries, file, avoided);
 }
 
-export function analyzePoFence(text, file = "po-questions.md") {
+export function analyzePoFence(text, file = "po-questions.md", avoided = []) {
   const lines = text.split("\n");
   const start = lines.findIndex((line) => /^\s*````(?!`)/.test(line));
   if (start === -1) return { errors: [], warnings: [] };
   let end = lines.findIndex((line, index) => index > start && /^\s*````\s*\r?$/.test(line));
   if (end === -1) end = lines.length;
-  return analyzeProse(proseLines(lines.slice(start + 1, end), start + 1), file);
+  return analyzeProse(proseLines(lines.slice(start + 1, end), start + 1), file, avoided);
 }
 
 function ticketIds(workDir) {
@@ -222,7 +261,7 @@ function ticketIds(workDir) {
     .sort();
 }
 
-export function auditTicket(ticketId, workDir = WORK_DIR) {
+export function auditTicket(ticketId, workDir = WORK_DIR, avoided = loadAvoidedTerms()) {
   const errors = [];
   const warnings = [];
   const targets = [
@@ -232,7 +271,7 @@ export function auditTicket(ticketId, workDir = WORK_DIR) {
   for (const [name, analyze] of targets) {
     const full = path.join(workDir, ticketId, name);
     if (!fs.existsSync(full)) continue;
-    const result = analyze(fs.readFileSync(full, "utf8"), `.scratch/work/${ticketId}/${name}`);
+    const result = analyze(fs.readFileSync(full, "utf8"), `.scratch/work/${ticketId}/${name}`, avoided);
     errors.push(...result.errors);
     warnings.push(...result.warnings);
   }
@@ -242,7 +281,8 @@ export function auditTicket(ticketId, workDir = WORK_DIR) {
 export function auditTickets(args, workDir = WORK_DIR) {
   const ids = args.filter((arg) => !arg.startsWith("--") || arg === "--all");
   const selected = ids.includes("--all") ? ticketIds(workDir) : ids;
-  return selected.map((ticketId) => auditTicket(ticketId, workDir));
+  const avoided = loadAvoidedTerms();
+  return selected.map((ticketId) => auditTicket(ticketId, workDir, avoided));
 }
 
 export function exitCodeFor(results, { warnOnly = false } = {}) {

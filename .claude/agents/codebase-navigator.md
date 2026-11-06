@@ -50,7 +50,7 @@ When investigating a **Bug**, extend the call-chain protocol as follows:
 2. **Walk inward**: Vue `<template>` / Stencil Handlebars → component → composable / helper → `ssrRef` / `useAsync` state → server middleware / Stencil script / Lambda → external API contract (Randem, Salesforce, BigCommerce, Bloomreach, Adyen, CycleScheme, JobRad).
 3. **History on suspect lines**: Prefer `git log -S` / `git blame` (read-only) on candidate files to spot recent regressions; cite commit SHA and date.
 4. **Separate Symptom from Cause**: Label each hop as *symptom*, *intermediate signal*, or *candidate root cause*. Provide Alternative Hypotheses when Confidence is not `HIGH`.
-5. **Next Verification Step**: Return one concrete check (unit test, smoke URL, Postman request, env var presence) that would confirm or falsify the hypothesis before `/implement-ticket`.
+5. **Next Verification Step**: Return one concrete check (unit test, smoke URL, Postman request, env var presence) that would confirm or falsify the hypothesis before `/implement-ticket`. For each alternative hypothesis too, name the observation that would prove it wrong and roughly how costly that check is, so `/triage-bug` can rank them cheapest first.
 
 ## Output Format Back to Main Agent
 Return a structured, high-signal report containing:

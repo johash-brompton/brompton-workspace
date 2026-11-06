@@ -34,6 +34,10 @@ Commit: feat(<TICKET-ID>): <concise summary of surgical change>
 - [ ] Multi-market behavior checked across all 11 storefronts (`storefronts.config.ts`).
 - [ ] Zero raw or hashed customer PII added to GTM `dataLayer`.
 
+## Merge Danger
+- **Door**: `<Two-way | One-way>`. <What undoing this takes: a revert alone (two-way), or a revert plus a data, CMS, config, env, or external-system change that a revert does not undo (one-way), and which one.>
+- **Blast radius**: <The shared callers, storefronts, and external systems this change reaches, from `agent-tech-spec.md` section 6.>
+
 ## Verifier Loop Results (Unit Tests & Linters)
 - [ ] Baseline locking tests passed: `<list spec files>`
 - [ ] New unit tests added & passing: `<list spec files>`
