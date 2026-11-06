@@ -997,3 +997,13 @@
 - **What happened**: A Phase 1 split of BS-3813 (builders first) was drafted from ticket artifacts only, then checked against the code after the developer pointed to the BS-3799 placement mistake. Line refs, file existence, and the spec-mocking and storefront-name patterns were corrected.
 - **Lessons for future agents**: Branch product work from `origin/dev`, not a sibling ticket's branch. Read the component and its spec before planning a push or a spec mock. New pure helpers go in `helpers/index.ts`.
 - **Record**: `.scratch/work/BS-3813/jira-tech-analysis-phase1-builders.md` (section "Findings Record").
+
+---
+
+## [2026-11-06] evolve | Shared glossary and ADR admission test (AI Hero proposal Phase 1)
+- **Mode**: `feature`
+- **Source**: `.scratch/work/_workflow/aihero-skills-adoption-proposal.md` §5 and §9 Phase 1, adapted from the `domain-modeling` skill in `mattpocock/skills` @ `4ae2317`.
+- **Layer 3 Files Updated**: `AGENTS.md` §1.2 (first-use definitions come from the glossary; avoided names are not used), `.cursor/skills/stow-knowledge/SKILL.md` Steps 3 and 5 (glossary upkeep; three-part ADR admission test), `.cursor/skills/teach-me/SKILL.md` §3, new `.scratch/work/_templates/adr.template.md`, `USAGE_GUIDE.md` Stage 7. Mirrored to `.claude/` with `setup-workspace`.
+- **Layer 2 Pages**: new `.wiki/domain/GLOSSARY.md` (16 terms seeded from existing wiki pages, no product code re-read), `.wiki/INDEX.md` Layer 2C and 2D.
+- **Not changed**: the existing ADR-001 and ADR-002, the dashboard (it copies templates by name, so the ADR template is not scaffolded into ticket folders), and every guard.
+- **Rule Line Budgets**: `00-core` (30/75), `01-arch` (44/75), `02-triage` (26/75) (unchanged)

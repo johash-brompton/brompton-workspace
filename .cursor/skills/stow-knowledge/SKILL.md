@@ -16,9 +16,9 @@ Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 1: Read `.scratch/work/<TICKET-ID>/` (`brief.md`, `po-questions.md`, `jira-tech-analysis.md`, `pr-and-qa-handover.md`)
 - [ ] Step 2: Read `.wiki/INDEX.md` and target `.wiki/architecture/`, `.wiki/domain/`, `.wiki/invariants/`, and `.wiki/decisions/` files
-- [ ] Step 3: Fold new module citations, call flows, and edge cases into `.wiki/architecture/` and `.wiki/domain/`
+- [ ] Step 3: Fold new module citations, call flows, and edge cases into `.wiki/architecture/` and `.wiki/domain/`. When the ticket settled a term or used two words for one thing, add or update its entry in `.wiki/domain/GLOSSARY.md` (what it is, plus an `_Avoid_` alias line), following that page's format
 - [ ] Step 4: Fold new cross-system boundaries or traps into `.wiki/invariants/cross-system-contracts.md`
-- [ ] Step 5: Create or update ADR in `.wiki/decisions/ADR-XXX-<slug>.md` for settled architectural/product decisions
+- [ ] Step 5: For each settled decision, apply the ADR admission test in `.scratch/work/_templates/adr.template.md`: hard to reverse, surprising without context, and the result of a real trade-off. Only when all three hold, create or update `.wiki/decisions/ADR-NNN-<slug>.md` from that template. A decision that fails the test goes into the domain page instead
 - [ ] Step 6: Update `.wiki/INDEX.md`, append to `.wiki/LOG.md`, and mark `wikiStowed: true` in `.scratch/work/<TICKET-ID>/manifest.json`
 - [ ] Step 6a (Shipped): When the handover names a PR, read its `state`, `mergeCommit`, and `baseRefName` with a read-only `gh pr view --json` call. If `state` is `MERGED`, set `shippedTo` in the manifest to `"<baseRefName> @ <first 8 of mergeCommit.oid> (<repo short name> #<number>)"`. The Jira check stops reading the ticket only once this is set, and dependent stories stop seeing it as built-but-not-shipped. Leave `shippedTo` unset for an open or closed PR, and say so
 - [ ] Step 6b: If the ticket added or renamed product code and the repository is present, run `.\scripts\graphify-sync.ps1` first, so the new functions and components exist as nodes before Step 7 names them.
