@@ -1018,3 +1018,18 @@
 - **New ticket artifact**: `.scratch/work/<TICKET-ID>/grill-log.md` (open, settled, and routed decisions). No template, schema, dashboard parser, or audit change: the dashboard does not read it, and the prose audits read only `brief.md` and `po-questions.md`.
 - **Not yet done**: a pilot on a real story (proposal Phase 3).
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75)
+
+---
+
+## [2026-11-06] evolve | Ranked bug hypotheses, Merge Danger, and a glossary alias check (AI Hero proposal Phase 4)
+- **Mode**: `feature`
+- **Source**: `.scratch/work/_workflow/aihero-skills-adoption-proposal.md` §6.1, §6.3, §5.1, and §9 Phase 4, adapted from `diagnosing-bugs` and `pr` in `mattpocock/skills` @ `4ae2317`.
+- **Layer 3 Files Updated**:
+  - `.cursor/skills/triage-bug/SKILL.md` Stage 5 item 7 and `_templates/bug-brief.template.md` §1.3: every hypothesis gets the observation that would prove it wrong, how to check it, and the cost. They are ranked cheapest first, and row 1 is the Next Verification Step. `[DEBUG-<ticket>]` logging belongs to `/implement-ticket`.
+  - `.cursor/agents/codebase-navigator.md` (Symptom-to-RCA item 5) returns a disproving observation and a cost for each alternative too.
+  - `_templates/pr-and-qa-handover.template.md` adds **Merge Danger** (one-way or two-way door, plus blast radius) inside the pull request fence. `.cursor/skills/implement-ticket/SKILL.md` Step 6 fills it and checks that no `[DEBUG-<ticket>]` line is left. The dashboard parser finds the handover headings by title, so a section inside the fence does not move them.
+  - `scripts/audit-prose-tells.mjs` adds a `GLOSSARY_AVOID` warning when an `_Avoid_` alias from `.wiki/domain/GLOSSARY.md` appears in `brief.md` or PO-fence prose outside inline code. A line that also names the preferred term passes, because it is explaining the alias. There are 6 new tests (17 in total), and each of two mutants (warning disabled, inline code not stripped) fails a test.
+  - `.wiki/domain/GLOSSARY.md` now uses a parseable `_Avoid_` format. The Alokai and Stencil notes moved into their definitions, because those words are also valid names.
+  - `USAGE_GUIDE.md` bug brief and Step 6 descriptions.
+- **Effect on existing tickets**: the first run flagged three explanatory "called Exponea in the code" lines (BS-3808, BS-3809, BS-3810). The preferred-term rule clears them, and `npm run prose:audit` is back to its one earlier warning.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75) (unchanged)

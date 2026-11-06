@@ -69,6 +69,7 @@ Structured RCA output (hypotheses, not confirmed truth until verified):
 4. Confidence (`HIGH` / `MEDIUM` / `LOW`)
 5. Alternative Hypotheses
 6. Next Verification Step (what to run/check before `/implement-ticket`)
+7. Ranked hypotheses: one row per hypothesis, the probable one included, with the observation that would prove it wrong, how to check it, and the cost of checking. Rank by cost, cheapest first, and make row 1 the Next Verification Step. A hypothesis with no observation that could disprove it is not ready: sharpen it or drop it. In Scout Mode the checks are reads, tests, and requests a person can run; tagged debug logging (`[DEBUG-<ticket>]`) belongs to `/implement-ticket`, and every tagged line is removed before the handover.
 
 Delegate call-chain tracing to the `codebase-navigator` subagent (`AGENTS.md` §2 rule 8; Symptom-to-RCA protocol).
 
