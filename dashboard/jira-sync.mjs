@@ -1,5 +1,6 @@
 // Read-only Jira drift detector for the Brompton workspace.
-// Zero npm dependencies. Reads Jira via Cursor CLI + Atlassian MCP (no Jira API token).
+// Zero npm dependencies. Reads Jira through the Atlassian MCP via the Cursor CLI or the
+// Claude Code CLI (JIRA_CHECK_ENGINE=cursor|claude|auto; no Jira API token).
 //
 // Used by dashboard/server.mjs (3x-daily scheduler + API) and by agents via the CLI:
 //   node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX]
@@ -15,6 +16,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { spawnAgentProcess } from './cursor-cli.mjs';
+import {
+  buildClaudeReadArgs,
+  claudeAtlassianIsReady,
+  resolveClaudeBinSync,
+  runClaude,
+  writeAtlassianMcpConfig,
+} from './claude-cli.mjs';
 import { stripBom } from './ticket-artifacts.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -41,8 +49,11 @@ const TARGETS_ALL = [
 const MCP_TIMEOUT_MS = 4 * 60 * 1000;
 const MCP_RETRY_DELAY_MS = 15 * 60 * 1000;
 export const MCP_MAX_RETRIES_PER_SLOT = 3;
-/** A lock older than the check timeout plus five minutes is stale even if its pid is still alive. */
-export const LOCK_STALE_AFTER_MS = MCP_TIMEOUT_MS + 5 * 60 * 1000;
+/**
+ * A lock is stale, even with a live pid, once it outlives the longest run plus five minutes.
+ * The longest run is both engines in `auto`: each a one-minute `mcp list` plus a full read.
+ */
+export const LOCK_STALE_AFTER_MS = 2 * (MCP_TIMEOUT_MS + 60 * 1000) + 5 * 60 * 1000;
 
 let cachedAgentBin = null;
 let cachedAgentBinKey = null;
@@ -65,16 +76,41 @@ export function loadEnvConfig() {
   }
   const get = (k, d = '') => process.env[k] || env[k] || d;
   const agentBin = resolveAgentBinSync(get('CURSOR_AGENT_BIN', ''));
+  const engine = parseEngine(get('JIRA_CHECK_ENGINE', 'auto'));
+  const claudeBin = engine === 'cursor' ? null : resolveClaudeBinSync(get('CLAUDE_CLI_BIN', ''));
   const testFixture = process.env.BROMPTON_TEST_MCP_JSON;
-  return {
+  const cfg = {
     agentBin,
-    configured: Boolean(agentBin) || Boolean(testFixture && fs.existsSync(testFixture)),
+    engine,
+    claudeBin,
     slots: parseSlots(get('JIRA_CHECK_SLOTS', DEFAULT_SLOTS)),
     /** Cursor CLI --model for headless Jira reads (lightweight default; override in .env). */
     agentModel: get('JIRA_CHECK_AGENT_MODEL', 'composer-2.5').trim(),
+    /** Claude Code CLI --model for headless Jira reads. */
+    claudeModel: get('JIRA_CHECK_CLAUDE_MODEL', 'haiku').trim(),
     /** Cursor CLI --model for dashboard bot runs. Empty means the CLI default. */
     botModel: get('BROMPTON_BOT_MODEL', '').trim(),
   };
+  cfg.configured = jiraEngineOrder(cfg).length > 0 || Boolean(testFixture && fs.existsSync(testFixture));
+  return cfg;
+}
+
+const ENGINES = new Set(['cursor', 'claude', 'auto']);
+
+export function parseEngine(value) {
+  const v = String(value || '').trim().toLowerCase();
+  return ENGINES.has(v) ? v : 'auto';
+}
+
+/**
+ * Engines to try, in order, for the configured JIRA_CHECK_ENGINE and installed CLIs.
+ * `auto` keeps the Cursor CLI first and falls back to Claude when Cursor fails.
+ */
+export function jiraEngineOrder(cfg) {
+  const order = [];
+  if (cfg.engine !== 'claude' && cfg.agentBin) order.push('cursor');
+  if (cfg.engine !== 'cursor' && cfg.claudeBin) order.push('claude');
+  return order;
 }
 
 export function parseSlots(text) {
@@ -132,6 +168,10 @@ export async function getScheduleStatus() {
     configured: cfg.configured,
     agentBin: cfg.agentBin || null,
     agentModel: cfg.agentModel || null,
+    engine: cfg.engine,
+    engineOrder: jiraEngineOrder(cfg),
+    claudeBin: cfg.claudeBin || null,
+    claudeModel: cfg.claudeModel || null,
     slots: cfg.slots.map((s) => ({ name: s.name, time: s.time })),
     activeSlotKey: active?.key || null,
     lastCompletedSlot: schedule.lastCompletedSlot,
@@ -214,6 +254,31 @@ export const hash = (value) =>
     ? null
     : crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex').slice(0, 12);
 
+/**
+ * Version 2 hashes field text after normalizeFieldText. The CLI model retypes Jira text
+ * instead of copying bytes, so zero-width characters and whitespace vary between runs.
+ */
+export const FIELDS_HASH_VERSION = 2;
+
+export function normalizeFieldText(value) {
+  if (typeof value !== 'string') return value;
+  return value
+    .normalize('NFC')
+    .replace(/[​-‍⁠﻿]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const fieldHash = (value) => hash(normalizeFieldText(value));
+
+/** True when two Jira timestamps are the same instant (`+0000` and `+00:00` both occur). */
+export function sameInstant(a, b) {
+  if (a === b) return true;
+  const ta = Date.parse(String(a || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  const tb = Date.parse(String(b || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  return Number.isFinite(ta) && ta === tb;
+}
+
 const preview = (text, n = 140) => {
   const t = String(text).replace(/\s+/g, ' ').trim();
   return t.length > n ? `${t.slice(0, n - 1)}...` : t;
@@ -243,12 +308,13 @@ export function buildFingerprintFromMcpPayload(ticketId, ticketRaw, epicRaw) {
     lastCommentUpdated: last ? last.updated : null,
     lastCommentPreview: last ? last.text : null,
     comments,
+    fieldsHashVersion: FIELDS_HASH_VERSION,
     fieldsHash: {
-      summary: hash(ticketRaw.summary),
-      description: hash(ticketRaw.description),
-      acceptanceCriteria: hash(ticketRaw.acceptanceCriteria),
-      storyNotes: hash(ticketRaw.storyNotes),
-      epicFeatureDescriptions: epicRaw ? hash(epicFeature) : null,
+      summary: fieldHash(ticketRaw.summary),
+      description: fieldHash(ticketRaw.description),
+      acceptanceCriteria: fieldHash(ticketRaw.acceptanceCriteria),
+      storyNotes: fieldHash(ticketRaw.storyNotes),
+      epicFeatureDescriptions: epicRaw ? fieldHash(epicFeature) : null,
     },
   };
 }
@@ -310,16 +376,20 @@ function parseResultText(result) {
       // try the next line that opens an object
     }
   }
-  throw new Error('Cursor CLI result has trailing text after the collector output');
+  throw new Error('CLI result has trailing text after the collector output');
 }
 
-/** Extracts the tickets/epics JSON object from Cursor CLI stdout. */
+/** Extracts the tickets/epics JSON object from Cursor CLI or Claude Code CLI stdout. */
 export function parseAgentMcpPayload(stdout) {
   const text = String(stdout || '').trim();
-  if (!text) throw new Error('Cursor CLI returned empty output');
+  if (!text) throw new Error('CLI returned empty output');
 
   const tryParse = (s) => {
     const obj = JSON.parse(s);
+    // Claude Code reports a failed run (not logged in, turn cap, API error) as is_error with the reason in result.
+    if (obj?.is_error === true) {
+      throw new Error(`Claude CLI run failed: ${preview(String(obj.result || obj.subtype || 'unknown error'), 200)}`);
+    }
     rejectCollectorFailure(obj);
     if (obj?.tickets && typeof obj.tickets === 'object') return assertLivePayload(obj);
     if (obj?.result && typeof obj.result === 'string') {
@@ -340,7 +410,7 @@ export function parseAgentMcpPayload(stdout) {
     if (err.message && !/JSON|tickets object|Unexpected/.test(err.message)) throw err;
     const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
     if (fenced) return tryParse(fenced[1].trim());
-    throw new Error('Could not parse MCP JSON from Cursor CLI output');
+    throw new Error('Could not parse MCP JSON from CLI output');
   }
 }
 
@@ -441,7 +511,7 @@ function spawnAgentRead(prompt, agentBin, agentModel = '') {
     let stderr = '';
     const timer = setTimeout(() => {
       child.kill('SIGTERM');
-      reject(new Error('Cursor CLI timed out after 4 minutes'));
+      reject(new Error(`Cursor CLI timed out after ${Math.round(MCP_TIMEOUT_MS / 60000)} minutes`));
     }, MCP_TIMEOUT_MS);
     child.stdout.on('data', (d) => {
       stdout += d;
@@ -511,26 +581,69 @@ export async function fetchFingerprintsViaMcp(cfg, descriptors) {
     return payloadToFingerprintMap(descriptors, payload);
   }
 
-  if (!cfg.agentBin) throw new Error('Cursor CLI (agent) not found. Run agent login and ensure agent is on PATH.');
+  const engines = jiraEngineOrder(cfg);
+  if (!engines.length) throw new Error(noEngineMessage(cfg));
   if (!descriptors.length) return { fingerprints: new Map(), errors: [] };
-
-  const listed = await runAgentCapture(cfg.agentBin, ['mcp', 'list'], 60_000);
-  if (!atlassianMcpIsReady(listed.stdout)) {
-    throw new Error(
-      'Jira check failed: the Cursor CLI has no ready Atlassian MCP server. Run agent mcp login atlassian.'
-    );
-  }
 
   const locked = await acquireLock();
   if (!locked) throw new Error('Another Jira MCP check is already running');
 
+  const failures = [];
   try {
     const prompt = buildPrompt(descriptors);
-    const stdout = await spawnAgentRead(prompt, cfg.agentBin, cfg.agentModel);
-    const payload = parseAgentMcpPayload(stdout);
-    return payloadToFingerprintMap(descriptors, payload);
+    for (const engine of engines) {
+      try {
+        const payload =
+          engine === 'claude' ? await readViaClaude(cfg, prompt) : await readViaCursor(cfg, prompt);
+        if (failures.length) console.warn(`[jira] ${failures.join('; ')}; read succeeded with ${engine}`);
+        return payloadToFingerprintMap(descriptors, payload);
+      } catch (err) {
+        failures.push(`${engine}: ${err.message}`);
+      }
+    }
   } finally {
     await releaseLock();
+  }
+  throw new Error(failures.length === 1 ? failures[0].replace(/^\w+: /, '') : `Jira check failed. ${failures.join(' | ')}`);
+}
+
+function noEngineMessage(cfg) {
+  if (cfg.engine === 'claude') {
+    return 'Claude Code CLI (claude) not found. Install it, run claude to sign in, or set CLAUDE_CLI_BIN.';
+  }
+  if (cfg.engine === 'cursor') {
+    return 'Cursor CLI (agent) not found. Run agent login and ensure agent is on PATH.';
+  }
+  return 'Neither the Cursor CLI (agent) nor the Claude Code CLI (claude) was found. Install one and sign in.';
+}
+
+async function readViaCursor(cfg, prompt) {
+  const listed = await runAgentCapture(cfg.agentBin, ['mcp', 'list'], 60_000);
+  if (!atlassianMcpIsReady(listed.stdout)) {
+    throw new Error('the Cursor CLI has no ready Atlassian MCP server. Run agent mcp login atlassian.');
+  }
+  return parseAgentMcpPayload(await spawnAgentRead(prompt, cfg.agentBin, cfg.agentModel));
+}
+
+async function readViaClaude(cfg, prompt) {
+  const listed = await runClaude(cfg.claudeBin, ['mcp', 'list'], {
+    cwd: WORKSPACE_ROOT,
+    timeoutMs: 60_000,
+  });
+  if (!claudeAtlassianIsReady(listed.stdout)) {
+    throw new Error('the Claude Code CLI has no connected Atlassian MCP server. Run claude, then /mcp to sign in.');
+  }
+  const mcp = writeAtlassianMcpConfig(WORKSPACE_ROOT);
+  try {
+    const args = buildClaudeReadArgs({ model: cfg.claudeModel, mcpConfigPath: mcp.file });
+    const { stdout } = await runClaude(cfg.claudeBin, args, {
+      cwd: WORKSPACE_ROOT,
+      input: prompt,
+      timeoutMs: MCP_TIMEOUT_MS,
+    });
+    return parseAgentMcpPayload(stdout);
+  } finally {
+    mcp.cleanup();
   }
 }
 
@@ -617,19 +730,25 @@ export function diffFingerprint(manifest, baseline, live) {
     });
   }
 
+  // Jira moves `updated` on every field edit, so a field hash is compared only when that time
+  // moved. With an unchanged time, a hash difference is the CLI model retyping text, not an edit.
+  const issueMoved = !sameInstant(baseline.issueUpdated, live.issueUpdated);
+  const epicMoved = !baseline.parentEpicUpdated || !sameInstant(baseline.parentEpicUpdated, live.parentEpicUpdated);
+  // A baseline hashed by another version cannot name the edited field.
+  const comparable = (baseline.fieldsHashVersion || 1) === (live.fieldsHashVersion || 1);
   const bh = baseline.fieldsHash || {};
   const lh = live.fieldsHash;
   const pairs = [
-    ['acceptanceCriteria', 'AC_UPDATED', 'Acceptance Criteria was edited in Jira.'],
-    ['storyNotes', 'NOTES_UPDATED', 'Story Notes were edited in Jira.'],
-    ['description', 'DESCRIPTION_UPDATED', 'The story description was edited in Jira.'],
-    ['summary', 'SUMMARY_UPDATED', 'The story title was changed in Jira.'],
-    ['epicFeatureDescriptions', 'EPIC_UPDATED', 'The parent Epic Feature Descriptions were edited in Jira.'],
+    ['acceptanceCriteria', 'AC_UPDATED', 'Acceptance Criteria was edited in Jira.', issueMoved],
+    ['storyNotes', 'NOTES_UPDATED', 'Story Notes were edited in Jira.', issueMoved],
+    ['description', 'DESCRIPTION_UPDATED', 'The story description was edited in Jira.', issueMoved],
+    ['summary', 'SUMMARY_UPDATED', 'The story title was changed in Jira.', issueMoved],
+    ['epicFeatureDescriptions', 'EPIC_UPDATED', 'The parent Epic Feature Descriptions were edited in Jira.', epicMoved],
   ];
-  for (const [key, type, summary] of pairs) {
-    if (bh[key] !== undefined && bh[key] !== lh[key]) push(type, summary);
+  for (const [key, type, summary, moved] of pairs) {
+    if (comparable && moved && bh[key] !== undefined && bh[key] !== lh[key]) push(type, summary);
   }
-  if (baseline.issueUpdated && live.issueUpdated && baseline.issueUpdated !== live.issueUpdated && changes.length === 0) {
+  if (baseline.issueUpdated && live.issueUpdated && issueMoved && changes.length === 0) {
     push(
       'ISSUE_UPDATED',
       'Jira updated the issue and none of the hashed fields explain it. Review the ticket history.'

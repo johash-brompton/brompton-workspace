@@ -4,7 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  FIELDS_HASH_VERSION,
   LOCK_STALE_AFTER_MS,
+  normalizeFieldText,
+  sameInstant,
   MCP_MAX_RETRIES_PER_SLOT,
   acknowledgeTicket,
   acquireLock,
@@ -441,9 +444,63 @@ test('a new comment and an AC edit are both reported after a valid baseline', ()
   const acDiff = diffFingerprint(
     manifest,
     validBaseline,
-    fingerprint('BS-3804', sampleTicket({ acceptanceCriteria: 'AC edited', comments: baseRaw.comments }))
+    fingerprint(
+      'BS-3804',
+      sampleTicket({
+        issueUpdated: '2026-10-22T11:00:00.000+0000',
+        acceptanceCriteria: 'AC edited',
+        comments: baseRaw.comments,
+      })
+    )
   );
   assert.ok(acDiff.changes.some((change) => change.type === 'AC_UPDATED'));
+});
+
+test('a field hash difference with an unchanged Jira updated time is retyping noise, not an edit', () => {
+  const manifest = { ticketId: 'BS-3813', lastUpdated: '2026-11-05' };
+  const baseline = fingerprint('BS-3813', sampleTicket());
+  const retyped = fingerprint(
+    'BS-3813',
+    sampleTicket({ issueUpdated: '2026-10-21T10:00:00.000+00:00', storyNotes: 'Notes, retyped' }),
+    { ...epicRaw, featureDescriptions: 'Epic text, retyped' }
+  );
+  assert.deepEqual(diffFingerprint(manifest, baseline, retyped).changes, []);
+});
+
+test('the parent Epic edit is reported only when the Epic updated time moved', () => {
+  const manifest = { ticketId: 'BS-3813', lastUpdated: '2026-11-05' };
+  const baseline = fingerprint('BS-3813', sampleTicket());
+  const live = fingerprint('BS-3813', sampleTicket(), {
+    epicUpdated: '2026-10-22T09:00:00.000+0000',
+    featureDescriptions: 'Epic text edited',
+  });
+  assert.deepEqual(
+    diffFingerprint(manifest, baseline, live).changes.map((c) => c.type),
+    ['EPIC_UPDATED']
+  );
+});
+
+test('field text is hashed after removing zero-width characters and collapsing whitespace', () => {
+  assert.equal(normalizeFieldText('### User story\n\n**As a**  PM \n‌'), '### User story **As a** PM');
+  const a = fingerprint('BS-1', sampleTicket({ storyNotes: 'Line one\n\nLine two‌' }));
+  const b = fingerprint('BS-1', sampleTicket({ storyNotes: 'Line one\nLine two' }));
+  assert.equal(a.fieldsHash.storyNotes, b.fieldsHash.storyNotes);
+  assert.equal(a.fieldsHashVersion, FIELDS_HASH_VERSION);
+});
+
+test('Jira timestamps with +0000 and +00:00 are the same instant', () => {
+  assert.equal(sameInstant('2026-11-05T08:29:59.482+0000', '2026-11-05T08:29:59.482+00:00'), true);
+  assert.equal(sameInstant('2026-11-05T08:29:59.482+0000', '2026-11-05T08:30:00.000+0000'), false);
+});
+
+test('a version 1 baseline reports a moved issue once, without naming fields', () => {
+  const manifest = { ticketId: 'BS-3813', lastUpdated: '2026-11-05' };
+  const { fieldsHashVersion, ...v1 } = fingerprint('BS-3813', sampleTicket());
+  v1.fieldsHash = { ...v1.fieldsHash, storyNotes: 'old-raw-hash' };
+  const unchanged = fingerprint('BS-3813', sampleTicket());
+  assert.deepEqual(diffFingerprint(manifest, v1, unchanged).changes, []);
+  const moved = fingerprint('BS-3813', sampleTicket({ issueUpdated: '2026-11-06T08:00:00.000+0000' }));
+  assert.deepEqual(diffFingerprint(manifest, v1, moved).changes.map((c) => c.type), ['ISSUE_UPDATED']);
 });
 
 test('an issueUpdated change with the same hashes is reported', () => {

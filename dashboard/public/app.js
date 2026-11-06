@@ -4167,7 +4167,7 @@ function renderNotifications() {
       : '';
   const unconfigured =
     st && st.configured === false
-      ? `<p class="notif-note">The dashboard cannot find the Cursor CLI (<code>agent</code>). Install it, run <code>agent login</code>, and connect the Atlassian plugin with read-only access. Optional: set <code>CURSOR_AGENT_BIN</code> in <code>.env</code> if <code>agent</code> is not on PATH.</p>`
+      ? `<p class="notif-note">The dashboard cannot find a CLI to read Jira. Install the Cursor CLI (<code>agent</code>, then <code>agent login</code> and the Atlassian plugin) or the Claude Code CLI (<code>claude</code>, then sign in and authenticate <code>atlassian</code> under <code>/mcp</code>). Optional: set <code>CURSOR_AGENT_BIN</code> or <code>CLAUDE_CLI_BIN</code> in <code>.env</code> if it is not on PATH.</p>`
       : '';
 
   const cards = items.length
@@ -4285,7 +4285,7 @@ async function runJiraCheckNow() {
     const data = await res.json();
     if (!res.ok) showToast(data.error || 'Jira check failed');
     else if (!data.configured) {
-      showToast('Cursor CLI (agent) not found. Run agent login and connect Atlassian MCP.');
+      showToast('No Jira CLI found. Sign in to the Cursor CLI (agent) or the Claude Code CLI (claude) and connect Atlassian MCP.');
     } else if (data.skippedBySchedule) {
       showToast('Jira check skipped (already ran for this time slot). Try again after the next slot.');
     } else if (data.errors?.length) {

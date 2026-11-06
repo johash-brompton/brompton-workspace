@@ -458,6 +458,8 @@ async function runLiveBotChecks() {
     'dashboard/session-model.test.mjs',
     'dashboard/ticket-artifacts.test.mjs',
     'dashboard/jira-clipboard.test.mjs',
+    'dashboard/jira-sync.test.mjs',
+    'dashboard/claude-cli.test.mjs',
     'scripts/audit-jira-prose.test.mjs',
     'scripts/audit-implementation-blueprint.test.mjs',
     'scripts/implementation-plan.test.mjs',
