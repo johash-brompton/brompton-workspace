@@ -338,7 +338,7 @@ After finishing a refinement or implementation:
   /wiki-lint
   ```
 - **What They Do**:
-  - `/stow-knowledge` folds new code citations, edge cases, and ADRs from `.scratch/work/<TICKET-ID>/` into `.wiki/` and logs the operation in `.wiki/LOG.md`. When the local graph exists, it also records the verified nodes with `graphify save-result` and `graphify reflect` under `.scratch/graphify/`.
+  - `/stow-knowledge` folds new code citations, edge cases, and ADRs from `.scratch/work/<TICKET-ID>/` into `.wiki/` and logs the operation in `.wiki/LOG.md`. It adds settled terms to `.wiki/domain/GLOSSARY.md`, and it writes an ADR from `adr.template.md` only when a decision is hard to reverse, surprising without context, and the result of a real trade-off. When the local graph exists, it also records the verified nodes with `graphify save-result` and `graphify reflect` under `.scratch/graphify/`.
   - `/wiki-lint` checks `git diff` between the commit SHA recorded in `.wiki/INDEX.md` and `HEAD`, flagging and updating any `.wiki/` page whose underlying source files were modified by teammates. It also compares Graphify `built_at_commit` with those SHAs and surfaces stale graph lessons.
 
 ---

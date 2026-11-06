@@ -27,7 +27,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 ---
 
 ## 3. Mandatory Pedagogical Standards
-- **Explain Terms on First Use**: The first time you mention `Alokai`/`Vue Storefront`, `Randem Retail`, `Bloomreach CMS`, `Bloomreach Engage`, `BigCommerce Stencil`, `useAsync`, `ssrRef`, or `Channel Metafields`, define it in one friendly sentence.
+- **Explain Terms on First Use**: The first time you mention `Alokai`/`Vue Storefront`, `Randem Retail`, `Bloomreach CMS`, `Bloomreach Engage`, `BigCommerce Stencil`, `useAsync`, `ssrRef`, or `Channel Metafields`, define it in one friendly sentence, using the meaning and name in `.wiki/domain/GLOSSARY.md`.
 - **Connected Storytelling (Zero Choppy Prose)**: Walk through **trigger $\rightarrow$ data transformation $\rightarrow$ UI/API outcome** in smooth paragraphs.
 - **No Manual File Hunting**: Embed the actual code snippets (`startLine:endLine:filepath` or fenced code blocks) directly inside the explanation.
 
