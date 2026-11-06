@@ -1007,3 +1007,14 @@
 - **Layer 2 Pages**: new `.wiki/domain/GLOSSARY.md` (16 terms seeded from existing wiki pages, no product code re-read), `.wiki/INDEX.md` Layer 2C and 2D.
 - **Not changed**: the existing ADR-001 and ADR-002, the dashboard (it copies templates by name, so the ADR template is not scaffolded into ticket folders), and every guard.
 - **Rule Line Budgets**: `00-core` (30/75), `01-arch` (44/75), `02-triage` (26/75) (unchanged)
+
+---
+
+## [2026-11-06] evolve | New /grill-ticket interview skill (AI Hero proposal Phase 2)
+- **Mode**: `feature`
+- **Source**: `.scratch/work/_workflow/aihero-skills-adoption-proposal.md` §4 and §9 Phase 2, adapted from the `grilling` and `domain-modeling` skills in `mattpocock/skills` @ `4ae2317`.
+- **Developer decisions (6 Nov 2026)**: a standalone skill, not a `/refine-story` flag; one question per turn, not batched rounds; grill drafts provisional ADRs and glossary entries, and writes each only after the developer confirms the wording. A vague answer is never recorded until the developer confirms one concrete reading.
+- **Layer 3 Files Updated**: new `.cursor/skills/grill-ticket/SKILL.md`; `AGENTS.md` §1.1 (Scout list), §1.3 (grill turns replace the status report), §6 (Tier Standard); `.cursor/rules/00-core-colleague-and-safety.mdc` §3; `.cursor/skills/refine-story/SKILL.md` Steps 1 and 3 (read `grill-log.md`, do not re-raise settled decisions); `.cursor/skills/humanizer/brompton-overrides.md` scope table; `README.md` skill list; `USAGE_GUIDE.md` lifecycle diagram, Stage 2a interview section, and tier table. Mirrored to `.claude/` with `setup-workspace`.
+- **New ticket artifact**: `.scratch/work/<TICKET-ID>/grill-log.md` (open, settled, and routed decisions). No template, schema, dashboard parser, or audit change: the dashboard does not read it, and the prose audits read only `brief.md` and `po-questions.md`.
+- **Not yet done**: a pilot on a real story (proposal Phase 3).
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75)

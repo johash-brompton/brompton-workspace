@@ -166,6 +166,8 @@ or:
 ```mermaid
 flowchart LR
     A["1. /bearings\n(Check active work + 3x/day Jira slot)"] --> B["2a. /refine-story\n(Story Co-BA Triage)"]
+    A -.->|"Optional interview first"| B0["2a. /grill-ticket\n(One question at a time)"]
+    B0 --> B
     A --> B2["2b. /triage-bug\n(Bug RCA + Fix Plan)"]
     A -.->|"If Jira comment/edit detected"| B3["2c. /sync-ticket\n(Surgical Delta Sync)"]
     B --> C["3. /teach-me\n(Deep plain-English walkthrough)"]
@@ -187,6 +189,19 @@ flowchart LR
   /bearings
   ```
 - **What You Get**: Runs the slot-aware Jira drift check (`node dashboard/jira-sync.mjs check --slot-aware`, making zero Jira calls if the current morning, afternoon, or night slot already ran) and opens with a **"Jira Updates Detected (Action Needed)"** callout if any refined ticket has unread Jira comments or edits. Then gives a 30-second summary of all active tickets in `.scratch/work/`, which requirements are `GREEN` vs. `RED` (blocked on Product), `.wiki/` health, and the exact recommended build order.
+
+---
+
+### Stage 2a (optional first step): Get Interviewed on the Ticket (`/grill-ticket`)
+Use this before `/refine-story` when you want to make the ticket's decisions yourself instead of reading them in a finished brief.
+- **Recommended Model**: Tier Standard (Tier Deep for an Epic)
+- **Prompt**:
+  ```text
+  /grill-ticket BS-3799
+  ```
+- **What happens**: The agent reads the ticket, the wiki, and the code first, and never asks you anything those can answer. Then it asks one question per turn, each with a recommended answer you can accept by replying **yes**. If your answer is vague ("probably", "same as usual", or a case left out), it restates one concrete reading and asks you to confirm it before writing anything down. **Don't know** is fine: with your agreement it becomes a Product Owner question, and your recommendation becomes the fallback. Decisions that belong to Product are never recorded as settled, even when you answer them.
+- **Glossary and ADRs**: When a term settles, or a decision is hard to reverse, surprising without context, and a real trade-off, the agent shows you a draft glossary entry or a provisional ADR and writes it only after you confirm the wording.
+- **Files**: `.scratch/work/<TICKET-ID>/grill-log.md` holds the open, settled, and routed decisions, so you can stop and resume. When no brief exists yet, run `/refine-story` next: it reads the log. When a brief already exists, `/grill-ticket` applies the decisions to `brief.md` and `po-questions.md` itself.
 
 ---
 
@@ -376,6 +391,7 @@ Skills name a capability tier. You pick the concrete model in whichever tool you
 | :--- | :--- | :--- | :--- |
 | `/bearings`, `/wiki-lint`, `/extract-architecture repo-map` | **Fast** | Rarely needed | Not needed |
 | `/teach-me` | **Fast** | Deep multi-composable SSR hydration flows | Complex cross-repo architecture debugging |
+| `/grill-ticket` | **Standard** | Interviewing across an Epic | Not needed |
 | `/refine-story` | **Standard** | Reconciling 3–9 sibling stories in an Epic | Reconciling **10+ stories** with conflicting prototype & edit histories |
 | `/triage-bug` | **Standard** | Multi-repo regressions or deep blast-radius RCA | Nuxt 2 `ssrRef` hydration bugs, **2+ repos**, or **checkout/payment** (Adyen, CycleScheme, JobRad) defects |
 | `/technical-analysis` | **Standard** | High blast-radius shared composable changes | Specs spanning **2+ repositories** (`vsf` + `cornerstone` + `integrations`) |
