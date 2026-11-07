@@ -1106,3 +1106,18 @@
 - **Pages updated**: `.wiki/architecture/brompton-cornerstone.md` (subscription country matching and fill retry, `brompton-cornerstone` @ `8f8f586d`), `.wiki/domain/page-surfaces.md` (no Category field, `brompton-vsf` @ `81ca1423`).
 - **Open**: BS-3795 Austria and BS-3622 Global dropdown PO questions; BS-3808 still blocked on PO. BS-3811 AC5 now rests on the BS-3799 decision and needs confirming. BS-3810, BS-3812 and BS-3801 may still describe the scrapped block or a market hide.
 - **Note**: BS-3804 and BS-3892 subagents ran the Jira ack themselves, against instructions.
+
+---
+
+## [2026-11-07] evolve | Document the dashboard's unattended startup sync in Layer 3
+- **Mode**: `feature`
+- **Why**: PR #30 added `dashboard/auto-sync.mjs`, which runs `/sync-ticket` unattended when the dashboard starts. `AGENTS.md` still said Jira detection never edits ticket documents, and the skill described only the manual flow.
+- **Layer 3 Files Updated**:
+  - `AGENTS.md` §5 Jira Drift Alerts: the check stays read-only toward documents, plus a new Startup auto-sync bullet covering scope (Scout Mode, contract-grouped subagents, per-run cap, one model and effort for the whole run) and the off switch.
+  - `.cursor/skills/sync-ticket/SKILL.md`, mirrored to `.claude/skills/sync-ticket/SKILL.md` by `scripts/setup-workspace.ps1`:
+    - §2 notes the auto-sync.
+    - New Mode 3 lists what the `ticket-syncer` subagent does differently: early stop on chatter, MCP reads only, no checkpoint or Step 6b question, inline Step 4 as the stated rule 8 exception, folder-scoped writes, and `ack-local`.
+    - §5 documents `node dashboard/jira-sync.mjs ack-local BS-XXXX`.
+  - `README.md`: the dashboard bullet names the startup sync.
+- **Safety core**: unchanged. Jira stays read-only, the run uses `BROMPTON_RUN_MODE=scout`, and its subagents are denied the full Jira check and ack.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
