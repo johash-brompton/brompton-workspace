@@ -1121,3 +1121,19 @@
   - `README.md`: the dashboard bullet names the startup sync.
 - **Safety core**: unchanged. Jira stays read-only, the run uses `BROMPTON_RUN_MODE=scout`, and its subagents are denied the full Jira check and ack.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+---
+
+## [2026-11-07] evolve | Remove the timed Jira check; sync only at dashboard start and on Sync now
+- **Mode**: `feature`
+- **Why**: The 3x-daily slot check only flagged tickets, and it ran beside the startup auto-sync, so two paths read Jira with different engines and rules. The developer wanted one path: the startup sync, plus a button that runs the same sync on demand.
+- **Code**:
+  - `dashboard/server.mjs`: the one-minute slot timer and the slot check before startup are gone. A new `POST /api/jira/sync` starts the same run (409 while one is running), and `GET /api/jira/status` returns `getCheckStatus()` with the auto-sync status.
+  - `dashboard/jira-sync.mjs`: `JIRA_CHECK_SLOTS`, `JIRA_CHECK_ENGINE`, `JIRA_CHECK_AGENT_MODEL`, `_jira-schedule.json`, slot retry and skip logic, and the Cursor CLI read path are removed. Jira reads go only through the Claude Code CLI. `runCheck` now takes the chosen tickets only. The CLI keeps `check BS-XXXX`, `ack`, `ack-local`, and `status`. New baselines no longer write `jiraSync.lastCheckedSlot`. `agentBin` stays, because dashboard bot runs still use the Cursor CLI.
+  - `dashboard/auto-sync.mjs`: `freshCheck` is replaced by `manual`. `JIRA_AUTO_SYNC=off` skips only the startup run. An in-process guard refuses a second run, and the status records `trigger`. Tickets with no Jira baseline now go to the confirm read, because the slot check that used to create their baseline no longer exists.
+  - `dashboard/public/app.js`: the bell's **Check now** becomes **Sync now**, and the slot and next-check lines are removed.
+  - `package.json`: `npm run jira:check` removed.
+- **Layer 3 Files Updated**: `AGENTS.md` §5; `.cursor/skills/sync-ticket`, `bearings`, `technical-analysis`, `implement-ticket` (drift gates now run `check <TICKET-ID>`; `/bearings` reads manifests and `_auto-sync.json` with no Jira call), mirrored by `scripts/setup-workspace.ps1`; `.scratch/work/_templates/manifest.schema.json` (`lastCheckedSlot` removed); `README.md`, `USAGE_GUIDE.md`, `HANDOVER.md`, `.env.example`.
+- **Tests**: slot and engine tests removed. New `auto-sync.test.mjs` cases cover the off switch versus Sync now, the second-click refusal, and the baseline for a ticket that has none, and each fails when its line is reverted. `verify-workspace.mjs` drops the schedule-file restore.
+- **Safety core**: unchanged. Jira stays read-only, and no guard or `gh` policy changed.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.

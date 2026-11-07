@@ -155,7 +155,7 @@ const testCases = [
   },
   {
     name: 'Allows read-only Jira GET check',
-    input: { tool_input: { command: 'node dashboard/jira-sync.mjs check --slot-aware' } },
+    input: { tool_input: { command: 'node dashboard/jira-sync.mjs check BS-3800' } },
     expectedDecision: 'allow',
     schema: 'claude',
   },
@@ -385,10 +385,6 @@ async function runJiraSyncTests() {
   }
 
   const priorEnv = process.env.BROMPTON_TEST_MCP_JSON;
-  const priorSchedule = fs.existsSync(path.join(workDir, '_jira-schedule.json'))
-    ? fs.readFileSync(path.join(workDir, '_jira-schedule.json'), 'utf8')
-    : null;
-
   try {
     fs.mkdirSync(verifyTicketDir, { recursive: true });
     fs.writeFileSync(
@@ -408,7 +404,7 @@ async function runJiraSyncTests() {
     );
 
     process.env.BROMPTON_TEST_MCP_JSON = baselineFixture;
-    const first = await jiraMod.runCheck({ force: true, ticketId: verifyTicketId });
+    const first = await jiraMod.runCheck({ ticketId: verifyTicketId });
     const m1 = JSON.parse(fs.readFileSync(verifyManifestPath, 'utf8'));
     if (first.checkedCount === 1 && m1.jiraSync?.lastSyncedAt) {
       pass('Fixture baseline creates jiraSync on first check');
@@ -417,7 +413,7 @@ async function runJiraSyncTests() {
     }
 
     process.env.BROMPTON_TEST_MCP_JSON = changedFixture;
-    const second = await jiraMod.runCheck({ force: true, ticketId: verifyTicketId });
+    const second = await jiraMod.runCheck({ ticketId: verifyTicketId });
     const m2 = JSON.parse(fs.readFileSync(verifyManifestPath, 'utf8'));
     if (m2.jiraSync?.stale === true && (m2.jiraSync.pendingChanges || []).some((c) => c.type === 'AC_UPDATED')) {
       pass('Fixture field change sets jiraSync.stale');
@@ -427,7 +423,7 @@ async function runJiraSyncTests() {
 
     process.env.BROMPTON_TEST_MCP_JSON = path.join(WORKSPACE, 'scripts', 'fixtures', 'jira-mcp-invalid.json');
     fs.writeFileSync(process.env.BROMPTON_TEST_MCP_JSON, '{not-json');
-    const bad = await jiraMod.runCheck({ force: true, ticketId: verifyTicketId });
+    const bad = await jiraMod.runCheck({ ticketId: verifyTicketId });
     if (bad.errors?.length && bad.checkedCount === 0) {
       pass('Invalid MCP fixture returns errors and checks zero tickets');
     } else {
@@ -443,9 +439,6 @@ async function runJiraSyncTests() {
       fs.rmSync(path.join(WORKSPACE, 'scripts', 'fixtures', 'jira-mcp-invalid.json'), { force: true });
     } catch {
       // ignore
-    }
-    if (priorSchedule != null) {
-      fs.writeFileSync(path.join(workDir, '_jira-schedule.json'), priorSchedule);
     }
   }
 }

@@ -220,3 +220,80 @@ test('ack-local takes the stored Jira read as the baseline without reading Jira'
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ---------------------------------------------------------------------------
+// Startup run vs. the bell's Sync now button (no scheduled check exists)
+// ---------------------------------------------------------------------------
+
+import { runAutoSync } from './auto-sync.mjs';
+
+async function withSyncSandbox(manifests, { probe, mcp }, fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-sync-run-'));
+  for (const m of manifests) {
+    fs.mkdirSync(path.join(dir, m.ticketId));
+    fs.writeFileSync(path.join(dir, m.ticketId, 'manifest.json'), JSON.stringify(m));
+  }
+  fs.writeFileSync(path.join(dir, '_probe.json'), JSON.stringify(probe));
+  fs.writeFileSync(path.join(dir, '_mcp.json'), JSON.stringify(mcp));
+  const keys = ['BROMPTON_TEST_SCRATCH_DIR', 'BROMPTON_TEST_PROBE_JSON', 'BROMPTON_TEST_MCP_JSON', 'JIRA_AUTO_SYNC'];
+  const prev = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  process.env.BROMPTON_TEST_SCRATCH_DIR = dir;
+  process.env.BROMPTON_TEST_PROBE_JSON = path.join(dir, '_probe.json');
+  process.env.BROMPTON_TEST_MCP_JSON = path.join(dir, '_mcp.json');
+  process.env.JIRA_AUTO_SYNC = 'off';
+  try {
+    return await fn(dir);
+  } finally {
+    for (const k of keys) {
+      if (prev[k] === undefined) delete process.env[k];
+      else process.env[k] = prev[k];
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const emptyJira = { probe: { updated: {}, missing: [] }, mcp: { cloudId: '', tickets: {}, epics: {} } };
+
+test('JIRA_AUTO_SYNC=off skips the startup run but Sync now still runs', async () => {
+  await withSyncSandbox([], emptyJira, async () => {
+    const startup = await runAutoSync();
+    assert.equal(startup.skipped, 'JIRA_AUTO_SYNC is off');
+    const manual = await runAutoSync({ manual: true });
+    assert.equal(manual.state, 'done');
+    assert.equal(manual.trigger, 'manual');
+  });
+});
+
+test('a second Sync now click while a run is in flight is refused', async () => {
+  await withSyncSandbox([], emptyJira, async () => {
+    const first = runAutoSync({ manual: true });
+    const second = await runAutoSync({ manual: true });
+    assert.equal(second.skipped, 'a sync is already running');
+    assert.equal((await first).state, 'done');
+  });
+});
+
+test('a ticket with no Jira baseline gets one from the confirm read', async () => {
+  const updated = '2026-11-01T10:00:00.000+0000';
+  await withSyncSandbox(
+    [{ ticketId: 'BS-9101', title: 'No baseline yet', status: 'REFINED' }],
+    {
+      probe: { updated: { 'BS-9101': updated }, missing: [] },
+      mcp: {
+        cloudId: '',
+        tickets: {
+          'BS-9101': { issueUpdated: updated, summary: 'S', description: 'D', acceptanceCriteria: null, storyNotes: null, comments: [] },
+        },
+        epics: {},
+      },
+    },
+    async (dir) => {
+      const status = await runAutoSync({ manual: true });
+      assert.equal(status.state, 'done');
+      const m = JSON.parse(fs.readFileSync(path.join(dir, 'BS-9101', 'manifest.json'), 'utf8'));
+      assert.equal(m.jiraSync.issueUpdated, updated);
+      assert.equal(m.jiraSync.stale, false);
+      assert.equal('lastCheckedSlot' in m.jiraSync, false);
+    }
+  );
+});

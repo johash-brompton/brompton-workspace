@@ -12,7 +12,7 @@ import {
   resolveClaudeLaunch,
   writeAtlassianMcpConfig,
 } from './claude-cli.mjs';
-import { jiraEngineOrder, parseAgentMcpPayload, parseEngine } from './jira-sync.mjs';
+import { parseAgentMcpPayload } from './jira-sync.mjs';
 
 function valuesAfter(args, flag) {
   const start = args.indexOf(flag) + 1;
@@ -72,17 +72,6 @@ test('the MCP config reuses the workspace Atlassian entry and only that server',
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('engine order: auto tries Cursor then Claude, explicit engines use one', () => {
-  const both = { agentBin: 'agent', claudeBin: 'claude' };
-  assert.deepEqual(jiraEngineOrder({ ...both, engine: 'auto' }), ['cursor', 'claude']);
-  assert.deepEqual(jiraEngineOrder({ ...both, engine: 'claude' }), ['claude']);
-  assert.deepEqual(jiraEngineOrder({ ...both, engine: 'cursor' }), ['cursor']);
-  assert.deepEqual(jiraEngineOrder({ agentBin: null, claudeBin: 'claude', engine: 'auto' }), ['claude']);
-  assert.deepEqual(jiraEngineOrder({ agentBin: null, claudeBin: null, engine: 'auto' }), []);
-  assert.equal(parseEngine('Claude'), 'claude');
-  assert.equal(parseEngine('something'), 'auto');
 });
 
 test('a Claude is_error result fails with its reason instead of a parse error', () => {

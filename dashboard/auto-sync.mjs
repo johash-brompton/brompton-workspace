@@ -1,8 +1,9 @@
-// Unattended Jira sync that runs once when the dashboard starts.
+// Unattended Jira sync. It runs once when the dashboard starts (unless JIRA_AUTO_SYNC=off) and
+// again whenever someone clicks Sync now in the notification bell. There is no timed schedule.
 //
 //   1. Probe   – one cheap Jira search (updated time only) finds tickets and epics that moved.
-//   2. Confirm – the normal fingerprint read runs on those tickets only, so a status or
-//                assignee change does not count as a requirement change.
+//   2. Confirm – the normal fingerprint read runs on those tickets (and on any ticket with no
+//                baseline yet), so a status or assignee change does not count as a requirement change.
 //   3. Plan    – tickets that need a sync are grouped by cross-story contract links. Groups share
 //                no files and run in parallel; tickets inside a group run one at a time.
 //   4. Sync    – a headless Claude Code lead agent launches one `ticket-syncer` subagent per ticket.
@@ -175,7 +176,7 @@ export function topLevelJsonObjects(text) {
 
 /**
  * Tickets whose Jira `updated` time (or their epic's) differs from the stored baseline.
- * A ticket with no baseline is left to the scheduled check, which creates one.
+ * A ticket with no baseline goes to the confirm read, which creates one.
  */
 export function changedFromProbe(manifests, updated) {
   const changed = [];
@@ -529,20 +530,37 @@ export async function readStatus() {
   return status;
 }
 
+let inFlight = false;
+
+/** True while this process is inside runAutoSync. */
+export function isAutoSyncRunning() {
+  return inFlight;
+}
+
 /**
- * @param {{ freshCheck?: boolean, guard?: (fn: () => Promise<any>) => Promise<any>, log?: (msg: string) => void }} opts
- * freshCheck: a full scheduled check just ran, so the probe and confirm read are skipped.
+ * @param {{ manual?: boolean, guard?: (fn: () => Promise<any>) => Promise<any>, log?: (msg: string) => void }} opts
+ * manual: started by the bell's Sync now button or the CLI. JIRA_AUTO_SYNC=off skips only the startup run.
  * guard: wraps the short Jira reads (the dashboard uses it to silence its file watcher).
  * onStatus: called after each stage with the status the dashboard shows.
  */
-export async function runAutoSync({ freshCheck = false, guard = (fn) => fn(), log = () => {}, onStatus = () => {} } = {}) {
+export async function runAutoSync({ manual = false, guard = (fn) => fn(), log = () => {}, onStatus = () => {} } = {}) {
+  if (inFlight) return { skipped: 'a sync is already running' };
+  inFlight = true;
+  try {
+    return await runAutoSyncOnce({ manual, guard, log, onStatus });
+  } finally {
+    inFlight = false;
+  }
+}
+
+async function runAutoSyncOnce({ manual, guard, log, onStatus }) {
   const base = loadEnvConfig();
   const run = base.autoSync;
-  if (!run.enabled) return { skipped: 'JIRA_AUTO_SYNC is off' };
+  if (!run.enabled && !manual) return { skipped: 'JIRA_AUTO_SYNC is off' };
   const claudeBin = base.claudeBin || resolveClaudeBinSync();
   if (!claudeBin && !process.env.BROMPTON_TEST_PROBE_JSON) return { skipped: 'Claude Code CLI not found' };
-  const cfg = { ...base, engine: 'claude', claudeBin, claudeModel: run.model, claudeEffort: run.effort };
-  const cfgOverrides = { engine: 'claude', claudeBin, claudeModel: run.model, claudeEffort: run.effort };
+  const cfg = { ...base, claudeBin, claudeModel: run.model, claudeEffort: run.effort };
+  const cfgOverrides = { claudeBin, claudeModel: run.model, claudeEffort: run.effort };
 
   // One run at a time across every dashboard and terminal on this machine.
   const prev = await readStatusFile();
@@ -554,6 +572,7 @@ export async function runAutoSync({ freshCheck = false, guard = (fn) => fn(), lo
   const status = {
     state: 'probing',
     pid: process.pid,
+    trigger: manual ? 'manual' : 'startup',
     startedAt: new Date().toISOString(),
     model: run.model,
     effort: run.effort,
@@ -576,22 +595,19 @@ export async function runAutoSync({ freshCheck = false, guard = (fn) => fn(), lo
       if (!claudeAtlassianIsReady(listed.stdout)) throw new Error('Claude Code CLI has no connected Atlassian MCP server');
     }
 
-    let changed = [];
-    if (!freshCheck) {
-      const manifests = readManifests(await listCheckableTicketIds());
-      const probe = await guard(() => runProbe(cfg, run, probeKeys(manifests)));
-      status.costUsd.probe = probe.cost;
-      const found = changedFromProbe(manifests, probe.data.updated || {});
-      changed = found.changed;
-      await step('confirming', { probe: { ...found, missing: probe.data.missing || [] } });
-      log(`probe: ${changed.length} moved in Jira${changed.length ? ` (${changed.join(', ')})` : ''}`);
-    }
+    const manifests = readManifests(await listCheckableTicketIds());
+    const probe = await guard(() => runProbe(cfg, run, probeKeys(manifests)));
+    status.costUsd.probe = probe.cost;
+    const found = changedFromProbe(manifests, probe.data.updated || {});
+    const changed = found.changed;
+    await step('confirming', { probe: { ...found, missing: probe.data.missing || [] } });
+    log(`probe: ${changed.length} moved in Jira${changed.length ? ` (${changed.join(', ')})` : ''}`);
     // Stale tickets flagged before pendingLive existed need one read so they can be acked locally.
     const manifestsNow = readManifests(await listCheckableTicketIds());
     const needRead = [...manifestsNow]
       .filter(([, m]) => m.jiraSync?.stale && !canAcknowledgeLocally(m.jiraSync))
       .map(([id]) => id);
-    const confirmIds = [...new Set([...changed, ...needRead])];
+    const confirmIds = [...new Set([...changed, ...found.noBaseline, ...needRead])];
     if (confirmIds.length) {
       const checked = await guard(() => runCheck({ ticketIds: confirmIds, cfgOverrides }));
       if (checked.errors?.length) log(`confirm read: ${checked.errors.length} error(s)`);
@@ -666,7 +682,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
       const plan = await currentPlan();
       console.log(plan.groups.length ? formatPlan(plan) : 'Nothing to sync.');
     } else if (cmd === 'run') {
-      console.log(JSON.stringify(await runAutoSync({ log: (m) => console.error(`[auto-sync] ${m}`) }), null, 2));
+      console.log(JSON.stringify(await runAutoSync({ manual: true, log: (m) => console.error(`[auto-sync] ${m}`) }), null, 2));
     } else {
       console.error('Usage: node dashboard/auto-sync.mjs plan | run');
       process.exit(2);

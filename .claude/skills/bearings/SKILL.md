@@ -15,7 +15,7 @@ The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Fast | Oper
 Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 1: Scan all ticket folders in `.scratch/work/*/` (read `manifest.json`) and any legacy root ticket folders (`BS-*`)
-- [ ] Step 1b: Jira updates — run `node dashboard/jira-sync.mjs check --slot-aware` (one Cursor CLI + Atlassian MCP read per morning/afternoon/night slot; a slot that already ran makes zero calls). If the CLI is missing or the check errors, read `jiraSync` from each manifest and mention `lastError` from `node dashboard/jira-sync.mjs status`. Never edit documents here.
+- [ ] Step 1b: Jira updates — read `jiraSync` (`stale`, `pendingChanges`, `lastError`) from each manifest and the last sync run from `.scratch/work/_auto-sync.json` (`state`, `finishedAt`, `result`). Jira syncs only at dashboard start and on the bell's **Sync now**, so when that run failed, was interrupted, or finished before today, tell the user to click Sync now. Make no Jira read here and never edit documents.
 - [ ] Step 2: Read `.wiki/INDEX.md` and the latest 3 entries in `.wiki/LOG.md`
 - [ ] Step 3: Check if live repositories (`brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`) are present in workspace
 - [ ] Step 4: Output the 4-Part Colleague Bearings Digest

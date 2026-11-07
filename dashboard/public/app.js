@@ -4096,10 +4096,10 @@ function toggleDrawer(open) {
 }
 
 // ---------------------------------------------------------------------------
-// Notification bell: Jira story updates found by the 3x-daily check
+// Notification bell: Jira story updates found by the startup and Sync now runs
 // ---------------------------------------------------------------------------
 
-const notifState = { open: false, status: null, checking: false, autoSync: null };
+const notifState = { open: false, status: null, starting: false, autoSync: null };
 
 // ---------------------------------------------------------------------------
 // Background auto-sync (dashboard/auto-sync.mjs): a pill beside the bell while it runs and
@@ -4240,7 +4240,7 @@ function renderAutoSyncSection() {
   }
   if (s.error) rows.push(`<li class="auto-sync-fail">${escapeHtml(s.error)}</li>`);
   if (s.state === 'interrupted') {
-    rows.push('<li class="auto-sync-fail">The dashboard stopped before the sync finished. It runs again on the next start.</li>');
+    rows.push('<li class="auto-sync-fail">The dashboard stopped before the sync finished. Click Sync now to run it again.</li>');
   }
   const cost = Object.values(s.costUsd || {}).filter((v) => typeof v === 'number');
   const costLine = cost.length ? ` · cost $${cost.reduce((x, y) => x + y, 0).toFixed(2)}` : '';
@@ -4305,10 +4305,6 @@ async function fetchJiraStatus() {
   renderNotifications();
 }
 
-function formatSlotName(name = '') {
-  return name ? name.charAt(0).toUpperCase() + name.slice(1) : '';
-}
-
 function formatNotifTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -4333,23 +4329,12 @@ function renderNotifications() {
   if (!notifState.open) return;
 
   const st = notifState.status;
-  const slotLine = st?.slots?.length
-    ? st.slots.map((s) => `${formatSlotName(s.name)} ${s.time}`).join(' · ')
-    : 'Morning 09:00 · Afternoon 14:00 · Night 20:00';
-  const lastLine = st?.lastCheckedAt ? `Last checked ${formatNotifTime(st.lastCheckedAt)}` : 'Not checked yet';
-  const nextLine = st?.nextSlot
-    ? `Next: ${formatSlotName(st.nextSlot.name)} ${st.nextSlot.time}${st.nextSlot.day === 'tomorrow' ? ' (tomorrow)' : ''}`
-    : '';
-  const lastErr =
-    st?.lastError && st.configured !== false
-      ? `<p class="notif-note notif-error">Last check failed: ${escapeHtml(st.lastError)}. ${escapeHtml(
-          jiraCheckFailureHint(st.lastError)
-        )}</p>`
-      : '';
   const unconfigured =
     st && st.configured === false
-      ? `<p class="notif-note">The dashboard cannot find a CLI to read Jira. Install the Cursor CLI (<code>agent</code>, then <code>agent login</code> and the Atlassian plugin) or the Claude Code CLI (<code>claude</code>, then sign in and authenticate <code>atlassian</code> under <code>/mcp</code>). Optional: set <code>CURSOR_AGENT_BIN</code> or <code>CLAUDE_CLI_BIN</code> in <code>.env</code> if it is not on PATH.</p>`
+      ? `<p class="notif-note">The dashboard cannot find the Claude Code CLI to read Jira. Install it (<code>claude</code>), sign in, and authenticate <code>atlassian</code> under <code>/mcp</code>. Set <code>CLAUDE_CLI_BIN</code> in <code>.env</code> if it is not on PATH.</p>`
       : '';
+  const syncRunning = notifState.starting || autoSyncIsRunning(notifState.autoSync);
+  const lastSyncFailed = ['failed', 'interrupted'].includes(notifState.autoSync?.state);
 
   const cards = items.length
     ? items
@@ -4408,77 +4393,40 @@ function renderNotifications() {
           </div>`;
         })
         .join('')
-    : st?.lastError
-      ? `<div class="notif-empty">The Jira check failed, so these stories were not compared with Jira.${
-          nextLine ? `<br/><span class="text-muted">${escapeHtml(nextLine)}</span>` : ''
-        }</div>`
-      : `<div class="notif-empty">All refined stories are up to date with Jira.${
-          nextLine ? `<br/><span class="text-muted">${escapeHtml(nextLine)}</span>` : ''
-        }</div>`;
+    : lastSyncFailed
+      ? '<div class="notif-empty">The last sync did not finish, so these stories were not compared with Jira.</div>'
+      : '<div class="notif-empty">All refined stories are up to date with Jira as of the last sync.</div>';
 
   panel.innerHTML = `
     <div class="notif-panel-head">
       <div>
         <strong>Story update notifications</strong>
-        <div class="notif-schedule">${escapeHtml(slotLine)}</div>
-        <div class="notif-schedule">${escapeHtml(lastLine)}${nextLine && items.length ? ` · ${escapeHtml(nextLine)}` : ''}</div>
+        <div class="notif-schedule">Jira syncs when the dashboard starts and when you click Sync now.</div>
       </div>
-      <button type="button" class="btn btn-secondary btn-xs" id="notifCheckNowBtn" ${notifState.checking ? 'disabled' : ''}>${
-        notifState.checking ? 'Checking...' : 'Check now'
+      <button type="button" class="btn btn-secondary btn-xs" id="notifSyncNowBtn" ${syncRunning ? 'disabled' : ''}>${
+        syncRunning ? 'Syncing...' : 'Sync now'
       }</button>
     </div>
     ${renderAutoSyncSection()}
     ${unconfigured}
-    ${lastErr}
     <div class="notif-feed">${cards}</div>
   `;
 }
 
-function jiraCheckFailureHint(message) {
-  const m = String(message || '').toLowerCase();
-  if (/out of usage|usage limit|increase your limit|actionrequirederror|increase limits/.test(m)) {
-    return (
-      'This is a Cursor usage limit on your account, not a Jira or login problem. ' +
-      'Wait for your quota to reset, ask your admin for more usage, or set JIRA_CHECK_AGENT_MODEL=auto (or composer-2.5) in .env and restart the dashboard.'
-    );
-  }
-  if (/sandbox/.test(m) && (/not available|macos|linux/.test(m))) {
-    return 'Restart the dashboard so it runs the Windows-compatible agent settings, then use Check now.';
-  }
-  if (/workspace directory does not exist/.test(m)) {
-    return 'The CLI received a broken workspace path — restart the dashboard after updating, then use Check now.';
-  }
-  if (/not found|login|auth|unauthorized|401|403/.test(m)) {
-    return 'Run agent login, confirm the Atlassian connection is read-only in Cursor, then use Check now.';
-  }
-  return 'Run agent login, confirm the Atlassian connection is read-only in Cursor, then use Check now.';
-}
-
-async function runJiraCheckNow() {
-  if (notifState.checking) return;
-  notifState.checking = true;
+/** Starts the same sync the dashboard runs at startup. Progress arrives through the auto-sync status. */
+async function runJiraSyncNow() {
+  if (notifState.starting || autoSyncIsRunning(notifState.autoSync)) return;
+  notifState.starting = true;
   renderNotifications();
   try {
-    const res = await fetch('/api/jira/check', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ force: true }),
-    });
-    const data = await res.json();
-    if (!res.ok) showToast(data.error || 'Jira check failed');
-    else if (!data.configured) {
-      showToast('No Jira CLI found. Sign in to the Cursor CLI (agent) or the Claude Code CLI (claude) and connect Atlassian MCP.');
-    } else if (data.skippedBySchedule) {
-      showToast('Jira check skipped (already ran for this time slot). Try again after the next slot.');
-    } else if (data.errors?.length) {
-      const detail = data.errors[0]?.error ? `: ${data.errors[0].error}` : '';
-      showToast(`Jira check failed${detail}`);
-    } else showToast(`Checked ${data.checkedCount} stories, ${data.staleTickets.length} updated`);
+    const res = await fetch('/api/jira/sync', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) showToast(data.error || 'Jira sync could not start');
+    else showToast('Jira sync started');
   } catch {
-    showToast('Jira check failed');
+    showToast('Jira sync could not start');
   }
-  notifState.checking = false;
-  await fetchOverview();
+  notifState.starting = false;
   await fetchJiraStatus();
 }
 
@@ -4517,8 +4465,8 @@ function setupNotificationListeners() {
     const copyBtn = e.target.closest('[data-notif-copy]');
     const openBtn = e.target.closest('[data-notif-open]');
     const dismissBtn = e.target.closest('[data-notif-dismiss]');
-    if (e.target.closest('#notifCheckNowBtn')) {
-      runJiraCheckNow();
+    if (e.target.closest('#notifSyncNowBtn')) {
+      runJiraSyncNow();
     } else if (copyBtn) {
       const cmd = `/sync-ticket ${copyBtn.getAttribute('data-notif-copy')}`;
       copyToClipboard(cmd, `Copied "${cmd}" for Agent Chat`, copyBtn);

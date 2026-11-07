@@ -1,10 +1,10 @@
 // Read-only Jira drift detector for the Brompton workspace.
-// Zero npm dependencies. Reads Jira through the Atlassian MCP via the Cursor CLI or the
-// Claude Code CLI (JIRA_CHECK_ENGINE=cursor|claude|auto; no Jira API token).
+// Zero npm dependencies. Reads Jira through the Atlassian MCP via the Claude Code CLI (no Jira API token).
 //
-// Used by dashboard/server.mjs (3x-daily scheduler + API) and by agents via the CLI:
-//   node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX]
+// Used by dashboard/auto-sync.mjs (the startup and Sync now run) and by agents via the CLI:
+//   node dashboard/jira-sync.mjs check BS-XXXX
 //   node dashboard/jira-sync.mjs ack BS-XXXX
+//   node dashboard/jira-sync.mjs ack-local BS-XXXX
 //   node dashboard/jira-sync.mjs status
 //
 // A change never rewrites brief.md, po-questions.md, the tech specs, or the Implementation Blueprint. It only sets
@@ -15,7 +15,6 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { spawnAgentProcess } from './cursor-cli.mjs';
 import {
   buildClaudeReadArgs,
   claudeAtlassianIsReady,
@@ -32,12 +31,9 @@ const SCRATCH_WORK_DIR = path.join(WORKSPACE_ROOT, '.scratch', 'work');
 function scratchDir() {
   return process.env.BROMPTON_TEST_SCRATCH_DIR || SCRATCH_WORK_DIR;
 }
-const SCHEDULE_FILE = path.join(SCRATCH_WORK_DIR, '_jira-schedule.json');
 const LOCK_FILE = path.join(SCRATCH_WORK_DIR, '_jira-check.lock');
 const PROMPT_TEMPLATE = path.join(path.dirname(__filename), 'jira-mcp-read.md');
 
-const DEFAULT_SLOTS = '09:00,14:00,20:00';
-const SLOT_NAMES = ['morning', 'afternoon', 'night'];
 const TARGETS_ALL = [
   'brief.md',
   'po-questions.md',
@@ -47,19 +43,17 @@ const TARGETS_ALL = [
 ];
 
 const MCP_TIMEOUT_MS = 4 * 60 * 1000;
-const MCP_RETRY_DELAY_MS = 15 * 60 * 1000;
-export const MCP_MAX_RETRIES_PER_SLOT = 3;
 /**
  * A lock is stale, even with a live pid, once it outlives the longest run plus five minutes.
- * The longest run is both engines in `auto`: each a one-minute `mcp list` plus a full read.
+ * The longest run is a one-minute `claude mcp list` plus a full read.
  */
-export const LOCK_STALE_AFTER_MS = 2 * (MCP_TIMEOUT_MS + 60 * 1000) + 5 * 60 * 1000;
+export const LOCK_STALE_AFTER_MS = MCP_TIMEOUT_MS + 60 * 1000 + 5 * 60 * 1000;
 
 let cachedAgentBin = null;
 let cachedAgentBinKey = null;
 
 // ---------------------------------------------------------------------------
-// Config (.env) and schedule helpers
+// Config (.env)
 // ---------------------------------------------------------------------------
 
 export function loadEnvConfig() {
@@ -75,24 +69,21 @@ export function loadEnvConfig() {
     // no .env is fine
   }
   const get = (k, d = '') => process.env[k] || env[k] || d;
-  const agentBin = resolveAgentBinSync(get('CURSOR_AGENT_BIN', ''));
-  const engine = parseEngine(get('JIRA_CHECK_ENGINE', 'auto'));
-  const claudeBin = engine === 'cursor' ? null : resolveClaudeBinSync(get('CLAUDE_CLI_BIN', ''));
   const testFixture = process.env.BROMPTON_TEST_MCP_JSON;
   const cfg = {
-    agentBin,
-    engine,
-    claudeBin,
-    slots: parseSlots(get('JIRA_CHECK_SLOTS', DEFAULT_SLOTS)),
-    /** Cursor CLI --model for headless Jira reads (lightweight default; override in .env). */
-    agentModel: get('JIRA_CHECK_AGENT_MODEL', 'composer-2.5').trim(),
+    /** Cursor CLI for dashboard bot runs only. Jira reads go through the Claude Code CLI. */
+    agentBin: resolveAgentBinSync(get('CURSOR_AGENT_BIN', '')),
+    claudeBin: resolveClaudeBinSync(get('CLAUDE_CLI_BIN', '')),
     /** Claude Code CLI --model for headless Jira reads. */
     claudeModel: get('JIRA_CHECK_CLAUDE_MODEL', 'haiku').trim(),
     /** Claude Code CLI --effort for headless Jira reads. Empty means the CLI default. */
     claudeEffort: get('JIRA_CHECK_CLAUDE_EFFORT', '').trim(),
-    /** Startup auto-sync (dashboard/auto-sync.mjs). Every agent in it uses this model and effort. */
+    /**
+     * Auto-sync (dashboard/auto-sync.mjs), run at dashboard start and by the bell's Sync now button.
+     * Every agent in it uses this model and effort. `enabled` gates the startup run only.
+     */
     autoSync: {
-      enabled: !/^(0|off|false|no)$/i.test(get('JIRA_AUTO_SYNC', 'on').trim()),
+      enabled:!/^(0|off|false|no)$/i.test(get('JIRA_AUTO_SYNC', 'on').trim()),
       model: get('JIRA_AUTO_SYNC_MODEL', 'claude-sonnet-5-5').trim(),
       effort: get('JIRA_AUTO_SYNC_EFFORT', 'medium').trim(),
       maxParallel: Math.max(1, Number.parseInt(get('JIRA_AUTO_SYNC_MAX_PARALLEL', '4'), 10) || 4),
@@ -103,100 +94,23 @@ export function loadEnvConfig() {
     /** Cursor CLI --model for dashboard bot runs. Empty means the CLI default. */
     botModel: get('BROMPTON_BOT_MODEL', '').trim(),
   };
-  cfg.configured = jiraEngineOrder(cfg).length > 0 || Boolean(testFixture && fs.existsSync(testFixture));
+  cfg.configured = Boolean(cfg.claudeBin) || Boolean(testFixture && fs.existsSync(testFixture));
   return cfg;
 }
 
-const ENGINES = new Set(['cursor', 'claude', 'auto']);
-
-export function parseEngine(value) {
-  const v = String(value || '').trim().toLowerCase();
-  return ENGINES.has(v) ? v : 'auto';
-}
-
-/**
- * Engines to try, in order, for the configured JIRA_CHECK_ENGINE and installed CLIs.
- * `auto` keeps the Cursor CLI first and falls back to Claude when Cursor fails.
- */
-export function jiraEngineOrder(cfg) {
-  const order = [];
-  if (cfg.engine !== 'claude' && cfg.agentBin) order.push('cursor');
-  if (cfg.engine !== 'cursor' && cfg.claudeBin) order.push('claude');
-  return order;
-}
-
-export function parseSlots(text) {
-  const times = String(text)
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => /^\d{1,2}:\d{2}$/.test(s))
-    .map((s) => {
-      const [h, m] = s.split(':').map(Number);
-      return { minutes: h * 60 + m, time: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
-    })
-    .sort((a, b) => a.minutes - b.minutes);
-  const list = times.length ? times : parseSlots(DEFAULT_SLOTS);
-  return list.map((t, i) => ({ ...t, name: SLOT_NAMES[i] || `slot${i + 1}` }));
-}
-
-function localDateKey(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** Latest slot whose time has passed today, or null before the first slot. */
-export function getActiveSlot(slots, now = new Date()) {
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  let active = null;
-  for (const s of slots) if (s.minutes <= minutes) active = s;
-  return active ? { ...active, key: `${localDateKey(now)}:${active.name}` } : null;
-}
-
-export function getNextSlot(slots, now = new Date()) {
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  const next = slots.find((s) => s.minutes > minutes);
-  if (next) return { ...next, day: 'today' };
-  return { ...slots[0], day: 'tomorrow' };
-}
-
-export async function readSchedule() {
-  try {
-    return JSON.parse(await fsp.readFile(SCHEDULE_FILE, 'utf8'));
-  } catch {
-    return { lastCompletedSlot: null, lastCheckedAt: null, lastResult: null, lastError: null, slotRetry: null };
-  }
-}
-
-async function writeSchedule(data) {
-  await fsp.writeFile(SCHEDULE_FILE, JSON.stringify(data, null, 2) + '\n', 'utf8');
-}
-
-export async function getScheduleStatus() {
+/** Which CLI the Jira read would use. The last run's outcome lives in `.scratch/work/_auto-sync.json`. */
+export function getCheckStatus() {
   const cfg = loadEnvConfig();
-  const schedule = await readSchedule();
-  const now = new Date();
-  const active = getActiveSlot(cfg.slots, now);
-  const next = getNextSlot(cfg.slots, now);
   return {
     configured: cfg.configured,
-    agentBin: cfg.agentBin || null,
-    agentModel: cfg.agentModel || null,
-    engine: cfg.engine,
-    engineOrder: jiraEngineOrder(cfg),
     claudeBin: cfg.claudeBin || null,
     claudeModel: cfg.claudeModel || null,
-    slots: cfg.slots.map((s) => ({ name: s.name, time: s.time })),
-    activeSlotKey: active?.key || null,
-    lastCompletedSlot: schedule.lastCompletedSlot,
-    lastCheckedAt: schedule.lastCheckedAt,
-    lastError: schedule.lastError || null,
-    slotRetry: schedule.slotRetry || null,
-    nextSlot: { name: next.name, time: next.time, day: next.day },
-    upToDateForSlot: Boolean(active && schedule.lastCompletedSlot === active.key),
+    autoSyncOnStartup: cfg.autoSync.enabled,
   };
 }
 
 // ---------------------------------------------------------------------------
-// Cursor CLI + Atlassian MCP batch read
+// Cursor CLI lookup (dashboard bot runs) and Claude Code CLI + Atlassian MCP batch read
 // ---------------------------------------------------------------------------
 
 function windowsCursorAgentCandidates() {
@@ -495,97 +409,6 @@ export async function releaseLock() {
   }
 }
 
-function agentSandboxArgs() {
-  // Cursor sandbox is macOS/Linux only; Windows headless checks use allowlist mode instead.
-  return ['--sandbox', process.platform === 'win32' ? 'disabled' : 'enabled'];
-}
-
-function spawnAgentRead(prompt, agentBin, agentModel = '') {
-  const args = [
-    '-p',
-    '--output-format',
-    'json',
-    '--mode',
-    'ask',
-    '--trust',
-    '--approve-mcps',
-  ];
-  const model = String(agentModel || '').trim();
-  if (model) args.push('--model', model);
-  args.push(...agentSandboxArgs(), '--workspace', WORKSPACE_ROOT, prompt);
-  return new Promise((resolve, reject) => {
-    const child = spawnAgentProcess(agentBin, args, {
-      cwd: WORKSPACE_ROOT,
-      env: { ...process.env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    const timer = setTimeout(() => {
-      child.kill('SIGTERM');
-      reject(new Error(`Cursor CLI timed out after ${Math.round(MCP_TIMEOUT_MS / 60000)} minutes`));
-    }, MCP_TIMEOUT_MS);
-    child.stdout.on('data', (d) => {
-      stdout += d;
-    });
-    child.stderr.on('data', (d) => {
-      stderr += d;
-    });
-    child.on('error', (err) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      if (code !== 0) {
-        reject(new Error(`Cursor CLI exited ${code}: ${preview(stderr || stdout, 400)}`));
-        return;
-      }
-      resolve(stdout);
-    });
-  });
-}
-
-function runAgentCapture(agentBin, args, timeoutMs = MCP_TIMEOUT_MS) {
-  return new Promise((resolve, reject) => {
-    const child = spawnAgentProcess(agentBin, args, {
-      cwd: WORKSPACE_ROOT,
-      env: { ...process.env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    const timer = setTimeout(() => {
-      child.kill('SIGTERM');
-      reject(new Error(`Cursor CLI timed out after ${Math.round(timeoutMs / 1000)} seconds`));
-    }, timeoutMs);
-    child.stdout.on('data', (d) => {
-      stdout += d;
-    });
-    child.stderr.on('data', (d) => {
-      stderr += d;
-    });
-    child.on('error', (err) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      if (code !== 0) {
-        reject(new Error(`Cursor CLI exited ${code}: ${preview(stderr || stdout, 400)}`));
-        return;
-      }
-      resolve({ stdout, stderr });
-    });
-  });
-}
-
-function atlassianMcpIsReady(stdout) {
-  return String(stdout || '')
-    .split(/\r?\n/)
-    .some((line) => /atlassian/i.test(line) && /ready/i.test(line) && !/needsAuth/i.test(line));
-}
-
 /** @param {{ ticketId: string, parentEpicId?: string|null }[]} descriptors */
 export async function fetchFingerprintsViaMcp(cfg, descriptors) {
   if (process.env.BROMPTON_TEST_MCP_JSON) {
@@ -593,48 +416,18 @@ export async function fetchFingerprintsViaMcp(cfg, descriptors) {
     return payloadToFingerprintMap(descriptors, payload);
   }
 
-  const engines = jiraEngineOrder(cfg);
-  if (!engines.length) throw new Error(noEngineMessage(cfg));
+  if (!cfg.claudeBin) {
+    throw new Error('Claude Code CLI (claude) not found. Install it, run claude to sign in, or set CLAUDE_CLI_BIN.');
+  }
   if (!descriptors.length) return { fingerprints: new Map(), errors: [] };
 
   const locked = await acquireLock();
   if (!locked) throw new Error('Another Jira MCP check is already running');
-
-  const failures = [];
   try {
-    const prompt = buildPrompt(descriptors);
-    for (const engine of engines) {
-      try {
-        const payload =
-          engine === 'claude' ? await readViaClaude(cfg, prompt) : await readViaCursor(cfg, prompt);
-        if (failures.length) console.warn(`[jira] ${failures.join('; ')}; read succeeded with ${engine}`);
-        return payloadToFingerprintMap(descriptors, payload);
-      } catch (err) {
-        failures.push(`${engine}: ${err.message}`);
-      }
-    }
+    return payloadToFingerprintMap(descriptors, await readViaClaude(cfg, buildPrompt(descriptors)));
   } finally {
     await releaseLock();
   }
-  throw new Error(failures.length === 1 ? failures[0].replace(/^\w+: /, '') : `Jira check failed. ${failures.join(' | ')}`);
-}
-
-function noEngineMessage(cfg) {
-  if (cfg.engine === 'claude') {
-    return 'Claude Code CLI (claude) not found. Install it, run claude to sign in, or set CLAUDE_CLI_BIN.';
-  }
-  if (cfg.engine === 'cursor') {
-    return 'Cursor CLI (agent) not found. Run agent login and ensure agent is on PATH.';
-  }
-  return 'Neither the Cursor CLI (agent) nor the Claude Code CLI (claude) was found. Install one and sign in.';
-}
-
-async function readViaCursor(cfg, prompt) {
-  const listed = await runAgentCapture(cfg.agentBin, ['mcp', 'list'], 60_000);
-  if (!atlassianMcpIsReady(listed.stdout)) {
-    throw new Error('the Cursor CLI has no ready Atlassian MCP server. Run agent mcp login atlassian.');
-  }
-  return parseAgentMcpPayload(await spawnAgentRead(prompt, cfg.agentBin, cfg.agentModel));
 }
 
 async function readViaClaude(cfg, prompt) {
@@ -769,9 +562,9 @@ export function diffFingerprint(manifest, baseline, live) {
   return { changes, baselineMissing: false };
 }
 
-function baselineFields(live, nowIso, slotKey) {
+function baselineFields(live, nowIso) {
   const { comments, lastCommentPreview, ...rest } = live;
-  return { ...rest, lastSyncedAt: nowIso, lastCheckedAt: nowIso, lastCheckedSlot: slotKey || null };
+  return { ...rest, lastSyncedAt: nowIso, lastCheckedAt: nowIso };
 }
 
 // ---------------------------------------------------------------------------
@@ -854,7 +647,7 @@ function changesAfterCutoff(manifest, live, nowIso) {
   return pendingChanges;
 }
 
-export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
+export async function checkTicketWithLive(manifest, mPath, live) {
   const nowIso = new Date().toISOString();
   const existing = manifest.jiraSync;
   if (!isUsableFingerprint(live)) {
@@ -876,7 +669,7 @@ export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
 
   if (!existing || !existing.lastSyncedAt) {
     const cutoff = manifest.lastUpdated ? new Date(`${manifest.lastUpdated}T23:59:59`) : null;
-    const baseline = baselineFields(live, nowIso, slotKey);
+    const baseline = baselineFields(live, nowIso);
     const late = cutoff ? live.comments.filter((c) => new Date(c.updated) > cutoff) : [];
     const pendingChanges = late.map((c) => ({
       type: 'NEW_COMMENT',
@@ -898,12 +691,13 @@ export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
   const diff = diffFingerprint(manifest, existing, live);
   if (diff.baselineMissing) {
     const pendingChanges = changesAfterCutoff(manifest, live, nowIso);
-    manifest.jiraSync = { ...baselineFields(live, nowIso, slotKey), stale: true, pendingChanges };
+    manifest.jiraSync = { ...baselineFields(live, nowIso), stale: true, pendingChanges };
     await saveManifest(mPath, manifest);
     return { ticketId: manifest.ticketId, stale: true, changes: pendingChanges, baselineCreated: true };
   }
   const changes = diff.changes;
-  const merged = { ...existing, lastCheckedAt: nowIso, lastCheckedSlot: slotKey || existing.lastCheckedSlot || null };
+  const { lastCheckedSlot: _droppedSlot, ...kept } = existing;
+  const merged = { ...kept, lastCheckedAt: nowIso };
   if (changes.length > 0) {
     const seen = new Set((existing.pendingChanges || []).map((c) => `${c.type}|${c.timestamp}|${c.summary}`));
     const fresh = changes.filter((c) => !seen.has(`${c.type}|${c.timestamp}|${c.summary}`));
@@ -911,7 +705,7 @@ export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
     merged.stale = true;
     // The Jira state these pending changes were read from. acknowledgeLocal makes it the baseline
     // once the ticket is synced, so an ack needs no second Jira read and cannot be lost.
-    merged.pendingLive = baselineFields(live, nowIso, slotKey);
+    merged.pendingLive = baselineFields(live, nowIso);
   }
   manifest.jiraSync = merged;
   await saveManifest(mPath, manifest);
@@ -923,13 +717,13 @@ export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
   };
 }
 
-export async function checkTicket(cfg, ticketId, slotKey, liveCache) {
+export async function checkTicket(cfg, ticketId, liveCache) {
   const { path: mPath, data: manifest } = await readManifest(ticketId);
   let live = liveCache?.get(ticketId);
   if (!live) {
     live = await fetchFingerprint(cfg, ticketId, manifest.parentEpicId);
   }
-  return checkTicketWithLive(manifest, mPath, live, slotKey);
+  return checkTicketWithLive(manifest, mPath, live);
 }
 
 /** True when acknowledgeLocal can clear this ticket without reading Jira again. */
@@ -977,9 +771,8 @@ export async function acknowledgeTicket(ticketId) {
     if (!isUsableFingerprint(live)) {
       throw new Error(`Jira check failed for ${ticketId}: the read had no updated time or field text`);
     }
-    const active = getActiveSlot(cfg.slots);
     manifest.jiraSync = {
-      ...baselineFields(live, nowIso, active?.key),
+      ...baselineFields(live, nowIso),
       stale: false,
       pendingChanges: [],
     };
@@ -1005,7 +798,6 @@ export async function acknowledgeTickets(ids, cfgOverrides = null) {
   if (!ids.length) return { acknowledged: [], errors: [] };
   const { fingerprints, errors } = await fetchFingerprintsViaMcp(cfg, await descriptorsForIds(ids));
   const nowIso = new Date().toISOString();
-  const active = getActiveSlot(cfg.slots);
   const acknowledged = [];
   for (const ticketId of ids) {
     const live = fingerprints.get(ticketId);
@@ -1014,122 +806,28 @@ export async function acknowledgeTickets(ids, cfgOverrides = null) {
       continue;
     }
     const { path: mPath, data: manifest } = await readManifest(ticketId);
-    manifest.jiraSync = { ...baselineFields(live, nowIso, active?.key), stale: false, pendingChanges: [] };
+    manifest.jiraSync = { ...baselineFields(live, nowIso), stale: false, pendingChanges: [] };
     await saveManifest(mPath, manifest);
     acknowledged.push(ticketId);
   }
   return { acknowledged, errors };
 }
 
-export function shouldSkipSlot(schedule, active, slotAware, force, now = Date.now()) {
-  if (!slotAware || force || !active) return { skip: false };
-  const retry = schedule.slotRetry?.slotKey === active.key ? schedule.slotRetry : null;
-
-  if (schedule.lastCompletedSlot === active.key) {
-    if (retry && retry.count > 0 && retry.count < MCP_MAX_RETRIES_PER_SLOT) {
-      const nextAt = retry.nextRetryAt ? new Date(retry.nextRetryAt).getTime() : 0;
-      if (now >= nextAt) return { skip: false, isRetry: true };
-    }
-    return { skip: true, reason: 'slot-already-ran' };
-  }
-
-  // A failed run never sets lastCompletedSlot, so the cap has to apply here.
-  // Otherwise the one-minute scheduler starts a new headless check on every tick.
-  if (retry) {
-    if (retry.count >= MCP_MAX_RETRIES_PER_SLOT) return { skip: true, reason: 'retry-cap' };
-    const nextAt = retry.nextRetryAt ? new Date(retry.nextRetryAt).getTime() : 0;
-    if (now < nextAt) return { skip: true, reason: 'retry-wait' };
-  }
-  return { skip: false };
-}
-
-async function recordMcpFailure(schedule, active, err) {
-  const slotKey = active?.key || schedule.slotRetry?.slotKey || 'manual';
-  const prev = schedule.slotRetry?.slotKey === slotKey ? schedule.slotRetry.count : 0;
-  const count = prev + 1;
-  const nextRetryAt =
-    count < MCP_MAX_RETRIES_PER_SLOT ? new Date(Date.now() + MCP_RETRY_DELAY_MS).toISOString() : null;
-  await writeSchedule({
-    ...schedule,
-    lastError: err.message,
-    slotRetry: { slotKey, count, nextRetryAt, lastFailedAt: new Date().toISOString() },
-  });
-}
-
 // ---------------------------------------------------------------------------
-// Run a check across tickets, honoring the 3x-daily slot rule
+// Check chosen tickets (the auto-sync confirm read, or one ticket from the CLI)
 // ---------------------------------------------------------------------------
 
-export async function runCheck({ slotAware = false, force = false, ticketId = null, ticketIds = null, cfgOverrides = null } = {}) {
+export async function runCheck({ ticketId = null, ticketIds = null, cfgOverrides = null } = {}) {
   const cfg = { ...loadEnvConfig(), ...(cfgOverrides || {}) };
-  // A run over a chosen subset (one ticket or the auto-sync list) never completes or fails a slot.
-  const partial = Boolean(ticketId || ticketIds);
-  const schedule = await readSchedule();
-  let status = await getScheduleStatus();
-  if (!cfg.configured) {
-    return {
-      configured: false,
-      skippedBySchedule: false,
-      checkedCount: 0,
-      staleTickets: [],
-      errors: [],
-      schedule: status,
-    };
-  }
-
-  const active = getActiveSlot(cfg.slots);
-  const skipInfo = shouldSkipSlot(schedule, active, slotAware, force);
-  if (skipInfo.skip) {
-    return {
-      configured: true,
-      skippedBySchedule: true,
-      reason: skipInfo.reason,
-      checkedCount: 0,
-      staleTickets: [],
-      errors: [],
-      schedule: status,
-    };
-  }
-  if (slotAware && !force && !active) {
-    return {
-      configured: true,
-      skippedBySchedule: true,
-      reason: 'before-first-slot',
-      checkedCount: 0,
-      staleTickets: [],
-      errors: [],
-      schedule: status,
-    };
-  }
-
-  const ids = ticketId ? [ticketId] : ticketIds ? [...ticketIds] : await listCheckableTicketIds();
-  if (!ids.length) {
-    return {
-      configured: true,
-      skippedBySchedule: false,
-      slotKey: active?.key || null,
-      checkedCount: 0,
-      staleTickets: [],
-      errors: [],
-      schedule: status,
-    };
-  }
+  const ids = ticketId ? [ticketId] : [...(ticketIds || [])];
+  if (!cfg.configured) return { configured: false, checkedCount: 0, staleTickets: [], errors: [] };
+  if (!ids.length) return { configured: true, checkedCount: 0, staleTickets: [], errors: [] };
 
   let fetched;
   try {
-    const descriptors = await descriptorsForIds(ids);
-    fetched = await fetchFingerprintsViaMcp(cfg, descriptors);
+    fetched = await fetchFingerprintsViaMcp(cfg, await descriptorsForIds(ids));
   } catch (err) {
-    if (!partial) await recordMcpFailure(schedule, active, err);
-    return {
-      configured: true,
-      skippedBySchedule: false,
-      slotKey: active?.key || null,
-      checkedCount: 0,
-      staleTickets: [],
-      errors: [{ ticketId: null, error: err.message }],
-      schedule: await getScheduleStatus(),
-    };
+    return { configured: true, checkedCount: 0, staleTickets: [], errors: [{ ticketId: null, error: err.message }] };
   }
 
   const fingerprintMap = fetched.fingerprints;
@@ -1156,7 +854,7 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
       const { path: mPath, data: manifest } = await readManifest(id);
       const live = fingerprintMap.get(id);
       if (!live) throw new Error(`No fingerprint for ${id}`);
-      const r = await checkTicketWithLive(manifest, mPath, live, active?.key);
+      const r = await checkTicketWithLive(manifest, mPath, live);
       if (r.failed) {
         errors.push({ ticketId: id, error: r.error, failed: true });
         continue;
@@ -1168,47 +866,7 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
     }
   }
 
-  const failedTickets = [...new Set(errors.map((entry) => entry.ticketId).filter(Boolean))];
-  const failureSummary = failedTickets.length
-    ? `Jira check failed for ${failedTickets.join(', ')}`
-    : errors[0]?.error || 'Jira check failed';
-
-  if (!partial && checkedCount === 0 && errors.length > 0) {
-    await recordMcpFailure(schedule, active, new Error(failureSummary));
-    const latest = await readSchedule();
-    await writeSchedule({
-      ...latest,
-      lastResult: { checkedCount, staleTickets, errorCount: errors.length, failedTickets },
-    });
-  } else if (!partial && errors.length === 0) {
-    await writeSchedule({
-      ...(await readSchedule()),
-      lastError: null,
-      slotRetry: null,
-      lastCompletedSlot: active?.key || schedule.lastCompletedSlot,
-      lastCheckedAt: new Date().toISOString(),
-      lastResult: { checkedCount, staleTickets, errorCount: 0, failedTickets: [] },
-    });
-  } else if (!partial && errors.length > 0) {
-    await writeSchedule({
-      ...(await readSchedule()),
-      lastError: failureSummary,
-      slotRetry: null,
-      lastCompletedSlot: active?.key || schedule.lastCompletedSlot,
-      lastCheckedAt: new Date().toISOString(),
-      lastResult: { checkedCount, staleTickets, errorCount: errors.length, failedTickets },
-    });
-  }
-
-  return {
-    configured: true,
-    skippedBySchedule: false,
-    slotKey: active?.key || null,
-    checkedCount,
-    staleTickets,
-    errors,
-    schedule: await getScheduleStatus(),
-  };
+  return { configured: true, checkedCount, staleTickets, errors };
 }
 
 // ---------------------------------------------------------------------------
@@ -1217,16 +875,15 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const [cmd, ...rest] = process.argv.slice(2);
-  const slotAware = rest.includes('--slot-aware');
   const id = rest.find((a) => /^BS-\d+$/i.test(a))?.toUpperCase() || null;
   try {
     let out;
-    if (cmd === 'check') out = await runCheck({ slotAware, force: !slotAware, ticketId: id });
+    if (cmd === 'check' && id) out = await runCheck({ ticketId: id });
     else if (cmd === 'ack' && id) out = await acknowledgeTicket(id);
     else if (cmd === 'ack-local' && id) out = await acknowledgeLocal(id);
-    else if (cmd === 'status') out = await getScheduleStatus();
+    else if (cmd === 'status') out = getCheckStatus();
     else {
-      console.error('Usage: node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX] | ack BS-XXXX | ack-local BS-XXXX | status');
+      console.error('Usage: node dashboard/jira-sync.mjs check BS-XXXX | ack BS-XXXX | ack-local BS-XXXX | status');
       process.exit(2);
     }
     console.log(JSON.stringify(out, null, 2));

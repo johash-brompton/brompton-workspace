@@ -301,10 +301,6 @@
           }
         },
         "lastCheckedAt": { "type": ["string", "null"] },
-        "lastCheckedSlot": {
-          "type": ["string", "null"],
-          "description": "Slot key of last check in YYYY-MM-DD:morning|afternoon|night format"
-        },
         "stale": { "type": "boolean" },
         "pendingChanges": {
           "type": "array",

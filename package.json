@@ -13,7 +13,6 @@
     "dashboard": "node dashboard/server.mjs",
     "graph": "node scripts/graphify-sync.mjs",
     "galaxy": "node scripts/galaxy-build.mjs",
-    "jira:check": "node dashboard/jira-sync.mjs check --slot-aware",
     "jira-prose:audit": "node scripts/audit-jira-prose.mjs --all",
     "test:jira-prose-audit": "node --test scripts/audit-jira-prose.test.mjs",
     "prose:audit": "node scripts/audit-prose-tells.mjs --all",

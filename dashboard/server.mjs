@@ -399,7 +399,7 @@ function computeRecommendedAction(manifest) {
       secondaryCommand: `/teach-me ${id}`,
       model: manifest.recommendedModel || 'Tier Standard',
       label: `Jira check failed for ${id}`,
-      guidance: `${manifest.jiraSync.lastError} Fix the Atlassian CLI login, then use Check now.`,
+      guidance: `${manifest.jiraSync.lastError} Fix the Claude Code Atlassian login (run claude, then /mcp), then use Sync now in the bell.`,
     };
   }
   if (manifest.jiraSync?.stale === true) {
@@ -1802,23 +1802,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { query: q, results });
     }
 
-    // 9b. Jira drift detection (read-only via Cursor CLI or Claude Code CLI + Atlassian MCP; writes only manifest jiraSync)
+    // 9b. Jira sync (read-only Jira via Claude Code CLI + Atlassian MCP). Runs at startup and on Sync now.
     if (req.method === 'GET' && pathname === '/api/jira/status') {
-      return sendJson(res, 200, { ...(await jiraSync.getScheduleStatus()), autoSync: await autoSync.readStatus() });
+      return sendJson(res, 200, { ...jiraSync.getCheckStatus(), autoSync: await autoSync.readStatus() });
     }
-    if (req.method === 'POST' && pathname === '/api/jira/check') {
-      const body = await readJsonBody(req);
-      const ticketId = body.ticketId ? String(body.ticketId).toUpperCase() : null;
-      if (ticketId && !/^BS-\d+$/.test(ticketId)) return sendJson(res, 400, { error: 'Invalid ticketId' });
-      const result = await withJiraSyncGuard(() =>
-        jiraSync.runCheck({
-          slotAware: Boolean(body.slotAware),
-          force: Boolean(body.force),
-          ticketId,
-        })
-      );
-      if (result.checkedCount > 0) broadcastChange('.scratch/work/jira-check');
-      return sendJson(res, 200, result);
+    if (req.method === 'POST' && pathname === '/api/jira/sync') {
+      const current = await autoSync.readStatus();
+      if (autoSync.isAutoSyncRunning() || autoSync.RUNNING_STATES.includes(current?.state)) {
+        return sendJson(res, 409, { error: 'A sync is already running.' });
+      }
+      startAutoSync({ manual: true });
+      return sendJson(res, 202, { started: true });
     }
     const ackMatch = pathname.match(/^\/api\/tickets\/(BS-\d+)\/jira-sync\/acknowledge$/i);
     if (req.method === 'POST' && ackMatch) {
@@ -1909,34 +1903,13 @@ setupWatchers();
 setInterval(sweepLiveSessions, 1000);
 setTimeout(() => agentRunner.listModels().catch(() => {}), 1500).unref();
 
-// 3x-daily Jira check (morning, afternoon, night). The clock is read once a minute, but Jira is
-// only called when the current slot has not completed yet, so a restart never causes extra calls.
-let autoSyncRunning = false;
-async function tickJiraSchedule() {
-  if (autoSyncRunning) return null;
-  try {
-    const result = await withJiraSyncGuard(() => jiraSync.runCheck({ slotAware: true }));
-    if (result.checkedCount > 0) {
-      broadcastChange('.scratch/work/jira-check');
-      console.log(`[jira] ${result.slotKey}: checked ${result.checkedCount}, updated ${result.staleTickets.length}`);
-    }
-    if (result.errors?.length) console.warn(`[jira] ${result.errors.length} ticket check(s) failed`);
-    return result;
-  } catch (err) {
-    console.warn(`[jira] scheduled check failed: ${err.message}`);
-    return null;
-  }
-}
-
-// Once per dashboard start: a cheap probe finds tickets that moved in Jira, then a background
-// Claude Code agent syncs them (dashboard/auto-sync.mjs). When the slot check above has just read
-// every ticket, the probe is skipped. Set JIRA_AUTO_SYNC=off in .env to turn this off.
-async function startupJira() {
-  const first = await tickJiraSchedule();
-  autoSyncRunning = true;
+// Jira sync: a cheap probe finds tickets that moved in Jira, then a background Claude Code agent
+// syncs them (dashboard/auto-sync.mjs). It runs once at dashboard start (JIRA_AUTO_SYNC=off skips
+// that) and whenever the bell's Sync now button calls POST /api/jira/sync. There is no timer.
+async function startAutoSync({ manual = false } = {}) {
   try {
     const status = await autoSync.runAutoSync({
-      freshCheck: Boolean(first && first.checkedCount > 0 && !first.errors?.length),
+      manual,
       guard: withJiraSyncGuard,
       log: (msg) => console.log(`[auto-sync] ${msg}`),
       onStatus: (status) => {
@@ -1950,12 +1923,10 @@ async function startupJira() {
   } catch (err) {
     console.warn(`[auto-sync] ${err.message}`);
   } finally {
-    autoSyncRunning = false;
     broadcastChange('.scratch/work/jira-check');
   }
 }
-setTimeout(startupJira, 3000);
-setInterval(tickJiraSchedule, 60 * 1000).unref();
+setTimeout(() => startAutoSync(), 3000);
 
 server.listen(PORT, HOST, () => {
   console.log(`\n======================================================================`);
