@@ -1152,3 +1152,18 @@
 - **Tests**: `dashboard/github-prs.test.mjs` and `dashboard/prs-model.test.mjs`, registered in `scripts/verify-workspace.mjs`. They cover the allowlist refusing `pr review`, `pr merge`, `api -X POST`, `-f`, and `graphql`, the org scope on every search, the 7-day closed filter, verdict precedence, partial failure, the signed-out message, cache behaviour, and the seen baseline. The tab was also checked in the browser against live GitHub data, in both themes.
 - **Safety core**: unchanged. No guard, hook, or `gh-policy.mjs` rule changed. The dashboard never calls a `gh` write.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-07] evolve | Lead each PR card with its next action
+- **Mode**: `feature`
+- **Why**: every part of a PR card had the same visual weight, so the developer had to read the whole card to learn whose move it was.
+- **Decisions (grilled 2026-11-07)**: each card opens with one derived next-action line. On your own PRs the precedence is draft, merge conflicts, changes requested, failing checks, behind base, checks running, waiting on reviewers, then ready to merge. Cards that need you sort first, then waiting, then drafts, oldest first in each group, and a re-review request beats a first request. A card shows only the detail behind its next action, and new activity folds into a toggle. The ticket chip opens the local ticket and shows its workflow stage. PR size appears as an XS to XL bucket. A 3px left accent and a dot carry the tone.
+- **Code**:
+  - `dashboard/public/prs-model.js`: `nextAction`, `sortCards`, `sizeBucket`, and `STAGE_LABELS`.
+  - `dashboard/github-prs.mjs`: the read-only PR view call also asks for `additions`, `deletions`, and `changedFiles`, and `baseItem` adds `size`. The allowlist is unchanged.
+  - `dashboard/server.mjs`: `withLocalTickets` adds `localTicket: { id, stage }` from each ticket's `manifest.json` on every `/api/prs` response, and leaves the cached payload alone.
+  - `dashboard/public/app.js`: `openTicketView` is the shared opener for the robot pod and a new `workspace-open-ticket` window event that the PRs tab sends.
+  - `dashboard/public/prs-view.js` and `prs.css`: the new card layout.
+- **Layer 3 Files Updated**: `USAGE_GUIDE.md` view 5 (PR card description).
+- **Tests**: `dashboard/prs-model.test.mjs` covers the full precedence, review-card labels, sorting, and size buckets. `dashboard/github-prs.test.mjs` covers the size field. The tab was also checked in the browser against live GitHub data in both themes, and clicking a ticket chip opened that ticket.
+- **Safety core**: unchanged. No guard, hook, or `gh-policy.mjs` rule changed.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.

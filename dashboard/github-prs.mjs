@@ -14,6 +14,7 @@ const SEARCH_JSON = 'number,title,url,repository,updatedAt';
 const VIEW_JSON = [
   'number', 'title', 'url', 'state', 'isDraft', 'author', 'createdAt', 'updatedAt', 'mergedAt', 'closedAt',
   'reviewDecision', 'reviewRequests', 'latestReviews', 'statusCheckRollup', 'mergeable', 'mergeStateStatus',
+  'additions', 'deletions', 'changedFiles',
 ].join(',');
 
 const SEARCH_FLAGS = new Set(['--review-requested', '--author', '--owner', '--state', '--closed', '--limit', '--json']);
@@ -106,6 +107,7 @@ function baseItem(view) {
     isDraft: !!view.isDraft,
     createdAt: view.createdAt,
     updatedAt: view.updatedAt,
+    size: Number.isFinite(view.additions) ? { additions: view.additions, deletions: view.deletions || 0, files: view.changedFiles || 0 } : null,
     links: { conversation: view.url, files: `${view.url}/files`, checks: `${view.url}/checks` },
   };
 }

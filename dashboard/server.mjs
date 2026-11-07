@@ -538,6 +538,34 @@ async function readSafeText(filePath) {
   }
 }
 
+/**
+ * PRs tab: adds `localTicket: { id, stage }` to each PR whose ticket has a .scratch/work folder,
+ * so the card's ticket chip can open it here. Read on every request (cheap), so the stage is never stale.
+ * Returns a copy; the cached gh payload is left alone.
+ */
+async function withLocalTickets(data) {
+  const stages = new Map();
+  const stageOf = async (id) => {
+    if (!id || !/^BS-\d+$/.test(id)) return null;
+    if (!stages.has(id)) {
+      const raw = await readSafeText(path.join(SCRATCH_WORK_DIR, id, 'manifest.json'));
+      let stage = null;
+      try {
+        stage = raw ? JSON.parse(raw).workflowStage || '' : null;
+      } catch {
+        stage = '';
+      }
+      stages.set(id, stage);
+    }
+    return stages.get(id);
+  };
+  const enrich = async (list) => Promise.all((list || []).map(async (pr) => {
+    const stage = await stageOf(pr.ticketId);
+    return stage === null ? pr : { ...pr, localTicket: { id: pr.ticketId, stage } };
+  }));
+  return { ...data, needsReview: await enrich(data.needsReview), mine: await enrich(data.mine), recent: await enrich(data.recent) };
+}
+
 const VALID_TICKET_TYPES = new Set(['STORY', 'BUG', 'EPIC', 'TASK', 'SECURITY', 'SPIKE']);
 const VALID_TIERS = new Set(['Tier Fast', 'Tier Standard', 'Tier Deep']);
 
@@ -1832,7 +1860,7 @@ const server = http.createServer(async (req, res) => {
     // 9b1. PRs tab: reviews waiting on you and PRs you raised, from read-only gh calls. ?refresh=1 skips the cache.
     if (req.method === 'GET' && pathname === '/api/prs') {
       const data = await prService.get({ force: parsedUrl.searchParams.get('refresh') === '1' });
-      return sendJson(res, 200, data);
+      return sendJson(res, 200, await withLocalTickets(data));
     }
 
     // 9b2. Galaxy tab data, built by `npm run galaxy`. Read-only.
