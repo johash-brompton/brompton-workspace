@@ -254,16 +254,113 @@ export function labelCandidates(model, selected, hover) {
  * higher priority places first. Returns the set of ids that fit without overlapping.
  */
 export function declutter(items, pad = 2) {
+  return new Set(layoutLabels(items, pad).keys());
+}
+
+/**
+ * Places screen-space labels without overlap. Each item is { id, x, y, w, h, priority, r? }, where
+ * (x, y) is the bottom centre of the label above its node and `r` is the node's radius in pixels.
+ * A label that collides above its node tries below it, then to its right, then to its left, and is
+ * dropped only when all four collide. Returns Map id → { x, y } (the bottom centre actually used).
+ */
+export function layoutLabels(items, pad = 4) {
   const placed = [];
-  const keep = new Set();
+  const out = new Map();
   const sorted = [...items].sort((a, b) => b.priority - a.priority);
   for (const it of sorted) {
-    const box = { l: it.x - it.w / 2 - pad, r: it.x + it.w / 2 + pad, t: it.y - it.h - pad, b: it.y + pad };
-    if (placed.some((p) => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t)) continue;
-    placed.push(box);
-    keep.add(it.id);
+    const r = it.r || 0;
+    const nodeY = it.y + r;
+    const half = it.w / 2;
+    const spots = [
+      { x: it.x, y: it.y },
+      { x: it.x, y: nodeY + r + it.h + 2 },
+      { x: it.x + r + half + 4, y: nodeY + it.h / 2 },
+      { x: it.x - r - half - 4, y: nodeY + it.h / 2 },
+    ];
+    for (const s of spots) {
+      const box = { l: s.x - half - pad, r: s.x + half + pad, t: s.y - it.h - pad, b: s.y + pad };
+      if (placed.some((p) => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t)) continue;
+      placed.push(box);
+      out.set(it.id, s);
+      break;
+    }
   }
-  return keep;
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Visual encoding: size and colour carry meaning.
+// ---------------------------------------------------------------------------
+
+/** Each repository has its own hue. Its domains use a lighter tint of it. */
+export const REPO_COLORS = { vsf: '#ffcf6b', cornerstone: '#ff8a6b', integrations: '#f59ad0' };
+
+/** File kinds, in legend order, with their colours. */
+export const FILE_KINDS = [
+  { kind: 'page', label: 'Page', color: '#7ef0ff' },
+  { kind: 'component', label: 'Component', color: '#9dffb0' },
+  { kind: 'composable', label: 'Composable', color: '#c9a8ff' },
+  { kind: 'service', label: 'Service or Lambda', color: '#ff86b8' },
+  { kind: 'store', label: 'Store', color: '#fff17a' },
+  { kind: 'script', label: 'Theme script', color: '#d9c7a1' },
+  { kind: 'infra', label: 'Infrastructure', color: '#7d86a6' },
+  { kind: 'other', label: 'Types, helpers, other', color: '#b8bfd6' },
+];
+
+/** What a file is, from its path and repo, so the file planets can be coloured by role. */
+export function fileKind(path, system) {
+  const p = String(path || '');
+  const base = p.split('/').pop() || '';
+  if (/\.(tf|hcl|sh)$/i.test(p) || /(^|\/)(terraform|modules)\//.test(p)) return 'infra';
+  if (/(^|\/)(pages|layouts)\//.test(p)) return 'page';
+  if (/(^|\/)stores?\//.test(p)) return 'store';
+  if (/(^|\/)composables\//.test(p) || /^use[A-Z]/.test(base)) return 'composable';
+  if (/\.vue$/i.test(p) || (system !== 'cornerstone' && /(^|\/)components\//.test(p))) return 'component';
+  if (system === 'integrations' && /\.[cm]?[jt]s$/.test(p)) return 'service';
+  if (/(^|\/)(integrations|middleware|server|api|services?|handlers?)(\/|\.)/i.test(p) || /Service\.[jt]s$/.test(base)) return 'service';
+  if (system === 'cornerstone' && /(^|\/)assets\/js\//.test(p)) return 'script';
+  return 'other';
+}
+
+/** The legend entry for a file's kind. */
+export function fileKindInfo(path, system) {
+  const k = fileKind(path, system);
+  return FILE_KINDS.find((x) => x.kind === k) || FILE_KINDS[FILE_KINDS.length - 1];
+}
+
+/**
+ * Files grouped by kind in legend order, each group sorted by name, for the side panel's Files tab.
+ * Each file is { id, name, path, functions, changed }. Unknown ids are skipped and empty groups dropped.
+ */
+export function groupFilesByKind(model, ids) {
+  const groups = new Map(FILE_KINDS.map((k) => [k.kind, { ...k, files: [] }]));
+  for (const id of ids || []) {
+    const f = model.idx.get(id);
+    if (!f || f.level !== LEVEL.FILE) continue;
+    groups.get(fileKind(f.path, f.system)).files.push({
+      id, name: f.name, path: f.path, functions: (f.functions || []).length, changed: Boolean(f.changedSinceGraph),
+    });
+  }
+  const out = [...groups.values()].filter((g) => g.files.length);
+  for (const g of out) g.files.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+
+/** A domain planet's radius from its file count: square-root scaled, so a 212-file domain is not 16 times a 13-file one. */
+export function domainRadius(fileCount) {
+  return Math.max(4.5, Math.min(16, 3 + 0.9 * Math.sqrt(Math.max(0, fileCount || 0))));
+}
+
+/** A file planet's scale (1 = the base sphere) from how many functions it holds. */
+export function fileScale(functionCount) {
+  return Math.max(0.55, Math.min(1.3, 0.55 + 0.15 * Math.sqrt(Math.max(0, functionCount || 0))));
+}
+
+/** Mixes a #rrggbb colour toward white by `t` (0..1). */
+export function tint(hex, t) {
+  const n = parseInt(String(hex).slice(1), 16);
+  const ch = (s) => Math.round(((n >> s) & 255) + (255 - ((n >> s) & 255)) * t);
+  return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** Jump-to search: exact name, then name prefix, then name or path substring. */
