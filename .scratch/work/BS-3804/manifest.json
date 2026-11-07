@@ -53,22 +53,23 @@
     "implementationPlan": ".scratch/work/BS-3804/implementation-plan.json"
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-04T09:50:34.099+0000",
+    "issueUpdated": "2026-11-05T11:22:13.181+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
     "commentCount": 2,
     "lastCommentId": "472022",
     "lastCommentAuthor": "David Tidy",
     "lastCommentUpdated": "2026-11-04T09:46:01.076+0000",
+    "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "e5834e943354",
       "description": null,
       "acceptanceCriteria": "c9711a9eb2c3",
       "storyNotes": "295b008309d7",
-      "epicFeatureDescriptions": "0295fb73b89b"
+      "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-05T10:21:56.981Z",
-    "lastCheckedAt": "2026-11-05T10:21:56.981Z",
-    "lastCheckedSlot": "2026-11-05:afternoon",
+    "lastSyncedAt": "2026-11-07T09:29:31.609Z",
+    "lastCheckedAt": "2026-11-07T09:29:31.609Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
     "stale": false,
     "pendingChanges": []
   },

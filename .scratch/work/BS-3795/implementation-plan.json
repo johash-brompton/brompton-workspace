@@ -2,9 +2,9 @@
   "version": 2,
   "ticketId": "BS-3795",
   "title": "Restore Austrian checkout and verified German subscription addresses",
-  "summary": "German checkout resolves two-letter and three-letter country codes consistently so Austrian customers can continue and verified German subscription addresses reach payment.",
+  "summary": "Superseded in part on 2026-11-07: the released fix (PRs 184 and 187) matches countries by browser-language name and retries the address fill instead of the resolver below, and Austria is untouched. Unshipped design: German checkout resolves two-letter and three-letter country codes consistently so Austrian customers can continue and verified German subscription addresses reach payment.",
   "specificationBasis": "FALLBACK",
-  "verifiedCommit": "brompton-cornerstone dev @ 25dff781; brompton-integrations dev @ edfdf56; brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-cornerstone dev @ 8f8f586d; brompton-integrations dev @ edfdf56; brompton-vsf dev @ 0a068e28",
   "estimate": {"total": 2.5, "tier": "M"},
   "runtimeNodes": [
     {

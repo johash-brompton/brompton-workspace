@@ -50,8 +50,33 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-04T08:46:18.588Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.719Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
+    "lastCheckedAt": "2026-11-07T09:27:06.704Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-10-13T06:59:45.406+0100",
+        "summary": "New comment by Asitha Navaratne: Can we have the designs for this to determine what work is necessary (i.e. close button etc.) cc: @David Tidy @Kamil Stepien @Nicolas Duhem",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-10-21T10:28:14.362+0100",
+        "summary": "New comment by Asitha Navaratne: Further designs and clarification regarding weblayer approach to be provided by @David Tidy",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
+      }
+    ]
+  },
+  "siblingSync": {
     "stale": false,
     "pendingChanges": []
   }

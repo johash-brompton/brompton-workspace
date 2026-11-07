@@ -95,7 +95,7 @@ export function atlassianServerConfig(workspaceRoot) {
   return DEFAULT_ATLASSIAN_SERVER;
 }
 
-export function buildClaudeReadArgs({ model = '', mcpConfigPath, maxTurns = 25 }) {
+export function buildClaudeReadArgs({ model = '', effort = '', mcpConfigPath, maxTurns = 25, tools = CLAUDE_READ_TOOLS }) {
   const args = [
     '-p',
     '--output-format',
@@ -111,12 +111,14 @@ export function buildClaudeReadArgs({ model = '', mcpConfigPath, maxTurns = 25 }
     '--mcp-config',
     mcpConfigPath,
     '--allowedTools',
-    ...CLAUDE_READ_TOOLS,
+    ...tools,
     '--disallowedTools',
     ...CLAUDE_DENIED_TOOLS,
   ];
   const m = String(model || '').trim();
   if (m) args.push('--model', m);
+  const e = String(effort || '').trim();
+  if (e) args.push('--effort', e);
   return args;
 }
 
@@ -145,13 +147,13 @@ export function resolveClaudeLaunch(bin, args) {
  * Runs `claude` with `input` on stdin and resolves { stdout, stderr, code }.
  * Points the CLI at Git Bash (see findGitBash) so the project hooks run.
  */
-export function runClaude(bin, args, { cwd, input = '', timeoutMs, label = 'Claude CLI' }) {
+export function runClaude(bin, args, { cwd, input = '', timeoutMs, label = 'Claude CLI', env = {} }) {
   const launch = resolveClaudeLaunch(bin, args);
   const gitBash = findGitBash();
   return new Promise((resolve, reject) => {
     const child = spawn(launch.command, launch.args, {
       cwd,
-      env: { ...process.env, ...(gitBash ? { CLAUDE_CODE_GIT_BASH_PATH: gitBash } : {}) },
+      env: { ...process.env, ...(gitBash ? { CLAUDE_CODE_GIT_BASH_PATH: gitBash } : {}), ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
       shell: false,
       windowsHide: true,

@@ -4,20 +4,20 @@
   "title": "PDP: test ride block and link under Add to cart",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3811",
   "ticketType": "STORY",
-  "workflowStage": "BLOCKED_ON_PO",
+  "workflowStage": "READY_FOR_TECH_SPEC",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf dev @ 81ca1423",
   "requirementsSummary": {
     "total": 5,
-    "green": 4,
-    "red": 1
+    "green": 5,
+    "red": 0
   },
-  "openPoQuestionsCount": 1,
+  "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
   "implementationOrder": 14,
@@ -27,7 +27,7 @@
     "BS-3802"
   ],
   "umlLayer": "entry-points",
-  "lastUpdated": "2026-10-21",
+  "lastUpdated": "2026-11-07",
   "artifacts": {
     "brief": ".scratch/work/BS-3811/brief.md",
     "poQuestions": ".scratch/work/BS-3811/po-questions.md",
@@ -50,8 +50,8 @@
       "epicFeatureDescriptions": "47aa214b38e3"
     },
     "lastSyncedAt": "2026-11-04T06:53:30.422Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.724Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
+    "lastCheckedAt": "2026-11-07T09:27:06.720Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
     "stale": true,
     "pendingChanges": [
       {
@@ -83,7 +83,21 @@
           "brief.md",
           "po-questions.md"
         ]
+      },
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-04T09:42:03.111+0000",
+        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
       }
     ]
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
   }
 }

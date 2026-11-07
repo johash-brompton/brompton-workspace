@@ -71,14 +71,71 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-04T17:01:37.034Z",
-    "lastCheckedAt": "2026-11-04T17:01:37.034Z",
-    "lastCheckedSlot": "2026-11-04:night",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-11-07T09:27:06.670Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-05T07:04:15.220+0000",
+        "summary": "New comment by Johash Perera: PR raised: [BS-3799] - Add getParticipatingTestRideStores helper for the test ride request form. Pull Request #1816 in Brompton-Bicycle/bro...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-05T07:04:15.220+0000",
+        "summary": "New comment by Johash Perera: PR Raised. [BS-3799] - Add getParticipatingTestRideStores helper for the test ride request form · Pull Request #1816 · Brompton-Bicycle/bro...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-05T07:04:15.220+0000",
+        "summary": "New comment by Johash Perera: PR raised: [BS-3799] Add getParticipatingTestRideStores helper for the test ride request form, brompton-vsf PR #1816.",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-05T07:04:15.220+0000",
+        "summary": "New comment by Johash Perera: PR Raised. [BS-3799] - Add getParticipatingTestRideStores helper for the test ride request form (brompton-vsf PR #1816)",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      }
+    ]
   },
   "seniorReview": {
     "verdict": "PASSED",
     "reviewedAt": "2026-11-04",
     "blockerCount": 0
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
   }
 }

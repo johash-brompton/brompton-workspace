@@ -38,7 +38,27 @@
   "implementationPhase": "Wave 2: Measured Checkout Performance Quick Wins",
   "dependsOn": [],
   "umlLayer": "page-form",
-  "jiraSync": null,
+  "jiraSync": {
+    "issueUpdated": "2026-11-04T07:36:45.584+0000",
+    "parentEpicUpdated": "2026-11-03T09:18:37.756+0000",
+    "commentCount": 3,
+    "lastCommentId": "471940",
+    "lastCommentAuthor": "Kamil Stepien",
+    "lastCommentUpdated": "2026-11-04T07:36:34.878+0000",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "b590b9845863",
+      "description": null,
+      "acceptanceCriteria": "f8a60ff85588",
+      "storyNotes": "eb693ee4bfc9",
+      "epicFeatureDescriptions": "9a1d53a4c7a1"
+    },
+    "lastSyncedAt": "2026-11-07T09:27:23.589Z",
+    "lastCheckedAt": "2026-11-07T09:27:23.589Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
+    "stale": false,
+    "pendingChanges": []
+  },
   "lastUpdated": "2026-10-30",
   "artifacts": {
     "brief": ".scratch/work/BS-1189/brief.md",
@@ -48,6 +68,9 @@
     "implementationPlan": ".scratch/work/BS-1189/implementation-plan.json",
     "prAndQaHandover": ".scratch/work/BS-1189/pr-and-qa-handover.md",
     "postmanCollection": null
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
   }
 }
-

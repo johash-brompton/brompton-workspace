@@ -88,6 +88,18 @@ export function loadEnvConfig() {
     agentModel: get('JIRA_CHECK_AGENT_MODEL', 'composer-2.5').trim(),
     /** Claude Code CLI --model for headless Jira reads. */
     claudeModel: get('JIRA_CHECK_CLAUDE_MODEL', 'haiku').trim(),
+    /** Claude Code CLI --effort for headless Jira reads. Empty means the CLI default. */
+    claudeEffort: get('JIRA_CHECK_CLAUDE_EFFORT', '').trim(),
+    /** Startup auto-sync (dashboard/auto-sync.mjs). Every agent in it uses this model and effort. */
+    autoSync: {
+      enabled: !/^(0|off|false|no)$/i.test(get('JIRA_AUTO_SYNC', 'on').trim()),
+      model: get('JIRA_AUTO_SYNC_MODEL', 'claude-sonnet-5-5').trim(),
+      effort: get('JIRA_AUTO_SYNC_EFFORT', 'medium').trim(),
+      maxParallel: Math.max(1, Number.parseInt(get('JIRA_AUTO_SYNC_MAX_PARALLEL', '4'), 10) || 4),
+      /** Most tickets one run sends to a full sync; the rest stay in the bell for the next run. */
+      maxTickets: Math.max(1, Number.parseInt(get('JIRA_AUTO_SYNC_MAX_TICKETS', '6'), 10) || 6),
+      timeoutMinutes: Math.max(5, Number.parseInt(get('JIRA_AUTO_SYNC_TIMEOUT_MIN', '90'), 10) || 90),
+    },
     /** Cursor CLI --model for dashboard bot runs. Empty means the CLI default. */
     botModel: get('BROMPTON_BOT_MODEL', '').trim(),
   };
@@ -475,7 +487,7 @@ export async function acquireLock(lockFile = LOCK_FILE) {
   return tryCreate();
 }
 
-async function releaseLock() {
+export async function releaseLock() {
   try {
     await fsp.unlink(LOCK_FILE);
   } catch {
@@ -635,7 +647,7 @@ async function readViaClaude(cfg, prompt) {
   }
   const mcp = writeAtlassianMcpConfig(WORKSPACE_ROOT);
   try {
-    const args = buildClaudeReadArgs({ model: cfg.claudeModel, mcpConfigPath: mcp.file });
+    const args = buildClaudeReadArgs({ model: cfg.claudeModel, effort: cfg.claudeEffort, mcpConfigPath: mcp.file });
     const { stdout } = await runClaude(cfg.claudeBin, args, {
       cwd: WORKSPACE_ROOT,
       input: prompt,
@@ -897,6 +909,9 @@ export async function checkTicketWithLive(manifest, mPath, live, slotKey) {
     const fresh = changes.filter((c) => !seen.has(`${c.type}|${c.timestamp}|${c.summary}`));
     merged.pendingChanges = [...(existing.pendingChanges || []), ...fresh];
     merged.stale = true;
+    // The Jira state these pending changes were read from. acknowledgeLocal makes it the baseline
+    // once the ticket is synced, so an ack needs no second Jira read and cannot be lost.
+    merged.pendingLive = baselineFields(live, nowIso, slotKey);
   }
   manifest.jiraSync = merged;
   await saveManifest(mPath, manifest);
@@ -915,6 +930,41 @@ export async function checkTicket(cfg, ticketId, slotKey, liveCache) {
     live = await fetchFingerprint(cfg, ticketId, manifest.parentEpicId);
   }
   return checkTicketWithLive(manifest, mPath, live, slotKey);
+}
+
+/** True when acknowledgeLocal can clear this ticket without reading Jira again. */
+export function canAcknowledgeLocally(jiraSync) {
+  if (!jiraSync?.stale) return true;
+  if (jiraSync.pendingLive && !baselineIsMissing(jiraSync.pendingLive)) return true;
+  // These paths already stored the live read as the baseline when they flagged the ticket.
+  return (jiraSync.pendingChanges || []).some((c) => c.type === 'NO_BASELINE');
+}
+
+/**
+ * Clears a synced ticket using the Jira state its pending changes came from (jiraSync.pendingLive).
+ * No Jira read and no lock, so parallel syncs can each ack their own ticket the moment they finish.
+ * Anything Jira changed after that read moves `updated` past the new baseline, so the next check sees it.
+ */
+export async function acknowledgeLocal(ticketId) {
+  const { path: mPath, data: manifest } = await readManifest(ticketId);
+  const sync = manifest.jiraSync;
+  if (!canAcknowledgeLocally(sync)) {
+    throw new Error(`${ticketId} has no stored Jira read to ack against. Run node dashboard/jira-sync.mjs ack ${ticketId}.`);
+  }
+  if (!sync?.stale) return { ticketId, acknowledged: false, reason: 'not stale' };
+  const { pendingLive, ...rest } = sync;
+  const nowIso = new Date().toISOString();
+  manifest.jiraSync = {
+    ...rest,
+    ...(pendingLive || {}),
+    lastSyncedAt: nowIso,
+    stale: false,
+    pendingChanges: [],
+  };
+  delete manifest.jiraSync.lastError;
+  delete manifest.jiraSync.lastErrorAt;
+  await saveManifest(mPath, manifest);
+  return { ticketId, acknowledged: true };
 }
 
 /** Takes the current Jira state as the new baseline and clears the notification. */
@@ -944,6 +994,31 @@ export async function acknowledgeTicket(ticketId) {
   };
   await saveManifest(mPath, manifest);
   return { ticketId, acknowledged: true, baselineRefreshed: false };
+}
+
+/**
+ * Batch form of acknowledgeTicket: one Jira read for every id, then a fresh baseline on each
+ * ticket the read returned. Used after an unattended sync, so parallel acks never fight the lock.
+ */
+export async function acknowledgeTickets(ids, cfgOverrides = null) {
+  const cfg = { ...loadEnvConfig(), ...(cfgOverrides || {}) };
+  if (!ids.length) return { acknowledged: [], errors: [] };
+  const { fingerprints, errors } = await fetchFingerprintsViaMcp(cfg, await descriptorsForIds(ids));
+  const nowIso = new Date().toISOString();
+  const active = getActiveSlot(cfg.slots);
+  const acknowledged = [];
+  for (const ticketId of ids) {
+    const live = fingerprints.get(ticketId);
+    if (!live || !isUsableFingerprint(live)) {
+      if (!errors.some((e) => e.ticketId === ticketId)) errors.push({ ticketId, error: 'no usable Jira read' });
+      continue;
+    }
+    const { path: mPath, data: manifest } = await readManifest(ticketId);
+    manifest.jiraSync = { ...baselineFields(live, nowIso, active?.key), stale: false, pendingChanges: [] };
+    await saveManifest(mPath, manifest);
+    acknowledged.push(ticketId);
+  }
+  return { acknowledged, errors };
 }
 
 export function shouldSkipSlot(schedule, active, slotAware, force, now = Date.now()) {
@@ -985,8 +1060,10 @@ async function recordMcpFailure(schedule, active, err) {
 // Run a check across tickets, honoring the 3x-daily slot rule
 // ---------------------------------------------------------------------------
 
-export async function runCheck({ slotAware = false, force = false, ticketId = null } = {}) {
-  const cfg = loadEnvConfig();
+export async function runCheck({ slotAware = false, force = false, ticketId = null, ticketIds = null, cfgOverrides = null } = {}) {
+  const cfg = { ...loadEnvConfig(), ...(cfgOverrides || {}) };
+  // A run over a chosen subset (one ticket or the auto-sync list) never completes or fails a slot.
+  const partial = Boolean(ticketId || ticketIds);
   const schedule = await readSchedule();
   let status = await getScheduleStatus();
   if (!cfg.configured) {
@@ -1025,7 +1102,7 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
     };
   }
 
-  const ids = ticketId ? [ticketId] : await listCheckableTicketIds();
+  const ids = ticketId ? [ticketId] : ticketIds ? [...ticketIds] : await listCheckableTicketIds();
   if (!ids.length) {
     return {
       configured: true,
@@ -1043,7 +1120,7 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
     const descriptors = await descriptorsForIds(ids);
     fetched = await fetchFingerprintsViaMcp(cfg, descriptors);
   } catch (err) {
-    if (!ticketId) await recordMcpFailure(schedule, active, err);
+    if (!partial) await recordMcpFailure(schedule, active, err);
     return {
       configured: true,
       skippedBySchedule: false,
@@ -1096,14 +1173,14 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
     ? `Jira check failed for ${failedTickets.join(', ')}`
     : errors[0]?.error || 'Jira check failed';
 
-  if (!ticketId && checkedCount === 0 && errors.length > 0) {
+  if (!partial && checkedCount === 0 && errors.length > 0) {
     await recordMcpFailure(schedule, active, new Error(failureSummary));
     const latest = await readSchedule();
     await writeSchedule({
       ...latest,
       lastResult: { checkedCount, staleTickets, errorCount: errors.length, failedTickets },
     });
-  } else if (!ticketId && errors.length === 0) {
+  } else if (!partial && errors.length === 0) {
     await writeSchedule({
       ...(await readSchedule()),
       lastError: null,
@@ -1112,7 +1189,7 @@ export async function runCheck({ slotAware = false, force = false, ticketId = nu
       lastCheckedAt: new Date().toISOString(),
       lastResult: { checkedCount, staleTickets, errorCount: 0, failedTickets: [] },
     });
-  } else if (!ticketId && errors.length > 0) {
+  } else if (!partial && errors.length > 0) {
     await writeSchedule({
       ...(await readSchedule()),
       lastError: failureSummary,
@@ -1146,9 +1223,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
     let out;
     if (cmd === 'check') out = await runCheck({ slotAware, force: !slotAware, ticketId: id });
     else if (cmd === 'ack' && id) out = await acknowledgeTicket(id);
+    else if (cmd === 'ack-local' && id) out = await acknowledgeLocal(id);
     else if (cmd === 'status') out = await getScheduleStatus();
     else {
-      console.error('Usage: node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX] | ack BS-XXXX | status');
+      console.error('Usage: node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX] | ack BS-XXXX | ack-local BS-XXXX | status');
       process.exit(2);
     }
     console.log(JSON.stringify(out, null, 2));

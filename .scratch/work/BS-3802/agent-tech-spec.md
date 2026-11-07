@@ -143,7 +143,7 @@ Leave these files unchanged: `composables/useStoreFinder/**`, `StoreFinderBTRF.v
 ### Red-Green Verifier Loop (`/implement-ticket`)
 1. **Baseline Green**: Run `helpers.spec.ts`, `useStoreFinder.spec.ts`, `StoreFinderBTRF.spec.ts`, and `StoreFinderDetails.spec.ts` before editing. The expected result is that they pass on `dev` @ `0a068e28`.
 2. **Red**: Add `modelInterest.spec.ts` and `TestRideModelField.spec.ts`. Confirm they fail because the helper and the component do not exist. The filter rows must call `shopsForModelInterest` during Red.
-3. **Green**: Add the helper and the component, then mount the component in `#test-ride-model` once `pages/TestRide/TestRide.vue` exists. Wire the participating array when BS-3803 has put it on the page. Stop if that page file is absent.
+3. **Green**: Add the helper and the component, then mount the component in `#test-ride-model` once `pages/TestRide/TestRide.vue` exists. Wire the participating array when BS-3803 has put it on the page (`BS-3803#C1`), and pass the narrowed copy to `TestRideStoreList` and `TestRideStoreMap` as `stores` (`BS-3803#C2`). When the narrowed array no longer contains `selectedStoreId`, call `selectStore(stores[0]?.locationId ?? null)`. A new array resets the visible count to 4 inside those components. Stop if that page file is absent.
 4. **Regression**: Re-run the four locking specs. They stay green because those files are untouched. On `shopsForModelInterest`, confirm the two-line row fails if `every` is changed to `some`, and fails if the `TEST_RIDES` check is removed. Confirm the uppercase `TRUE` row fails if the compare uses `=== 'true'`.
 
 ### Unit test cases to add or update

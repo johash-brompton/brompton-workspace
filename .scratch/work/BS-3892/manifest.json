@@ -4,7 +4,7 @@
   "title": "Upgrade the six indexing AWS Lambdas from Node.js 18 to Node.js 22",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3892",
   "ticketType": "TASK",
-  "workflowStage": "BLOCKED_ON_PO",
+  "workflowStage": "READY_FOR_TECH_SPEC",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -14,17 +14,17 @@
   "verifiedCommit": "brompton-integrations dev @ edfdf56 (local; origin/dev @ a09f3b2)",
   "requirementsSummary": {
     "total": 10,
-    "green": 0,
-    "red": 10
+    "green": 10,
+    "red": 0
   },
-  "openPoQuestionsCount": 1,
+  "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
   "implementationOrder": null,
   "implementationPhase": null,
   "dependsOn": [],
   "umlLayer": "integrations",
-  "lastUpdated": "2026-10-28",
+  "lastUpdated": "2026-11-07",
   "devStoryPoints": {
     "total": 1.5,
     "tier": "S",
@@ -32,7 +32,7 @@
     "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "If David Tidy confirms the upgrade, the work is three files of runtime strings plus one test that reads them. Handlers, the HTTP client, and the development skip stay as they are. The UAT log check is story testing, not a second code change. The hold, while his reply is missing, edits no file.",
+    "rationale": "If the archived ticket is reopened and the upgrade confirmed, the work is three files of runtime strings plus one test that reads them. Handlers, the HTTP client, and the development skip stay as they are. The UAT log check is story testing, not a second code change. The decision today, with the ticket archived, edits no file.",
     "referenceTickets": [
       "BS-3430 (1.0 SP — grid position for a list-page component)",
       "BS-1461 (1.5 SP — booking option label and English value)"
@@ -62,8 +62,8 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-10-28T07:20:23.553Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.729Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
+    "lastCheckedAt": "2026-11-07T08:52:05.760Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
     "stale": true,
     "pendingChanges": [
       {
@@ -106,5 +106,9 @@
         ]
       }
     ]
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
   }
 }

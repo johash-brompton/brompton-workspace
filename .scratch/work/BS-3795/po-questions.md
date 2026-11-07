@@ -1,13 +1,15 @@
 # `BS-3795` — Product Owner Questions (`po-questions.md`)
 
-> **Dashboard Copy Block**: There is nothing to paste to Product or QA as a decision. Both customer outcomes are already stated in the bug. The unread German country list is an engineering check in BigCommerce. Do not send the internal notes below to Jira.
+> **Dashboard Copy Block**: One question for Product about the Austria half of the bug, which the release did not visibly cover. The subscription half is settled. Do not send the internal notes below to Jira.
 
 ---
 
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-No product or QA decision is open on BS-3795. Engineering will read the live German country list before changing the checkout theme.
+**Question 1 (Austria on the German checkout)**: BS-3795 is Released/Done in Website v25.42.0, but the two merged changes fix only the German subscription address step. Neither one touches the Austria country list, and no comment says anyone checked Austria. Does an Austrian customer on de.brompton.com now see Austria in the shipping and billing address forms and complete an order?
+- If yes, we record the Austria part as confirmed and close it.
+- If no, I recommend splitting the Austria part into a new bug. An engineer then reads the German channel country list and the store billing countries and adds Austria where it is missing. Until you answer, the working fallback is to treat Austria as still open.
 ````
 
 ---
@@ -24,4 +26,4 @@ No product or QA decision is open on BS-3795. Engineering will read the live Ger
 
 ### Technical Mapping for Each Open Question
 
-- No open question, so `openPoQuestionsCount` stays 0. The live German `allowedShippingCountries` metafield and the store billing countries are read by engineering before the theme edit. If that payload already contains Austria and `iso3` for Germany, reopen this triage with the new evidence before inventing a product question or a code change.
+- **Sync 2026-11-07, Austria question**: Bucket C. The ticket was released on 5 November 2026 with only the subscription-address change (PRs #184 and #187). Whether Austria works now is a close-or-split decision for Product, and engineering cannot settle it from code because the live German list is not in git. `openPoQuestionsCount` is 1. Older note, still valid: the live German `allowedShippingCountries` metafield and the store billing countries are read by engineering before the theme edit. If that payload already contains Austria and `iso3` for Germany, reopen this triage with the new evidence before inventing a product question or a code change.

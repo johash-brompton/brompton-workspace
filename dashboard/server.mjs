@@ -5,6 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as jiraSync from './jira-sync.mjs';
+import * as autoSync from './auto-sync.mjs';
 import { computeContractState, siblingSyncFor } from '../scripts/check-contracts.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
@@ -1803,7 +1804,7 @@ const server = http.createServer(async (req, res) => {
 
     // 9b. Jira drift detection (read-only via Cursor CLI or Claude Code CLI + Atlassian MCP; writes only manifest jiraSync)
     if (req.method === 'GET' && pathname === '/api/jira/status') {
-      return sendJson(res, 200, await jiraSync.getScheduleStatus());
+      return sendJson(res, 200, { ...(await jiraSync.getScheduleStatus()), autoSync: await autoSync.readStatus() });
     }
     if (req.method === 'POST' && pathname === '/api/jira/check') {
       const body = await readJsonBody(req);
@@ -1910,7 +1911,9 @@ setTimeout(() => agentRunner.listModels().catch(() => {}), 1500).unref();
 
 // 3x-daily Jira check (morning, afternoon, night). The clock is read once a minute, but Jira is
 // only called when the current slot has not completed yet, so a restart never causes extra calls.
+let autoSyncRunning = false;
 async function tickJiraSchedule() {
+  if (autoSyncRunning) return null;
   try {
     const result = await withJiraSyncGuard(() => jiraSync.runCheck({ slotAware: true }));
     if (result.checkedCount > 0) {
@@ -1918,11 +1921,40 @@ async function tickJiraSchedule() {
       console.log(`[jira] ${result.slotKey}: checked ${result.checkedCount}, updated ${result.staleTickets.length}`);
     }
     if (result.errors?.length) console.warn(`[jira] ${result.errors.length} ticket check(s) failed`);
+    return result;
   } catch (err) {
     console.warn(`[jira] scheduled check failed: ${err.message}`);
+    return null;
   }
 }
-setTimeout(tickJiraSchedule, 3000);
+
+// Once per dashboard start: a cheap probe finds tickets that moved in Jira, then a background
+// Claude Code agent syncs them (dashboard/auto-sync.mjs). When the slot check above has just read
+// every ticket, the probe is skipped. Set JIRA_AUTO_SYNC=off in .env to turn this off.
+async function startupJira() {
+  const first = await tickJiraSchedule();
+  autoSyncRunning = true;
+  try {
+    const status = await autoSync.runAutoSync({
+      freshCheck: Boolean(first && first.checkedCount > 0 && !first.errors?.length),
+      guard: withJiraSyncGuard,
+      log: (msg) => console.log(`[auto-sync] ${msg}`),
+      onStatus: (status) => {
+        const payload = JSON.stringify({ type: 'auto-sync', status });
+        for (const client of sseClients) client.write(`data: ${payload}
+
+`);
+      },
+    });
+    if (status?.skipped) console.log(`[auto-sync] skipped: ${status.skipped}`);
+  } catch (err) {
+    console.warn(`[auto-sync] ${err.message}`);
+  } finally {
+    autoSyncRunning = false;
+    broadcastChange('.scratch/work/jira-check');
+  }
+}
+setTimeout(startupJira, 3000);
 setInterval(tickJiraSchedule, 60 * 1000).unref();
 
 server.listen(PORT, HOST, () => {

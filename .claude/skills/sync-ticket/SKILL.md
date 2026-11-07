@@ -15,6 +15,7 @@ The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Standard | 
 ## 2. How detection works (context)
 - The dashboard checks Jira three times a day (morning 09:00, afternoon 14:00, night 20:00, set by optional `JIRA_CHECK_SLOTS` in `.env`) via Cursor CLI and the read-only Atlassian MCP, then records the result in each `manifest.json` under `jiraSync`. A change sets `jiraSync.stale = true` and lists `jiraSync.pendingChanges`. It never edits the markdown documents.
 - The same checker runs from the shell: `node dashboard/jira-sync.mjs check [--slot-aware] [BS-XXXX]`. Without `--slot-aware` it checks now. With it, a slot that already ran makes zero MCP reads.
+- **Startup auto-sync**: when the dashboard starts, `dashboard/auto-sync.mjs` runs this skill unattended (Mode 3) on tickets with a real requirement, epic, or contract change. It clears status-only changes and comment chatter first, without an agent. `JIRA_AUTO_SYNC=off` in `.env` leaves only the manual flow.
 - **Sibling contract changes** are not Jira events, so the Jira check never sees them. `node scripts/check-contracts.mjs check [BS-XXXX]` compares each `consumes` entry in a manifest with the provider's current `### Cross-story contracts` row and writes `siblingSync.stale` and `siblingSync.pendingChanges` (`SIBLING_CONTRACT_CHANGED`, `_ADDED`, `_REMOVED`). The dashboard derives the same state on every read and shows it in the bell.
 - For delta content during sync, read the live ticket, comments, changelog, and parent Epic Feature Descriptions through the Atlassian MCP (read tools only). Do not post to Jira.
 
@@ -36,6 +37,15 @@ The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Standard | 
 - [ ] Step 7: Report what changed in each file, what is still open, and one `Next: /sync-ticket BS-XXXX` line per consumer left flagged
 ```
 
+### Mode 3 — Unattended: dashboard auto-sync only
+Nobody types this mode. `dashboard/auto-sync.mjs` runs Mode 2 through one `ticket-syncer` subagent per ticket, with its exact instructions in `dashboard/auto-sync/ticket-syncer.md`. Other tickets are syncing at the same time, so Mode 3 changes Mode 2 in these ways:
+- The subagent starts from `pendingChanges`. When nothing touches a requirement, a PO question, or a contract, it changes no document and goes straight to the baseline reset.
+- Step 2 reads Jira through the MCP read tools only. The dashboard already ran both checks, and `jira-sync.mjs check`, `ack`, and `check-contracts.mjs check` are denied because they re-read Jira or rewrite other tickets' manifests.
+- Step 3 and the Step 6b question are skipped. A consumer flagged by a row edit waits in the bell for the next run.
+- Step 4 runs inline, because a subagent cannot launch another. That is the stated exception to `AGENTS.md` rule 8.
+- Writes stay inside the ticket's folder, plus a sibling's contract row when §4 says the change belongs there. New code facts go back to the lead, which is the only `.wiki/` writer in the run.
+- Step 6 resets the Jira baseline with `ack-local` (§5) instead of `ack`.
+
 ## 4. Update rules (surgical, evidence-first)
 - **Answered PO question**: Remove it from the copy fence. When none remain, replace the whole fence with the closed sentence in the template. Record the author, date, and decision in `brief.md` under Bucket A and in the internal notes. Do not leave a confirmation comment in the fence. Flip the matching `RED` row in the section 3 matrix to `GREEN` and replace the Working Fallback with the confirmed decision.
 - **Edited Acceptance Criteria or Story Notes**: Re-run the ladder for the changed scenarios only. Newer edits and struck-through scenarios override older text. Leave unchanged rows alone.
@@ -51,6 +61,7 @@ The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Standard | 
 ## 5. Manifest and baseline reset
 Update `requirementsSummary`, `openPoQuestionsCount`, `workflowStage` (`BLOCKED_ON_PO` while any row is `RED`, otherwise `READY_FOR_TECH_SPEC`, or keep a later stage), and `lastUpdated`. Then reset the baseline:
 - Preferred: `node dashboard/jira-sync.mjs ack BS-XXXX`. It stores the current Jira fingerprint, sets `jiraSync.stale = false`, and clears `pendingChanges`.
+- Unattended runs (Mode 3): `node dashboard/jira-sync.mjs ack-local BS-XXXX` takes `jiraSync.pendingLive`, the Jira read that flagged the ticket, as the new baseline without calling Jira or taking the lock. A Jira change made after that read moves `updated` past the baseline, and the next check flags it again. It refuses a ticket with no stored read; use `ack` there.
 - Sibling baseline: `node scripts/check-contracts.mjs ack BS-XXXX` stores the current row hashes in `consumes`, adds rows that name this ticket, drops removed rows, and clears `siblingSync`. A wording-only row change gets the same ack with no document edit, like Jira chatter. A `BAD_REFERENCE` error means a `consumes` entry names a ticket without a spec. Fix the entry, do not delete it to pass.
 - If `ack` fails, leave `jiraSync` unchanged and say that the Jira check failed. A hand-written baseline is allowed only when a direct Jira read supplied a non-null `issueUpdated`, a `fieldsHash` for the summary, the description, the acceptance criteria, the story notes, and the epic Feature Descriptions, and the comment list. A round `lastSyncedAt` without those hashes is not a baseline.
 

@@ -3,6 +3,7 @@
 > **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact files, interfaces, and Red-Green steps.
 > **Jira paste**: Use the Tier M Three-Amigos copy in `jira-tech-analysis.md` instead.
 > **Draft gate**: Severity is high and the root-cause confidence is medium. A person should review this draft, and someone should read the live German country list, before `/implement`.
+> **Superseded in part (sync 7 November 2026)**: Jira shows BS-3795 Released/Done in Website v25.42.0. PRs #184 (`7c4cd041`) and #187 (`e508ee6a`) on `brompton-cornerstone` `dev` @ `8f8f586d` fixed the German subscription step by matching the country through its browser-language name (`displayedCountryMatches`, `localizedCountryName`) and by retrying the address fill until the country and province options exist (`queueSubscriptionAddressFill`), with a new `subscriptionValidate.spec.js`. The `iso3` fallback map, the "same as billing" tick, and the `de.json` strings in Sections 3, 4, and 9 were not built, and Austria was not touched. Read those sections as the unshipped design, and treat the Austria row as open until Product answers the question in `po-questions.md`.
 
 ---
 

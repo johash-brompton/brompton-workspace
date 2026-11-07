@@ -460,6 +460,7 @@ async function runLiveBotChecks() {
     'dashboard/jira-clipboard.test.mjs',
     'dashboard/jira-sync.test.mjs',
     'dashboard/claude-cli.test.mjs',
+    'dashboard/auto-sync.test.mjs',
     'scripts/audit-jira-prose.test.mjs',
     'scripts/audit-implementation-blueprint.test.mjs',
     'scripts/implementation-plan.test.mjs',

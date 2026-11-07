@@ -14,7 +14,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 ````markdown
 ## Questions for Product (BS-3622)
 
-Asitha asked on 15 September for the list of storefronts the new dropdown should show, and the ticket doesn't name them yet. We found 11 live storefronts: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, the United Kingdom and the United States. Global has its shop switched off, so it is a brochure site and isn't a place customers can buy. Could you confirm whether Global belongs in the list?
+Asitha asked on 15 September for the list of storefronts the new dropdown should show, and the ticket doesn't name them yet. On 4 November he went ahead with the ten shopping storefronts and no Global option, and the pull request is now in review. We found 11 live storefronts: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, the United Kingdom and the United States. Global has its shop switched off, so it is a brochure site and isn't a place customers can buy. Could you confirm whether Global belongs in the list?
 
 ### 1. Should the dropdown include a Global option?
 
@@ -23,7 +23,7 @@ Asitha asked on 15 September for the list of storefronts the new dropdown should
 
 **Why we need a decision**: The ticket says to show only the storefronts Brompton ecommerce operates in, and Global has no shop. The legal reason for the change may or may not cover it.
 
-**Recommended fallback if we need to proceed before a decision**: Option A, because it removes every country row that has no storefront and keeps visitors on the Global site from being stranded.
+**Recommended fallback if we need to proceed before a decision**: Option B, which is what the pull request already does. Without a Global option, visitors on the Global site cannot get back to it from the dropdown, so please confirm this is acceptable.
 ````
 
 ---
@@ -38,4 +38,4 @@ Asitha asked on 15 September for the list of storefronts the new dropdown should
 ### Technical Mapping for Each Open Question
 - **Question 1 Technical Impact**:
   - **If Option A is chosen**: Trim `assets/storefronts/index.ts` to 11 rows, add a Global row (its link target and an icon are not in the array today), and update `CountrySelector.spec.ts`.
-  - **If Option B (Fallback is A) is chosen**: Same trim with 10 rows. Add no Global row, so no new icon or link is needed.
+  - **If Option B (current fallback, matching Asitha's 4 Nov 2026 list) is chosen**: Same trim with 10 rows. Add no Global row, so no new icon or link is needed.

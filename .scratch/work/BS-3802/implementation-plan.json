@@ -287,8 +287,8 @@
         "narrative": "Wire the pure filter to the participating array. If that array is not on the page yet, stop this step and leave the field mounted.",
         "files": [{"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Render the Closest store section from shopsForModelInterest when the participating array exists."}],
         "snippets": [],
-        "contracts": ["Do not add a Randem Retail call.", "Do not grey out a line.", "Any model shows the participating shops again."],
-        "dependencies": ["BS-3803 participating array.", "BS-3799 participating rule."],
+        "contracts": ["Do not add a Randem Retail call.", "Do not grey out a line.", "Any model shows the participating shops again.", "When the narrowed array lacks selectedStoreId, call selectStore(stores[0]?.locationId ?? null) (BS-3803#C2)."],
+        "dependencies": ["BS-3803 participating array (BS-3803#C1).", "BS-3803 list and map props (BS-3803#C2).", "BS-3799 participating rule."],
         "decisions": [{"id": "filter-wiring", "status": "settled", "summary": "The request page narrows the participating list in place. It does not change getFilteredStores."}],
         "tests": [
           {"specFile": "tests/unit/composables/useTestRideModel/modelInterest.spec.ts", "scenario": "Re-run the shop membership rows after wiring.", "oracle": "Two chosen lines keep only a shop with both flags and Test Ride true."},
