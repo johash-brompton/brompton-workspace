@@ -14,6 +14,12 @@ import {
   staleReasons,
   crumbs,
   declutter,
+  domainRadius,
+  fileKind,
+  groupFilesByKind,
+  fileScale,
+  layoutLabels,
+  tint,
   domainReveal,
   edgeEndpoint,
   edgeTouches,
@@ -326,4 +332,50 @@ test('ghost planets sit on a shell outside the domain\'s real files', () => {
   const [p] = ghostOffsets(1, 16);
   assert.ok(Math.hypot(...p) > fileOrbitRadius(16));
   assert.deepEqual(ghostOffsets(0, 5), []);
+});
+
+test('layoutLabels moves a colliding label below its node before dropping it', () => {
+  const spots = layoutLabels([
+    { id: 'big', x: 100, y: 100, w: 80, h: 18, r: 10, priority: 3 },
+    { id: 'near', x: 104, y: 102, w: 60, h: 18, r: 6, priority: 1 },
+  ]);
+  assert.deepEqual(spots.get('big'), { x: 100, y: 100 });
+  assert.equal(spots.get('near').x, 104);
+  assert.ok(spots.get('near').y > 102 + 6, 'the second label sits under its node');
+});
+
+test('fileKind sorts files by role across the three repositories', () => {
+  assert.equal(fileKind('pages/StoreFinder/index.vue', 'vsf'), 'page');
+  assert.equal(fileKind('components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue', 'vsf'), 'component');
+  assert.equal(fileKind('composables/useRandem/index.ts', 'vsf'), 'composable');
+  assert.equal(fileKind('integrations/src/testRide/testRideService.ts', 'vsf'), 'service');
+  assert.equal(fileKind('stores/cart.ts', 'vsf'), 'store');
+  assert.equal(fileKind('assets/js/theme/checkout.js', 'cornerstone'), 'script');
+  assert.equal(fileKind('testride/src/handler.ts', 'integrations'), 'service');
+  assert.equal(fileKind('terraform/main.tf', 'integrations'), 'infra');
+  assert.equal(fileKind('types/store.ts', 'vsf'), 'other');
+});
+
+test('size grows with the square root of files or functions and stays within bounds', () => {
+  assert.ok(domainRadius(212) > domainRadius(13));
+  assert.ok(domainRadius(212) / domainRadius(13) < 3);
+  assert.equal(domainRadius(0), 4.5);
+  assert.equal(domainRadius(100000), 16);
+  assert.equal(fileScale(0), 0.55);
+  assert.equal(fileScale(1000), 1.3);
+  assert.equal(tint('#000000', 0.5), '#808080');
+  assert.equal(tint('#ffcf6b', 0), '#ffcf6b');
+});
+
+test('groupFilesByKind groups domain files in legend order and sorts each group by name', () => {
+  const m = buildIndex({ systems: [], domains: [], files: {
+    'vsf:pages/b.vue': { path: 'pages/b.vue', system: 'vsf', functions: [{ name: 'x', line: 1 }] },
+    'vsf:components/Z.vue': { path: 'components/Z.vue', system: 'vsf' },
+    'vsf:components/A.vue': { path: 'components/A.vue', system: 'vsf', changedSinceGraph: true },
+  } });
+  const g = groupFilesByKind(m, ['vsf:components/Z.vue', 'vsf:pages/b.vue', 'vsf:components/A.vue', 'missing']);
+  assert.deepEqual(g.map((x) => x.kind), ['page', 'component']);
+  assert.deepEqual(g[1].files.map((f) => f.name), ['A.vue', 'Z.vue']);
+  assert.equal(g[1].files[0].changed, true);
+  assert.equal(g[0].files[0].functions, 1);
 });

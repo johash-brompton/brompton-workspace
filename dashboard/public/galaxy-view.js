@@ -9,9 +9,16 @@ import {
   buildIndex,
   citeLine,
   crumbs,
-  declutter,
+  domainRadius,
   domainReveal,
   domainRingRadius,
+  FILE_KINDS,
+  fileKind,
+  fileKindInfo,
+  fileScale,
+  layoutLabels,
+  REPO_COLORS,
+  tint,
   edgeEndpoint,
   edgeStaleReason,
   editorUrl,
@@ -46,13 +53,13 @@ import {
   tourStopFocus,
   tourStopStaleReason,
 } from './galaxy-model.js';
+import { renderPanel, wirePanel } from './galaxy-panel.js';
 
 const COLORS = {
   repo: '#ffcf6b',
   external: '#6bc7ff',
   client: '#b48cff',
-  domain: '#ff8fb1',
-  file: '#9dffb0',
+  fileLink: '#9aa6d8',
   edge: '#7d8cff',
   // Sparks are near-white so they stand out from the lavender or amber line they ride on.
   spark: '#e4fbff',
@@ -62,7 +69,7 @@ const COLORS = {
   bg: '#05060d',
 };
 const HOME_TARGET = new THREE.Vector3(100, 0, 190);
-const PANEL_SPACE = 392;
+const PANEL_SPACE = 424;
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -73,7 +80,6 @@ function buildShell(root) {
     <div class="galaxy-stage"></div>
     <div class="galaxy-labels" aria-hidden="true"></div>
     <div class="galaxy-topbar">
-      <div class="galaxy-title">Galaxy</div>
       <div class="galaxy-search">
         <input type="search" placeholder="Jump to… (e.g. useRandem)" aria-label="Jump to a system, domain or file" autocomplete="off" />
         <div class="galaxy-search-results hidden" role="listbox"></div>
@@ -115,15 +121,23 @@ function buildShell(root) {
       </div>
     </section>
     <div class="galaxy-legend">
-      <span class="dot" style="background:${COLORS.repo}"></span>Repo
+      <div class="row">
+      ${Object.entries(REPO_COLORS).map(([id, c]) => `<span class="dot" style="background:${c}"></span>brompton-${esc(id)}`).join('\n      ')}
       <span class="dot" style="background:${COLORS.external}"></span>External service
       <span class="dot" style="background:${COLORS.client}"></span>Visitor
-      <span class="dot" style="background:${COLORS.domain}"></span>Domain
-      <span class="dot" style="background:${COLORS.file}"></span>File
+      <span class="note">Domains take a lighter tint of their repo. Size shows file count.</span>
+      </div>
+      <div class="row files">
+      <span class="note">Files:</span>
+      ${FILE_KINDS.map((k) => `<span class="dot" style="background:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
+      <span class="note">Size shows function count.</span>
+      </div>
+      <div class="row">
       <span class="dash"></span>Unverified
       <span class="solid"></span>Stale cite
       <span class="ring"></span>Stale node
       <span class="flow">▶</span>Data direction
+      </div>
       <div class="hint">Drag to orbit · right-drag to pan · scroll to zoom · click to fly in · Esc to go back out</div>
     </div>
     <aside class="galaxy-panel"><p class="galaxy-muted">Loading the galaxy map…</p></aside>`;
@@ -189,137 +203,9 @@ function ringTexture(dashed = true) {
 // Side panel
 // ---------------------------------------------------------------------------
 
-function renderPanel(model, id, el) {
-  const { idx, galaxy } = model;
-  const root = galaxy.workspaceRoot;
-  const link = (x) => {
-    const n = idx.get(x);
-    if (!n) return `<span class="galaxy-muted">${esc(x)}</span>`;
-    const title = n.level === LEVEL.FILE ? ` title="${esc(n.path)}"` : '';
-    return `<a data-go="${esc(x)}"${title}>${esc(n.name)}</a>`;
-  };
-  // vscode:// links open the product repo checkout inside this workspace; nothing leaves the page.
-  const editorLink = (repo, relPath, line, label = 'Open in editor') => {
-    const url = editorUrl(root, repo, relPath, line);
-    return url ? `<a class="galaxy-btn" href="${esc(url)}" title="${esc(`${repo}/${relPath}${line ? `:${line}` : ''}`)}">${esc(label)}</a>` : '';
-  };
-  const wikiButton = (wiki) => (wiki ? `<div class="galaxy-actions"><button type="button" class="galaxy-btn" data-wiki="${esc(wiki)}">Open in Wiki</button><span class="galaxy-cite">${esc(wiki)}</span></div>` : '');
-  const reasonBlock = (r) =>
-    `<div class="galaxy-stale"><div>${esc(r.text)}</div>${
-      r.commits?.length
-        ? `<ul class="galaxy-commits">${r.commits.map((c) => `<li><code>${esc(c.sha)}</code> ${esc(c.subject)}</li>`).join('')}</ul>`
-        : ''
-    }<div class="galaxy-next">Next: ${esc(r.next)}</div></div>`;
-  const staleSection = (all, shown = []) => {
-    const reasons = all.filter((r) => !shown.includes(r.edge));
-    return reasons.length ? `<h3 class="warn">Stale</h3>${reasons.map(reasonBlock).join('')}` : '';
-  };
-  const conn = (e, dir) => {
-    const other = dir === 'out' ? e.to : e.from;
-    const { arrow, text: flowLine } = flowText(e.flow, dir);
-    const tags = [
-      e.verified ? '<span class="galaxy-tag-ok">verified</span>' : '<span class="galaxy-tag-unv">unverified</span>',
-      e.stale ? '<span class="galaxy-tag-stale">stale</span>' : '',
-      e.staleness?.status === 'unknown' ? '<span class="galaxy-tag-unv" title="' + esc(e.staleness.reason) + '">not checked</span>' : '',
-    ].join('');
-    const r = edgeStaleReason(e);
-    const c = e.cite || {};
-    return `<div class="galaxy-conn ${e.verified ? '' : 'unverified'} ${e.stale ? 'stale' : ''}"><span class="galaxy-flow" title="Which way the data moves">${arrow}</span> ${link(other)} ${tags}
-      <div class="galaxy-cite">${esc(flowLine)}</div>
-      <div>${esc(e.label)}</div>
-      <div class="galaxy-cite">${esc(formatCite(c))} ${editorLink(c.repo, c.path, citeLine(c.lines), 'open')}</div>
-      ${r ? reasonBlock(r) : ''}</div>`;
-  };
-  const connSection = (out, inc) =>
-    (out.length ? `<h3>Talks to</h3>${out.map((e) => conn(e, 'out')).join('')}` : '') +
-    (inc.length ? `<h3>Called by</h3>${inc.map((e) => conn(e, 'in')).join('')}` : '');
-  const edges = galaxy.edges || [];
-
-  if (!id) {
-    const graphs = Object.entries(galaxy.graphs || {})
-      .map(([k, g]) => {
-        const dev = g.originDev ? ` · ${esc(g.originDev.ref)} @ ${esc(g.originDev.sha)}` : '';
-        const fetched = g.fetchedAt ? ` · fetched ${esc(new Date(g.fetchedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}` : ' · never fetched';
-        const r = graphStaleReason(g);
-        return `<div class="galaxy-cite ${g.stale || g.fetchOld ? 'warn' : ''}">${esc(k)}: ${g.files} files, graph @ ${esc(String(g.builtAtCommit || '').slice(0, 8))}${dev}${fetched}</div>${r ? reasonBlock(r) : ''}`;
-      })
-      .join('');
-    const staleEdges = edges.filter((e) => e.stale);
-    const warnings = (galaxy.warnings || []).length
-      ? `<h3>Build warnings</h3>${galaxy.warnings.map((w) => `<div class="galaxy-cite warn">${esc(typeof w === 'string' ? w : JSON.stringify(w))}</div>`).join('')}`
-      : '';
-    el.innerHTML = `<h2>Brompton platform</h2>
-      <p>Every star is a system. Gold stars are our repositories, blue ones are external services, and the lines are connections. Sparks and arrowheads travel the way the data moves, which is not always the way the call goes: when the website asks Randem for shops, the sparks run from Randem to the website. Each line cites the file and commit where it was checked.</p>
-      <p>Amber dashed lines have not been confirmed in code yet. A solid amber line cites a file that has changed on origin/dev since it was checked, and an amber ring marks a system, domain or file whose map may be out of date.</p>
-      ${(galaxy.tours || []).length ? `<h3>Guided tours</h3>${galaxy.tours.map((t) => `<div class="galaxy-conn"><a data-tour="${esc(t.id)}">${esc(t.title)}</a> <span class="galaxy-count">${t.stops.length} stops</span><div>${esc(t.summary)}</div></div>`).join('')}` : ''}
-      <h3>Repositories</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind === 'repo').map((s) => link(s.id)).join('')}</div>
-      <h3>External services</h3><div class="galaxy-list">${galaxy.systems.filter((s) => s.kind !== 'repo').map((s) => link(s.id)).join('')}</div>
-      <h3>Built from</h3>${graphs}
-      <div class="galaxy-cite">${staleEdges.length ? `${staleEdges.length} of ${edges.length} cited connections are stale.` : `All ${edges.length} cited files are unchanged on origin/dev since they were checked.`}</div>
-      <div class="galaxy-cite">Generated ${esc(galaxy.generatedAt || '')}</div>${warnings}`;
-    return;
-  }
-
-  const n = idx.get(id);
-  const badge = n.level === LEVEL.SYSTEM ? n.kind : n.level;
-  let h = `<div><span class="galaxy-badge k-${esc(n.kind)}">${esc(badge)}</span></div><h2>${esc(n.name)}</h2>`;
-  const reasons = staleReasons(model, id);
-  if (n.level === LEVEL.SYSTEM) {
-    h += `<p>${esc(n.about)}</p>`;
-    const sha = n.repo ? galaxy.verifiedAt?.[n.repo] : null;
-    if (sha) h += `<div class="galaxy-cite">Connections verified at ${esc(n.repo)} @ ${esc(sha)}</div>`;
-    h += wikiButton(n.wiki);
-    h += staleSection(reasons);
-    const ds = galaxy.domains.filter((d) => d.system === id);
-    if (ds.length) {
-      h += `<h3>Inside (${ds.length} domains)</h3><div class="galaxy-list">${ds
-        .map((d) => `${link(d.id).replace('</a>', ` <span class="galaxy-count">${d.files.length}</span></a>`)}`)
-        .join('')}</div>`;
-    }
-    h += connSection(edges.filter((e) => e.from === id), edges.filter((e) => e.to === id));
-  } else if (n.level === LEVEL.DOMAIN) {
-    h += `<p>${esc(n.about)}</p>`;
-    h += wikiButton(n.wiki);
-    const out = edges.filter((e) => e.fromDomain === id);
-    const inc = edges.filter((e) => e.toDomain === id);
-    h += staleSection(reasons, [...out, ...inc]);
-    h += connSection(out, inc);
-    const files = [...(n.files || [])].sort((a, b) => idx.get(a)?.name.localeCompare(idx.get(b)?.name));
-    const fileLink = (f) => (idx.get(f)?.changedSinceGraph ? link(f).replace('<a ', '<a class="stale" ') : link(f));
-    h += `<h3>Files (${files.length})</h3>` + (files.length ? `<div class="galaxy-list">${files.map(fileLink).join('')}</div>` : '<p class="galaxy-muted">No files matched this domain\'s globs.</p>');
-    if (n.globs?.length) h += `<h3>Globs</h3>${n.globs.map((g) => `<div class="galaxy-cite">${esc(g)}</div>`).join('')}`;
-  } else {
-    const sys = idx.get(systemOf(model, id));
-    const graph = galaxy.graphs?.[sys?.id];
-    const sha = String(graph?.builtAtCommit || '').slice(0, 8);
-    h += `<div class="galaxy-cite">${esc(sys?.repo || sys?.name || '')} ${esc(n.path)}${sha ? ` @ ${esc(sha)}` : ''}</div>`;
-    h += `<div class="galaxy-actions">${editorLink(sys?.repo, n.path, null)}</div>`;
-    h += `<div class="galaxy-cite">In ${link(n.domain)}</div>`;
-    const out = edges.filter((e) => e.fromFile === id);
-    const inc = edges.filter((e) => e.toFile === id);
-    h += staleSection(reasons, [...out, ...inc]);
-    const fns = n.functions || [];
-    if (fns.length) {
-      h += `<h3>Functions (${fns.length})</h3><ul class="galaxy-fns">${fns
-        .map((f) => {
-          const url = editorUrl(root, sys?.repo, n.path, f.line);
-          const name = url ? `<a href="${esc(url)}" title="Open at line ${esc(f.line)}"><code>${esc(f.name)}</code></a>` : `<code>${esc(f.name)}</code>`;
-          return `<li>${name}<span class="galaxy-line">line ${esc(f.line)}</span></li>`;
-        })
-        .join('')}</ul>`;
-    }
-    const imports = model.imports.get(id) || [];
-    const callers = model.callers.get(id) || [];
-    if (imports.length) h += `<h3>Imports (${imports.length})</h3><div class="galaxy-list">${imports.map(link).join('')}</div>`;
-    if (callers.length) h += `<h3>Used by (${callers.length})</h3><div class="galaxy-list">${callers.map(link).join('')}</div>`;
-    if (out.length) h += `<h3>Leaves the system</h3>${out.map((e) => conn(e, 'out')).join('')}`;
-    if (inc.length) h += `<h3>Called from outside</h3>${inc.map((e) => conn(e, 'in')).join('')}`;
-  }
-  el.innerHTML = h;
-  el.scrollTop = 0;
-}
-
 function renderCrumbs(model, id, el) {
+  // At the top level the trail would only say "Galaxy", so it stays hidden until you fly in.
+  el.hidden = !(id && model.idx.has(id));
   el.innerHTML = [`<a data-go="">Galaxy</a>`]
     .concat(crumbs(model, id).map((c) => `<a data-go="${esc(c)}">${esc(model.idx.get(c).name)}</a>`))
     .join(' › ');
@@ -330,6 +216,7 @@ const MATCH_TEXT = { file: 'in the graph', glob: 'folder or glob', domain: 'ghos
 
 /** Side panel for the ticket overlay: the ticket's files grouped by kind, then the paths the map could not place. */
 function renderTicketPanel(model, overlay, el) {
+  el.classList.remove('gp');
   const { idx, galaxy } = model;
   const nodeLink = (id, label) => (idx.has(id) ? `<a data-go="${esc(id)}">${esc(label || idx.get(id).name)}</a>` : esc(label || id));
   const row = (e) => {
@@ -404,7 +291,8 @@ function createGalaxy(root, galaxy) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.bg);
-  scene.fog = new THREE.FogExp2(COLORS.bg, 0.00018);
+  // Light depth fog: far nodes and lines sink toward the background, so the 3D layout reads as depth.
+  scene.fog = new THREE.FogExp2(COLORS.bg, 0.00042);
   const camera = new THREE.PerspectiveCamera(50, 1, 1, 20000);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -414,19 +302,24 @@ function createGalaxy(root, galaxy) {
   controls.minDistance = 15;
   controls.maxDistance = 5000;
 
-  // Background stars: one draw call.
+  // Background stars: one draw call, fewer and dimmer than the sparks so they never compete with them.
   {
-    const n = 4000;
+    const n = 2200;
     const arr = new Float32Array(n * 3);
+    const col = new Float32Array(n * 3);
+    const base = new THREE.Color('#aab4e6');
     for (let i = 0; i < n; i++) {
       const r = 3000 + Math.random() * 4000;
       const th = Math.random() * Math.PI * 2;
       const ph = Math.acos(2 * Math.random() - 1);
       arr.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.6, r * Math.sin(ph) * Math.sin(th)], i * 3);
+      const b = 0.15 + 0.45 * Math.random() ** 2;
+      col.set([base.r * b, base.g * b, base.b * b], i * 3);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#cfd6ff', size: 2, sizeAttenuation: false, fog: false })));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, fog: false })));
   }
   const glowTex = glowTexture();
   const ringTex = ringTexture();
@@ -439,7 +332,7 @@ function createGalaxy(root, galaxy) {
   const nodes = new Map(); // id -> { pos, core, halo, alpha, radius }
   const pickables = [];
   const sphere = new THREE.SphereGeometry(1, 32, 16);
-  function makeNode(id, pos, radius, color) {
+  function makeNode(id, pos, radius, color, haloScale = 6) {
     const group = new THREE.Group();
     group.position.copy(pos);
     const core = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color, transparent: true }));
@@ -447,7 +340,7 @@ function createGalaxy(root, galaxy) {
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    halo.scale.setScalar(radius * 6);
+    halo.scale.setScalar(radius * haloScale);
     core.userData.id = id;
     group.add(core, halo);
     let ring = null;
@@ -458,7 +351,7 @@ function createGalaxy(root, galaxy) {
     }
     scene.add(group);
     pickables.push(core);
-    nodes.set(id, { pos: pos.clone(), group, core, halo, ring, ticket: null, radius, alpha: 1 });
+    nodes.set(id, { pos: pos.clone(), group, core, halo, ring, ticket: null, radius, haloScale, color, alpha: 1 });
   }
 
   // A solid ring in the ticket colour around every system and domain the open ticket touches.
@@ -480,7 +373,8 @@ function createGalaxy(root, galaxy) {
   for (const s of galaxy.systems) {
     const [x, z] = s.layout || [0, 0];
     const y = ((hash(s.id) % 400) - 200) * (s.kind === 'repo' ? 0.3 : 1);
-    makeNode(s.id, new THREE.Vector3(x, y, z), s.kind === 'repo' ? 34 : 20, COLORS[s.kind] || COLORS.external);
+    const color = s.kind === 'repo' ? REPO_COLORS[s.id] || COLORS.repo : COLORS[s.kind] || COLORS.external;
+    makeNode(s.id, new THREE.Vector3(x, y, z), s.kind === 'repo' ? 34 : 20, color, s.kind === 'repo' ? 5 : 6);
   }
   const rings = [];
   for (const s of galaxy.systems) {
@@ -494,17 +388,18 @@ function createGalaxy(root, galaxy) {
       const a = (i / 96) * Math.PI * 2;
       ringPts.push(new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R).applyEuler(tilt).add(c));
     }
+    // A thin solid orbit in the repo's tint. Solid, because dashes on this map mean "unverified".
+    const domainColor = tint(nodes.get(s.id).color, 0.35);
     const ring = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(ringPts),
-      new THREE.LineDashedMaterial({ color: COLORS.domain, dashSize: 4, gapSize: 8, transparent: true })
+      new THREE.LineBasicMaterial({ color: domainColor, transparent: true, depthWrite: false })
     );
-    ring.computeLineDistances();
     scene.add(ring);
     rings.push({ ring, system: s.id });
     ds.forEach((d, i) => {
       const a = (i / ds.length) * Math.PI * 2;
       const p = new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R).applyEuler(tilt).add(c);
-      makeNode(d.id, p, 7, COLORS.domain);
+      makeNode(d.id, p, domainRadius((d.files || []).length), domainColor, 4);
     });
   }
 
@@ -528,9 +423,9 @@ function createGalaxy(root, galaxy) {
   // Each edge gets up to two lanes (one per data direction, see flowLanes). A lane carries
   // HEADS comets, each a bright head plus TAIL fading points behind it, so motion shows its way.
   // Sizes are in screen pixels (no distance attenuation), so sparks stay visible from the home view.
-  const HEADS = 3;
-  const TAIL = 4;
-  const TAIL_STEP = 0.022;
+  const HEADS = 2;
+  const TAIL = 3;
+  const TAIL_STEP = 0.02;
   const PER_LANE = HEADS * (TAIL + 1);
   const sparkCount = edges.length * 2 * PER_LANE;
   const sparkGeo = new THREE.BufferGeometry();
@@ -539,7 +434,7 @@ function createGalaxy(root, galaxy) {
   const sparks = new THREE.Points(
     sparkGeo,
     new THREE.PointsMaterial({
-      map: sparkTexture(), size: 8, sizeAttenuation: false, vertexColors: true, transparent: true,
+      map: sparkTexture(), size: 6, sizeAttenuation: false, vertexColors: true, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     })
   );
@@ -567,11 +462,22 @@ function createGalaxy(root, galaxy) {
     marks: null, ghosts: null, ghostPos: new Map(), ghostInfo: new Map(),
   });
   const files = emptyFiles();
-  const fileBase = new THREE.Color(COLORS.file);
+  const fileLinkBase = new THREE.Color(COLORS.fileLink);
   const fileStale = new THREE.Color(COLORS.warn);
   const fileTicket = new THREE.Color(COLORS.ticket);
+  const kindColor = new Map(FILE_KINDS.map((k) => [k.kind, new THREE.Color(k.color)]));
+  const fileLook = new Map(); // id -> { color, scale }, worked out once per file
+  const lookOf = (id) => {
+    let l = fileLook.get(id);
+    if (!l) {
+      const f = model.idx.get(id) || {};
+      l = { color: kindColor.get(fileKind(f.path, f.system)) || kindColor.get('other'), scale: fileScale((f.functions || []).length) };
+      fileLook.set(id, l);
+    }
+    return l;
+  };
   // A file the open ticket modifies glows in the ticket colour; staleness then shows as an amber outline instead.
-  const fileColor = (id) => (overlay.state.fileKind.get(id) === 'modify' ? fileTicket : stale.has(id) ? fileStale : fileBase);
+  const fileColor = (id) => (overlay.state.fileKind.get(id) === 'modify' ? fileTicket : stale.has(id) ? fileStale : lookOf(id).color);
   const tmpColor = new THREE.Color();
   const tmpMatrix = new THREE.Matrix4();
 
@@ -663,7 +569,8 @@ function createGalaxy(root, galaxy) {
       const p = new THREE.Vector3(...offsets[i]).add(center);
       files.pos.set(id, p);
       files.index.set(id, i);
-      tmpMatrix.makeTranslation(p.x, p.y, p.z);
+      tmpMatrix.makeScale(...Array(3).fill(lookOf(id).scale));
+      tmpMatrix.setPosition(p.x, p.y, p.z);
       mesh.setMatrixAt(i, tmpMatrix);
       const col = fileColor(id);
       mesh.setColorAt(i, col);
@@ -707,12 +614,20 @@ function createGalaxy(root, galaxy) {
       el = document.createElement('div');
       el.className = `galaxy-lbl ${n.level === LEVEL.SYSTEM ? n.kind : n.level}${stale.has(id) ? ' stale' : ''}${n.ghost ? ' ghost' : ''}`;
       el.textContent = n.name;
+      if (n.level === LEVEL.DOMAIN && nodes.has(id)) el.style.color = tint(nodes.get(id).color, 0.55);
       el.style.display = 'none';
       ui.labels.appendChild(el);
       labelEls.set(id, el);
     }
     return el;
   }
+
+  // The colour a node is drawn in, so the panel's swatches match the map.
+  const colorOf = (id) => {
+    if (nodes.has(id)) return nodes.get(id).color;
+    const f = model.idx.get(id);
+    return f?.level === LEVEL.FILE ? fileKindInfo(f.path, f.system).color : '#7d8cff';
+  };
 
   // ---- selection and fly-to ----
   let selected = null;
@@ -733,7 +648,7 @@ function createGalaxy(root, galaxy) {
     buildFiles(focusedDomain(model, selected));
     if (!selected && overlay.data) renderTicketPanel(model, overlay.data, ui.panel);
     else {
-      renderPanel(model, selected, ui.panel);
+      renderPanel(model, selected, ui.panel, { colorOf });
       const note = ticketNote(model, overlay.data, overlay.state, selected);
       if (note) ui.panel.insertAdjacentHTML('afterbegin', note);
     }
@@ -761,6 +676,8 @@ function createGalaxy(root, galaxy) {
       if (a) go(a.dataset.go || null);
     });
   wireGo(ui.panel);
+  // Hovering a row in the panel lights that node on the map, the same as hovering it in 3D.
+  wirePanel(ui.panel, { onHover: (id) => { hover = id && model.idx.has(id) ? id : null; } });
   wireGo(ui.crumbs);
 
   // Jump-to search with a small result list (many files share names such as index.ts).
@@ -897,6 +814,7 @@ function createGalaxy(root, galaxy) {
     } catch (err) {
       if (seq !== overlay.seq) return;
       clearOverlay({ rerender: false });
+      ui.panel.classList.remove('gp');
       ui.panel.innerHTML = `<h2>${esc(id)}</h2><div class="galaxy-stale">${esc(err.message)}</div>`;
     }
   }
@@ -1032,6 +950,7 @@ function createGalaxy(root, galaxy) {
   // ---- sizing ----
   let width = 1;
   let height = 1;
+  let pxPerUnit = 1; // screen pixels per world unit at distance 1, for label clearance
   function resize() {
     width = Math.max(1, root.clientWidth);
     height = Math.max(1, root.clientHeight);
@@ -1041,6 +960,7 @@ function createGalaxy(root, galaxy) {
     const pw = width > 760 ? PANEL_SPACE : 0;
     camera.setViewOffset(width + pw, height, pw, 0, width, height);
     camera.updateProjectionMatrix();
+    pxPerUnit = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   }
   const ro = new ResizeObserver(() => resize());
   ro.observe(root);
@@ -1086,19 +1006,31 @@ function createGalaxy(root, galaxy) {
     }
     for (const d of galaxy.domains) if (nodes.has(d.id)) nodes.get(d.id).alpha = reveal[d.system] ?? 0;
     fileAlpha = files.domain ? domainReveal(cam.distanceTo(nodes.get(files.domain).pos)) * (nodes.get(files.domain).alpha) : 0;
+    // Inside a domain, step the parent levels back: the repo sun fades almost out, sibling domains
+    // dim, and the focused domain shrinks so its files are the subject, not its glow.
+    for (const n of nodes.values()) n.shrink = 1;
+    if (files.domain && fileAlpha > 0) {
+      const sys = model.idx.get(files.domain)?.system;
+      for (const [id, n] of nodes) {
+        if (id === sys) n.alpha *= 1 - 0.88 * fileAlpha;
+        else if (id === files.domain) n.shrink = 1 - 0.55 * fileAlpha;
+        else if (model.idx.get(id)?.system === sys) n.alpha *= 1 - 0.5 * fileAlpha;
+      }
+    }
 
     for (const [id, n] of nodes) {
       const dim = rel && !rel.has(id) ? 0.22 : 1;
       const a = n.alpha * dim;
       n.core.material.opacity = a;
-      n.halo.material.opacity = a * 0.9;
+      n.halo.material.opacity = a * 0.9 * (id === files.domain ? 1 - 0.6 * fileAlpha : 1);
       if (n.ring) n.ring.material.opacity = a * (0.75 + 0.25 * Math.sin(t * 2.2));
       if (n.ticket) n.ticket.material.opacity = n.alpha * (0.6 + 0.35 * Math.sin(t * 1.6));
       n.group.visible = n.alpha > 0.02;
-      n.core.scale.setScalar(n.radius * (selected === id ? 1.25 + 0.08 * Math.sin(t * 4) : 1));
+      n.core.scale.setScalar(n.radius * n.shrink * (selected === id ? 1.25 + 0.08 * Math.sin(t * 4) : 1));
+      n.halo.scale.setScalar(n.radius * n.shrink * n.haloScale);
     }
     for (const r of rings) {
-      r.ring.material.opacity = reveal[r.system] * 0.35;
+      r.ring.material.opacity = reveal[r.system] * 0.22 * (nodes.get(r.system).alpha);
       r.ring.visible = reveal[r.system] > 0.02;
     }
     if (files.mesh) {
@@ -1115,7 +1047,8 @@ function createGalaxy(root, galaxy) {
           files.mesh.setColorAt(i, tmpColor);
           glowCol.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
           const planned = overlay.state.fileKind.get(id) === 'modify' ? 1.55 + 0.12 * Math.sin(t * 3) : 1;
-          tmpMatrix.makeScale(...Array(3).fill(selected === id ? 1.3 + 0.08 * Math.sin(t * 4) : planned));
+          const s = lookOf(id).scale * (selected === id ? 1.3 + 0.08 * Math.sin(t * 4) : planned);
+          tmpMatrix.makeScale(s, s, s);
           const p = files.pos.get(id);
           tmpMatrix.setPosition(p.x, p.y, p.z);
           files.mesh.setMatrixAt(i, tmpMatrix);
@@ -1128,7 +1061,7 @@ function createGalaxy(root, galaxy) {
         files.linkPairs.forEach((l, k) => {
           // A focused file lights only its own links; otherwise every link stays lit.
           const on = focusLevel !== LEVEL.FILE || l.from === focus || l.to === focus;
-          tmpColor.copy(fileBase).multiplyScalar(on ? 0.8 : 0.18);
+          tmpColor.copy(fileLinkBase).multiplyScalar(on ? 0.7 : 0.15);
           lc.setXYZ(k * 2, tmpColor.r, tmpColor.g, tmpColor.b);
           lc.setXYZ(k * 2 + 1, tmpColor.r, tmpColor.g, tmpColor.b);
         });
@@ -1157,8 +1090,9 @@ function createGalaxy(root, galaxy) {
       const e = E.e;
       const a = end(e.from, e.fromDomain, e.fromFile);
       const b = end(e.to, e.toDomain, e.toFile);
+      // A higher arc keeps lines off the sun and its orbit when the ends slide out to domains.
       const mid = a.clone().add(b).multiplyScalar(0.5);
-      mid.y += a.distanceTo(b) * 0.18;
+      mid.y += a.distanceTo(b) * 0.28;
       E.curve.v0.copy(a);
       E.curve.v1.copy(mid);
       E.curve.v2.copy(b);
@@ -1173,11 +1107,15 @@ function createGalaxy(root, galaxy) {
       E.geo.computeBoundingSphere();
       if (E.mat.isLineDashedMaterial) E.line.computeLineDistances();
       // On a tour stop with an edge, that edge is the one bright line; others touching the node stay faint.
+      // Lines are calm by default: with nothing focused, or a whole system selected, they rest at half
+      // strength. A hovered node, a selected domain or file, or a tour stop brings its own lines to full.
       const touring = Boolean(tour.edge) && !hover;
       const lit = touring && e === tour.edge;
-      const on = touring ? lit : edgeTouches(e, focus);
-      E.mat.opacity = lit ? 1 : on ? 0.75 : touring && edgeTouches(e, focus) ? 0.25 : 0.07;
-      const strength = lit ? 1.4 : on ? 1 : 0.06;
+      const sharp = hover || (selected && model.idx.get(selected)?.level !== LEVEL.SYSTEM ? selected : null);
+      const on = touring ? lit : sharp ? edgeTouches(e, sharp) : false;
+      const resting = !touring && !sharp && edgeTouches(e, focus);
+      E.mat.opacity = lit ? 1 : on ? 0.8 : resting ? 0.4 : touring && edgeTouches(e, focus) ? 0.22 : 0.06;
+      const strength = lit ? 1.3 : on ? 1 : resting ? 0.45 : 0.05;
       sparkColor.copy(e.verified && !e.stale ? verifiedSpark : warnSpark);
       // Reduced motion: comets hold still; the arrowheads still show the direction.
       const clockT = reduceMotion ? 0 : t / 2.6;
@@ -1233,15 +1171,19 @@ function createGalaxy(root, galaxy) {
       if (projected.z > 1 || Math.abs(projected.x) > 1.1 || Math.abs(projected.y) > 1.1) continue;
       const n = nodeInfo(id);
       if (!n) continue;
-      const radiusPx = n.level === LEVEL.SYSTEM ? 14 : n.level === LEVEL.DOMAIN ? 8 : 5;
+      // The node's real radius on screen, so a label clears its planet at any zoom.
+      const g = nodes.get(id);
+      const worldR = g ? g.radius * g.shrink : 2.4 * (files.pos.has(id) ? lookOf(id).scale : 1);
+      const radiusPx = Math.min(60, Math.max(4, (worldR * pxPerUnit) / Math.max(1, camera.position.distanceTo(p))));
       const x = ((projected.x + 1) / 2) * width;
-      const y = ((1 - projected.y) / 2) * height - radiusPx;
-      const fontW = n.level === LEVEL.SYSTEM ? 7.6 : 6.4;
+      const y = ((1 - projected.y) / 2) * height - radiusPx - 3;
+      const fontW = n.level === LEVEL.SYSTEM ? 7.6 : n.level === LEVEL.DOMAIN ? 6.4 : 5.9;
       const planned = overlay.state.lit.has(id) || n.ghost;
       const priority = id === hover ? 4 : id === selected ? 3 : n.level === LEVEL.SYSTEM || planned ? 2 : 1;
-      items.push({ id, x, y, w: n.name.length * fontW + 12, h: 18, priority, a: a * (rel && !rel.has(id) ? 0.35 : 1) });
+      items.push({ id, x, y, r: radiusPx + 3, w: n.name.length * fontW + 12, h: 18, priority, a: a * (rel && !rel.has(id) ? 0.35 : 1) });
     }
-    const keep = declutter(items);
+    const spots = layoutLabels(items, 5);
+    const keep = new Set(spots.keys());
     for (const id of lastLabels) {
       if (!keep.has(id)) {
         labelEls.get(id).style.display = 'none';
@@ -1253,7 +1195,8 @@ function createGalaxy(root, galaxy) {
       const el = labelEl(it.id);
       el.style.display = '';
       el.style.opacity = String(it.a);
-      el.style.transform = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px) translate(-50%, -100%)`;
+      const s = spots.get(it.id);
+      el.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px) translate(-50%, -100%)`;
       el.classList.toggle('is-hover', it.id === hover);
       el.classList.toggle('ticket', overlay.state.lit.has(it.id));
       lastLabels.add(it.id);
