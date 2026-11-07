@@ -75,6 +75,9 @@ test('buildReviewItem says whether you or a team was asked and links each sectio
   assert.equal(direct.repo, 'Brompton-Bicycle/brompton-vsf');
   assert.equal(direct.links.files, 'https://github.com/Brompton-Bicycle/brompton-vsf/pull/7/files');
   assert.equal(direct.links.checks, 'https://github.com/Brompton-Bicycle/brompton-vsf/pull/7/checks');
+  assert.equal(direct.size, null);
+  const sized = buildReviewItem(view({ additions: 120, deletions: 40, changedFiles: 6 }), 'me');
+  assert.deepEqual(sized.size, { additions: 120, deletions: 40, files: 6 });
 
   const viaTeam = buildReviewItem(view({ reviewRequests: [{ __typename: 'Team', name: 'web-devs' }], latestReviews: [{ author: { login: 'me' }, state: 'COMMENTED', submittedAt: 't' }] }), 'me');
   assert.equal(viaTeam.requestedVia, 'team web-devs');

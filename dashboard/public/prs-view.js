@@ -1,8 +1,14 @@
 // PRs tab: pull requests waiting on your review and the ones you raised (GET /api/prs).
-// Read-only. Every action is a link that opens GitHub in a new tab.
+// Read-only. Every action is a link that opens GitHub in a new tab, except the ticket chip,
+// which opens the local ticket in the Tickets view.
 // Fetches at page load and when the tab opens, then every 5 minutes while the tab is visible.
+//
+// Card layout: next-action line (coloured dot, left accent), repo # / ticket / size, title,
+// only the detail that explains the next action, a reviewer and checks strip, then links.
 
-import { VERDICT_LABELS, applyBaseline, markAllSeen, pruneSeen, relativeAge, unseenActivity } from './prs-model.js';
+import {
+  STAGE_LABELS, VERDICT_LABELS, applyBaseline, markAllSeen, nextAction, pruneSeen, relativeAge, sizeBucket, sortCards, unseenActivity,
+} from './prs-model.js';
 
 const POLL_MS = 5 * 60 * 1000;
 const SEEN_KEY = 'brompton-pr-seen';
@@ -12,6 +18,8 @@ let loading = false;
 let active = false;
 let pollTimer = 0;
 let root = null;
+// PR urls whose "N new" list is expanded, so a poll re-render keeps it open.
+const openActivity = new Set();
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -37,60 +45,85 @@ function link(href, label, extra = '') {
   return `<a class="pr-link ${extra}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 }
 
-function checksChip(checks) {
-  if (!checks || checks.state === 'none') return '<span class="pr-chip pr-chip-muted">No checks</span>';
-  const label = { failing: `${checks.failing.length} failing`, pending: `${checks.pending} running`, passing: 'Checks pass' }[checks.state];
-  return `<span class="pr-chip pr-chip-${checks.state}">${esc(label)}</span>`;
+function actionLine(action, age, badge = '') {
+  return `<div class="pr-action">
+    <span class="pr-dot" aria-hidden="true"></span>
+    <span class="pr-action-label">${esc(action.label)}</span>
+    ${age ? `<span class="pr-age">${esc(age)}</span>` : ''}
+    ${badge}
+  </div>`;
 }
 
-function failingList(pr) {
-  if (!pr.checks?.failing?.length) return '';
-  const items = pr.checks.failing.map((c) => `<li>${c.url ? link(c.url, esc(c.name)) : esc(c.name)}</li>`).join('');
-  return `<ul class="pr-failing" aria-label="Failing checks">${items}</ul>`;
+function ticketChip(pr) {
+  if (!pr.ticketId) return '';
+  const t = pr.localTicket;
+  if (!t) return `<span class="pr-chip pr-chip-ticket-plain" title="No local ticket folder">${esc(pr.ticketId)}</span>`;
+  const stage = STAGE_LABELS[t.stage] || t.stage;
+  return `<button type="button" class="pr-chip pr-chip-ticket" data-open-ticket="${esc(t.id)}" title="Open ${esc(t.id)} in the Tickets view">${esc(t.id)}${stage ? ` · ${esc(stage)}` : ''} →</button>`;
 }
 
-function headerLine(pr) {
+function sizeChip(pr) {
+  const bucket = sizeBucket(pr.size);
+  if (!bucket) return '';
+  const { additions, deletions, files } = pr.size;
+  return `<span class="pr-size" title="${esc(`${additions} lines added, ${deletions} removed, ${files} files`)}">
+    <span class="pr-size-bucket pr-size-${bucket.toLowerCase()}">${bucket}</span>
+    <span class="pr-add">+${esc(additions)}</span> <span class="pr-del">−${esc(deletions)}</span> · ${esc(files)} file${files === 1 ? '' : 's'}
+  </span>`;
+}
+
+function headLine(pr) {
   const repo = pr.repo.split('/')[1] || pr.repo;
   return `
     <div class="pr-card-head">
       <span class="pr-repo">${esc(repo)} #${esc(pr.number)}</span>
-      ${pr.isDraft ? '<span class="pr-chip pr-chip-muted">Draft</span>' : ''}
-      ${pr.ticketId ? `<span class="pr-chip pr-chip-ticket">${esc(pr.ticketId)}</span>` : ''}
+      ${ticketChip(pr)}
+      ${sizeChip(pr)}
     </div>
     <div class="pr-title">${link(pr.links.conversation, esc(pr.title))}</div>`;
 }
 
-function sectionLinks(pr) {
-  return `<div class="pr-links">
-    ${link(pr.links.conversation, 'Conversation')}
-    ${link(pr.links.files, 'Files changed')}
-    ${link(pr.links.checks, 'Checks')}
-  </div>`;
+/** Small chips for states that are true but did not win the next-action line. */
+function secondaryChips(pr, action) {
+  const chips = [];
+  if (pr.conflicts && action.key !== 'conflicts') chips.push(['failing', 'Conflicts']);
+  if (pr.behind && action.key !== 'behind') chips.push(['pending', 'Behind base']);
+  const c = pr.checks;
+  if (c && c.state !== 'none' && !['checks-failing', 'checks-running'].includes(action.key)) {
+    chips.push({ failing: ['failing', `${c.failing.length} failing`], pending: ['pending', `${c.pending} running`], passing: ['passing', 'Checks pass'] }[c.state]);
+  } else if (!c || c.state === 'none') {
+    chips.push(['muted', 'No checks']);
+  }
+  return chips.filter(Boolean).map(([tone, label]) => `<span class="pr-chip pr-chip-${tone}">${esc(label)}</span>`).join('');
 }
 
-function reviewCard(pr) {
-  const mine = pr.myLastReview ? `You last ${esc((VERDICT_LABELS[pr.myLastReview.state] || pr.myLastReview.state).toLowerCase())} ${esc(relativeAge(pr.myLastReview.submittedAt))}` : '';
-  return `<article class="pr-card" data-pr="${esc(pr.url)}">
-    ${headerLine(pr)}
-    <div class="pr-meta">
-      <span>by ${esc(pr.author)}</span>
-      <span>opened ${esc(relativeAge(pr.createdAt))}</span>
-      <span>asked ${pr.requestedVia === 'you' ? 'you directly' : `via ${esc(pr.requestedVia)}`}</span>
-      ${checksChip(pr.checks)}
-    </div>
-    ${mine ? `<div class="pr-note">${mine}</div>` : ''}
-    ${sectionLinks(pr)}
-  </article>`;
+function failingList(pr) {
+  const items = pr.checks.failing.map((c) => `<li>${c.url ? link(c.url, esc(c.name)) : esc(c.name)}</li>`).join('');
+  return `<ul class="pr-failing" aria-label="Failing checks">${items}</ul>`;
 }
 
-function verdictRow(pr) {
-  const verdicts = pr.verdicts.map((v) => `<li class="pr-verdict pr-verdict-${esc(v.state.toLowerCase())}">${link(v.url, `${esc(v.login)}: ${esc(VERDICT_LABELS[v.state] || v.state)}`)} <span class="pr-age">${esc(relativeAge(v.submittedAt))}</span></li>`);
-  const pending = pr.pendingReviewers.map((p) => `<li class="pr-verdict pr-verdict-pending">${esc(p)}: waiting</li>`);
+/** The newest change request's text, so you can see what to fix without opening GitHub. */
+function changeRequestQuote(pr) {
+  const latest = (pr.activity || []).find((a) => a.kind === 'review' && a.state === 'CHANGES_REQUESTED' && a.excerpt);
+  return latest ? `<blockquote class="pr-quote">${link(latest.url, `“${esc(latest.excerpt)}”`)}</blockquote>` : '';
+}
+
+/** Only the detail that explains the next action. */
+function actionDetail(pr, action) {
+  if (action.key === 'checks-failing') return failingList(pr);
+  if (action.key === 'changes') return changeRequestQuote(pr);
+  return '';
+}
+
+function reviewerStrip(pr) {
+  const icon = { APPROVED: '✓', CHANGES_REQUESTED: '✕', COMMENTED: '💬', DISMISSED: '–' };
+  const verdicts = (pr.verdicts || []).map((v) => `<li class="pr-verdict pr-verdict-${esc(v.state.toLowerCase())}">${link(v.url, `${esc(v.login)} <span aria-hidden="true">${icon[v.state] || ''}</span>`, '')}<span class="visually-hidden"> ${esc(VERDICT_LABELS[v.state] || v.state)}</span></li>`);
+  const pending = (pr.pendingReviewers || []).map((p) => `<li class="pr-verdict pr-verdict-pending" title="Waiting">${esc(p)} <span aria-hidden="true">⏳</span><span class="visually-hidden"> waiting</span></li>`);
   const all = [...verdicts, ...pending];
-  return all.length ? `<ul class="pr-verdicts" aria-label="Reviewers">${all.join('')}</ul>` : '<div class="pr-note">No reviewers yet.</div>';
+  return all.length ? `<ul class="pr-verdicts" aria-label="Reviewers">${all.join('')}</ul>` : '';
 }
 
-function activityList(items) {
+function activityToggle(pr, items) {
   if (!items.length) return '';
   const label = { review: 'review', comment: 'comment', 'line-comment': 'line comment' };
   const rows = items.slice(0, 6).map((a) => `<li>
@@ -99,38 +132,53 @@ function activityList(items) {
       ${a.excerpt ? `<div class="pr-excerpt">${esc(a.excerpt)}</div>` : ''}
     </li>`).join('');
   const more = items.length > 6 ? `<li class="pr-note">and ${items.length - 6} more</li>` : '';
-  return `<ul class="pr-activity" aria-label="New since you last looked">${rows}${more}</ul>`;
+  return `<details class="pr-activity-wrap" data-activity="${esc(pr.url)}" ${openActivity.has(pr.url) ? 'open' : ''}>
+    <summary>${items.length} new since you last looked</summary>
+    <ul class="pr-activity" aria-label="New since you last looked">${rows}${more}</ul>
+  </details>`;
+}
+
+function footer(pr, left) {
+  return `<div class="pr-foot">
+    <div class="pr-foot-left">${left}</div>
+    <div class="pr-links">
+      ${link(pr.links.conversation, 'Conversation')}
+      ${link(pr.links.files, 'Files')}
+      ${link(pr.links.checks, 'Checks')}
+    </div>
+  </div>`;
+}
+
+function reviewCard(pr) {
+  const action = nextAction(pr, 'review');
+  const checks = pr.checks?.state === 'failing' ? failingList(pr) : '';
+  return `<article class="pr-card pr-tone-${action.tone}" data-pr="${esc(pr.url)}">
+    ${actionLine(action, `opened ${relativeAge(pr.createdAt)}`)}
+    ${headLine(pr)}
+    ${checks}
+    ${footer(pr, `<span class="pr-by">by ${esc(pr.author)}</span>${secondaryChips(pr, action)}`)}
+  </article>`;
 }
 
 function myCard(pr, seen) {
+  const action = nextAction(pr, 'mine');
   const fresh = unseenActivity(pr, seen);
-  const flags = [
-    pr.conflicts ? '<span class="pr-chip pr-chip-failing">Merge conflicts</span>' : '',
-    pr.behind ? '<span class="pr-chip pr-chip-pending">Behind base</span>' : '',
-    fresh.length ? `<span class="pr-chip pr-chip-new">${fresh.length} new</span>` : '',
-  ].join('');
-  return `<article class="pr-card${fresh.length ? ' pr-card-new' : ''}" data-pr="${esc(pr.url)}">
-    ${headerLine(pr)}
-    <div class="pr-meta">
-      <span>updated ${esc(relativeAge(pr.updatedAt))}</span>
-      ${checksChip(pr.checks)}
-      ${flags}
-    </div>
-    ${verdictRow(pr)}
-    ${failingList(pr)}
-    ${activityList(fresh)}
-    ${sectionLinks(pr)}
+  const badge = fresh.length ? `<span class="pr-chip pr-chip-new">${fresh.length} new</span>` : '';
+  return `<article class="pr-card pr-tone-${action.tone}" data-pr="${esc(pr.url)}">
+    ${actionLine(action, `updated ${relativeAge(pr.updatedAt)}`, badge)}
+    ${headLine(pr)}
+    ${actionDetail(pr, action)}
+    ${footer(pr, `${reviewerStrip(pr)}${secondaryChips(pr, action)}`)}
+    ${activityToggle(pr, fresh)}
   </article>`;
 }
 
 function recentCard(pr) {
   const merged = pr.state === 'MERGED';
-  return `<article class="pr-card pr-card-compact" data-pr="${esc(pr.url)}">
-    ${headerLine(pr)}
-    <div class="pr-meta">
-      <span class="pr-chip ${merged ? 'pr-chip-passing' : 'pr-chip-muted'}">${merged ? 'Merged' : 'Closed'}</span>
-      <span>${esc(relativeAge(pr.mergedAt || pr.closedAt))}</span>
-    </div>
+  const action = { label: merged ? 'Merged' : 'Closed', tone: merged ? 'green' : 'grey' };
+  return `<article class="pr-card pr-card-compact pr-tone-${action.tone}" data-pr="${esc(pr.url)}">
+    ${actionLine(action, relativeAge(pr.mergedAt || pr.closedAt))}
+    ${headLine(pr)}
   </article>`;
 }
 
@@ -150,8 +198,8 @@ function render() {
   const partial = data?.errors?.length
     ? `<div class="pr-error pr-error-soft">Could not load ${data.errors.map((e) => esc(e.pr)).join(', ')}: ${esc(data.errors[0].message)}</div>`
     : '';
-  const needs = data?.needsReview || [];
-  const mine = data?.mine || [];
+  const needs = sortCards(data?.needsReview || [], 'review');
+  const mine = sortCards(data?.mine || [], 'mine');
   const recent = data?.recent || [];
   const newCount = mine.reduce((n, pr) => n + unseenActivity(pr, seen).length, 0);
 
@@ -239,9 +287,21 @@ function onClick(event) {
     updateBadge();
     return render();
   }
+  const ticketId = event.target.closest('[data-open-ticket]')?.getAttribute('data-open-ticket');
+  if (ticketId && event.type === 'click') {
+    window.dispatchEvent(new CustomEvent('workspace-open-ticket', { detail: { ticketId } }));
+    return;
+  }
   const anchor = event.target.closest('a.pr-link');
   const card = anchor?.closest('[data-pr]');
   if (card) markPrSeen(card.getAttribute('data-pr'));
+}
+
+function onToggle(event) {
+  const url = event.target?.getAttribute?.('data-activity');
+  if (!url) return;
+  if (event.target.open) openActivity.add(url);
+  else openActivity.delete(url);
 }
 
 function mount() {
@@ -251,6 +311,8 @@ function mount() {
   root.addEventListener('click', onClick);
   // Middle-click opens a link too, so it also counts as looking at the PR.
   root.addEventListener('auxclick', onClick);
+  // toggle does not bubble, so listen in the capture phase.
+  root.addEventListener('toggle', onToggle, true);
   window.addEventListener('workspace-view', onView);
   document.addEventListener('visibilitychange', () => {
     if (active && document.visibilityState === 'visible') void load();

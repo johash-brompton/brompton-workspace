@@ -3946,6 +3946,16 @@ function isEditingAnything() {
   return state.isEditingTicketArtifact || state.isEditingWiki;
 }
 
+/** Opens one ticket in the Tickets view (robot pod links and PR card ticket chips). */
+function openTicketView(ticketId) {
+  if (!confirmDiscardEdits()) return;
+  state.previewRoadmapChild = null;
+  state.activeTicketId = ticketId;
+  switchView('tickets');
+  renderTicketSidebar();
+  renderTicketDetail();
+}
+
 /** Returns true when it is safe to continue. Asks first if there are unsaved edits. */
 function confirmDiscardEdits() {
   if (!state.editorDirty || !isEditingAnything()) return true;
@@ -4863,14 +4873,12 @@ function connectSseLiveReload() {
     getTicketIds: () => (state.overview?.tickets || []).map((t) => t.manifest.ticketId),
     copy: copyToClipboard,
     toast: showToast,
-    openTicket: (ticketId) => {
-      if (!confirmDiscardEdits()) return;
-      state.previewRoadmapChild = null;
-      state.activeTicketId = ticketId;
-      switchView('tickets');
-      renderTicketSidebar();
-      renderTicketDetail();
-    },
+    openTicket: openTicketView,
+  });
+  // The PRs tab (prs-view.js) asks for a ticket through this event, so it needs no app.js import.
+  window.addEventListener('workspace-open-ticket', (e) => {
+    const ticketId = e.detail?.ticketId;
+    if (ticketId && (state.overview?.tickets || []).some((t) => t.manifest.ticketId === ticketId)) openTicketView(ticketId);
   });
   connectSseLiveReload();
   narrowRailQuery.addEventListener('change', () => {
