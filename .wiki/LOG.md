@@ -1137,3 +1137,18 @@
 - **Tests**: slot and engine tests removed. New `auto-sync.test.mjs` cases cover the off switch versus Sync now, the second-click refusal, and the baseline for a ticket that has none, and each fails when its line is reverted. `verify-workspace.mjs` drops the schedule-file restore.
 - **Safety core**: unchanged. Jira stays read-only, and no guard or `gh` policy changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+---
+
+## [2026-11-07] evolve | Add a read-only PRs tab to the dashboard
+- **Mode**: `feature`
+- **Why**: Approving review requests and following the PRs the developer raised meant hunting through GitHub notifications every day. The developer asked for one place that shows both and links into GitHub, with no approve, comment, or merge actions in the dashboard.
+- **Decisions (grilled 2026-11-07)**: a new top-level `PRs` tab; scope is the `Brompton-Bicycle` organisation; your own PRs show review verdicts, comments new since you last looked, CI and merge-conflict state, and PRs merged or closed in the last 7 days; data loads at dashboard start and when the tab opens, then every 5 minutes while the tab is on screen.
+- **Code**:
+  - `dashboard/github-prs.mjs` (new): `isReadOnlyGhArgs` allows only `gh search prs`, `gh pr view --repo --json`, and `gh api` GET of `user` and a PR's `reviews` or `comments`. `runGh` refuses everything else before spawning, and passes arguments to `execFile` without a shell. `loadPrDashboard` builds `needsReview`, `mine`, and `recent`. A failure on one PR goes into `errors`, and a missing or signed-out `gh` becomes a message naming the fix. `createPrService` caches the payload for 60 seconds and shares one in-flight load.
+  - `dashboard/server.mjs`: `GET /api/prs` (`?refresh=1` skips the cache) and a cache warm-up one second after start.
+  - `dashboard/public/prs-view.js`, `prs-model.js`, and `prs.css` (new), with the tab, section, stylesheet, and script added to `index.html`. "Last seen" is kept per PR in browser local storage. A PR shown for the first time starts with nothing marked new.
+- **Layer 3 Files Updated**: `AGENTS.md` §5 (one sentence: the dashboard server runs `gh` with its own read-only allowlist), `USAGE_GUIDE.md` (new view 5, later views renumbered), `README.md` dashboard bullet.
+- **Tests**: `dashboard/github-prs.test.mjs` and `dashboard/prs-model.test.mjs`, registered in `scripts/verify-workspace.mjs`. They cover the allowlist refusing `pr review`, `pr merge`, `api -X POST`, `-f`, and `graphql`, the org scope on every search, the 7-day closed filter, verdict precedence, partial failure, the signed-out message, cache behaviour, and the seen baseline. The tab was also checked in the browser against live GitHub data, in both themes.
+- **Safety core**: unchanged. No guard, hook, or `gh-policy.mjs` rule changed. The dashboard never calls a `gh` write.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.

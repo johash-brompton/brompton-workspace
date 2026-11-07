@@ -39,6 +39,7 @@ import {
   sweep,
 } from './session-model.mjs';
 import { handleTodoApi } from '../todos/routes.mjs';
+import { createPrService } from './github-prs.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -65,6 +66,8 @@ const HOST = process.env.HOST || '127.0.0.1';
 const TOKEN_PATH = path.join(WORKSPACE_ROOT, '.scratch', `dashboard-token-${PORT}`);
 const DASHBOARD_TOKEN = createToken();
 const shipGrants = createShipGrants();
+// PRs tab: read-only gh calls only (dashboard/github-prs.mjs), cached for a minute.
+const prService = createPrService();
 
 // agent-telemetry.mjs reads this file to sign hook events.
 fs.mkdirSync(path.dirname(TOKEN_PATH), { recursive: true });
@@ -1826,6 +1829,12 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // 9b1. PRs tab: reviews waiting on you and PRs you raised, from read-only gh calls. ?refresh=1 skips the cache.
+    if (req.method === 'GET' && pathname === '/api/prs') {
+      const data = await prService.get({ force: parsedUrl.searchParams.get('refresh') === '1' });
+      return sendJson(res, 200, data);
+    }
+
     // 9b2. Galaxy tab data, built by `npm run galaxy`. Read-only.
     if (req.method === 'GET' && pathname === '/api/galaxy') {
       const result = await loadGalaxy(GALAXY_PATH);
@@ -1927,6 +1936,8 @@ async function startAutoSync({ manual = false } = {}) {
   }
 }
 setTimeout(() => startAutoSync(), 3000);
+// Warm the PRs tab cache so the review badge is ready when the page loads.
+setTimeout(() => prService.get().catch((err) => console.warn(`[prs] ${err.message}`)), 1000).unref();
 
 server.listen(PORT, HOST, () => {
   console.log(`\n======================================================================`);
