@@ -4,20 +4,20 @@
   "title": "DE checkout issues",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3795",
   "ticketType": "BUG",
-  "workflowStage": "REFINING",
+  "workflowStage": "BLOCKED_ON_PO",
   "recommendedModel": "Tier Deep",
   "frontierEscalationRecommended": true,
   "frontierEscalationReason": "The customer failure is in brompton-cornerstone checkout.js: the shipping country replacement, the subscription Onfido address gate, and the JobRad Austrian payment branch share that file. The code diff must not change JobRad.",
   "targetRepositories": [
     "brompton-cornerstone"
   ],
-  "verifiedCommit": "brompton-cornerstone dev @ 25dff781; brompton-integrations dev @ edfdf56; brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-cornerstone dev @ 8f8f586d; brompton-integrations dev @ edfdf56; brompton-vsf dev @ 0a068e28",
   "requirementsSummary": {
     "total": 3,
     "green": 2,
     "red": 1
   },
-  "openPoQuestionsCount": 0,
+  "openPoQuestionsCount": 1,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
   "bugTriage": {
@@ -29,7 +29,7 @@
     "disposition": "Schedule in Sprint",
     "duplicateOf": null
   },
-  "lastUpdated": "2026-10-31",
+  "lastUpdated": "2026-11-07",
   "artifacts": {
     "brief": ".scratch/work/BS-3795/brief.md",
     "poQuestions": ".scratch/work/BS-3795/po-questions.md",
@@ -66,8 +66,8 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-11-04T06:53:30.384Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.698Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
+    "lastCheckedAt": "2026-11-07T09:27:06.664Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
     "stale": true,
     "pendingChanges": [
       {
@@ -147,7 +147,24 @@
           "agent-tech-spec.md",
           "implementation-plan.json"
         ]
+      },
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-05T09:23:18.469+0000",
+        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
       }
     ]
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
   }
 }

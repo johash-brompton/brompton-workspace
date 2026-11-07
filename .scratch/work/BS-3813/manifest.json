@@ -82,10 +82,63 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-11-06T08:20:35.421Z",
-    "lastCheckedAt": "2026-11-06T08:20:35.421Z",
-    "lastCheckedSlot": "2026-11-06:morning",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-11-07T09:27:06.725Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-06T09:38:23.136+0000",
+        "summary": "New comment by Johash Perera: PR created for Phase 1: [BS-3813] - Add test ride analytics event builders, page-type helper and store panel push. Pull Request #1818 in br...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-06T09:38:23.136+0000",
+        "summary": "New comment by Johash Perera: PR created for Phase 1. [BS-3813] - Add test ride analytics event builders, page-type helper and store panel push · Pull Request #1818 · Br...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-06T09:38:23.136+0000",
+        "summary": "New comment by Johash Perera: PR created for Phase 1: [BS-3813] Add test ride analytics event builders, page-type helper and store panel push, brompton-vsf PR #1818. Bui...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-06T09:38:23.136+0000",
+        "summary": "New comment by Johash Perera: PR created for Phase 1. [BS-3813] Add test ride analytics event builders, page-type helper and store panel push (brompton-vsf PR #1818). Bu...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      }
+    ]
   },
   "siblingSync": {
     "stale": false,

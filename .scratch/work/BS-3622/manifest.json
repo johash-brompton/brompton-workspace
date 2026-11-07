@@ -39,8 +39,8 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-11-04T06:53:30.382Z",
-    "lastCheckedAt": "2026-11-04T08:52:17.695Z",
-    "lastCheckedSlot": "2026-11-04:afternoon",
+    "lastCheckedAt": "2026-11-07T09:27:06.657Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
     "stale": true,
     "pendingChanges": [
       {
@@ -82,10 +82,40 @@
           "brief.md",
           "po-questions.md"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-11-04T07:29:57.761+0000",
+        "summary": "New comment by Asitha Navaratne: (Reply to the storefront list request) @David Tidy proceeding with the assumption that the current active list of channels will be used: 1....",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-11-04T07:29:57.761+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy proceeding with the assumption that the current active list of channels will be used: 1. UK 2. US 3. Singapore 4. France 5. Ger...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-11-04T07:29:57.761+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy proceeding with the assumption that the current active list of channels will be used: UK, US, Singapore, France, Germany, Italy...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md"
+        ]
       }
     ]
   },
-  "lastUpdated": "2026-10-31",
+  "lastUpdated": "2026-11-07",
   "artifacts": {
     "brief": ".scratch/work/BS-3622/brief.md",
     "poQuestions": ".scratch/work/BS-3622/po-questions.md",
@@ -93,5 +123,9 @@
     "implementationPlan": null,
     "prAndQaHandover": null,
     "postmanCollection": null
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
   }
 }

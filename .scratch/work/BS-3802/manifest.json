@@ -26,7 +26,7 @@
     "BS-3801"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-11-04",
+  "lastUpdated": "2026-11-07",
   "artifacts": {
     "brief": ".scratch/work/BS-3802/brief.md",
     "poQuestions": ".scratch/work/BS-3802/po-questions.md",
@@ -62,40 +62,25 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-04T17:21:36.980Z",
-    "lastCheckedAt": "2026-11-04T17:21:36.980Z",
-    "lastCheckedSlot": "2026-11-04:night",
+    "lastCheckedAt": "2026-11-07T08:52:05.706Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
     "stale": false,
     "pendingChanges": []
   },
   "siblingSync": {
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "SIBLING_CONTRACT_ADDED",
-        "from": "BS-3803",
-        "contract": "C1",
-        "timestamp": "2026-11-05",
-        "summary": "BS-3803 now lists this story as a consumer of C1: participatingShops from useTestRideLocation() in composables/useTestRideLocation/index.ts.",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      },
-      {
-        "type": "SIBLING_CONTRACT_ADDED",
-        "from": "BS-3803",
-        "contract": "C2",
-        "timestamp": "2026-11-05",
-        "summary": "BS-3803 now lists this story as a consumer of C2: stores and selectedStoreId props, and the select event, on TestRideStoreList and TestRide….",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      }
-    ]
-  }
+    "stale": false,
+    "pendingChanges": []
+  },
+  "consumes": [
+    {
+      "contract": "BS-3803#C1",
+      "hash": "9ee2738a73f5",
+      "ackedAt": "2026-11-07"
+    },
+    {
+      "contract": "BS-3803#C2",
+      "hash": "e54ae231add4",
+      "ackedAt": "2026-11-07"
+    }
+  ]
 }

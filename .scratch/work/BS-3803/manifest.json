@@ -75,10 +75,24 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-04T17:23:27.878Z",
-    "lastCheckedAt": "2026-11-04T17:23:27.878Z",
-    "lastCheckedSlot": "2026-11-04:night",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-11-07T09:27:06.680Z",
+    "lastCheckedSlot": "2026-11-07:afternoon",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-05T11:22:00.189+0000",
+        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ]
   },
   "consumes": [
     {

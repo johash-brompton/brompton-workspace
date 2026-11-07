@@ -1097,3 +1097,12 @@
   - No code on `brompton-vsf` `origin/dev` creates an Algolia search client. `plugins/vue-instantsearch.js` only registers the plugin and `useSearch` queries BigCommerce GraphQL (`composables/useSearch/index.ts:20-30`). `vsf → algolia` stays unverified with `flow: unknown`.
   - Adyen is called server-side through `@adyen/api-library` in `integrations/src/adyen/adyenService.ts`; `useAdyen` both reads payment methods and tokenises cards and submits payment details (`composables/useAdyen/index.ts:23, 37, 51, 64, 78`), so `vsf → adyen` is `both`.
   - Every Cornerstone `middlewareFetch` to the VSF middleware is a POST (`assets/js/theme/api.js:31-159`), reading config and writing CycleScheme and JobRad changes, so `cornerstone → vsf` is `both`.
+
+---
+
+## [2026-11-07] sync | Dashboard auto-sync of refined tickets
+- **Actor**: auto-sync lead with `ticket-syncer` subagents (Scout Mode; writes limited to `.scratch/work/` and `.wiki/`)
+- **Synced**: BS-1189, BS-3622, BS-3795, BS-3799, BS-3800, BS-3901, BS-3803, BS-3802, BS-3804, BS-3805, BS-3807, BS-3808, BS-3809, BS-3810, BS-3811, BS-3813, BS-3892. Most were chatter-only; documents changed on BS-3622, BS-3795, BS-3802, BS-3807, BS-3809, BS-3811 and BS-3892.
+- **Pages updated**: `.wiki/architecture/brompton-cornerstone.md` (subscription country matching and fill retry, `brompton-cornerstone` @ `8f8f586d`), `.wiki/domain/page-surfaces.md` (no Category field, `brompton-vsf` @ `81ca1423`).
+- **Open**: BS-3795 Austria and BS-3622 Global dropdown PO questions; BS-3808 still blocked on PO. BS-3811 AC5 now rests on the BS-3799 decision and needs confirming. BS-3810, BS-3812 and BS-3801 may still describe the scrapped block or a market hide.
+- **Note**: BS-3804 and BS-3892 subagents ran the Jira ack themselves, against instructions.

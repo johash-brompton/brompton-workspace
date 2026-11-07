@@ -2,7 +2,7 @@
   "version": 2,
   "ticketId": "BS-3892",
   "title": "Upgrade the six indexing jobs to Node.js 22",
-  "summary": "David Tidy has not confirmed whether to close this ticket or still move the six indexing jobs to Node.js 22. Until he replies, those jobs stay unchanged.",
+  "summary": "Kamil Stepien archived this ticket on 2 Nov 2026 after Asitha Navaratne said the six indexing jobs are disabled. The jobs stay unchanged. The build steps apply only if the ticket is reopened.",
   "specificationBasis": "FALLBACK",
   "verifiedCommit": "brompton-integrations dev @ edfdf56 (local; origin/dev @ a09f3b2)",
   "estimate": {
@@ -273,7 +273,7 @@
     {
       "id": "node22-runtime",
       "title": "That shared build starts on Node.js 22",
-      "outcome": "David Tidy has not confirmed the Node.js 22 move. Until he replies, the six jobs and both shared layers stay on Node.js 18.",
+      "outcome": "The ticket is archived, so the six jobs and both shared layers stay on Node.js 18. This move applies only if the ticket is reopened.",
       "order": 8,
       "category": "application",
       "status": "blocked",
@@ -283,7 +283,7 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "This move stays blocked until David Tidy confirms the upgrade. If he does, the template selects the Node.js 22 line and does not pin patch 22.23.4. AWS automatic runtime updates supply the patch, which is how the inventory jobs already run. The package and the lockfile root engine become >=22.0.0. Axios stays locked at 1.6.4.",
+        "narrative": "This move is not planned because the ticket is archived. If the ticket is reopened and the upgrade confirmed, the template selects the Node.js 22 line and does not pin patch 22.23.4. AWS automatic runtime updates supply the patch, which is how the inventory jobs already run. The package and the lockfile root engine become >=22.0.0. Axios stays locked at 1.6.4.",
         "files": [
           {
             "path": "brompton-integrations/indexing/functions/product-update/package.json",
@@ -361,8 +361,8 @@
           },
           {
             "id": "upgrade-or-close",
-            "status": "open",
-            "summary": "David Tidy has not confirmed whether to close BS-3892 or still move the six indexing jobs to Node.js 22. Asitha Navaratne said on 28 Oct 2026 that the jobs are disabled and would not need the update. Until a reply, leave the files unchanged."
+            "status": "settled",
+            "summary": "Kamil Stepien archived BS-3892 on 2 Nov 2026 after Asitha Navaratne said on 28 Oct 2026 that the jobs are disabled and would not need the update. David Tidy did not reply. Leave the files unchanged."
           }
         ],
         "tests": [],
@@ -573,7 +573,7 @@
       "id": "step-1-add-runtime-test",
       "number": 1,
       "title": "Add the failing Node.js 22 runtime test",
-      "outcome": "This step stays blocked until David Tidy confirms the upgrade. The new test would then read the template and both engine fields and fail while those settings still say Node.js 18.",
+      "outcome": "This step is not planned because the ticket is archived. It applies only if the ticket is reopened. The new test would then read the template and both engine fields and fail while those settings still say Node.js 18.",
       "status": "blocked",
       "runtimeNodeIds": [
         "node22-runtime"
@@ -584,7 +584,7 @@
         "qa"
       ],
       "evidence": {
-        "narrative": "This step stays blocked until David Tidy confirms the Node.js 22 upgrade. If he does, write the test before editing the template or the package. Run it from the indexing package directory so process.cwd() resolves the template. Existing handler tests do not read the runtime string, so they stay green in this step and do not prove the runtime move.",
+        "narrative": "This step is not planned because the ticket is archived. If the ticket is reopened and the upgrade confirmed, write the test before editing the template or the package. Run it from the indexing package directory so process.cwd() resolves the template. Existing handler tests do not read the runtime string, so they stay green in this step and do not prove the runtime move.",
         "files": [
           {
             "path": "brompton-integrations/indexing/functions/product-update/test/unit/runtimeVersion.test.ts",
@@ -646,7 +646,7 @@
       "id": "step-2-set-node-22",
       "number": 2,
       "title": "Set the six jobs and both layers to Node.js 22",
-      "outcome": "This step stays blocked until David Tidy confirms the upgrade. Ten runtime strings and both engine fields would then become Node.js 22. Handlers, the HTTP client, and the development skip stay.",
+      "outcome": "This step is not planned because the ticket is archived. It applies only if the ticket is reopened. Ten runtime strings and both engine fields would then become Node.js 22. Handlers, the HTTP client, and the development skip stay.",
       "status": "blocked",
       "runtimeNodeIds": [
         "shared-indexing-build",
@@ -657,7 +657,7 @@
         "developer"
       ],
       "evidence": {
-        "narrative": "This step stays blocked until David Tidy confirms the Node.js 22 upgrade. If he does, replace nodejs18.x with nodejs22.x on the six Runtime lines, both CompatibleRuntimes lists, and both BuildMethod lines. Replace >=18.10.0 with >=22.0.0 in package.json and in the lockfile root engine. Edit the lockfile by hand. Do not refresh dependencies.",
+        "narrative": "This step is not planned because the ticket is archived. If the ticket is reopened and the upgrade confirmed, replace nodejs18.x with nodejs22.x on the six Runtime lines, both CompatibleRuntimes lists, and both BuildMethod lines. Replace >=18.10.0 with >=22.0.0 in package.json and in the lockfile root engine. Edit the lockfile by hand. Do not refresh dependencies.",
         "files": [
           {
             "path": "brompton-integrations/indexing/template.yaml",
@@ -704,7 +704,7 @@
       "id": "step-3-prove-uat-logs",
       "number": 3,
       "title": "Prove the tests, the container build, and UAT logs",
-      "outcome": "This step stays blocked until David Tidy confirms the upgrade. On Node.js 22 the existing tests and the linter would then pass, the container build would use Node.js 22, and UAT logs would show the six jobs starting.",
+      "outcome": "This step is not planned because the ticket is archived. It applies only if the ticket is reopened. On Node.js 22 the existing tests and the linter would then pass, the container build would use Node.js 22, and UAT logs would show the six jobs starting.",
       "status": "blocked",
       "runtimeNodeIds": [
         "search-index-write",
@@ -716,7 +716,7 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "This step stays blocked until David Tidy confirms the Node.js 22 upgrade. If he does, record node -v before claiming the unit tests meet criterion 4. If it is not v22, stop. Run sam build --use-container from the indexing directory after BuildMethod is nodejs22.x. If the SAM CLI is missing, say so. Do not deploy to production from the laptop. There is no shop page to open, so the local browser smoke is skipped.",
+        "narrative": "This step is not planned because the ticket is archived. If the ticket is reopened and the upgrade confirmed, record node -v before claiming the unit tests meet criterion 4. If it is not v22, stop. Run sam build --use-container from the indexing directory after BuildMethod is nodejs22.x. If the SAM CLI is missing, say so. Do not deploy to production from the laptop. There is no shop page to open, so the local browser smoke is skipped.",
         "files": [
           {
             "path": "brompton-integrations/indexing/functions/product-update/test/unit/functions/productUpdateHandler.test.ts",

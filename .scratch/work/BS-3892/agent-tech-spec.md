@@ -12,8 +12,8 @@
 - **Target Repository**: `brompton-integrations`
 - **Verified Against**: `brompton-integrations dev @ edfdf56 (local; origin/dev @ a09f3b2)`
 - **Dev Total SPs**: `1.5` · **Complexity Tier**: `S`
-- **Specification Basis**: Working Fallback pending David Tidy's reply (`0` GREEN / `10` RED). The acceptance criteria still describe the Node.js 22 move. That move is not agreed.
-- **One-sentence outcome**: David Tidy has not confirmed whether to leave the six indexing jobs unchanged or still start them on Node.js 22. Until he replies, the files stay as they are.
+- **Specification Basis**: Confirmed decision, no change (`10` GREEN / `0` RED). Kamil Stepien archived the ticket on 2 Nov 2026 after Asitha Navaratne said the jobs are disabled and not in AWS. The acceptance criteria still describe the Node.js 22 move, but it is not planned.
+- **One-sentence outcome**: The six indexing jobs stay unchanged, because the ticket is archived. The rest of this spec is the upgrade path only if the ticket is reopened.
 
 Local `dev` is `edfdf56bea8f68c7b3d14a43c5052f56c5fe42aa`. `origin/dev` is `a09f3b2b68a6c98f162c801a6f872fac68bedfb9` (`Moved SEO function to Node 22 (#508)`, Asitha Navaratne, 26 Oct 2026). That commit edits only the SEO stack. Create the working branch from `origin/dev`.
 
@@ -52,7 +52,7 @@ Algolia is the product search index these jobs write. Shoppers do not call the j
 
 | Rung | Finding |
 | :--- | :--- |
-| 1. History & Sibling Check | Asitha Navaratne commented on 28 Oct 2026 at 05:16 UTC that these jobs are disabled and would not need Node 22. The description and the ten acceptance criteria are still the creation text. David Tidy has not replied. `origin/dev` commit `a09f3b2` already moved SEO to Node 22 and did not touch indexing. |
+| 1. History & Sibling Check | Asitha Navaratne commented on 28 Oct 2026 at 05:16 UTC that these jobs are disabled and would not need Node 22. The description and the ten acceptance criteria are still the creation text. David Tidy did not reply, and Kamil Stepien archived the ticket on 2 Nov 2026 (16:17 to 16:18 UTC), which settles it. `origin/dev` commit `a09f3b2` already moved SEO to Node 22 and did not touch indexing. |
 | 2. Wiki → Graph → Code | `.wiki/invariants/runtime-versions.md` and `.wiki/architecture/brompton-integrations.md` cite the six runtimes and the dev-omit condition. Re-read on `edfdf56` matches those lines. The integrations graph was built from this commit. Nothing outside `indexing/` references the layer or the compiled folder. |
 | 3. Existing Composable / Service | Copy the inventory shape on this commit: `Runtime: nodejs22.x`, layer `CompatibleRuntimes` and `BuildMethod` of `nodejs22.x`, and `engines.node` of `>=22.0.0`. Inventory keeps `@types/node` at `^18.8.5` (`inventory/functions/product-change/package.json:7-9` and `:26`). Pull request 508 changed engines only. |
 | 4. Platform Native | `nodejs22.x` is the SAM runtime identifier. Leave `RuntimeManagementConfig` unset so AWS automatic updates stay in effect, which is how inventory already runs. |
@@ -60,13 +60,13 @@ Algolia is the product search index these jobs write. Shoppers do not call the j
 | 6. Minimal Extension | No new parameter. The new file is a test that reads the template and the two engine fields, because no existing test reads them. |
 | 7. New Logic (only if needed) | No new handler. Production edits are string replacements. |
 
-**Chosen approach**: Leave the indexing files unchanged until David Tidy replies. If he confirms the acceptance criteria still stand, replace the ten `nodejs18.x` values in `indexing/template.yaml` with `nodejs22.x`, and replace the root engine `>=18.10.0` with `>=22.0.0` in `package.json` and in `packages[""].engines` in `package-lock.json`. Handlers, events, `IsNotDevEnvironment`, `Architectures`, axios, and the type packages stay as they are. Branch from `origin/dev` and do not edit the SEO stack.
+**Chosen approach**: Leave the indexing files unchanged, because the ticket is archived. If the ticket is reopened and the acceptance criteria are confirmed, replace the ten `nodejs18.x` values in `indexing/template.yaml` with `nodejs22.x`, and replace the root engine `>=18.10.0` with `>=22.0.0` in `package.json` and in `packages[""].engines` in `package-lock.json`. Handlers, events, `IsNotDevEnvironment`, `Architectures`, axios, and the type packages stay as they are. Branch from `origin/dev` and do not edit the SEO stack.
 
 ---
 
 ## 4. Exact Files to Modify & Create
 
-The file list below is the upgrade path if David Tidy confirms the acceptance criteria. The hold, while his reply is missing, is to edit none of these files.
+The file list below is the upgrade path only if the ticket is reopened and the acceptance criteria are confirmed. The decision today is to edit none of these files.
 
 ### Modify
 | File | Change | Preserve |
@@ -137,7 +137,7 @@ The same `engines` object sits at `package-lock.json:44-46` under `packages[""]`
 ## 5. Technical Blockers & Story Dependencies
 | Item | Status | Impact |
 | :--- | :--- | :--- |
-| Product questions | Open | `openPoQuestionsCount` is 1. David Tidy has not confirmed whether to close BS-3892 or still move the jobs to Node.js 22. Asitha Navaratne's comment on 28 Oct 2026 says the jobs are disabled and would not need the update. The acceptance criteria are unchanged. |
+| Product questions | Resolved | `openPoQuestionsCount` is 0. Kamil Stepien archived BS-3892 on 2 Nov 2026 after Asitha Navaratne's comment of 28 Oct 2026 said the jobs are disabled and would not need the update. David Tidy did not reply. |
 | Local `dev` is one commit behind `origin/dev` | Resolved | Branch from `origin/dev` @ `a09f3b2`. Do not edit `brompton-integrations/seo/template.yaml` or `brompton-integrations/seo/functions/href-langs/package.json`. |
 | Acceptance criterion 7 asks for CloudWatch on deployed functions, and a dev deploy does not create them | Resolved | Treat a green dev workflow as criterion 6. Read CloudWatch after the UAT deploy for criterion 7. Leave `IsNotDevEnvironment` in place. |
 | `nodejs22.x` does not name patch `22.23.4` | Resolved | Same unpinned mode as inventory. An engineer with AWS access confirms the running build on UAT. That check is not a Product question and it is not a second code change. |
@@ -288,6 +288,6 @@ describe('indexing Node.js 22 runtime', () => {
 ---
 
 ## How to Defend This in Refinement
-- **Why this approach**: The acceptance criteria still describe a Node.js 22 move, and the inventory stack on this commit already uses that layer and engine shape. Asitha Navaratne's comment on 28 Oct 2026 says these jobs are disabled and would not need the move. David Tidy has not chosen. The hold is to leave the files unchanged. If he confirms the criteria, copy the inventory shape, including the hand-edited lockfile engine from the SEO change on `origin/dev`.
-- **Alternatives rejected**: Treating the Node.js 22 edit as already agreed ignores the unanswered comment. Removing Brotli from the HTTP client would leave those jobs on Node.js 18, which AWS no longer patches. Dropping the development skip would create the queue, the API, and the six functions in the development account. Refreshing the HTTP client or the type packages goes past the SEO change, and inventory already runs Node.js 22 with the current type package.
-- **Invariants protected**: Until David replies, no indexing file changes. If the upgrade is confirmed, handlers, the queue, the API paths, and the file prefixes stay as they are. The indexing layer stays private to this stack. Storefront and checkout code stay untouched, and this change adds no customer field to a log or an analytics event.
+- **Why this approach**: Asitha Navaratne's comment on 28 Oct 2026 says these jobs are disabled and would not need the move, and Kamil Stepien archived the ticket on 2 Nov 2026. The files stay unchanged. If the ticket is reopened and the criteria confirmed, copy the inventory shape, which already uses the Node.js 22 layer and engine shape, including the hand-edited lockfile engine from the SEO change on `origin/dev`.
+- **Alternatives rejected**: Making the Node.js 22 edit anyway ignores the archive and the comment. Removing Brotli from the HTTP client would leave those jobs on Node.js 18, which AWS no longer patches. Dropping the development skip would create the queue, the API, and the six functions in the development account. Refreshing the HTTP client or the type packages goes past the SEO change, and inventory already runs Node.js 22 with the current type package.
+- **Invariants protected**: No indexing file changes. If the ticket is reopened and the upgrade confirmed, handlers, the queue, the API paths, and the file prefixes stay as they are. The indexing layer stays private to this stack. Storefront and checkout code stay untouched, and this change adds no customer field to a log or an analytics event.
