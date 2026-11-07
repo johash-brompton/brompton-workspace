@@ -26,7 +26,7 @@
     },
     {
       "node": "cornerstone:assets/js/theme/checkout.js",
-      "edge": { "from": "vsf", "to": "cornerstone" },
+      "edge": { "from": "visitor", "to": "cornerstone" },
       "title": "Cornerstone renders checkout",
       "caption": "The browser is now on BigCommerce's checkout, drawn by the brompton-cornerstone Stencil theme. Its Checkout page class first loads the checkout and the website's config, then adds sale prices, shipping country checks, the CycleScheme and JobRad payment options and channel overrides. For a subscription cart it sends a signed-out or unverified customer back to the website host held in the vsf-site-url cookie.",
       "cite": { "repo": "brompton-cornerstone", "path": "assets/js/theme/checkout.js", "lines": "13-47", "sha": "8f8f586d" }

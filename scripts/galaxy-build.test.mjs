@@ -15,7 +15,7 @@ const MAP = () => ({
     { id: 'api', name: 'API', kind: 'external', layout: [1, 1] },
   ],
   edges: [
-    { from: 'web', to: 'api', label: 'calls', verified: true, fromDomain: 'web.shop', fromFile: 'src/shop/client.ts', cite },
+    { from: 'web', to: 'api', label: 'calls', verified: true, flow: 'pull', fromDomain: 'web.shop', fromFile: 'src/shop/client.ts', cite },
   ],
   domains: [
     { id: 'web.shop', system: 'web', name: 'Shop', globs: ['src/shop/**'] },
@@ -82,6 +82,22 @@ test('validateSystems names each broken reference', () => {
   assert.match(errors, /Edge 3 .*"verified" must be true or false/);
   assert.match(errors, /Edge 3 .*cite needs repo, path, lines and sha/);
   assert.match(errors, /Domain "api.bad" belongs to "api", which is not a repo/);
+});
+
+test('validateSystems requires a flow, keeps unknown for unverified edges and navigate for clients', () => {
+  const map = MAP();
+  map.systems.push({ id: 'visitor', name: 'Visitor', kind: 'client', layout: [2, 2] });
+  map.edges.push({ from: 'web', to: 'api', label: 'a', verified: true, cite });
+  map.edges.push({ from: 'web', to: 'api', label: 'b', verified: true, flow: 'unknown', cite });
+  map.edges.push({ from: 'web', to: 'api', label: 'c', verified: true, flow: 'navigate', cite });
+  map.edges.push({ from: 'web', to: 'api', label: 'd', verified: false, flow: 'unknown', cite });
+  map.edges.push({ from: 'visitor', to: 'web', label: 'e', verified: true, flow: 'navigate', cite });
+  const errors = validateSystems(map);
+  const all = errors.join('\n');
+  assert.match(all, /Edge 2 .*"flow" must be one of pull, push, both, navigate, unknown/);
+  assert.match(all, /Edge 3 .*a verified edge needs a known flow/);
+  assert.match(all, /Edge 4 .*only a client system can navigate; "web" is not one/);
+  assert.equal(errors.length, 3);
 });
 
 test('buildGalaxy assigns files to the first matching domain and the rest to Other', () => {

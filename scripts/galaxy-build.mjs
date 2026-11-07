@@ -20,6 +20,8 @@ const SYSTEMS_FILE = path.join(ROOT, '.wiki', 'systems.json');
 const GRAPHIFY_DIR = path.join(ROOT, '.scratch', 'graphify');
 const OUT_FILE = path.join(ROOT, '.scratch', 'galaxy', 'galaxy.json');
 const TOURS_DIR = path.join(ROOT, '.wiki', 'tours');
+// Which way data moves on an edge; the same list as FLOWS in dashboard/public/galaxy-model.js.
+const EDGE_FLOWS = ['pull', 'push', 'both', 'navigate', 'unknown'];
 
 // Relations that mean "this file depends on that file".
 const LINK_RELATIONS = new Set([
@@ -81,6 +83,9 @@ export function validateSystems(map) {
     if (e.fromFile && systems.get(e.from)?.kind !== 'repo') errors.push(`${name}: fromFile needs a repo on the "from" side.`);
     if (!e.label) errors.push(`${name}: missing label.`);
     if (typeof e.verified !== 'boolean') errors.push(`${name}: "verified" must be true or false.`);
+    if (!EDGE_FLOWS.includes(e.flow)) errors.push(`${name}: "flow" must be one of ${EDGE_FLOWS.join(', ')}.`);
+    else if (e.flow === 'unknown' && e.verified === true) errors.push(`${name}: a verified edge needs a known flow, not "unknown".`);
+    else if (e.flow === 'navigate' && systems.get(e.from)?.kind !== 'client') errors.push(`${name}: only a client system can navigate; "${e.from}" is not one.`);
     const c = e.cite || {};
     if (!c.repo || !c.path || !c.lines || !c.sha) errors.push(`${name}: cite needs repo, path, lines and sha.`);
   });

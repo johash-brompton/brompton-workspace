@@ -18,6 +18,9 @@ import {
   edgeEndpoint,
   edgeTouches,
   fileOffsets,
+  flowLanes,
+  flowText,
+  sparkT,
   flyDistance,
   focusedDomain,
   formatCite,
@@ -113,6 +116,31 @@ test('edge endpoint sits on the star, then slides to the domain, then to the fil
   // A file that is not drawn (not in the focused domain) leaves the end on the domain.
   assert.deepEqual(edgeEndpoint(star, { ...domain, alpha: 1 }, null), [100, 0, 0]);
   assert.deepEqual(edgeEndpoint(star, { ...domain, alpha: 7 }, null), [100, 0, 0]);
+});
+
+test('sparks follow the data: a pull runs to → from, a push from → to, both runs two lanes', () => {
+  assert.deepEqual(flowLanes('pull'), [-1]);
+  assert.deepEqual(flowLanes('push'), [1]);
+  assert.deepEqual(flowLanes('navigate'), [1]);
+  assert.deepEqual(flowLanes('both'), [1, -1]);
+  assert.deepEqual(flowLanes('unknown'), []);
+  assert.deepEqual(flowLanes(undefined), []);
+  // Lane +1 starts at from (0); lane -1 starts at to (1), and phases wrap.
+  assert.equal(sparkT(0.25, 1), 0.25);
+  assert.equal(sparkT(0.25, -1), 0.75);
+  assert.equal(sparkT(1.25, 1), 0.25);
+  assert.equal(sparkT(-0.25, 1), 0.75);
+});
+
+test('the panel arrow points the way the data moves, seen from each end', () => {
+  assert.equal(flowText('pull', 'out').arrow, '←');
+  assert.equal(flowText('pull', 'in').arrow, '→');
+  assert.equal(flowText('push', 'out').arrow, '→');
+  assert.equal(flowText('push', 'in').arrow, '←');
+  assert.equal(flowText('both', 'out').arrow, '⇄');
+  assert.equal(flowText('navigate', 'in').arrow, '←');
+  assert.equal(flowText('unknown', 'out').arrow, '?');
+  assert.match(flowText('pull', 'out').text, /data comes back here/);
 });
 
 test('edges and related nodes light up for the focused node at every level', () => {
