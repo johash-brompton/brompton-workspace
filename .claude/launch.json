@@ -1,0 +1,30 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "galaxy-mockups",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        ".scratch/galaxy-mockups"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "dashboard-galaxy",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "dashboard/server.mjs"
+      ],
+      "env": {
+        "PORT": "4399"
+      },
+      "port": 4399
+    }
+  ]
+}
