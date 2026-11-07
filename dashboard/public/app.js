@@ -4099,7 +4099,184 @@ function toggleDrawer(open) {
 // Notification bell: Jira story updates found by the 3x-daily check
 // ---------------------------------------------------------------------------
 
-const notifState = { open: false, status: null, checking: false };
+const notifState = { open: false, status: null, checking: false, autoSync: null };
+
+// ---------------------------------------------------------------------------
+// Background auto-sync (dashboard/auto-sync.mjs): a pill beside the bell while it runs and
+// until you open the bell after it finishes, plus a section at the top of the bell panel.
+// ---------------------------------------------------------------------------
+
+const AUTO_SYNC_RUNNING = ['probing', 'confirming', 'triaging', 'planned', 'syncing', 'acknowledging'];
+const AUTO_SYNC_SEEN_KEY = 'brompton-auto-sync-seen';
+let autoSyncTimer = null;
+
+function autoSyncIsRunning(s) {
+  return Boolean(s && AUTO_SYNC_RUNNING.includes(s.state));
+}
+
+function autoSyncSeen(s) {
+  try {
+    return localStorage.getItem(AUTO_SYNC_SEEN_KEY) === (s.finishedAt || s.startedAt);
+  } catch {
+    return false;
+  }
+}
+
+function markAutoSyncSeen() {
+  const s = notifState.autoSync;
+  if (!s || autoSyncIsRunning(s)) return;
+  try {
+    localStorage.setItem(AUTO_SYNC_SEEN_KEY, s.finishedAt || s.startedAt);
+  } catch {
+    // the pill just stays until the next run
+  }
+}
+
+function formatElapsed(fromIso, toIso) {
+  const ms = (toIso ? new Date(toIso) : new Date()) - new Date(fromIso);
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return 'under a minute';
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+/** One short line for the pill and the panel heading. */
+function autoSyncLabel(s) {
+  const total = s.plan?.groups?.flat().length || 0;
+  const synced = s.result?.synced?.length || 0;
+  const failed = s.result?.failed?.length || 0;
+  switch (s.state) {
+    case 'probing':
+      return 'Checking Jira for changes…';
+    case 'confirming':
+      return 'Reading changed stories…';
+    case 'triaging':
+      return 'Sorting real changes from chatter…';
+    case 'planned':
+      return 'Planning the sync…';
+    case 'syncing':
+      return s.progress ? `Syncing ${s.progress.done} of ${s.progress.total} stories…` : `Syncing ${total} stories…`;
+    case 'acknowledging':
+      return 'Saving the Jira baseline…';
+    case 'done': {
+      if (!total) {
+        const cleared = s.triage?.cleared?.length || 0;
+        return cleared ? `Jira sync done: ${cleared} cleared, nothing needed a full sync` : 'Jira sync done: nothing changed';
+      }
+      const failPart = failed ? `, ${failed} failed` : '';
+      return `Jira sync done: ${synced} updated${failPart}`;
+    }
+    case 'failed':
+      return 'Jira sync failed';
+    case 'interrupted':
+      return 'Jira sync was interrupted';
+    default:
+      return '';
+  }
+}
+
+/** The header pill has little room, so it gets a few words. */
+function autoSyncShortLabel(s) {
+  const total = s.plan?.groups?.flat().length || 0;
+  switch (s.state) {
+    case 'syncing':
+      return `Syncing ${s.progress ? `${s.progress.done}/${s.progress.total}` : total}`;
+    case 'done':
+      return (s.result?.failed?.length || 0) > 0 ? 'Sync done, with failures' : 'Sync done';
+    case 'failed':
+      return 'Sync failed';
+    case 'interrupted':
+      return 'Sync interrupted';
+    default:
+      return 'Checking Jira';
+  }
+}
+
+function renderAutoSyncPill() {
+  const pill = document.getElementById('autoSyncPill');
+  if (!pill) return;
+  const s = notifState.autoSync;
+  const running = autoSyncIsRunning(s);
+  const show = Boolean(s && (running || !autoSyncSeen(s)));
+  pill.classList.toggle('hidden', !show);
+  if (!show) return;
+  const failed = s.state === 'failed' || s.state === 'interrupted' || (s.result?.failed?.length || 0) > 0;
+  const tone = running ? 'is-running' : failed ? 'is-failed' : 'is-done';
+  pill.className = `auto-sync-pill ${tone}`;
+  const icon = running
+    ? '<span class="auto-sync-spinner" aria-hidden="true"></span>'
+    : `<span aria-hidden="true">${failed ? '!' : '✓'}</span>`;
+  pill.innerHTML = `${icon}<span>${escapeHtml(autoSyncShortLabel(s))}</span>`;
+  pill.title = running
+    ? `Background Jira sync, running for ${formatElapsed(s.startedAt)}. Click for details.`
+    : 'Click for details';
+}
+
+function renderAutoSyncSection() {
+  const s = notifState.autoSync;
+  if (!s) return '';
+  const running = autoSyncIsRunning(s);
+  const took = s.finishedAt ? ` · took ${formatElapsed(s.startedAt, s.finishedAt)}` : '';
+  const when = running
+    ? `Started ${formatNotifTime(s.startedAt)} · running for ${formatElapsed(s.startedAt)}`
+    : `Finished ${formatNotifTime(s.finishedAt || s.startedAt)}${took}`;
+  const groups = s.plan?.groups || [];
+  const chips = groups.map((g) => `<span class="auto-sync-group">${g.map(escapeHtml).join(' → ')}</span>`).join('');
+  const planLine = groups.length ? `<div class="auto-sync-plan">${chips}</div>` : '';
+  const synced = s.result?.synced || [];
+  const failed = s.result?.failed || [];
+  const rows = [];
+  if (synced.length) rows.push(`<li>Updated: ${synced.map(escapeHtml).join(', ')}</li>`);
+  for (const c of s.triage?.cleared || []) {
+    rows.push(`<li class="text-muted">${escapeHtml(c.ticketId)} cleared without a sync: ${escapeHtml(c.reason || '')}</li>`);
+  }
+  if (s.triage?.deferred?.length) {
+    rows.push(
+      `<li class="text-muted">Held for the next run (per-run cap): ${s.triage.deferred.map(escapeHtml).join(', ')}</li>`
+    );
+  }
+  for (const f of failed) {
+    rows.push(`<li class="auto-sync-fail">${escapeHtml(f.ticketId || '')}: ${escapeHtml(f.reason || 'failed')}</li>`);
+  }
+  if (s.error) rows.push(`<li class="auto-sync-fail">${escapeHtml(s.error)}</li>`);
+  if (s.state === 'interrupted') {
+    rows.push('<li class="auto-sync-fail">The dashboard stopped before the sync finished. It runs again on the next start.</li>');
+  }
+  const cost = Object.values(s.costUsd || {}).filter((v) => typeof v === 'number');
+  const costLine = cost.length ? ` · cost $${cost.reduce((x, y) => x + y, 0).toFixed(2)}` : '';
+  const spinner = running ? '<span class="auto-sync-spinner" aria-hidden="true"></span>' : '';
+  const list = rows.length ? `<ul class="notif-changes">${rows.join('')}</ul>` : '';
+  return `
+    <div class="auto-sync-section ${running ? 'is-running' : ''}">
+      <div class="auto-sync-head">${spinner}<strong>Background sync</strong> · ${escapeHtml(autoSyncLabel(s))}</div>
+      <div class="notif-schedule">${escapeHtml(when + costLine)}</div>
+      ${planLine}
+      ${list}
+    </div>`;
+}
+
+/** Applies a new auto-sync status from the API or the live event stream. */
+function setAutoSyncStatus(next) {
+  const wasRunning = autoSyncIsRunning(notifState.autoSync);
+  notifState.autoSync = next || null;
+  const running = autoSyncIsRunning(next);
+  if (wasRunning && !running && next) {
+    showToast(autoSyncLabel(next));
+    fetchOverview();
+  }
+  if (running && !autoSyncTimer) {
+    autoSyncTimer = setInterval(() => {
+      renderAutoSyncPill();
+      if (notifState.open) renderNotifications();
+    }, 30000);
+  } else if (!running && autoSyncTimer) {
+    clearInterval(autoSyncTimer);
+    autoSyncTimer = null;
+  }
+  if (notifState.open) markAutoSyncSeen();
+  renderAutoSyncPill();
+  renderNotifications();
+}
 
 function getJiraNotifications() {
   return (state.overview?.tickets || []).flatMap((t) => {
@@ -4117,7 +4294,11 @@ function getJiraNotifications() {
 async function fetchJiraStatus() {
   try {
     const res = await fetch('/api/jira/status');
-    if (res.ok) notifState.status = await res.json();
+    if (res.ok) {
+      notifState.status = await res.json();
+      setAutoSyncStatus(notifState.status.autoSync);
+      return;
+    }
   } catch {
     // dashboard keeps working without the status line
   }
@@ -4246,6 +4427,7 @@ function renderNotifications() {
         notifState.checking ? 'Checking...' : 'Check now'
       }</button>
     </div>
+    ${renderAutoSyncSection()}
     ${unconfigured}
     ${lastErr}
     <div class="notif-feed">${cards}</div>
@@ -4304,7 +4486,19 @@ function setupNotificationListeners() {
   document.getElementById('notificationBellBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     notifState.open = !notifState.open;
-    if (notifState.open) fetchJiraStatus();
+    if (notifState.open) {
+      markAutoSyncSeen();
+      renderAutoSyncPill();
+      fetchJiraStatus();
+    }
+    renderNotifications();
+  });
+  document.getElementById('autoSyncPill')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    notifState.open = true;
+    markAutoSyncSeen();
+    renderAutoSyncPill();
+    fetchJiraStatus();
     renderNotifications();
   });
   document.addEventListener('click', (e) => {
@@ -4682,7 +4876,11 @@ function connectSseLiveReload() {
         applyHookHint(payload.agentState);
         state.agentState = payload.agentState;
         refreshRailActivity();
+      } else if (payload.type === 'auto-sync') {
+        setAutoSyncStatus(payload.status);
       } else if (payload.type === 'workspace-updated') {
+        // Ticket files change while the sync runs; refresh its progress count.
+        if (autoSyncIsRunning(notifState.autoSync)) fetchJiraStatus();
         // Never re-render underneath an open editor: the user's text lives in the textarea.
         if (!isEditingAnything()) {
           await fetchOverview();

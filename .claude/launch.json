@@ -25,6 +25,18 @@
         "PORT": "4399"
       },
       "port": 4399
+    },
+    {
+      "name": "dashboard-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "dashboard/server.mjs"
+      ],
+      "env": {
+        "PORT": "4398",
+        "JIRA_AUTO_SYNC": "off"
+      },
+      "port": 4398
     }
   ]
 }
