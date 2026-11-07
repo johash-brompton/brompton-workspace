@@ -3,7 +3,7 @@
 // so you can copy it to another computer that has GitHub access, run `git init`, and push.
 //
 // Excludes all machine-local files (.scratch/tmp*, .scratch/graphify, .scratch/agent-sessions.json,
-// .scratch/work/_jira-schedule.json, .cursor/mcp.json, .mcp.json, .cursor/hooks.json, .env, product repos).
+// .scratch/work/_jira-schedule.json, _auto-sync.json, .cursor/mcp.json, .mcp.json, .cursor/hooks.json, .env, product repos).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,6 +31,7 @@ const IGNORED_EXACT = new Set([
   '.claude/settings.local.json',
   '.scratch/agent-sessions.json',
   '.scratch/work/_jira-schedule.json',
+  '.scratch/work/_auto-sync.json',
   '.scratch/graphify',
   '.scratch/github-export',
 ]);

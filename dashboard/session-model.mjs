@@ -277,7 +277,7 @@ export function stripBotQuestion(text) {
 
 export function activityFromRelativePath(rel, stage = '') {
   const normalized = String(rel || '').replace(/\\/g, '/');
-  if (normalized === '.scratch/work/_jira-schedule.json' || normalized.startsWith('.wiki/raw/')) return null;
+  if (normalized === '.scratch/work/_auto-sync.json' || normalized.startsWith('.wiki/raw/')) return null;
   const ticketMatch = normalized.match(/^\.scratch\/work\/(BS-\d+)\/([^/]+)$/i);
   if (ticketMatch) {
     const ticketId = ticketMatch[1].toUpperCase();

@@ -1,6 +1,5 @@
-// Launcher for the Claude Code CLI (`claude`) as a second engine for the
-// read-only Jira check. jira-sync uses it when JIRA_CHECK_ENGINE is `claude`,
-// or as the fallback when `auto` and the Cursor CLI fails.
+// Launcher for the Claude Code CLI (`claude`), the only engine for the read-only
+// Jira check (jira-sync.mjs) and the auto-sync agents (auto-sync.mjs).
 //
 // The prompt goes through stdin, so a multi-line prompt never meets cmd.exe
 // quoting. The Atlassian server comes from a temporary config file for the

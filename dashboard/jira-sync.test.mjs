@@ -8,7 +8,6 @@ import {
   LOCK_STALE_AFTER_MS,
   normalizeFieldText,
   sameInstant,
-  MCP_MAX_RETRIES_PER_SLOT,
   acknowledgeTicket,
   acquireLock,
   buildFingerprintFromMcpPayload,
@@ -18,7 +17,6 @@ import {
   listCheckableTicketIds,
   parseAgentMcpPayload,
   payloadToFingerprintMap,
-  shouldSkipSlot,
   targetsFor,
 } from './jira-sync.mjs';
 
@@ -32,9 +30,6 @@ function deadPid() {
   }
   throw new Error('could not find an unused pid');
 }
-
-const active = { key: '2026-10-23:afternoon', name: 'afternoon', minutes: 14 * 60, time: '14:00' };
-const now = Date.parse('2026-10-23T12:00:00.000Z');
 
 test('drift notifications name the blueprint only when it exists', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jira-targets-'));
@@ -137,64 +132,6 @@ test('an unreadable lock is replaced', async () => {
   } finally {
     fs.rmSync(lockFile, { force: true });
   }
-});
-
-test('an unfinished slot waits out the retry delay and stops at the cap', () => {
-  const waiting = shouldSkipSlot(
-    {
-      lastCompletedSlot: null,
-      slotRetry: {
-        slotKey: active.key,
-        count: 1,
-        nextRetryAt: new Date(now + 60_000).toISOString(),
-      },
-    },
-    active,
-    true,
-    false,
-    now
-  );
-  assert.deepEqual(waiting, { skip: true, reason: 'retry-wait' });
-
-  const capped = shouldSkipSlot(
-    {
-      lastCompletedSlot: null,
-      slotRetry: { slotKey: active.key, count: MCP_MAX_RETRIES_PER_SLOT, nextRetryAt: null },
-    },
-    active,
-    true,
-    false,
-    now
-  );
-  assert.deepEqual(capped, { skip: true, reason: 'retry-cap' });
-
-  const due = shouldSkipSlot(
-    {
-      lastCompletedSlot: null,
-      slotRetry: {
-        slotKey: active.key,
-        count: 1,
-        nextRetryAt: new Date(now - 1000).toISOString(),
-      },
-    },
-    active,
-    true,
-    false,
-    now
-  );
-  assert.deepEqual(due, { skip: false });
-
-  const forced = shouldSkipSlot(
-    {
-      lastCompletedSlot: null,
-      slotRetry: { slotKey: active.key, count: MCP_MAX_RETRIES_PER_SLOT, nextRetryAt: null },
-    },
-    active,
-    true,
-    true,
-    now
-  );
-  assert.deepEqual(forced, { skip: false });
 });
 
 test('a missing ticket is reported on its own and the rest are fingerprinted', () => {
@@ -539,7 +476,7 @@ test('a null baseline is rebuilt and surfaces an issue update with no new commen
     sampleTicket({ issueUpdated: '2026-10-22T10:37:00.000+0000', summary: 'Technical analysis edited' })
   );
   try {
-    const result = await checkTicketWithLive(manifest, manifestPath, live, '2026-10-23:night');
+    const result = await checkTicketWithLive(manifest, manifestPath, live);
     assert.equal(result.stale, true);
     assert.ok(result.changes.some((change) => change.type === 'NO_BASELINE'));
     assert.ok(result.changes.some((change) => change.type === 'ISSUE_UPDATED'));
