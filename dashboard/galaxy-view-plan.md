@@ -57,6 +57,13 @@ A 3D map in the dashboard that shows how the Brompton platform fits together. It
   - Routes: `GET /api/galaxy/tickets` lists tickets that have an `agent-tech-spec.md`, and `GET /api/galaxy/ticket/:id` returns the matched overlay. Both are read-only.
   - In the view, the **Ticket overlay** picker opens a ticket card and a panel that groups the files by kind, with Open in editor links and a "Not on the map" list. A modified file glows white and is drawn larger. A new or not-in-graph file is a wireframe ghost. A file to leave unchanged gets a white outline, and a stale modified file gets an amber one. Touched systems and domains get a solid white ring outside the dashed amber stale ring. Opening a ticket exits any tour and starting a tour clears the ticket. Clear overlay, or Esc on the galaxy view, restores the normal map.
 
+### Phase 6: Security walk-through (planned, 8 Nov 2026)
+- From the Security view's Fix details dialog, a **Show in Galaxy** button opens this tab with the fix unit's footprint lit, using the Phase 5 overlay shape.
+- The footprint is already in the index: `scripts/sec-units.mjs` writes `assessment.facts.affectedFiles` (files that import the package's top-level owner, or the flagged file itself) and `runsIn` per unit, plus `batches[]`.
+- A read-only route such as `GET /api/galaxy/security/:repo/:unitKey` feeds those paths to `matchFootprint` and returns a generated tour for the existing tour player: the repo system, then each affected domain, then the files in it, with captions taken from the unit's facts.
+- When a unit runs only in the build, tests or CI, the walk stops at the system and says so, because lighting app files for those would mislead.
+- Open question: for owners imported in 30 or more files (axios, the BigCommerce API client), group the stops by domain so a tour stays under about ten stops.
+
 ## Guardrails
 - Read-only toward product repositories. The build reads Graphify output and runs `git show`, `git log` and `git rev-parse` only.
 - `systems.json` is Layer 2 wiki content, so its citations follow the wiki citation standard: repo, path, line range and commit.

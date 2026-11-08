@@ -26,6 +26,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 1: Repo gate (location, git fetch, branch/HEAD/origin SHAs, dirty tree)
 - [ ] Step 2: Company workflow (read the installed SKILL.md, follow its steps 1-6)
 - [ ] Step 3: Write the workspace index `.scratch/work/_security/<repo>.json`
+- [ ] Step 3b: Add fix facts (`node scripts/sec-units.mjs <repo> --write`), then the agent fix paragraph and humanized Jira draft for P0 units and every batch
 - [ ] Step 4: Group open P0/P1 findings into fix units and ask which to open
 - [ ] Step 5: Open each chosen unit as `.scratch/work/SEC-<n>/` and hand off to `/triage-bug SEC-<n> --advisory`
 ```
@@ -67,7 +68,17 @@ Write `.scratch/work/_security/<repo>.json` with Node `JSON.stringify(data, null
   "units": [{ "key": "dep:form-data", "title": "Upgrade form-data to 3.0.4", "tier": "P1", "findingIds": ["SB-0302f3c5613f"] }]
 }
 ```
-`coverage` lists every scanner whose state is not `ran`. Ticket links are not stored here; they live in each SEC ticket (Step 5).
+`coverage` lists every scanner whose state is not `ran`. Ticket links are not stored here; they live in each SEC ticket (Step 5). Write `units` with the Step 4 grouping rules before Step 3b, so the index already holds every unit when the facts are added.
+
+### Step 3b — Fix facts for the dashboard dialog
+Run `node scripts/sec-units.mjs <repo> --write` from the workspace root. It reads the lockfile, `package.json` and source text in the repo (never a package manager or git) and adds to each unit `assessment.facts` (dependency chain to the `package.json` owner, `runsIn`, fix `mechanism`, affected files), `assessment.baseline` (fix sentence, story-point `effort`, templated `jira` draft), and a top-level `batches[]` for units one lockfile change closes together. The dashboard Security view shows these in a full-screen **Fix details** dialog with a Jira copy button. If the script warns that a lockfile was not read, say so in the reply: that unit's chain and mechanism are guesses.
+
+Then, for every P0 unit and every batch, add your own wording under `agent` in the same index (Node `JSON.stringify(data, null, 2)`), with `run` set to the index `run` so a later scan drops it:
+- `agent.fix`: two to four sentences on the change, what to check after it, and anything the facts missed (for example, a major bump whose parent needs upgrading first). Read the owner's range in the lockfile before claiming a refresh is enough.
+- `agent.effort`: `{ sp, reason }` in 0.5 SP steps, only when the baseline is wrong for a reason you can name.
+- `agent.jira`: `{ summary, description, labels }`, rewritten from `baseline.jira` (or the batch's `jira`) with the humanizer pass in `.cursor/skills/humanizer/brompton-overrides.md`. Keep its headings, advisory IDs, package versions, finding IDs and acceptance commands exactly.
+
+P1 units keep the baseline unless the developer asks. Jira stays read-only: the draft is for the developer to paste.
 
 ### Step 4 — Fix units
 Take the open P0 and P1 findings from `report.json` (status not `fixed`). Drop findings already listed in any `.scratch/work/SEC-*/sec-baseline-findings.json` for this repo; report them as "already tracked in SEC-<n>". Group the rest into fix units, one change each:
@@ -75,7 +86,7 @@ Take the open P0 and P1 findings from `report.json` (status not `fixed`). Drop f
 - **Code (SAST)**: one unit per rule per file.
 - **Secret**: one unit per file. **Misconfiguration**: one unit per file. **Runtime**: one unit per runtime.
 
-Show a table (unit, tier, finding count, one-line fix) and ask which units to open. Open none until the developer picks. P2/P3 stay in the report and the dashboard Security view.
+Show a table (unit, tier, finding count, effort in SP, batch, one-line fix), listing each batch once with its member units under it, and ask which units to open. A batch opens as one SEC ticket whose `findingIds` cover all its units. Open none until the developer picks. P2/P3 stay in the report and the dashboard Security view.
 
 ### Step 5 — Open SEC tickets
 For each chosen unit, the ticket ID is `SEC-<n>`, where `<n>` is one more than the highest purely numeric `SEC-<digits>` folder in `.scratch/work/` (start at `SEC-1`). Create:
@@ -88,4 +99,4 @@ Then tell the developer the next command for each: `/triage-bug SEC-<n> --adviso
 Fixes follow the normal path: `/technical-analysis SEC-<n>`, then `/implement-ticket SEC-<n>` in Ship Mode, `/senior-review`, the PR handover, and `/stow-knowledge`. The acceptance check for a SEC ticket that came from this skill is the scanner itself: from the product repo, run `sec-baseline scan --only <scanner> --target <repo>` (after the Step 0 gate) and confirm every ID in `findingIds` is listed as fixed. Then run `/security-scan <repo> --index-only` to refresh the index.
 
 ## 5. Chat reply
-Status report of at most about 12 lines: freshness verdict and tag, repo SHAs scanned, tier counts, coverage gaps with what closes each, SEC tickets created, and the next command.
+Status report of at most about 12 lines: freshness verdict and tag, repo SHAs scanned, tier counts, coverage gaps with what closes each, fix units and batches with their total SP, SEC tickets created, and the next command.

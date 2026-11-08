@@ -3,6 +3,9 @@
 // a finding already opened as a SEC ticket links to it in the Tickets view.
 // Loads at page start, when the tab opens, and after workspace file changes (debounced), and
 // tells app.js the bell-worthy state through a `security-status` event.
+// Each fix unit and batch opens the full-screen Fix details dialog (security-fix-dialog.js).
+
+import { RUNS_IN, effortChip, fixDetailModel, openFixDialog } from './security-fix-dialog.js';
 
 const LIST_LIMIT = 25;
 const TIER_ORDER = ['P0', 'P1', 'P2', 'P3'];
@@ -100,7 +103,11 @@ function findingRows(findings, repo) {
     .map(
       (f) => `<tr>
         <td><span class="sec-tier-pill sec-tier-${esc(String(f.tier).toLowerCase())}">${esc(f.tier)}</span>${f.exploited ? ' <span class="sec-exploited" title="Listed in CISA KEV">exploited</span>' : ''}</td>
-        <td><div class="sec-title">${esc(f.title)}</div><div class="sec-where">${esc(whereText(f))}</div></td>
+        <td><div class="sec-title">${esc(f.title)}</div><div class="sec-where">${esc(whereText(f))}</div>${
+          f.unitKey
+            ? `<button type="button" class="sec-link" data-sec-detail="unit" data-repo="${esc(repo)}" data-key="${esc(f.unitKey)}">Fix details</button>`
+            : ''
+        }</td>
         <td class="sec-muted">${esc(f.level || '')}</td>
         <td>${ticketCell(f, repo)}</td>
       </tr>`
@@ -122,6 +129,56 @@ function findingsBlock(repo) {
       <tbody>${findingRows(shown, repo.name)}</tbody>
     </table>
     ${more > 0 ? `<p class="sec-note">and more in <code>${esc(repo.name)}/${esc(repo.reportPath || '.sec-baseline/')}</code></p>` : ''}
+  </details>`;
+}
+
+const tierRank = (t) => TIER_ORDER.indexOf(t);
+
+function unitRow(repo, u) {
+  const a = u.assessment;
+  const sp = a?.agent?.effort?.sp ?? a?.baseline?.effort?.sp;
+  const runs = a?.facts?.runsIn ? RUNS_IN[a.facts.runsIn]?.[0] || a.facts.runsIn : '';
+  return `<li class="sec-unit">
+    <span class="sec-tier-pill sec-tier-${esc(String(u.tier).toLowerCase())}">${esc(u.tier)}</span>
+    <span class="sec-unit-title">${esc(u.title)}${runs ? ` <span class="sec-muted">· ${esc(runs)}</span>` : ''}${
+      u.ticket ? ` <span class="sec-chip">${esc(u.ticket.ticketId)}</span>` : ''
+    }</span>
+    ${effortChip(sp)}
+    <button type="button" class="btn btn-secondary btn-xs" data-sec-detail="unit" data-repo="${esc(repo.name)}" data-key="${esc(u.key)}">Fix details</button>
+  </li>`;
+}
+
+function batchRow(repo, b) {
+  const members = b.unitKeys.map((k) => (repo.units || []).find((u) => u.key === k)).filter(Boolean);
+  return `<li class="sec-batch">
+    <div class="sec-unit">
+      <span class="sec-tier-pill sec-tier-${esc(String(b.tier).toLowerCase())}">${esc(b.tier)}</span>
+      <span class="sec-unit-title"><span class="sec-batch-tag">Batch of ${esc(members.length)}</span> ${esc(b.title)}</span>
+      ${effortChip(b.agent?.effort?.sp ?? b.effort?.sp)}
+      <button type="button" class="btn btn-primary btn-xs" data-sec-detail="batch" data-repo="${esc(repo.name)}" data-key="${esc(b.key)}">Fix details</button>
+    </div>
+    <ul class="sec-unit-list sec-unit-nested">${members.map((u) => unitRow(repo, u)).join('')}</ul>
+  </li>`;
+}
+
+function unitsBlock(repo) {
+  const units = repo.units || [];
+  if (!units.length) return '';
+  const batches = [...(repo.batches || [])].sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+  const inBatch = new Set(batches.flatMap((b) => b.unitKeys));
+  const loose = units.filter((u) => !inBatch.has(u.key)).sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+  const assessed = units.some((u) => u.assessment);
+  const nBatch = batches.length;
+  return `<details class="sec-units" open>
+    <summary>Fix units <span class="tab-pill">${esc(units.length)}</span>${
+      nBatch ? ` <span class="tab-pill">${esc(nBatch)} batch${nBatch === 1 ? '' : 'es'}</span>` : ''
+    }</summary>
+    ${
+      assessed
+        ? ''
+        : `<p class="sec-note">Effort, blast radius and Jira drafts appear after <code>node scripts/sec-units.mjs ${esc(repo.name)} --write</code>, which /security-scan runs for you.</p>`
+    }
+    <ul class="sec-unit-list">${batches.map((b) => batchRow(repo, b)).join('')}${loose.map((u) => unitRow(repo, u)).join('')}</ul>
   </details>`;
 }
 
@@ -147,6 +204,7 @@ function repoCard(repo) {
     <div class="sec-meta">Scanned ${esc(ageText(repo.generatedAt))} · ${commit}${tag}</div>
     ${tierStrip(repo.tiers)}
     ${coverageBlock(repo.coverage)}
+    ${unitsBlock(repo)}
     ${findingsBlock(repo)}
     <div class="sec-paths sec-muted">Report <code>${esc(repo.name)}/${esc(repo.reportPath || '')}</code> · fixes <code>${esc(repo.remediationPath || '')}</code></div>
   </article>`;
@@ -231,6 +289,11 @@ function onClick(event) {
   if (event.target.closest('[data-sec-action="refresh"]')) return void load({ refresh: true });
   const copyBtn = event.target.closest('[data-sec-copy]');
   if (copyBtn) return void copy(copyBtn.getAttribute('data-sec-copy'), copyBtn);
+  const detail = event.target.closest('[data-sec-detail]');
+  if (detail) {
+    const repo = (data?.repos || []).find((r) => r.name === detail.dataset.repo);
+    return void openFixDialog(fixDetailModel(repo, detail.dataset.secDetail, detail.dataset.key), onClick);
+  }
   const ticketId = event.target.closest('[data-open-ticket]')?.getAttribute('data-open-ticket');
   if (ticketId) window.dispatchEvent(new CustomEvent('workspace-open-ticket', { detail: { ticketId } }));
 }
