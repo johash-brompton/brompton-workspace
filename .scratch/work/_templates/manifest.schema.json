@@ -54,7 +54,8 @@
         "READY_FOR_TECH_SPEC",
         "READY_TO_IMPLEMENT",
         "IN_REVIEW",
-        "DONE"
+        "DONE",
+        "CLOSED"
       ]
     },
     "recommendedModel": {
@@ -238,6 +239,16 @@
             "enum": ["GREEN", "RED", "UNKNOWN"]
           }
         }
+      }
+    },
+    "closed": {
+      "type": ["object", "null"],
+      "description": "Set with workflowStage CLOSED: Jira itself closed the ticket with no change (archived, Won't Do, or resolved without delivery). Never set on the agent's own judgement. Removed when /sync-ticket finds the ticket reopened.",
+      "required": ["on", "by", "reason"],
+      "properties": {
+        "on": { "type": "string", "description": "Date Jira closed it, YYYY-MM-DD" },
+        "by": { "type": "string", "description": "Who closed or archived it in Jira" },
+        "reason": { "type": "string", "description": "One plain-English sentence: what Jira shows and why no change is planned" }
       }
     },
     "shippedTo": {

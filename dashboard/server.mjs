@@ -380,15 +380,27 @@ const STAGE_ORDER = [
   'DONE',
 ];
 
-/** Prerequisite tickets from `dependsOn` whose stage is not yet IN_REVIEW or DONE (read from their manifests). */
+/** Prerequisite tickets from `dependsOn` whose stage is not yet IN_REVIEW or DONE (read from their manifests). CLOSED ones are listed apart. */
 function unmetDependencies(manifest) {
   const deps = Array.isArray(manifest.dependsOn) ? manifest.dependsOn : [];
   return deps.filter((depId) => {
     try {
       const dep = JSON.parse(stripBom(fs.readFileSync(path.join(SCRATCH_WORK_DIR, depId, 'manifest.json'), 'utf8')));
-      return !['IN_REVIEW', 'DONE'].includes(dep.workflowStage);
+      return !['IN_REVIEW', 'DONE', 'CLOSED'].includes(dep.workflowStage);
     } catch {
       return true; // no local manifest means we cannot confirm it is built
+    }
+  });
+}
+
+/** Prerequisites closed in Jira with no change: this ticket cannot rely on them, so they need a decision. */
+function closedDependencies(manifest) {
+  const deps = Array.isArray(manifest.dependsOn) ? manifest.dependsOn : [];
+  return deps.filter((depId) => {
+    try {
+      return JSON.parse(stripBom(fs.readFileSync(path.join(SCRATCH_WORK_DIR, depId, 'manifest.json'), 'utf8'))).workflowStage === 'CLOSED';
+    } catch {
+      return false;
     }
   });
 }
@@ -408,7 +420,8 @@ function unshippedDependencies(manifest) {
 
 function getRecommendedAction(manifest) {
   const action = computeRecommendedAction(manifest);
-  const idx = STAGE_ORDER.indexOf(manifest.workflowStage);
+  // CLOSED is off the stage order: it sits past the last stage, so a progress bar reads it as finished.
+  const idx = manifest.workflowStage === 'CLOSED' ? STAGE_ORDER.length - 1 : STAGE_ORDER.indexOf(manifest.workflowStage);
   return {
     ...action,
     stageIndex: idx >= 0 ? idx : 0,
@@ -508,10 +521,12 @@ function computeRecommendedAction(manifest) {
         label: 'Implement ticket changes',
         guidance: (() => {
           const unmet = unmetDependencies(manifest);
+          const closed = closedDependencies(manifest);
           const unshipped = unshippedDependencies(manifest);
           const base = 'Run unit tests and implement the code changes for this story.';
           const notes = [];
           if (unmet.length) notes.push(`Prerequisite stories not yet finished: ${unmet.join(', ')}.`);
+          if (closed.length) notes.push(`Prerequisites closed in Jira with no change: ${closed.join(', ')}. Decide whether this story still needs what they would have built.`);
           if (unshipped.length) notes.push(`Built but not on dev yet: ${unshipped.join(', ')}.`);
           return notes.length ? `${base} ${notes.join(' ')} Confirm the branch base before you start.` : base;
         })(),
@@ -536,6 +551,15 @@ function computeRecommendedAction(manifest) {
         model: 'Tier Deep',
         label: 'Review local diff',
         guidance: 'Audit local git changes for regressions and multi-storefront impact before committing.',
+      };
+    case 'CLOSED':
+      // The ticket header shows who closed it and why (manifest.closed), so the next step stays short.
+      return {
+        slashCommand: '/bearings',
+        secondaryCommand: `/sync-ticket ${id}`,
+        model: 'Tier Fast',
+        label: 'Closed in Jira: no change',
+        guidance: `Nothing to build. If the ticket is reopened in Jira, run /sync-ticket ${id}.`,
       };
     case 'DONE':
     default:

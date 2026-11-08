@@ -9,7 +9,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 # `<TICKET-ID>`: `<Story Title>` (Bug Triage & Probable RCA Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT>` (`<X>` GREEN / `<Y>` RED)
+> **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT | CLOSED>` (`<X>` GREEN / `<Y>` RED)
 > **Type**: `BUG` | **Severity**: `<CRITICAL | HIGH | MEDIUM | LOW>` | **Priority**: `<P1 | P2 | P3 | P4>` | **RCA Confidence**: `<HIGH | MEDIUM | LOW>`
 > **Disposition**: `<Immediate Fix | Schedule in Sprint | Await QA/PO Clarification | Close with Rationale (Duplicate / By Design)>`
 > **Jira**: [`<TICKET-ID>`](https://brompton.atlassian.net/browse/<TICKET-ID>) | **Parent Epic**: [`<EPIC-ID>`](https://brompton.atlassian.net/browse/<EPIC-ID>)

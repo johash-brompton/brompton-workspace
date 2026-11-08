@@ -1262,3 +1262,22 @@
 - **Verified** in the browser preview (port 4398, 1700×960): Journey shows the road, the four loops and their labels; Data shows the read, write and delegation bands with the road dimmed; Safety shows both fences and the you-do-it lines. Clicking Build flies in at the 3D angle with captions hidden, and Esc returns to the top-down overview. The Dashboard star was moved inward because the robot covered it.
 - **Safety core**: unchanged. No guard, hook or `gh` policy changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-09] evolve | A CLOSED stage for tickets Jira closed with no change
+- **Mode**: `feature`
+- **Why**: BS-3892 was archived in Jira on 2 Nov 2026 by Kamil Stepien, after Asitha Navaratne said the six indexing jobs are disabled and not in AWS. Its spec says to change nothing, but its stage stayed at `READY_FOR_TECH_SPEC`. The Galaxy ticket comets (W3, PR #41) flagged it as ahead of its stage. No stage meant "closed, no change": `READY_TO_IMPLEMENT` would offer `/implement-ticket`, and `DONE` would claim a review that never happened.
+- **Rule**: `CLOSED` is set only from Jira's own record (archived, Won't Do, or resolved without delivery), never on the agent's judgement. It always comes with `closed` (`on`, `by`, `reason`). The Jira check keeps reading closed tickets, but a reopen that changes only the Jira status is not flagged, so `/sync-ticket` is run by hand on a reopen.
+- **Layer 3 Files Updated**: `AGENTS.md` §5 (the `CLOSED` bullet), `.cursor/skills/sync-ticket`, `refine-story`, `triage-bug`, `technical-analysis` (Step 9) and `bearings` (mirrored to `.claude/skills/` by `scripts/setup-workspace.ps1`), `.scratch/work/_templates/manifest.schema.json` (enum and `closed`), and the `Status` line of `brief`, `bug-brief` and `advisory-brief` templates.
+- **Dashboard**:
+  - `dashboard/server.mjs`: a `CLOSED` next action ("Closed in Jira: no change", `/sync-ticket` as the secondary command). A closed prerequisite gets its own note in a dependent's guidance instead of "not yet finished".
+  - `dashboard/public/app.js`, `index.html`, `styles.css`, `prs-model.js`, `security-view.js`:
+    - the label and the stage filter option;
+    - a neutral badge and a grey row dot;
+    - closed tickets sort last;
+    - a "Closed in Jira" note replaces the stepper.
+  - `scripts/verify-workspace.mjs` fails a `CLOSED` manifest that lacks `closed.on`, `closed.by` or `closed.reason`.
+  - `USAGE_GUIDE.md` ("Closed in Jira" bullet).
+- **Ticket**: BS-3892's manifest was set to `CLOSED` in the working tree, uncommitted, at the developer's request.
+- **Verified** in the dashboard preview: BS-3892 shows the closed note and the short next step, the stage filter lists it, and `npm test` passes, including `BS-3892: valid (CLOSED)`.
+- **Safety core**: unchanged. No guard, hook or `gh` policy changed.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.

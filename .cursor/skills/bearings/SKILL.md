@@ -27,7 +27,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 
 ### 1. Active Tickets & Blocker Status
 First, if any manifest has `jiraSync.stale === true`, open with a **"Jira Updates Detected (Action Needed)"** callout. List each ticket, who changed what and when (from `jiraSync.pendingChanges`), and the command `/sync-ticket BS-XXXX`. Then summarize every ticket in `.scratch/work/` (and any unmigrated root `BS-*` folders):
-- Ticket ID, Title, Workflow Stage (`REFINING`, `BLOCKED_ON_PO`, `READY_FOR_TECH_SPEC`, `READY_TO_IMPLEMENT`, `IN_REVIEW`, `DONE`).
+- Ticket ID, Title, Workflow Stage (`REFINING`, `BLOCKED_ON_PO`, `READY_FOR_TECH_SPEC`, `READY_TO_IMPLEMENT`, `IN_REVIEW`, `DONE`, `CLOSED`). List `CLOSED` tickets on one line at the end with who closed them and why, not among the active work.
 - Count of `GREEN` vs `RED` requirements.
 - Exact open PO questions blocking implementation and the documented **Working Fallback**.
 
