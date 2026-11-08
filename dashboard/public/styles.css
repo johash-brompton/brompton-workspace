@@ -3304,6 +3304,15 @@ pre {
 }
 
 /* Lifecycle stepper: node, connector, label */
+.stage-closed-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin-top: var(--space-5);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
 .stage-stepper {
   display: flex;
   align-items: flex-start;
@@ -4568,6 +4577,7 @@ kbd {
   margin-top: -0.75px;
   background: var(--bg-surface);
 }
+.state-closed { border-color: var(--text-muted); background: var(--bg-elevated); opacity: 0.7; }
 .state-done { border-color: var(--green); background: var(--green); }
 .state-done::after {
   content: '';

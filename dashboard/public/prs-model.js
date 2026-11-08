@@ -58,6 +58,7 @@ export const STAGE_LABELS = {
   READY_TO_IMPLEMENT: 'Ready to implement',
   IN_REVIEW: 'In review',
   DONE: 'Done',
+  CLOSED: 'Closed (no change)',
 };
 
 function plural(n, word) {

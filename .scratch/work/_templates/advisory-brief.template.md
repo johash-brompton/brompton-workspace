@@ -9,7 +9,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 # `<TICKET-ID>`: `<Advisory Title>` (Security Advisory Exposure Brief)
 
 > **🎯 Model Fit**: `Tier Deep` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT>` (`<X>` GREEN / `<Y>` RED)
+> **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT | CLOSED>` (`<X>` GREEN / `<Y>` RED)
 > **Type**: `SECURITY` | **Severity**: `<CRITICAL | HIGH | MEDIUM | LOW>` | **Priority**: `<P1 | P2 | P3 | P4>` | **Exposure Confidence**: `<HIGH | MEDIUM | LOW>`
 > **Advisory**: [`<CVE-ID or advisory ID>`](<advisory URL>) | **Affected**: `<package or runtime>` `<affected versions>` | **Fixed in**: `<fixed versions>`
 > **Verified Codebase**: `<repo>` local `HEAD` @ `<sha>`, `origin/dev` @ `<sha>` (`YYYY-MM-DD`), one line per repository

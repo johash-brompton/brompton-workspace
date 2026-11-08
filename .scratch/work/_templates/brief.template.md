@@ -9,7 +9,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 # `<TICKET-ID>`: `<Story Title>` (Colleague Refinement Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT>` (`<X>` GREEN / `<Y>` RED Requirements)
+> **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT | CLOSED>` (`<X>` GREEN / `<Y>` RED Requirements)
 > **Jira**: [`<TICKET-ID>`](https://brompton.atlassian.net/browse/<TICKET-ID>) | **Parent Epic**: [`<EPIC-ID>`](https://brompton.atlassian.net/browse/<EPIC-ID>)
 > **Verified Codebase**: `<repo>` branch `<branch>` @ `<commit-sha>` (`YYYY-MM-DD`)
 

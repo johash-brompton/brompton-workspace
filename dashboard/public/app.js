@@ -71,7 +71,11 @@ const STAGE_LABELS = {
   READY_TO_IMPLEMENT: 'Ready to Implement',
   IN_REVIEW: 'In Review',
   DONE: 'Done',
+  CLOSED: 'Closed (no change)',
 };
+
+// The stepper's six steps. CLOSED is not a step: a closed ticket shows a note instead.
+const STEPPER_STAGES = ['REFINING', 'BLOCKED_ON_PO', 'READY_FOR_TECH_SPEC', 'READY_TO_IMPLEMENT', 'IN_REVIEW', 'DONE'];
 
 const TYPE_LABELS = {
   STORY: 'Story',
@@ -93,6 +97,7 @@ const STAGE_FILTER_LABELS = {
   READY_TO_IMPLEMENT: 'Ready to implement',
   IN_REVIEW: 'In review',
   DONE: 'Done',
+  CLOSED: 'Closed in Jira (no change)',
 };
 
 const WIKI_CATEGORY_LABELS = {
@@ -380,6 +385,8 @@ function getStageBadgeClass(stage) {
       return 'badge-amber';
     case 'IN_REVIEW':
       return 'badge-purple';
+    case 'CLOSED':
+      return 'badge-neutral';
     default:
       return 'badge-blue';
   }
@@ -605,6 +612,7 @@ function listRank(item) {
   const stage = item.workflowStage;
   const blocked = item.statusColor === 'RED' || stage === 'BLOCKED_ON_PO';
   if (blocked) return 0;
+  if (stage === 'CLOSED') return 3;
   if (stage === 'DONE') return 2;
   return 1;
 }
@@ -1298,7 +1306,13 @@ const CHECK_SVG =
   '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
 
 function renderStageStepperHtml(m) {
-  const stages = Object.keys(STAGE_LABELS);
+  if (m.workflowStage === 'CLOSED') {
+    const c = m.closed || {};
+    const who = [c.by, formatShortDate(c.on)].filter(Boolean).join(', ');
+    return `<div class="stage-closed-note" role="status"><span class="badge badge-neutral">Closed in Jira</span>
+      <span>${escapeHtml(c.reason || 'Jira closed this ticket with no change.')}${who ? ` (${escapeHtml(who)})` : ''}</span></div>`;
+  }
+  const stages = STEPPER_STAGES;
   const currentIdx = Math.max(0, stages.indexOf(m.workflowStage));
   const updated = formatShortDate(m.lastUpdated);
   const steps = stages
@@ -1420,6 +1434,7 @@ function epicProgressHtml(progress) {
 
 const ROW_STATE_LABELS = {
   done: 'Done',
+  closed: 'Closed in Jira',
   blocked: 'Blocked',
   progress: 'In review',
   ready: 'Ready',
@@ -1430,6 +1445,7 @@ const ROW_STATE_LABELS = {
 function rowStateKey(item) {
   const stage = item.workflowStage || null;
   if (stage === 'DONE') return 'done';
+  if (stage === 'CLOSED') return 'closed';
   if (item.statusColor === 'RED' || stage === 'BLOCKED_ON_PO' || Number(item.requirementsSummary?.red || 0) > 0) {
     return 'blocked';
   }

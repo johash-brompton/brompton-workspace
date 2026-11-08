@@ -287,6 +287,11 @@ if (fs.existsSync(workDir)) {
           artifactsOk = false;
         }
       }
+      // CLOSED must say who closed it in Jira, when, and why (AGENTS.md section 5).
+      if (m.workflowStage === 'CLOSED' && !(m.closed?.on && m.closed?.by && m.closed?.reason)) {
+        fail(`${dirName}/manifest.json: workflowStage CLOSED needs closed.on, closed.by and closed.reason`);
+        artifactsOk = false;
+      }
       if (artifactsOk) {
         pass(`${dirName}: valid (${m.workflowStage})`);
       }
