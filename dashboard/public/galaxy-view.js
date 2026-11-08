@@ -62,7 +62,20 @@ import {
   workflowEdgeLayer,
 } from './galaxy-model.js';
 import { renderPanel, wirePanel } from './galaxy-panel.js';
-import { renderWorkflowPanel } from './galaxy-workflow-panel.js';
+import { renderCometPanel, renderWorkflowPanel } from './galaxy-workflow-panel.js';
+import {
+  COMET_COLORS,
+  COMET_GRID,
+  aheadOf,
+  artifactWriters,
+  cometLayout,
+  cometRelated,
+  cometStage,
+  groupComets,
+  isBlocked,
+  isFinished,
+  searchComets,
+} from './galaxy-comets.js';
 
 const COLORS = {
   repo: '#ffcf6b',
@@ -128,6 +141,13 @@ function workflowLegend(layer) {
       ${kinds.map((k) => `<span class="solid" style="border-color:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
       ${extra}
       </div>
+      <div class="row comets">
+      <span class="note">Tickets:</span>
+      <span class="dot" style="background:#ffcf6b"></span>At its stage
+      <span class="ring" style="border-color:${COMET_COLORS.blocked};border-style:solid"></span>Waiting on PO
+      <span class="ring" style="border-color:${COMET_COLORS.ahead}"></span>Folder ahead of its stage
+      <span class="dot" style="background:${COMET_COLORS.finished};opacity:.5"></span>Finished
+      </div>
       <div class="row files">
       <span class="note">Inside a stage:</span>
       ${WORKFLOW_STEP_KINDS.map((k) => `<span class="dot" style="background:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
@@ -143,11 +163,13 @@ function buildShell(root, galaxy, layer) {
     <div class="galaxy-stage"></div>
     <div class="galaxy-notes" aria-hidden="true"></div>
     <div class="galaxy-labels" aria-hidden="true"></div>
+    <div class="galaxy-comet-tip" aria-hidden="true" hidden></div>
     <div class="galaxy-topbar">
       ${modeSwitch(workflow ? 'workflow' : 'system')}
       ${workflow ? `<div class="galaxy-layers" role="radiogroup" aria-label="Which lines to show">${WORKFLOW_LAYERS.map(
         (l) => `<button type="button" role="radio" data-galaxy-layer="${l.id}" aria-checked="${l.id === layer}"><span class="dot" style="background:${l.color}"></span>${esc(l.label)}</button>`
       ).join('')}</div>` : ''}
+      ${workflow ? '<button type="button" class="galaxy-comets-toggle" aria-pressed="true" title="Show each ticket as a comet at its stage">Tickets <b class="galaxy-comets-count">…</b></button>' : ''}
       ${workflow && firstTour ? `<div class="galaxy-intro" hidden>New here? Follow one story from Jira to merged code.
         <button type="button" class="galaxy-btn primary" data-intro-tour="${esc(firstTour.id)}">Start the tour</button>
         <button type="button" class="x" data-intro-close aria-label="Dismiss">✕</button></div>` : ''}
@@ -200,6 +222,9 @@ function buildShell(root, galaxy, layer) {
     labels: root.querySelector('.galaxy-labels'),
     notes: root.querySelector('.galaxy-notes'),
     layers: root.querySelector('.galaxy-layers'),
+    cometsToggle: root.querySelector('.galaxy-comets-toggle'),
+    cometsCount: root.querySelector('.galaxy-comets-count'),
+    cometTip: root.querySelector('.galaxy-comet-tip'),
     intro: root.querySelector('.galaxy-intro'),
     legendRows: root.querySelector('.galaxy-legend-rows'),
     search: root.querySelector('.galaxy-search input'),
@@ -341,6 +366,7 @@ function ticketNote(model, overlay, state, id) {
 
 const LAYER_KEY = 'galaxy-workflow-layer';
 const INTRO_KEY = 'galaxy-workflow-intro-done';
+const COMETS_KEY = 'galaxy-workflow-comets';
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine for this visit */ } },
@@ -402,6 +428,9 @@ function createGalaxy(root, galaxy) {
   const stale = staleIds(model);
   // Ticket overlay (phase 5). Only one mode at a time: opening a ticket exits a tour and vice versa.
   const overlay = { data: null, state: overlayState(model, null), seq: 0 };
+  // Ticket comets (phase W3), workflow map only. Filled once GET /api/galaxy/workflow/tickets answers.
+  const comets = { tickets: [], objs: new Map(), writers: new Map(), stageOrder: [], picked: null, hover: null, rel: null,
+    shown: store.get(COMETS_KEY) !== '0', loaded: false, error: null, problems: [], fade: 0 };
 
   // ---- systems and domains (always drawn) ----
   const nodes = new Map(); // id -> { pos, core, halo, alpha, radius }
@@ -469,7 +498,7 @@ function createGalaxy(root, galaxy) {
     el.className = `galaxy-note ${cls}`;
     el.innerHTML = html;
     ui.notes.appendChild(el);
-    wf.notes.push({ el, pos, layer: opts.layer || null, below: opts.below || 0, anchor: opts.anchor || 'center', node: opts.node || null });
+    wf.notes.push({ el, pos, layer: opts.layer || null, below: opts.below || 0, anchor: opts.anchor || 'center', node: opts.node || null, comet: Boolean(opts.comet) });
   }
   if (workflow) buildWorkflowOverview();
   function buildWorkflowOverview() {
@@ -840,10 +869,12 @@ function createGalaxy(root, galaxy) {
   }
   function go(id) {
     selected = id && model.idx.has(id) ? id : null;
+    if (selected) comets.picked = null;
     buildFiles(focusedDomain(model, selected));
     if (!selected && overlay.data) renderTicketPanel(model, overlay.data, ui.panel);
+    else if (!selected && comets.picked) renderCometPanel(model, comets.picked, ui.panel, cometOpts());
     else {
-      showPanel(model, selected, ui.panel, { colorOf });
+      showPanel(model, selected, ui.panel, { colorOf, comets: workflow && comets.loaded ? cometOpts() : null });
       const note = ticketNote(model, overlay.data, overlay.state, selected);
       if (note) ui.panel.insertAdjacentHTML('afterbegin', note);
     }
@@ -866,6 +897,12 @@ function createGalaxy(root, galaxy) {
       const tourLink = ev.target.closest('[data-tour]');
       if (tourLink) return startTour(tourLink.dataset.tour);
       if (ev.target.closest('[data-ticket-files]')) return go(null);
+      const c = ev.target.closest('[data-comet]');
+      if (c) return pickComet(c.dataset.comet);
+      if (ev.target.closest('[data-comet-clear]')) return clearComet();
+      const open = ev.target.closest('[data-open-ticket]');
+      // app.js owns the Tickets tab, as it owns the Wiki tab.
+      if (open) return window.dispatchEvent(new CustomEvent('open-ticket', { detail: { ticketId: open.dataset.openTicket } }));
       const w = ev.target.closest('[data-wiki]');
       // app.js owns the Wiki tab: it switches to it and opens the page there.
       if (w) return window.dispatchEvent(new CustomEvent('open-wiki', { detail: { path: w.dataset.wiki } }));
@@ -904,11 +941,13 @@ function createGalaxy(root, galaxy) {
   // Jump-to search with a small result list (many files share names such as index.ts).
   let hits = [];
   function showResults() {
-    hits = searchNodes(model, ui.search.value);
+    const cometHits = comets.shown ? searchComets(comets.tickets, ui.search.value).map((t) => ({ comet: t })) : [];
+    hits = [...cometHits, ...searchNodes(model, ui.search.value)];
     ui.results.classList.toggle('hidden', !hits.length);
     ui.results.innerHTML = hits
-      .map(
-        (n, i) => `<button type="button" role="option" data-hit="${i}"><span class="galaxy-badge k-${esc(n.kind)}">${esc(
+      .map((n, i) => n.comet
+        ? `<button type="button" role="option" data-hit="${i}"><span class="galaxy-badge k-ticket">ticket</span>${esc(n.comet.id)}<span class="galaxy-hit-path">${esc(n.comet.title)}</span></button>`
+        : `<button type="button" role="option" data-hit="${i}"><span class="galaxy-badge k-${esc(n.kind)}">${esc(
           n.stepKind ? 'step' : n.level === LEVEL.FILE ? n.level : n.kind
         )}</span>${esc(n.name)}<span class="galaxy-hit-path">${esc(n.level === LEVEL.FILE ? n.path : n.system || '')}</span></button>`
       )
@@ -918,7 +957,8 @@ function createGalaxy(root, galaxy) {
     const n = hits[i];
     ui.search.value = '';
     ui.results.classList.add('hidden');
-    if (n) go(n.id);
+    if (n?.comet) pickComet(n.comet.id);
+    else if (n) go(n.id);
   }
   ui.search.addEventListener('input', showResults);
   ui.search.addEventListener('keydown', (e) => {
@@ -982,6 +1022,7 @@ function createGalaxy(root, galaxy) {
     const t = tours.find((x) => x.id === id);
     if (!t) return;
     clearOverlay({ rerender: false });
+    comets.picked = null;
     tour.current = t;
     ui.tour.classList.remove('hidden');
     ui.legend.classList.add('hidden');
@@ -1109,7 +1150,8 @@ function createGalaxy(root, galaxy) {
       return;
     }
     if (e.key === 'Escape') {
-      if (!selected && overlay.data) clearOverlay();
+      if (!selected && comets.picked) clearComet();
+      else if (!selected && overlay.data) clearOverlay();
       else go(parentOf(model, selected));
     }
   }
@@ -1160,16 +1202,22 @@ function createGalaxy(root, galaxy) {
     down = { x: e.clientX, y: e.clientY };
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && e.button === 0) go(pick(e));
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && e.button === 0) {
+      const c = cometAt(e);
+      if (c) pickComet(c);
+      else go(pick(e));
+    }
     down = null;
   });
   canvas.addEventListener('pointermove', (e) => {
     if (down) return;
-    hover = pick(e);
-    canvas.style.cursor = hover ? 'pointer' : 'grab';
+    comets.hover = cometAt(e);
+    hover = comets.hover ? null : pick(e);
+    canvas.style.cursor = hover || comets.hover ? 'pointer' : 'grab';
   });
   canvas.addEventListener('pointerleave', () => {
     hover = null;
+    comets.hover = null;
   });
 
   // ---- sizing ----
@@ -1196,6 +1244,162 @@ function createGalaxy(root, galaxy) {
   else camera.position.copy(HOME).add(new THREE.Vector3(0, 750, 1110).multiplyScalar((galaxy.homeDistance || 1350) / 1350));
   controls.target.copy(HOME);
   go(null);
+
+  // ---- ticket comets (phase W3): each .scratch/work manifest at the stage it says ----
+  // A comet is a bright head with a short tail behind it, in its stage's colour. An amber ring means it
+  // waits on the Product Owner, a dashed violet ring means its folder is ahead of its stage, and finished
+  // tickets are dim dust past the last stage. Picking one keeps the overview, lights the road up to its
+  // stage and dims every part its folder's evidence does not touch.
+  const cometTex = sparkTexture();
+  const tmpCometColor = new THREE.Color();
+  function cometOpts() {
+    return { tickets: comets.tickets, writers: comets.writers, stageOrder: comets.stageOrder, error: comets.error, problems: comets.problems, colorOf };
+  }
+  function ringSprite(map, color, size) {
+    const r = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, fog: false }));
+    r.scale.setScalar(size);
+    return r;
+  }
+  function setCometsShown(on) {
+    comets.shown = on;
+    store.set(COMETS_KEY, on ? '1' : '0');
+    ui.cometsToggle?.setAttribute('aria-pressed', String(on));
+    if (!on) {
+      comets.hover = null;
+      if (comets.picked) clearComet();
+    }
+  }
+  ui.cometsToggle?.addEventListener('click', () => setCometsShown(!comets.shown));
+
+  function buildComets(tickets) {
+    comets.tickets = tickets;
+    const stages = comets.stageOrder.filter((id) => nodes.has(id)).map((id) => ({ id, x: nodes.get(id).pos.x }));
+    const layout = cometLayout(tickets, stages);
+    for (const t of tickets) {
+      const at = layout.get(t.id);
+      if (!at) continue;
+      const pos = new THREE.Vector3(at.x, 2, at.z);
+      const dust = Boolean(at.dust);
+      const color = dust ? COMET_COLORS.finished : nodes.get(at.stage).color;
+      const group = new THREE.Group();
+      group.position.copy(pos);
+      const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: cometTex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      head.scale.setScalar(dust ? 10 : 24);
+      group.add(head);
+      let tail = null;
+      if (!dust) {
+        // The tail points back along the road, so the comet reads as travelling toward the next stage.
+        tmpCometColor.set(color);
+        const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-38, 0, 0), new THREE.Vector3(-8, 0, 0)]);
+        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array([0, 0, 0, tmpCometColor.r, tmpCometColor.g, tmpCometColor.b]), 3));
+        tail = new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+        group.add(tail);
+      }
+      const rings = [];
+      if (isBlocked(t)) rings.push(ringSprite(solidRingTex, COMET_COLORS.blocked, 34));
+      if (aheadOf(t, comets.stageOrder, comets.writers)) rings.push(ringSprite(ringTex, COMET_COLORS.ahead, 44));
+      for (const r of rings) group.add(r);
+      group.visible = false;
+      scene.add(group);
+      comets.objs.set(t.id, { t, group, head, tail, rings, pos, dust });
+    }
+    // Per-stage counts live in the hover tip and the Tickets tab: the overview has no free row for a
+    // label under each cluster. The finished dust gets one short note.
+    const { finished } = groupComets(tickets);
+    const last = stages[stages.length - 1];
+    if (finished.length && last) {
+      addNote('comet-count dust', `${finished.length} finished`, new THREE.Vector3(last.x + 150, 0, COMET_GRID.top + 34), { comet: true, anchor: 'left' });
+    }
+    if (ui.cometsCount) ui.cometsCount.textContent = String(tickets.length - finished.length);
+  }
+
+  function pickComet(id) {
+    const t = comets.tickets.find((x) => x.id === id);
+    if (!t) return;
+    if (tour.current) exitTour();
+    if (!comets.shown) setCometsShown(true);
+    comets.picked = t;
+    comets.rel = cometRelated(t, comets.stageOrder, comets.writers);
+    go(null);
+  }
+  function clearComet() {
+    if (!comets.picked) return;
+    comets.picked = null;
+    comets.rel = null;
+    go(null);
+  }
+
+  /** The comet under the pointer, within a few pixels of its head. */
+  function cometAt(ev) {
+    if (!comets.shown || comets.fade < 0.4) return null;
+    const r = canvas.getBoundingClientRect();
+    const px = ev.clientX - r.left;
+    const py = ev.clientY - r.top;
+    let best = null;
+    let bd = 13;
+    for (const [id, o] of comets.objs) {
+      projected.copy(o.pos).project(camera);
+      if (projected.z > 1) continue;
+      const d = Math.hypot(((projected.x + 1) / 2) * r.width - px, ((1 - projected.y) / 2) * r.height - py);
+      if (d < (o.dust ? 9 : bd)) {
+        bd = d;
+        best = id;
+      }
+    }
+    return best;
+  }
+
+  function updateComets(t, dt) {
+    const want = comets.shown && !tour.current && !selected && !overlay.data ? 1 : 0;
+    comets.fade += (want - comets.fade) * (1 - Math.exp(-dt / 0.18));
+    for (const [id, o] of comets.objs) {
+      const picked = comets.picked?.id === id;
+      const a = comets.fade * (comets.picked ? (picked ? 1 : 0.16) : 1) * (o.dust ? 0.5 : 1);
+      o.group.visible = a > 0.02;
+      if (!o.group.visible) continue;
+      const big = picked ? 1.45 + 0.12 * Math.sin(t * 4) : comets.hover === id ? 1.35 : 1;
+      // Never smaller than about 11 screen pixels, so the clusters still read in a narrow window.
+      const minScale = (11 * camera.position.distanceTo(o.pos)) / (pxPerUnit * 24);
+      o.group.scale.setScalar(Math.max(1, Math.min(1.6, minScale)));
+      o.head.material.opacity = a;
+      o.head.scale.setScalar((o.dust ? 10 : 24) * big);
+      if (o.tail) o.tail.material.opacity = a * 0.85;
+      for (const r of o.rings) r.material.opacity = a * (0.7 + 0.3 * Math.sin(t * 2.2));
+    }
+    const h = comets.hover && comets.objs.get(comets.hover);
+    if (!ui.cometTip) return;
+    if (!h || comets.fade < 0.4) {
+      ui.cometTip.hidden = true;
+      return;
+    }
+    projected.copy(h.pos).project(camera);
+    ui.cometTip.hidden = false;
+    const text = `${h.t.id} · ${h.t.title}`;
+    if (ui.cometTip.textContent !== text) ui.cometTip.textContent = text;
+    ui.cometTip.style.transform = `translate(${Math.round(((projected.x + 1) / 2) * width)}px, ${Math.round(((1 - projected.y) / 2) * height) - 16}px) translate(-50%, -100%)`;
+  }
+
+  if (workflow) {
+    comets.stageOrder = galaxy.systems.filter((s) => s.kind === 'stage').sort((a, b) => (a.order || 0) - (b.order || 0)).map((s) => s.id);
+    comets.writers = artifactWriters(galaxy);
+    ui.cometsToggle?.setAttribute('aria-pressed', String(comets.shown));
+    fetch('/api/galaxy/workflow/tickets', { cache: 'no-store' })
+      .then(async (r) => {
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+        comets.problems = body.problems || [];
+        buildComets(body.tickets || []);
+      })
+      .catch((err) => {
+        comets.error = `The ticket comets could not be loaded (${err.message}).`;
+        if (ui.cometsCount) ui.cometsCount.textContent = '!';
+      })
+      .finally(() => {
+        comets.loaded = true;
+        // Refresh the home panel so its Tickets tab appears; leave any other panel alone.
+        if (!selected && !overlay.data && !comets.picked && !tour.current) showPanel(model, null, ui.panel, { colorOf, comets: cometOpts() });
+      });
+  }
 
   // ---- frame loop ----
   // Plain timer (THREE.Clock is deprecated in r186). `elapsed` only advances while the tab renders.
@@ -1226,7 +1430,8 @@ function createGalaxy(root, galaxy) {
     const focus = hover || selected;
     const rel = tour.stop && !hover
       ? tourRelated(model, tour.stop)
-      : overlay.data ? overlayRelated(overlay.state, selected, hover) : relatedSet(model, focus);
+      : overlay.data ? overlayRelated(overlay.state, selected, hover)
+        : comets.picked && !selected && !hover ? comets.rel : relatedSet(model, focus);
     const reveal = {};
     for (const s of galaxy.systems) {
       reveal[s.id] = systemReveal(cam.distanceTo(nodes.get(s.id).pos));
@@ -1392,6 +1597,7 @@ function createGalaxy(root, galaxy) {
     sparkPos.needsUpdate = true;
     sparkCol.needsUpdate = true;
     if (workflow) updateOverview(t, dt);
+    if (workflow) updateComets(t, dt);
 
     renderer.render(scene, camera);
     placeLabels(rel);
@@ -1402,12 +1608,15 @@ function createGalaxy(root, galaxy) {
   // and the road dims when another layer is showing so it still gives your bearings.
   function updateOverview(t, dt) {
     const overview = !selected && !tour.current && !overlay.data;
+    // A picked comet keeps the overview, so its road and captions stay readable.
     wf.fade += ((overview ? 1 : 0) - wf.fade) * (1 - Math.exp(-dt / 0.18));
     const journey = layer === 'journey';
     const roadA = (journey ? 0.92 : 0.22) * (0.35 + 0.65 * wf.fade);
+    const upTo = comets.picked ? comets.stageOrder.indexOf(cometStage(comets.picked)) : -1;
     for (const r of wf.road) {
-      r.tube.material.opacity = roadA;
-      r.tip.material.opacity = roadA;
+      const past = upTo >= 0 && comets.stageOrder.indexOf(r.s.to) > upTo ? 0.2 : 1;
+      r.tube.material.opacity = roadA * past;
+      r.tip.material.opacity = roadA * past;
     }
     if (wf.glints) {
       const pos = wf.glints.geometry.attributes.position;
@@ -1432,7 +1641,7 @@ function createGalaxy(root, galaxy) {
 
   function placeNotes(rel) {
     for (const n of wf.notes) {
-      const a = wf.fade * (n.layer && n.layer !== layer ? 0 : 1) * (rel && n.node && !rel.has(n.node) ? 0.3 : 1);
+      const a = wf.fade * (n.layer && n.layer !== layer ? 0 : 1) * (rel && n.node && !rel.has(n.node) ? 0.3 : 1) * (n.comet ? (comets.shown ? (comets.picked ? 0.35 : 1) : 0) : 1);
       if (a < 0.02) { n.el.style.display = 'none'; continue; }
       projected.copy(n.pos).project(camera);
       if (projected.z > 1) { n.el.style.display = 'none'; continue; }
@@ -1531,6 +1740,10 @@ function createGalaxy(root, galaxy) {
     showTicket,
     clearOverlay,
     get overlay() { return overlay.data ? { ticketId: overlay.data.ticketId, lit: [...overlay.state.lit] } : null; },
+    pickComet,
+    clearComet,
+    get comet() { return comets.picked ? comets.picked.id : null; },
+    get comets() { return { loaded: comets.loaded, shown: comets.shown, count: comets.tickets.length, error: comets.error }; },
     renderer,
   };
 }

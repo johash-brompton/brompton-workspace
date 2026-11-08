@@ -16,6 +16,7 @@ import {
   workflowStepKind,
 } from './galaxy-model.js';
 import { empty, filterBox, groupHead, kv, pill, reasonBlock, renderView } from './galaxy-panel.js';
+import { COMET_COLORS, aheadOf, cometEvidence, cometStage, groupComets, isBlocked, isClosed, isFinished, phasesLeft } from './galaxy-comets.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -78,7 +79,7 @@ function partRow(model, d, colorOf) {
     <span class="gp-dot"></span><span class="gp-name">${esc(d.name)}</span><span class="gp-meta">${esc(meta)}</span></button>`;
 }
 
-function homeView(model, colorOf) {
+function homeView(model, colorOf, comets) {
   const { galaxy } = model;
   const stages = galaxy.systems.filter((s) => s.kind === 'stage');
   const stations = galaxy.systems.filter((s) => s.kind !== 'stage');
@@ -155,6 +156,7 @@ function homeView(model, colorOf) {
       { key: 'lifecycle', label: 'Lifecycle', count: stages.length, html: lifecycle },
       { key: 'stations', label: 'Stations', count: stations.length, html: stationList },
       { key: 'tours', label: 'Tours', count: (galaxy.tours || []).length, html: tours },
+      ...(comets ? [{ key: 'tickets', label: 'Tickets', count: comets.tickets.length, warn: Boolean(comets.error), html: ticketsTab(model, colorOf, comets) }] : []),
       { key: 'health', label: 'Health', warn: Boolean(errors.length || stale), html: health },
       { key: 'guide', label: 'Guide', html: guide },
     ],
@@ -270,14 +272,130 @@ function stepView(model, n, colorOf) {
 }
 
 /** Renders the workflow panel for a node, or the workflow home when `id` is null. */
-export function renderWorkflowPanel(model, id, el, { colorOf }) {
+export function renderWorkflowPanel(model, id, el, { colorOf, comets = null }) {
   const n = id ? model.idx.get(id) : null;
   const view = !n
-    ? homeView(model, colorOf)
+    ? homeView(model, colorOf, comets)
     : n.level === LEVEL.SYSTEM
       ? starView(model, n, colorOf)
       : n.level === LEVEL.DOMAIN
         ? partView(model, n, colorOf)
         : stepView(model, n, colorOf);
   renderView(view, el);
+}
+
+// ---------------------------------------------------------------------------
+// Ticket comets (phase W3)
+// ---------------------------------------------------------------------------
+
+function cometRow(t, color, ahead) {
+  const marks = [
+    isBlocked(t) ? pill('warn', 'PO', 'Waiting on the Product Owner') : '',
+    ahead ? pill('unv', 'ahead', 'The folder is ahead of its stage') : '',
+    t.jiraStale || t.siblingStale ? pill('warn', 'sync', 'Run /sync-ticket first') : '',
+  ].join('');
+  return `<button type="button" class="gp-row" data-comet="${esc(t.id)}" data-filter-text="${esc(`${t.id} ${t.title}`.toLowerCase())}" title="${esc(t.title)}" style="--node:${esc(color)}">
+    <span class="gp-dot"></span><span class="gp-name">${esc(t.id)}</span><span class="gp-meta gp-comet-title">${esc(t.title)}</span>${marks}</button>`;
+}
+
+/** The home panel's Tickets tab: every comet, grouped by the stage it sits at. */
+function ticketsTab(model, colorOf, { tickets, writers, stageOrder, error, problems = [] }) {
+  if (error) return `<div class="gp-reason"><div>${esc(error)}</div></div>`;
+  const skipped = problems.length
+    ? `<div class="gp-group">${groupHead('Not on the map', problems.length)}${problems.map((p) => `<div class="gp-cite warn">${esc(p.id)}: ${esc(p.error)}</div>`).join('')}</div>`
+    : '';
+  if (!tickets.length) return empty('No ticket folders in .scratch/work yet. /refine-story or /triage-bug starts one.') + skipped;
+  const { byStage, finished, unplaced } = groupComets(tickets);
+  const stages = model.galaxy.systems.filter((s) => s.kind === 'stage');
+  let html = (tickets.length > 8 ? filterBox('Filter tickets…') : '')
+    + '<p class="gp-p">Each ticket folder is a comet on the map, at the stage its manifest says. Pick one to see what its folder proves and the next command.</p>';
+  for (const s of stages) {
+    const list = byStage.get(s.id) || [];
+    if (!list.length) continue;
+    html += `<div class="gp-group">${groupHead(`${s.order}. ${s.name}`, list.length, colorOf(s.id))}${list.map((t) => cometRow(t, colorOf(s.id), aheadOf(t, stageOrder, writers))).join('')}</div>`;
+  }
+  if (finished.length) html += `<div class="gp-group">${groupHead('Finished or closed', finished.length, COMET_COLORS.finished)}${finished.map((t) => cometRow(t, COMET_COLORS.finished, null)).join('')}</div>`;
+  if (unplaced.length) html += `<div class="gp-group">${groupHead('Stage not on the map', unplaced.length)}${unplaced.map((t) => cometRow(t, '#8a92ad', null)).join('')}</div>`;
+  return html + skipped + '<p class="gp-empty gp-nomatch" hidden>No tickets match.</p>';
+}
+
+/** The card for one picked comet: where it sits, what its folder proves, and the next command. */
+export function cometView(model, t, { writers, stageOrder, colorOf }) {
+  const { idx } = model;
+  const stageId = cometStage(t);
+  const stage = stageId ? idx.get(stageId) : null;
+  const color = isFinished(t) ? COMET_COLORS.finished : stageId ? colorOf(stageId) : '#8a92ad';
+  const evidence = cometEvidence(t, writers);
+  const ahead = aheadOf(t, stageOrder, writers);
+  const present = evidence.filter((e) => e.present).length;
+  const notices = [];
+  if (t.jiraStale || t.siblingStale) {
+    notices.push(`<div class="gp-reason"><div>${t.jiraStale ? 'Jira has new comments or edits' : 'A sibling story changed a contract this one relies on'} since the last sync, so the next step is a sync.</div></div>`);
+  }
+  if (isClosed(t)) {
+    const c = t.closed || {};
+    const who = [c.by, c.on].filter(Boolean).join(', ');
+    notices.push(`<div class="gp-reason"><div>Closed in Jira with no change${who ? ` (${esc(who)})` : ''}. ${esc(c.reason || 'No reason recorded in the manifest.')} If the ticket is reopened, run <code>/sync-ticket ${esc(t.id)}</code>.</div></div>`);
+  }
+  if (isBlocked(t)) {
+    const n = t.openPoQuestions;
+    notices.push(`<div class="gp-reason"><div>${n ? `${plural(n, 'Product Owner question')} open` : 'Waiting on the Product Owner'}. ${t.workingFallback ? 'A Working Fallback is documented, so work can go on against it.' : 'No Working Fallback is documented yet.'}</div></div>`);
+  }
+  if (ahead) {
+    const what = ahead.keys.map((k) => (k.includes('.') ? `<code>${esc(k)}</code>` : esc(k.toLowerCase()))).join(' and ');
+    notices.push(`<div class="gp-reason gp-ahead"><div>The folder already has ${what}, so <b>${esc(idx.get(ahead.stage)?.name || ahead.stage)}</b> looks done, but the manifest still says <code>${esc(t.workflowStage)}</code>. Check whether the stage should move on.</div></div>`);
+  }
+  const left = new Set(phasesLeft(t));
+  const phases = (t.phases || []).length
+    ? `<div class="gp-group">${groupHead('Phases', `${t.phases.length - left.size}/${t.phases.length} built`)}${t.phases
+      .map((p) => `<div class="gp-evidence${left.has(p) ? '' : ' ok'}"><span class="gp-ev-mark">${left.has(p) ? '·' : '✓'}</span>
+        <span class="gp-ev-name">${esc(p.key)}</span><span class="gp-ev-by">${esc(p.status || 'no status')}${p.waitingOn.length ? ` · waiting on ${esc(p.waitingOn.join(', '))}` : ''}</span></div>`)
+      .join('')}
+      ${left.size ? '<p class="gp-foot">The stage stays where it is until every phase is built, so a handover or review below can belong to an earlier phase.</p>' : ''}</div>`
+    : '';
+  const next = t.next;
+  const nextHtml = next?.command
+    ? `<div class="gp-next-cmd"><code>${esc(next.command)}</code><button type="button" class="gp-btn primary" data-copy="${esc(next.command)}">Copy</button></div>
+       <p class="gp-p"><b>${esc(next.label)}.</b> ${esc(next.guidance)}</p>
+       <p class="gp-foot">The same rule as the ticket card in the Tickets tab.</p>`
+    : next ? `<p class="gp-p"><b>${esc(next.label)}.</b> ${esc(next.guidance)}</p>` : empty('No next command.');
+  const writerLinks = (e) => {
+    if (e.writers.length) {
+      return e.writers
+        .map((w) => `<a class="gp-link" data-go="${esc(w.step)}" title="${esc(w.label)}">${esc(idx.get(w.skill)?.name || w.skill)} ${esc(idx.get(w.step)?.name || '')}</a>`)
+        .join(' or ');
+    }
+    if (!e.writer) return '';
+    // A file no checklist step names with a write verb gets a hint; manifest fields have no file to cite.
+    return e.key.includes('.') ? `${esc(e.writer)} <span class="gp-sub" title="No checklist step names this file with a write verb">no cited step</span>` : esc(e.writer);
+  };
+  const rows = evidence
+    .map((e) => `<div class="gp-evidence${e.present ? ' ok' : ''}">
+      <span class="gp-ev-mark">${e.present ? '✓' : '·'}</span>
+      <span class="gp-ev-name">${e.key === 'review' || e.key === 'stowed' ? esc(e.label) : `<code>${esc(e.label)}</code>`}${e.note ? ` <span class="gp-sub">${esc(e.note)}</span>` : ''}</span>
+      <span class="gp-ev-by">${writerLinks(e)}</span></div>`)
+    .join('');
+  const html = `${notices.join('')}
+    <div class="gp-group"><div class="gp-group-head">Next command</div>${nextHtml}</div>
+    ${phases}
+    <div class="gp-group">${groupHead('What the folder proves', `${present}/${evidence.length}`)}${rows}
+      <p class="gp-foot">Read from .scratch/work/${esc(t.id)}/. Each link opens the checklist step whose cited line writes that file. Which steps a run actually finished is not recorded yet; that waits on the Run Ledger (W4), so this lists files, not steps.</p></div>`;
+  return {
+    key: 'wf-comet',
+    head: {
+      color,
+      eyebrow: `Ticket · ${isClosed(t) ? 'closed' : isFinished(t) ? 'finished' : stage?.name || 'stage not on the map'}`,
+      parent: stageId && idx.has(stageId) ? stageId : null,
+      title: t.id,
+      about: t.title,
+      stats: [t.workflowStage || 'no stage', t.ticketType !== 'STORY' ? t.ticketType : '', plural(present, 'artifact')],
+      warn: isBlocked(t) ? 'Waiting on PO' : ahead ? 'Ahead of its stage' : t.jiraStale || t.siblingStale ? 'Needs a sync' : '',
+      actions: `<button type="button" class="gp-btn" data-comet-clear>← All tickets</button><button type="button" class="gp-btn" data-open-ticket="${esc(t.id)}">Open in Tickets</button>`,
+    },
+    tabs: [{ key: 'stands', label: 'Where it stands', html }],
+  };
+}
+
+export function renderCometPanel(model, t, el, opts) {
+  renderView(cometView(model, t, opts), el);
 }

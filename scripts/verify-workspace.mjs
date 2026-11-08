@@ -474,6 +474,8 @@ async function runLiveBotChecks() {
     'dashboard/galaxy-model.test.mjs',
     'dashboard/galaxy-tours.test.mjs',
     'dashboard/galaxy-ticket.test.mjs',
+    'dashboard/galaxy-comets.test.mjs',
+    'dashboard/workflow-comets.test.mjs',
     'dashboard/github-prs.test.mjs',
     'dashboard/prs-model.test.mjs',
     'dashboard/security-baseline.test.mjs',

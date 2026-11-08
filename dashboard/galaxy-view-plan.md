@@ -93,8 +93,20 @@ The first build drew all 94 lines at once from a steep 3D angle, and no line joi
 - **Fences**: a station with `fence` (Jira, Product repos) gets a red dashed circle and its title and detail on the Safety layer. A new `you` line kind shows what you do instead of the agent: commit and open the PR, paste into Jira.
 - **First visit**: a prompt offers the first workflow tour once.
 
-### Phase W3: live ticket comets (planned)
-- Each `.scratch/work/<ID>/manifest.json` becomes a comet at the stage its `workflowStage` maps to (`REFINING` and `BLOCKED_ON_PO` to Refine, `READY_FOR_TECH_SPEC` to Design, `READY_TO_IMPLEMENT` to Build, `IN_REVIEW` to Review, `DONE` to Compound). Picking one lights the steps already done and the next command.
+### Phase W3: live ticket comets (built 9 Nov 2026)
+A flat mockup (`.scratch/galaxy-mockups/workflow-comets.html`, git-ignored, drawn from the real manifests) settled the look before the build. Nothing records which checklist steps a run finished, so the plan's "lights the steps already done" became "shows the files the folder proves". Step-level progress waits on W4.
+- **Data**: `GET /api/galaxy/workflow/tickets` (`dashboard/workflow-comets.mjs`) reads every `.scratch/work/<ID>/manifest.json` on each request. It returns the stage fields, which artifact files exist, and the next command. The server passes in `getRecommendedAction`, after the same ticket-type and sibling-contract normalising the ticket card does, so the comet and the card never disagree. An unreadable manifest is listed in `problems` and kept off the map. Read-only.
+- **Where a comet sits**: `REFINING` and `BLOCKED_ON_PO` go to Refine, `READY_FOR_TECH_SPEC` to Design, `READY_TO_IMPLEMENT` to Build, `IN_REVIEW` to Review and `DONE` to Compound. `CLOSED` (closed in Jira with no change) joins the finished dust, and its card shows who closed it and why. Comets form a grid of up to seven per row under each stage, below the loop labels. Each one is a head in its stage's colour with a short tail pointing back along the road. `DONE` tickets that are stowed or shipped fade to dim dust past Compound.
+- **Rings**: amber for waiting on the Product Owner. Dashed violet when the folder is ahead of its stage, meaning it holds the main output of the ticket's own stage or a later one:
+  - `agent-tech-spec.md` for Design, `pr-and-qa-handover.md` for Build, a senior review verdict for Review.
+  - Allowed cases are not flagged: a Working Fallback spec while blocked, a `BLOCKED` verdict left `IN_REVIEW`, stowing early, and a build or review from an earlier phase while a manifest's `implementationPhases` still has an unbuilt phase. The card lists those phases.
+  - On 9 Nov this flagged BS-3892: the spec is written at `READY_FOR_TECH_SPEC`, but the ticket was archived on 2 Nov and no stage means "closed, no change". BS-3813 was flagged in the first build, but it is phased (phase 1 built and reviewed, phase 2 blocked on siblings), so it is not ahead.
+- **Who writes what**: each derived `writes` line now carries `artifact`, the file name its cited line names. The card links every present file to the checklist step that writes it. Files no step names with a write verb, such as `implementation-plan.json` (written in technical-analysis Step 8b, "author it"), are shown with the skill and "no cited step".
+- **Picking a comet** (click, the home panel's **Tickets** tab, or Jump-to by id or title):
+  - The overview stays put. The road past the comet's stage dims, other comets dim, and every part its evidence does not touch fades.
+  - The card shows the warnings, the next command with Copy, the evidence list, and **Open in Tickets**.
+  - Esc, ← All tickets, a tour, or flying into a star clears the pick.
+- **Tickets** toggle in the top bar shows or hides the comets, remembered per browser. Comets hide during tours and inside a star, and their heads never shrink below about 11 screen pixels.
 
 ### Phase W4: agent run trajectories (planned, after the Run Ledger)
 - Replay a real run as a path across skills, steps and artifacts. Today the telemetry `timeline` only holds coarse labels ("reading X", a command), so a replay could show what a run touched but not which checklist step it was on. The Run Ledger proposal in `.scratch/work/_workflow/agent-trajectory-and-rule-watch-proposal.md` records that, so W4 follows it.

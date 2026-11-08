@@ -61,6 +61,8 @@ test('a backticked subagent in a step is a delegation cited to its line', () => 
 test('a write verb only counts in the same clause as the artifact', () => {
   const writes = deriveBlockEdges(block('Step 4', 'Step 4: Write `.scratch/work/<ID>/brief.md` (using the template), then run the Humanizer pass'), ctx);
   assert.deepEqual(writes.map((e) => [e.kind, e.toDomain]), [['writes', 'tpl.brief'], ['uses', 'skill.humanizer']]);
+  // The file name rides on the line, so the ticket comets (W3) can say which step writes which file.
+  assert.equal(writes[0].artifact, 'brief.md');
   const readOnly = deriveBlockEdges(block('Step 1', 'Step 1: Read `manifest.json` `jiraSync.stale`, and record both SHAs, and re-read any `.wiki/` citation'), ctx);
   assert.equal(readOnly.filter((e) => e.kind === 'writes').length, 0);
 });
