@@ -122,6 +122,16 @@ const SKILL_CATALOG = [
     promptTemplate: '/triage-bug {{TICKET_ID}}',
   },
   {
+    // Copy-only: the company scan asks the developer to approve its plan, so it has no bot profile.
+    id: 'security-scan',
+    slash: '/security-scan',
+    label: 'Security Scan',
+    mode: 'Read-Only',
+    defaultModel: 'Tier Standard',
+    description: 'Runs the company sec-baseline scan on one repo (after checking it is the latest release) and opens chosen findings as SEC tickets.',
+    promptTemplate: '/security-scan brompton-vsf',
+  },
+  {
     id: 'teach-me',
     slash: '/teach-me',
     label: 'Walk Through Code',
