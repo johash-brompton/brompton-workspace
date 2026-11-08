@@ -52,8 +52,13 @@ import {
   tourStopEdge,
   tourStopFocus,
   tourStopStaleReason,
+  GALAXY_MODES,
+  initialMode,
+  WORKFLOW_EDGE_KINDS,
+  WORKFLOW_STEP_KINDS,
 } from './galaxy-model.js';
 import { renderPanel, wirePanel } from './galaxy-panel.js';
+import { renderWorkflowPanel } from './galaxy-workflow-panel.js';
 
 const COLORS = {
   repo: '#ffcf6b',
@@ -75,20 +80,67 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-function buildShell(root) {
+/** The System | Workflow switch. Each map has its own copy, so it sits in that map's top bar. */
+function modeSwitch(mode) {
+  return `<div class="galaxy-mode" role="radiogroup" aria-label="Which map to show">${GALAXY_MODES.map(
+    (m) => `<button type="button" role="radio" data-galaxy-mode="${m.mode}" aria-checked="${m.mode === mode}" class="${m.mode === mode ? 'active' : ''}">${esc(m.label)}</button>`
+  ).join('')}</div>`;
+}
+
+function systemLegend() {
+  return `
+      <div class="row">
+      ${Object.entries(REPO_COLORS).map(([id, c]) => `<span class="dot" style="background:${c}"></span>brompton-${esc(id)}`).join('\n      ')}
+      <span class="dot" style="background:${COLORS.external}"></span>External service
+      <span class="dot" style="background:${COLORS.client}"></span>Visitor
+      <span class="note">Domains take a lighter tint of their repo. Size shows file count.</span>
+      </div>
+      <div class="row files">
+      <span class="note">Files:</span>
+      ${FILE_KINDS.map((k) => `<span class="dot" style="background:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
+      <span class="note">Size shows function count.</span>
+      </div>
+      <div class="row">
+      <span class="dash"></span>Unverified
+      <span class="solid"></span>Stale cite
+      <span class="ring"></span>Stale node
+      <span class="flow">▶</span>Data direction
+      </div>`;
+}
+
+function workflowLegend(galaxy) {
+  const stages = galaxy.systems.filter((s) => s.kind === 'stage');
+  return `
+      <div class="row">
+      <span class="note">Stages:</span>
+      ${stages.map((s) => `<span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)}`).join('\n      ')}
+      </div>
+      <div class="row files">
+      <span class="note">Moons:</span>
+      ${WORKFLOW_STEP_KINDS.map((k) => `<span class="dot" style="background:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
+      </div>
+      <div class="row">
+      <span class="note">Lines:</span>
+      ${WORKFLOW_EDGE_KINDS.map((k) => `<span class="solid" style="border-color:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
+      </div>`;
+}
+
+function buildShell(root, galaxy) {
+  const workflow = galaxy.mode === 'workflow';
   root.innerHTML = `
     <div class="galaxy-stage"></div>
     <div class="galaxy-labels" aria-hidden="true"></div>
     <div class="galaxy-topbar">
+      ${modeSwitch(workflow ? 'workflow' : 'system')}
       <div class="galaxy-search">
-        <input type="search" placeholder="Jump to… (e.g. useRandem)" aria-label="Jump to a system, domain or file" autocomplete="off" />
+        <input type="search" placeholder="${workflow ? 'Jump to… (e.g. refine-story)' : 'Jump to… (e.g. useRandem)'}" aria-label="${workflow ? 'Jump to a stage, skill, subagent or step' : 'Jump to a system, domain or file'}" autocomplete="off" />
         <div class="galaxy-search-results hidden" role="listbox"></div>
       </div>
       <div class="galaxy-tours">
         <button type="button" class="galaxy-tour-btn" aria-haspopup="menu" aria-expanded="false">Tours ▾</button>
         <div class="galaxy-tour-menu hidden" role="menu"></div>
       </div>
-      <label class="galaxy-ticket-pick">
+      <label class="galaxy-ticket-pick"${workflow ? ' hidden' : ''}>
         <select aria-label="Show a ticket's planned files"><option value="">Ticket overlay…</option></select>
       </label>
       <nav class="galaxy-crumbs" aria-label="Galaxy breadcrumbs"></nav>
@@ -120,24 +172,7 @@ function buildShell(root) {
         <span class="galaxy-tour-keys">← → to step · Esc to exit</span>
       </div>
     </section>
-    <div class="galaxy-legend">
-      <div class="row">
-      ${Object.entries(REPO_COLORS).map(([id, c]) => `<span class="dot" style="background:${c}"></span>brompton-${esc(id)}`).join('\n      ')}
-      <span class="dot" style="background:${COLORS.external}"></span>External service
-      <span class="dot" style="background:${COLORS.client}"></span>Visitor
-      <span class="note">Domains take a lighter tint of their repo. Size shows file count.</span>
-      </div>
-      <div class="row files">
-      <span class="note">Files:</span>
-      ${FILE_KINDS.map((k) => `<span class="dot" style="background:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
-      <span class="note">Size shows function count.</span>
-      </div>
-      <div class="row">
-      <span class="dash"></span>Unverified
-      <span class="solid"></span>Stale cite
-      <span class="ring"></span>Stale node
-      <span class="flow">▶</span>Data direction
-      </div>
+    <div class="galaxy-legend">${workflow ? workflowLegend(galaxy) : systemLegend()}
       <div class="hint">Drag to orbit · right-drag to pan · scroll to zoom · click to fly in · Esc to go back out</div>
     </div>
     <aside class="galaxy-panel"><p class="galaxy-muted">Loading the galaxy map…</p></aside>`;
@@ -282,8 +317,11 @@ function ticketNote(model, overlay, state, id) {
 // ---------------------------------------------------------------------------
 
 function createGalaxy(root, galaxy) {
-  const ui = buildShell(root);
+  const ui = buildShell(root, galaxy);
   const model = buildIndex(galaxy);
+  const workflow = galaxy.mode === 'workflow';
+  const HOME = galaxy.home ? new THREE.Vector3(galaxy.home[0], 0, galaxy.home[1]) : HOME_TARGET;
+  const showPanel = workflow ? renderWorkflowPanel : renderPanel;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -371,10 +409,12 @@ function createGalaxy(root, galaxy) {
     }
   }
   for (const s of galaxy.systems) {
-    const [x, z] = s.layout || [0, 0];
-    const y = ((hash(s.id) % 400) - 200) * (s.kind === 'repo' ? 0.3 : 1);
-    const color = s.kind === 'repo' ? REPO_COLORS[s.id] || COLORS.repo : COLORS[s.kind] || COLORS.external;
-    makeNode(s.id, new THREE.Vector3(x, y, z), s.kind === 'repo' ? 34 : 20, color, s.kind === 'repo' ? 5 : 6);
+    const [x, z, layoutY] = s.layout || [0, 0];
+    // The workflow map gives each star a height; the system map scatters them by id.
+    const y = layoutY ?? ((hash(s.id) % 400) - 200) * (s.kind === 'repo' ? 0.3 : 1);
+    const color = s.color || (s.kind === 'repo' ? REPO_COLORS[s.id] || COLORS.repo : COLORS[s.kind] || COLORS.external);
+    const big = s.kind === 'repo' || s.kind === 'stage';
+    makeNode(s.id, new THREE.Vector3(x, y, z), s.radius || (s.kind === 'repo' ? 34 : 20), color, big ? 5 : 6);
   }
   const rings = [];
   for (const s of galaxy.systems) {
@@ -399,7 +439,7 @@ function createGalaxy(root, galaxy) {
     ds.forEach((d, i) => {
       const a = (i / ds.length) * Math.PI * 2;
       const p = new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R).applyEuler(tilt).add(c);
-      makeNode(d.id, p, domainRadius((d.files || []).length), domainColor, 4);
+      makeNode(d.id, p, domainRadius((d.files || []).length), d.color || domainColor, 4);
     });
   }
 
@@ -411,7 +451,8 @@ function createGalaxy(root, galaxy) {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 3), 3));
     // Unverified: amber dashes. Stale cite: solid amber. Both: short amber dots.
     let mat;
-    if (e.verified && !e.stale) mat = new THREE.LineBasicMaterial({ color: COLORS.edge, transparent: true });
+    // Workflow lines carry their kind's colour; system lines share one.
+    if (e.verified && !e.stale) mat = new THREE.LineBasicMaterial({ color: e.color || COLORS.edge, transparent: true });
     else if (e.verified) mat = new THREE.LineBasicMaterial({ color: COLORS.warn, transparent: true });
     else if (e.stale) mat = new THREE.LineDashedMaterial({ color: COLORS.warn, dashSize: 3, gapSize: 6, transparent: true });
     else mat = new THREE.LineDashedMaterial({ color: COLORS.warn, dashSize: 10, gapSize: 10, transparent: true });
@@ -453,6 +494,11 @@ function createGalaxy(root, galaxy) {
       scene.add(m);
       return m;
     });
+    // A blocked line carries nothing, so it gets a stop ring near the guarded end instead of sparks.
+    if (E.e.flow === 'blocked') {
+      E.stop = new THREE.Sprite(new THREE.SpriteMaterial({ map: solidRingTex, color: E.mat.color, transparent: true, depthWrite: false, fog: false }));
+      scene.add(E.stop);
+    }
   }
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -471,7 +517,9 @@ function createGalaxy(root, galaxy) {
     let l = fileLook.get(id);
     if (!l) {
       const f = model.idx.get(id) || {};
-      l = { color: kindColor.get(fileKind(f.path, f.system)) || kindColor.get('other'), scale: fileScale((f.functions || []).length) };
+      // Workflow moons (checklist steps) carry their own colour and size.
+      const color = f.color ? new THREE.Color(f.color) : kindColor.get(fileKind(f.path, f.system)) || kindColor.get('other');
+      l = { color, scale: fileScale(f.size ?? (f.functions || []).length) };
       fileLook.set(id, l);
     }
     return l;
@@ -626,7 +674,8 @@ function createGalaxy(root, galaxy) {
   const colorOf = (id) => {
     if (nodes.has(id)) return nodes.get(id).color;
     const f = model.idx.get(id);
-    return f?.level === LEVEL.FILE ? fileKindInfo(f.path, f.system).color : '#7d8cff';
+    if (f?.level !== LEVEL.FILE) return '#7d8cff';
+    return f.color || fileKindInfo(f.path, f.system).color;
   };
 
   // ---- selection and fly-to ----
@@ -648,7 +697,7 @@ function createGalaxy(root, galaxy) {
     buildFiles(focusedDomain(model, selected));
     if (!selected && overlay.data) renderTicketPanel(model, overlay.data, ui.panel);
     else {
-      renderPanel(model, selected, ui.panel, { colorOf });
+      showPanel(model, selected, ui.panel, { colorOf });
       const note = ticketNote(model, overlay.data, overlay.state, selected);
       if (note) ui.panel.insertAdjacentHTML('afterbegin', note);
     }
@@ -659,7 +708,7 @@ function createGalaxy(root, galaxy) {
       const systems = galaxy.systems.filter((s) => overlay.state.lit.has(s.id));
       if (systems.length === 1) return flyTo(nodes.get(systems[0].id).pos, flyDistance(model, systems[0].id));
     }
-    if (!selected) return flyTo(HOME_TARGET, flyDistance(model, null));
+    if (!selected) return flyTo(HOME, galaxy.homeDistance || flyDistance(model, null));
     const p = posOf(selected);
     if (p) flyTo(p, flyDistance(model, selected));
   }
@@ -676,6 +725,11 @@ function createGalaxy(root, galaxy) {
       if (a) go(a.dataset.go || null);
     });
   wireGo(ui.panel);
+  // The mount below owns both maps; this map only asks for the switch.
+  root.querySelector('.galaxy-mode')?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-galaxy-mode]');
+    if (b) window.dispatchEvent(new CustomEvent('galaxy-mode', { detail: { mode: b.dataset.galaxyMode } }));
+  });
   // Hovering a row in the panel lights that node on the map, the same as hovering it in 3D.
   wirePanel(ui.panel, { onHover: (id) => { hover = id && model.idx.has(id) ? id : null; } });
   wireGo(ui.crumbs);
@@ -688,7 +742,7 @@ function createGalaxy(root, galaxy) {
     ui.results.innerHTML = hits
       .map(
         (n, i) => `<button type="button" role="option" data-hit="${i}"><span class="galaxy-badge k-${esc(n.kind)}">${esc(
-          n.level === LEVEL.SYSTEM ? n.kind : n.level
+          n.stepKind ? 'step' : n.level === LEVEL.FILE ? n.level : n.kind
         )}</span>${esc(n.name)}<span class="galaxy-hit-path">${esc(n.level === LEVEL.FILE ? n.path : n.system || '')}</span></button>`
       )
       .join('');
@@ -778,7 +832,8 @@ function createGalaxy(root, galaxy) {
     title: ui.ticket.querySelector('.galaxy-ticket-title'),
     summary: ui.ticket.querySelector('.galaxy-ticket-summary'),
   };
-  fetch('/api/galaxy/tickets', { cache: 'no-store' })
+  // The ticket overlay reads tech-spec file paths, which only the system map can place.
+  (workflow ? Promise.resolve({ ok: false }) : fetch('/api/galaxy/tickets', { cache: 'no-store' }))
     .then((r) => (r.ok ? r.json() : { tickets: [] }))
     .then(({ tickets = [] }) => {
       ui.ticketPick.insertAdjacentHTML(
@@ -859,7 +914,10 @@ function createGalaxy(root, galaxy) {
     tourEls.name.textContent = t.title;
     tourEls.count.textContent = tourCounter(t, i);
     tourEls.title.textContent = stop.title;
-    tourEls.hop.innerHTML = tour.edge ? `${name(tour.edge.from)} → ${name(tour.edge.to)}: ${esc(tour.edge.label)}` : '';
+    // Name the parts when the line has them, so a hand-off inside one stage does not read "Refine → Refine".
+    const hopFrom = tour.edge?.fromDomain || tour.edge?.from;
+    const hopTo = tour.edge?.toDomain || tour.edge?.to;
+    tourEls.hop.innerHTML = tour.edge ? `${name(hopFrom)} → ${name(hopTo)}: ${esc(tour.edge.label)}` : '';
     tourEls.caption.textContent = stop.caption;
     const r = tourStopStaleReason(stop);
     const missing = !model.idx.has(stop.node) ? `<div>${esc(stop.node)} is not in the graph, so the map shows ${name(stop.fallback || '')} instead.</div>` : '';
@@ -965,8 +1023,9 @@ function createGalaxy(root, galaxy) {
   const ro = new ResizeObserver(() => resize());
   ro.observe(root);
   resize();
-  camera.position.set(100, 750, 1300);
-  controls.target.copy(HOME_TARGET);
+  // The same viewing angle as before, scaled when a map asks to start further out.
+  camera.position.copy(HOME).add(new THREE.Vector3(0, 750, 1110).multiplyScalar((galaxy.homeDistance || 1350) / 1350));
+  controls.target.copy(HOME);
   go(null);
 
   // ---- frame loop ----
@@ -1145,6 +1204,13 @@ function createGalaxy(root, galaxy) {
         m.material.opacity = Math.min(1, E.mat.opacity * 1.2);
         m.visible = E.mat.opacity > 0.05;
       });
+      if (E.stop) {
+        E.curve.getPoint(0.84, arrowPos);
+        E.stop.position.copy(arrowPos);
+        E.stop.scale.setScalar(Math.max(5, cam.distanceTo(arrowPos) * 0.028));
+        E.stop.material.opacity = Math.min(1, E.mat.opacity * 1.5);
+        E.stop.visible = E.mat.opacity > 0.05;
+      }
     }
     sparkPos.needsUpdate = true;
     sparkCol.needsUpdate = true;
@@ -1242,35 +1308,83 @@ function createGalaxy(root, galaxy) {
 // Lazy mount
 // ---------------------------------------------------------------------------
 
-let instance = null;
-let loading = null;
+// Each map (System, Workflow) gets its own container and scene, built the first time it is shown.
+// Switching hides one and pauses its render loop, so each keeps its camera and selection.
+const MODE_KEY = 'galaxy-mode';
+const maps = new Map(); // mode -> { el, instance, loading }
+let mode = 'system';
 let tabActive = false;
 
-async function mount() {
+try {
+  mode = initialMode(localStorage.getItem(MODE_KEY));
+} catch {
+  mode = 'system';
+}
+
+const visible = () => tabActive && document.visibilityState !== 'hidden';
+
+function mapEl(root, m) {
+  let entry = maps.get(m);
+  if (!entry) {
+    const el = document.createElement('div');
+    el.className = `galaxy-map galaxy-map-${m}`;
+    root.appendChild(el);
+    entry = { el, instance: null, loading: null };
+    maps.set(m, entry);
+  }
+  return entry;
+}
+
+async function mount(m) {
   const root = document.getElementById('view-galaxy');
   if (!root) return;
-  root.innerHTML = '<div class="galaxy-message">Loading the galaxy map…</div>';
+  const entry = mapEl(root, m);
+  const { endpoint, label } = GALAXY_MODES.find((x) => x.mode === m);
+  entry.el.innerHTML = `<div class="galaxy-message">Loading the ${esc(label.toLowerCase())} map…</div>`;
   try {
-    const res = await fetch('/api/galaxy', { cache: 'no-store' });
+    const res = await fetch(endpoint, { cache: 'no-store' });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || `The galaxy map could not be loaded (HTTP ${res.status}).`);
-    instance = createGalaxy(root, body);
-    instance.setActive(tabActive && document.visibilityState !== 'hidden');
+    entry.instance = createGalaxy(entry.el, body);
+    entry.instance.setActive(visible() && mode === m);
   } catch (err) {
-    loading = null;
-    root.innerHTML = `<div class="galaxy-message"><h2>Galaxy map unavailable</h2><p>${esc(err.message)}</p>
+    entry.loading = null;
+    entry.el.innerHTML = `<div class="galaxy-message">${modeSwitch(m)}<h2>${esc(label)} map unavailable</h2><p>${esc(err.message)}</p>
       <button type="button" class="btn btn-secondary btn-xs" data-galaxy-retry>Try again</button></div>`;
-    root.querySelector('[data-galaxy-retry]')?.addEventListener('click', () => {
-      if (!loading) loading = mount();
+    entry.el.querySelector('[data-galaxy-retry]')?.addEventListener('click', () => {
+      if (!entry.loading) entry.loading = mount(m);
+    });
+    entry.el.querySelector('.galaxy-mode')?.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-galaxy-mode]');
+      if (b) showMode(b.dataset.galaxyMode);
     });
   }
 }
 
+function showMode(next) {
+  mode = initialMode(next);
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    /* the switch still works for this visit */
+  }
+  const root = document.getElementById('view-galaxy');
+  if (!root) return;
+  if (tabActive) {
+    const entry = mapEl(root, mode);
+    if (!entry.loading) entry.loading = mount(mode);
+  }
+  for (const [m, entry] of maps) {
+    entry.el.hidden = m !== mode;
+    entry.instance?.setActive(visible() && m === mode);
+  }
+}
+
+window.addEventListener('galaxy-mode', (e) => showMode(e.detail?.mode));
 window.addEventListener('workspace-view', (e) => {
   tabActive = e.detail?.view === 'galaxy';
-  if (tabActive && !loading) loading = mount();
-  instance?.setActive(tabActive && document.visibilityState !== 'hidden');
+  showMode(mode);
 });
 document.addEventListener('visibilitychange', () => {
-  instance?.setActive(tabActive && document.visibilityState !== 'hidden');
+  for (const [m, entry] of maps) entry.instance?.setActive(visible() && m === mode);
 });

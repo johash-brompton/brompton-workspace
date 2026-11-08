@@ -348,3 +348,22 @@
   #view-galaxy .galaxy-topbar { right: 12px; }
   #view-galaxy .galaxy-legend { display: none; }
 }
+
+/* System | Workflow switch: each map lives in its own container and only one is shown. */
+#view-galaxy .galaxy-map { position: absolute; inset: 0; }
+#view-galaxy .galaxy-map[hidden] { display: none; }
+/* Right end of the top bar: the dashboard robot rests over the top-left corner. */
+#view-galaxy .galaxy-topbar .galaxy-mode { order: 10; margin-left: auto; }
+#view-galaxy .galaxy-mode {
+  display: inline-flex; background: var(--g-panel); border: 1px solid var(--g-line); border-radius: 8px; padding: 2px;
+}
+#view-galaxy .galaxy-mode button {
+  background: none; border: 0; color: var(--g-muted); font: inherit; font-size: 13px; padding: 4px 12px;
+  border-radius: 6px; cursor: pointer;
+}
+#view-galaxy .galaxy-mode button:hover { color: var(--g-text); }
+#view-galaxy .galaxy-mode button.active { background: rgba(125, 140, 255, 0.22); color: var(--g-text); font-weight: 600; }
+#view-galaxy .galaxy-mode button:focus-visible { outline: 2px solid #7d8cff; outline-offset: 1px; }
+#view-galaxy .galaxy-message .galaxy-mode { margin-bottom: 12px; }
+.galaxy-lbl.stage, .galaxy-lbl.station { font-weight: 600; font-size: 14px; }
+#view-galaxy .gp-step-text code { font-size: 12px; }

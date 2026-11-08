@@ -461,6 +461,7 @@ async function runLiveBotChecks() {
     'scripts/audit-prose-tells.test.mjs',
     'scripts/check-contracts.test.mjs',
     'scripts/galaxy-build.test.mjs',
+    'scripts/workflow-galaxy-build.test.mjs',
     'scripts/galaxy-staleness.test.mjs',
     'scripts/sec-baseline.test.mjs',
     'scripts/sec-units.test.mjs',

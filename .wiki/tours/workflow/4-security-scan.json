@@ -1,0 +1,33 @@
+{
+  "id": "security-scan",
+  "title": "From a security scan to a fix",
+  "summary": "How /security-scan runs the company scanner, groups findings into fix units, and hands each chosen unit to bug triage.",
+  "stops": [
+    {
+      "node": "skill.security-scan#step-0",
+      "title": "Latest scanner only",
+      "caption": "The scan refuses to run unless the installed sec-baseline matches its latest release. A stale scanner could miss advisories published since.",
+      "cite": { "path": ".cursor/skills/security-scan/SKILL.md", "match": "Step 0: Freshness gate" }
+    },
+    {
+      "node": "skill.security-scan#step-2",
+      "title": "The company workflow, unchanged",
+      "caption": "The skill follows the installed sec-baseline steps as written. That CLI is the only thing in a scout run allowed to write inside a product repo, and only to its own .sec-baseline folder.",
+      "edge": { "from": "skill.security-scan", "to": "repos", "kind": "writes" },
+      "cite": { "path": "AGENTS.md", "match": "it writes `<repo>/.sec-baseline/`" }
+    },
+    {
+      "node": "skill.security-scan#step-4",
+      "title": "Findings become fix units",
+      "caption": "Open P0 and P1 findings are grouped so one change closes several advisories, such as one package upgrade. You choose which units to open.",
+      "cite": { "path": ".cursor/skills/security-scan/SKILL.md", "match": "Step 4: Group open P0/P1 findings into fix units" }
+    },
+    {
+      "node": "skill.triage-bug",
+      "title": "Each unit is triaged",
+      "caption": "Each chosen unit opens as a SEC ticket and goes to /triage-bug in advisory mode, which traces whether the vulnerable code is reachable. From there it follows the normal design, build and review path.",
+      "edge": { "from": "skill.security-scan", "to": "skill.triage-bug" },
+      "cite": { "path": ".cursor/skills/security-scan/SKILL.md", "match": "hand off to `/triage-bug SEC-<n> --advisory`" }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "jira-auto-sync",
+  "title": "Keeping tickets in step with Jira",
+  "summary": "What happens when a refined story changes in Jira: the read-only check, the bell, the unattended sync, and the gate that stops work on old requirements.",
+  "stops": [
+    {
+      "node": "service.jira-sync",
+      "title": "A read-only check",
+      "caption": "The dashboard reads one ticket's comments and edits through the Atlassian read tools only. It records what changed in manifest.json and lights the bell, without touching any document.",
+      "edge": { "from": "service.jira-sync", "to": "jira" },
+      "cite": { "path": "USAGE_GUIDE.md", "match": "only the Atlassian **read** tools allowed" }
+    },
+    {
+      "node": "service.auto-sync",
+      "title": "The unattended sync",
+      "caption": "At startup and when you click Sync now, auto-sync clears status-only changes for free. It then runs one ticket-syncer subagent per ticket that really changed.",
+      "edge": { "from": "service.auto-sync", "to": "agent.ticket-syncer" },
+      "cite": { "path": "AGENTS.md", "match": "A headless lead then runs one `ticket-syncer` subagent per remaining ticket" }
+    },
+    {
+      "node": "skill.sync-ticket#step-3",
+      "title": "Show the delta first",
+      "caption": "Run by hand, /sync-ticket shows what changed and which documents it will touch before editing them. It then updates only the affected rows and questions.",
+      "cite": { "path": ".cursor/skills/sync-ticket/SKILL.md", "match": "Step 3: Checkpoint" }
+    },
+    {
+      "node": "skill.implement-ticket",
+      "title": "The gate on stale tickets",
+      "caption": "/refine-story, /technical-analysis and /implement-ticket stop when a ticket has unread Jira changes and send you to /sync-ticket. Code is never built on requirements that moved.",
+      "edge": { "from": "skill.implement-ticket", "to": "skill.sync-ticket" },
+      "cite": { "path": "AGENTS.md", "match": "stop and send the user to `/sync-ticket BS-XXXX`" }
+    },
+    {
+      "node": "hook.guard-mcp",
+      "title": "Jira stays read-only",
+      "caption": "Whatever a run decides, the MCP guard denies every Atlassian write. Comments and analysis go to copy-ready files under .scratch/work for you to paste.",
+      "edge": { "from": "hook.guard-mcp", "to": "jira" },
+      "cite": { "path": "scripts/hooks/mcp-policy.mjs", "match": "if (tool === 'executeWrite' || tool === 'executeDestructive') return JIRA_DENY;" }
+    }
+  ]
+}

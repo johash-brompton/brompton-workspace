@@ -1,0 +1,103 @@
+{
+  "id": "story-lifecycle",
+  "title": "A story, start to finish",
+  "summary": "Follow one Jira story from the first interview to the stowed knowledge: which skill runs, what it hands to subagents, what it writes, and who decides each step.",
+  "stops": [
+    {
+      "node": "developer",
+      "title": "You start every stage",
+      "caption": "Nothing runs on its own except the Jira sync. You type a slash command for each stage, and Ship Mode, commits, pushes and Jira edits stay with you.",
+      "edge": { "from": "developer", "to": "refine" },
+      "cite": { "path": "USAGE_GUIDE.md", "match": "## 3. Your Daily End-to-End Ticket Lifecycle" }
+    },
+    {
+      "node": "skill.grill-ticket",
+      "title": "Optional: get grilled first",
+      "caption": "/grill-ticket interviews you one question at a time about the decisions the story leaves open. It looks facts up itself and only asks you for decisions, then records them in grill-log.md.",
+      "cite": { "path": ".cursor/skills/grill-ticket/SKILL.md", "match": "Step 4: Ask one question per turn" }
+    },
+    {
+      "node": "skill.grill-ticket#step-7",
+      "title": "The interview hands over",
+      "caption": "When no decision is open and there is no brief yet, the next command is /refine-story. It reads grill-log.md, so the decisions you settled are not asked again.",
+      "edge": { "from": "skill.grill-ticket", "to": "skill.refine-story" },
+      "cite": { "path": ".cursor/skills/grill-ticket/SKILL.md", "match": "the next command is `/refine-story <TICKET-ID>`" }
+    },
+    {
+      "node": "skill.refine-story#step-0",
+      "title": "Gates come first",
+      "caption": "Before refining, the skill checks whether Jira changed since the last run and whether the product repos are fresh against origin/dev. A stale ticket stops here and goes to /sync-ticket instead.",
+      "cite": { "path": ".cursor/skills/refine-story/SKILL.md", "match": "Step 0 (Jira Drift Gate)" }
+    },
+    {
+      "node": "skill.refine-story#step-2",
+      "title": "Recon is delegated",
+      "caption": "The codebase-navigator subagent traces the code in a fresh context and files new facts back into the wiki. Only its report comes back, which keeps the main conversation small.",
+      "edge": { "from": "skill.refine-story", "to": "agent.codebase-navigator" },
+      "cite": { "path": ".cursor/skills/refine-story/SKILL.md", "match": "delegate recon to the `codebase-navigator` subagent" }
+    },
+    {
+      "node": "skill.refine-story#step-3",
+      "title": "Questions are filtered",
+      "caption": "The ba-refinement-analyst climbs the 7-rung ladder and sorts every open point into three buckets. Only what the ladder cannot settle becomes a Product Owner question.",
+      "edge": { "from": "skill.refine-story", "to": "agent.ba-refinement-analyst" },
+      "cite": { "path": ".cursor/skills/refine-story/SKILL.md", "match": "Step 3: Delegate to the `ba-refinement-analyst` subagent" }
+    },
+    {
+      "node": "skill.refine-story#step-4",
+      "title": "The brief is written",
+      "caption": "brief.md is filled from its template and gets a humanizer pass. po-questions.md and manifest.json follow, and the manifest's workflowStage tells the dashboard what comes next.",
+      "edge": { "from": "skill.refine-story", "to": "tpl.brief" },
+      "cite": { "path": ".cursor/skills/refine-story/SKILL.md", "match": "Step 4: Write `.scratch/work/<TICKET-ID>/brief.md`" }
+    },
+    {
+      "node": "skill.technical-analysis",
+      "title": "All GREEN moves to design",
+      "caption": "When every requirement row is GREEN the manifest says READY_FOR_TECH_SPEC. /technical-analysis then delegates a fresh file check and a blast-radius audit before it writes anything.",
+      "edge": { "from": "skill.refine-story", "to": "skill.technical-analysis" },
+      "cite": { "path": ".cursor/skills/refine-story/SKILL.md", "match": "or `READY_FOR_TECH_SPEC` if all rows are `GREEN`" }
+    },
+    {
+      "node": "skill.technical-analysis#step-7",
+      "title": "The spec the build follows",
+      "caption": "agent-tech-spec.md lists the exact files to change and to leave alone, the invariants, and the red-green test cases. /implement-ticket and /senior-review both read it as the source of truth.",
+      "edge": { "from": "skill.technical-analysis", "to": "tpl.agent-tech-spec" },
+      "cite": { "path": ".cursor/skills/technical-analysis/SKILL.md", "match": "Step 7: Draft `agent-tech-spec.md`" }
+    },
+    {
+      "node": "skill.implement-ticket",
+      "title": "Ship Mode, on your word",
+      "caption": "/implement-ticket is the only skill that edits product code, and only after you invoke it. It locks a green baseline, writes failing tests, then makes the smallest change that passes them.",
+      "edge": { "from": "skill.technical-analysis", "to": "skill.implement-ticket" },
+      "cite": { "path": ".cursor/skills/implement-ticket/SKILL.md", "match": "Step 3 (Red Phase)" }
+    },
+    {
+      "node": "hook.guard-shell",
+      "title": "What the guard refuses",
+      "caption": "However the run goes, the shell guard refuses mutating git commands in the product repos. The code stays in your working tree and the PR text goes to pr-and-qa-handover.md.",
+      "edge": { "from": "hook.guard-shell", "to": "repos" },
+      "cite": { "path": "scripts/hooks/guard-shell.mjs", "match": "Agents cannot commit, push, merge, rebase, or hard-reset in product repositories" }
+    },
+    {
+      "node": "skill.senior-review#step-2",
+      "title": "Two reviewers, apart",
+      "caption": "spec-reviewer checks the diff against the spec, and blast-radius-auditor checks it against the standards. Neither sees the other's report, so one cannot anchor the other.",
+      "edge": { "from": "skill.senior-review", "to": "agent.spec-reviewer" },
+      "cite": { "path": ".cursor/skills/senior-review/SKILL.md", "match": "Step 2 (Two independent reviewers)" }
+    },
+    {
+      "node": "skill.senior-review#step-7",
+      "title": "Blockers go back to the build",
+      "caption": "A blocker is written to review-findings.md and the manifest says BLOCKED, which routes the ticket back to /implement-ticket for a fix pass. The review never fixes code itself.",
+      "edge": { "from": "skill.senior-review", "to": "skill.implement-ticket" },
+      "cite": { "path": ".scratch/work/_templates/manifest.schema.json", "match": "BLOCKED routes the dashboard to /implement-ticket" }
+    },
+    {
+      "node": "skill.stow-knowledge#step-6",
+      "title": "The wiki gets smarter",
+      "caption": "/stow-knowledge folds new citations, traps and decisions into the wiki and appends to LOG.md. The next ticket in this area starts from those pages instead of from scratch.",
+      "edge": { "from": "skill.stow-knowledge", "to": "wiki.index" },
+      "cite": { "path": ".cursor/skills/stow-knowledge/SKILL.md", "match": "Step 6: Update `.wiki/INDEX.md`" }
+    }
+  ]
+}

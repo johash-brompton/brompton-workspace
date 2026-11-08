@@ -1231,3 +1231,19 @@
 - **Known limits**: the chain is only as good as the lockfile. "Runtime" is the cautious call when an owner such as `nuxt` both builds and serves. Affected files are an upper bound, because they import the owner rather than the vulnerable package. The agent wording (Step 3b) is not written for the current scans yet; the dialog shows the scan-facts baseline until the next `/security-scan`.
 - **Safety core**: unchanged. The script and view only read product repos; Jira stays read-only (copy only). No guard, hook or `gh` policy changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-08] evolve | Galaxy view: System | Workflow switch with a live map of the workflow
+- **Mode**: `feature`
+- **Why**: The developer wanted the Galaxy view to switch from the platform map to a map of this workspace's workflow, so a developer can see how a ticket moves through skills, subagents, artifacts and guards. Agreed in a grill: the map is derived from the Layer 3 files plus a thin hand-written layer, stars are lifecycle stages and stations, checklist steps are moons, and all four extras are wanted (tours and the guardrail layer now, ticket comets and run trajectories as phases W3 and W4).
+- **Files**:
+  - `scripts/workflow-galaxy-build.mjs` (new) with `scripts/workflow-galaxy-build.test.mjs` (18 tests, added to `npm test`, including one that fails on any problem in this workspace's map).
+  - `.wiki/workflow.json` (new): 6 stages, 9 stations, `skillStages`, hooks, repos, dashboard services, and 30 hand-written edges cited by text. `.wiki/tours/workflow/` (new): 4 tours, 28 stops.
+  - `dashboard/galaxy-route.mjs` and `server.mjs`: `GET /api/galaxy/workflow`, built on every request and read-only.
+  - `dashboard/public/galaxy-view.js`, `galaxy-model.js`, `galaxy-panel.js` (helpers exported, `renderView` split out), `galaxy-workflow-panel.js` (new), `galaxy.css`.
+  - `dashboard/galaxy-view-plan.md` (Workflow view section), `USAGE_GUIDE.md` (Galaxy paragraph), `.wiki/INDEX.md` (two rows).
+- **Built map at `44fc71ef`**: 15 stars, 56 parts, 163 steps and checks, 94 lines (64 derived, 30 hand-written: 11 hand-offs, 11 delegations, 33 writes, 18 reads, 6 humanizer passes, 9 starts, 6 blocks), 0 problems.
+- **Found while building**: no skill step names the `colleague-teacher` subagent, so nothing delegates to it. The map shows this as a warning on Health; whether `/teach-me` should delegate to it is a separate decision. All four hooks are wired in both `scripts/hooks/hooks.json` and `.claude/settings.json`. guard-shell blocked two heredocs whose text quoted the words of a git write, which is the known false positive from the Rule Watch proposal.
+- **Verified** in the browser preview (port 4398): the switch toggles both ways and is remembered after a reload, the System map and its panel are unchanged, a skill shows its steps and grouped lines, a step shows its text and opens at its line, all 4 tours step through with the right line lit, and Health shows rule budgets. The switch sits at the right of the top bar because the dashboard robot covers the top-left corner.
+- **Known limits**: derivation is lexical, so a step that writes an artifact without naming it next to a write verb gets no line. A change to the build script needs a dashboard restart; the data files do not.
+- **Safety core**: unchanged. The build only reads files and runs `git rev-parse`. No guard, hook or `gh` policy changed.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.

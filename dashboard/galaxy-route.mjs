@@ -31,3 +31,22 @@ export async function loadGalaxy(galaxyPath) {
     };
   }
 }
+
+/**
+ * Returns { status, body } for GET /api/galaxy/workflow. The workflow map is built on every request
+ * from the Layer 3 files in the working tree (scripts/workflow-galaxy-build.mjs), so it never needs
+ * a separate build step and never lags behind an /evolve-workflow edit. Problems such as a skill
+ * with no stage come back in body.errors and the map is still drawn; only an unreadable
+ * .wiki/workflow.json is a 500.
+ */
+export async function loadWorkflowGalaxy(workspaceRoot) {
+  const { buildWorkflowGalaxy } = await import('../scripts/workflow-galaxy-build.mjs');
+  try {
+    return { status: 200, body: buildWorkflowGalaxy({ root: workspaceRoot }) };
+  } catch (err) {
+    return {
+      status: 500,
+      body: { error: `The workflow map could not be built (${err.message}). Run \`node scripts/workflow-galaxy-build.mjs --check\` in the workspace to see why.` },
+    };
+  }
+}
