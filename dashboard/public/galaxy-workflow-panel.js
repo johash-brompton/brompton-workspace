@@ -16,7 +16,7 @@ import {
   workflowStepKind,
 } from './galaxy-model.js';
 import { empty, filterBox, groupHead, kv, pill, reasonBlock, renderView } from './galaxy-panel.js';
-import { COMET_COLORS, aheadOf, cometEvidence, cometStage, groupComets, isBlocked, isFinished, phasesLeft } from './galaxy-comets.js';
+import { COMET_COLORS, aheadOf, cometEvidence, cometStage, groupComets, isBlocked, isClosed, isFinished, phasesLeft } from './galaxy-comets.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -314,7 +314,7 @@ function ticketsTab(model, colorOf, { tickets, writers, stageOrder, error, probl
     if (!list.length) continue;
     html += `<div class="gp-group">${groupHead(`${s.order}. ${s.name}`, list.length, colorOf(s.id))}${list.map((t) => cometRow(t, colorOf(s.id), aheadOf(t, stageOrder, writers))).join('')}</div>`;
   }
-  if (finished.length) html += `<div class="gp-group">${groupHead('Finished and stowed', finished.length, COMET_COLORS.finished)}${finished.map((t) => cometRow(t, COMET_COLORS.finished, null)).join('')}</div>`;
+  if (finished.length) html += `<div class="gp-group">${groupHead('Finished or closed', finished.length, COMET_COLORS.finished)}${finished.map((t) => cometRow(t, COMET_COLORS.finished, null)).join('')}</div>`;
   if (unplaced.length) html += `<div class="gp-group">${groupHead('Stage not on the map', unplaced.length)}${unplaced.map((t) => cometRow(t, '#8a92ad', null)).join('')}</div>`;
   return html + skipped + '<p class="gp-empty gp-nomatch" hidden>No tickets match.</p>';
 }
@@ -331,6 +331,11 @@ export function cometView(model, t, { writers, stageOrder, colorOf }) {
   const notices = [];
   if (t.jiraStale || t.siblingStale) {
     notices.push(`<div class="gp-reason"><div>${t.jiraStale ? 'Jira has new comments or edits' : 'A sibling story changed a contract this one relies on'} since the last sync, so the next step is a sync.</div></div>`);
+  }
+  if (isClosed(t)) {
+    const c = t.closed || {};
+    const who = [c.by, c.on].filter(Boolean).join(', ');
+    notices.push(`<div class="gp-reason"><div>Closed in Jira with no change${who ? ` (${esc(who)})` : ''}. ${esc(c.reason || 'No reason recorded in the manifest.')} If the ticket is reopened, run <code>/sync-ticket ${esc(t.id)}</code>.</div></div>`);
   }
   if (isBlocked(t)) {
     const n = t.openPoQuestions;
@@ -379,7 +384,7 @@ export function cometView(model, t, { writers, stageOrder, colorOf }) {
     key: 'wf-comet',
     head: {
       color,
-      eyebrow: `Ticket · ${isFinished(t) ? 'finished' : stage?.name || 'stage not on the map'}`,
+      eyebrow: `Ticket · ${isClosed(t) ? 'closed' : isFinished(t) ? 'finished' : stage?.name || 'stage not on the map'}`,
       parent: stageId && idx.has(stageId) ? stageId : null,
       title: t.id,
       about: t.title,

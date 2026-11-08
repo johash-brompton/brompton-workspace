@@ -47,6 +47,7 @@ test('each workflowStage maps to the plan stage, and unknown stages map to nothi
     ['REFINING', 'BLOCKED_ON_PO', 'READY_FOR_TECH_SPEC', 'READY_TO_IMPLEMENT', 'IN_REVIEW', 'DONE', 'PARKED'].map((s) => cometStage({ workflowStage: s })),
     ['refine', 'refine', 'design', 'build', 'review', 'compound', null]
   );
+  assert.equal(cometStage({ workflowStage: 'CLOSED' }), 'compound');
 });
 
 test('only DONE tickets that are stowed or shipped count as finished', () => {
@@ -54,6 +55,9 @@ test('only DONE tickets that are stowed or shipped count as finished', () => {
   assert.equal(isFinished(ticket({ workflowStage: 'DONE', shipped: true })), true);
   assert.equal(isFinished(ticket({ workflowStage: 'DONE' })), false);
   assert.equal(isFinished(ticket({ workflowStage: 'READY_TO_IMPLEMENT', wikiStowed: true })), false);
+  // Closed in Jira with no change: off the live map, whatever the folder holds.
+  assert.equal(isFinished(ticket({ workflowStage: 'CLOSED', files: ['agent-tech-spec.md'] })), true);
+  assert.equal(aheadOf(ticket({ workflowStage: 'CLOSED', files: ['agent-tech-spec.md'] }), ORDER, W), null);
 });
 
 test('artifact writers come from the cited writes lines, one entry per skill, wiki writes ignored', () => {
@@ -152,6 +156,15 @@ test('the comet card shows the next command, the ahead warning and links to the 
   assert.match(html, /data-go="skill\.implement-ticket#step-6"/);
   assert.match(html, /implementation-plan\.json[\s\S]*no cited step/);
   assert.match(html, /Run Ledger \(W4\)/);
+});
+
+test('a closed ticket card says who closed it, why, and what to run on a reopen', () => {
+  const model = buildIndex(GALAXY);
+  const t = ticket({ id: 'BS-3892', workflowStage: 'CLOSED', closed: { on: '2026-11-02', by: 'Kamil Stepien', reason: 'Archived: the jobs are disabled.' } });
+  const view = cometView(model, t, { writers: W, stageOrder: ORDER, colorOf: () => '#fff' });
+  assert.equal(view.head.eyebrow, 'Ticket · closed');
+  assert.match(view.tabs[0].html, /Closed in Jira with no change \(Kamil Stepien, 2026-11-02\)\. Archived: the jobs are disabled\./);
+  assert.match(view.tabs[0].html, /\/sync-ticket BS-3892/);
 });
 
 test('a phased ticket card lists its phases and what each waits on', () => {

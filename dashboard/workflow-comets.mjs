@@ -64,6 +64,7 @@ export function cometFromManifest(m, { id, files = [], next = null } = {}) {
     jiraStale: m.jiraSync?.stale === true,
     siblingStale: m.siblingSync?.stale === true,
     lastUpdated: m.lastUpdated || null,
+    closed: m.closed ? { on: m.closed.on || null, by: m.closed.by || null, reason: m.closed.reason || '' } : null,
     // A ticket built in phases (BS-3813) keeps its stage until the last phase is built.
     phases: Object.entries(m.implementationPhases || {}).map(([key, p]) => ({ key, status: p?.status || '', waitingOn: p?.waitingOn || [] })),
     files,

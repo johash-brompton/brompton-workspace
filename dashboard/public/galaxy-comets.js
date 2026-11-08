@@ -12,6 +12,7 @@ export const COMET_STAGE = {
   READY_TO_IMPLEMENT: 'build',
   IN_REVIEW: 'review',
   DONE: 'compound',
+  CLOSED: 'compound',
 };
 
 export const COMET_COLORS = { blocked: '#ffb547', ahead: '#c9a8ff', finished: '#f59ad0' };
@@ -19,8 +20,11 @@ export const COMET_COLORS = { blocked: '#ffb547', ahead: '#c9a8ff', finished: '#
 /** The map stage a ticket sits at, or null for a stage this map does not know. */
 export const cometStage = (t) => COMET_STAGE[t.workflowStage] || null;
 
-/** DONE and stowed (or shipped) tickets fade to dust past Compound, so the map stays on live work. */
-export const isFinished = (t) => t.workflowStage === 'DONE' && (t.wikiStowed || t.shipped);
+/** Closed in Jira with no change. */
+export const isClosed = (t) => t.workflowStage === 'CLOSED';
+
+/** DONE and stowed (or shipped) tickets, and closed ones, fade to dust past Compound, so the map stays on live work. */
+export const isFinished = (t) => isClosed(t) || (t.workflowStage === 'DONE' && (t.wikiStowed || t.shipped));
 
 /** Waiting on the Product Owner. */
 export const isBlocked = (t) => t.workflowStage === 'BLOCKED_ON_PO';

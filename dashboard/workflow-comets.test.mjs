@@ -54,4 +54,6 @@ test('only the fields the map needs leave the manifest', () => {
   assert.equal(c.ticketType, 'STORY');
   assert.equal(c.next, null);
   assert.equal('requirementsSummary' in c, false);
+  assert.equal(c.closed, null);
+  assert.deepEqual(cometFromManifest({ workflowStage: 'CLOSED', closed: { on: '2026-11-02', by: 'K', reason: 'Archived' } }, { id: 'BS-9' }).closed, { on: '2026-11-02', by: 'K', reason: 'Archived' });
 });
