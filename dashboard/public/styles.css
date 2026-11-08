@@ -253,57 +253,116 @@ pre {
   background: var(--green);
 }
 
-/* Primary views inside the top bar */
-.nav-tabs {
+/* View switcher: one button naming the open view, with the five views in a menu below it */
+.view-switcher {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
-  height: 100%;
 }
 
-.nav-tab {
-  position: relative;
-  height: 100%;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  padding: 0 10px;
-  font-family: inherit;
-  font-size: var(--text-base);
-  font-weight: 600;
-  cursor: pointer;
+.view-switcher-btn {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  white-space: nowrap;
-  transition: color 0.15s;
-}
-
-.nav-tab::after {
-  content: '';
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
+  height: 32px;
+  padding: 0 8px 0 11px;
   background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.nav-tab:hover {
+.view-switcher-btn:hover,
+.view-switcher-btn[aria-expanded="true"] {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.view-switcher-chevron {
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.view-switcher-btn[aria-expanded="true"] .view-switcher-chevron {
+  transform: rotate(180deg);
+}
+
+.view-switcher-alert {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.view-switcher-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+
+.nav-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px 7px 28px;
+  position: relative;
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nav-tab-label {
+  flex: 1;
+}
+
+.nav-tab:hover,
+.nav-tab:focus-visible {
+  background: var(--bg-hover);
   color: var(--text-primary);
+  outline: none;
 }
 
 .nav-tab.active {
   color: var(--text-primary);
+  font-weight: 600;
 }
 
-.nav-tab.active::after {
-  background: var(--accent-primary);
-}
-
-[data-theme="dark"] .nav-tab.active::after {
-  background: var(--accent-text);
+/* Tick beside the open view */
+.nav-tab.active::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 5px;
+  height: 9px;
+  margin-top: -6px;
+  border: solid var(--accent-text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .tab-pill {
@@ -317,10 +376,9 @@ pre {
   color: var(--text-muted);
 }
 
+.view-switcher-btn .tab-pill,
 .nav-tab .tab-pill {
-  border: none;
-  background: transparent;
-  padding: 0;
+  position: relative;
 }
 
 .topbar-center {

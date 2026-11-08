@@ -1167,3 +1167,15 @@
 - **Tests**: `dashboard/prs-model.test.mjs` covers the full precedence, review-card labels, sorting, and size buckets. `dashboard/github-prs.test.mjs` covers the size field. The tab was also checked in the browser against live GitHub data in both themes, and clicking a ticket chip opened that ticket.
 - **Safety core**: unchanged. No guard, hook, or `gh-policy.mjs` rule changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-08] evolve | Move the dashboard's five view tabs into one dropdown
+- **Mode**: `feature`
+- **Why**: The Tickets, Knowledge base, To do, PRs, and Galaxy tabs sat in a row in the top bar and made it crowded. The developer chose a single button that names the open view and opens a menu of all five.
+- **Dashboard changes**:
+  - `dashboard/public/index.html`: the `nav-tabs` row becomes a `view-switcher` button (label, the open view's count pill, a red alert dot, and a chevron) with the five `.nav-tab` buttons in a `role="menu"` list below it. Each item keeps its `data-view` and pill id, so `todos.js`, `prs-view.js`, and `renderTopCounts` still write their counts unchanged.
+  - `dashboard/public/app.js`: `switchView` sets `aria-checked` and calls `syncViewSwitcher`, which copies the open view's label and pill onto the button and shows the alert dot when the PRs pill is flagged and you are on another view. `setupViewSwitcher` handles click to toggle, arrow keys, Home, End, `Esc`, `Tab`, and click-outside, and a `MutationObserver` on the menu pills keeps the closed button in step. No keyboard shortcuts were added, by the developer's choice.
+  - `dashboard/public/styles.css`: the underline-tab rules are replaced by button and menu styles with a tick beside the open view, using the existing theme tokens.
+- **Layer 3 Files Updated**: `USAGE_GUIDE.md` (the Main Views intro describes the view switcher).
+- **Tests**: checked in the browser preview in dark and light themes at 1440px: switching by mouse and keyboard, focus returning to the button, `Esc` and click-outside closing the menu, Galaxy hiding the count, the PR alert dot, and a To do count change mirroring onto the button. No console errors.
+- **Safety core**: unchanged. No guard, hook, or `gh-policy.mjs` rule changed.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.

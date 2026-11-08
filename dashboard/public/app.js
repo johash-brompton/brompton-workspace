@@ -4088,12 +4088,106 @@ window.addEventListener('beforeunload', (e) => {
 function switchView(viewName) {
   state.activeView = viewName;
   document.querySelectorAll('.nav-tab').forEach((tab) => {
-    tab.classList.toggle('active', tab.getAttribute('data-view') === viewName);
+    const on = tab.getAttribute('data-view') === viewName;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-checked', String(on));
   });
+  syncViewSwitcher();
   document.querySelectorAll('.view-panel').forEach((panel) => {
     panel.classList.toggle('active', panel.id === `view-${viewName}`);
   });
   window.dispatchEvent(new CustomEvent('workspace-view', { detail: { view: viewName } }));
+}
+
+// The closed view switcher names the open view and copies that view's count pill. A red dot
+// appears beside it when the PRs pill is flagged (reviews waiting, fresh updates, or a load
+// error) and you are on another view, so moving PRs into the menu does not hide them.
+function syncViewSwitcher() {
+  const active = document.querySelector(`.nav-tab[data-view="${state.activeView}"]`);
+  const label = document.getElementById('viewSwitcherLabel');
+  const count = document.getElementById('viewSwitcherCount');
+  const alertDot = document.getElementById('viewSwitcherAlert');
+  if (!active || !label || !count || !alertDot) return;
+  label.textContent = active.querySelector('.nav-tab-label')?.textContent || '';
+  const pill = active.querySelector('.tab-pill');
+  if (pill) {
+    count.textContent = pill.textContent;
+    count.className = pill.className;
+    count.title = pill.title || '';
+  } else {
+    count.classList.add('hidden');
+  }
+  const prPill = document.getElementById('navPrCount');
+  const prFlagged =
+    !!prPill && (prPill.classList.contains('tab-pill-amber') || prPill.classList.contains('pr-badge-dot'));
+  const showAlert = prFlagged && state.activeView !== 'prs';
+  alertDot.classList.toggle('hidden', !showAlert);
+  document.getElementById('viewSwitcherBtn').title = showAlert
+    ? `Switch view. PRs: ${prPill.title}`
+    : 'Switch view';
+}
+
+function setViewMenuOpen(open, { focus = null } = {}) {
+  const btn = document.getElementById('viewSwitcherBtn');
+  const menu = document.getElementById('viewSwitcherMenu');
+  if (!btn || !menu) return;
+  menu.classList.toggle('hidden', !open);
+  btn.setAttribute('aria-expanded', String(open));
+  const items = [...menu.querySelectorAll('.nav-tab')];
+  if (open) {
+    const start = focus === 'last' ? items.length - 1 : Math.max(0, items.findIndex((i) => i.classList.contains('active')));
+    items[start]?.focus();
+  } else if (focus === 'button') {
+    btn.focus();
+  }
+}
+
+function setupViewSwitcher() {
+  const wrap = document.getElementById('viewSwitcher');
+  const btn = document.getElementById('viewSwitcherBtn');
+  const menu = document.getElementById('viewSwitcherMenu');
+  if (!wrap || !btn || !menu) return;
+  const isOpen = () => btn.getAttribute('aria-expanded') === 'true';
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setViewMenuOpen(!isOpen());
+  });
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setViewMenuOpen(true, { focus: e.key === 'ArrowUp' ? 'last' : null });
+    }
+  });
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.querySelectorAll('.nav-tab')];
+    const i = items.indexOf(document.activeElement);
+    let next = null;
+    if (e.key === 'ArrowDown') next = (i + 1) % items.length;
+    else if (e.key === 'ArrowUp') next = (i - 1 + items.length) % items.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = items.length - 1;
+    else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') e.preventDefault();
+      setViewMenuOpen(false, { focus: e.key === 'Escape' ? 'button' : null });
+      return;
+    }
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    items[next].focus();
+  });
+  document.addEventListener('click', (e) => {
+    if (isOpen() && !e.target.closest('#viewSwitcher')) setViewMenuOpen(false);
+  });
+
+  // Other modules (todos.js, prs-view.js, renderTopCounts) write straight into the menu's
+  // pills, so watch them and mirror any change onto the closed button.
+  const observer = new MutationObserver(() => syncViewSwitcher());
+  menu.querySelectorAll('.tab-pill').forEach((pill) => {
+    observer.observe(pill, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class', 'title'] });
+  });
+  syncViewSwitcher();
 }
 
 function toggleDrawer(open) {
@@ -4519,8 +4613,10 @@ function setupEventListeners() {
   document.querySelectorAll('.nav-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       switchView(tab.getAttribute('data-view'));
+      setViewMenuOpen(false, { focus: 'button' });
     });
   });
+  setupViewSwitcher();
 
   document.getElementById('ticketStageFilter')?.addEventListener('change', (e) => {
     state.ticketStageFilter = e.target.value;
