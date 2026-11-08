@@ -83,6 +83,16 @@ A **System | Workflow** switch at the right of the Galaxy top bar swaps the plat
 - `.wiki/tours/workflow/*.json` (the system build reads only the top folder): stops name a stage, part or step id such as `skill.refine-story#step-3`, and a stop's edge may name its `kind` when two lines join the same ends.
 - The view reads optional per-node `color`, `radius`, `size` and a third `layout` value for height, plus `home` and `homeDistance`, so the renderer is shared. Workflow lines take their kind's colour; a `blocked` line carries no sparks and shows a stop ring near the guarded end. `galaxy-workflow-panel.js` draws the panel from the helpers `galaxy-panel.js` now exports.
 
+### Phase W2.5: a readable overview (built 9 Nov 2026)
+The first build drew all 94 lines at once from a steep 3D angle, and no line joined the stages in order, so the overview did not read as a journey. A flat mockup (`.scratch/galaxy-mockups/workflow-overview.html`, git-ignored) settled the fixes below before the build.
+- **Camera**: the overview looks down at `homeTilt` (15°) off vertical and does not auto-rotate, so captions and lanes stay level. Going home always returns to that angle; flying into a star tilts back to the usual 3D angle.
+- **Lanes** (`lanes` in `.wiki/workflow.json`): who starts it and what governs it (You, Dashboard, rules, Guardrails, Subagents) on top, the stages in the middle, and Jira, ticket artifacts, product repos and `.wiki` underneath.
+- **The road** (`road`): one cited stretch per pair of neighbouring stages, drawn as a tube with an arrowhead, two glints and its label. The build fails when a pair has no stretch. A hand-off that runs along a stretch gets `onRoad` and is hidden on the overview, so it is not drawn twice. Other stage-to-stage hand-offs bend off the road (`workflowBend`): back to an earlier stage below it, a forward shortcut above it, labelled with the edge's optional `short` text.
+- **Captions**: each stage's `command`, `produces` and `mode` (`scout` or `ship`) sit under the star. The build fails when a caption names a skill that `skillStages` puts in another stage. Build wears a gold dashed ring, and stage labels are numbered.
+- **Layers**: a **Journey | Data | Safety** switch (`WORKFLOW_LAYERS`, remembered per browser). Each line kind has a layer, and a hand-written edge may set its own `layer`. A line from another layer still shows when the hovered or selected star is one of its ends. The legend lists only the active layer.
+- **Fences**: a station with `fence` (Jira, Product repos) gets a red dashed circle and its title and detail on the Safety layer. A new `you` line kind shows what you do instead of the agent: commit and open the PR, paste into Jira.
+- **First visit**: a prompt offers the first workflow tour once.
+
 ### Phase W3: live ticket comets (planned)
 - Each `.scratch/work/<ID>/manifest.json` becomes a comet at the stage its `workflowStage` maps to (`REFINING` and `BLOCKED_ON_PO` to Refine, `READY_FOR_TECH_SPEC` to Design, `READY_TO_IMPLEMENT` to Build, `IN_REVIEW` to Review, `DONE` to Compound). Picking one lights the steps already done and the next command.
 

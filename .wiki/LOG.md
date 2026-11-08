@@ -1247,3 +1247,18 @@
 - **Known limits**: derivation is lexical, so a step that writes an artifact without naming it next to a write verb gets no line. A change to the build script needs a dashboard restart; the data files do not.
 - **Safety core**: unchanged. The build only reads files and runs `git rev-parse`. No guard, hook or `gh` policy changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-09] evolve | Workflow galaxy: a readable overview with a road, captions and Journey, Data and Safety layers
+- **Mode**: `feature`
+- **Why**: the first Workflow map drew all 94 lines at once from a steep 3D angle, and no line joined the six stages in order, so a new developer could not read the workflow from the overview. A flat mockup (`.scratch/galaxy-mockups/workflow-overview.html`, git-ignored) was agreed first, then built with a 15° tilt at the developer's request.
+- **Layer 3 Files Updated**: none of `AGENTS.md`, `.cursor/rules/`, `.cursor/skills/` or `.cursor/agents/`. Dashboard and wiki only.
+- **Files**:
+  - `.wiki/workflow.json`: `homeTilt` 15, `lanes`, a cited `road` of five stretches, stage captions (`command`, `produces`, `mode`), `fence` on Jira and Product repos, `short` labels on three loop edges, `layer: data` on the telemetry edge, two new `you` edges (you commit and open the PR; you paste into Jira), and a wider layout.
+  - `scripts/workflow-galaxy-build.mjs`: emits `lanes`, `road`, `homeTilt`, captions and fences; marks hand-offs along the road `onRoad`; fails on a missing stretch, a caption for a skill in another stage, an unknown mode or an unknown layer. Tests 18 → 23.
+  - `dashboard/public/galaxy-model.js`: `WORKFLOW_LAYERS`, a `layer` on each line kind, the `you` kind, `workflowEdgeLayer`, `initialWorkflowLayer`, `workflowBend`.
+  - `dashboard/public/galaxy-view.js` and `galaxy.css`: top-down home angle with no auto-rotate, lanes, road tubes with glints, numbered stage labels, captions, Ship ring, loop arcs bent off the road with labels, fences, the layer switch with a per-layer legend, and a one-time tour prompt. The System map is unchanged.
+  - `dashboard/galaxy-view-plan.md` (Phase W2.5), `USAGE_GUIDE.md` (Galaxy paragraph), `.wiki/INDEX.md` (`workflow.json` row).
+- **Found while building**: no hand-written edge joined Orient to Refine; the road now cites the `/bearings` line that names `/refine-story` as a next command.
+- **Verified** in the browser preview (port 4398, 1700×960): Journey shows the road, the four loops and their labels; Data shows the read, write and delegation bands with the road dimmed; Safety shows both fences and the you-do-it lines. Clicking Build flies in at the 3D angle with captions hidden, and Esc returns to the top-down overview. The Dashboard star was moved inward because the robot covered it.
+- **Safety core**: unchanged. No guard, hook or `gh` policy changed.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.

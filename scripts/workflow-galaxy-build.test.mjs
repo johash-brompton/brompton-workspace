@@ -13,7 +13,7 @@ import {
   parseSteps,
   stepKind,
 } from './workflow-galaxy-build.mjs';
-import { editorUrl, flowLanes, initialMode, tourStopEdge } from '../dashboard/public/galaxy-model.js';
+import { editorUrl, flowLanes, initialMode, initialWorkflowLayer, tourStopEdge, workflowBend, workflowEdgeLayer } from '../dashboard/public/galaxy-model.js';
 
 test('parseSteps keeps sub-bullets with their step and keys repeated numbers apart', () => {
   const text = [
@@ -176,4 +176,74 @@ test('a tour stop can name the kind when a reads line and a writes line join the
     { from: 'refine', to: 'repos', fromDomain: 'skill.s', kind: 'writes' },
   ] };
   assert.equal(tourStopEdge(galaxy, { edge: { from: 'refine', to: 'repos', fromDomain: 'skill.s', kind: 'writes' } }).kind, 'writes');
+});
+
+// ---- the overview: road, captions, layers ----
+
+/** The fixture with a second stage, a road between them, and the given changes to workflow.json. */
+function roadFixture(change) {
+  const root = fixture();
+  const p = path.join(root, '.wiki/workflow.json');
+  const map = JSON.parse(fs.readFileSync(p, 'utf8'));
+  map.stages[0] = { ...map.stages[0], command: '/refine-story', produces: 'brief.md', mode: 'scout' };
+  map.stages.push({ id: 'design', name: 'Design', color: '#c9a8ff', layout: [400, 0, 0], about: 'x' });
+  map.road = [{ from: 'refine', to: 'design', label: 'every row GREEN', cite: { path: '.cursor/skills/refine-story/SKILL.md', match: 'hand off to `/next`' } }];
+  map.edges.push({ from: 'skill.refine-story', to: 'design', kind: 'handoff', label: 'on to design', short: 'design next', cite: { path: '.cursor/skills/refine-story/SKILL.md', match: 'hand off to `/next`' } });
+  fs.writeFileSync(p, JSON.stringify(change ? change(map) || map : map));
+  return root;
+}
+
+test('the road is cited stage to stage, and a hand-off along it is marked as on the road', () => {
+  const root = roadFixture();
+  const g = buildWorkflowGalaxy({ root, sha: 'x' });
+  assert.deepEqual(g.errors, []);
+  assert.deepEqual(g.road.map((s) => [s.from, s.to, s.cite.lines, s.stale]), [['refine', 'design', '8', false]]);
+  const along = g.edges.find((e) => e.to === 'design');
+  assert.equal(along.onRoad, true);
+  assert.equal(along.short, 'design next');
+  const refine = g.systems.find((s) => s.id === 'refine');
+  assert.deepEqual([refine.command, refine.produces, refine.mode], ['/refine-story', 'brief.md', 'scout']);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a missing road stretch, a caption for a skill in another stage, and an unknown layer are problems', () => {
+  const root = roadFixture((map) => {
+    map.road = [];
+    map.stages[1].command = '/refine-story';
+    map.stages[0].mode = 'build';
+    map.edges[0].layer = 'nowhere';
+  });
+  const errors = buildWorkflowGalaxy({ root, sha: 'x' }).errors.join('\n');
+  assert.match(errors, /road has no stretch from "refine" to "design"/);
+  assert.match(errors, /Stage "design" captions \/refine-story/);
+  assert.match(errors, /Stage "refine" has mode "build"/);
+  assert.match(errors, /unknown layer "nowhere"/);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('each line belongs to one overview layer, and a map can move a line to another', () => {
+  assert.equal(workflowEdgeLayer({ kind: 'handoff' }), 'journey');
+  assert.equal(workflowEdgeLayer({ kind: 'writes' }), 'data');
+  assert.equal(workflowEdgeLayer({ kind: 'blocked' }), 'safety');
+  assert.equal(workflowEdgeLayer({ kind: 'you' }), 'safety');
+  assert.equal(workflowEdgeLayer({ kind: 'runs', layer: 'data' }), 'data');
+  assert.equal(initialWorkflowLayer('safety'), 'safety');
+  assert.equal(initialWorkflowLayer('nonsense'), 'journey');
+});
+
+test('lines back to an earlier stage bend below the road and forward shortcuts above it', () => {
+  const galaxy = { systems: [{ id: 'a', kind: 'stage', order: 1 }, { id: 'b', kind: 'stage', order: 2 }, { id: 'c', kind: 'stage', order: 3 }, { id: 'wiki', kind: 'station' }] };
+  assert.equal(workflowBend(galaxy, { from: 'c', to: 'a' }), 1);
+  assert.equal(workflowBend(galaxy, { from: 'a', to: 'c' }), -1);
+  assert.equal(workflowBend(galaxy, { from: 'a', to: 'wiki' }), 0);
+  assert.equal(workflowBend(galaxy, { from: 'a', to: 'a' }), 0);
+});
+
+test('this workspace has a cited road through every stage in order', () => {
+  const g = buildWorkflowGalaxy();
+  const stages = g.systems.filter((s) => s.kind === 'stage').map((s) => s.id);
+  assert.deepEqual(g.road.map((s) => s.from), stages.slice(0, -1));
+  assert.deepEqual(g.road.map((s) => s.to), stages.slice(1));
+  assert.ok(g.road.every((s) => !s.stale && s.cite.lines));
+  assert.equal(g.systems.filter((s) => s.mode === 'ship').map((s) => s.id).join(), 'build');
 });
