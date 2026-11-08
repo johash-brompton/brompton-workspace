@@ -8,6 +8,8 @@
 //
 // Finding text is reduced to what the view shows. notes and instances are never sent, and a
 // secret finding keeps only its title, file, and line, so no secret value can reach the page.
+// Fix units and batches come from the index, including the facts scripts/sec-units.mjs adds
+// (dependency chain, where it runs, affected files, effort, Jira draft) for the Fix details dialog.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -158,11 +160,20 @@ export async function loadSecurityOverview({ workspaceRoot, workDir, versionStat
     const own = index && latest.run && index.run === latest.run ? index : null;
     const scannedHead = own?.scanned?.head || null;
     const devNow = await originDev(repoPath);
-    const findings = (latest.findings || []).map((f) => ({ ...f, ticket: tickets[`${name}:${f.id}`] || null }));
+    const units = own?.units || [];
+    const unitOf = new Map(units.flatMap((u) => (u.findingIds || []).map((id) => [id, u.key])));
+    const findings = (latest.findings || []).map((f) => ({ ...f, ticket: tickets[`${name}:${f.id}`] || null, unitKey: unitOf.get(f.id) || null }));
+    // A unit counts as tracked when any of its findings already has a SEC ticket.
+    const unitsOut = units.map((u) => ({
+      ...u,
+      ticket: (u.findingIds || []).map((id) => tickets[`${name}:${id}`]).find(Boolean) || null,
+    }));
     repos.push({
       name,
       present: true,
       location: path.relative(workspaceRoot, repoPath).split(path.sep).join('/') || name,
+      // Absolute checkout path, only for the dialog's vscode://file links on this machine.
+      repoPath: repoPath.split(path.sep).join('/'),
       ...latest,
       findings,
       scannedCommit: scannedHead,
@@ -170,7 +181,9 @@ export async function loadSecurityOverview({ workspaceRoot, workDir, versionStat
       originDev: devNow,
       behindDev: Boolean(scannedHead && devNow && !devNow.startsWith(scannedHead) && !scannedHead.startsWith(devNow)),
       secBaselineTag: own?.secBaselineTag || null,
-      units: own?.units || [],
+      units: unitsOut,
+      batches: own?.batches || [],
+      assessedAt: own?.assessedAt || null,
     });
   }
   return { version: versionSummary(versionStatus), repos };

@@ -103,7 +103,8 @@ test('the overview joins tickets, the scan index, and whether dev moved on', asy
   makeRepo(workspaceRoot, 'brompton-cornerstone', { report: REPORT });
   makeRepo(workspaceRoot, 'brompton-integrations');
   write(path.join(work, '_security', 'brompton-vsf.json'), {
-    run: '20261108T100000Z', secBaselineTag: 'v0.1.0', scanned: { branch: 'dev', head: 'aaaa1111bbbb' }, units: [{ key: 'dep:form-data' }],
+    run: '20261108T100000Z', secBaselineTag: 'v0.1.0', scanned: { branch: 'dev', head: 'aaaa1111bbbb' }, units: [{ key: 'dep:form-data', findingIds: ['SB-0302f3c5613f'] }],
+    batches: [{ key: 'batch:yarn.lock:nuxt', unitKeys: ['dep:form-data'] }],
   });
   write(path.join(work, 'SEC-2', 'sec-baseline-findings.json'), { repo: 'brompton-vsf', findingIds: ['SB-0302f3c5613f'] });
   write(path.join(work, 'SEC-2', 'manifest.json'), { workflowStage: 'IN_REVIEW' });
@@ -116,6 +117,11 @@ test('the overview joins tickets, the scan index, and whether dev moved on', asy
   const [vsf, cs, integ] = out.repos;
   assert.equal(out.version.verdict, 'current');
   assert.equal(vsf.findings[0].ticket.ticketId, 'SEC-2');
+  assert.equal(vsf.findings[0].unitKey, 'dep:form-data');
+  assert.equal(vsf.units[0].ticket.ticketId, 'SEC-2');
+  assert.equal(vsf.batches[0].key, 'batch:yarn.lock:nuxt');
+  assert.equal(cs.findings[0].unitKey, null);
+  assert.deepEqual(cs.batches, []);
   assert.equal(cs.findings[0].ticket, null);
   assert.equal(vsf.behindDev, true);
   assert.equal(vsf.secBaselineTag, 'v0.1.0');
