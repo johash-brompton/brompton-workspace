@@ -12,6 +12,7 @@ import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './req
 import { resolveThreeVendor } from './three-vendor.mjs';
 import { loadGalaxy, loadWorkflowGalaxy } from './galaxy-route.mjs';
 import { listOverlayTickets, loadTicketOverlay } from './galaxy-ticket.mjs';
+import { listWorkflowComets } from './workflow-comets.mjs';
 import {
   ARTIFACT_TEMPLATES,
   TICKET_ARTIFACT_FILES,
@@ -1905,6 +1906,21 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/galaxy/workflow') {
       const result = await loadWorkflowGalaxy(WORKSPACE_ROOT);
       return sendJson(res, result.status, result.body);
+    }
+
+    // 9b2c. Workflow map ticket comets (phase W3): every manifest, its evidence files and its next command.
+    // The next command comes from getRecommendedAction after the same normalising the ticket card does. Read-only.
+    if (req.method === 'GET' && pathname === '/api/galaxy/workflow/tickets') {
+      const contractState = computeContractState(SCRATCH_WORK_DIR);
+      return sendJson(res, 200, await listWorkflowComets({
+        workDir: SCRATCH_WORK_DIR,
+        recommend: (manifest, { brief }) => {
+          manifest.ticketType = normalizeTicketType(manifest, brief);
+          const siblingSync = siblingSyncFor(contractState, manifest.ticketId);
+          if (siblingSync.stale || manifest.siblingSync) manifest.siblingSync = siblingSync;
+          return getRecommendedAction(manifest);
+        },
+      }));
     }
 
     // 9b3. Galaxy ticket overlay: tickets with a tech spec, and one ticket's planned files on the map. Read-only.

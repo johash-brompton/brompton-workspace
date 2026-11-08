@@ -178,7 +178,7 @@ export function deriveBlockEdges(block, ctx) {
         for (const [file, tpl] of ctx.artifacts) {
           const re = new RegExp(`(^|[^\\w.-])${file.replace(/[.]/g, '\\.')}\\b`);
           if (re.test(s)) {
-            add({ kind: 'writes', to: 'artifacts', toDomain: ctx.override?.[file] ? `tpl.${ctx.override[file]}` : tpl, line: no, label: `${block.title} writes ${file}` });
+            add({ kind: 'writes', to: 'artifacts', toDomain: ctx.override?.[file] ? `tpl.${ctx.override[file]}` : tpl, artifact: file, line: no, label: `${block.title} writes ${file}` });
           }
         }
         if (/\.wiki\b|INDEX\.md|LOG\.md|\bADRs?\b|GLOSSARY\.md/.test(s)) {
@@ -412,7 +412,7 @@ export function buildWorkflowGalaxy({ root = ROOT, sha } = {}) {
     seen.add(key);
     edges.push({
       from: e.from, to: e.to, fromDomain: e.fromDomain, ...(e.toDomain ? { toDomain: e.toDomain } : {}), fromFile: e.fromFile,
-      kind: e.kind, label: e.label, flow: EDGE_KIND[e.kind].flow, color: EDGE_KIND[e.kind].color, verified: true, derived: true,
+      kind: e.kind, ...(e.artifact ? { artifact: e.artifact } : {}), label: e.label, flow: EDGE_KIND[e.kind].flow, color: EDGE_KIND[e.kind].color, verified: true, derived: true,
       cite: cite(e.path, e.line), stale: false, staleness: { status: 'fresh', commits: [] },
     });
   }

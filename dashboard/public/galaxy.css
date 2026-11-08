@@ -402,3 +402,33 @@
 .galaxy-note.fence-lbl { text-align: center; color: #ffccd1; white-space: normal; width: 230px; line-height: 1.4; }
 .galaxy-note.fence-lbl b { color: #ff8f99; display: block; font-size: 13px; }
 .galaxy-note.loop-lbl { color: #ffe9a8; font-size: 11.5px; }
+
+/* Ticket comets (phase W3): the Tickets toggle, the hover tip, the count under each cluster,
+   and the comet card's evidence rows. */
+#view-galaxy .galaxy-comets-toggle {
+  background: var(--g-panel); border: 1px solid var(--g-line); border-radius: 8px; color: var(--g-muted);
+  font: inherit; font-size: 13px; padding: 5px 11px; cursor: pointer;
+}
+#view-galaxy .galaxy-comets-toggle b { color: var(--g-text); font-variant-numeric: tabular-nums; margin-left: 3px; }
+#view-galaxy .galaxy-comets-toggle[aria-pressed="true"] { background: rgba(125, 140, 255, 0.22); color: var(--g-text); }
+#view-galaxy .galaxy-comets-toggle:focus-visible { outline: 2px solid #7d8cff; outline-offset: 1px; }
+#view-galaxy .galaxy-comet-tip {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; max-width: 420px; overflow: hidden; text-overflow: ellipsis;
+  background: #1b2136; border: 1px solid #2e3654; border-radius: 6px; padding: 3px 8px; font: 12px system-ui, "Segoe UI", sans-serif; color: #fff; z-index: 3;
+}
+#view-galaxy .galaxy-comet-tip[hidden] { display: none; }
+.galaxy-note.comet-count { color: #8d94b3; font-size: 11.5px; }
+#view-galaxy .galaxy-legend .row.comets .ring { border-style: dashed; }
+#view-galaxy .gp-comet-title { flex: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+#view-galaxy .gp-row[data-comet] .gp-name { flex: none; font-variant-numeric: tabular-nums; }
+#view-galaxy .gp-next-cmd { display: flex; align-items: center; gap: 8px; margin: 4px 6px 6px; padding: 8px 10px; border-radius: 8px; background: rgba(58, 109, 240, 0.12); border: 1px solid #2c4170; }
+#view-galaxy .gp-next-cmd code { flex: 1; color: #ffd58a; font-size: 13.5px; }
+#view-galaxy .gp-reason.gp-ahead { border-color: rgba(201, 168, 255, 0.45); background: rgba(201, 168, 255, 0.08); }
+#view-galaxy .gp-evidence { display: flex; align-items: baseline; gap: 8px; padding: 4px 6px; font-size: 13px; color: #6d7494; }
+#view-galaxy .gp-evidence.ok { color: var(--g-text); }
+#view-galaxy .gp-evidence code { font-size: 12.5px; color: inherit; }
+#view-galaxy .gp-evidence.ok code { color: #ffd58a; }
+#view-galaxy .gp-ev-mark { width: 12px; flex: none; }
+#view-galaxy .gp-evidence.ok .gp-ev-mark { color: #7ee2a8; }
+#view-galaxy .gp-ev-name { flex: 1 0 auto; white-space: nowrap; }
+#view-galaxy .gp-ev-by { flex: 0 1 auto; min-width: 0; font-size: 12px; text-align: right; }
