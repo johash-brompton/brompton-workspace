@@ -10,7 +10,7 @@ import { computeContractState, siblingSyncFor } from '../scripts/check-contracts
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
-import { loadGalaxy } from './galaxy-route.mjs';
+import { loadGalaxy, loadWorkflowGalaxy } from './galaxy-route.mjs';
 import { listOverlayTickets, loadTicketOverlay } from './galaxy-ticket.mjs';
 import {
   ARTIFACT_TEMPLATES,
@@ -1898,6 +1898,12 @@ const server = http.createServer(async (req, res) => {
     // 9b2. Galaxy tab data, built by `npm run galaxy`. Read-only.
     if (req.method === 'GET' && pathname === '/api/galaxy') {
       const result = await loadGalaxy(GALAXY_PATH);
+      return sendJson(res, result.status, result.body);
+    }
+
+    // 9b2b. The Galaxy tab's Workflow map, built live from the Layer 3 files. Read-only.
+    if (req.method === 'GET' && pathname === '/api/galaxy/workflow') {
+      const result = await loadWorkflowGalaxy(WORKSPACE_ROOT);
       return sendJson(res, result.status, result.body);
     }
 

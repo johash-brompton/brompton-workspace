@@ -30,7 +30,7 @@ const lastTab = new Map();
 // Small pieces
 // ---------------------------------------------------------------------------
 
-const pill = (kind, text, title = '') => `<span class="gp-pill ${kind}"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
+export const pill = (kind, text, title = '') => `<span class="gp-pill ${kind}"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
 
 function edgePill(e) {
   if (e.stale) return pill('warn', 'stale', 'The cited file changed on origin/dev since this was checked');
@@ -39,17 +39,17 @@ function edgePill(e) {
   return pill('ok', 'verified');
 }
 
-function reasonBlock(r) {
+export function reasonBlock(r) {
   const commits = r.commits?.length
     ? `<ul class="gp-commits">${r.commits.map((c) => `<li><code>${esc(c.sha)}</code> ${esc(c.subject)}</li>`).join('')}</ul>`
     : '';
   return `<div class="gp-reason"><div>${esc(r.text)}</div>${commits}<div class="gp-next">Next: ${esc(r.next)}</div></div>`;
 }
 
-const empty = (text) => `<p class="gp-empty">${esc(text)}</p>`;
-const filterBox = (placeholder) =>
+export const empty = (text) => `<p class="gp-empty">${esc(text)}</p>`;
+export const filterBox = (placeholder) =>
   `<input class="gp-filter" type="search" data-filter placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off" />`;
-const groupHead = (text, count, color) =>
+export const groupHead = (text, count, color) =>
   `<div class="gp-group-head">${color ? `<span class="gp-dot" style="--node:${esc(color)}"></span>` : ''}${esc(text)}<span class="gp-count">${count}</span></div>`;
 
 function fileRow(f, color) {
@@ -67,7 +67,7 @@ function fileGroups(model, ids, { filter = true } = {}) {
   return (filter && ids.length > 8 ? filterBox('Filter files…') : '') + body + '<p class="gp-empty gp-nomatch" hidden>No files match.</p>';
 }
 
-function connRow(model, e, dir, root) {
+export function connRow(model, e, dir, root) {
   const other = dir === 'out' ? e.to : e.from;
   const n = model.idx.get(other);
   const { arrow, text } = flowText(e.flow, dir);
@@ -98,12 +98,12 @@ function connections(model, out, inc, root, outTitle = 'Talks to', incTitle = 'C
   );
 }
 
-function healthBlock(reasons, freshText) {
+export function healthBlock(reasons, freshText) {
   if (!reasons.length) return `<div class="gp-fresh"><span class="gp-pill ok">fresh</span> ${esc(freshText)}</div>`;
   return reasons.map(reasonBlock).join('');
 }
 
-const kv = (rows) =>
+export const kv = (rows) =>
   `<dl class="gp-kv">${rows.filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
 
 // ---------------------------------------------------------------------------
@@ -390,6 +390,11 @@ export function renderPanel(model, id, el, { colorOf }) {
       : n.level === LEVEL.DOMAIN
         ? domainView(model, n, colorOf)
         : fileView(model, n, colorOf);
+  renderView(view, el);
+}
+
+/** Draws one view ({ key, head, tabs }) into the panel, reopening the tab last used at that level. */
+export function renderView(view, el) {
   const want = lastTab.get(view.key);
   const active = view.tabs.some((t) => t.key === want) ? want : view.tabs[0].key;
   const nav = view.tabs

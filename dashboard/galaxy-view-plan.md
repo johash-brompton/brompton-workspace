@@ -64,6 +64,31 @@ A 3D map in the dashboard that shows how the Brompton platform fits together. It
 - When a unit runs only in the build, tests or CI, the walk stops at the system and says so, because lighting app files for those would mislead.
 - Open question: for owners imported in 30 or more files (axios, the BigCommerce API client), group the stops by domain so a tour stays under about ten stops.
 
+## Workflow view (agreed 8 Nov 2026)
+
+A **System | Workflow** switch at the right of the Galaxy top bar swaps the platform map for a map of this workspace's own workflow, so a developer can see how a ticket moves through the skills. Each map has its own container and scene, built the first time it is shown, and the last choice is kept in `localStorage`.
+
+| Question | Decision | Why |
+| :--- | :--- | :--- |
+| Source of the map | Derived from the Layer 3 files, plus a thin `.wiki/workflow.json` | Layer 3 changes on most `/evolve-workflow` runs, so a hand-drawn map would drift. Only what no single line states is hand-written. |
+| Top-level stars | Six lifecycle stages plus stations (You, Jira, Product repos, `.wiki`, Guardrails, Subagents, Ticket artifacts, Always-on rules, Dashboard) | Reads left to right as a ticket's journey. |
+| Depth | Stage, then part (skill, subagent, template, hook, rule, wiki folder), then moons (checklist steps, subagent checks, sections or pages) | A skill's checklist is the unit a developer reasons about. |
+| Extras | Tours and the guardrail layer now; ticket comets and run trajectories later | All four were chosen; the last two need data this phase does not have. |
+
+### Phase W1 + W2: map, guardrails and tours (this branch)
+- `scripts/workflow-galaxy-build.mjs` builds the map in the `galaxy.json` shape with `mode: 'workflow'`. `GET /api/galaxy/workflow` (`dashboard/galaxy-route.mjs`) runs it on every request, so there is no build step and the map is always the working tree. A change to the build script itself needs a dashboard restart.
+  - Derived: skills, subagents (plus `extraAgents`), templates, rules with line budgets, wiki folders and pages, hooks with where they are wired. Steps are `- [ ] Step N` lines with the lines indented under them. A subagent named in backticks inside a step is a delegation. A write verb in the same clause as an artifact name or a `.wiki` path is a write, a read verb before "Jira" is a Jira read, and `origin/dev`, `git fetch` or Graphify is a code read. Each derived line cites its own line at the workspace HEAD.
+  - Hand-written in `.wiki/workflow.json`: stages and stations with layout and colour, `skillStages`, hooks, repos, dashboard services, and edges for hand-offs, guardrails (`blocked`) and what starts a run. A cite is `{ path, match }`; the build finds the line. Missing text marks the line stale and is a problem.
+  - Problems (a skill with no stage, an unknown node, missing text, a rule over 75 lines) come back in `errors`. The map still draws and lists them on Health, and `scripts/workflow-galaxy-build.test.mjs` fails `npm test` on them.
+- `.wiki/tours/workflow/*.json` (the system build reads only the top folder): stops name a stage, part or step id such as `skill.refine-story#step-3`, and a stop's edge may name its `kind` when two lines join the same ends.
+- The view reads optional per-node `color`, `radius`, `size` and a third `layout` value for height, plus `home` and `homeDistance`, so the renderer is shared. Workflow lines take their kind's colour; a `blocked` line carries no sparks and shows a stop ring near the guarded end. `galaxy-workflow-panel.js` draws the panel from the helpers `galaxy-panel.js` now exports.
+
+### Phase W3: live ticket comets (planned)
+- Each `.scratch/work/<ID>/manifest.json` becomes a comet at the stage its `workflowStage` maps to (`REFINING` and `BLOCKED_ON_PO` to Refine, `READY_FOR_TECH_SPEC` to Design, `READY_TO_IMPLEMENT` to Build, `IN_REVIEW` to Review, `DONE` to Compound). Picking one lights the steps already done and the next command.
+
+### Phase W4: agent run trajectories (planned, after the Run Ledger)
+- Replay a real run as a path across skills, steps and artifacts. Today the telemetry `timeline` only holds coarse labels ("reading X", a command), so a replay could show what a run touched but not which checklist step it was on. The Run Ledger proposal in `.scratch/work/_workflow/agent-trajectory-and-rule-watch-proposal.md` records that, so W4 follows it.
+
 ## Guardrails
 - Read-only toward product repositories. The build reads Graphify output and runs `git show`, `git log` and `git rev-parse` only.
 - `systems.json` is Layer 2 wiki content, so its citations follow the wiki citation standard: repo, path, line range and commit.

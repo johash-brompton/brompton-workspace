@@ -1,0 +1,101 @@
+{
+  "schema": "brompton-galaxy/workflow-map@1",
+  "about": "The thin hand-written layer of the Workflow galaxy. scripts/workflow-galaxy-build.mjs derives skills, subagents, templates, rules, wiki pages, checklist steps, delegations and artifact writes from the Layer 3 files themselves. This file only adds the lifecycle stage of each skill, where each star sits, and the edges no file states on one line: hand-offs between skills, guardrails, and what starts a run. Every cite here names a file and a piece of its text; the build finds the line, so a cite survives line moves and is marked stale when its text disappears.",
+  "home": [0, 0],
+  "homeDistance": 1900,
+  "stages": [
+    { "id": "orient", "name": "Orient & learn", "color": "#7ef0ff", "layout": [-800, 0, 0], "about": "Find out where your tickets stand, learn a flow, or map a repository into the wiki before you start." },
+    { "id": "refine", "name": "Refine & triage", "color": "#9dffb0", "layout": [-480, 0, 0], "about": "Turn a Jira story, bug, or security finding into a brief with GREEN or RED requirements and copy-ready Product Owner questions. Keeps refined tickets in step with Jira." },
+    { "id": "design", "name": "Design", "color": "#c9a8ff", "layout": [-160, 0, 0], "about": "Write the Jira Technical Analysis, the 9-point agent spec that drives the build, the Implementation Blueprint, and the story points." },
+    { "id": "build", "name": "Build", "color": "#ffcf6b", "layout": [160, 0, 0], "about": "Ship Mode. The only stage that edits product code, and only after you ask for it. Red-green tests first, then the smallest change." },
+    { "id": "review", "name": "Review", "color": "#ff8a6b", "layout": [480, 0, 0], "about": "Two independent reviewers check the local diff against the spec and against the standards before anything is committed." },
+    { "id": "compound", "name": "Compound", "color": "#f59ad0", "layout": [800, 0, 0], "about": "Fold what the ticket taught us back into the wiki, check the wiki for drift, and improve the workflow itself." }
+  ],
+  "stations": [
+    { "id": "developer", "name": "You (developer)", "kind": "client", "color": "#b48cff", "layout": [0, -560, 160], "about": "Every skill starts with a slash command you type. Ship Mode, commits, pushes, PRs and every Jira write stay yours." },
+    { "id": "rules", "name": "Always-on rules", "kind": "station", "color": "#b8bfd6", "layout": [-800, -460, -60], "about": "AGENTS.md and the .cursor/rules files are loaded into every turn of every skill, so each one is capped at 75 lines. The humanizer writing pass lives here too, because most skills run it." },
+    { "id": "dashboard", "name": "Dashboard", "kind": "station", "color": "#7d86a6", "layout": [-400, -460, -40], "about": "The local dashboard at 127.0.0.1:4321. Besides showing tickets, it starts unattended Jira syncs and receives the telemetry that moves the robots." },
+    { "id": "subagents", "name": "Subagents", "kind": "station", "color": "#8fb4ff", "layout": [400, -460, -40], "about": "Workspace subagents that skills delegate to. Each runs with a fresh context and returns a report, so broad scans stay out of the main conversation (AGENTS.md rule 8)." },
+    { "id": "artifacts", "name": "Ticket artifacts", "kind": "station", "color": "#d9c7a1", "layout": [800, -460, -60], "about": "The templates under .scratch/work/_templates. Skills copy them into .scratch/work/<TICKET-ID>/, and the dashboard reads the results." },
+    { "id": "jira", "name": "Jira (read-only)", "kind": "external", "color": "#6bc7ff", "layout": [-640, 480, 40], "about": "Agents read stories, epics and comments. They never create, edit, comment on or transition a ticket; copy-ready text goes to .scratch/work instead." },
+    { "id": "guardrails", "name": "Guardrails", "kind": "station", "color": "#ff5f6d", "layout": [-160, 520, 80], "about": "Hook scripts that run before every shell command, file write and MCP call. They refuse the actions the safety rules forbid, whatever a prompt says." },
+    { "id": "repos", "name": "Product repos", "kind": "station", "color": "#ffe9b0", "layout": [320, 480, 40], "about": "brompton-vsf, brompton-cornerstone and brompton-integrations. Scout skills only read them at origin/dev; /implement-ticket edits them locally and you commit." },
+    { "id": "wiki", "name": ".wiki", "kind": "station", "color": "#a0e8c8", "layout": [800, 480, 40], "about": "The compounding LLM wiki: Layer 1 raw sources, Layer 2 pages with cited claims. Skills read INDEX.md first and file new facts back." }
+  ],
+  "skillStages": {
+    "bearings": "orient",
+    "teach-me": "orient",
+    "extract-architecture": "orient",
+    "grill-ticket": "refine",
+    "refine-story": "refine",
+    "triage-bug": "refine",
+    "security-scan": "refine",
+    "sync-ticket": "refine",
+    "technical-analysis": "design",
+    "implement-ticket": "build",
+    "senior-review": "review",
+    "stow-knowledge": "compound",
+    "wiki-lint": "compound",
+    "evolve-workflow": "compound",
+    "humanizer": "rules"
+  },
+  "extraAgents": [
+    { "id": "ticket-syncer", "path": "dashboard/auto-sync/ticket-syncer.md", "about": "Syncs one ticket with Jira during an unattended dashboard run, following /sync-ticket Mode 2 with the Mode 3 changes." }
+  ],
+  "artifactOverrides": {
+    "triage-bug": { "brief.md": "bug-brief" }
+  },
+  "hooks": [
+    { "id": "guard-shell", "path": "scripts/hooks/guard-shell.mjs", "about": "Runs before every shell command. Blocks git commit, push, merge and rebase in product repos, mutating Jira calls, and anything it cannot place in a repo." },
+    { "id": "gh-policy", "path": "scripts/hooks/gh-policy.mjs", "about": "The GitHub CLI policy guard-shell applies: reads pass, only workspace-repo PR and CI commands may write, everything else is denied." },
+    { "id": "workflow-git", "path": "scripts/hooks/workflow-git.mjs", "about": "The workspace-repo exemption: /evolve-workflow and IDE chats may commit on a workflow/ branch and open a PR, never on main." },
+    { "id": "guard-scope", "path": "scripts/hooks/guard-scope.mjs", "about": "Runs before every file write in a dashboard bot run. Scout runs may write only under .wiki and .scratch/work, and .wiki/raw is immutable for everyone." },
+    { "id": "guard-mcp", "path": "scripts/hooks/guard-mcp.mjs", "about": "Runs before every MCP call. Denies Atlassian writes and GitHub tools that create or edit files, issues or pull requests." },
+    { "id": "agent-telemetry", "path": "scripts/hooks/agent-telemetry.mjs", "about": "Tells the dashboard which chat is running and which tool it is using. Never sends prompt text, thinking, or file contents." }
+  ],
+  "repos": [
+    { "id": "vsf", "name": "brompton-vsf", "about": "The Nuxt 2 storefront (Alokai, formerly Vue Storefront) and its middleware." },
+    { "id": "cornerstone", "name": "brompton-cornerstone", "about": "The BigCommerce Stencil theme that renders the cart and checkout." },
+    { "id": "integrations", "name": "brompton-integrations", "about": "AWS Lambdas and Terraform that connect the stores to outside services." }
+  ],
+  "services": [
+    { "id": "auto-sync", "name": "Auto-sync", "path": "dashboard/auto-sync.mjs", "about": "Runs /sync-ticket unattended when the dashboard starts and on Sync now, after a cheap probe and a free triage." },
+    { "id": "jira-sync", "name": "Jira check", "path": "dashboard/jira-sync.mjs", "about": "Reads one ticket's Jira changes and records them in manifest.json jiraSync, which lights the bell. Never edits documents." }
+  ],
+  "edges": [
+    { "from": "developer", "to": "orient", "kind": "runs", "label": "You start each stage with a slash command", "cite": { "path": "USAGE_GUIDE.md", "match": "## 3. Your Daily End-to-End Ticket Lifecycle" } },
+    { "from": "developer", "to": "refine", "kind": "runs", "label": "You start each stage with a slash command", "cite": { "path": "USAGE_GUIDE.md", "match": "## 3. Your Daily End-to-End Ticket Lifecycle" } },
+    { "from": "developer", "to": "design", "kind": "runs", "label": "You start each stage with a slash command", "cite": { "path": "USAGE_GUIDE.md", "match": "## 3. Your Daily End-to-End Ticket Lifecycle" } },
+    { "from": "developer", "to": "build", "kind": "runs", "label": "Ship Mode starts only when you invoke /implement-ticket", "cite": { "path": "AGENTS.md", "match": "Triggered **only** when the user explicitly invokes `/implement-ticket`" } },
+    { "from": "developer", "to": "review", "kind": "runs", "label": "You start each stage with a slash command", "cite": { "path": "USAGE_GUIDE.md", "match": "## 3. Your Daily End-to-End Ticket Lifecycle" } },
+    { "from": "developer", "to": "compound", "kind": "runs", "label": "You start each stage with a slash command", "cite": { "path": "USAGE_GUIDE.md", "match": "## 3. Your Daily End-to-End Ticket Lifecycle" } },
+
+    { "from": "skill.grill-ticket", "to": "skill.refine-story", "kind": "handoff", "label": "With no brief yet, /refine-story reads grill-log.md next", "cite": { "path": ".cursor/skills/grill-ticket/SKILL.md", "match": "the next command is `/refine-story <TICKET-ID>`" } },
+    { "from": "skill.refine-story", "to": "skill.technical-analysis", "kind": "handoff", "label": "All rows GREEN sets READY_FOR_TECH_SPEC", "cite": { "path": ".cursor/skills/refine-story/SKILL.md", "match": "or `READY_FOR_TECH_SPEC` if all rows are `GREEN`" } },
+    { "from": "skill.security-scan", "to": "skill.triage-bug", "kind": "handoff", "label": "Each chosen fix unit opens as SEC-<n> for advisory triage", "cite": { "path": ".cursor/skills/security-scan/SKILL.md", "match": "hand off to `/triage-bug SEC-<n> --advisory`" } },
+    { "from": "skill.triage-bug", "to": "skill.implement-ticket", "kind": "handoff", "label": "The fix plan names the check to run before /implement-ticket", "cite": { "path": ".cursor/skills/triage-bug/SKILL.md", "match": "Next Verification Step (what to run/check before `/implement-ticket`)" } },
+    { "from": "skill.technical-analysis", "to": "skill.implement-ticket", "kind": "handoff", "label": "agent-tech-spec.md is the spec /implement-ticket builds from", "cite": { "path": ".cursor/skills/technical-analysis/SKILL.md", "match": "for `/implement-ticket` and `/senior-review`" } },
+    { "from": "skill.implement-ticket", "to": "skill.senior-review", "kind": "handoff", "label": "FIXES_APPLIED routes the ticket back to review", "cite": { "path": ".scratch/work/_templates/manifest.schema.json", "match": "FIXES_APPLIED routes it back to /senior-review" } },
+    { "from": "skill.senior-review", "to": "skill.implement-ticket", "kind": "handoff", "label": "BLOCKED routes the ticket to a fix pass", "cite": { "path": ".scratch/work/_templates/manifest.schema.json", "match": "BLOCKED routes the dashboard to /implement-ticket" } },
+    { "from": "skill.senior-review", "to": "skill.stow-knowledge", "kind": "handoff", "label": "After a ticket is implemented, its knowledge is stowed", "cite": { "path": "AGENTS.md", "match": "After a ticket is refined or implemented, run `/stow-knowledge`" } },
+    { "from": "skill.refine-story", "to": "skill.sync-ticket", "kind": "handoff", "label": "A ticket with unread Jira changes stops and goes to /sync-ticket first", "cite": { "path": "AGENTS.md", "match": "stop and send the user to `/sync-ticket BS-XXXX`" } },
+    { "from": "skill.technical-analysis", "to": "skill.sync-ticket", "kind": "handoff", "label": "A ticket with unread Jira changes stops and goes to /sync-ticket first", "cite": { "path": "AGENTS.md", "match": "stop and send the user to `/sync-ticket BS-XXXX`" } },
+    { "from": "skill.implement-ticket", "to": "skill.sync-ticket", "kind": "handoff", "label": "A ticket with unread Jira changes stops and goes to /sync-ticket first", "cite": { "path": "AGENTS.md", "match": "stop and send the user to `/sync-ticket BS-XXXX`" } },
+
+    { "from": "skill.implement-ticket", "to": "repos", "kind": "writes", "label": "Edits product code locally on a feature branch; you commit", "cite": { "path": "AGENTS.md", "match": "Executes Karpathy's **Red-Green Verifier Loop** locally" } },
+    { "from": "skill.security-scan", "to": "repos", "kind": "writes", "label": "The sec-baseline CLI writes <repo>/.sec-baseline/", "cite": { "path": "AGENTS.md", "match": "it writes `<repo>/.sec-baseline/`" } },
+    { "from": "skill.evolve-workflow", "to": "rules", "kind": "writes", "label": "Edits Layer 3: AGENTS.md, rules, skills, agents, templates", "cite": { "path": ".cursor/skills/evolve-workflow/SKILL.md", "match": "Step 5: Apply surgical Layer 3 edits" } },
+
+    { "from": "service.auto-sync", "to": "skill.sync-ticket", "kind": "runs", "label": "Runs /sync-ticket unattended at startup and on Sync now", "cite": { "path": "AGENTS.md", "match": "it runs `/sync-ticket` unattended when the dashboard starts" } },
+    { "from": "service.auto-sync", "to": "agent.ticket-syncer", "kind": "runs", "label": "One ticket-syncer subagent per changed ticket", "cite": { "path": "AGENTS.md", "match": "A headless lead then runs one `ticket-syncer` subagent per remaining ticket" } },
+    { "from": "service.jira-sync", "to": "jira", "kind": "reads", "label": "Reads one ticket's comments and edits through the read-only Atlassian tools", "cite": { "path": "USAGE_GUIDE.md", "match": "only the Atlassian **read** tools allowed" } },
+    { "from": "hook.agent-telemetry", "to": "dashboard", "kind": "runs", "label": "Posts each tool event so the robots follow the chat", "cite": { "path": "scripts/hooks/agent-telemetry.mjs", "match": "posts a structural summary to the local dashboard" } },
+
+    { "from": "hook.guard-shell", "to": "repos", "kind": "blocked", "label": "No git commit, push, merge, rebase or hard reset in product repos", "cite": { "path": "scripts/hooks/guard-shell.mjs", "match": "Agents cannot commit, push, merge, rebase, or hard-reset in product repositories" } },
+    { "from": "hook.guard-shell", "to": "jira", "kind": "blocked", "label": "No mutating Jira CLI or API calls", "cite": { "path": "scripts/hooks/guard-shell.mjs", "match": "and mutating Jira CLI/API calls" } },
+    { "from": "hook.guard-mcp", "to": "jira", "kind": "blocked", "label": "Atlassian executeWrite and executeDestructive are denied", "cite": { "path": "scripts/hooks/mcp-policy.mjs", "match": "if (tool === 'executeWrite' || tool === 'executeDestructive') return JIRA_DENY;" } },
+    { "from": "hook.gh-policy", "to": "repos", "kind": "blocked", "label": "gh is deny-by-default: no PRs, reviews or API writes on product repos", "cite": { "path": "scripts/hooks/gh-policy.mjs", "match": "HARD SAFETY BOUNDARY: gh is deny-by-default" } },
+    { "from": "hook.guard-scope", "to": "repos", "kind": "blocked", "label": "A scout bot run can only write under .wiki and .scratch/work", "cite": { "path": "scripts/hooks/write-scope.mjs", "match": "A scout run can only write under .wiki/ and .scratch/work/." } },
+    { "from": "hook.guard-scope", "to": "wiki.raw", "kind": "blocked", "label": "Layer 1 (.wiki/raw) is immutable in every mode", "cite": { "path": "scripts/hooks/write-scope.mjs", "match": "Layer 1 (.wiki/raw) stays immutable, so the write was blocked." } }
+  ]
+}

@@ -44,10 +44,11 @@ export function fileName(path) {
 export function buildIndex(galaxy) {
   const idx = new Map();
   for (const s of galaxy.systems || []) idx.set(s.id, { ...s, level: LEVEL.SYSTEM });
-  for (const d of galaxy.domains || []) idx.set(d.id, { ...d, level: LEVEL.DOMAIN, kind: 'domain' });
+  // Workflow parts keep their own kind (skill, agent, hook, ...); system domains are all 'domain'.
+  for (const d of galaxy.domains || []) idx.set(d.id, { ...d, level: LEVEL.DOMAIN, kind: d.kind || 'domain' });
   const files = galaxy.files || {};
   for (const [id, f] of Object.entries(files)) {
-    idx.set(id, { ...f, id, name: fileName(f.path), level: LEVEL.FILE, kind: 'file' });
+    idx.set(id, { ...f, id, name: f.name || fileName(f.path), level: LEVEL.FILE, kind: 'file' });
   }
   const imports = new Map();
   const callers = new Map();
@@ -100,7 +101,11 @@ export function crumbs(model, id) {
 export function flyDistance(model, id) {
   const n = id ? model.idx.get(id) : null;
   if (!n) return 1350;
-  if (n.level === LEVEL.SYSTEM) return n.kind === 'repo' ? 380 : 220;
+  if (n.level === LEVEL.SYSTEM) {
+    if (n.kind === 'repo') return 380;
+    const count = (model.galaxy.domains || []).filter((d) => d.system === n.id).length;
+    return count ? Math.max(300, domainRingRadius(count) * 2.6) : 220;
+  }
   if (n.level === LEVEL.DOMAIN) {
     const count = (n.files || []).length;
     return count ? Math.max(110, fileOrbitRadius(count) * 2.6) : 170;
@@ -192,13 +197,16 @@ export function edgeTouches(edge, id) {
  *   both:     from reads and writes; data travels both ways.
  *   navigate: from sends the browser to to; the visitor moves, not a payload.
  *   unknown:  the direction is not confirmed in code (only allowed on unverified edges).
+ * The workflow galaxy adds two:
+ *   next:     from hands the ticket on to to (the next skill in the lifecycle).
+ *   blocked:  from is a guard that refuses the action toward to; nothing travels.
  */
-export const FLOWS = ['pull', 'push', 'both', 'navigate', 'unknown'];
+export const FLOWS = ['pull', 'push', 'both', 'navigate', 'unknown', 'next', 'blocked'];
 
 /** Spark lanes for a flow: +1 runs from → to, -1 runs to → from. Unknown flows get none. */
 export function flowLanes(flow) {
   if (flow === 'pull') return [-1];
-  if (flow === 'push' || flow === 'navigate') return [1];
+  if (flow === 'push' || flow === 'navigate' || flow === 'next') return [1];
   if (flow === 'both') return [1, -1];
   return [];
 }
@@ -217,6 +225,8 @@ export function flowText(flow, dir) {
     case 'push': return { arrow: out ? '→' : '←', text: out ? 'Calls it and sends it data.' : 'Called by it, and receives its data.' };
     case 'both': return { arrow: '⇄', text: out ? 'Calls it; data goes both ways.' : 'Called by it; data goes both ways.' };
     case 'navigate': return { arrow: out ? '→' : '←', text: out ? 'Sends the browser there.' : 'The browser arrives here from it.' };
+    case 'next': return { arrow: out ? '→' : '←', text: out ? 'Hands the ticket on to it.' : 'Picks the ticket up from it.' };
+    case 'blocked': return { arrow: '⊘', text: out ? 'Refuses this action toward it.' : 'This action toward here is refused by it.' };
     default: return { arrow: '?', text: 'Which way the data moves is not confirmed in code yet.' };
   }
 }
@@ -404,6 +414,9 @@ export function citeLine(lines) {
   return m ? Number(m[0]) : null;
 }
 
+/** The repo name cites use for this workspace (the workflow galaxy's files). */
+export const WORKSPACE_REPO = 'brompton-workspace';
+
 /**
  * A `vscode://file/<absolute path>[:line]` link into the workspace's product repo checkout.
  * Returns null when the workspace root is unknown. Backslashes become slashes and each
@@ -411,7 +424,8 @@ export function citeLine(lines) {
  */
 export function editorUrl(workspaceRoot, repo, relPath, line) {
   if (!workspaceRoot || !repo || !relPath) return null;
-  const full = [workspaceRoot, repo, relPath]
+  // The workflow galaxy cites the workspace repo itself, which is the root, not a folder in it.
+  const full = [workspaceRoot, repo === WORKSPACE_REPO ? '' : repo, relPath]
     .join('/')
     .replace(/[\\/]+/g, '/')
     .replace(/^\//, '');
@@ -442,6 +456,10 @@ export function citedFileId(model, edge) {
 export function edgeStaleReason(edge) {
   if (!edge?.stale) return null;
   const s = edge.staleness || {};
+  // The workflow galaxy finds each hand-written cite by its text; a cite whose text is gone has a reason instead of commits.
+  if (s.reason && !(s.commits || []).length) {
+    return { kind: 'edge', edge, text: s.reason, next: s.next || 'Update the cite in .wiki/workflow.json.', commits: [] };
+  }
   const n = (s.commits || []).length;
   const dev = s.originDev ? ` (origin/dev is ${short(s.originDev)})` : '';
   return {
@@ -539,7 +557,12 @@ export function tourStopFocus(model, stop) {
 /** The system edge a stop highlights, matched by from/to, or null. */
 export function tourStopEdge(galaxy, stop) {
   if (!stop?.edge) return null;
-  return (galaxy.edges || []).find((e) => e.from === stop.edge.from && e.to === stop.edge.to) || null;
+  const want = stop.edge;
+  // A stop may also name the domains, because several workflow edges can join the same two stars.
+  return (galaxy.edges || []).find((e) => e.from === want.from && e.to === want.to
+    && (!want.fromDomain || e.fromDomain === want.fromDomain)
+    && (!want.toDomain || e.toDomain === want.toDomain)
+    && (!want.kind || e.kind === want.kind)) || null;
 }
 
 /** Ids kept bright during a stop: the focused node's related set plus every end of the stop's edge. */
@@ -568,6 +591,7 @@ export function tourCounter(tour, index) {
 export function tourStopStaleReason(stop) {
   if (!stop?.stale) return null;
   const s = stop.staleness || {};
+  if (s.reason && !(s.commits || []).length) return { text: s.reason, next: s.next || 'Update the stop in .wiki/tours/workflow.', commits: [] };
   const n = (s.commits || []).length;
   const dev = s.originDev ? ` (origin/dev is ${short(s.originDev)})` : '';
   return {
@@ -644,4 +668,71 @@ export function overlaySummary(overlay) {
 /** Ghost planet positions: a shell just outside the domain's real files, so new files read as apart. */
 export function ghostOffsets(ghostCount, fileCount) {
   return fileOffsets(ghostCount, fileOrbitRadius(fileCount) + 9);
+}
+
+// ---------------------------------------------------------------------------
+// Workflow galaxy (the Galaxy tab's System | Workflow switch)
+// ---------------------------------------------------------------------------
+
+/** The two maps the Galaxy tab can show. */
+export const GALAXY_MODES = [
+  { mode: 'system', label: 'System', endpoint: '/api/galaxy' },
+  { mode: 'workflow', label: 'Workflow', endpoint: '/api/galaxy/workflow' },
+];
+
+/** The mode to open with: the remembered one when it is valid, else System. */
+export function initialMode(saved) {
+  return GALAXY_MODES.some((m) => m.mode === saved) ? saved : 'system';
+}
+
+/** What each kind of workflow line means, with its colour and flow, in legend order. */
+export const WORKFLOW_EDGE_KINDS = [
+  { kind: 'handoff', label: 'Hands the ticket on', color: '#ffe28a', flow: 'next' },
+  { kind: 'delegates', label: 'Delegates to a subagent', color: '#8fb4ff', flow: 'push' },
+  { kind: 'writes', label: 'Writes an artifact, wiki page or code', color: '#9dffb0', flow: 'push' },
+  { kind: 'reads', label: 'Reads Jira or product code', color: '#6bc7ff', flow: 'pull' },
+  { kind: 'uses', label: 'Runs the writing pass', color: '#c9a8ff', flow: 'push' },
+  { kind: 'runs', label: 'Starts it', color: '#b48cff', flow: 'push' },
+  { kind: 'blocked', label: 'Blocked by a guard', color: '#ff5f6d', flow: 'blocked' },
+];
+
+/** Moon kinds: a skill's checklist steps, or a page's sections. */
+export const WORKFLOW_STEP_KINDS = [
+  { kind: 'step', label: 'Checklist step', color: '#b8bfd6' },
+  { kind: 'delegate', label: 'Step that delegates', color: '#8fb4ff' },
+  { kind: 'write', label: 'Step that writes', color: '#9dffb0' },
+  { kind: 'gate', label: 'Gate or checkpoint', color: '#ff86b8' },
+  { kind: 'section', label: 'Section of a file', color: '#7d86a6' },
+  { kind: 'page', label: 'Wiki page', color: '#d9c7a1' },
+];
+
+/** Planet kinds in the workflow galaxy, as the panel names them. */
+export const WORKFLOW_PART_KINDS = {
+  skill: 'Slash skill',
+  agent: 'Subagent',
+  template: 'Template',
+  hook: 'Hook',
+  rule: 'Always-on rule',
+  wiki: 'Wiki',
+  repo: 'Product repository',
+  service: 'Dashboard service',
+};
+
+export function workflowEdgeKind(kind) {
+  return WORKFLOW_EDGE_KINDS.find((k) => k.kind === kind) || null;
+}
+
+export function workflowStepKind(kind) {
+  return WORKFLOW_STEP_KINDS.find((k) => k.kind === kind) || WORKFLOW_STEP_KINDS[0];
+}
+
+/** Edges grouped by kind in legend order, each split into the ones leaving and the ones arriving. */
+export function groupEdgesByKind(edges, isOut, isIn) {
+  const groups = [];
+  for (const k of WORKFLOW_EDGE_KINDS) {
+    const out = edges.filter((e) => e.kind === k.kind && isOut(e));
+    const inc = edges.filter((e) => e.kind === k.kind && isIn(e));
+    if (out.length || inc.length) groups.push({ ...k, out, in: inc });
+  }
+  return groups;
 }

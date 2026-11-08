@@ -1,0 +1,41 @@
+{
+  "id": "bug-triage",
+  "title": "A bug, from symptom to fix plan",
+  "summary": "How /triage-bug separates what QA saw from what probably causes it, and how the fix plan reaches Ship Mode.",
+  "stops": [
+    {
+      "node": "skill.triage-bug#step-1",
+      "title": "Start from the symptom",
+      "caption": "The skill reads the Jira bug as written: steps, expected and actual results, environment and comments. That text is the observed symptom, kept apart from any guess about the cause.",
+      "edge": { "from": "skill.triage-bug", "to": "jira" },
+      "cite": { "path": ".cursor/skills/triage-bug/SKILL.md", "match": "Step 1: Read Jira Bug" }
+    },
+    {
+      "node": "skill.triage-bug#step-2",
+      "title": "Trace inward",
+      "caption": "codebase-navigator walks from the template the customer sees to the composable and service behind it. It labels each hop as symptom, intermediate state or probable cause.",
+      "edge": { "from": "skill.triage-bug", "to": "agent.codebase-navigator" },
+      "cite": { "path": ".cursor/skills/triage-bug/SKILL.md", "match": "delegate the Symptom→RCA trace to the `codebase-navigator` subagent" }
+    },
+    {
+      "node": "skill.triage-bug#step-3",
+      "title": "Severity and priority, separately",
+      "caption": "How badly the bug hurts customers and how soon it should be fixed are scored apart. The probable cause stays a hypothesis until its next verification step passes.",
+      "cite": { "path": ".cursor/skills/triage-bug/SKILL.md", "match": "score Severity vs. Priority separately" }
+    },
+    {
+      "node": "skill.triage-bug#step-5",
+      "title": "A bug brief",
+      "caption": "The brief comes from the bug template instead of the story template. It names the next check to run before anyone writes a fix.",
+      "edge": { "from": "skill.triage-bug", "to": "tpl.bug-brief" },
+      "cite": { "path": ".cursor/skills/triage-bug/SKILL.md", "match": "from `_templates/bug-brief.template.md`" }
+    },
+    {
+      "node": "skill.implement-ticket",
+      "title": "Into Ship Mode",
+      "caption": "Once you have run that check, /implement-ticket builds the fix with the same red-green loop as a story. Review and stow follow as usual.",
+      "edge": { "from": "skill.triage-bug", "to": "skill.implement-ticket" },
+      "cite": { "path": ".cursor/skills/triage-bug/SKILL.md", "match": "Next Verification Step (what to run/check before `/implement-ticket`)" }
+    }
+  ]
+}
