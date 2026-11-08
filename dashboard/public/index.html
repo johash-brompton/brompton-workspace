@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/todos/todos.css" />
   <link rel="stylesheet" href="/galaxy.css" />
   <link rel="stylesheet" href="/prs.css" />
+  <link rel="stylesheet" href="/security.css" />
 </head>
 <body>
   <header class="topbar">
@@ -47,6 +48,10 @@
           <button type="button" class="nav-tab" data-view="prs" role="menuitemradio" aria-checked="false">
             <span class="nav-tab-label">PRs</span>
             <span class="tab-pill" id="navPrCount" title="Pull requests waiting on your review">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="security" role="menuitemradio" aria-checked="false">
+            <span class="nav-tab-label">Security</span>
+            <span class="tab-pill" id="navSecurityCount" title="P0/P1 findings in the latest scans">0</span>
           </button>
           <button type="button" class="nav-tab" data-view="galaxy" role="menuitemradio" aria-checked="false">
             <span class="nav-tab-label">Galaxy</span>
@@ -290,6 +295,9 @@
 
     <!-- PRs: reviews waiting on you and PRs you raised (GET /api/prs), filled by prs-view.js. Links only, no actions. -->
     <section id="view-prs" class="view-panel" aria-label="Pull requests"></section>
+
+    <!-- Security: latest company sec-baseline scan per repo (GET /api/security), filled by security-view.js. Read-only, never scans. -->
+    <section id="view-security" class="view-panel" aria-label="Security scans"></section>
 
     <!-- Galaxy: 3D system map from .scratch/galaxy/galaxy.json, filled by galaxy-view.js -->
     <section id="view-galaxy" class="view-panel" aria-label="Galaxy system map"></section>
@@ -542,5 +550,6 @@
   <script type="module" src="/todos/todos.js"></script>
   <script type="module" src="/galaxy-view.js"></script>
   <script type="module" src="/prs-view.js"></script>
+  <script type="module" src="/security-view.js"></script>
 </body>
 </html>

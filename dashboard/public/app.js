@@ -4120,10 +4120,14 @@ function syncViewSwitcher() {
   const prPill = document.getElementById('navPrCount');
   const prFlagged =
     !!prPill && (prPill.classList.contains('tab-pill-amber') || prPill.classList.contains('pr-badge-dot'));
-  const showAlert = prFlagged && state.activeView !== 'prs';
+  const secPill = document.getElementById('navSecurityCount');
+  const secFlagged = !!secPill && secPill.classList.contains('tab-pill-amber');
+  const prAlert = prFlagged && state.activeView !== 'prs';
+  const secAlert = secFlagged && state.activeView !== 'security';
+  const showAlert = prAlert || secAlert;
   alertDot.classList.toggle('hidden', !showAlert);
   document.getElementById('viewSwitcherBtn').title = showAlert
-    ? `Switch view. PRs: ${prPill.title}`
+    ? `Switch view.${prAlert ? ` PRs: ${prPill.title}.` : ''}${secAlert ? ` Security: ${secPill.title}.` : ''}`
     : 'Switch view';
 }
 
@@ -4203,7 +4207,52 @@ function toggleDrawer(open) {
 // Notification bell: Jira story updates found by the startup and Sync now runs
 // ---------------------------------------------------------------------------
 
-const notifState = { open: false, status: null, starting: false, autoSync: null };
+// security: { version, newP0 } from security-view.js (`security-status` event).
+const notifState = { open: false, status: null, starting: false, autoSync: null, security: { version: null, newP0: [] } };
+
+// Security rows in the bell: the company scanner is not the latest release, or a repo has a P0
+// finding that no SEC ticket tracks yet. Both send you to the Security view.
+function securityNotificationCards() {
+  const sec = notifState.security || {};
+  const cards = [];
+  if (sec.version) {
+    const v = sec.version;
+    const what =
+      v.verdict === 'unknown'
+        ? 'Could not check the company security scanner against GitHub.'
+        : v.verdict === 'missing'
+          ? 'The company security scanner (sec-baseline) is not installed.'
+          : `The company security scanner is not release ${escapeHtml(v.latestTag || '')}.`;
+    cards.push(`
+      <div class="notif-card notif-card-failed">
+        <div class="notif-card-head">
+          <span class="ticket-id-badge">Security</span>
+          <span class="notif-card-title">sec-baseline ${escapeHtml(v.verdict)}</span>
+        </div>
+        <ul class="notif-changes"><li>${what} <code>/security-scan</code> will not scan until it is current. Run the update in your own terminal.</li></ul>
+        <div class="notif-actions">
+          ${v.updateCommand ? `<button type="button" class="btn btn-primary btn-xs" data-notif-sec-copy="${escapeHtml(v.updateCommand)}">Copy update command</button>` : ''}
+          <button type="button" class="btn btn-secondary btn-xs" data-notif-sec-open>Open Security view</button>
+        </div>
+      </div>`);
+  }
+  for (const r of sec.newP0 || []) {
+    const cmd = `/security-scan ${r.repo} --index-only`;
+    cards.push(`
+      <div class="notif-card">
+        <div class="notif-card-head">
+          <span class="ticket-id-badge">Security</span>
+          <span class="notif-card-title">${escapeHtml(r.count)} untracked P0 finding${r.count === 1 ? '' : 's'} in ${escapeHtml(r.repo)}</span>
+        </div>
+        <ul class="notif-changes"><li>P0 means act now. Group them into fix units and open SEC tickets with <code>${escapeHtml(cmd)}</code>.</li></ul>
+        <div class="notif-actions">
+          <button type="button" class="btn btn-primary btn-xs" data-notif-sec-copy="${escapeHtml(cmd)}" title="${escapeHtml(cmd)}">Copy command</button>
+          <button type="button" class="btn btn-secondary btn-xs" data-notif-sec-open>Open Security view</button>
+        </div>
+      </div>`);
+  }
+  return cards;
+}
 
 // ---------------------------------------------------------------------------
 // Background auto-sync (dashboard/auto-sync.mjs): a pill beside the bell while it runs and
@@ -4422,10 +4471,12 @@ function renderNotifications() {
   const panel = document.getElementById('notificationPanel');
   const bell = document.getElementById('notificationBellBtn');
   const items = getJiraNotifications();
+  const securityCards = securityNotificationCards();
+  const total = items.length + securityCards.length;
 
   if (badge) {
-    badge.textContent = String(items.length);
-    badge.classList.toggle('hidden', items.length === 0);
+    badge.textContent = String(total);
+    badge.classList.toggle('hidden', total === 0);
   }
   bell?.setAttribute('aria-expanded', notifState.open ? 'true' : 'false');
   if (!panel) return;
@@ -4513,7 +4564,7 @@ function renderNotifications() {
     </div>
     ${renderAutoSyncSection()}
     ${unconfigured}
-    <div class="notif-feed">${cards}</div>
+    <div class="notif-feed">${securityCards.join('')}${cards}</div>
   `;
 }
 
@@ -4569,8 +4620,15 @@ function setupNotificationListeners() {
     const copyBtn = e.target.closest('[data-notif-copy]');
     const openBtn = e.target.closest('[data-notif-open]');
     const dismissBtn = e.target.closest('[data-notif-dismiss]');
+    const secCopyBtn = e.target.closest('[data-notif-sec-copy]');
     if (e.target.closest('#notifSyncNowBtn')) {
       runJiraSyncNow();
+    } else if (secCopyBtn) {
+      copyToClipboard(secCopyBtn.getAttribute('data-notif-sec-copy'), 'Copied', secCopyBtn);
+    } else if (e.target.closest('[data-notif-sec-open]')) {
+      notifState.open = false;
+      switchView('security');
+      renderNotifications();
     } else if (copyBtn) {
       const cmd = `/sync-ticket ${copyBtn.getAttribute('data-notif-copy')}`;
       copyToClipboard(cmd, `Copied "${cmd}" for Agent Chat`, copyBtn);
@@ -4970,6 +5028,12 @@ function connectSseLiveReload() {
     copy: copyToClipboard,
     toast: showToast,
     openTicket: openTicketView,
+  });
+  // The Security tab (security-view.js) reports scanner and P0 alerts for the bell.
+  window.addEventListener('security-status', (e) => {
+    notifState.security = e.detail || { version: null, newP0: [] };
+    renderNotifications();
+    syncViewSwitcher();
   });
   // The PRs tab (prs-view.js) asks for a ticket through this event, so it needs no app.js import.
   window.addEventListener('workspace-open-ticket', (e) => {
