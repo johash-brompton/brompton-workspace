@@ -132,3 +132,8 @@ if (beforeRev && afterRev && beforeRev !== afterRev) {
 } else {
   console.log(branch === 'main' ? '\nWorkspace is already up to date with origin/main.' : '\nNo commits were pulled.');
 }
+
+// Report only: the company sec-baseline skill lives outside this repo, and updating it runs
+// code fetched from GitHub, so the developer runs the printed command themselves.
+console.log('\n== Security scanner (sec-baseline)');
+spawnSync(process.execPath, [path.join(__dirname, 'sec-baseline.mjs'), 'status'], { stdio: 'inherit' });
