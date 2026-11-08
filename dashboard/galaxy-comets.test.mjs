@@ -92,6 +92,11 @@ test('allowed cases are not flagged as ahead', () => {
   assert.equal(aheadOf(ticket({ workflowStage: 'BLOCKED_ON_PO', files: ['agent-tech-spec.md'] }), ORDER, W).stage, 'design');
   // Left IN_REVIEW with a BLOCKED verdict is waiting for its fix pass.
   assert.equal(aheadOf(ticket({ workflowStage: 'IN_REVIEW', reviewVerdict: 'BLOCKED', files: ['pr-and-qa-handover.md'] }), ORDER, W), null);
+  // A phased ticket (BS-3813 today): phase 1 built and reviewed, phase 2 still blocked, so the stage stays at Build.
+  const phased = { workflowStage: 'READY_TO_IMPLEMENT', files: ['pr-and-qa-handover.md'], reviewVerdict: 'PASSED' };
+  assert.equal(aheadOf(ticket({ ...phased, phases: [{ key: 'phase1', status: 'BUILT_IN_REVIEW' }, { key: 'phase2', status: 'BLOCKED_ON_SIBLINGS' }] }), ORDER, W), null);
+  // Once every phase is built, the same evidence is ahead again.
+  assert.equal(aheadOf(ticket({ ...phased, phases: [{ key: 'phase1', status: 'BUILT_IN_REVIEW' }, { key: 'phase2', status: 'BUILT' }] }), ORDER, W).stage, 'review');
   // Stowing early is allowed, and finished tickets are never flagged.
   assert.equal(aheadOf(ticket({ workflowStage: 'READY_TO_IMPLEMENT', wikiStowed: true }), ORDER, W), null);
   assert.equal(aheadOf(ticket({ workflowStage: 'DONE', wikiStowed: true, reviewVerdict: 'PASSED' }), ORDER, W), null);
@@ -147,4 +152,13 @@ test('the comet card shows the next command, the ahead warning and links to the 
   assert.match(html, /data-go="skill\.implement-ticket#step-6"/);
   assert.match(html, /implementation-plan\.json[\s\S]*no cited step/);
   assert.match(html, /Run Ledger \(W4\)/);
+});
+
+test('a phased ticket card lists its phases and what each waits on', () => {
+  const model = buildIndex(GALAXY);
+  const t = ticket({ id: 'BS-3813', workflowStage: 'READY_TO_IMPLEMENT', phases: [{ key: 'phase1', status: 'BUILT_IN_REVIEW', waitingOn: [] }, { key: 'phase2', status: 'BLOCKED_ON_SIBLINGS', waitingOn: ['BS-3805'] }] });
+  const view = cometView(model, t, { writers: W, stageOrder: ORDER, colorOf: () => '#fff' });
+  assert.equal(view.head.warn, '');
+  assert.match(view.tabs[0].html, /1\/2 built/);
+  assert.match(view.tabs[0].html, /BLOCKED_ON_SIBLINGS · waiting on BS-3805/);
 });

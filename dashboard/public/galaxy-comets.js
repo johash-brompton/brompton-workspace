@@ -25,6 +25,9 @@ export const isFinished = (t) => t.workflowStage === 'DONE' && (t.wikiStowed || 
 /** Waiting on the Product Owner. */
 export const isBlocked = (t) => t.workflowStage === 'BLOCKED_ON_PO';
 
+/** Phases of a phased ticket that are not built yet (status not BUILT..., DONE, SHIPPED or MERGED). */
+export const phasesLeft = (t) => (t.phases || []).filter((p) => !/^(BUILT|DONE|SHIPPED|MERGED)/i.test(p.status || ''));
+
 /**
  * Who writes each artifact, from the map's derived `writes` lines (edge.artifact is the file name the
  * cited line names). Returns Map file -> [{ stage, skill, step, label }], one entry per skill.
@@ -73,7 +76,8 @@ export function cometEvidence(t, writers = new Map()) {
 /**
  * The folder is ahead of the manifest stage: it holds the main output of the ticket's own stage or a
  * later one. Returns { stage, keys } or null. Allowed cases are not flagged: a blocked ticket may carry
- * a Working Fallback spec, and a ticket left IN_REVIEW with a BLOCKED verdict is waiting for its fix pass.
+ * a Working Fallback spec, a ticket left IN_REVIEW with a BLOCKED verdict is waiting for its fix pass,
+ * and a phased ticket's build and review evidence belongs to a finished phase while another is unbuilt.
  */
 export function aheadOf(t, stageOrder, writers) {
   const at = stageOrder.indexOf(cometStage(t));
@@ -84,6 +88,8 @@ export function aheadOf(t, stageOrder, writers) {
     if (!e.proof || !e.present) continue;
     if (isBlocked(t) && t.workingFallback && e.stage === 'design') continue;
     if (e.key === 'review' && t.reviewVerdict === 'BLOCKED') continue;
+    // A handover and a review from an earlier phase do not finish a ticket with phases still to build.
+    if (phasesLeft(t).length && (e.stage === 'build' || e.stage === 'review')) continue;
     const s = stageOrder.indexOf(e.stage);
     if (s >= at) {
       top = Math.max(top, s);

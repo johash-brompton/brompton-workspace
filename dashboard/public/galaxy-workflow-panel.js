@@ -16,7 +16,7 @@ import {
   workflowStepKind,
 } from './galaxy-model.js';
 import { empty, filterBox, groupHead, kv, pill, reasonBlock, renderView } from './galaxy-panel.js';
-import { COMET_COLORS, aheadOf, cometEvidence, cometStage, groupComets, isBlocked, isFinished } from './galaxy-comets.js';
+import { COMET_COLORS, aheadOf, cometEvidence, cometStage, groupComets, isBlocked, isFinished, phasesLeft } from './galaxy-comets.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -340,6 +340,14 @@ export function cometView(model, t, { writers, stageOrder, colorOf }) {
     const what = ahead.keys.map((k) => (k.includes('.') ? `<code>${esc(k)}</code>` : esc(k.toLowerCase()))).join(' and ');
     notices.push(`<div class="gp-reason gp-ahead"><div>The folder already has ${what}, so <b>${esc(idx.get(ahead.stage)?.name || ahead.stage)}</b> looks done, but the manifest still says <code>${esc(t.workflowStage)}</code>. Check whether the stage should move on.</div></div>`);
   }
+  const left = new Set(phasesLeft(t));
+  const phases = (t.phases || []).length
+    ? `<div class="gp-group">${groupHead('Phases', `${t.phases.length - left.size}/${t.phases.length} built`)}${t.phases
+      .map((p) => `<div class="gp-evidence${left.has(p) ? '' : ' ok'}"><span class="gp-ev-mark">${left.has(p) ? '·' : '✓'}</span>
+        <span class="gp-ev-name">${esc(p.key)}</span><span class="gp-ev-by">${esc(p.status || 'no status')}${p.waitingOn.length ? ` · waiting on ${esc(p.waitingOn.join(', '))}` : ''}</span></div>`)
+      .join('')}
+      ${left.size ? '<p class="gp-foot">The stage stays where it is until every phase is built, so a handover or review below can belong to an earlier phase.</p>' : ''}</div>`
+    : '';
   const next = t.next;
   const nextHtml = next?.command
     ? `<div class="gp-next-cmd"><code>${esc(next.command)}</code><button type="button" class="gp-btn primary" data-copy="${esc(next.command)}">Copy</button></div>
@@ -364,6 +372,7 @@ export function cometView(model, t, { writers, stageOrder, colorOf }) {
     .join('');
   const html = `${notices.join('')}
     <div class="gp-group"><div class="gp-group-head">Next command</div>${nextHtml}</div>
+    ${phases}
     <div class="gp-group">${groupHead('What the folder proves', `${present}/${evidence.length}`)}${rows}
       <p class="gp-foot">Read from .scratch/work/${esc(t.id)}/. Each link opens the checklist step whose cited line writes that file. Which steps a run actually finished is not recorded yet; that waits on the Run Ledger (W4), so this lists files, not steps.</p></div>`;
   return {
