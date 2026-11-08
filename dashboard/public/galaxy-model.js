@@ -685,16 +685,49 @@ export function initialMode(saved) {
   return GALAXY_MODES.some((m) => m.mode === saved) ? saved : 'system';
 }
 
-/** What each kind of workflow line means, with its colour and flow, in legend order. */
-export const WORKFLOW_EDGE_KINDS = [
-  { kind: 'handoff', label: 'Hands the ticket on', color: '#ffe28a', flow: 'next' },
-  { kind: 'delegates', label: 'Delegates to a subagent', color: '#8fb4ff', flow: 'push' },
-  { kind: 'writes', label: 'Writes an artifact, wiki page or code', color: '#9dffb0', flow: 'push' },
-  { kind: 'reads', label: 'Reads Jira or product code', color: '#6bc7ff', flow: 'pull' },
-  { kind: 'uses', label: 'Runs the writing pass', color: '#c9a8ff', flow: 'push' },
-  { kind: 'runs', label: 'Starts it', color: '#b48cff', flow: 'push' },
-  { kind: 'blocked', label: 'Blocked by a guard', color: '#ff5f6d', flow: 'blocked' },
+/**
+ * The workflow map's overview layers. Only one shows at a time, so the overview is never all 90-odd
+ * lines at once: Journey is the road and the hand-offs, Data what the stages read and write, Safety
+ * what agents may not do and who does it instead.
+ */
+export const WORKFLOW_LAYERS = [
+  { id: 'journey', label: 'Journey', color: '#ffcf6b' },
+  { id: 'data', label: 'Data', color: '#9dffb0' },
+  { id: 'safety', label: 'Safety', color: '#ff5f6d' },
 ];
+
+/** What each kind of workflow line means, with its colour, flow and layer, in legend order. */
+export const WORKFLOW_EDGE_KINDS = [
+  { kind: 'handoff', label: 'Hands the ticket on', color: '#ffe28a', flow: 'next', layer: 'journey' },
+  { kind: 'delegates', label: 'Delegates to a subagent', color: '#8fb4ff', flow: 'push', layer: 'data' },
+  { kind: 'writes', label: 'Writes an artifact, wiki page or code', color: '#9dffb0', flow: 'push', layer: 'data' },
+  { kind: 'reads', label: 'Reads Jira or product code', color: '#6bc7ff', flow: 'pull', layer: 'data' },
+  { kind: 'uses', label: 'Runs the writing pass', color: '#c9a8ff', flow: 'push', layer: 'data' },
+  { kind: 'runs', label: 'Starts it', color: '#b48cff', flow: 'push', layer: 'journey' },
+  { kind: 'blocked', label: 'Blocked by a guard', color: '#ff5f6d', flow: 'blocked', layer: 'safety' },
+  { kind: 'you', label: 'You do it instead', color: '#d9c5ff', flow: 'push', layer: 'safety' },
+];
+
+/** The layer a workflow line belongs to: its own `layer` when the map names one, else its kind's. */
+export function workflowEdgeLayer(edge) {
+  return edge?.layer || WORKFLOW_EDGE_KINDS.find((k) => k.kind === edge?.kind)?.layer || 'journey';
+}
+
+/** The remembered layer when it is valid, else Journey. */
+export function initialWorkflowLayer(saved) {
+  return WORKFLOW_LAYERS.some((l) => l.id === saved) ? saved : 'journey';
+}
+
+/**
+ * Where a stage-to-stage line bends on the flat workflow overview, as a sign on the z axis
+ * (screen up is -z). Lines back to an earlier stage bend below the road, forward shortcuts above
+ * it, and every other line keeps the default upward arc (0).
+ */
+export function workflowBend(galaxy, edge) {
+  const order = new Map((galaxy.systems || []).filter((s) => s.kind === 'stage').map((s) => [s.id, s.order]));
+  if (!order.has(edge.from) || !order.has(edge.to) || edge.from === edge.to) return 0;
+  return order.get(edge.to) < order.get(edge.from) ? 1 : -1;
+}
 
 /** Moon kinds: a skill's checklist steps, or a page's sections. */
 export const WORKFLOW_STEP_KINDS = [

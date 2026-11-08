@@ -55,7 +55,11 @@ import {
   GALAXY_MODES,
   initialMode,
   WORKFLOW_EDGE_KINDS,
+  WORKFLOW_LAYERS,
   WORKFLOW_STEP_KINDS,
+  initialWorkflowLayer,
+  workflowBend,
+  workflowEdgeLayer,
 } from './galaxy-model.js';
 import { renderPanel, wirePanel } from './galaxy-panel.js';
 import { renderWorkflowPanel } from './galaxy-workflow-panel.js';
@@ -79,6 +83,8 @@ const PANEL_SPACE = 424;
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+// Workflow stages are numbered in their labels, so the order reads without following the road.
+const labelText = (n) => (n.kind === 'stage' && n.order ? `${n.order} · ${n.name}` : n.name);
 
 /** The System | Workflow switch. Each map has its own copy, so it sits in that map's top bar. */
 function modeSwitch(mode) {
@@ -108,30 +114,43 @@ function systemLegend() {
       </div>`;
 }
 
-function workflowLegend(galaxy) {
-  const stages = galaxy.systems.filter((s) => s.kind === 'stage');
+/** The workflow legend names only what the active layer draws, plus the moons you see after flying in. */
+function workflowLegend(layer) {
+  const kinds = WORKFLOW_EDGE_KINDS.filter((k) => k.layer === layer);
+  const extra = {
+    journey: `<span class="solid" style="border-color:#ffe9b0;border-top-width:4px"></span>Next stage on the road
+      <span class="note">Arcs below the road go back; arcs above it skip a stage.</span>`,
+    data: '<span class="note">Each line is one cited step. Many lines between two stars read as one bright band.</span>',
+    safety: '<span class="ring" style="border-color:#ff5f6d"></span>Fence: what agents may not do there',
+  }[layer];
   return `
       <div class="row">
-      <span class="note">Stages:</span>
-      ${stages.map((s) => `<span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)}`).join('\n      ')}
+      ${kinds.map((k) => `<span class="solid" style="border-color:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
+      ${extra}
       </div>
       <div class="row files">
-      <span class="note">Moons:</span>
+      <span class="note">Inside a stage:</span>
       ${WORKFLOW_STEP_KINDS.map((k) => `<span class="dot" style="background:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
-      </div>
-      <div class="row">
-      <span class="note">Lines:</span>
-      ${WORKFLOW_EDGE_KINDS.map((k) => `<span class="solid" style="border-color:${k.color}"></span>${esc(k.label)}`).join('\n      ')}
       </div>`;
 }
 
-function buildShell(root, galaxy) {
+const WORKFLOW_HINT = 'Hover a star to see all its lines · click to fly in · drag to orbit · Esc to go back out';
+
+function buildShell(root, galaxy, layer) {
   const workflow = galaxy.mode === 'workflow';
+  const firstTour = (galaxy.tours || [])[0];
   root.innerHTML = `
     <div class="galaxy-stage"></div>
+    <div class="galaxy-notes" aria-hidden="true"></div>
     <div class="galaxy-labels" aria-hidden="true"></div>
     <div class="galaxy-topbar">
       ${modeSwitch(workflow ? 'workflow' : 'system')}
+      ${workflow ? `<div class="galaxy-layers" role="radiogroup" aria-label="Which lines to show">${WORKFLOW_LAYERS.map(
+        (l) => `<button type="button" role="radio" data-galaxy-layer="${l.id}" aria-checked="${l.id === layer}"><span class="dot" style="background:${l.color}"></span>${esc(l.label)}</button>`
+      ).join('')}</div>` : ''}
+      ${workflow && firstTour ? `<div class="galaxy-intro" hidden>New here? Follow one story from Jira to merged code.
+        <button type="button" class="galaxy-btn primary" data-intro-tour="${esc(firstTour.id)}">Start the tour</button>
+        <button type="button" class="x" data-intro-close aria-label="Dismiss">✕</button></div>` : ''}
       <div class="galaxy-search">
         <input type="search" placeholder="${workflow ? 'Jump to… (e.g. refine-story)' : 'Jump to… (e.g. useRandem)'}" aria-label="${workflow ? 'Jump to a stage, skill, subagent or step' : 'Jump to a system, domain or file'}" autocomplete="off" />
         <div class="galaxy-search-results hidden" role="listbox"></div>
@@ -172,13 +191,17 @@ function buildShell(root, galaxy) {
         <span class="galaxy-tour-keys">← → to step · Esc to exit</span>
       </div>
     </section>
-    <div class="galaxy-legend">${workflow ? workflowLegend(galaxy) : systemLegend()}
-      <div class="hint">Drag to orbit · right-drag to pan · scroll to zoom · click to fly in · Esc to go back out</div>
+    <div class="galaxy-legend"><div class="galaxy-legend-rows">${workflow ? workflowLegend(layer) : systemLegend()}</div>
+      <div class="hint">${workflow ? WORKFLOW_HINT : 'Drag to orbit · right-drag to pan · scroll to zoom · click to fly in · Esc to go back out'}</div>
     </div>
     <aside class="galaxy-panel"><p class="galaxy-muted">Loading the galaxy map…</p></aside>`;
   return {
     stage: root.querySelector('.galaxy-stage'),
     labels: root.querySelector('.galaxy-labels'),
+    notes: root.querySelector('.galaxy-notes'),
+    layers: root.querySelector('.galaxy-layers'),
+    intro: root.querySelector('.galaxy-intro'),
+    legendRows: root.querySelector('.galaxy-legend-rows'),
     search: root.querySelector('.galaxy-search input'),
     results: root.querySelector('.galaxy-search-results'),
     crumbs: root.querySelector('.galaxy-crumbs'),
@@ -316,12 +339,25 @@ function ticketNote(model, overlay, state, id) {
 // Scene
 // ---------------------------------------------------------------------------
 
+const LAYER_KEY = 'galaxy-workflow-layer';
+const INTRO_KEY = 'galaxy-workflow-intro-done';
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine for this visit */ } },
+};
+
 function createGalaxy(root, galaxy) {
-  const ui = buildShell(root, galaxy);
-  const model = buildIndex(galaxy);
   const workflow = galaxy.mode === 'workflow';
+  let layer = initialWorkflowLayer(store.get(LAYER_KEY));
+  const ui = buildShell(root, galaxy, layer);
+  const model = buildIndex(galaxy);
   const HOME = galaxy.home ? new THREE.Vector3(galaxy.home[0], 0, galaxy.home[1]) : HOME_TARGET;
   const showPanel = workflow ? renderWorkflowPanel : renderPanel;
+  // The workflow overview looks almost straight down (homeTilt degrees off vertical), so the lanes,
+  // the road and the captions read like a diagram. Flying into a star tilts back to the usual angle.
+  const DEFAULT_DIR = new THREE.Vector3(0, 750, 1110).normalize();
+  const tiltRad = THREE.MathUtils.degToRad(galaxy.homeTilt ?? 0);
+  const HOME_DIR = workflow && galaxy.homeTilt != null ? new THREE.Vector3(0, Math.cos(tiltRad), Math.sin(tiltRad)) : DEFAULT_DIR;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -335,7 +371,8 @@ function createGalaxy(root, galaxy) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.autoRotate = true;
+  // The workflow overview holds still: turning it would turn the captions and lanes with it.
+  controls.autoRotate = !workflow;
   controls.autoRotateSpeed = 0.25;
   controls.minDistance = 15;
   controls.maxDistance = 5000;
@@ -415,6 +452,97 @@ function createGalaxy(root, galaxy) {
     const color = s.color || (s.kind === 'repo' ? REPO_COLORS[s.id] || COLORS.repo : COLORS[s.kind] || COLORS.external);
     const big = s.kind === 'repo' || s.kind === 'stage';
     makeNode(s.id, new THREE.Vector3(x, y, z), s.radius || (s.kind === 'repo' ? 34 : 20), color, big ? 5 : 6);
+    // The one stage that edits product code wears a gold dashed ring.
+    if (s.mode === 'ship') {
+      const n = nodes.get(s.id);
+      n.ship = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex, color: '#ffcf6b', transparent: true, depthWrite: false }));
+      n.ship.scale.setScalar(n.radius * 3);
+      n.group.add(n.ship);
+    }
+  }
+
+  // ---- workflow overview: lanes, the road, guardrail fences and the notes drawn over them ----
+  const wf = { lanes: [], road: [], fences: [], notes: [], glints: null, fade: 1 };
+  /** A note drawn over the map on the overview: placed at a world point, or just under a star (`node`). */
+  function addNote(cls, html, pos, opts = {}) {
+    const el = document.createElement('div');
+    el.className = `galaxy-note ${cls}`;
+    el.innerHTML = html;
+    ui.notes.appendChild(el);
+    wf.notes.push({ el, pos, layer: opts.layer || null, below: opts.below || 0, anchor: opts.anchor || 'center', node: opts.node || null });
+  }
+  if (workflow) buildWorkflowOverview();
+  function buildWorkflowOverview() {
+    const xs = galaxy.systems.map((s) => (s.layout || [0])[0]);
+    const x0 = Math.min(...xs) - 260;
+    const x1 = Math.max(...xs) + 260;
+    const note = addNote;
+    // Lanes: faint bands that group the stars into who starts it, the journey, and what is read and written.
+    for (const l of galaxy.lanes || []) {
+      const depth = l.z[1] - l.z[0];
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(x1 - x0, depth),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.025, depthWrite: false, side: THREE.DoubleSide })
+      );
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.set((x0 + x1) / 2, -2, (l.z[0] + l.z[1]) / 2);
+      scene.add(plane);
+      wf.lanes.push(plane);
+      note('lane-lbl', esc(l.name), new THREE.Vector3(x0 + 24, 0, l.z[0] + 26), { anchor: 'left' });
+    }
+    // The road: a thick tube from each stage to the next, an arrowhead, and the label of what moves the ticket on.
+    const tubeArrow = new THREE.ConeGeometry(11, 26, 16);
+    tubeArrow.rotateX(Math.PI / 2);
+    for (const s of galaxy.road || []) {
+      const a = nodes.get(s.from);
+      const b = nodes.get(s.to);
+      if (!a || !b) continue;
+      const dir = b.pos.clone().sub(a.pos).normalize();
+      const start = a.pos.clone().addScaledVector(dir, a.radius + 14);
+      const end = b.pos.clone().addScaledVector(dir, -(b.radius + 30));
+      const color = s.stale ? COLORS.warn : a.color;
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.LineCurve3(start, end), 1, 4.5, 10, false),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })
+      );
+      const tip = new THREE.Mesh(tubeArrow, new THREE.MeshBasicMaterial({ color, transparent: true }));
+      tip.position.copy(end).addScaledVector(dir, 10);
+      tip.lookAt(tip.position.clone().add(dir));
+      scene.add(tube, tip);
+      wf.road.push({ s, tube, tip, start, end });
+      const mid = start.clone().lerp(end, 0.5);
+      note(`road-lbl${s.stale ? ' stale' : ''}`, esc(s.label), mid, { below: -16, layer: 'journey' });
+    }
+    // Two glints travel each stretch, so the road reads as one direction at a glance.
+    if (wf.road.length) {
+      wf.glints = new THREE.Points(
+        new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(wf.road.length * 2 * 3), 3)),
+        new THREE.PointsMaterial({ map: sparkTexture(), size: 9, sizeAttenuation: false, color: '#fffbe8', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+      );
+      wf.glints.frustumCulled = false;
+      scene.add(wf.glints);
+    }
+    // Stage captions: the main command, what the stage produces, and whether it may edit code.
+    for (const s of galaxy.systems.filter((x) => x.kind === 'stage' && (x.command || x.produces))) {
+      const mode = s.mode === 'ship' ? '<span class="mode ship">Ship: edits code</span>' : s.mode ? '<span class="mode">Scout: read-only</span>' : '';
+      note('stage-cap', `${s.command ? `<div class="cmd">${esc(s.command)}</div>` : ''}${s.produces ? `<div>→ ${esc(s.produces)}</div>` : ''}${mode}`,
+        nodes.get(s.id).pos, { node: s.id, below: 1 });
+    }
+    // Fences: a red dashed circle round each guarded station, shown on the Safety layer.
+    for (const s of galaxy.systems.filter((x) => x.fence)) {
+      const n = nodes.get(s.id);
+      const R = 150;
+      const pts = [];
+      for (let i = 0; i <= 96; i++) pts.push(new THREE.Vector3(Math.cos((i / 96) * Math.PI * 2) * R, 0, Math.sin((i / 96) * Math.PI * 2) * R).add(n.pos));
+      const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: '#ff5f6d', dashSize: 14, gapSize: 9, transparent: true }));
+      ring.computeLineDistances();
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 64), new THREE.MeshBasicMaterial({ color: '#ff5f6d', transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.copy(n.pos).add(new THREE.Vector3(0, -1, 0));
+      scene.add(ring, disc);
+      wf.fences.push({ ring, disc });
+      note('fence-lbl', `<b>🔒 ${esc(s.fence.title)}</b>${esc(s.fence.detail)}`, n.pos, { node: s.id, below: 1, layer: 'safety' });
+    }
   }
   const rings = [];
   for (const s of galaxy.systems) {
@@ -459,7 +587,7 @@ function createGalaxy(root, galaxy) {
     const line = new THREE.Line(geo, mat);
     line.frustumCulled = false;
     scene.add(line);
-    return { e, i, geo, mat, line, curve: new THREE.QuadraticBezierCurve3() };
+    return { e, i, geo, mat, line, curve: new THREE.QuadraticBezierCurve3(), bend: workflow ? workflowBend(galaxy, e) : 0, layer: workflowEdgeLayer(e) };
   });
   // Each edge gets up to two lanes (one per data direction, see flowLanes). A lane carries
   // HEADS comets, each a bright head plus TAIL fading points behind it, so motion shows its way.
@@ -500,7 +628,25 @@ function createGalaxy(root, galaxy) {
       scene.add(E.stop);
     }
   }
-  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // How far a stage-to-stage line bends off the road. A quadratic curve peaks at half this, so it
+  // clears the stage captions under the road.
+  const bendOffset = (d) => 260 + d * 0.25;
+  // Each loop or shortcut off the road is labelled at its peak (one label per pair of stages).
+  if (workflow) {
+    const seenLoop = new Set();
+    for (const E of edges) {
+      const e = E.e;
+      const text = e.short || e.label;
+      if (!E.bend || e.kind !== 'handoff' || e.onRoad || seenLoop.has(`${e.from}|${e.to}`) || seenLoop.has(text)) continue;
+      seenLoop.add(`${e.from}|${e.to}`).add(text);
+      const a = nodes.get(e.from).pos;
+      const b = nodes.get(e.to).pos;
+      const peak = a.clone().lerp(b, 0.5);
+      peak.z += (E.bend * bendOffset(a.distanceTo(b))) / 2;
+      addNote('road-lbl loop-lbl', esc(text), peak, { below: E.bend > 0 ? 14 : -14, layer: 'journey' });
+    }
+  }
+  const reduceMotion =typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- focused domain: file planets (instanced) and file links ----
   const emptyFiles = () => ({
@@ -661,7 +807,7 @@ function createGalaxy(root, galaxy) {
       const n = nodeInfo(id);
       el = document.createElement('div');
       el.className = `galaxy-lbl ${n.level === LEVEL.SYSTEM ? n.kind : n.level}${stale.has(id) ? ' stale' : ''}${n.ghost ? ' ghost' : ''}`;
-      el.textContent = n.name;
+      el.textContent = labelText(n);
       if (n.level === LEVEL.DOMAIN && nodes.has(id)) el.style.color = tint(nodes.get(id).color, 0.55);
       el.style.display = 'none';
       ui.labels.appendChild(el);
@@ -685,8 +831,8 @@ function createGalaxy(root, galaxy) {
   function posOf(id) {
     return nodes.get(id)?.pos || files.pos.get(id) || files.ghostPos.get(id) || null;
   }
-  function flyTo(point, dist) {
-    const dir = camera.position.clone().sub(controls.target).normalize();
+  function flyTo(point, dist, angle = null) {
+    const dir = angle ? angle.clone() : camera.position.clone().sub(controls.target).normalize();
     if (dir.lengthSq() < 0.1) dir.set(0, 0.5, 1).normalize();
     fly.tgt.copy(point);
     fly.pos.copy(point).add(dir.multiplyScalar(dist));
@@ -702,15 +848,17 @@ function createGalaxy(root, galaxy) {
       if (note) ui.panel.insertAdjacentHTML('afterbegin', note);
     }
     renderCrumbs(model, selected, ui.crumbs);
-    controls.autoRotate = !selected && !overlay.data;
+    controls.autoRotate = !workflow && !selected && !overlay.data;
     if (!selected && overlay.data) {
       // Frame the footprint: the one system it touches, or the whole galaxy when it spans several.
       const systems = galaxy.systems.filter((s) => overlay.state.lit.has(s.id));
       if (systems.length === 1) return flyTo(nodes.get(systems[0].id).pos, flyDistance(model, systems[0].id));
     }
-    if (!selected) return flyTo(HOME, galaxy.homeDistance || flyDistance(model, null));
+    // On the workflow map, going home always returns to the readable top-down angle, and flying into
+    // a star from there tilts back to the usual 3D angle so its parts and moons show depth.
+    if (!selected) return flyTo(HOME, galaxy.homeDistance || flyDistance(model, null), workflow ? HOME_DIR : null);
     const p = posOf(selected);
-    if (p) flyTo(p, flyDistance(model, selected));
+    if (p) flyTo(p, flyDistance(model, selected), workflow ? DEFAULT_DIR : null);
   }
 
   const wireGo = (el) =>
@@ -733,6 +881,25 @@ function createGalaxy(root, galaxy) {
   // Hovering a row in the panel lights that node on the map, the same as hovering it in 3D.
   wirePanel(ui.panel, { onHover: (id) => { hover = id && model.idx.has(id) ? id : null; } });
   wireGo(ui.crumbs);
+
+  // Workflow layers (Journey, Data, Safety): one at a time, remembered per browser.
+  ui.layers?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-galaxy-layer]');
+    if (!b) return;
+    layer = initialWorkflowLayer(b.dataset.galaxyLayer);
+    store.set(LAYER_KEY, layer);
+    ui.layers.querySelectorAll('[data-galaxy-layer]').forEach((x) => x.setAttribute('aria-checked', String(x.dataset.galaxyLayer === layer)));
+    ui.legendRows.innerHTML = workflowLegend(layer);
+  });
+  // First visit to the workflow map: offer the story tour once.
+  if (ui.intro && !store.get(INTRO_KEY)) ui.intro.hidden = false;
+  ui.intro?.addEventListener('click', (ev) => {
+    const start = ev.target.closest('[data-intro-tour]');
+    if (!start && !ev.target.closest('[data-intro-close]')) return;
+    ui.intro.hidden = true;
+    store.set(INTRO_KEY, '1');
+    if (start) startTour(start.dataset.introTour);
+  });
 
   // Jump-to search with a small result list (many files share names such as index.ts).
   let hits = [];
@@ -1023,8 +1190,10 @@ function createGalaxy(root, galaxy) {
   const ro = new ResizeObserver(() => resize());
   ro.observe(root);
   resize();
-  // The same viewing angle as before, scaled when a map asks to start further out.
-  camera.position.copy(HOME).add(new THREE.Vector3(0, 750, 1110).multiplyScalar((galaxy.homeDistance || 1350) / 1350));
+  // The same viewing angle as before, scaled when a map asks to start further out. The workflow map
+  // starts at its own tilt.
+  if (workflow && galaxy.homeTilt != null) camera.position.copy(HOME).addScaledVector(HOME_DIR, galaxy.homeDistance || 1350);
+  else camera.position.copy(HOME).add(new THREE.Vector3(0, 750, 1110).multiplyScalar((galaxy.homeDistance || 1350) / 1350));
   controls.target.copy(HOME);
   go(null);
 
@@ -1084,6 +1253,7 @@ function createGalaxy(root, galaxy) {
       n.halo.material.opacity = a * 0.9 * (id === files.domain ? 1 - 0.6 * fileAlpha : 1);
       if (n.ring) n.ring.material.opacity = a * (0.75 + 0.25 * Math.sin(t * 2.2));
       if (n.ticket) n.ticket.material.opacity = n.alpha * (0.6 + 0.35 * Math.sin(t * 1.6));
+      if (n.ship) n.ship.material.opacity = a * (0.55 + 0.35 * Math.sin(t * 1.8));
       n.group.visible = n.alpha > 0.02;
       n.core.scale.setScalar(n.radius * n.shrink * (selected === id ? 1.25 + 0.08 * Math.sin(t * 4) : 1));
       n.halo.scale.setScalar(n.radius * n.shrink * n.haloScale);
@@ -1151,7 +1321,10 @@ function createGalaxy(root, galaxy) {
       const b = end(e.to, e.toDomain, e.toFile);
       // A higher arc keeps lines off the sun and its orbit when the ends slide out to domains.
       const mid = a.clone().add(b).multiplyScalar(0.5);
-      mid.y += a.distanceTo(b) * 0.28;
+      // On the flat workflow map a line between two stages bends sideways off the road instead:
+      // back to an earlier stage below it, a forward shortcut above it.
+      if (E.bend) mid.z += E.bend * bendOffset(a.distanceTo(b));
+      else mid.y += a.distanceTo(b) * 0.28;
       E.curve.v0.copy(a);
       E.curve.v1.copy(mid);
       E.curve.v2.copy(b);
@@ -1173,8 +1346,12 @@ function createGalaxy(root, galaxy) {
       const sharp = hover || (selected && model.idx.get(selected)?.level !== LEVEL.SYSTEM ? selected : null);
       const on = touring ? lit : sharp ? edgeTouches(e, sharp) : false;
       const resting = !touring && !sharp && edgeTouches(e, focus);
-      E.mat.opacity = lit ? 1 : on ? 0.8 : resting ? 0.4 : touring && edgeTouches(e, focus) ? 0.22 : 0.06;
-      const strength = lit ? 1.3 : on ? 1 : resting ? 0.45 : 0.05;
+      // Workflow layers: a line shows when it is in the active layer (and not already drawn as the road),
+      // or when the hovered or selected star is one of its ends, whatever layer it is in.
+      const shown = !workflow || lit || on || (selected && edgeTouches(e, selected)) || (E.layer === layer && !e.onRoad);
+      E.mat.opacity = !shown ? 0 : lit ? 1 : on ? 0.8 : resting ? (workflow && E.layer === layer ? 0.65 : 0.4) : touring && edgeTouches(e, focus) ? 0.22 : 0.06;
+      const strength = !shown ? 0 : lit ? 1.3 : on ? 1 : resting ? 0.45 : 0.05;
+      E.line.visible = shown;
       sparkColor.copy(e.verified && !e.stale ? verifiedSpark : warnSpark);
       // Reduced motion: comets hold still; the arrowheads still show the direction.
       const clockT = reduceMotion ? 0 : t / 2.6;
@@ -1214,9 +1391,63 @@ function createGalaxy(root, galaxy) {
     }
     sparkPos.needsUpdate = true;
     sparkCol.needsUpdate = true;
+    if (workflow) updateOverview(t, dt);
 
     renderer.render(scene, camera);
     placeLabels(rel);
+    if (workflow) placeNotes(rel);
+  }
+
+  // The overview's own pieces fade out when you fly into a star, start a tour or open a ticket,
+  // and the road dims when another layer is showing so it still gives your bearings.
+  function updateOverview(t, dt) {
+    const overview = !selected && !tour.current && !overlay.data;
+    wf.fade += ((overview ? 1 : 0) - wf.fade) * (1 - Math.exp(-dt / 0.18));
+    const journey = layer === 'journey';
+    const roadA = (journey ? 0.92 : 0.22) * (0.35 + 0.65 * wf.fade);
+    for (const r of wf.road) {
+      r.tube.material.opacity = roadA;
+      r.tip.material.opacity = roadA;
+    }
+    if (wf.glints) {
+      const pos = wf.glints.geometry.attributes.position;
+      wf.road.forEach((r, i) => {
+        for (let h = 0; h < 2; h++) {
+          const k = reduceMotion ? 0.25 + h * 0.5 : (t / 3.2 + h / 2 + i * 0.13) % 1;
+          const p = r.start.clone().lerp(r.end, k);
+          pos.setXYZ(i * 2 + h, p.x, p.y + 1, p.z);
+        }
+      });
+      pos.needsUpdate = true;
+      wf.glints.material.opacity = journey ? wf.fade : 0.15 * wf.fade;
+    }
+    const safety = layer === 'safety' ? 0.4 + 0.6 * wf.fade : 0;
+    for (const f of wf.fences) {
+      f.ring.material.opacity = safety * 0.95;
+      f.disc.material.opacity = safety * 0.08;
+      f.ring.visible = f.disc.visible = safety > 0.01;
+    }
+    for (const l of wf.lanes) l.material.opacity = 0.025 * wf.fade;
+  }
+
+  function placeNotes(rel) {
+    for (const n of wf.notes) {
+      const a = wf.fade * (n.layer && n.layer !== layer ? 0 : 1) * (rel && n.node && !rel.has(n.node) ? 0.3 : 1);
+      if (a < 0.02) { n.el.style.display = 'none'; continue; }
+      projected.copy(n.pos).project(camera);
+      if (projected.z > 1) { n.el.style.display = 'none'; continue; }
+      let x = ((projected.x + 1) / 2) * width;
+      let y = ((1 - projected.y) / 2) * height;
+      if (n.node) {
+        // Clear the star's own radius on screen, so the caption sits just under it at any zoom.
+        const g = nodes.get(n.node);
+        y += Math.min(60, (g.radius * pxPerUnit) / Math.max(1, camera.position.distanceTo(g.pos))) + 6;
+      } else y += n.below;
+      n.el.style.display = '';
+      n.el.style.opacity = String(a);
+      const shift = n.anchor === 'left' ? 'translate(0, -50%)' : n.node ? 'translate(-50%, 0)' : 'translate(-50%, -50%)';
+      n.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) ${shift}`;
+    }
   }
 
   function placeLabels(rel) {
@@ -1246,7 +1477,7 @@ function createGalaxy(root, galaxy) {
       const fontW = n.level === LEVEL.SYSTEM ? 7.6 : n.level === LEVEL.DOMAIN ? 6.4 : 5.9;
       const planned = overlay.state.lit.has(id) || n.ghost;
       const priority = id === hover ? 4 : id === selected ? 3 : n.level === LEVEL.SYSTEM || planned ? 2 : 1;
-      items.push({ id, x, y, r: radiusPx + 3, w: n.name.length * fontW + 12, h: 18, priority, a: a * (rel && !rel.has(id) ? 0.35 : 1) });
+      items.push({ id, x, y, r: radiusPx + 3, w: labelText(n).length * fontW + 12, h: 18, priority, a: a * (rel && !rel.has(id) ? 0.35 : 1) });
     }
     const spots = layoutLabels(items, 5);
     const keep = new Set(spots.keys());

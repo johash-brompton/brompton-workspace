@@ -24,7 +24,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WORKFLOW_EDGE_KINDS, WORKFLOW_STEP_KINDS, WORKSPACE_REPO, tint } from '../dashboard/public/galaxy-model.js';
+import { WORKFLOW_EDGE_KINDS, WORKFLOW_LAYERS, WORKFLOW_STEP_KINDS, WORKSPACE_REPO, tint } from '../dashboard/public/galaxy-model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const WORKFLOW_MAP = '.wiki/workflow.json';
@@ -32,6 +32,7 @@ export const WORKFLOW_TOURS = '.wiki/tours/workflow';
 
 const STAGE_RADIUS = 30;
 const STATION_RADIUS = 22;
+const STAGE_MODES = ['scout', 'ship'];
 const STEP_COLOR = Object.fromEntries(WORKFLOW_STEP_KINDS.map((k) => [k.kind, k.color]));
 const EDGE_KIND = Object.fromEntries(WORKFLOW_EDGE_KINDS.map((k) => [k.kind, k]));
 
@@ -227,12 +228,27 @@ export function buildWorkflowGalaxy({ root = ROOT, sha } = {}) {
   const systems = [];
   const sysColor = new Map();
   for (const s of map.stages || []) {
-    systems.push({ id: s.id, name: s.name, kind: 'stage', color: s.color, radius: STAGE_RADIUS, layout: s.layout, about: s.about, order: systems.length + 1 });
+    // command, produces and mode are the caption under the star on the overview.
+    if (s.mode && !STAGE_MODES.includes(s.mode)) errors.push(`Stage "${s.id}" has mode "${s.mode}"; use ${STAGE_MODES.join(' or ')}.`);
+    for (const cmd of String(s.command || '').split(/\s+/).filter(Boolean)) {
+      const skill = cmd.replace(/^\//, '');
+      if (map.skillStages?.[skill] !== s.id) errors.push(`Stage "${s.id}" captions ${cmd}, but skillStages does not put that skill in this stage.`);
+    }
+    systems.push({
+      id: s.id, name: s.name, kind: 'stage', color: s.color, radius: STAGE_RADIUS, layout: s.layout, about: s.about, order: systems.length + 1,
+      ...(s.command ? { command: s.command } : {}), ...(s.produces ? { produces: s.produces } : {}), ...(s.mode ? { mode: s.mode } : {}),
+    });
     sysColor.set(s.id, s.color);
   }
   for (const s of map.stations || []) {
-    systems.push({ id: s.id, name: s.name, kind: s.kind || 'station', color: s.color, radius: STATION_RADIUS, layout: s.layout, about: s.about });
+    if (s.fence && (!s.fence.title || !s.fence.detail)) errors.push(`Station "${s.id}" has a fence without a title and detail.`);
+    systems.push({ id: s.id, name: s.name, kind: s.kind || 'station', color: s.color, radius: STATION_RADIUS, layout: s.layout, about: s.about, ...(s.fence ? { fence: s.fence } : {}) });
     sysColor.set(s.id, s.color);
+  }
+  const lanes = [];
+  for (const [i, l] of (map.lanes || []).entries()) {
+    if (!l.name || !Array.isArray(l.z) || l.z.length !== 2 || !(l.z[0] < l.z[1])) errors.push(`${WORKFLOW_MAP} lane ${i + 1} needs a name and z: [top, bottom] with top < bottom.`);
+    else lanes.push({ name: l.name, z: l.z });
   }
   const systemIds = new Set(systems.map((s) => s.id));
   const domains = [];
@@ -424,14 +440,39 @@ export function buildWorkflowGalaxy({ root = ROOT, sha } = {}) {
     if (!b) errors.push(`${where}: unknown "to".`);
     if (!k) errors.push(`${where}: unknown kind "${e.kind}".`);
     if (!e.label) errors.push(`${where}: missing label.`);
+    if (e.layer && !WORKFLOW_LAYERS.some((l) => l.id === e.layer)) errors.push(`${where}: unknown layer "${e.layer}".`);
     if (!a || !b || !k) return;
     const r = resolveCite(e.cite, where);
     edges.push({
       from: a.sys, to: b.sys, ...(a.dom ? { fromDomain: a.dom } : {}), ...(b.dom ? { toDomain: b.dom } : {}),
       kind: e.kind, label: e.label, flow: k.flow, color: k.color, verified: true, cite: r.cite, stale: r.stale,
       staleness: r.stale ? { status: 'stale', commits: [], reason: r.reason, next: `Update the cite in ${WORKFLOW_MAP}.` } : { status: 'fresh', commits: [] },
+      ...(e.layer ? { layer: e.layer } : {}),
+      // A short form for the overview, where a loop's label sits on the map itself.
+      ...(e.short ? { short: e.short } : {}),
     });
   });
+
+  // ---- the road: the stages in order, each stretch cited to what moves the ticket on ----
+  const stageIds = (map.stages || []).map((s) => s.id);
+  const road = [];
+  (map.road || []).forEach((s, i) => {
+    const where = `${WORKFLOW_MAP} road ${i + 1} (${s.from} → ${s.to})`;
+    if (!stageIds.includes(s.from) || !stageIds.includes(s.to)) { errors.push(`${where}: both ends must be stages.`); return; }
+    if (!s.label) errors.push(`${where}: missing label.`);
+    const r = resolveCite(s.cite, where);
+    road.push({
+      from: s.from, to: s.to, label: s.label || '', cite: r.cite, stale: r.stale,
+      staleness: r.stale ? { status: 'stale', commits: [], reason: r.reason, next: `Update the cite in ${WORKFLOW_MAP}.` } : { status: 'fresh', commits: [] },
+    });
+  });
+  if (map.road) {
+    stageIds.slice(1).forEach((id, i) => {
+      if (!road.some((s) => s.from === stageIds[i] && s.to === id)) errors.push(`The road has no stretch from "${stageIds[i]}" to "${id}". Add one with a cite to ${WORKFLOW_MAP}.`);
+    });
+  }
+  // A hand-off that runs along a road stretch is drawn as the road on the overview, not as its own arc.
+  for (const e of edges) if (e.kind === 'handoff' && road.some((s) => s.from === e.from && s.to === e.to)) e.onRoad = true;
 
   // ---- coverage checks ----
   for (const a of agents) {
@@ -449,7 +490,10 @@ export function buildWorkflowGalaxy({ root = ROOT, sha } = {}) {
     workspaceRoot: root,
     home: map.home || [0, 0],
     homeDistance: map.homeDistance || null,
+    homeTilt: map.homeTilt ?? null,
     about: map.about,
+    lanes,
+    road,
     systems,
     domains,
     files,
@@ -518,7 +562,8 @@ function main(argv) {
   const steps = Object.values(g.files).filter((f) => f.stepKind !== 'section' && f.stepKind !== 'page').length;
   const byKind = (k) => g.edges.filter((e) => e.kind === k).length;
   console.log(`Workflow galaxy @ ${g.builtAtCommit}: ${g.systems.length} stars, ${g.domains.length} parts, ${steps} steps and checks, ${g.edges.length} lines`);
-  console.log(`  ${['handoff', 'delegates', 'writes', 'reads', 'uses', 'runs', 'blocked'].map((k) => `${byKind(k)} ${k}`).join(', ')}`);
+  console.log(`  ${WORKFLOW_EDGE_KINDS.map((k) => `${byKind(k.kind)} ${k.kind}`).join(', ')}`);
+  console.log(`  road: ${g.road.length} stretches across ${g.systems.filter((s) => s.kind === 'stage').length} stages`);
   console.log(`  ${g.tours.length} tours, ${g.tours.reduce((a, t) => a + t.stops.length, 0)} stops`);
   if (g.warnings.length) {
     console.log(`  ${g.warnings.length} warning(s):`);
