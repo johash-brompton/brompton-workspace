@@ -1179,3 +1179,27 @@
 - **Tests**: checked in the browser preview in dark and light themes at 1440px: switching by mouse and keyboard, focus returning to the button, `Esc` and click-outside closing the menu, Galaxy hiding the count, the PR alert dot, and a To do count change mirroring onto the button. No console errors.
 - **Safety core**: unchanged. No guard, hook, or `gh-policy.mjs` rule changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-08] evolve | Check the company sec-baseline skill against its latest release
+- **Mode**: `feature`
+- **Why**: The developer wants the company security scanner (`Brompton-Bicycle/brompton-sec-baseline`) inside this workflow without ever running an outdated copy. The copy installed on 30 Oct says `VERSION 0.1.0`, the same as the 5 Nov release, yet 21 shipped files differ and 10 are missing, because the installer writes only the package version. This is phase 1 of 3 (freshness gate, `/security-scan` skill, dashboard Security view).
+- **Changes**:
+  - `scripts/sec-baseline.mjs` (new): `status [--json] [--refresh]` hashes every shipped file in `~/.claude/skills/sec-baseline` the way git hashes a blob (tolerating CRLF copies) and compares it with the latest release's git tree, read with two read-only GitHub API GETs. The verdict is `current`, `outdated`, `missing`, or `unknown` (exit 0, 1, 1, 2); unknown is never treated as current. The release lookup is cached for 6 hours in `.scratch/work/_security/version.json`, and the installed folder is always re-hashed. `update` only prints the tag-pinned `npx … setup` command, because that command runs code fetched from GitHub and stays with the developer.
+  - `scripts/sec-baseline.test.mjs` (new, 10 tests, added to `npm test`): current for LF and CRLF copies, outdated for changed, missing, and leftover files, missing folder, GitHub down, cache expiry and refresh, and the pinned command. Both mutants tried (ignoring leftover files, dropping CRLF tolerance) fail the suite.
+  - `scripts/update-workspace.mjs`: prints the verdict at the end of `npm run update`. It never installs.
+  - `.gitignore`: `/.scratch/work/_security/` is per-machine state.
+- **Safety core**: unchanged. The GitHub reads are GETs that `gh-policy.mjs` already allows.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-08] evolve | Add /security-scan, a wrapper around the company sec-baseline skill
+- **Mode**: `feature`
+- **Why**: Phase 2 of 3. The developer wants to run the company scanner from this workflow and fix its findings through the normal ticket path, with no admin rights for Docker or WSL yet, and without forking the company skill.
+- **Layer 3 Files Updated**:
+  - `.cursor/skills/security-scan/SKILL.md` (new, Tier Standard, Scout): Step 0 stops on anything but `current` from `scripts/sec-baseline.mjs status`. Step 1 records the scanned branch, `HEAD`, and `origin/dev`. Step 2 reads the installed company `SKILL.md` at run time and follows its steps 1 to 6, with Brompton answers for `deps` (a dashboard bot run answers no), the NVD key (the developer's own terminal), and runtime versions. Step 3 writes `.scratch/work/_security/<repo>.json`. Step 4 groups open P0/P1 findings into fix units. Step 5 opens chosen units as numeric `SEC-<n>` folders with `sec-baseline-findings.json` and a schema-valid `SECURITY` manifest at `REFINING`, then hands off to `/triage-bug SEC-<n> --advisory`.
+  - `.cursor/skills/triage-bug/SKILL.md`: advisory mode takes `sec-baseline-findings.json` as its intake and uses the scanner's `scan --only` as the verification step.
+  - `AGENTS.md` §1.1 and §6, and `.cursor/rules/00-core-colleague-and-safety.mdc` §1: `/security-scan` is listed, and the one product-repo write it causes (`<repo>/.sec-baseline/`, through the company CLI only) is named.
+  - `README.md`, `USAGE_GUIDE.md` (new "Stage 2b (security)" section, cheat-sheet row, drawer count).
+  - `dashboard/server.mjs`: `SKILL_CATALOG` entry, copy-only. It has no `SKILL_AGENT_PROFILE`, because the company scan needs the developer to answer its approval gate, which a headless bot run cannot do well.
+- **Not verified yet**: a full scan through the skill. It waits on the developer updating the installed scanner, which Step 0 correctly refuses to skip.
+- **Safety core**: unchanged. No guard, hook, or `gh-policy.mjs` rule changed.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75).

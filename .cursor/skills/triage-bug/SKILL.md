@@ -9,7 +9,7 @@ Executes Brompton's **Bug Triage & Root Cause Analysis** workflow in **Scout Mod
 
 Aliases: `/triage-bug BS-XXXX` | `/bug-triage BS-XXXX` | `/triage-bug SEC-<advisory-id> --advisory`
 
-**Advisory mode** (`--advisory`, or any `ticketType: "SECURITY"` work such as a CVE or vendor security alert): the folder is `.scratch/work/SEC-<advisory-id>/`, the brief comes from `_templates/advisory-brief.template.md` instead of `bug-brief.template.md`, and Stage 5 traces the exposure path and fills the runtime and dependency inventory from `codebase-navigator` step 2.5 at `origin/dev`. Skip the Jira read and the Jira baseline (Steps 1 and 8) when no Jira ticket exists; read the advisory URL instead. Every other stage, gate, and audit still applies.
+**Advisory mode** (`--advisory`, or any `ticketType: "SECURITY"` work such as a CVE or vendor security alert): the folder is `.scratch/work/SEC-<advisory-id>/`, the brief comes from `_templates/advisory-brief.template.md` instead of `bug-brief.template.md`, and Stage 5 traces the exposure path and fills the runtime and dependency inventory from `codebase-navigator` step 2.5 at `origin/dev`. Skip the Jira read and the Jira baseline (Steps 1 and 8) when no Jira ticket exists; read the advisory URL instead. When the folder holds `sec-baseline-findings.json` (opened by `/security-scan`), that file is the intake: read each `findingIds` entry from `<repo>/.sec-baseline/<runDir>/report.json` and its advisories, keep the manifest `/security-scan` wrote, and make the scanner's `scan --only <scanner>` re-run the verification step. Every other stage, gate, and audit still applies.
 
 ## 1. Model Fit & Frontier Escalation Banner
 Always output this banner first:
