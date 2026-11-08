@@ -23,27 +23,36 @@
         </div>
       </div>
 
-      <nav class="nav-tabs" role="tablist" aria-label="Workspace Views">
-        <button class="nav-tab active" data-view="tickets" role="tab">
-          Tickets
-          <span class="tab-pill" id="navTicketCount">0</span>
+      <!-- View switcher: one button naming the open view; the five views sit in its menu. -->
+      <div class="view-switcher" id="viewSwitcher">
+        <button type="button" class="view-switcher-btn" id="viewSwitcherBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewSwitcherMenu" title="Switch view">
+          <span class="view-switcher-label" id="viewSwitcherLabel">Tickets</span>
+          <span class="tab-pill" id="viewSwitcherCount">0</span>
+          <span class="view-switcher-alert hidden" id="viewSwitcherAlert" aria-hidden="true"></span>
+          <svg class="view-switcher-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <button class="nav-tab" data-view="wiki" role="tab">
-          Knowledge base
-          <span class="tab-pill" id="navWikiCount">0</span>
-        </button>
-        <button class="nav-tab" data-view="todos" role="tab">
-          To do
-          <span class="tab-pill" id="navTodoCount">0</span>
-        </button>
-        <button class="nav-tab" data-view="prs" role="tab">
-          PRs
-          <span class="tab-pill" id="navPrCount" title="Pull requests waiting on your review">0</span>
-        </button>
-        <button class="nav-tab" data-view="galaxy" role="tab">
-          Galaxy
-        </button>
-      </nav>
+        <nav class="nav-tabs view-switcher-menu hidden" id="viewSwitcherMenu" role="menu" aria-label="Workspace views">
+          <button type="button" class="nav-tab active" data-view="tickets" role="menuitemradio" aria-checked="true">
+            <span class="nav-tab-label">Tickets</span>
+            <span class="tab-pill" id="navTicketCount">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="wiki" role="menuitemradio" aria-checked="false">
+            <span class="nav-tab-label">Knowledge base</span>
+            <span class="tab-pill" id="navWikiCount">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="todos" role="menuitemradio" aria-checked="false">
+            <span class="nav-tab-label">To do</span>
+            <span class="tab-pill" id="navTodoCount">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="prs" role="menuitemradio" aria-checked="false">
+            <span class="nav-tab-label">PRs</span>
+            <span class="tab-pill" id="navPrCount" title="Pull requests waiting on your review">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="galaxy" role="menuitemradio" aria-checked="false">
+            <span class="nav-tab-label">Galaxy</span>
+          </button>
+        </nav>
+      </div>
     </div>
 
     <div class="topbar-center">
