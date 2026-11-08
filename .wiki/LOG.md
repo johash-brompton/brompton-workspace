@@ -1203,3 +1203,15 @@
 - **Not verified yet**: a full scan through the skill. It waits on the developer updating the installed scanner, which Step 0 correctly refuses to skip.
 - **Safety core**: unchanged. No guard, hook, or `gh-policy.mjs` rule changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75).
+
+## [2026-11-08] evolve | Add a read-only Security view and security rows in the bell
+- **Mode**: `feature`
+- **Why**: Phase 3 of 3. The developer wanted a place in the dashboard for security work: the latest scan of each repo, what the scan could not cover without admin rights, which findings already have a SEC ticket, and a warning when the company scanner is out of date.
+- **Dashboard changes**:
+  - `dashboard/security-baseline.mjs` (new): `GET /api/security` reads `<repo>/.sec-baseline/latest.json` and that run's `report.json` (a path in `latest.json` cannot leave `.sec-baseline/`), the `/security-scan` index in `.scratch/work/_security/<repo>.json` (used only when it names the same run), SEC tickets keyed by repo and finding ID (one ID can appear in two repos), and the local `origin/dev` to flag a scan that `dev` has moved past. Findings are cut down to what the view shows: `notes` and `instances` are never sent, and a secret finding keeps only its title, file, and line.
+  - `dashboard/server.mjs`: the route, plus a scanner freshness check 2 s after start (`scripts/sec-baseline.mjs`, release lookup cached 6 h). A 60 s memo stops the cache write, which sits inside the watched `.scratch/work`, from re-triggering itself. `?refresh=1` re-reads GitHub.
+  - `dashboard/public/security-view.js` and `security.css` (new), `index.html` (a "Security" item in the view menu, with a pill counting P0/P1). Each repo card shows the scan age and commit, P0 to P3 counts, which scanners ran, coverage gaps with the scanner's own reason, the open P0/P1 table with ticket links, and a copy button for `/security-scan <repo>`. It never starts a scan.
+  - `dashboard/public/app.js`: the bell adds "sec-baseline outdated/missing/unknown" (copies the pinned update command) and "untracked P0 in <repo>" rows, both opening the Security view; the view switcher's alert dot also covers a flagged Security pill.
+- **Tests**: `dashboard/security-baseline.test.mjs` (7 tests, added to `npm test`). Mutants that drop the secret redaction or the `.sec-baseline/` path guard both fail it. In the browser preview with the real 30 Oct reports, the view showed vsf (63 P1) and cornerstone (1 P0, 15 P1), integrations as never scanned, gaps for Dependency-Check and SonarQube, and the outdated banner. The bell showed both security rows, and "Open Security view" switched views. Checked in dark and light themes and at 375px with no sideways scroll. The browser check found two bugs, both fixed: a never-scanned repo with no index crashed the route, and long commands overflowed the bell and card buttons.
+- **Safety core**: unchanged. The view only reads files and runs `git rev-parse` locally.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.

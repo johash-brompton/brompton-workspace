@@ -474,6 +474,7 @@ async function runLiveBotChecks() {
     'dashboard/galaxy-ticket.test.mjs',
     'dashboard/github-prs.test.mjs',
     'dashboard/prs-model.test.mjs',
+    'dashboard/security-baseline.test.mjs',
     'dashboard/robot-contrast.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',

@@ -40,6 +40,8 @@ import {
 } from './session-model.mjs';
 import { handleTodoApi } from '../todos/routes.mjs';
 import { createPrService } from './github-prs.mjs';
+import { loadSecurityOverview } from './security-baseline.mjs';
+import { getStatus as getSecBaselineStatus } from '../scripts/sec-baseline.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,6 +70,19 @@ const DASHBOARD_TOKEN = createToken();
 const shipGrants = createShipGrants();
 // PRs tab: read-only gh calls only (dashboard/github-prs.mjs), cached for a minute.
 const prService = createPrService();
+// Security tab: is the installed company sec-baseline skill the latest release? The GitHub
+// lookup is cached for 6 h by scripts/sec-baseline.mjs; this memo also stops the cache write
+// (inside .scratch/work, so it fires the file watcher) from re-triggering itself.
+let secVersion = { status: null, at: 0 };
+async function secBaselineStatus({ refresh = false } = {}) {
+  if (!refresh && secVersion.status && Date.now() - secVersion.at < 60 * 1000) return secVersion.status;
+  try {
+    secVersion = { status: await getSecBaselineStatus({ refresh }), at: Date.now() };
+  } catch (err) {
+    console.warn(`[security] ${err.message}`);
+  }
+  return secVersion.status;
+}
 
 // agent-telemetry.mjs reads this file to sign hook events.
 fs.mkdirSync(path.dirname(TOKEN_PATH), { recursive: true });
@@ -1873,6 +1888,13 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, await withLocalTickets(data));
     }
 
+    // 9b1b. Security tab: latest sec-baseline run per repo, SEC tickets opened from findings, and
+    // whether the installed scanner is the latest release. Read-only; ?refresh=1 re-reads GitHub.
+    if (req.method === 'GET' && pathname === '/api/security') {
+      const versionStatus = await secBaselineStatus({ refresh: parsedUrl.searchParams.get('refresh') === '1' });
+      return sendJson(res, 200, await loadSecurityOverview({ workspaceRoot: WORKSPACE_ROOT, workDir: SCRATCH_WORK_DIR, versionStatus }));
+    }
+
     // 9b2. Galaxy tab data, built by `npm run galaxy`. Read-only.
     if (req.method === 'GET' && pathname === '/api/galaxy') {
       const result = await loadGalaxy(GALAXY_PATH);
@@ -1976,6 +1998,8 @@ async function startAutoSync({ manual = false } = {}) {
 setTimeout(() => startAutoSync(), 3000);
 // Warm the PRs tab cache so the review badge is ready when the page loads.
 setTimeout(() => prService.get().catch((err) => console.warn(`[prs] ${err.message}`)), 1000).unref();
+// Check the company security scanner against its latest release so the bell can say when it is outdated.
+setTimeout(() => secBaselineStatus(), 2000).unref();
 
 server.listen(PORT, HOST, () => {
   console.log(`\n======================================================================`);
