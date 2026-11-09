@@ -1290,3 +1290,16 @@
   - `dashboard/public/app.js`: the three security rows in the notification bell.
 - **Safety core**: unchanged. No guard, hook or `gh` policy changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-09] evolve | DevOps ownership boundary: map, scout handoff rows, write guard, dashboard flags
+- **Mode**: `feature`
+- **Why**: A `/security-scan` of brompton-integrations opened SEC-4 (a fix entirely in `terraform/dev/cloudfront/cloudfront.tf`) and SEC-1 to SEC-3 (lockfiles on the Alokai npm mirror, shipped by DevOps-owned SAM workflows). DevOps asked to be asked before, not after. Proposal: `.scratch/work/_evolve/devops-ownership-proposal.md`.
+- **Layer 3 Files Updated**:
+  - New: `scripts/devops-ownership.json` (provisional map, `confirmedBy`/`confirmedOn` null), `scripts/devops-ownership.mjs` (+ test), `scripts/hooks/devops-scope.mjs` (+ test), `.wiki/invariants/devops-ownership.md`, `.scratch/work/_templates/devops-handoff.template.md`.
+  - Guards: `scripts/hooks/guard-scope.mjs` denies DevOps-owned writes in every run mode (shared asks); `guard-shell.mjs` denies `terraform apply|destroy|import|state` and `sam deploy|delete|sync` (quoted text and data heredocs ignored); self-tests in `scripts/verify-workspace.mjs`.
+  - Schema and templates: `manifest.schema.json` `devops` block and `artifacts.devopsHandoff`; DevOps Handoff section in the brief, bug-brief and advisory-brief templates and the Jira fence; `scripts/audit-prose-tells.mjs` scope.
+  - Skills: `refine-story` Step 3b, `triage-bug` Step 4b, `technical-analysis` Step 4b, `sync-ticket` Step 5b, `implement-ticket` Gate 1c, `security-scan` Step 1b and Step 5; `humanizer/brompton-overrides.md` scope row. Subagents: `ba-refinement-analyst`, `blast-radius-auditor` (check 4b).
+  - Rules and contract: `00-core` (DevOps bullet), `01-arch` (invariant 8), `AGENTS.md` §5.
+  - Dashboard: DevOps chip on ticket cards and Security view units, bell rows "Needs DevOps sign-off" and "Tell DevOps", recommended action, `devops-scope` in the Galaxy guardrail layer (`.wiki/workflow.json`).
+- **Safety core**: narrowed only. No Jira, product-git, workspace-git or `gh` rule was loosened.
+- **Rule Line Budgets**: `00-core` (32/75), `01-arch` (45/75), `02-triage` (26/75).

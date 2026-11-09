@@ -36,6 +36,7 @@ Always ground technical analysis, refinement, and code changes in the verified a
    - `useBloomreachVsfConfig` does not fall back to UK English when a market key is missing, and it must not be changed to do so. The consuming page or component supplies its own UK English fallback and logs the missing key.
 7. **PII, GDPR & GTM Hygiene**:
    - Never include raw or hashed customer PII (`email`, `phone`, `name`) in new GTM `dataLayer` events (do not copy the legacy `book_a_test_ride_form` hashed PII pattern into new tracking work).
+8. **DevOps Ownership**: Terraform, deploy workflows, SAM deploy config, Dockerfiles, `.npmrc`, and the sec-baseline scanner are DevOps-owned; SAM `template.yaml` and lockfiles (registry host) are shared. Check planned files with `node scripts/devops-ownership.mjs check`; map and rules in `.wiki/invariants/devops-ownership.md`.
 
 ## 3. Code Placement Conventions (`brompton-vsf`)
 - Each `composables/use<Name>/` folder holds `index.ts` (the composable), `helpers/index.ts` (pure helpers callers import directly), and `types/index.ts`. A few also have `assets/` or `events/`. A new pure helper is a new export in `helpers/index.ts`, never a loose file at the folder root (BS-3799 broke this with `useStoreFinder/getParticipatingTestRideStores.ts`).

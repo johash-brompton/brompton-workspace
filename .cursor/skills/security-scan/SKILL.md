@@ -24,6 +24,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 0: Freshness gate (installed sec-baseline = latest release)
 - [ ] Step 1: Repo gate (location, git fetch, branch/HEAD/origin SHAs, dirty tree)
+- [ ] Step 1b: DevOps notice gate (name the DevOps-owned and shared areas the scan covers, ask before scanning)
 - [ ] Step 2: Company workflow (read the installed SKILL.md, follow its steps 1-6)
 - [ ] Step 3: Write the workspace index `.scratch/work/_security/<repo>.json`
 - [ ] Step 3b: Add fix facts (`node scripts/sec-units.mjs <repo> --write`), then the agent fix paragraph and humanized Jira draft for P0 units and every batch
@@ -41,6 +42,9 @@ Run `node scripts/sec-baseline.mjs status --json --refresh` from the workspace r
 - Find the repo at `./<repo>` or `../<repo>`. If it is missing, stop and say where it was looked for.
 - Run `git -C <repo> fetch --all --prune` (read-only), then record the current branch, `HEAD`, `origin/dev` (or `origin/development`), and whether `git -C <repo> status --porcelain` is empty.
 - If `HEAD` is not `origin/dev`, or the tree is dirty, say plainly that the scan covers the working tree on that branch, not `dev`, and record it in the index. Do not switch branches.
+
+### Step 1b — DevOps notice gate
+Run `node scripts/devops-ownership.mjs areas <repo>` and list each owned and shared area the repo holds (for brompton-integrations: Terraform, the SAM and Terraform pipelines, SAM deploy config, SAM templates, and lockfiles on the Alokai npm mirror), saying "provisional map" while it has no `confirmedBy`. The scan reads those files and may open SEC tickets whose fix lives there, and DevOps asked to hear about that before, not after (`.wiki/invariants/devops-ownership.md`). Ask one question: **tell DevOps first** (stop here; the developer re-runs `/security-scan <repo>` once they have) or **scan now**. With `--index-only`, show the list and continue. In a dashboard bot run, show the list and continue, because the developer started the scan from the dashboard.
 
 ### Step 2 — Company workflow
 Read the whole `~/.claude/skills/sec-baseline/SKILL.md` (and `REFERENCE.md` when it points there), then follow its steps 1 to 6 exactly, including its single approval gate, its question style, background scan, progress updates, and safety rules. Pass `--target <absolute repo path>` on every command. The launcher is `<skill-dir>/bin/sec-baseline.cmd` from PowerShell and `<skill-dir>/bin/sec-baseline` from Bash.
@@ -86,12 +90,13 @@ Take the open P0 and P1 findings from `report.json` (status not `fixed`). Drop f
 - **Code (SAST)**: one unit per rule per file.
 - **Secret**: one unit per file. **Misconfiguration**: one unit per file. **Runtime**: one unit per runtime.
 
-Show a table (unit, tier, finding count, effort in SP, batch, one-line fix), listing each batch once with its member units under it, and ask which units to open. A batch opens as one SEC ticket whose `findingIds` cover all its units. Open none until the developer picks. P2/P3 stay in the report and the dashboard Security view.
+Show a table (unit, tier, finding count, effort in SP, batch, DevOps owned/shared/none from the Security view chip, one-line fix), listing each batch once with its member units under it, and ask which units to open. A batch opens as one SEC ticket whose `findingIds` cover all its units. Open none until the developer picks. P2/P3 stay in the report and the dashboard Security view.
 
 ### Step 5 — Open SEC tickets
 For each chosen unit, the ticket ID is `SEC-<n>`, where `<n>` is one more than the highest purely numeric `SEC-<digits>` folder in `.scratch/work/` (start at `SEC-1`). Create:
 1. `.scratch/work/SEC-<n>/sec-baseline-findings.json`: `{ "repo", "run", "runDir", "unitKey", "title", "tier", "findingIds", "advisories", "createdAt" }`.
 2. `.scratch/work/SEC-<n>/manifest.json`: `ticketId`, `title`, `ticketType: "SECURITY"`, `workflowStage: "REFINING"`, `recommendedModel: "Tier Standard"`, `frontierEscalationRecommended: false`, `targetRepositories: [<repo>]`, `verifiedCommit: "<repo> <branch> @ <head>"`, `requirementsSummary: {total:0, green:0, red:0}`, `openPoQuestionsCount: 0`, `wikiStowed: false`, `lastUpdated`, `parentEpicId: null`, all `artifacts` null, and `jiraUrl` set to `https://osv.dev/vulnerability/<first advisory id>` (or the release URL from Step 0 when the unit has no advisory id). It must satisfy `.scratch/work/_templates/manifest.schema.json`.
+3. The `devops` block: run `node scripts/devops-ownership.mjs check <repo> <path>...` on every file the unit's fix changes (the affected files from `assessment.facts`, the lockfile, and the deploy workflow that ships it). Copy its `devops` result into the manifest with a one-sentence `reason`, and leave `askedOn` and `approvedBy` null. A unit whose every file is owned (`handoff: true`, for example a Terraform misconfiguration) is opened as a DevOps handoff: say so in the reply, and `/triage-bug --advisory` writes `devops-handoff.md` instead of a fix plan.
 
 Then tell the developer the next command for each: `/triage-bug SEC-<n> --advisory`. Advisory mode reads `sec-baseline-findings.json` as its source, traces exposure, and writes the brief and fix plan.
 
@@ -99,4 +104,4 @@ Then tell the developer the next command for each: `/triage-bug SEC-<n> --adviso
 Fixes follow the normal path: `/technical-analysis SEC-<n>`, then `/implement-ticket SEC-<n>` in Ship Mode, `/senior-review`, the PR handover, and `/stow-knowledge`. The acceptance check for a SEC ticket that came from this skill is the scanner itself: from the product repo, run `sec-baseline scan --only <scanner> --target <repo>` (after the Step 0 gate) and confirm every ID in `findingIds` is listed as fixed. Then run `/security-scan <repo> --index-only` to refresh the index.
 
 ## 5. Chat reply
-Status report of at most about 12 lines: freshness verdict and tag, repo SHAs scanned, tier counts, coverage gaps with what closes each, fix units and batches with their total SP, SEC tickets created, and the next command.
+Status report of at most about 12 lines: freshness verdict and tag, the DevOps areas named at Step 1b, repo SHAs scanned, tier counts, coverage gaps with what closes each, fix units and batches with their total SP, SEC tickets created, and the next command.

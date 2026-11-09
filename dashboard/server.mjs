@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import * as jiraSync from './jira-sync.mjs';
 import * as autoSync from './auto-sync.mjs';
 import { computeContractState, siblingSyncFor } from '../scripts/check-contracts.mjs';
+import { devopsAction, devopsStatus, isProvisional, loadOwnershipMap } from '../scripts/devops-ownership.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
@@ -464,6 +465,8 @@ function computeRecommendedAction(manifest) {
       guidance: `${from.join(', ') || 'A sibling story'} changed a contract this story relies on. Run /sync-ticket before the next step.`,
     };
   }
+  const devopsGate = devopsAction(manifest);
+  if (devopsGate) return devopsGate;
   switch (manifest.workflowStage) {
     case 'REFINING':
       if (isBug) {
@@ -670,6 +673,16 @@ async function loadTicket(ticketId, includeFullArtifacts = false, contractState 
   // Sibling contract drift is derived on every read, so a stale or missing siblingSync on disk never hides it.
   const siblingSync = siblingSyncFor(contractState || computeContractState(SCRATCH_WORK_DIR), ticketId);
   if (siblingSync.stale || manifest.siblingSync) manifest.siblingSync = siblingSync;
+  // DevOps ownership (.wiki/invariants/devops-ownership.md): derived on every read for the chip and the bell.
+  const devops = devopsStatus(manifest);
+  if (devops) {
+    manifest.devopsStatus = devops;
+    try {
+      manifest.devopsMapProvisional = isProvisional(loadOwnershipMap());
+    } catch {
+      manifest.devopsMapProvisional = true;
+    }
+  }
 
   const copyBlocks = extractCopyBlocks(artifacts);
   const briefStructured = parseBriefSections(brief);
@@ -907,6 +920,8 @@ function buildEpicHierarchies(tickets = []) {
           ticketType: childManifest?.ticketType || 'STORY',
           openPoQuestionsCount: childManifest?.openPoQuestionsCount ?? 0,
           jiraStale: childManifest?.jiraSync?.stale === true,
+          devopsStatus: childManifest?.devopsStatus || null,
+          devopsMapProvisional: childManifest?.devopsMapProvisional === true,
           requirementsSummary: childManifest?.requirementsSummary || { total: 0, green: 0, red: 0 },
           implementationOrder: Number(entry.implementationOrder) || 999,
           implementationPhase: entry.implementationPhase || 'Unphased',

@@ -292,6 +292,13 @@ if (fs.existsSync(workDir)) {
         fail(`${dirName}/manifest.json: workflowStage CLOSED needs closed.on, closed.by and closed.reason`);
         artifactsOk = false;
       }
+      // DevOps ownership block (.wiki/invariants/devops-ownership.md).
+      const { validateDevopsBlock } = await import(pathToFileURL(path.join(WORKSPACE, 'scripts', 'devops-ownership.mjs')).href);
+      const devopsErrors = validateDevopsBlock(m.devops);
+      if (devopsErrors.length) {
+        fail(`${dirName}/manifest.json: ${devopsErrors.join('; ')}`);
+        artifactsOk = false;
+      }
       if (artifactsOk) {
         pass(`${dirName}: valid (${m.workflowStage})`);
       }
@@ -488,12 +495,14 @@ async function runLiveBotChecks() {
     'dashboard/robot-contrast.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
+    'scripts/hooks/devops-scope.test.mjs',
+    'scripts/devops-ownership.test.mjs',
     'todos/todos.test.mjs',
   ];
   const sessionTest = spawnSync(process.execPath, ['--test', ...unitFiles.map((file) => path.join(WORKSPACE, file))], {
     encoding: 'utf8',
   });
-  if (sessionTest.status === 0) pass('session model, ticket artifact, blueprint audit, Product Owner fence audit, runner, request guard, MCP policy, shell guard, and personal to-do unit tests');
+  if (sessionTest.status === 0) pass('session model, ticket artifact, blueprint audit, Product Owner fence audit, runner, request guard, MCP policy, shell guard, DevOps ownership, and personal to-do unit tests');
   else fail(`bot unit tests failed:\n${sessionTest.stdout}\n${sessionTest.stderr}`);
 
   const hooksTemplate = fs.readFileSync(path.join(WORKSPACE, 'scripts', 'hooks', 'hooks.json'), 'utf8');
@@ -590,6 +599,8 @@ async function runLiveBotChecks() {
   const claudeCases = [
     ['Claude Edit of product code in a scout run is denied', 'guard-scope.mjs', { tool_name: 'Edit', tool_input: { file_path: path.join(WORKSPACE, 'brompton-vsf', 'pages', 'index.vue') } }, { BROMPTON_RUN_MODE: 'scout' }, 'deny'],
     ['Claude Write to .wiki/raw is denied', 'guard-scope.mjs', { tool_name: 'Write', tool_input: { file_path: path.join(WORKSPACE, '.wiki', 'raw', 'notes.md') } }, {}, 'deny'],
+    ['Claude Edit of a DevOps-owned Terraform file in an IDE chat is denied', 'guard-scope.mjs', { tool_name: 'Edit', tool_input: { file_path: path.join(WORKSPACE, 'brompton-integrations', 'terraform', 'dev', 'cloudfront', 'cloudfront.tf') } }, {}, 'deny'],
+    ['Claude Edit of a DevOps-shared lockfile in an IDE chat asks first', 'guard-scope.mjs', { tool_name: 'Edit', tool_input: { file_path: path.join(WORKSPACE, 'brompton-integrations', 'backinstock', 'functions', 'back-in-stock', 'package-lock.json') } }, {}, 'ask'],
     ['Claude Edit of a ticket note defers to the normal prompt', 'guard-scope.mjs', { tool_name: 'Edit', tool_input: { file_path: path.join(WORKSPACE, '.scratch', 'work', 'BS-3799', 'brief.md') } }, { BROMPTON_RUN_MODE: 'scout' }, 'defer'],
     ['Claude Atlassian write is denied', 'guard-mcp.mjs', { tool_name: 'mcp__atlassian__editJiraIssue', tool_input: {} }, {}, 'deny'],
     ['Claude Atlassian read defers to the normal prompt', 'guard-mcp.mjs', { tool_name: 'mcp__atlassian__getJiraIssue', tool_input: {} }, {}, 'defer'],

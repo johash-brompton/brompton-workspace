@@ -1347,6 +1347,7 @@ const NEXT_STEP_ICON =
 function nextActionTone(m) {
   if (m.jiraSync?.lastError && m.jiraSync?.stale !== true) return 'red';
   if (m.jiraSync?.stale === true || m.siblingSync?.stale === true || m.workflowStage === 'BLOCKED_ON_PO') return 'amber';
+  if (m.devopsStatus === 'ask') return 'amber';
   if (m.workflowStage === 'IN_REVIEW' && m.seniorReview?.verdict === 'BLOCKED') return 'amber';
   return 'blue';
 }
@@ -1461,6 +1462,23 @@ function stateDotHtml(key) {
   return `<span class="state-dot state-${escapeHtml(key)}" role="img" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"></span>`;
 }
 
+// DevOps chip (.wiki/invariants/devops-ownership.md): ask = owned and not approved, tell = shared and DevOps not told yet.
+const DEVOPS_CHIP = {
+  ask: { cls: 'badge-red', text: 'DevOps: ask', why: 'DevOps owns a file this ticket changes and has not approved it yet.' },
+  tell: { cls: 'badge-amber', text: 'DevOps: shared', why: 'This ticket changes a file DevOps shares; tell them, then record devops.askedOn.' },
+  told: { cls: 'badge-neutral', text: 'DevOps: told', why: 'DevOps has been told about the shared files this ticket changes.' },
+  approved: { cls: 'badge-green', text: 'DevOps: approved', why: 'DevOps approved the owned files this ticket changes.' },
+};
+
+function devopsChipHtml(item) {
+  const chip = DEVOPS_CHIP[item.devopsStatus];
+  if (!chip) return '';
+  const lines = [chip.why, ...(item.devopsPaths || [])];
+  if (item.devopsMapProvisional) lines.push('(provisional map, not yet confirmed by DevOps)');
+  const title = lines.join('\n');
+  return `<span class="badge ${chip.cls} devops-chip" title="${escapeHtml(title)}">${chip.text}</span>`;
+}
+
 function renderCompactTicketCardHtml(item, { isEpic = false } = {}) {
   const isActive =
     item.ticketId === state.activeTicketId ||
@@ -1489,6 +1507,7 @@ function renderCompactTicketCardHtml(item, { isEpic = false } = {}) {
       <span class="ticket-id-badge">${escapeHtml(item.ticketId)}</span>
       ${showTitle ? `<span class="ticket-card-line2">${escapeHtml(title)}</span>` : ''}
       ${statusWordHtml(status)}
+      ${isEpic ? '' : devopsChipHtml(item)}
       ${pointsCellHtml(points)}
       ${isEpic ? epicProgressHtml(item.progress) : ''}
     </button>
@@ -1648,6 +1667,9 @@ function renderTicketSidebar() {
             workflowStage: m.workflowStage,
             openPoQuestionsCount: m.openPoQuestionsCount,
             jiraStale: m.jiraSync?.stale === true,
+            devopsStatus: m.devopsStatus || null,
+            devopsMapProvisional: m.devopsMapProvisional === true,
+            devopsPaths: (m.devops?.paths || []).map((p) => `${p.repo}/${p.path} (${p.level})`),
             requirementsSummary: m.requirementsSummary,
             bugTriage: m.bugTriage,
             devStoryPoints: m.devStoryPoints,
@@ -4270,6 +4292,51 @@ function securityNotificationCards() {
   return cards;
 }
 
+// DevOps rows in the bell (.wiki/invariants/devops-ownership.md): "Needs DevOps sign-off"
+// while an owned change has no devops.approvedBy, "Tell DevOps" while a shared change has no
+// devops.askedOn, and one row while the ownership map itself is still provisional.
+function devopsNotificationCards() {
+  const tickets = (state.overview?.tickets || []).filter((t) => t.manifest?.devopsStatus);
+  const cards = [];
+  for (const t of tickets) {
+    const m = t.manifest;
+    if (m.devopsStatus !== 'ask' && m.devopsStatus !== 'tell') continue;
+    const ask = m.devopsStatus === 'ask';
+    const paths = (m.devops?.paths || []).filter((p) => (ask ? p.level === 'owned' : true));
+    const message = t.copyBlocks?.devopsHandoffBlock || '';
+    cards.push(`
+      <div class="notif-card ${ask ? 'notif-card-failed' : ''}" data-ticket-id="${escapeHtml(m.ticketId)}">
+        <div class="notif-card-head">
+          <span class="ticket-id-badge">${escapeHtml(m.ticketId)}</span>
+          <span class="notif-card-title">${ask ? 'Needs DevOps sign-off' : 'Tell DevOps'}: ${escapeHtml(m.ticketId)}</span>
+        </div>
+        <ul class="notif-changes">
+          ${paths.slice(0, 4).map((p) => `<li><code>${escapeHtml(`${p.repo}/${p.path}`)}</code> (${escapeHtml(p.level)})</li>`).join('')}
+          <li>${
+            ask
+              ? 'DevOps owns this change. Ask them first, then record who approved in <code>manifest.json</code> <code>devops.approvedBy</code>. Implementation and the write guard refuse until then.'
+              : 'DevOps shares these files. Tell them about the change, then record the date in <code>devops.askedOn</code>.'
+          }</li>
+        </ul>
+        <div class="notif-actions">
+          ${message ? `<button type="button" class="btn btn-primary btn-xs" data-notif-sec-copy="${escapeHtml(message)}">Copy DevOps message</button>` : ''}
+          <button type="button" class="btn btn-secondary btn-xs" data-notif-open="${escapeHtml(m.ticketId)}">Open ticket</button>
+        </div>
+      </div>`);
+  }
+  if (tickets.some((t) => t.manifest.devopsMapProvisional)) {
+    cards.push(`
+      <div class="notif-card">
+        <div class="notif-card-head">
+          <span class="ticket-id-badge">DevOps</span>
+          <span class="notif-card-title">DevOps ownership map not yet confirmed</span>
+        </div>
+        <ul class="notif-changes"><li>Ask DevOps to read <code>.wiki/invariants/devops-ownership.md</code>, then set <code>confirmedBy</code> and <code>confirmedOn</code> in <code>scripts/devops-ownership.json</code>. The map is enforced in the meantime.</li></ul>
+      </div>`);
+  }
+  return cards;
+}
+
 // ---------------------------------------------------------------------------
 // Background auto-sync (dashboard/auto-sync.mjs): a pill beside the bell while it runs and
 // until you open the bell after it finishes, plus a section at the top of the bell panel.
@@ -4488,7 +4555,8 @@ function renderNotifications() {
   const bell = document.getElementById('notificationBellBtn');
   const items = getJiraNotifications();
   const securityCards = securityNotificationCards();
-  const total = items.length + securityCards.length;
+  const devopsCards = devopsNotificationCards();
+  const total = items.length + securityCards.length + devopsCards.length;
 
   if (badge) {
     badge.textContent = String(total);
@@ -4580,7 +4648,7 @@ function renderNotifications() {
     </div>
     ${renderAutoSyncSection()}
     ${unconfigured}
-    <div class="notif-feed">${securityCards.join('')}${cards}</div>
+    <div class="notif-feed">${devopsCards.join('')}${securityCards.join('')}${cards}</div>
   `;
 }
 

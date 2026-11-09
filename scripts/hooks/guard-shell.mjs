@@ -59,6 +59,22 @@ function assessBoundaries(command, mode) {
         'SCOUT RUN BOUNDARY: Do not switch branches, stage, reset, install packages, or write into brompton-vsf, brompton-cornerstone, or brompton-integrations from the shell. Write notes under .wiki/ or .scratch/work/ instead, and ask the developer to start /implement-ticket for code changes.',
     };
   }
+  // Infrastructure changes and deploys belong to DevOps in every mode (scripts/devops-ownership.json).
+  // Quoted text (a commit message that names the command) is ignored unless a nested shell would run it.
+  const nestedShell = /\b(bash|sh|zsh|pwsh|powershell|cmd)(?:\.exe)?\s+(-c|-Command|\/c)\b/i.test(command);
+  // A heredoc fed to node, cat, python or tee is a script or a document, not a shell, so its body is ignored too.
+  // Both CLIs are lowercase, so prose such as "SAM deploy config" is not a command.
+  const dataHeredoc = /\b(?:node|cat|python3?|tee)\b[^\n]*<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?:\n|$)/g;
+  const infraText = nestedShell ? command : command.replace(dataHeredoc, '').replace(/"[^"]*"|'[^']*'/g, '""');
+  if (/\bterraform(?:\.exe)?(?:\s+-chdir=\S+)?\s+(apply|destroy|import|state|taint|untaint|force-unlock)\b/.test(infraText)
+    || /\bsam(?:\.cmd|\.exe)?\s+(deploy|delete|sync)\b/.test(infraText)) {
+    return {
+      decision: 'deny',
+      userMessage: 'Blocked by Brompton Safety Guard: Terraform changes and SAM deploys belong to DevOps, so agents never run them.',
+      agentMessage:
+        'DEVOPS BOUNDARY: Do not run terraform apply/destroy/import/state or sam deploy/delete/sync. Write the proposed change to .scratch/work/<TICKET-ID>/devops-handoff.md and ask the developer to raise it with DevOps (.wiki/invariants/devops-ownership.md).',
+    };
+  }
   const gitGlobalFlag = '(?:\\s+(?:-[Cc]\\s+(?:"[^"]*"|\'[^\']*\'|\\S+)|--[a-z][a-z-]*(?:=\\S+)?))*';
   const gitMutations =
     'commit|push|merge|rebase|cherry-pick|am|apply|tag\\s+-[a-z]*a|reset\\s+--hard|clean\\s+-[a-z]*f|checkout\\s+(?:--|-f\\b|--force\\b)|restore(?!\\s+--staged\\b)|stash\\s+(?:drop|clear)|branch\\s+-D\\b';

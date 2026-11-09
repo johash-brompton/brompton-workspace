@@ -135,6 +135,18 @@ function findingsBlock(repo) {
 
 const tierRank = (t) => TIER_ORDER.indexOf(t);
 
+// DevOps chip: the unit's fix changes a file in scripts/devops-ownership.json. Owned means ask
+// DevOps first (and the ticket's devops.approvedBy turns it green); shared means tell them.
+export function devopsUnitChip(u) {
+  const d = u?.devops;
+  if (!d) return '';
+  const approved = Boolean(u.ticket?.devopsApprovedBy);
+  const cls = approved ? 'sec-chip' : d.level === 'owned' ? 'sec-chip sec-chip-devops-owned' : 'sec-chip sec-chip-devops-shared';
+  const text = approved ? 'DevOps: approved' : d.level === 'owned' ? 'DevOps: ask first' : 'DevOps: shared';
+  const title = [...(d.areas || []), ...(d.paths || []), d.provisional ? '(provisional map, not yet confirmed by DevOps)' : ''].filter(Boolean).join('\n');
+  return ` <span class="${cls}" title="${esc(title)}">${text}</span>`;
+}
+
 function unitRow(repo, u) {
   const a = u.assessment;
   const sp = a?.agent?.effort?.sp ?? a?.baseline?.effort?.sp;
@@ -143,7 +155,7 @@ function unitRow(repo, u) {
     <span class="sec-tier-pill sec-tier-${esc(String(u.tier).toLowerCase())}">${esc(u.tier)}</span>
     <span class="sec-unit-title">${esc(u.title)}${runs ? ` <span class="sec-muted">· ${esc(runs)}</span>` : ''}${
       u.ticket ? ` <span class="sec-chip">${esc(u.ticket.ticketId)}</span>` : ''
-    }</span>
+    }${devopsUnitChip(u)}</span>
     ${effortChip(sp)}
     <button type="button" class="btn btn-secondary btn-xs" data-sec-detail="unit" data-repo="${esc(repo.name)}" data-key="${esc(u.key)}">Fix details</button>
   </li>`;

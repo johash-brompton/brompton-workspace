@@ -9,6 +9,7 @@ export const TICKET_ARTIFACT_FILES = {
   implementationPlan: 'implementation-plan.json',
   prAndQaHandover: 'pr-and-qa-handover.md',
   reviewFindings: 'review-findings.md',
+  devopsHandoff: 'devops-handoff.md',
 };
 
 /** True when /senior-review left blockers that /implement-ticket has not yet fixed. */
@@ -55,6 +56,7 @@ export function extractCopyBlocks({
   jiraTechAnalysis = '',
   agentTechSpec = '',
   prAndQaHandover = '',
+  devopsHandoff = '',
 }) {
   const poBlocks = extractFourBacktickBlocks(poQuestions);
   const techBlocks = extractFourBacktickBlocks(jiraTechAnalysis);
@@ -80,6 +82,8 @@ export function extractCopyBlocks({
     branchAndCommitBlock: branchAndCommit || '',
     prDescriptionBlock: prBlock,
     qaHandoverBlock: qaBlock,
+    // The copy-ready message to DevOps (devops-handoff.md), when every planned file is DevOps-owned.
+    devopsHandoffBlock: extractFourBacktickBlocks(devopsHandoff)[0] || '',
   };
 }
 
