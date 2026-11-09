@@ -490,6 +490,7 @@ async function runLiveBotChecks() {
     'dashboard/workflow-comets.test.mjs',
     'dashboard/github-prs.test.mjs',
     'dashboard/prs-model.test.mjs',
+    'dashboard/pane-resize.test.mjs',
     'dashboard/security-baseline.test.mjs',
     'dashboard/security-fix-dialog.test.mjs',
     'dashboard/robot-contrast.test.mjs',
