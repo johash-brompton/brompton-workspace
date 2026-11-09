@@ -8,7 +8,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WORK_DIR = path.join(ROOT, ".scratch", "work");
 const GLOSSARY = path.join(ROOT, ".wiki", "domain", "GLOSSARY.md");
 
-// brief.md sections whose prose is humanized. Section 3 is the matrix.
+// brief.md sections whose prose is humanized. Section 3 is the matrix. A
+// trailing "DevOps Handoff" section (## 5. or ## 6.) is humanized too.
 const PROSE_SECTIONS = new Set(["1", "2", "4"]);
 
 const SP_STRING = /\bBS-\d+\s*\(\s*\d+(?:\.\d+)?\s*SP\s*[\u2014\u2013-][^)]*\)/g;
@@ -231,7 +232,7 @@ export function analyzeBrief(text, file = "brief.md", avoided = []) {
   const include = (heading) => {
     if (heading === null) return false;
     const top = heading.match(/^\s*##\s+(\d+)\./);
-    if (top) return PROSE_SECTIONS.has(top[1]);
+    if (top) return PROSE_SECTIONS.has(top[1]) || /DevOps Handoff/i.test(heading);
     if (/^\s*#\s/.test(heading) || /^\s*##\s/.test(heading)) return false;
     return undefined;
   };
@@ -267,6 +268,8 @@ export function auditTicket(ticketId, workDir = WORK_DIR, avoided = loadAvoidedT
   const targets = [
     ["brief.md", analyzeBrief],
     ["po-questions.md", analyzePoFence],
+    // The copy-ready message to DevOps is the first ```` fence, the same shape as the PO fence.
+    ["devops-handoff.md", analyzePoFence],
   ];
   for (const [name, analyze] of targets) {
     const full = path.join(workDir, ticketId, name);

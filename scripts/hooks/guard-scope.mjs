@@ -5,7 +5,9 @@
 //
 // BROMPTON_RUN_MODE=scout|config|ship is set by the dashboard runner. A normal
 // Cursor chat has no such variable and is treated as "ide": product edits stay
-// allowed, and .wiki/raw stays blocked. Invalid output would block the tool,
+// allowed, and .wiki/raw stays blocked. In every mode, a write to a path the
+// DevOps ownership map owns is denied until the ticket's manifest records
+// approval, and a shared path asks first (devops-scope.mjs). Invalid output would block the tool,
 // so every path prints JSON and exits 0.
 
 import fs from 'node:fs';
@@ -15,6 +17,7 @@ import { decodeHookStdin } from './hook-stdin.mjs';
 import { formatDecision, isClaudePayload } from './hook-output.mjs';
 import { assessMcpCall } from './mcp-policy.mjs';
 import { assessWorkspaceWrite, toWorkspaceRelative } from './write-scope.mjs';
+import { assessDevopsWrite } from './devops-scope.mjs';
 
 const WORKSPACE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Cursor: Write, StrReplace, EditNotebook, Delete, ApplyPatch. Claude Code: Write, Edit, MultiEdit, NotebookEdit.
@@ -69,6 +72,10 @@ export function decideScope(payload, env = process.env) {
   if (!rel) return { permission: 'allow' };
   const verdict = assessWorkspaceWrite(rel, mode);
   if (!verdict.allowed) return deny(verdict.reason);
+  const devops = assessDevopsWrite(path.resolve(root, raw), { mode, env });
+  if (devops?.permission === 'deny') return deny(devops.reason);
+  if (devops?.permission === 'ask') return { permission: 'ask', user_message: devops.reason, agent_message: devops.reason };
+  if (devops?.warning) return { permission: 'allow', agent_message: devops.warning };
   return { permission: 'allow' };
 }
 

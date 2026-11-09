@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { loadOwnershipMap, secUnitDevops } from '../scripts/devops-ownership.mjs';
 
 export const REPOS = ['brompton-vsf', 'brompton-cornerstone', 'brompton-integrations'];
 const LIST_TIERS = new Set(['P0', 'P1']);
@@ -112,7 +113,12 @@ export function readFindingTickets(workDir) {
     if (!src || !Array.isArray(src.findingIds)) continue;
     const manifest = readJson(path.join(workDir, d.name, 'manifest.json')) || {};
     for (const id of src.findingIds) {
-      out[`${src.repo}:${id}`] = { ticketId: d.name, stage: manifest.workflowStage || null, title: manifest.title || src.title || '' };
+      out[`${src.repo}:${id}`] = {
+        ticketId: d.name,
+        stage: manifest.workflowStage || null,
+        title: manifest.title || src.title || '',
+        devopsApprovedBy: manifest.devops?.approvedBy || null,
+      };
     }
   }
   return out;
@@ -147,6 +153,12 @@ export function versionSummary(status) {
 
 export async function loadSecurityOverview({ workspaceRoot, workDir, versionStatus, originDev = localOriginDev }) {
   const tickets = readFindingTickets(workDir);
+  let ownership = null;
+  try {
+    ownership = loadOwnershipMap();
+  } catch {
+    ownership = null;
+  }
   const repos = [];
   for (const name of REPOS) {
     const repoPath = locateRepo(workspaceRoot, name);
@@ -167,6 +179,8 @@ export async function loadSecurityOverview({ workspaceRoot, workDir, versionStat
     const unitsOut = units.map((u) => ({
       ...u,
       ticket: (u.findingIds || []).map((id) => tickets[`${name}:${id}`]).find(Boolean) || null,
+      // DevOps chip: which DevOps-owned or shared files this unit's fix changes (scripts/devops-ownership.json).
+      devops: ownership ? secUnitDevops(ownership, name, u) : null,
     }));
     repos.push({
       name,

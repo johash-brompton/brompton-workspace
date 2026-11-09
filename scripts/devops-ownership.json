@@ -1,0 +1,165 @@
+{
+  "$comment": "DevOps ownership map: the single machine-readable source. The human page is .wiki/invariants/devops-ownership.md, and scripts/devops-ownership.test.mjs fails when the two disagree. Within a repo the first matching path rule wins, so list narrow rules before broad ones. owned = DevOps approves before anyone writes (guard denies). shared = developers may change it but DevOps is told (guard asks). contentRules never reach the guard: the scout skills apply them to a planned change.",
+  "version": 1,
+  "confirmedBy": null,
+  "confirmedOn": null,
+  "wikiPage": ".wiki/invariants/devops-ownership.md",
+  "repos": {
+    "brompton-integrations": [
+      {
+        "glob": "terraform/**",
+        "level": "owned",
+        "area": "Terraform infrastructure (dev, uat, prod)"
+      },
+      {
+        "glob": ".github/workflows/**",
+        "level": "owned",
+        "area": "GitHub Actions SAM and Terraform pipelines"
+      },
+      {
+        "glob": "*/samconfig.toml",
+        "level": "owned",
+        "area": "SAM deploy config (stacks, buckets, regions)"
+      },
+      {
+        "glob": "**/.npmrc",
+        "level": "owned",
+        "area": "npm registry config"
+      },
+      {
+        "glob": "**/Dockerfile*",
+        "level": "owned",
+        "area": "Docker images"
+      },
+      {
+        "glob": "*/template.yaml",
+        "level": "shared",
+        "area": "SAM templates (Runtime, memory, timeout, IAM)",
+        "contentRule": "sam-template-fields"
+      },
+      {
+        "glob": "**/package-lock.json",
+        "level": "shared",
+        "area": "Lockfiles resolved from the Alokai npm mirror",
+        "contentRule": "registry-host"
+      }
+    ],
+    "brompton-vsf": [
+      {
+        "glob": ".github/workflows/eslint.yml",
+        "level": "shared",
+        "area": "CI lint job"
+      },
+      {
+        "glob": ".github/workflows/jest.yml",
+        "level": "shared",
+        "area": "CI unit-test job"
+      },
+      {
+        "glob": ".github/workflows/middleware-tests.yml",
+        "level": "shared",
+        "area": "CI middleware tests"
+      },
+      {
+        "glob": ".github/workflows/e2e-*.yml",
+        "level": "shared",
+        "area": "CI end-to-end jobs"
+      },
+      {
+        "glob": ".github/workflows/lighthouse-schedule.yml",
+        "level": "shared",
+        "area": "CI Lighthouse schedule"
+      },
+      {
+        "glob": ".github/workflows/**",
+        "level": "owned",
+        "area": "Alokai cloud deploy and Trivy pipelines"
+      },
+      {
+        "glob": ".github/scripts/**",
+        "level": "shared",
+        "area": "CI helper scripts"
+      },
+      {
+        "glob": ".vuestorefrontcloud/**",
+        "level": "owned",
+        "area": "Alokai cloud Docker images"
+      },
+      {
+        "glob": "**/Dockerfile*",
+        "level": "owned",
+        "area": "Docker images"
+      },
+      {
+        "glob": ".npmrc",
+        "level": "owned",
+        "area": "npm registry config (Alokai mirror scope)"
+      },
+      {
+        "glob": "yarn.lock",
+        "level": "shared",
+        "area": "Lockfile",
+        "contentRule": "registry-host"
+      }
+    ],
+    "brompton-cornerstone": [
+      {
+        "glob": ".github/workflows/pull_request_review.yml",
+        "level": "shared",
+        "area": "CI review job"
+      },
+      {
+        "glob": ".github/workflows/**",
+        "level": "owned",
+        "area": "Stencil bundle, push and activate pipeline, Trivy"
+      },
+      {
+        "glob": ".github/workflow-examples/**",
+        "level": "shared",
+        "area": "Unused workflow examples"
+      },
+      {
+        "glob": ".github/scripts/**",
+        "level": "shared",
+        "area": "CI helper scripts"
+      },
+      {
+        "glob": "**/Dockerfile*",
+        "level": "owned",
+        "area": "Docker images"
+      },
+      {
+        "glob": "**/.npmrc",
+        "level": "owned",
+        "area": "npm registry config"
+      },
+      {
+        "glob": "package-lock.json",
+        "level": "shared",
+        "area": "Lockfile",
+        "contentRule": "registry-host"
+      }
+    ]
+  },
+  "external": [
+    {
+      "id": "sec-baseline",
+      "homePath": ".claude/skills/sec-baseline/",
+      "level": "owned",
+      "area": "Installed company sec-baseline scanner (source Brompton-Bicycle/brompton-sec-baseline)"
+    }
+  ],
+  "contentRules": {
+    "registry-host": "A change that moves a package to a different registry host, or adds a registry host the lockfile did not use, is a DevOps handoff row. A version bump on the same host is a developer change.",
+    "sam-template-fields": "A change to Runtime, MemorySize, Timeout, Architectures, Policies, Role, ReservedConcurrentExecutions, or any *Arn value is a DevOps handoff row. Adding an ordinary function resource is a developer change that DevOps is told about.",
+    "new-env-var": "In brompton-vsf nuxt.config.js, a ticket that reads a new process.env variable is a shared DevOps handoff row, because someone must set it in Alokai cloud and the Dockerfile ARG list."
+  },
+  "contentWatch": {
+    "brompton-vsf": [
+      {
+        "glob": "nuxt.config.js",
+        "contentRule": "new-env-var"
+      }
+    ]
+  }
+}

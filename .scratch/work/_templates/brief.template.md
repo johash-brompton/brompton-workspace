@@ -5,6 +5,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 - `N. **Q:` question lines and the `- **Your Answer**:` prefix inside `### 2.3`
 - The section 3 matrix: a header row, a separator row, then rows of at least 7 `|` cells with `GREEN` or `RED` in the Status cell
 - `### Bucket A`, `### Bucket B`, `### Bucket C`, in this order, inside section 4, each holding `- ` bullets (a lone `- None` bullet counts as zero)
+- An optional `## 5. DevOps Handoff` (table + one paragraph) when a planned file is DevOps-owned or shared; it renders with the trailing sections and its prose is humanized
 -->
 # `<TICKET-ID>`: `<Story Title>` (Colleague Refinement Brief)
 
@@ -83,3 +84,13 @@ flowchart LR
 
 ### Bucket C: True Business / Customer Contradictions (Escalated in `po-questions.md`)
 - **Conflict 1**: *Reading A vs. Reading B + our recommended default.*
+
+---
+
+## 5. DevOps Handoff
+<!-- Keep this section only when `node scripts/devops-ownership.mjs check <repo> <path>...` matched a planned file (.wiki/invariants/devops-ownership.md). Delete it otherwise. It mirrors manifest.json `devops`. -->
+| Repo | Path | Level | Rule | What DevOps needs to know |
+| :--- | :--- | :--- | :--- | :--- |
+| `<repo>` | `<repo-relative path>` | owned or shared | `<glob>` | <What changes there and why, in one sentence.> |
+
+*One short paragraph: who at DevOps is asked, what they approve (owned) or are told (shared), and what this ticket does while it waits. When every planned file is owned, say that DevOps does the change and point to `devops-handoff.md`. Say "provisional map" while the map has no `confirmedBy`.*

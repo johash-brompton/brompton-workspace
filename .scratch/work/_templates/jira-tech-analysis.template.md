@@ -62,6 +62,10 @@ A story that also changes a content system has this shape:
 ## Copy-Ready Block for Jira `Technical Analysis` Field
 
 ````markdown
+### DevOps handoff (delete when `devops-ownership.mjs check` matched nothing)
+- <repo-relative path> is <owned by | shared with> DevOps, so <who> <approves | is told> before this lands.
+  - <What changes there, in one sentence.>
+
 ### <External system this story changes, or delete this section>
 - <What has to be added or changed in that system.>
   - <Field name (Type)>

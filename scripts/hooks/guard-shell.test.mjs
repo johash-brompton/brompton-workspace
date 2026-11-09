@@ -234,6 +234,42 @@ test('5. anything gh does not list as a read is denied, including bypass routes'
   }
 });
 
+test('terraform state changes and SAM deploys are denied in every mode', () => {
+  for (const mode of ['ide', 'ship', 'scout', 'config']) {
+    for (const cmd of [
+      'terraform apply',
+      'cd terraform/dev/cloudfront && terraform apply -auto-approve',
+      'terraform -chdir=terraform/dev/core destroy',
+      'terraform state rm aws_cloudfront_distribution.dev',
+      'cd backinstock && sam deploy --config-env dev',
+      'sam.cmd delete --stack-name back-in-stock',
+      'bash -c "terraform apply"',
+      // Mutant: stripping every heredoc would let a shell heredoc run terraform.
+      "bash <<'EOF'\nterraform apply\nEOF",
+      "node - <<'EOF'\nconsole.log(1)\nEOF\nterraform apply",
+    ]) {
+      // Mutant: anchoring the pattern to the start of the command lets "cd x && terraform apply" through.
+      assert.equal(decide(cmd, mode), 'deny', `${mode}: ${cmd}`);
+    }
+  }
+});
+
+test('read-only terraform and SAM commands, and messages that name them, stay allowed', () => {
+  for (const cmd of [
+    'terraform plan',
+    'terraform validate',
+    'terraform fmt -check',
+    'sam build --use-container',
+    'sam validate',
+    'echo "never run terraform apply here"',
+    "node - <<'EOF'\nconst doc = `SAM deploy config, then terraform apply by DevOps`;\nEOF",
+    'cat > notes.md <<EOF\nDevOps runs terraform apply.\nEOF',
+  ]) {
+    // Mutant: matching any terraform or sam word, or quoted text, would block these.
+    assert.equal(decide(cmd, 'ide'), 'allow', cmd);
+  }
+});
+
 test('git messages that mention gh are not mistaken for gh calls', () => {
   assert.equal(inWorkspace(`${onBranch}git commit -m "Document gh pr merge rules"`), 'allow');
   assert.equal(inWorkspace('gh pr create --title "Guard" --body "Blocks git push to main"'), 'allow');

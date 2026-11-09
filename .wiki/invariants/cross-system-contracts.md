@@ -3,6 +3,8 @@
 - **Scope**: `brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`, Salesforce, Randem Retail, Bloomreach CMS/Engage, BigCommerce
 - **Last Verified**: `2026-10-26` for the BS-1461 copy-vs-value addendum (working tree on `brompton-vsf` `dev` @ `0a068e28`, full `0a068e281f008dd6860dc5165d2b8417fcaded02`). Invariants 1–8 were last re-read on `2026-10-23`.
 
+> **DevOps ownership** is its own page: [devops-ownership.md](devops-ownership.md) lists which paths DevOps owns or shares in each repo, and how the skills, guards, and dashboard enforce it.
+
 > **Karpathy Rule 3 & Spec Invariant Mandate**: Every Technical Analysis (`/tech-spec`) and code change (`/implement`) must preserve these cross-system contracts. If a Jira ticket assumes a behavior that violates one of these invariants, flag it immediately as a **Bucket B Feasibility Mismatch**.
 
 Invariants 1–4 were re-read against Find a Store on this commit. Randem, Salesforce, and Bloomreach were not called live. The older citation `c95612fb` is retired. Two claims from that citation were wrong on this tree: the nearby measure string is `'mi'`, not `'miles'`, and the filtered list is the `ssrRef` key `sf_results` (returned as `results`), not a separate ref named only `results`.

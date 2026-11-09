@@ -142,3 +142,14 @@ test('the bell gets the scanner alert whenever it is not current, including unkn
   assert.equal(v.updateCommand, 'npx x');
   assert.deepEqual(securityAlerts({ error: 'boom' }), { version: null, newP0: [] });
 });
+
+test('the Security view DevOps chip: owned asks first, shared tells, an approved ticket turns it green', async () => {
+  const { devopsUnitChip } = await import('./public/security-view.js');
+  assert.equal(devopsUnitChip({ devops: null }), '');
+  const owned = { devops: { level: 'owned', paths: ['terraform/dev/cloudfront/cloudfront.tf'], areas: ['Terraform'], provisional: true } };
+  assert.match(devopsUnitChip(owned), /DevOps: ask first/);
+  assert.match(devopsUnitChip(owned), /provisional map/);
+  // Mutant: ignoring the ticket's approval would keep the chip red.
+  assert.match(devopsUnitChip({ ...owned, ticket: { ticketId: 'SEC-4', devopsApprovedBy: 'DevOps lead' } }), /DevOps: approved/);
+  assert.match(devopsUnitChip({ devops: { level: 'shared', paths: ['backinstock/functions/back-in-stock/package-lock.json'], areas: [] } }), /DevOps: shared/);
+});

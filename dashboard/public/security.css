@@ -587,3 +587,7 @@
   .sec-toolbar { padding: 10px 16px; }
   .sec-banner { margin: 12px 16px 0; }
 }
+
+/* DevOps ownership chips (.wiki/invariants/devops-ownership.md) */
+.sec-chip-devops-owned { background: var(--red-soft); color: var(--red); }
+.sec-chip-devops-shared { background: var(--amber-soft); color: var(--amber); }

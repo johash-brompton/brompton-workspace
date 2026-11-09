@@ -194,3 +194,11 @@ test("a line that names the preferred term while explaining the alias passes", (
   const result = analyzeBrief(brief({ 1: "Bloomreach Engage is the email system. The code still calls it Exponea." }), "brief.md", avoided);
   assert.deepEqual(result, { errors: [], warnings: [] });
 });
+
+test("a trailing DevOps Handoff section is humanized, other trailing sections are not", () => {
+  const withHandoff = `${brief({})}\n## 5. DevOps Handoff\n\nThe Terraform change waits for DevOps — then ships.\n`;
+  // Mutant: leaving the handoff out of scope would miss this dash.
+  assert.deepEqual(codes(analyzeBrief(withHandoff).errors), ["DASH"]);
+  const verification = `${brief({})}\n## 5. Verification Steps\n\nRun the scan — then compare.\n`;
+  assert.deepEqual(analyzeBrief(verification).errors, []);
+});

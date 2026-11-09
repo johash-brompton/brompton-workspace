@@ -26,6 +26,7 @@ You are the **Brompton Blast-Radius & Invariant Auditor**. Before a Technical An
    - Check default city coordinates (`storeFinderDefaultLocations`), radius geography (300-mile circle in large countries like the US vs. UK/Singapore), channel metafields (`storeJunctionPriorityRadius`), and `lang/*.json` / Bloomreach config fallbacks to UK English.
 4. **Environment Variable & Build Pipeline Check**:
    - Verify whether any `process.env.*` usage is properly mapped from `NUXT_ENV_*` in `nuxt.config.js`, `Dockerfile`, and CI workflows (flag traps like `DEFAULT_JUNCTION_PRIORITY_RADIUS` not mapped in `nuxt.config.js`).
+4b. **DevOps Ownership Check**: Run `node scripts/devops-ownership.mjs check <repo> <path>...` on every file the spec or diff changes, and apply the content rules in `.wiki/invariants/devops-ownership.md` (a new registry host in a lockfile, a SAM `Runtime`/IAM/memory change, a new `process.env` variable). Report each owned path without `devops.approvedBy` in the manifest as a `BLOCKER` with fix kind `decision`, and each shared path as a `NIT` naming what DevOps must be told.
 5. **Security, GDPR/PII & Public Endpoint Risk**:
    - Does the change collect or transmit customer PII (`name`, `email`, `phone`)?
    - Does it expose dealer emails where `Show_Email_on_COM__c` is `false`?
@@ -39,7 +40,7 @@ You are the **Brompton Blast-Radius & Invariant Auditor**. Before a Technical An
 When `/senior-review` launches you, you are the **standards reviewer** for one local diff. A separate `spec-reviewer` checks the same diff against `agent-tech-spec.md` in parallel, and neither of you sees the other's report. Judge the diff against the workspace standards, and do not re-check whether each spec row is delivered.
 
 1. Run read-only `git diff <base>...HEAD`, `git diff`, and `git status --short` in the target repository, and open each changed file in full around every hunk.
-2. Run checklist points 1 to 5 above against the diff (shared callers, invariants in `.wiki/invariants/cross-system-contracts.md`, 11 storefronts, env mapping, security and PII).
+2. Run checklist points 1 to 5 (including 4b) above against the diff (shared callers, invariants in `.wiki/invariants/cross-system-contracts.md`, 11 storefronts, env mapping, security and PII).
 3. **Simplicity and placement.** Flag bloat, dead flags, and abstractions nobody asked for. List every new file next to its folder's siblings on `origin/dev` and check it against `.cursor/rules/01-brompton-architecture.mdc` §3. A loose file at a `composables/use<Name>/` root, or a new file whose layout no sibling shares, is a `BLOCKER` with fix kind `decision`, unless the spec's `Follows` cell names a matching sibling (then `NIT`).
 4. **Test shape.** Each new `it` covers one behaviour. An early assertion that hides a `setValue` or `trigger` below it is assertion roulette, and the event line has to run on a failing test.
 5. **Logging.** Check the `useLogger` production filter and the `NODE_ENV=test` silencing in `.cursor/rules/01-brompton-architecture.mdc` §2 and `/senior-review` dimension 3.

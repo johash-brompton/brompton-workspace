@@ -251,6 +251,34 @@
         "reason": { "type": "string", "description": "One plain-English sentence: what Jira shows and why no change is planned" }
       }
     },
+    "devops": {
+      "type": ["object", "null"],
+      "description": "Written by /refine-story, /triage-bug, /technical-analysis, /sync-ticket and /security-scan when a planned file matches scripts/devops-ownership.json (.wiki/invariants/devops-ownership.md). /implement-ticket stops while owned is true and approvedBy is empty, and the write guard denies owned paths not listed here with an approver. Only the developer sets askedOn, approvedBy and approvedOn, from what DevOps actually said. npm test checks it with validateDevopsBlock() in scripts/devops-ownership.mjs.",
+      "required": ["owned", "handoff", "paths", "reason", "askedOn", "approvedBy"],
+      "properties": {
+        "owned": { "oneOf": [{ "const": true }, { "const": "shared" }], "description": "true when any path is owned by DevOps; \"shared\" when every match is shared." },
+        "handoff": { "type": "boolean", "description": "true only when every file the fix changes is owned: DevOps does the work and the ticket gets devops-handoff.md instead of a tech spec. Requires owned true." },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["repo", "path", "rule", "level"],
+            "properties": {
+              "repo": { "type": "string" },
+              "path": { "type": "string", "description": "Repo-relative file path; a path ending in / covers the folder." },
+              "rule": { "type": "string", "description": "The glob from scripts/devops-ownership.json that matched" },
+              "level": { "enum": ["owned", "shared"] }
+            }
+          }
+        },
+        "reason": { "type": "string", "description": "One sentence a DevOps engineer can act on: what changes and why." },
+        "mapConfirmed": { "type": "boolean", "description": "False while the ownership map has no confirmedBy and confirmedOn." },
+        "askedOn": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Date the developer told or asked DevOps, YYYY-MM-DD." },
+        "approvedBy": { "type": ["string", "null"], "description": "Who at DevOps approved the change. Unlocks /implement-ticket and the write guard for the listed paths." },
+        "approvedOn": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Date of approval; requires approvedBy." }
+      }
+    },
     "shippedTo": {
       "type": ["string", "null"],
       "description": "Set by /stow-knowledge once the PR is merged, for example \"dev @ 1a2b3c4d (vsf #1820)\". DONE only means the local review passed; the Jira check keeps reading a ticket until this is set, and the dashboard names prerequisites that are built but not shipped."
@@ -356,6 +384,11 @@
           "type": ["string", "null"],
           "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$",
           "description": "Blocker list written by /senior-review when the verdict holds a 🔴 BLOCKER, and read by /implement-ticket in its Review Fix Pass."
+        },
+        "devopsHandoff": {
+          "type": ["string", "null"],
+          "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$",
+          "description": "Copy-ready message to DevOps written by /technical-analysis (or /triage-bug --advisory) when devops.handoff is true. Replaces agent-tech-spec.md and implementation-plan.json for that ticket."
         },
         "postmanCollection": {
           "type": ["string", "null"],
