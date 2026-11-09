@@ -4261,7 +4261,53 @@ kbd {
 
 #view-tickets .workbench-grid,
 #view-wiki .workbench-grid {
-  grid-template-columns: 288px minmax(0, 1fr) 300px;
+  /* pane-resize.js overrides these inline when the user drags a handle. */
+  --list-w: 288px;
+  --rail-w: 300px;
+  position: relative;
+  grid-template-columns: var(--list-w) minmax(0, 1fr) var(--rail-w);
+}
+
+/* Drag handles sitting on the list | document and document | rail borders. */
+.pane-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.pane-resizer[data-pane="list"] { left: calc(var(--list-w) - 5px); }
+.pane-resizer[data-pane="rail"] { right: calc(var(--rail-w) - 5px); }
+
+.pane-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.pane-resizer:hover::after,
+.pane-resizer:focus-visible::after,
+.pane-resizer.dragging::after {
+  background: var(--accent-primary);
+}
+
+body.is-resizing-panes {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.is-resizing-panes iframe {
+  pointer-events: none;
 }
 
 .workbench-grid > .ticket-detail-pane {
@@ -5200,10 +5246,12 @@ kbd {
 
   #view-tickets .workbench-grid,
   #view-wiki .workbench-grid {
-    grid-template-columns: 272px minmax(0, 1fr);
+    --list-w: 272px;
+    grid-template-columns: var(--list-w) minmax(0, 1fr);
   }
 
-  .workbench-grid > .detail-rail {
+  .workbench-grid > .detail-rail,
+  .pane-resizer[data-pane="rail"] {
     display: none;
   }
 
@@ -5232,7 +5280,8 @@ kbd {
 @media (max-width: 1024px) {
   #view-tickets .workbench-grid,
   #view-wiki .workbench-grid {
-    grid-template-columns: 264px minmax(0, 1fr);
+    --list-w: 264px;
+    grid-template-columns: var(--list-w) minmax(0, 1fr);
   }
 
   .ticket-detail-pane {

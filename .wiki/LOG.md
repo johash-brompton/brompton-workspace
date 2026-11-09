@@ -1303,3 +1303,14 @@
   - Dashboard: DevOps chip on ticket cards and Security view units, bell rows "Needs DevOps sign-off" and "Tell DevOps", recommended action, `devops-scope` in the Galaxy guardrail layer (`.wiki/workflow.json`).
 - **Safety core**: narrowed only. No Jira, product-git, workspace-git or `gh` rule was loosened.
 - **Rule Line Budgets**: `00-core` (32/75), `01-arch` (45/75), `02-triage` (26/75).
+
+## [2026-11-09] evolve | Resizable side panels in the dashboard Tickets and Documents views
+- **Mode**: `feature`
+- **Why**: The developer asked for the dashboard side panel to be resizable. The list on the left and the detail rail on the right were fixed at 288px and 300px.
+- **Layer 3 Files Updated**:
+  - New: `dashboard/public/pane-resize.js` adds a drag handle on each panel border. Widths are shared by both views, saved per browser in localStorage, limited to 220-560px (list) and 240-560px (rail), and never leave the document pane under 420px. Arrow keys resize a focused handle, and a double-click resets it.
+  - `dashboard/public/styles.css`: the workbench grid columns read `--list-w` and `--rail-w`; the rail handle hides when the rail does (1280px and below).
+  - `dashboard/public/index.html` loads the module. `dashboard/pane-resize.test.mjs` covers the clamp and the stored-width parser and runs from `scripts/verify-workspace.mjs`.
+  - `USAGE_GUIDE.md`: one sentence in the Tickets View description.
+- **Safety core**: unchanged. No guard, hook or `gh` policy changed.
+- **Rule Line Budgets**: `00-core` (32/75), `01-arch` (45/75), `02-triage` (26/75). No rule file changed.
