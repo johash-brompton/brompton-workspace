@@ -50,9 +50,9 @@ function versionBanner(v) {
   if (!v) return '';
   if (v.verdict === 'current') return '';
   const what = {
-    outdated: `The installed scanner is <strong>outdated</strong>: ${esc(v.differingFiles)} file(s) differ from release ${esc(v.latestTag)}. /security-scan will refuse to scan until it is updated.`,
-    missing: 'The company scanner is <strong>not installed</strong> in <code>~/.claude/skills/sec-baseline</code>.',
-    unknown: `Could not check the scanner against GitHub${v.releaseError ? ` (${esc(v.releaseError)})` : ''}. Unknown is not current.`,
+    outdated: `The installed sec-baseline is <strong>outdated</strong>: ${esc(v.differingFiles)} file(s) differ from release ${esc(v.latestTag)}. /security-scan will refuse to scan until it is updated.`,
+    missing: 'sec-baseline is <strong>not installed</strong> in <code>~/.claude/skills/sec-baseline</code>.',
+    unknown: `Could not check sec-baseline against GitHub${v.releaseError ? ` (${esc(v.releaseError)})` : ''}. Unknown is not current.`,
   }[v.verdict] || esc(v.verdict);
   const cmd = v.updateCommand
     ? `<div class="sec-cmd"><code>${esc(v.updateCommand)}</code>${copyButton(v.updateCommand, 'Copy')}</div>
@@ -199,7 +199,7 @@ function repoCard(repo) {
         repo.behindDev ? ` <span class="sec-flag" title="origin/dev is now ${esc(shortSha(repo.originDev))}">dev has moved on</span>` : ''
       }`
     : '<span class="sec-muted" title="Scanned outside /security-scan, so the commit was not recorded">commit not recorded</span>';
-  const tag = repo.secBaselineTag ? ` · scanner ${esc(repo.secBaselineTag)}` : '';
+  const tag = repo.secBaselineTag ? ` · sec-baseline ${esc(repo.secBaselineTag)}` : '';
   return `<article class="sec-card">
     ${head}
     <div class="sec-meta">Scanned ${esc(ageText(repo.generatedAt))} · ${commit}${tag}</div>
@@ -219,13 +219,13 @@ function render() {
     : data?.error
       ? ''
       : v
-        ? `Company scanner ${esc(v.latestTag || '')}: <strong class="sec-verdict-${esc(v.verdict)}">${esc(v.verdict)}</strong>${v.releaseCheckedAt ? ` · release checked ${esc(ageText(v.releaseCheckedAt))}` : ''}`
+        ? `sec-baseline ${esc(v.latestTag || '')}: <strong class="sec-verdict-${esc(v.verdict)}">${esc(v.verdict)}</strong>${v.releaseCheckedAt ? ` · release checked ${esc(ageText(v.releaseCheckedAt))}` : ''}`
         : '';
   root.innerHTML = `
     <div class="sec-shell">
       <div class="sec-toolbar">
         <span class="sec-status">${status}</span>
-        <button type="button" class="btn btn-secondary btn-xs" data-sec-action="refresh" ${loading ? 'disabled' : ''}>${loading ? 'Checking...' : 'Re-check scanner'}</button>
+        <button type="button" class="btn btn-secondary btn-xs" data-sec-action="refresh" ${loading ? 'disabled' : ''}>${loading ? 'Checking...' : 'Re-check sec-baseline'}</button>
       </div>
       ${data?.error ? `<div class="sec-banner">${esc(data.error)}</div>` : ''}
       ${versionBanner(v)}
@@ -253,7 +253,7 @@ function updateBadge() {
   const flagged = !!alerts.version || alerts.newP0.length > 0 || !!data?.error;
   badge.textContent = data?.error ? '!' : String(open);
   badge.classList.toggle('tab-pill-amber', flagged);
-  badge.title = `${open} P0/P1 finding${open === 1 ? '' : 's'} in the latest scans${alerts.version ? `; scanner ${alerts.version.verdict}` : ''}`;
+  badge.title = `${open} P0/P1 finding${open === 1 ? '' : 's'} in the latest scans${alerts.version ? `; sec-baseline ${alerts.version.verdict}` : ''}`;
 }
 
 async function load({ refresh = false } = {}) {

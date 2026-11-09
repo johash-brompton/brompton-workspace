@@ -4226,7 +4226,7 @@ function toggleDrawer(open) {
 // security: { version, newP0 } from security-view.js (`security-status` event).
 const notifState = { open: false, status: null, starting: false, autoSync: null, security: { version: null, newP0: [] } };
 
-// Security rows in the bell: the company scanner is not the latest release, or a repo has a P0
+// Security rows in the bell: sec-baseline is not the latest release, or a repo has a P0
 // finding that no SEC ticket tracks yet. Both send you to the Security view.
 function securityNotificationCards() {
   const sec = notifState.security || {};
@@ -4235,10 +4235,10 @@ function securityNotificationCards() {
     const v = sec.version;
     const what =
       v.verdict === 'unknown'
-        ? 'Could not check the company security scanner against GitHub.'
+        ? 'Could not check sec-baseline against GitHub.'
         : v.verdict === 'missing'
-          ? 'The company security scanner (sec-baseline) is not installed.'
-          : `The company security scanner is not release ${escapeHtml(v.latestTag || '')}.`;
+          ? 'sec-baseline is not installed.'
+          : `sec-baseline is not release ${escapeHtml(v.latestTag || '')}.`;
     cards.push(`
       <div class="notif-card notif-card-failed">
         <div class="notif-card-head">

@@ -1281,3 +1281,12 @@
 - **Verified** in the dashboard preview: BS-3892 shows the closed note and the short next step, the stage filter lists it, and `npm test` passes, including `BS-3892: valid (CLOSED)`.
 - **Safety core**: unchanged. No guard, hook or `gh` policy changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
+
+## [2026-11-09] evolve | Call the security scanner sec-baseline in the dashboard
+- **Mode**: `feature`
+- **Why**: The developer asked for the Security tab to stop calling the scanner "Company scanner" and use its own name, `sec-baseline`, which the README and the `/security-scan` skill already use.
+- **Layer 3 Files Updated**:
+  - `dashboard/public/security-view.js`: the toolbar status, the "Re-check sec-baseline" button, the outdated, missing and unknown banners, the per-repo tag, and the tab badge tooltip.
+  - `dashboard/public/app.js`: the three security rows in the notification bell.
+- **Safety core**: unchanged. No guard, hook or `gh` policy changed.
+- **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
