@@ -6,6 +6,8 @@
 > **Names**: shop email (**sendBookTestRideEmail**), acknowledgement (**sendTestRideAcknowledgementEmail**), customer template id (**testRideCustomerEmailTemplateId**), shop template id, Engage campaign (`Try Brompton Test Ride Customer Email`), BS-3807 panel.
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
+> ⛔ **ON HOLD (10 Nov 2026). Do not paste the block below into Jira yet.** It describes Option B, a second customer email from the website. Bloomreach Engage scenarios already send customers a test ride confirmation in nine markets, so this block would add a duplicate. Product chooses between keeping that email (Option A, recommended) and replacing it (Option B) in Q1 of `po-questions.md`. Rewrite this block with `/technical-analysis BS-3806` once Q1 is answered.
+
 ---
 
 ## Copy-Ready Block for Jira `Technical Analysis` Field

@@ -2,7 +2,7 @@
   "version": 2,
   "ticketId": "BS-3806",
   "title": "Send the customer acknowledgement after the shop email",
-  "summary": "After the shop email is accepted, Bloomreach Engage sends a second campaign to the address the customer typed. The store-page form keeps sending only the shop campaign.",
+  "summary": "ON HOLD (10 Nov 2026, Q1 in po-questions.md): Bloomreach Engage scenarios already email customers a test ride confirmation in nine markets. This plan is Option B, a second customer email from the website, and it must not be built until Product answers Q1. After the shop email is accepted, Bloomreach Engage sends a second campaign to the address the customer typed. The store-page form keeps sending only the shop campaign.",
   "specificationBasis": "FINAL",
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "estimate": {
@@ -190,7 +190,7 @@
       "outcome": "Bloomreach Engage receives a second campaign addressed to the customer. The opening sentence names the shop. The sender stays on the campaign.",
       "order": 4,
       "category": "external",
-      "status": "ready",
+      "status": "blocked",
       "roles": [
         "overview",
         "product",
@@ -255,6 +255,11 @@
             "id": "language-stays-on-channel-map",
             "status": "settled",
             "summary": "The method omits language so the existing channel map runs. France still asks for French, and Japan still asks for Japanese, when that campaign version is missing."
+          },
+          {
+            "id": "existing-engage-confirmation",
+            "status": "open",
+            "summary": "Active Engage TestRideEnquiry scenarios already send a customer confirmation on the Test_Ride_Enquiry event in nine markets (UK prod: 458 Junction and 395 dealer sends). Building this send without switching them off would send customers two emails. Default: Option A, keep and adjust the Engage email, and do not build this plan. Q1 in po-questions.md."
           }
         ],
         "tests": [
