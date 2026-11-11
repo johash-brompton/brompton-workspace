@@ -1,0 +1,388 @@
+{
+  "version": 2,
+  "ticketId": "SEC-1",
+  "title": "Upgrade form-data to 4.0.6 in back-in-stock",
+  "summary": "The back-in-stock Lambdas ship form-data 4.0.0, which two advisories cover. The function only sends JSON, so neither advisory can be triggered. A lockfile refresh moves form-data to 4.0.6 without changing axios or any request.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-integrations dev @ a09f3b2b",
+  "estimate": {
+    "total": 1,
+    "tier": "S"
+  },
+  "runtimeNodes": [
+    {
+      "id": "shopper-registers-alert",
+      "title": "Shopper asks to be emailed when a variant returns",
+      "outcome": "The storefront posts the shopper's email, product, variant, and channel as JSON, and the handler answers with an empty 200, 409, or 500 response.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "POST /back-in-stock reads emailAddress, productId, variantId, and channelId from the JSON body and stores a DynamoDB record. No outbound HTTP call happens here, and the response body is always empty.",
+        "files": [
+          {
+            "path": "backinstock/functions/back-in-stock/src/functions/backInStockRegistrationHandler.ts",
+            "change": "unchanged",
+            "detail": "Reads the four shopper values at lines 14-17 and returns empty bodies at lines 26-34."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every BigCommerce channel that shows the notify-me form uses this endpoint, and channelId selects the channel.",
+        "security": "The shopper's email address is stored and used as today. No shopper value becomes a multipart field name or filename.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 4: registration responses are empty."
+          },
+          {
+            "section": "8",
+            "note": "Shopper-controlled fields travel only as JSON values."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lambdas-call-partners-json",
+      "title": "Processor and sender call BigCommerce, Randem, and Bloomreach",
+      "outcome": "Every outbound axios call sends a JSON body or none, so axios never asks form-data to build a multipart request.",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The two-hourly processor checks BigCommerce variants and Randem Retail stock. The SQS sender fetches a storefront token and product data from BigCommerce, then triggers the Bloomreach Engage email with a JSON POST. A search of src and test for FormData, form-data, multipart, postForm, toFormData, and Math.random finds nothing.",
+        "files": [
+          {
+            "path": "backinstock/functions/back-in-stock/src/bloomreach/BloomreachEngagementAPI.ts",
+            "change": "unchanged",
+            "detail": "Sends the transactional email as application/json at lines 29-49."
+          },
+          {
+            "path": "backinstock/functions/back-in-stock/src/bigcommerce/BigCommerceAPI.ts",
+            "change": "unchanged",
+            "detail": "Sends the storefront token POST at lines 177-192 and the GraphQL POST at lines 225-245 as JSON."
+          },
+          {
+            "path": "backinstock/functions/back-in-stock/src/randemretail/randemRetailAPI.ts",
+            "change": "unchanged",
+            "detail": "Reads SKU stock with a GET at lines 28-42."
+          },
+          {
+            "path": "axios 1.6.4 dist/node/axios.cjs (npm pack, outside the repo)",
+            "change": "unchanged",
+            "detail": "Multipart gates at lines 1486, 2766, and 2776; form-data is required at line 4."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "The same calls run for every channel. No market-specific code is involved.",
+        "security": "Both advisories need a multipart body carrying attacker input. None is built: the axios 1.6.4 package (same integrity hash as the lockfile) only hands a body to form-data when it is already FormData or the Content-Type is multipart/form-data (dist/node/axios.cjs:1486, 2766, 2776), and back-in-stock never does either. Exposure is LOW with HIGH confidence.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 1: every outbound request stays JSON."
+          },
+          {
+            "section": "8",
+            "note": "Exposure analysis at a09f3b2b."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lockfile-pins-form-data",
+      "title": "Lockfile decides which form-data ships in the Lambda layer",
+      "outcome": "The node-modules layer is built from package-lock.json, so moving both form-data entries to 4.0.6 is enough to change what runs in Lambda.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "axios 1.6.4 requires form-data ^4.0.0, which already allows 4.0.6. The lockfile holds form-data 4.0.0 twice: in the v2 packages section and in the legacy dependencies section. BackInStockNodeModulesLayer is built with npm i --production --ignore-scripts.",
+        "files": [
+          {
+            "path": "backinstock/functions/back-in-stock/package-lock.json",
+            "change": "modify",
+            "detail": "Move form-data at lines 5912-5924 and 14987-14996 from 4.0.0 to 4.0.6. Keep axios 1.6.4 at lines 4351-4360 and 13948-13957."
+          },
+          {
+            "path": "backinstock/template.yaml",
+            "change": "unchanged",
+            "detail": "Runtime nodejs22.x at lines 139, 191, and 247; the node-modules layer at lines 296-304."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "form-data-lock-entry",
+            "kind": "verified",
+            "language": "json",
+            "title": "Current form-data entry in package-lock.json",
+            "code": "\"node_modules/form-data\": {\n  \"version\": \"4.0.0\",\n  \"resolved\": \"https://registrynpm.storefrontcloud.io/form-data/-/form-data-4.0.0.tgz\",\n  \"integrity\": \"sha512-ETEklSGi5t0QMZuiXoA/Q6vcnxcLQP5vdugSpuAyi6SVGi2clPPp+xgEhuMaHC+zGgn31Kd235W35f7Hykkaww==\",\n  \"license\": \"MIT\",\n  \"dependencies\": {\n    \"asynckit\": \"^0.4.0\",\n    \"combined-stream\": \"^1.0.8\",\n    \"mime-types\": \"^2.1.12\"\n  },\n  \"engines\": {\n    \"node\": \">= 6\"\n  }\n}",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "SEC-1#C1: after SEC-1 merges, every later change to this lockfile, including SEC-2, keeps form-data at 4.0.6 or later."
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "One lockfile serves every channel.",
+        "security": "The lockfile is the only file that decides the shipped form-data version.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 2 and 3."
+          },
+          {
+            "section": "4",
+            "note": "Modify row and contract C1."
+          }
+        ]
+      }
+    },
+    {
+      "id": "scan-clears-findings",
+      "title": "Rescan reports both form-data findings fixed",
+      "outcome": "sec-baseline lists SB-0302f3c5613f and SB-b51daf34466d as fixed, unit tests pass with the same count, and the dev smoke shows registration and the email unchanged.",
+      "order": 4,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The unit tests mock axios, so they only prove the build. The scan proves the version moved, and the merge workflow's integration tests plus the dev smoke prove the real HTTP adapter still works.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "sec-baseline scan --only npm-audit,osv,trivy",
+            "scenario": "Scan brompton-integrations after the refresh",
+            "oracle": "SB-0302f3c5613f and SB-b51daf34466d are listed as fixed"
+          },
+          {
+            "specFile": "test-integration/functions/*.test.ts",
+            "scenario": "Merge workflow integration run on dev with nock-mocked partner APIs",
+            "oracle": "All three specs pass, as they do on dev today"
+          }
+        ],
+        "markets": "The smoke runs on dev once. It covers every channel because no channel-specific code changes.",
+        "security": "A failed scan means the old lockfile entry survived a rebase.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Verifier loop and QA smoke."
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "registration-feeds-processor",
+      "from": "shopper-registers-alert",
+      "to": "lambdas-call-partners-json",
+      "label": "Stored registration is checked every two hours",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "partner-calls-load-axios",
+      "from": "lambdas-call-partners-json",
+      "to": "lockfile-pins-form-data",
+      "label": "axios loads the form-data version from the layer",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "lockfile-verified-by-scan",
+      "from": "lockfile-pins-form-data",
+      "to": "scan-clears-findings",
+      "label": "Rescan and dev smoke confirm the refresh",
+      "roles": [
+        "overview",
+        "qa"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-check-mirror",
+      "number": 1,
+      "title": "Confirm the npm mirror serves form-data 4.0.6",
+      "outcome": "The mirror prints 4.0.6. If it does not, the refresh waits for the mirror or for platform sign-off on the public registry.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "lockfile-pins-form-data"
+      ],
+      "roles": [
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Every resolved URL in the lockfile points at registrynpm.storefrontcloud.io, and no .npmrc is committed.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "npm mirror registrynpm.storefrontcloud.io"
+        ],
+        "decisions": [
+          {
+            "id": "mirror-fallback",
+            "status": "settled",
+            "summary": "If the mirror lacks 4.0.6, wait for it to sync. Switching to the public registry needs platform sign-off."
+          }
+        ],
+        "tests": [],
+        "markets": "Not market-specific.",
+        "security": "Keeps packages coming from the approved mirror.",
+        "sources": [
+          {
+            "section": "5",
+            "note": "Mirror availability blocker row."
+          },
+          {
+            "section": "7",
+            "note": "Mirror dependency and fallback."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-refresh-lockfile",
+      "number": 2,
+      "title": "Refresh form-data in the back-in-stock lockfile",
+      "outcome": "Both form-data entries read 4.0.6, npm ls shows it under axios 1.6.4, and the diff touches only package-lock.json.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "lockfile-pins-form-data"
+      ],
+      "roles": [
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "npm update keeps axios at 1.6.4 and moves form-data within axios's existing range.",
+        "files": [
+          {
+            "path": "backinstock/functions/back-in-stock/package-lock.json",
+            "change": "modify",
+            "detail": "form-data 4.0.0 to 4.0.6 in both lockfile sections, with new resolved and integrity values."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "refresh-command",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Lockfile refresh command",
+            "code": "cd backinstock/functions/back-in-stock\nnpm update form-data\nnpm ls form-data",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "ship-alone-or-with-sec-2",
+            "status": "open",
+            "summary": "The tech lead confirms whether SEC-1 merges alone or inside SEC-2's axios upgrade. The default is alone, with SEC-2 keeping contract C1 when it rebases."
+          }
+        ],
+        "tests": [],
+        "markets": "Not market-specific.",
+        "security": "Removes the vulnerable form-data version from the Lambda layer.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach and command."
+          },
+          {
+            "section": "4",
+            "note": "Modify row."
+          },
+          {
+            "section": "5",
+            "note": "Open choice on SEC-2."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-verify-and-smoke",
+      "number": 3,
+      "title": "Run tests, build, rescan, and smoke back-in-stock on dev",
+      "outcome": "Unit tests and the build pass, the scan reports both findings fixed, and on dev a registration returns 200, a duplicate returns 409, and a restocked variant still sends the email.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "scan-clears-findings",
+        "shopper-registers-alert",
+        "lambdas-call-partners-json"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The unit tests mock axios, so the merge workflow's integration tests and the dev smoke are what exercise the real adapter.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "npm test",
+            "scenario": "Run the 17 unit specs after the refresh",
+            "oracle": "Same pass count as on dev"
+          },
+          {
+            "specFile": "Dev smoke",
+            "scenario": "Register, register again, then restock a test variant",
+            "oracle": "200, then 409, then the Bloomreach email is sent and the DynamoDB item is deleted"
+          }
+        ],
+        "markets": "One dev run covers every channel.",
+        "security": "CloudWatch shows no module-load errors for the three Lambdas.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Verifier loop, test table, and QA smoke."
+          }
+        ]
+      }
+    }
+  ]
+}

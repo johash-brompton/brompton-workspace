@@ -1,0 +1,70 @@
+{
+  "ticketId": "SEC-1",
+  "parentEpicId": null,
+  "title": "Upgrade form-data to 4.0.6 in back-in-stock",
+  "jiraUrl": "https://osv.dev/vulnerability/CVE-2025-7783",
+  "ticketType": "SECURITY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-integrations"
+  ],
+  "verifiedCommit": "brompton-integrations dev @ a09f3b2b",
+  "requirementsSummary": {
+    "total": 4,
+    "green": 3,
+    "red": 1
+  },
+  "openPoQuestionsCount": 0,
+  "wikiStowed": false,
+  "lastUpdated": "2026-11-09",
+  "artifacts": {
+    "brief": ".scratch/work/SEC-1/brief.md",
+    "poQuestions": ".scratch/work/SEC-1/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/SEC-1/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/SEC-1/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/SEC-1/implementation-plan.json",
+    "prAndQaHandover": null,
+    "postmanCollection": null
+  },
+  "workingFallbackAvailable": true,
+  "bugTriage": {
+    "failureCategory": "Runtime / Dependency version",
+    "defectType": "Security / PII / GDPR",
+    "severity": "LOW",
+    "priority": "P3",
+    "rcaConfidence": "HIGH",
+    "disposition": "Schedule in Sprint",
+    "duplicateOf": null
+  },
+  "devStoryPoints": {
+    "total": 1,
+    "tier": "S",
+    "baseScopeSp": 0.5,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0.5,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "A lockfile-only refresh of form-data; the half point for external work covers the dev smoke of the BigCommerce, Randem Retail and Bloomreach calls, because unit tests mock axios.",
+    "referenceTickets": [
+      "BS-1189 (1.0 SP — adding high fetch priority to the checkout logo)"
+    ]
+  },
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-integrations",
+        "path": "backinstock/functions/back-in-stock/package-lock.json",
+        "rule": "**/package-lock.json",
+        "level": "shared"
+      }
+    ],
+    "reason": "The form-data upgrade refreshes a lockfile that resolves from the Alokai npm mirror, and DevOps-owned back_in_stock_on_merge and on_push workflows build and deploy it with SAM.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  }
+}
