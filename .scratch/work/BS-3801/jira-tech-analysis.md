@@ -3,7 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `3.0` Dev Total SPs. The tier does not change the Jira headings.
-> **Names**: `testRidePageConfig` group, hero (**PageHero**), phone image (**mobileImage**), Closest store, map box (`#test-ride-map`), Send Request button (`#test-ride-submit`), loader (*useBloomreachVsfConfig*).
+> **Names**: `testRideConfig` group, picture (`heroImage`), banner (**PageHero**), copy reader (*useTestRideCopy*), Closest store, map box (`#test-ride-map`), Send Request button (`#test-ride-submit`).
 > **AI Agent Detail**: The full 9-point implementation spec lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
 ---
@@ -12,63 +12,50 @@
 
 ````markdown
 ### Bloomreach
-- These changes land once BS-3812 is merged.
-- An optional `testRidePageConfig` group will have to be added to each market's Vue Storefront config document
-  - heroImage (String of JSON, the bike registration `backgroundImage` shape) and heroImageAltText (String)
-  - heading (Rich text) and intro (Rich text)
-  - modelSectionHeading, closestStoreSectionHeading, and contactSectionHeading (String)
-- `sendRequestLabel` should be left out of this group, because BS-3812 owns that key
+- The `testRideConfig` group is created by BS-3812, so these changes land once that story is merged.
+- An optional `heroImage` (Image, with its alt text) will have to be added to that group in each market's Vue Storefront config document
+- The heading, intro, section headings, and Send Request label will have to be filled in the BS-3812 keys `formHeading`, `formIntro`, `modelSectionHeading`, `storeSectionHeading`, `contactSectionHeading`, and `sendRequestLabel`
 
 ### types\bloomreach\VueStorefrontConfigBR.ts
-- An optional **testRidePageConfig** should be added to **VueStorefrontConfigBR** between lines 125 and 135, and **VueStorefrontTestRidePageConfigBR** should be exported
-- The existing required sections will have to be maintained as-is
-
-### stores\bloomreachVsfConfig.ts
-- **testRidePageConfig** should be added to **BloomreachVsfConfigStoreState** between lines 14 and 24, typed as `VueStorefrontTestRidePageConfigBR | null`
-- That field should be set to `null` beside the other sections between lines 27 and 36
-- The getters will have to be maintained as-is
+- An optional `heroImage?: ImageBR` should be added to **VueStorefrontTestRideConfigBR**, using the **ImageBR** import in line 4
+- The BS-3812 copy keys and the nine required sections of **VueStorefrontConfigBR** will have to be maintained as-is
 
 ### composables\useBloomreachVsfConfig\index.ts
-- **testRidePageConfig** should be added to the **storeToRefs** list between lines 24 and 34
-- In **load()**, `testRidePageConfig.value = document.testRidePageConfig ?? null` should be set next to the copies between lines 53 and 69
-- The private **sanitizeHtmlValue**, the checkbox sanitizing, the 502 and 503 warning, and the loader's lack of a UK English fallback will have to be maintained as-is
+- In **load()**, `heroImage` should be copied as received onto the stored `testRideConfig`, after the assignment BS-3812 adds after line 69
+  - **sanitizeHtmlValue** should be skipped for this field, because it turns `&` in an image URL into `&amp;`
+- **sanitizeHtmlValue**, the BS-3812 copy loop, and the 502 and 503 warning will have to be maintained as-is
 
 ### nuxt.config.js
-- A `test-ride-request` route with path `/find-a-store/test-ride` and component `pages/TestRide/TestRide.vue` should be pushed as a sibling of `store-finder`
-  - It goes inside the finder flag between lines 238 and 250, before **sortRoutes** in line 253
+- A `test-ride-request` route with path `/find-a-store/test-ride` and component `pages/TestRide/TestRide.vue` should be pushed as a sibling of `store-finder`, inside the finder flag between lines 238 and 251
 - No `pages/find-a-store/test-ride.vue` should be created, so the URL stays behind the finder flag
-- The catch-all route, the finder routes, the HTTP cache **matchRoute**, and the `env` keys will have to be maintained as-is
+- The catch-all route, the finder routes, the HTTP cache **matchRoute**, and **sortRoutes** in line 253 will have to be maintained as-is
 
 ### pages\TestRide\TestRide.vue
-- A new page can be created here with **defineComponent** and **setup()** from `@nuxtjs/composition-api`, following the bike registration page
-- **PageHero** should be mounted with the parsed **heroImage** `cdn_url` (from the first item of an array) as **mobileImage**, `desktopImage=""`, and no call-to-action props
-  - When **heroImage** is missing or does not parse, **mobileImage** should be `""` and `testRidePageConfig.heroImage` logged
-  - A missing **heroImageAltText** gives an empty alt and no log
-- The heading, the intro, and the three section headings should be sanitized before `v-html` with a copy of the allow-list `b`, `i`, `em`, `strong`, and `a` with `href` and `target`
-- Sections `test-ride-model`, `test-ride-closest-store`, and `test-ride-contact` should be added, with an empty map box `test-ride-map` inside Closest store
-- `#test-ride-submit` should be added after the contact section as `type="button"` and the last child of the page root
-- A missing heading should show `Try a Brompton`, and a missing intro should show `Submit this form and the store will contact you to schedule an appointment.`
-  - Missing section headings show `Model(s)`, `Closest store`, and `Contact details`
-  - **Logger.error** should record each missing key once, with no customer data
-- **Assumption**: The button label is the constant `Send Request` and is not logged, because this group leaves out `sendRequestLabel`. Once the BS-3812 key is on the branch, the button can read `sendRequestLabel` instead.
-- *useStoreFinder*, **StoreFinderMap**, **StoreFinderBTRF**, and `sf_results` on Find a Store will have to be maintained as-is, with no import and no `<br-component>` on this page
+- A new page can be created with **defineComponent** and **setup()**, following the bike registration page
+- **PageHero** should be mounted with `heroImage` read by **getImageUrlFromBR** and **getImageAltFromBR** as **mobileImage** and **mobileImageAlt**, `desktopImage=""`, and no heading, text, or call-to-action props
+  - An empty picture URL should log `testRideConfig.heroImage` with **Logger.error**, and an empty alt renders `alt=""` with no log
+- `h1.test-ride__heading` and `.test-ride__intro` should be added under **PageHero**, filled through `v-html` from *useTestRideCopy* `formHeading` and `formIntro`
+- Sections `test-ride-model`, `test-ride-closest-store`, and `test-ride-contact` should follow, each headed by its *useTestRideCopy* key, with an empty `#test-ride-map` inside Closest store
+- `#test-ride-submit` should be added as `type="button"`, labelled by `sendRequestLabel`, and as the last child of the page root
+- **Assumption**: The heading and intro sit under the picture, because **PageHero** prints its heading as plain text in lines 33 to 35
+- **Assumption**: Missing copy shows the BS-3812 defaults, which today read `Models` and `Your contact details`. David Tidy confirms the final words through BS-3812.
+- *useStoreFinder*, **StoreFinderMap**, **StoreFinderBTRF**, and `sf_results` will have to be maintained as-is, with no import, no `<br-component>`, and no `dataLayer` push on this page
 
 ### pages\TestRide\TestRide.scss
-- This new file should use one column at every width, with a sized empty box for the map region inside Closest store
+- This new file should use one column at every width, with a sized empty box for `#test-ride-map`
 - **PageHero.scss** will have to be maintained as-is
 
 ### tests\unit\composables\useBloomreachVsfConfig\load.spec.ts
-- A test can be added that checks a document with `testRidePageConfig` stores that object
-- A test can be added that checks a document without it stores `null`, not `undefined`
+- A test can be added that checks a `heroImage` whose URL contains `&h=2` is stored unchanged
+- A test can be added that checks a document without `testRideConfig` still stores `null`
 
 ### pages\TestRide\TestRide.spec.ts
 - This new spec should mock *useLogger*, because Jest sets the real logger to `none`
-- A test can be added that checks a populated config renders the parsed `cdn_url` on `.page-hero__mobile-img`, no `.page-hero__desktop-img`, and the heading, intro, and section headings in order
-  - `#test-ride-map` sits inside Closest store, `#test-ride-submit` reads `Send Request` as the last child, and no `br-component` renders
-- A test can be added that checks the module does not import *useStoreFinder*, **StoreFinderMap**, **StoreFinderBTRF**, **StoreFinder.vue**, or **sendBookTestRideEmail**
-- A test can be added that checks a null config renders the UK English sentences and no phone image, and logs each missing key except the button label
-- A test can be added that checks a missing **heroImageAltText** gives an empty alt with no log
-- A test can be added that checks a `script` tag in the heading is dropped and an allowed link remains
+- A test can be added that checks a filled config renders the picture on `.page-hero__mobile-img` only, and the heading and intro under the banner
+- A test can be added that checks the page root order ends with Closest store holding `#test-ride-map`, contact details, and `#test-ride-submit`, with no `br-component`
+- A test can be added that checks a `null` config shows `Try a Brompton` and `Send Request`, shows no picture, and logs `testRideConfig.heroImage` once
+- A test can be added that checks an empty alt with a valid picture renders `alt=""` with no log
+- A test can be added that checks the page does not import *useStoreFinder*, **StoreFinderMap**, **StoreFinderBTRF**, or **sendBookTestRideEmail**
 ````
 
 ---
@@ -79,16 +66,15 @@
 
 | Factor | Value (SP) | Evidence |
 | :--- | :--- | :--- |
-| Base Scope (`baseScopeSp`) | `2.5` | New page shell, sibling route, settings type, store, and loader, plus two spec files. This is the new-page-shell band. |
-| UI / Styling / SDK (`uiAndSdkSp`) | `0.0` | One stacked column, the existing hero banner's phone image, and an empty map box. The Maps work belongs to BS-3803 (3.5+ base — closest-store map slice). The wide picture and the side-by-side map belong to BS-3901. |
-| CMS / External (`cmsAndExternalSp`) | `0.5` | One new optional Bloomreach group with UK English fallbacks for every field. The pre-coding check of the `/find-a-store/test-ride` content page was dropped when A3 was withdrawn on 21 Oct, which did not move the score below the 0.5 step. |
-| SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.0` | The page never calls `useStoreFinder()`, so the shared `sf_results` value stays on Find a Store. |
+| Base Scope (`baseScopeSp`) | `2.5` | New page, stylesheet, and spec, plus a sibling route, one type field, and one loader line. This is the new-page-shell band. |
+| UI / Styling / SDK (`uiAndSdkSp`) | `0.0` | One stacked column, the existing banner's phone picture, and an empty map box. The Maps work belongs to BS-3803 and the side-by-side layout to BS-3901. |
+| CMS / External (`cmsAndExternalSp`) | `0.5` | A new Bloomreach image field that must bypass the shared sanitizer, and six copy keys read from BS-3812's group with their missing-key behaviour asserted on the page. |
+| SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.0` | The page never calls `useStoreFinder()`, so `sf_results` stays on Find a Store. |
 | **Total → Tier** | **`3.0` → `M`** | |
 
-- **Why this size**: The story is one new routed page with a small settings group. That sits just above a plain page conversion. The extra half point is the Bloomreach group, because the page reads a group that does not exist yet and has to handle every missing field. Reusing the existing hero banner does not add a factor.
+- **Why this size**: One new routed page that reads a settings group it does not own. Moving the copy to BS-3812's reader on 11 Nov removed the page-level fallbacks and sanitizing, and added the unsanitized image copy, so the total stays 3.0.
 - **Sizing comparisons**:
-  - `BS-3662 (2.5 SP — Convert Login from popup to dedicated page: a new page, a new route above the catch-all, and a header change)`. Same page-and-route shape. BS-3801 adds the optional settings group, so it is half a point higher.
+  - `BS-3662 (2.5 SP — Convert Login from popup to dedicated page: a new page, a new route above the catch-all, and a header change)`. Same page-and-route shape. BS-3801 adds the Bloomreach image field and the copy wiring, so it is half a point higher.
   - `BS-3679 (2.5 SP — Convert Account Creation from popup to dedicated page: the same page-and-route shape as BS-3662)`.
-- **Desktop and mobile split (created 27 Oct 2026)**: David Tidy renamed this story to the phone layout at 09:01 UTC and cloned [BS-3901](https://brompton.atlassian.net/browse/BS-3901) for the wide layout at 09:02 UTC. The 3.0 was already the page shell plus the settings group. The wide picture and the side-by-side map were not a separate factor, so the total stays 3.0. BS-3901 gets its own estimate.
-- **Siblings this page shell serves (sizing context, and these stories have not shipped)**: BS-3802 fills the model section, BS-3803 fills Closest store and the map, and BS-3804 fills contact details.
+- **Siblings this shell serves (not shipped)**: BS-3802 fills Model(s), BS-3803 fills Closest store and the map, BS-3804 fills contact details, and BS-3901 adds the wide layout. Each relies on `BS-3801#C1`.
 - **AI Agent Spec**: `.scratch/work/BS-3801/agent-tech-spec.md`

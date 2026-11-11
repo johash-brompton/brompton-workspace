@@ -2,9 +2,9 @@
   "version": 2,
   "ticketId": "BS-3801",
   "title": "Create the test-ride request page shell",
-  "summary": "A feature-gated route replaces the catch-all with the standard phone hero banner, market-configured copy, and a stacked form that ends on Send Request.",
+  "summary": "A feature-gated route replaces the catch-all with the standard banner's phone picture, the heading and intro from BS-3812's copy reader, and a stacked form that ends on Send Request.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
   "estimate": {
     "total": 3,
     "tier": "M"
@@ -17,18 +17,35 @@
       "order": 1,
       "category": "customer",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "qa"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
       "evidence": {
         "narrative": "The journey begins at one unprefixed path on every storefront host; this story does not change store-page or Find a Store booking actions.",
         "files": [],
         "snippets": [],
-        "contracts": ["The path is /find-a-store/test-ride in every market.", "Existing store-page test-ride buttons continue to open their overlay."],
+        "contracts": [
+          "The path is /find-a-store/test-ride in every market.",
+          "Existing store-page test-ride buttons continue to open their overlay."
+        ],
         "dependencies": [],
         "decisions": [],
         "tests": [],
         "markets": "All 11 storefronts use the same no-prefix path; Global retains its existing hidden search box.",
         "security": "Opening the shell does not collect name, email, or phone.",
-        "sources": [{"section": "1", "note": "Customer outcome and untouched entry points"}, {"section": "6", "note": "Storefront path and market chrome"}]
+        "sources": [
+          {
+            "section": "1",
+            "note": "Customer outcome and untouched entry points"
+          },
+          {
+            "section": "6",
+            "note": "Storefront path and market chrome"
+          }
+        ]
       }
     },
     {
@@ -38,96 +55,301 @@
       "order": 2,
       "category": "application",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "The route is registered beside Find a Store during the build. Turning the flag off leaves the current catch-all behaviour.",
-        "files": [{"path": "nuxt.config.js", "change": "modify", "detail": "Register test-ride-request inside the existing store-finder build-flag block before route sorting."}],
-        "snippets": [],
-        "contracts": ["The request route is a sibling of store-finder, not its child.", "The page does not copy the catch-all HTTP 404.", "No new environment variable or client-side process.env read is added."],
+        "files": [
+          {
+            "path": "nuxt.config.js",
+            "change": "modify",
+            "detail": "Register test-ride-request inside the existing store-finder build-flag block before route sorting."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "route-push",
+            "kind": "proposed",
+            "language": "javascript",
+            "title": "Sibling route inside the Find a Store flag",
+            "code": "routes.push({\n  name: 'test-ride-request',\n  path: '/find-a-store/test-ride',\n  component: resolve(__dirname, 'pages/TestRide/TestRide.vue')\n});",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-3801#C2: the request route is a sibling of store-finder inside the existing flag, not its child.",
+          "The page does not copy the catch-all HTTP 404.",
+          "No new environment variable or client-side process.env read is added."
+        ],
         "dependencies": [],
-        "decisions": [{"id": "withdrawn-bloomreach-page", "status": "settled", "summary": "The withdrawn A3 scenario means the Vue route owns this address and mounts no Bloomreach page container after the form."}],
+        "decisions": [
+          {
+            "id": "withdrawn-bloomreach-page",
+            "status": "settled",
+            "summary": "The withdrawn A3 scenario means the Vue route owns this address and mounts no Bloomreach page container after the form."
+          }
+        ],
         "tests": [],
         "markets": "Docker must provide the existing build-time flag in every enabled market; runtime flag changes do not alter the route table.",
         "security": "The route adds no credential or endpoint.",
-        "sources": [{"section": "3", "note": "Sibling route approach"}, {"section": "4", "note": "Route file and environment contract"}, {"section": "5", "note": "Catch-all and withdrawn page decisions"}]
+        "sources": [
+          {
+            "section": "3",
+            "note": "Sibling route approach"
+          },
+          {
+            "section": "4",
+            "note": "Route file and environment contract"
+          },
+          {
+            "section": "5",
+            "note": "Catch-all and withdrawn page decisions"
+          }
+        ]
       }
     },
     {
       "id": "layout-loads-market-page-settings",
-      "title": "Layout loads each market's request settings",
-      "outcome": "Bloomreach supplies an optional testRidePageConfig group through the existing config load, while all unrelated config fields remain unchanged.",
+      "title": "Layout loads each market's test-ride settings group",
+      "outcome": "Bloomreach supplies BS-3812's testRideConfig group through the existing config load, and the loader also keeps this story's picture exactly as editors published it.",
       "order": 3,
       "category": "external",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "risks"
+      ],
       "evidence": {
-        "narrative": "Bloomreach is the content settings service for the phone banner and the headings. The shared loader stores the optional group but does not invent a UK fallback.",
+        "narrative": "Bloomreach is the content service editors use per market. BS-3812 adds the testRideConfig group and sanitizes its copy keys. This story adds one image field and copies it after that without the sanitizer, because the sanitizer turns & in an image URL into &amp;.",
         "files": [
-          {"path": "types/bloomreach/VueStorefrontConfigBR.ts", "change": "modify", "detail": "Define the optional request-page config interface and field."},
-          {"path": "stores/bloomreachVsfConfig.ts", "change": "modify", "detail": "Store testRidePageConfig as the typed object or null."},
-          {"path": "composables/useBloomreachVsfConfig/index.ts", "change": "modify", "detail": "Copy the optional group from the channel document with a null default."},
-          {"path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "change": "modify", "detail": "Prove present and omitted config groups are stored correctly."}
+          {
+            "path": "types/bloomreach/VueStorefrontConfigBR.ts",
+            "change": "modify",
+            "detail": "Add optional heroImage of type ImageBR to BS-3812's VueStorefrontTestRideConfigBR."
+          },
+          {
+            "path": "composables/useBloomreachVsfConfig/index.ts",
+            "change": "modify",
+            "detail": "Copy heroImage as received after BS-3812's testRideConfig assignment."
+          },
+          {
+            "path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "change": "modify",
+            "detail": "Prove an image URL with & is stored as received, and an absent group stays null."
+          }
         ],
-        "snippets": [],
-        "contracts": ["Bloomreach config remains per channel.", "The shared loader does not fall back to UK English.", "A missing testRidePageConfig is stored as null."],
-        "dependencies": ["Content editors add testRidePageConfig on each channel."],
+        "snippets": [
+          {
+            "id": "loader-hero-copy",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Copy the picture without the sanitizer",
+            "code": "const heroImage = document.testRideConfig?.heroImage;\nif (testRideConfig.value && heroImage && typeof heroImage === 'object') {\n  testRideConfig.value = { ...testRideConfig.value, heroImage };\n}",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-3812#C3: copy keys come from BS-3812's catalogue and reader.",
+          "BS-3801#C3: heroImage is an optional ImageBR stored unsanitized.",
+          "A missing testRideConfig group stays null."
+        ],
+        "dependencies": [
+          "BS-3812 creates testRideConfig, VueStorefrontTestRideConfigBR, and useTestRideCopy; none is on origin/dev @ 5c262cf7.",
+          "Content editors add heroImage on each channel."
+        ],
         "decisions": [],
         "tests": [
-          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "The document includes testRidePageConfig.", "oracle": "The store field equals the supplied object."},
-          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "The document omits testRidePageConfig.", "oracle": "The store field is null rather than undefined."}
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "The document's heroImage URL contains &h=2.",
+            "oracle": "The stored heroImage equals the input and the URL still contains &h=2."
+          },
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "The document has no testRideConfig group.",
+            "oracle": "testRideConfig stays null and the document is requested once."
+          }
         ],
-        "markets": "Each storefront reads its own channel document; missing market content is handled by the page, not the loader.",
-        "security": "Rich text is not rendered until the page sanitizes it.",
-        "sources": [{"section": "2", "note": "Per-market Bloomreach loader invariant"}, {"section": "4", "note": "Config type, store, loader, and tests"}, {"section": "7", "note": "Editor actions and missing-content fallback"}]
+        "markets": "Each storefront reads its own channel document. A market without the group shows BS-3812's UK English sentences and no picture.",
+        "security": "heroImage skips the HTML sanitizer on purpose; PageHero binds it as image attributes, which Vue escapes.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Per-market Bloomreach loader invariant"
+          },
+          {
+            "section": "4",
+            "note": "Config type, store, loader, and tests"
+          },
+          {
+            "section": "7",
+            "note": "Editor actions and missing-content fallback"
+          }
+        ]
       }
     },
     {
       "id": "page-resolves-content-and-fallbacks",
-      "title": "Request page resolves the phone banner and safe fallbacks",
-      "outcome": "The page feeds the standard hero banner from market settings, sanitizes rich text, logs missing keys, and substitutes the specified UK English copy without changing the shared loader.",
+      "title": "Request page draws the picture, heading and intro",
+      "outcome": "The page passes the market picture to the banner's phone slot, then shows the heading and intro under it from BS-3812's copy reader, which supplies UK English and the error log when a key is blank.",
       "order": 4,
       "category": "application",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
-        "narrative": "The page owns visible fallback sentences and sanitization because Bloomreach does not provide cross-market fallback values. The phone image, heading, and intro go into the existing hero banner. The wide image stays empty for BS-3901.",
+        "narrative": "PageHero prints its heading as plain text, so the rich-text heading and intro render under the picture instead of on it. The page logs only a missing picture, because the reader already logs missing copy keys.",
         "files": [
-          {"path": "pages/TestRide/TestRide.vue", "change": "create", "detail": "Read request settings, pass the phone image and copy into the existing hero banner, sanitize content, log missing keys, and render the stacked shell."},
-          {"path": "pages/TestRide/TestRide.spec.ts", "change": "create", "detail": "Prove configured, missing, invalid, sanitized, and structural page states."}
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "create",
+            "detail": "Pass the picture to PageHero, render the heading and intro from the copy reader, log a missing picture, and render the stacked shell."
+          },
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "create",
+            "detail": "Prove filled, null, and empty-alt states, the page order, and forbidden imports."
+          }
         ],
         "snippets": [],
-        "contracts": ["Missing copy uses the specified UK English strings.", "Missing or invalid hero JSON renders no phone image.", "The wide banner image stays empty.", "Missing hero alt text uses an empty alt and is not logged.", "Allowed rich-text tags remain and script content is removed.", "The banner receives no call-to-action props."],
-        "dependencies": [],
-        "decisions": [],
-        "tests": [
-          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Mount with populated testRidePageConfig.", "oracle": "The phone banner image and all configured headings render, and no wide image renders."},
-          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Mount with testRidePageConfig set to null.", "oracle": "UK English copy appears, no phone image renders, and each required missing key is logged."},
-          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Render heading HTML containing a script tag and an allowed link.", "oracle": "The script is removed and the allowed link remains."}
+        "contracts": [
+          "BS-3801#C1: PageHero gets the picture only; the heading and intro sit under it.",
+          "BS-3801#C3: an empty picture URL renders no image and logs testRideConfig.heroImage.",
+          "The wide banner image stays empty.",
+          "An empty alt renders alt=\"\" with no log.",
+          "The banner receives no call-to-action props."
         ],
-        "markets": "Missing content on any channel deliberately shows UK English until editors populate that market.",
-        "security": "Sanitize heading, intro, and section-heading HTML before v-html; logs contain key names and no customer data.",
-        "sources": [{"section": "4", "note": "Page content contracts and fallback copy"}, {"section": "8", "note": "Sanitization and customer-data boundary"}, {"section": "9", "note": "Page unit tests"}]
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "heading-under-banner",
+            "status": "settled",
+            "summary": "Assumption: the heading and intro sit directly under the picture, because PageHero would print rich-text tags as text."
+          },
+          {
+            "id": "bs3812-default-words",
+            "status": "settled",
+            "summary": "Assumption: missing copy shows BS-3812's defaults, today Models and Your contact details. David Tidy confirms the final words through BS-3812."
+          },
+          {
+            "id": "hero-image-widget",
+            "status": "settled",
+            "summary": "Assumption: heroImage uses the ImageBR shape, and getImageUrlFromBR also reads a JSON string or URL. Confirm the widget with the content editor."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Mount with every copy key and a picture filled.",
+            "oracle": "Only the phone picture renders, the banner has no title, and the heading and intro show the filled sentences under it."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Mount with testRideConfig set to null.",
+            "oracle": "Try a Brompton and Send Request show, no picture renders, and testRideConfig.heroImage is logged once."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Mount with a picture and an empty alt.",
+            "oracle": "The picture has alt=\"\" and no picture log is written."
+          }
+        ],
+        "markets": "A channel that has not filled the group shows BS-3812's UK English sentences and no picture.",
+        "security": "The heading and intro reach v-html only as BS-3812's sanitized values or constants. Logs name the key only.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Page content contracts and fallback copy"
+          },
+          {
+            "section": "8",
+            "note": "Sanitization and customer-data boundary"
+          },
+          {
+            "section": "9",
+            "note": "Page unit tests"
+          }
+        ]
       }
     },
     {
       "id": "customer-sees-three-empty-sections",
       "title": "Customer sees the stacked form ending on Send Request",
-      "outcome": "The shell shows Model(s), Closest store with a sized map region, and Contact details in one column, then a Send Request button, and ends before the layout footer.",
+      "outcome": "The shell shows Model(s), Closest store with a sized map region, and contact details in one column, then a Send Request button, and ends before the layout footer.",
       "order": 5,
       "category": "result",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "qa"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
       "evidence": {
         "narrative": "This story creates structural placeholders only. Later stories fill the three sections without this shell searching for stores or submitting a request. The button is present and does not send the email.",
-        "files": [{"path": "pages/TestRide/TestRide.scss", "change": "create", "detail": "Keep one column at every width and a sized placeholder map region inside Closest store."}],
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "create",
+            "detail": "Keep one column at every width and a sized placeholder map region inside Closest store."
+          }
+        ],
         "snippets": [],
-        "contracts": ["Section ids are test-ride-model, test-ride-closest-store, and test-ride-contact.", "The placeholder map id is test-ride-map.", "The submit control id is test-ride-submit and its type is button.", "No br-component appears after the form.", "The page does not write sf_results.", "The store list and the map stay stacked."],
-        "dependencies": ["BS-3802 fills Model(s).", "BS-3803 fills Closest store.", "BS-3804 fills Contact details.", "BS-3812 extends the same config object with later copy keys, including the Send Request label.", "BS-3901 supplies the wide banner image and places the store list beside the map."],
-        "decisions": [{"id": "page-ends-after-form", "status": "settled", "summary": "The 21 Oct requirement removes hire, subscription, FAQ, and any content container after the form. The 27 Oct criteria end the column on the Send Request button."}],
-        "tests": [{"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Inspect section order and the last child of the page root.", "oracle": "The map region sits inside Closest store, Send Request is last, and no br-component renders."}],
+        "contracts": [
+          "BS-3801#C1: section ids test-ride-model, test-ride-closest-store, and test-ride-contact, each headed by its BS-3812 key.",
+          "The placeholder map id is test-ride-map, inside Closest store.",
+          "The submit control id is test-ride-submit, its type is button, and it is the last child.",
+          "No br-component appears after the form.",
+          "The page does not write sf_results."
+        ],
+        "dependencies": [
+          "BS-3802 fills Model(s).",
+          "BS-3803 fills Closest store and binds its map to #test-ride-map.",
+          "BS-3804 fills contact details.",
+          "BS-3901 supplies the wide picture and places the store list beside the map."
+        ],
+        "decisions": [
+          {
+            "id": "page-ends-after-form",
+            "status": "settled",
+            "summary": "The 21 Oct requirement removes hire, subscription, FAQ, and any content container after the form. The 27 Oct criteria end the column on the Send Request button."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Inspect section order and the last child of the page root.",
+            "oracle": "The map region sits inside Closest store, Send Request is last, and no br-component renders."
+          }
+        ],
         "markets": "The structure is identical across all storefronts; only channel content and existing header search visibility differ.",
         "security": "The empty shell collects no PII and sends no request.",
-        "sources": [{"section": "1", "note": "Fixed page structure and scope exclusions"}, {"section": "4", "note": "Section ids and page ending"}, {"section": "5", "note": "Sibling stories that fill the shell"}]
+        "sources": [
+          {
+            "section": "1",
+            "note": "Fixed page structure and scope exclusions"
+          },
+          {
+            "section": "4",
+            "note": "Section ids and page ending"
+          },
+          {
+            "section": "5",
+            "note": "Sibling stories that fill the shell"
+          }
+        ]
       }
     },
     {
@@ -137,35 +359,139 @@
       "order": 6,
       "category": "external",
       "status": "ready",
-      "roles": ["overview", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "The shell neither searches Randem Retail nor asks Salesforce for stores. Google Tag Manager keeps only existing automatic page tracking and layout behaviour.",
         "files": [],
         "snippets": [],
-        "contracts": ["Do not import useStoreFinder, StoreFinderMap, or StoreFinderBTRF.", "Do not call sendBookTestRideEmail or sendTestRideEvent.", "Do not add a dataLayer event."],
+        "contracts": [
+          "Do not import useStoreFinder, StoreFinderMap, or StoreFinderBTRF.",
+          "Do not call sendBookTestRideEmail or sendTestRideEvent.",
+          "Do not add a dataLayer event."
+        ],
         "dependencies": [],
         "decisions": [],
         "tests": [
-          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Inspect page module imports.", "oracle": "The page imports none of useStoreFinder, StoreFinderMap, StoreFinderBTRF, or StoreFinder.vue."},
-          {"specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts", "scenario": "Run the existing store-details booking-button cases.", "oracle": "The button still follows its two store attributes and remains on the overlay flow."},
-          {"specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts", "scenario": "Run existing overlay visibility, close, and date cases.", "oracle": "The existing overlay behaviour stays green."},
-          {"specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts", "scenario": "Run the existing map element and constructor cases.", "oracle": "The current finder map remains unchanged."},
-          {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Run existing dealer, test-ride, and accreditation filters.", "oracle": "Existing filter membership remains unchanged."},
-          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Run existing nearby-request and cached-response cases.", "oracle": "The 300-mile Randem Retail request and cache remain unchanged."},
-          {"specFile": "pages/StoreFinder/StoreFinderUtils.spec.ts", "scenario": "Run current store-details lookup cases.", "oracle": "Details still use current results before GET /location/{id}."}
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Inspect page module imports.",
+            "oracle": "The page imports none of useStoreFinder, StoreFinderMap, StoreFinderBTRF, or StoreFinder.vue."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "Run the existing store-details booking-button cases.",
+            "oracle": "The button still follows its two store attributes and remains on the overlay flow."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts",
+            "scenario": "Run existing overlay visibility, close, and date cases.",
+            "oracle": "The existing overlay behaviour stays green."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts",
+            "scenario": "Run the existing map element and constructor cases.",
+            "oracle": "The current finder map remains unchanged."
+          },
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
+            "scenario": "Run existing dealer, test-ride, and accreditation filters.",
+            "oracle": "Existing filter membership remains unchanged."
+          },
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts",
+            "scenario": "Run existing nearby-request and cached-response cases.",
+            "oracle": "The 300-mile Randem Retail request and cache remain unchanged."
+          },
+          {
+            "specFile": "pages/StoreFinder/StoreFinderUtils.spec.ts",
+            "scenario": "Run current store-details lookup cases.",
+            "oracle": "Details still use current results before GET /location/{id}."
+          }
         ],
         "markets": "No market receives an extra store search or analytics event.",
         "security": "Do not copy the legacy hashed email, hashed phone, or dealer email form event.",
-        "sources": [{"section": "2", "note": "Randem, Salesforce, finder-state, and overlay boundaries"}, {"section": "8", "note": "Google Tag Manager and PII constraints"}, {"section": "9", "note": "Locking tests"}]
+        "sources": [
+          {
+            "section": "2",
+            "note": "Randem, Salesforce, finder-state, and overlay boundaries"
+          },
+          {
+            "section": "8",
+            "note": "Google Tag Manager and PII constraints"
+          },
+          {
+            "section": "9",
+            "note": "Locking tests"
+          }
+        ]
       }
     }
   ],
   "runtimeEdges": [
-    {"id": "address-enters-route-table", "from": "customer-opens-test-ride-address", "to": "nuxt-selects-feature-gated-route", "label": "Enabled build resolves the sibling route", "roles": ["overview", "product", "developer", "qa"]},
-    {"id": "route-renders-configured-page", "from": "nuxt-selects-feature-gated-route", "to": "layout-loads-market-page-settings", "label": "Layout loads the channel config", "roles": ["overview", "developer", "risks"]},
-    {"id": "settings-feed-page-fallbacks", "from": "layout-loads-market-page-settings", "to": "page-resolves-content-and-fallbacks", "label": "Settings feed the phone banner and the copy", "roles": ["overview", "product", "developer", "qa"]},
-    {"id": "resolved-content-builds-sections", "from": "page-resolves-content-and-fallbacks", "to": "customer-sees-three-empty-sections", "label": "Sanitized content renders the ordered shell", "roles": ["overview", "product", "developer", "qa"]},
-    {"id": "shell-avoids-external-calls", "from": "customer-sees-three-empty-sections", "to": "external-services-remain-outside-shell", "label": "Static placeholders make no store or form request", "roles": ["overview", "developer", "qa", "risks"]}
+    {
+      "id": "address-enters-route-table",
+      "from": "customer-opens-test-ride-address",
+      "to": "nuxt-selects-feature-gated-route",
+      "label": "Enabled build resolves the sibling route",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "route-renders-configured-page",
+      "from": "nuxt-selects-feature-gated-route",
+      "to": "layout-loads-market-page-settings",
+      "label": "Layout loads the channel config",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "settings-feed-page-fallbacks",
+      "from": "layout-loads-market-page-settings",
+      "to": "page-resolves-content-and-fallbacks",
+      "label": "Settings feed the phone banner and the copy",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "resolved-content-builds-sections",
+      "from": "page-resolves-content-and-fallbacks",
+      "to": "customer-sees-three-empty-sections",
+      "label": "Sanitized content renders the ordered shell",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "shell-avoids-external-calls",
+      "from": "customer-sees-three-empty-sections",
+      "to": "external-services-remain-outside-shell",
+      "label": "Static placeholders make no store or form request",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    }
   ],
   "buildSteps": [
     {
@@ -174,81 +500,274 @@
       "title": "Register the feature-gated request route",
       "outcome": "The enabled storefront resolves /find-a-store/test-ride to the new page while the disabled build retains catch-all behaviour.",
       "status": "ready",
-      "runtimeNodeIds": ["customer-opens-test-ride-address", "nuxt-selects-feature-gated-route"],
-      "roles": ["overview", "developer", "qa", "risks"],
+      "runtimeNodeIds": [
+        "customer-opens-test-ride-address",
+        "nuxt-selects-feature-gated-route"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "Add one sibling route inside the existing Find a Store flag block and preserve all other route and cache rules.",
-        "files": [{"path": "nuxt.config.js", "change": "modify", "detail": "Register the request route before sortRoutes under the existing build flag."}],
-        "snippets": [],
-        "contracts": ["The flag must equal the string true at build time.", "Do not create pages/find-a-store/test-ride.vue."],
+        "files": [
+          {
+            "path": "nuxt.config.js",
+            "change": "modify",
+            "detail": "Register the request route before sortRoutes under the existing build flag."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "route-push",
+            "kind": "proposed",
+            "language": "javascript",
+            "title": "Sibling route inside the Find a Store flag",
+            "code": "routes.push({\n  name: 'test-ride-request',\n  path: '/find-a-store/test-ride',\n  component: resolve(__dirname, 'pages/TestRide/TestRide.vue')\n});",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "The flag must equal the string true at build time.",
+          "Do not create pages/find-a-store/test-ride.vue."
+        ],
         "dependencies": [],
-        "decisions": [{"id": "route-ownership", "status": "settled", "summary": "The Vue route owns the path; no Bloomreach page container follows the form."}],
+        "decisions": [
+          {
+            "id": "route-ownership",
+            "status": "settled",
+            "summary": "The Vue route owns the path; no Bloomreach page container follows the form."
+          }
+        ],
         "tests": [],
         "markets": "Use the same path and gate for all 11 storefront builds.",
         "security": "No new environment value is exposed to the page.",
-        "sources": [{"section": "4", "note": "Route registration and file-route warning"}, {"section": "6", "note": "Build-time environment mapping"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Route registration and file-route warning"
+          },
+          {
+            "section": "6",
+            "note": "Build-time environment mapping"
+          }
+        ]
       }
     },
     {
       "id": "step-2-add-market-content-contract",
       "number": 2,
-      "title": "Add the optional market content contract",
-      "outcome": "The existing Bloomreach config pipeline exposes a typed nullable request-page group without affecting current consumers.",
+      "title": "Add the picture to BS-3812's settings group",
+      "outcome": "The existing Bloomreach config pipeline keeps the market picture exactly as published, beside BS-3812's sanitized copy.",
       "status": "ready",
-      "runtimeNodeIds": ["layout-loads-market-page-settings"],
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "runtimeNodeIds": [
+        "layout-loads-market-page-settings"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
-        "narrative": "Extend the type, Pinia store, shared loader, and its tests as one cohesive content-contract change.",
+        "narrative": "Once BS-3812 is merged, extend its interface with one optional image field and copy it in the loader without the sanitizer, with two loader tests.",
         "files": [
-          {"path": "types/bloomreach/VueStorefrontConfigBR.ts", "change": "modify", "detail": "Add optional request-page fields."},
-          {"path": "stores/bloomreachVsfConfig.ts", "change": "modify", "detail": "Initialize request settings to null."},
-          {"path": "composables/useBloomreachVsfConfig/index.ts", "change": "modify", "detail": "Store the channel group or null."},
-          {"path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "change": "modify", "detail": "Cover present and omitted groups."}
+          {
+            "path": "types/bloomreach/VueStorefrontConfigBR.ts",
+            "change": "modify",
+            "detail": "Add optional heroImage of type ImageBR to BS-3812's VueStorefrontTestRideConfigBR."
+          },
+          {
+            "path": "composables/useBloomreachVsfConfig/index.ts",
+            "change": "modify",
+            "detail": "Copy heroImage as received after BS-3812's testRideConfig assignment."
+          },
+          {
+            "path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "change": "modify",
+            "detail": "Prove an image URL with & is stored as received, and an absent group stays null."
+          }
         ],
-        "snippets": [],
-        "contracts": ["Do not add UK fallback to the shared loader.", "Existing config sections keep their current assignments."],
-        "dependencies": ["Editors must publish the optional group per channel for localized content."],
+        "snippets": [
+          {
+            "id": "loader-hero-copy",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Copy the picture without the sanitizer",
+            "code": "const heroImage = document.testRideConfig?.heroImage;\nif (testRideConfig.value && heroImage && typeof heroImage === 'object') {\n  testRideConfig.value = { ...testRideConfig.value, heroImage };\n}",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "Do not sanitize heroImage.",
+          "Existing config sections and BS-3812's copy loop keep their current assignments."
+        ],
+        "dependencies": [
+          "BS-3812 merged first (BS-3812#C3)."
+        ],
         "decisions": [],
         "tests": [
-          {"specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts", "scenario": "Load documents with and without the request group, then run existing section assertions.", "oracle": "The new field is object or null and all existing fields still save."}
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "The document's heroImage URL contains &h=2.",
+            "oracle": "The stored heroImage equals the input and the URL still contains &h=2."
+          },
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "The document has no testRideConfig group.",
+            "oracle": "testRideConfig stays null and the document is requested once."
+          }
         ],
         "markets": "Channel documents remain independent; no market inherits another market's values.",
-        "security": "The config group contains content only, not credentials or customer data.",
-        "sources": [{"section": "4", "note": "Typed config and loader changes"}, {"section": "7", "note": "Content-owner actions"}]
+        "security": "The image field carries content only, and the page binds it as attributes.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Typed config and loader changes"
+          },
+          {
+            "section": "7",
+            "note": "Content-owner actions"
+          }
+        ]
       }
     },
     {
       "id": "step-3-build-and-prove-page-shell",
       "number": 3,
       "title": "Build and prove the request page shell",
-      "outcome": "The page renders safe configured content or explicit fallbacks, presents the stacked sections and Send Request, and preserves all finder and overlay regressions.",
+      "outcome": "The page renders the picture, BS-3812's copy, the stacked sections and Send Request, and preserves every finder and overlay regression.",
       "status": "ready",
-      "runtimeNodeIds": ["page-resolves-content-and-fallbacks", "customer-sees-three-empty-sections", "external-services-remain-outside-shell"],
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "runtimeNodeIds": [
+        "page-resolves-content-and-fallbacks",
+        "customer-sees-three-empty-sections",
+        "external-services-remain-outside-shell"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "Create the page, the single-column styles, and focused tests; then run the named finder, overlay, map, and config locking suites.",
         "files": [
-          {"path": "pages/TestRide/TestRide.vue", "change": "create", "detail": "Render the phone banner, safe content, the stacked sections, and a non-submitting Send Request button."},
-          {"path": "pages/TestRide/TestRide.scss", "change": "create", "detail": "Keep one column and a map placeholder inside Closest store."},
-          {"path": "pages/TestRide/TestRide.spec.ts", "change": "create", "detail": "Cover content, fallbacks, imports, sanitization, and structure."}
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "create",
+            "detail": "Render the phone picture, the heading and intro from the copy reader, the stacked sections, and a non-submitting Send Request button."
+          },
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "create",
+            "detail": "Keep one column and a map placeholder inside Closest store."
+          },
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "create",
+            "detail": "Cover picture, copy defaults, missing alt, structure, and forbidden imports."
+          }
         ],
         "snippets": [],
-        "contracts": ["Send Request is the page root's final child.", "The page neither searches stores nor submits the form.", "From 1024 pixels wide the banner has no picture."],
-        "dependencies": ["BS-3901 owns the wide banner image and the side-by-side store and map.", "BS-3802, BS-3803, and BS-3804 fill the placeholders."],
-        "decisions": [{"id": "mobile-shell-assumption", "status": "settled", "summary": "BS-3901, created 27 Oct 2026, owns the wide layout. This ticket keeps the route, the config group, the shell, and the stacked phone layout."}],
+        "contracts": [
+          "Send Request is the page root's final child.",
+          "The page neither searches stores nor submits the form.",
+          "From 1024 pixels wide the banner has no picture."
+        ],
+        "dependencies": [
+          "BS-3812 supplies the copy reader.",
+          "BS-3901 owns the wide picture and the side-by-side store and map.",
+          "BS-3802, BS-3803, and BS-3804 fill the placeholders."
+        ],
+        "decisions": [
+          {
+            "id": "mobile-shell-assumption",
+            "status": "settled",
+            "summary": "BS-3901, created 27 Oct 2026, owns the wide layout. This ticket keeps the route, the picture field, the shell, and the stacked phone layout."
+          }
+        ],
         "tests": [
-          {"specFile": "pages/TestRide/TestRide.spec.ts", "scenario": "Configured banner, null config, missing alt text, sanitization, imports, and the button at the end of the page.", "oracle": "Each visible result and forbidden dependency matches section 9."},
-          {"specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts", "scenario": "Existing booking-button regression.", "oracle": "Current attribute-gated overlay entry remains green."},
-          {"specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts", "scenario": "Existing overlay regression.", "oracle": "Visibility, closing, and date behaviour remain green."},
-          {"specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts", "scenario": "Existing map regression.", "oracle": "The finder map element and constructor remain green."},
-          {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Existing filter regression.", "oracle": "Dealer, test-ride, and accreditation filtering remain green."},
-          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Existing search regression.", "oracle": "The 300-mile request and cache remain green."},
-          {"specFile": "pages/StoreFinder/StoreFinderUtils.spec.ts", "scenario": "Existing details lookup regression.", "oracle": "Current results remain the first details source."},
-          {"specFile": "manual-smoke", "scenario": "UK phone page, a window at least 1024 pixels wide, France with missing settings, Global chrome, the flag switched off, and the existing finder and store paths.", "oracle": "The stacked shell, the phone banner, the absent wide picture, the fallbacks, the market chrome, the route gate, and the untouched journeys match the QA smoke plan."}
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Filled config, null config, empty alt, structure, and imports.",
+            "oracle": "Each visible result and forbidden dependency matches section 9."
+          },
+          {
+            "specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts",
+            "scenario": "BS-3812 reader regression.",
+            "oracle": "Filled keys, blank keys, and log-once behaviour remain green."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "Existing booking-button regression.",
+            "oracle": "Current attribute-gated overlay entry remains green."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts",
+            "scenario": "Existing overlay regression.",
+            "oracle": "Visibility, closing, and date behaviour remain green."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts",
+            "scenario": "Existing map regression.",
+            "oracle": "The finder map element and constructor remain green."
+          },
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
+            "scenario": "Existing filter regression.",
+            "oracle": "Dealer, test-ride, and accreditation filtering remain green."
+          },
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts",
+            "scenario": "Existing search regression.",
+            "oracle": "The 300-mile request and cache remain green."
+          },
+          {
+            "specFile": "pages/StoreFinder/StoreFinderUtils.spec.ts",
+            "scenario": "Existing details lookup regression.",
+            "oracle": "Current results remain the first details source."
+          },
+          {
+            "specFile": "components/brompton/organisms/PageHero/PageHero.spec.ts",
+            "scenario": "Existing banner regression.",
+            "oracle": "Images, text, and links of the organism remain green."
+          },
+          {
+            "specFile": "tests/unit/composables/useGTM/helpers.spec.ts",
+            "scenario": "Existing page-type mapping regression.",
+            "oracle": "getTestRidePageType results remain green."
+          },
+          {
+            "specFile": "components/brompton/organisms/RegistrationForm/RegistrationForm.spec.ts",
+            "scenario": "Existing config-store reader regression.",
+            "oracle": "The registration form still reads its own config fields."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "UK phone page, a window at least 1024 pixels wide, France with missing settings, Global chrome, the flag switched off, and the existing finder and store paths.",
+            "oracle": "The stacked shell, the phone banner, the absent wide picture, the fallbacks, the market chrome, the route gate, and the untouched journeys match the QA smoke plan."
+          }
         ],
         "markets": "Smoke UK, a missing-content channel such as France, and Global; the same shell must remain valid on all 11 storefronts.",
-        "security": "No PII collection, no new GTM event, sanitized CMS HTML, and no email service call.",
-        "sources": [{"section": "4", "note": "Page and style files"}, {"section": "8", "note": "Security and analytics boundaries"}, {"section": "9", "note": "Verifier loop, locking tests, and QA smoke"}]
+        "security": "No PII collection, no new GTM event, copy sanitized by BS-3812's loader, and no email service call.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Page and style files"
+          },
+          {
+            "section": "8",
+            "note": "Security and analytics boundaries"
+          },
+          {
+            "section": "9",
+            "note": "Verifier loop, locking tests, and QA smoke"
+          }
+        ]
       }
     }
   ]
