@@ -4,7 +4,7 @@
   "title": "Wide layout for the test-ride request page",
   "summary": "From 1024 pixels the request page shows one full-width hero and a centred form, with shop cards on the left of the map in two equal columns.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf feature/BS-1461-find-a-store-translations @ b2a1d1b6 (layout files match dev @ 0a068e28)",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7 (re-verified 2026-11-12; first pass b2a1d1b6, layout files unchanged)",
   "estimate": {
     "total": 1.5,
     "tier": "S"
@@ -67,7 +67,7 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "pages/TestRide/TestRide.vue is absent on b2a1d1b6. The route, the settings group, and the UK English sentences stay with BS-3801. This story does not call Randem Retail and does not call Salesforce.",
+        "narrative": "pages/TestRide/TestRide.vue is absent on origin/dev @ 5c262cf7. The route, the settings group, and the UK English sentences stay with BS-3801. This story does not call Randem Retail and does not call Salesforce.",
         "files": [
           {
             "path": "pages/TestRide/TestRide.vue",

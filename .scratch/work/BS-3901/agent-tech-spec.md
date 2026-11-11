@@ -5,7 +5,7 @@
 > **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier S).
 > **Specification Basis**: Final Agreed Requirements (3 GREEN / 0 RED, no open product questions)
 
-Verified against `brompton-vsf` branch `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6` (`b2a1d1b604e6119973a0c876af2dc6c983583105`, 2026-10-27). That commit's parent is `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`). `git diff 0a068e28 HEAD` is empty for the finder layout, both PageHero files, Bloomreach config, `useStoreFinder`, `StoreFinderMap`, and `layouts/default.vue`. Re-read by [codebase navigator](d7d54331-3de3-46a8-aa19-fb6525db1ad3) and [blast-radius auditor](28f4bffc-ae85-4b72-b39f-17c69085d894).
+Verified against `brompton-vsf` `origin/dev` @ `5c262cf7` (fetched 2026-11-12; local `HEAD` `0a068e28`, read with `git show origin/dev:<path>`). The first pass on 2026-10-27 read `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6`, whose finder layout matched `dev` @ `0a068e28`. Between `0a068e28` and `5c262cf7`, `git diff --quiet` is clean for both PageHero files, `StoreFinder.vue`, `StoreFinder.scss`, `StoreFinderMap.vue`, `RenderContent.vue`, Bloomreach config and types, `layouts/default.vue`, `nuxt.config.js`, `storefronts.config.ts`, `i18n.config.ts`, `_layout.scss`, and `types/storefront/index.ts`. `useStoreFinder/index.ts` and `StoreFinderDetails.vue` moved, and their citations below are re-read at `5c262cf7`.
 
 The prototype `https://bitmassive.github.io/mockups/online-booking-1.8.html#future/testride` was read on 27 Oct 2026. Prototype measurements below are that file. Code measurements are the commit above.
 
@@ -14,7 +14,7 @@ The prototype `https://bitmassive.github.io/mockups/online-booking-1.8.html#futu
 ## 1. Executive Summary
 - **Ticket**: `BS-3901` — Request page: `/find-a-store/test-ride` layout and intro Desktop
 - **Target Repository**: `brompton-vsf`
-- **Verified Against**: branch `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6` (layout files match `dev` @ `0a068e28`)
+- **Verified Against**: `origin/dev` @ `5c262cf7` (first pass `b2a1d1b6`, layout files unchanged since)
 - **Dev Total SPs**: `1.5` · **Complexity Tier**: `S`
 - **Specification Basis**: Final Agreed Requirements
 - **One-sentence outcome**: From 1024 pixels, the test-ride request page shows the hero at full width and a centred form no wider than 1400 pixels, with shop cards on the left of the map in two equal columns, while the model section, contact details, and Send Request stay stacked.
@@ -28,19 +28,19 @@ David Tidy's acceptance criteria saved at 09:09 UTC on 27 Oct 2026 are the requi
 ## 2. System Invariants & Cross-System Contracts
 
 1. **Find a Store's shared list stays on Find a Store**: `useStoreFinder` writes the filtered list to `ssrRef` key `sf_results`. `ssrRef` is the Nuxt 2 value carried from the server render into the browser. The only production caller is `StoreFinder.vue`. This page must not call `useStoreFinder()`.
-   - Evidence: `brompton-vsf` @ `b2a1d1b6` — `composables/useStoreFinder/index.ts:20-26` and `:63-76`; `pages/StoreFinder/StoreFinder.vue:134`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `composables/useStoreFinder/index.ts:13-19` and `:56-69`; `pages/StoreFinder/StoreFinder.vue:134`
 2. **Randem Retail stays the dealer directory, and this page does not search it**: Store lists come from `GET /distance/nearby` with `radius: 300` and `measure: 'mi'`. Salesforce in this repository only logs in and reads knowledge articles. This layout does not read or write a shop.
-   - Evidence: `brompton-vsf` @ `b2a1d1b6` — `composables/useStoreFinder/index.ts:44-48`; `.wiki/invariants/cross-system-contracts.md`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `composables/useStoreFinder/index.ts:37-42`; `.wiki/invariants/cross-system-contracts.md`
 3. **The Find a Store map click stays on Find a Store**: A popup click calls `router.push` to `/find-a-store/stores/${locationId}` when the route name is not `store-finder-details`. This page must not mount `StoreFinderMap`.
-   - Evidence: `brompton-vsf` @ `b2a1d1b6` — `components/brompton/molecules/StoreFinderMap/StoreFinderMap.vue:52-55` and `:117-120`
-4. **The store-page test-ride button stays on the overlay**: The click opens the overlay on that page. It does not change the route.
-   - Evidence: `brompton-vsf` @ `b2a1d1b6` — `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:142-146`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `components/brompton/molecules/StoreFinderMap/StoreFinderMap.vue:52-55` and `:117-120`
+4. **The store-page test-ride button stays on the overlay**: The click opens the overlay on that page and pushes `cta_click`, then `test_ride_cta_click` (added by BS-3813). It does not change the route.
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:143-148`
 5. **The wide and phone pictures swap at 1024 pixels inside the existing banner**: `desktopImage` renders `.page-hero__desktop-img.desktop-only` only when the string is non-empty. `mobileImage` renders `.page-hero__mobile-img.smartphone-only`. Storefront UI hides `.smartphone-only` from 1024 pixels and hides `.desktop-only` below that. This story does not edit that component.
-   - Evidence: `brompton-vsf` @ `b2a1d1b6` — `components/brompton/organisms/PageHero/PageHero.vue:12-25`; `node_modules/@storefront-ui/shared/styles/helpers/_breakpoints.scss:16-29`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `components/brompton/organisms/PageHero/PageHero.vue:12-25`; `node_modules/@storefront-ui/shared/styles/helpers/_breakpoints.scss:16-29`
 6. **Find a Store's column width stays on Find a Store**: From `for-desktop` the finder is a row whose list is 25rem, then 30rem from 1200 pixels. `$desktop-min` is 1024 pixels. This story does not edit `StoreFinder.scss`.
-   - Evidence: `brompton-vsf` @ `b2a1d1b6` — `pages/StoreFinder/StoreFinder.scss:11-38`; `_breakpoints.scss:4` and `:16-18`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `pages/StoreFinder/StoreFinder.scss:11-38`; `_breakpoints.scss:4` and `:16-18`
 7. **Bloomreach settings have no UK English fallback in the loader**: A missing key stays missing. The phone story owns the fallback sentences on the page. This story adds no key.
-   - Evidence: `brompton-vsf` @ `b2a1d1b6` — `composables/useBloomreachVsfConfig/index.ts:35-76`; `types/bloomreach/VueStorefrontConfigBR.ts:125-135` has no test-ride section on this commit
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `composables/useBloomreachVsfConfig/index.ts:35-76`; `types/bloomreach/VueStorefrontConfigBR.ts:125-135` has no test-ride section on this commit
 
 ---
 
@@ -141,7 +141,7 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `pages/StoreFi
 }
 ```
 
-- `sf_results` — `composables/useStoreFinder/index.ts:25`. This page does not write it.
+- `sf_results` — `composables/useStoreFinder/index.ts:18`. This page does not write it.
 - `#test-ride-submit` — remains `type="button"` and the last child of the page root. The banner is the first content child and has no `test-ride__band` class.
 - `NUXT_ENV_STORE_FINDER_ENABLED` — still read only while BS-3801 builds the route. This story adds no `process.env` read.
 
@@ -157,7 +157,7 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `pages/StoreFi
 | Item | Status | Impact |
 | :--- | :--- | :--- |
 | Open product questions | Resolved | None. The 27 Oct 2026 09:09 UTC criteria and the 1.8 prototype row are the build. |
-| `pages/TestRide/TestRide.vue` | Depends on BS-3801 | The file is absent on `b2a1d1b6`. Stop if it is missing. Do not create the route or the settings group here. |
+| `pages/TestRide/TestRide.vue` | Depends on BS-3801 | The file is absent on `origin/dev` @ `5c262cf7`, and no remote branch carries it. Stop if it is missing. Do not create the route or the settings group here. |
 | BS-3803 cards and map | Later fill | That story mounts the list and its own map on `#test-ride-map`. It should render the list inside `#test-ride-store-cards` so this row can place it. The four-card height and the zoom stay in that story. Do not mount `StoreFinderMap`. |
 | BS-3802 and BS-3804 | Later fill | They fill `#test-ride-model` and `#test-ride-contact`. Those sections keep `test-ride__band` and stay outside the row. |
 | Request summary on the prototype | Out of this story | `#bkrider > .bk-nudge` is not in the criteria. Contact details stay full width of the band. |
@@ -171,7 +171,7 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `pages/StoreFi
 - **Locking tests**: See section 9. No current spec asserts the finder column width. `PageHero.spec.ts` mounts with a desktop image and does not assert that image's `src`. Leave it green by not editing the organism.
 - **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts:1-13`).
   - The row is the same CSS on every host. The path stays `/find-a-store/test-ride` with `nuxt-i18n` strategy `no_prefix` (`i18n.config.ts:4`). Each channel still supplies its own picture and sentences through the settings group BS-3801 adds. A missing picture draws no banner image on a wide window or a narrow one. Global keeps the search box hidden because `eCommDisabled` is true (`storefronts.config.ts:178-185`, `Header.vue:22-27`). This stylesheet does not change that.
-- **Env mapping trap**: No new `NUXT_ENV_*` key. `nuxt.config.js` has no `env` block (`publicRuntimeConfig` starts at `291`). Do not touch `DEFAULT_JUNCTION_PRIORITY_RADIUS`.
+- **Env mapping trap**: No new `NUXT_ENV_*` key. `nuxt.config.js` has no `env` block (`publicRuntimeConfig` starts at `291`).
 
 ---
 
@@ -197,7 +197,7 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `pages/StoreFi
 ## 9. Verifier Loop, Locking Tests & QA Smoke Plan
 
 ### Red-Green Verifier Loop (`/implement-ticket`)
-1. **Baseline Green**: Run the locking specs in the table below before editing. They pass on `b2a1d1b6`. `pages/TestRide/TestRide.spec.ts` does not exist until BS-3801 lands. If that file is missing, stop.
+1. **Baseline Green**: Run the locking specs in the table below before editing. They pass on `5c262cf7`. `pages/TestRide/TestRide.spec.ts` does not exist until BS-3801 lands. If that file is missing, stop.
 2. **Red**: Update `pages/TestRide/TestRide.spec.ts` with the cases below. The populated-config case fails while `desktopImage` is still `""`. The row case fails while `#test-ride-store-cards` is absent.
 3. **Green**: Pass the picture into both image props and add the band, the row, and the stylesheet until the spec and the linter pass.
 4. **Regression**: Re-run the locking specs. Finder, overlay, map, and PageHero stay green because those files are untouched.
@@ -217,12 +217,12 @@ Jest does not apply the Storefront UI media queries. Both images can be in the D
 ### Locking tests (must stay green)
 | Spec file | What it asserts today |
 | :--- | :--- |
-| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Book a Test Ride button when both attributes are `TRUE`, and its absence when either attribute is missing. |
+| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Book a Test Ride button when both attributes are `TRUE`, its absence when either attribute is missing, and the `cta_click` then `test_ride_cta_click` pushes from BS-3813. |
 | `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts` | Overlay visibility and close actions. |
 | `components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts` | Element `#store-finder-map` and the map constructor. |
 | `components/brompton/organisms/PageHero/PageHero.spec.ts` | Heading, marketing text, and `desktop-only` on the controls when the mobile button position is `bar`. |
 | `tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts` | `measure: 'mi'`, `radius: 300`, and the cached nearby response. |
-| `tests/unit/composables/useStoreFinder/helpers.spec.ts` | Dealer-locator filter and `Level__c` accreditation. |
+| `tests/unit/composables/useStoreFinder/helpers.spec.ts` | Dealer-locator filter, `Level__c` accreditation, and plain distance order since #1821 removed Junction pinning. |
 
 ### QA smoke (human)
 - [ ] Happy path: With Find a Store switched on, open `/find-a-store/test-ride` on the UK shop at 1024 pixels. The hero picture runs the width of the window, the form is centred and no wider than 1400 pixels, and the shop-card column and the map column are equal, with the cards on the left. Model, contact details, and Send Request stay stacked. Send Request is last and does not email a shop.
