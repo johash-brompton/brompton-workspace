@@ -11,7 +11,7 @@
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf feature/BS-1461-find-a-store-translations @ b2a1d1b6 (layout files match dev @ 0a068e28)",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7 (re-verified 2026-11-12; first pass b2a1d1b6, layout files unchanged)",
   "requirementsSummary": {
     "total": 3,
     "green": 3,
@@ -64,7 +64,7 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-11-11T17:08:06.988Z",
-    "lastCheckedAt": "2026-11-11T17:08:06.954Z",
+    "lastCheckedAt": "2026-11-11T18:54:29.896Z",
     "stale": false,
     "pendingChanges": []
   },
