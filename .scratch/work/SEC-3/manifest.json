@@ -1,0 +1,46 @@
+{
+  "ticketId": "SEC-3",
+  "parentEpicId": null,
+  "title": "Upgrade axios to 1.20.0 in inventory product-change",
+  "jiraUrl": "https://osv.dev/vulnerability/CVE-2026-101901",
+  "ticketType": "SECURITY",
+  "workflowStage": "REFINING",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-integrations"
+  ],
+  "verifiedCommit": "brompton-integrations dev @ a09f3b2b",
+  "requirementsSummary": {
+    "total": 0,
+    "green": 0,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "wikiStowed": false,
+  "lastUpdated": "2026-11-09",
+  "artifacts": {
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "postmanCollection": null
+  },
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-integrations",
+        "path": "inventory/functions/product-change/package-lock.json",
+        "rule": "**/package-lock.json",
+        "level": "shared"
+      }
+    ],
+    "reason": "The axios upgrade refreshes the inventory product-change lockfile on the Alokai npm mirror, shipped by the DevOps-owned inventory_on_merge and on_push SAM workflows.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  }
+}

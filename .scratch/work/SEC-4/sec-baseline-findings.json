@@ -1,0 +1,13 @@
+{
+  "repo": "brompton-integrations",
+  "run": "20261108T164050Z",
+  "runDir": "runs/20261108T164050Z",
+  "unitKey": "config:terraform/dev/cloudfront/cloudfront.tf",
+  "title": "Enforce HTTPS viewer protocol on dev CloudFront distribution (AWS-0012)",
+  "tier": "P1",
+  "findingIds": [
+    "SB-84e4350265d9"
+  ],
+  "advisories": [],
+  "createdAt": "2026-11-09T05:23:32.543Z"
+}
