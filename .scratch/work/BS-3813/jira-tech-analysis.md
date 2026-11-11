@@ -46,13 +46,11 @@
 - The card layout and copy keys will have to be maintained as-is
 
 ### pages\Product\Product.vue
-- This page gains the PDP link from BS-3811, so these changes land once that story is merged
-- The click handler of the link under Add to cart and of the same link in the product sticky banner should push **buildTestRideCtaClickEvent** with `pdp_link` and `product`
+- This page gains the PDP link from BS-3811, so these changes land once that story is merged. Currently BS-3811 ships the link with no click handler, so this story adds one
+- The click handler of the link under Add to cart (`product__test-ride-link`) and of the link in `componentsrompton\molecules\ProductStickyBar\ProductStickyBar.vue` (`product-sticky-bar__test-ride-link`) should push **buildTestRideCtaClickEvent** with `pdp_link` and `product`
 - **storeFinderClickHandler** and its `store_finder_click` push will have to be maintained as-is
+- Currently BS-3811 creates no test ride block on the bike page, so no element exists for `pdp_block`. The value stays in the `source` list and nothing pushes it until a block exists
 
-### components\brompton\molecules\TestRideProductBlock\TestRideProductBlock.vue
-- This file is created by BS-3811, so these changes land once that story is merged. **Assumption**: **TestRideProductBlock** is a working name, and only this path changes if BS-3811 names it otherwise
-- The click handler of the block's Test ride a Brompton button should push **buildTestRideCtaClickEvent** with `pdp_block` and `product`
 
 ### pages\TestRide\TestRide.vue
 - This file is created by BS-3801 and receives the `request-sent` handler from BS-3807, so these changes land once both stories are merged
@@ -79,7 +77,7 @@
 
 ### components\brompton\molecules\TestRideArticleCard\TestRideArticleCard.spec.ts
 - A test can be added that checks one click pushes one `test_ride_cta_click` with `article_card` and `article`
-- The same kind of test can be added to the specs of the PDP link and the PDP block, checking `pdp_link` and `pdp_block` with `product`
+- The same kind of test can be added to the PDP link specs, checking `pdp_link` with `product`
 
 ### pages\TestRide\TestRide.spec.ts
 - A test can be added that checks `request-sent` with `locationId` `L1` and models `C Line` pushes `test_ride_request_submitted` with `store_id` `L1` after the confirmation flag is true
