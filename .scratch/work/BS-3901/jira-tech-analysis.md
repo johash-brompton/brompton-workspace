@@ -13,11 +13,10 @@
 ````markdown
 ### pages\TestRide\TestRide.vue
 - This file, **TestRide.scss**, and **TestRide.spec.ts** are created by BS-3801, so these changes land once that story is merged
-- Currently BS-3801 passes an empty string to **desktopImage**, so the hero is hidden from 1024px
-  - The parsed **heroImage** `cdn_url` should be passed to both **desktopImage** and **mobileImage**, and **heroImageAltText** to both alt props
-  - When **heroImage** is an array, the first item's `cdn_url` should be used
-  - When **heroImage** is missing, both image props should be `""` and the existing **heroImage** log should fire once
-- A `test-ride__band` class should be added to `#test-ride-model`, `#test-ride-closest-store`, `#test-ride-contact`, and `#test-ride-submit`
+- Currently BS-3801 passes `testRideConfig.heroImage` only to **mobileImage** and **mobileImageAlt** and an empty string to **desktopImage**, so the hero is hidden from 1024px
+  - The URL from *getImageUrlFromBR* should be passed to both **desktopImage** and **mobileImage**, and the alt from *getImageAltFromBR* to both alt props
+  - When the URL is empty, both image props should be `""` and BS-3801's existing `testRideConfig.heroImage` log should fire once
+- A `test-ride__band` class should be added to `h1.test-ride__heading`, `div.test-ride__intro`, `#test-ride-model`, `#test-ride-closest-store`, `#test-ride-contact`, and `#test-ride-submit`
   - The hero should not get the class, so it spans the window as the first child of the page root
 - Below the heading in `#test-ride-closest-store`, a store row (`.test-ride__store-row`) should be added containing `#test-ride-map` and then `#test-ride-store-cards` (class `test-ride__store-cards`), which BS-3803 fills with the store cards
 - **Assumption**: If this story merges before BS-3803, the store cards column is empty from 1024px and sits beside a half-width map. This analysis ships it that way. If Product wants no empty column, this story should wait for BS-3803.
@@ -38,7 +37,7 @@
   - The model, contact, and `#test-ride-submit` sections should sit outside the row, and `.page-hero` outside the band
 - A test can be added that reads **TestRide.scss** as text and requires `@include for-desktop`, `max-width: 1400px`, `flex: 1 1 0`, `order: -1`, and `gap: var(--brom-spacer-lg)`
   - The test should fail if the file contains `25rem` or `height: 300px`
-- A test can be added that checks no hero image shows when `testRidePageConfig` is null, with *useLogger* mocked so the case fails if a **heroImageDesktop** key is logged
+- A test can be added that checks no hero image shows when `testRideConfig` is null, with *useLogger* mocked so the case fails if a **heroImageDesktop** key is logged
 - BS-3801's UK English fallback, sanitising, and import-refusal tests will have to be maintained as-is
 - A manual check of the hero and the store row at 1023px and 1024px is needed in a browser, because Jest does not apply media queries
 ````

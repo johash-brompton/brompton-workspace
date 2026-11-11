@@ -37,38 +37,35 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-03T09:54:55.399+0000",
+    "issueUpdated": "2026-11-04T10:00:38.495+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 3,
-    "lastCommentId": "471725",
-    "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-11-03T09:54:49.449+0000",
+    "commentCount": 2,
+    "lastCommentId": "469798",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-10-21T10:14:53.909+0100",
     "fieldsHash": {
       "summary": "dd789ca360a0",
       "description": null,
-      "acceptanceCriteria": "1c4e23278901",
-      "storyNotes": "d2b08c7a0694",
-      "epicFeatureDescriptions": "0295fb73b89b"
+      "acceptanceCriteria": "bc91ad9c1fed",
+      "storyNotes": "5ec534927628",
+      "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-04T09:53:35.421Z",
-    "lastCheckedAt": "2026-11-07T09:27:06.713Z",
+    "lastSyncedAt": "2026-11-07T09:57:32.774Z",
+    "lastCheckedAt": "2026-11-07T09:57:32.625Z",
     "lastCheckedSlot": "2026-11-07:afternoon",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "ISSUE_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-04T10:00:38.495+0000",
-        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": [],
+    "fieldsHashVersion": 2
   },
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
-  }
+  },
+  "consumes": [
+    {
+      "contract": "BS-3801#C2",
+      "hash": "489cdef27e9f",
+      "ackedAt": "2026-11-11"
+    }
+  ]
 }

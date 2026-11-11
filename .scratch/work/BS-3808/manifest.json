@@ -37,47 +37,34 @@
   },
   "jiraSync": {
     "issueUpdated": "2026-10-27T09:27:13.014+0000",
-    "parentEpicUpdated": "2026-11-03T09:46:44.486+0000",
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 2,
+    "lastCommentId": "469808",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-10-21T10:28:14.362+0100",
     "fieldsHash": {
       "summary": "19197d613767",
       "description": null,
-      "acceptanceCriteria": "341733702a7d",
-      "storyNotes": "c85b4cb319e4",
-      "epicFeatureDescriptions": "0295fb73b89b"
+      "acceptanceCriteria": "8072f99d8d48",
+      "storyNotes": "eca47aaf7058",
+      "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-04T08:46:18.588Z",
-    "lastCheckedAt": "2026-11-07T09:27:06.704Z",
+    "lastSyncedAt": "2026-11-07T09:57:32.765Z",
+    "lastCheckedAt": "2026-11-07T09:57:32.612Z",
     "lastCheckedSlot": "2026-11-07:afternoon",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NEW_COMMENT",
-        "author": "Asitha Navaratne",
-        "timestamp": "2026-10-13T06:59:45.406+0100",
-        "summary": "New comment by Asitha Navaratne: Can we have the designs for this to determine what work is necessary (i.e. close button etc.) cc: @David Tidy @Kamil Stepien @Nicolas Duhem",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Asitha Navaratne",
-        "timestamp": "2026-10-21T10:28:14.362+0100",
-        "summary": "New comment by Asitha Navaratne: Further designs and clarification regarding weblayer approach to be provided by @David Tidy",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": [],
+    "fieldsHashVersion": 2
   },
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
-  }
+  },
+  "consumes": [
+    {
+      "contract": "BS-3801#C2",
+      "hash": "489cdef27e9f",
+      "ackedAt": "2026-11-11"
+    }
+  ]
 }

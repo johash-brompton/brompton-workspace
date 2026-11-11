@@ -126,7 +126,7 @@
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Pass the parsed cdn_url to desktopImage and mobileImage, and pass the same alt text to both alt props."
+            "detail": "Pass the getImageUrlFromBR URL to desktopImage as well as mobileImage, and the getImageAltFromBR alt to desktopImageAlt as well as mobileImageAlt. Add test-ride__band to the h1, the intro, and the four section nodes."
           }
         ],
         "snippets": [
@@ -145,7 +145,7 @@
           "PageHero.vue and PageHero.scss stay unchanged."
         ],
         "dependencies": [
-          "BS-3801 parses heroImage and owns the missing-picture log."
+          "BS-3801#C3 stores testRideConfig.heroImage (ImageBR) and owns the missing-picture log."
         ],
         "decisions": [
           {
@@ -157,12 +157,12 @@
         "tests": [
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with heroImage parsing to cdn_url https://cdn.example/wide-hero.jpg and alt Folding bike.",
+            "scenario": "Mount with testRideConfig.heroImage as an ImageBR with URL https://cdn.example/wide-hero.jpg and alt Folding bike.",
             "oracle": "The wide image and the phone image both use that src and that alt, and the hero is outside the form band."
           },
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with testRidePageConfig set to null.",
+            "scenario": "Mount with testRideConfig set to null.",
             "oracle": "Neither banner image renders, and the error log does not gain a second picture key."
           }
         ],
@@ -572,7 +572,7 @@
           "No banner link props."
         ],
         "dependencies": [
-          "BS-3801 must create pages/TestRide/TestRide.vue and parse heroImage."
+          "BS-3801 must create pages/TestRide/TestRide.vue and read testRideConfig.heroImage (BS-3801#C1, #C3)."
         ],
         "decisions": [],
         "tests": [

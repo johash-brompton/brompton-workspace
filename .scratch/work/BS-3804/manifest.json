@@ -29,7 +29,7 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-11-05",
+  "lastUpdated": "2026-11-11",
   "devStoryPoints": {
     "total": 4,
     "tier": "L",
@@ -53,7 +53,7 @@
     "implementationPlan": ".scratch/work/BS-3804/implementation-plan.json"
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-05T11:22:13.181+0000",
+    "issueUpdated": "2026-11-10T08:48:59.536+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
     "commentCount": 2,
     "lastCommentId": "472022",
@@ -67,9 +67,8 @@
       "storyNotes": "295b008309d7",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-07T09:29:31.609Z",
-    "lastCheckedAt": "2026-11-07T09:29:31.609Z",
-    "lastCheckedSlot": "2026-11-07:afternoon",
+    "lastSyncedAt": "2026-11-11T18:28:33.613Z",
+    "lastCheckedAt": "2026-11-11T18:28:33.613Z",
     "stale": false,
     "pendingChanges": []
   },
@@ -78,6 +77,11 @@
     "pendingChanges": []
   },
   "consumes": [
+    {
+      "contract": "BS-3801#C1",
+      "hash": "44dad9d7cd7a",
+      "ackedAt": "2026-11-11"
+    },
     {
       "contract": "BS-3803#C3",
       "hash": "4d5419d19c82",

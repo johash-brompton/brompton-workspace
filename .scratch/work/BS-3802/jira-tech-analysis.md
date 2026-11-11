@@ -12,12 +12,12 @@
 
 ````markdown
 ### pages\TestRide\TestRide.vue
-- This file is created by BS-3801, so these changes land once that story is merged.
-- **TestRideModelField** should be mounted inside `#test-ride-model`, with its value held in a local ref that starts from *route.query.model*
+- Currently this page does not exist on `dev`, so these changes land after BS-3801 creates it with an empty model section
+- **TestRideModelField** should be mounted inside `#test-ride-model`, below the section heading BS-3801 places there, with its value held in a local ref that starts from *route.query.model*
 - The result of **shopsForModelInterest** with the BS-3803 participating shops and the model interest should be passed into Closest store, with no new **findNearestStores** call
 - When the narrowed list no longer holds the selected shop, the page should call `selectStore(stores[0]?.locationId ?? null)`, so the selected shop is always on a visible card
 - **Assumption**: If this story merges before BS-3803, the field is mounted and the Closest store list is not narrowed by model yet.
-- The hero, heading, intro, contact section, `dynamic-page-container`, the route, and the Randem search, participating rule, and distance order from BS-3803 and BS-3799 will have to be maintained as-is
+- The BS-3801 page shell and route, with Send Request as the last element, and the Randem search, participating rule, and distance order from BS-3803 and BS-3799 will have to be maintained as-is
 
 ### composables\useTestRideModel\modelInterest.ts
 - A new file should define **TestRideModelInterest** as `{ kind: 'any' }` or `{ kind: 'lines', lines: StoreAttributeName[] }`, with labels from **ATTRIBUTE_META_CONFIG**
