@@ -1,0 +1,75 @@
+{
+  "ticketId": "BS-1400",
+  "parentEpicId": "BS-1443",
+  "title": "Change Address format on Store Page",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-1400",
+  "ticketType": "STORY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf origin/dev @ 4b030475",
+  "requirementsSummary": {
+    "total": 8,
+    "green": 8,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": 2,
+  "implementationPhase": "Store page address layout",
+  "dependsOn": [],
+  "umlLayer": "page-form",
+  "devops": null,
+  "lastUpdated": "2026-11-11",
+  "artifacts": {
+    "brief": ".scratch/work/BS-1400/brief.md",
+    "poQuestions": ".scratch/work/BS-1400/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-1400/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-1400/agent-tech-spec.md",
+    "prAndQaHandover": null,
+    "postmanCollection": null,
+    "implementationPlan": ".scratch/work/BS-1400/implementation-plan.json"
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-11-11T07:43:00.676+0000",
+    "parentEpicUpdated": "2026-11-03T09:18:49.349+0000",
+    "commentCount": 3,
+    "lastCommentId": "473095",
+    "lastCommentAuthor": "Kamil Stepien",
+    "lastCommentUpdated": "2026-11-11T07:42:51.997+0000",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "a4befdb4a8e1",
+      "description": null,
+      "acceptanceCriteria": "d18f7d47d90d",
+      "storyNotes": "c6d84268b05d",
+      "epicFeatureDescriptions": "a019e5b9058b"
+    },
+    "lastSyncedAt": "2026-11-11T17:08:25.486Z",
+    "lastCheckedAt": "2026-11-11T17:08:06.936Z",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "devStoryPoints": {
+    "total": 1.5,
+    "tier": "S",
+    "baseScopeSp": 1,
+    "uiAndSdkSp": 0.5,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "One component (StoreFinderDetails.vue line 11 plus an addressRows computed), one SCSS rule, and a spec rewrite whose shared useContext mock must gain the locale without breaking 17 other tests. Most of the time is the spec and checking one real UK and one Japanese Randem record on dev.",
+    "referenceTickets": [
+      "BS-1461 (1.5 SP — Find a Store translation keys in six language files with display lookups)",
+      "BS-3430 (1.0 SP — grid position for a list-page component)"
+    ]
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  }
+}

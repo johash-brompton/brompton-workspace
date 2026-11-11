@@ -1,0 +1,598 @@
+{
+  "version": 2,
+  "ticketId": "BS-1400",
+  "title": "Change Address format on Store Page",
+  "summary": "The shop page address stops being one wrapped line. Outside Japan it breaks onto a new row after every comma, matching the five-row Covent Garden mock-up. On the Japan website it reads postcode, prefecture and city, street, then country, the order that order confirmation already uses.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ 4b030475",
+  "estimate": {
+    "total": 1.5,
+    "tier": "S"
+  },
+  "runtimeNodes": [
+    {
+      "id": "customer-opens-shop-page",
+      "title": "Customer opens a shop page from Find a Store",
+      "outcome": "Picking a shop, or visiting /find-a-store/stores/<id> directly, shows that shop panel with its name, address, phone and buttons.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The store-finder-details route reuses the Find a Store page, which renders the shop panel for the chosen shop. A direct visit is rendered on the server.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Blast Radius & 11 Storefronts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "randem-returns-address-fields",
+      "title": "Randem Retail returns the shop address as separate fields",
+      "outcome": "The shop record already holds street, city, state, postcode and country as separate strings, so no Salesforce or Randem change is needed.",
+      "order": 2,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Randem Retail is the dealer API that supplies Find a Store with shops. The record reaches the panel unchanged, and the test ride form reads its country from the same object, so the panel must not modify it.",
+        "files": [
+          {
+            "path": "composables/useRandem/types/index.ts",
+            "change": "unchanged",
+            "detail": "RandemLocationInformation lines 52-56: street, city, state, zipCode, country. No building field."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "RandemLocationInformation.street | city | state | zipCode | country"
+        ],
+        "dependencies": [
+          "No real Randem address is in the repository, so one UK and one Japanese shop record are read on dev before the PR."
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "2",
+            "note": "System Invariants 1"
+          },
+          {
+            "section": "5",
+            "note": "Real Randem address sample"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop-panel-checks-japan-locale",
+      "title": "Shop panel checks whether the visitor is on the Japan website",
+      "outcome": "The panel reads the website locale from the existing context. ja-JP selects the Japan layout, and every other storefront gets the comma rows.",
+      "order": 3,
+      "category": "decision",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The locale is set from the storefront config on both server and browser, so the check renders the same result on both and causes no hydration mismatch.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "japan-trigger",
+            "status": "settled",
+            "summary": "The Japan layout follows the Japan website locale ja-JP, as order confirmation does since BS-1516. A Japanese shop opened from another storefront shows the comma rows. Recorded as an Assumption; switching to the shop country changes only the condition."
+          }
+        ],
+        "tests": [],
+        "markets": "Ten storefronts, Global included, render the comma rows. Japan alone renders the Japan layout because it is the only storefront on ja-JP. Localhost needs LOCALHOST_ISO_CODE=JP to show it.",
+        "security": "",
+        "sources": [
+          {
+            "section": "2",
+            "note": "System Invariants 3 and 4"
+          },
+          {
+            "section": "6",
+            "note": "11 storefronts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "address-rows-computed",
+      "title": "addressRows computed builds the address rows",
+      "outcome": "Outside Japan each field is split at its commas, empty parts are dropped, and every row but the last keeps its comma. In Japan the rows are postcode, state and city, street, country.",
+      "order": 4,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Splitting at every comma is what turns the Covent Garden street value into two rows and gives the five rows in the mock-up. One row per field would give four.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue",
+            "change": "modify",
+            "detail": "Add addressRows after the services computed at line 131, reuse context from line 123, and return it at line 159."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "address-rows-computed",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "Proposed addressRows computed",
+            "code": "const addressRows = computed(() => {\n  const { street, city, state, zipCode, country } = props.selectedStore;\n\n  if (context.i18n.locale === 'ja-JP') {\n    return [zipCode, [state, city].filter(Boolean).join(', '), street, country].filter(Boolean);\n  }\n\n  const parts = [street, city, zipCode, country]\n    .flatMap((field) => (field || '').split(','))\n    .map((part) => part.trim())\n    .filter(Boolean);\n\n  return parts.map((part, index) => (index < parts.length - 1 ? `${part},` : part));\n});",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "no-shared-helper",
+            "status": "settled",
+            "summary": "No helper shared with order confirmation: that side reads BigCommerce orders with different field names and already shipped in BS-1516."
+          }
+        ],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach"
+          },
+          {
+            "section": "4",
+            "note": "Modify StoreFinderDetails.vue"
+          }
+        ]
+      }
+    },
+    {
+      "id": "address-block-renders-rows",
+      "title": "Address block renders one stacked row per line",
+      "outcome": "The span beside the pin holds one block-level span per row, so the rows stack and the pin stays centred on the whole address as in the mock-up.",
+      "order": 5,
+      "category": "interface",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The address block is a flex row, so the rows sit inside the existing span and one SCSS rule makes each one a block. The store-details-address test id stays on the wrapper.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue",
+            "change": "modify",
+            "detail": "Replace the text at line 11 with v-for rows carrying data-testid store-details-address-row."
+          },
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.scss",
+            "change": "modify",
+            "detail": "Add &__address-row { display: block; } after the &__section-item block that ends at line 38."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "address-block-template",
+            "kind": "proposed",
+            "language": "vue",
+            "title": "Proposed address block template",
+            "code": "<div class=\"store-details__section-item\" data-testid=\"store-details-address\">\n  <InlineSvg :src=\"require('~/static/icons/map-marker.svg')\" />\n  <span>\n    <span\n      v-for=\"(row, index) in addressRows\"\n      :key=\"index\"\n      class=\"store-details__address-row\"\n      data-testid=\"store-details-address-row\"\n    >{{ row }}</span>\n  </span>\n</div>",
+            "sourceSection": "4"
+          },
+          {
+            "id": "address-row-scss",
+            "kind": "proposed",
+            "language": "scss",
+            "title": "Proposed SCSS rule",
+            "code": "&__address-row {\n  display: block;\n}",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "data-testid=\"store-details-address\" kept on the wrapper",
+          "data-testid=\"store-details-address-row\" added on each row"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Proposed template and SCSS rule"
+          }
+        ]
+      }
+    },
+    {
+      "id": "customer-reads-stacked-address",
+      "title": "Customer reads the address in stacked rows",
+      "outcome": "A UK visitor sees 69 Long Acre, Covent Garden, London, WC2E 9JS and United Kingdom on five rows. Cards and map popups still show street and city.",
+      "order": 6,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Result cards and the map marker popup use getStoreAddress, which this story leaves alone. On the Japan website the popup order therefore differs from the new block, which is accepted because the acceptance criteria name only the shop page.",
+        "files": [
+          {
+            "path": "composables/useStoreFinder/helpers/index.ts",
+            "change": "unchanged",
+            "detail": "getStoreAddress lines 5-13 keeps returning street and city."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "The address is the shop public business address, not customer data. No Google Tag Manager event carries it, and the two Google Tag Manager pushes on Book a test ride stay unchanged.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "System Invariants 2"
+          },
+          {
+            "section": "8",
+            "note": "Security / PII / GDPR"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop-panel-spec-locks-layouts",
+      "title": "Shop panel spec locks both address layouts",
+      "outcome": "The spec mock learns the locale, the old single-string test is replaced by four cases, and the 17 other tests stay green.",
+      "order": 7,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Every test in the file mounts through the shared useContext mock, so without the locale on it all of them fail once the component reads it. The BS-3813 test that expects storefront Spain must keep passing.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "change": "modify",
+            "detail": "Add mockI18n to the mock at lines 8-20, reset it in beforeEach, and replace the address test at lines 41-52."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "spec-locale-mock",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "Proposed useContext mock with locale",
+            "code": "const mockI18n = { locale: 'en-GB' };\n\njest.mock('@nuxtjs/composition-api', () => {\n  const actual = jest.requireActual('@nuxtjs/composition-api');\n  return {\n    ...actual,\n    useContext: jest.fn(() => ({\n      i18n: mockI18n,\n      $bigcommerce: {\n        config: {\n          storefrontConfig: { name: 'Spain' }\n        }\n      }\n    }))\n  };\n});",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "UK locale with the Covent Garden values from the mock-up, where the street holds a comma and the state is Greater London.",
+            "oracle": "Exactly five rows: '69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'United Kingdom', and no state row."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "UK locale with an empty city: 1 Long Acre, WC2E 9LX, United Kingdom.",
+            "oracle": "Exactly three rows: '1 Long Acre,', 'WC2E 9LX,', 'United Kingdom', with no blank row or lone comma."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "Japan locale with postcode 150-0001, Tokyo, Shibuya, a street holding a comma, and Japan.",
+            "oracle": "Rows in order: '150-0001', 'Tokyo, Shibuya', '1-2-3 Jingumae, Shibuya-ku', 'Japan'."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "Japan locale with the same values and an empty state.",
+            "oracle": "Four rows, and the second row is exactly 'Shibuya'."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Unit test cases to add or update"
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "shop-page-loads-record",
+      "from": "customer-opens-shop-page",
+      "to": "randem-returns-address-fields",
+      "label": "Page loads the shop record",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "record-reaches-panel",
+      "from": "randem-returns-address-fields",
+      "to": "shop-panel-checks-japan-locale",
+      "label": "Record passed to the shop panel unchanged",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "locale-selects-layout",
+      "from": "shop-panel-checks-japan-locale",
+      "to": "address-rows-computed",
+      "label": "Locale picks comma rows or Japan layout",
+      "roles": [
+        "overview",
+        "product",
+        "developer"
+      ]
+    },
+    {
+      "id": "rows-reach-template",
+      "from": "address-rows-computed",
+      "to": "address-block-renders-rows",
+      "label": "Rows rendered beside the pin",
+      "roles": [
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "rows-shown-to-customer",
+      "from": "address-block-renders-rows",
+      "to": "customer-reads-stacked-address",
+      "label": "Customer sees stacked address",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ]
+    },
+    {
+      "id": "spec-checks-rows",
+      "from": "shop-panel-spec-locks-layouts",
+      "to": "address-rows-computed",
+      "label": "Tests assert the exact rows",
+      "roles": [
+        "developer",
+        "qa"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-locale-mock",
+      "number": 1,
+      "title": "Add the locale to the spec mock and prove a green baseline",
+      "outcome": "The shop panel spec, helpers spec, results spec and Find a Store utils spec pass, and the 17 non-address tests still pass with mockI18n on the mock.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "shop-panel-spec-locks-layouts"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The mock change comes first so a later failure points at the address tests, not at a missing i18n key.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "change": "modify",
+            "detail": "mockI18n with locale en-GB on the useContext mock, reset in beforeEach."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Red-Green Verifier Loop steps 1 and 2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-red-address-tests",
+      "number": 2,
+      "title": "Replace the address test with four failing layout cases",
+      "outcome": "The two UK cases and two Japan cases fail against the current single comma-joined span.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "shop-panel-spec-locks-layouts",
+        "address-rows-computed"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Each expected value comes from the mock-up or the BS-1516 Japan order, not from the code about to be written.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "change": "modify",
+            "detail": "Replace lines 41-52 with the four cases."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "UK locale with the Covent Garden values from the mock-up, where the street holds a comma and the state is Greater London.",
+            "oracle": "Exactly five rows: '69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'United Kingdom', and no state row."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "UK locale with an empty city: 1 Long Acre, WC2E 9LX, United Kingdom.",
+            "oracle": "Exactly three rows: '1 Long Acre,', 'WC2E 9LX,', 'United Kingdom', with no blank row or lone comma."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "Japan locale with postcode 150-0001, Tokyo, Shibuya, a street holding a comma, and Japan.",
+            "oracle": "Rows in order: '150-0001', 'Tokyo, Shibuya', '1-2-3 Jingumae, Shibuya-ku', 'Japan'."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "Japan locale with the same values and an empty state.",
+            "oracle": "Four rows, and the second row is exactly 'Shibuya'."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Unit test cases to add or update"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-address-rows",
+      "number": 3,
+      "title": "Add addressRows, the stacked template rows and the SCSS rule",
+      "outcome": "All four address cases and the rest of the spec pass, and ESLint is clean.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "shop-panel-checks-japan-locale",
+        "address-rows-computed",
+        "address-block-renders-rows"
+      ],
+      "roles": [
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "Both GTM pushes in bookTestRideClickHandler and every other computed stay as they are.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue",
+            "change": "modify",
+            "detail": "addressRows computed and v-for rows at line 11."
+          },
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.scss",
+            "change": "modify",
+            "detail": "&__address-row display block."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "japan-trigger",
+            "status": "settled",
+            "summary": "The Japan layout follows the Japan website locale ja-JP, as order confirmation does since BS-1516. A Japanese shop opened from another storefront shows the comma rows. Recorded as an Assumption; switching to the shop country changes only the condition."
+          }
+        ],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Exact Files to Modify"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-dev-address-check",
+      "number": 4,
+      "title": "Check a real UK and Japanese shop page on dev",
+      "outcome": "Covent Garden matches the five-row mock-up, a Japanese shop shows the Japan layout, and the recorded Randem fields go into the PR.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "randem-returns-address-fields",
+        "customer-reads-stacked-address"
+      ],
+      "roles": [
+        "qa",
+        "risks",
+        "product"
+      ],
+      "evidence": {
+        "narrative": "The repository holds no real Randem address, so the Network response on dev is the only proof of what Salesforce puts in street and state. Check the rows at phone and desktop widths, and that cards and map popups still show street and city.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "Japan dev site or localhost with LOCALHOST_ISO_CODE=JP."
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "United Kingdom for the comma rows, Japan for the Japan layout.",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "QA smoke (human)"
+          }
+        ]
+      }
+    }
+  ]
+}
