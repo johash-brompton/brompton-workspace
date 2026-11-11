@@ -2,7 +2,7 @@
 
 - **Repository**: `brompton-vsf`
 - **Branch**: `dev`
-- **Last Verified Commit**: `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`)
+- **Last Verified Commit**: `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`); the `useStoreFinder` helper and composable, their specs, and the StoreFinderDetails script re-read on `origin/dev` @ `5c262cf7` (`2026-11-11` lint)
 - **Last Updated**: `2026-10-27` (map-view breakpoint filed below). BS-1461 sheet phrases were committed on `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6` (full `b2a1d1b604e6119973a0c876af2dc6c983583105`, `2026-10-27 11:03:21 +0530`). `git diff 0a068e28 HEAD` for the layout files in section 7 was empty, so those line ranges still match `dev` @ `0a068e28`. See [ADR-002](../decisions/ADR-002-find-a-store-sheet-phrases.md).
 - **Scope**: The current store locator. Test-ride and contact forms are described only where they are mounted on this page.
 - **Live calls**: Randem Retail, Salesforce, Bloomreach, Google Maps, and BigCommerce were **not** called while writing this page. Request shapes below are what the website code sends.
@@ -19,7 +19,7 @@ The dealer list does not come from the website’s own database. It comes from *
 
 The map, address autocomplete, and “use my location” button use the Google Maps JavaScript API in the browser. Extra marketing blocks under the search results are a **Bloomreach CMS** container (the content system that stores page components). The test-ride and contact overlays, which open on top of the map after the visitor picks a store, read one marketing-checkbox label from the Bloomreach document `vue-storefront/config`. **Bloomreach Engage** (the customer-profile system, still called Exponea in the contact-form code) is used only if the visitor opts into marketing on those overlays. Checkout itself stays in **BigCommerce Stencil** (the separate theme that takes payment) and is not part of this page.
 
-Market-specific switches, including how far a Brompton Junction store jumps to the top of an “All Stores” list, are **Channel Metafields**: custom fields BigCommerce stores on a sales channel. The website flattens them onto the Pinia config store and the finder reads them by key. That jump is what this commit does. Product later agreed that Find a Store should list the nearest shop first. The agreement is [ADR-001](../decisions/ADR-001-nearest-store-order.md). `0a068e28` still contains the jump.
+Market-specific switches, such as whether the Test Rides row appears in the store-type dropdown, are **Channel Metafields**: custom fields BigCommerce stores on a sales channel. The website flattens them onto the Pinia config store and the finder reads them by key. On `0a068e28` a metafield also decided how far a Brompton Junction store jumped to the top of an “All Stores” list. PR #1821 (`5c262cf7`, “Removed junction pinning”) deleted that jump, so every filter now lists the nearest shop first. Product's agreement is [ADR-001](../decisions/ADR-001-nearest-store-order.md). The shop-name tie-break and the Junction label it also asks for are not in `5c262cf7`.
 
 Two routes exist, and only when the environment variable `NUXT_ENV_STORE_FINDER_ENABLED` is the string `'true'`: `/find-a-store` and `/find-a-store/stores/:id`. Both render `pages/StoreFinder/StoreFinder.vue`. There is **no** `/find-a-store/test-ride` route on this branch. Booking a test ride is an overlay on the store details view, not a separate URL.
 
@@ -106,9 +106,9 @@ Google Maps is created in `onBeforeMount`, so it does not run during the Node re
 | `sf_showNoResultsFoundError` | `ssrRef` | True when `results` is null or empty |
 | `sf_useAsync` | `useAsync` key | Initial default-city search. Analytics suppressed |
 
-Defined at `composables/useStoreFinder/index.ts:20-26` and `63-76`. The returned `results` ref is the `sf_results` ref (`index.ts:79-88`). `StoreFinder.vue` reads that ref and passes it down. `StoreFinderResults` does not call `useStoreFinder`; it receives a `results` prop (`StoreFinderResults.vue:34-42`). `StoreFinderMap` receives `storeFinderResults`, not the composable ref (`StoreFinderMap.vue:24-27`).
+Defined at `composables/useStoreFinder/index.ts:13-19` and `56-69` @ `5c262cf7`. The returned `results` ref is the `sf_results` ref (`index.ts:72-81`). `StoreFinder.vue` reads that ref and passes it down. `StoreFinderResults` does not call `useStoreFinder`; it receives a `results` prop (`StoreFinderResults.vue:34-42`). `StoreFinderMap` receives `storeFinderResults`, not the composable ref (`StoreFinderMap.vue:24-27`).
 
-The nearby call, only when the address changed (`index.ts:43-49`):
+The nearby call, only when the address changed (`index.ts:36-43` @ `5c262cf7`):
 
 ```ts
 findNearestStores({
@@ -119,15 +119,15 @@ findNearestStores({
 });
 ```
 
-`getFilteredStores` then writes `sf_results` (`index.ts:52`). The initial `useAsync` search passes `fireStoreSearchEvent = false`, so the first server search does not push Google Tag Manager (`index.ts:63-73`).
+`getFilteredStores` then writes `sf_results` (`index.ts:45` @ `5c262cf7`). The initial `useAsync` search passes `fireStoreSearchEvent = false`, so the first server search does not push Google Tag Manager (`index.ts:56-66`).
 
 `useStoreFinder` does not call `useLogger`. Randem failures are logged by `useRandem` with `Logger.error`. `useLogger` sets production (`NODE_ENV` `production` or `prod`) to level `'error'`, which drops `info` and `warn` (`composables/useLogger/index.ts:21-23`, `56-63`, `81-84`). An error during the `useAsync` search is written to the Node server console. An error during a later form search is written to the visitor’s browser console.
 
 ### Filter rules (`getFilteredStores`)
 
-`composables/useStoreFinder/helpers/index.ts:59-114`.
+`composables/useStoreFinder/helpers/index.ts:57-94` @ `5c262cf7`.
 
-The function returns `null` when the nearby array is missing or empty. A store is dropped when `Level__c` is missing or is not one of the known accreditation strings (`getStoreAccreditationLevel`, `helpers/index.ts:20-27`). A store is also dropped when `Show_on_Dealer_Locater__c` lowercases to `'false'` (`helpers/index.ts:49-51` and `71-73`). A missing dealer-locator attribute does not hide the store. The comparison is case-insensitive, so `'FALSE'` is hidden. The unit test locks that (`helpers.spec.ts:179-214`).
+The function returns `null` when the nearby array is missing or empty. A store is dropped when `Level__c` is missing or is not one of the known accreditation strings (`getStoreAccreditationLevel`, `helpers/index.ts:20-27`). A store is also dropped when `Show_on_Dealer_Locater__c` lowercases to `'false'` (`helpers/index.ts:49-51` and `68-70` @ `5c262cf7`). A missing dealer-locator attribute does not hide the store. The comparison is case-insensitive, so `'FALSE'` is hidden. The unit test locks that (`helpers.spec.ts:179-214`).
 
 The numeric `storeType` field on the Randem record (`useRandem/types/index.ts:51`) is never read by the finder. Customer labels come from `Level__c`:
 
@@ -145,23 +145,22 @@ Marker alts are `composables/useStoreFinder/assets/index.ts:183-220`. `Electric 
 
 Dropdown filters (`assets/index.ts:222-255`):
 
-- **All Stores** (`types: '*'`): keep every store that survived the hide rules. Sort Junction stores whose `distance` is less than or equal to the junction priority radius first, then everyone else by `distance` (`helpers/index.ts:90-103`).
-- **Test Rides**: keep stores whose `Test_Ride__c` lowercases to `'true'`. This does not match `Level__c === 'Test Rides'` (`helpers/index.ts:75-77`). This filter is not re-sorted.
-- **Electric Bike Retailers**: keep stores whose `Electric_Bike_Dealer__c` lowercases to `'true'` (`helpers/index.ts:79-81`). This filter is not re-sorted.
-- **Brompton Junction Store**: keep `Level__c === 'Junction'`, then sort by distance only (`helpers/index.ts:105-107`).
-- **Gold Retailer**, **Retailer** (Silver, Bronze, or Approved), **Service Only**, **Brompton Bike Hire Dock**: keep matching `Level__c` values and do not re-sort (`helpers/index.ts:83-85`).
+- **All Stores** (`types: '*'`): keep every store that survived the hide rules.
+- **Test Rides**: keep stores whose `Test_Ride__c` lowercases to `'true'`. This does not match `Level__c === 'Test Rides'` (`helpers/index.ts:72-73` @ `5c262cf7`; was `:75-77` @ `0a068e28`). This filter is not re-sorted.
+- **Electric Bike Retailers**: keep stores whose `Electric_Bike_Dealer__c` lowercases to `'true'` (`helpers/index.ts:76-78` @ `5c262cf7`).
+- **Brompton Junction Store**, **Gold Retailer**, **Retailer** (Silver, Bronze, or Approved), **Service Only**, **Brompton Bike Hire Dock**: keep matching `Level__c` values (`helpers/index.ts:80-82`).
 
-The only two `.sort` calls are All Stores and the Junction-only filter. The production caller of `getFilteredStores` is `useStoreFinder` (`composables/useStoreFinder/index.ts:52`). The unit specs also call it directly.
+On `5c262cf7` one `.sort` runs after every filter and orders by numeric `distance` alone (`helpers/index.ts:87`). There is no name tie-break. `Array.prototype.sort` is stable, so shops at the same distance keep Randem's order. The Test Rides list is now sorted too. The production caller of `getFilteredStores` is `useStoreFinder` (`composables/useStoreFinder/index.ts:45`). The unit specs also call it directly.
 
-### Agreed order for BS-3800 (not on this commit)
+### Agreed order for BS-3800 (partly on `5c262cf7`)
 
-`helpers.spec.ts:216-226` locks a Junction at distance 30 ahead of a retailer at 5 on All Stores. `useStoreFinder.spec.ts:257-289` locks a Junction at 300 ahead of a retailer at 5 when `storeJunctionPriorityRadius` is invalid. Those locks match the sort above.
+On `5c262cf7`, `helpers.spec.ts:216-227` locks All Stores in distance order, with Junction shops at 30 and 35 behind retailers at 5, 10, and 12. The two `storeJunctionPriorityRadius` tests in `useStoreFinder.spec.ts` were deleted. On `0a068e28` those tests locked the Junction pin.
 
-Dave confirmed on 22 Oct 2026 that Find a Store lists the nearest shop first, then shop name when the numeric distances are equal, on every filter. The channel metafield `storeJunctionPriorityRadius` and the `40233` fallback may stay in the tree, and they must stop changing list order. The result row and the new request-form card use the existing phrase `Brompton Junction Store` (`assets/index.ts:186`). The details heading and the map popup stay name and address. The request form sorts its own participating list with the same compare and pre-selects the first shop. It does not call `getFilteredStores`. Who counts as participating is BS-3799. The place the form searches from is BS-3803. The full rule is [ADR-001](../decisions/ADR-001-nearest-store-order.md).
+Dave confirmed on 22 Oct 2026 that Find a Store lists the nearest shop first, then shop name when the numeric distances are equal, on every filter. PR #1821 (`5c262cf7`) removed the channel metafield read and the `40233` fallback, and sorts by distance only. The shop-name tie-break and the `Brompton Junction Store` label on result rows are not in that commit. The result row and the new request-form card use the existing phrase `Brompton Junction Store` (`assets/index.ts:186`). The details heading and the map popup stay name and address. The request form sorts its own participating list with the same compare and pre-selects the first shop. It does not call `getFilteredStores`. Who counts as participating is BS-3799. The place the form searches from is BS-3803. The full rule is [ADR-001](../decisions/ADR-001-nearest-store-order.md).
 
-If the bike type is not `'*'`, the surviving stores must also have **that one** line attribute. The check is `hasAttribute(..., bikeType, 'true')`, so the stored value is lowercased before compare (`helpers/index.ts:49-51` and `:109-111`). It does not accept a list of lines. Those attributes are dealer flags (`types/index.ts:14-23` and `39-53`): `A_Line_Dealer__c`, `C_Line_Dealer__c`, `P_Line_Dealer__c`, `G_Line_Dealer__c`, `T_Line_Dealer__c`, `Electric_C_Line__c`, `Electric_P_Line__c`, `Electric_T_Line__c`, and `Electric_G_Line_Dealer__c` (the electric G flag is the only one with a `_Dealer` suffix). There is no Electric A Line flag and no Renewed flag. The finder dropdown order is All Bike Types (`*`), A, C, P, T, G, Electric C, Electric P, Electric T, Electric G (`assets/index.ts:314-356`). The default is the first entry, All Bike Types (`storeFinderDefaultBikeType = storeFinderBikeTypes[0]`, bound at `StoreFinderForm.vue:130`). `getFilteredStores` does not call a stock or demo-bike endpoint. The details panel labels the same flags “Product availability” (`StoreFinderDetails.vue:39-50`). `getAvailableBikeLines` and `getAvailableElectricLines` keep attributes whose meta type is `bike` or `electric` and whose value lowercases to `'true'`, in attribute-array order (`helpers/index.ts:129-147`, called at `StoreFinderDetails.vue:128-129`). That label is copy. The data is still the boolean dealer attribute.
+If the bike type is not `'*'`, the surviving stores must also have **that one** line attribute. The check is `hasAttribute(..., bikeType, 'true')`, so the stored value is lowercased before compare (`helpers/index.ts:49-51` and `:89-91` @ `5c262cf7`). It does not accept a list of lines. Those attributes are dealer flags (`types/index.ts:14-23` and `39-53`): `A_Line_Dealer__c`, `C_Line_Dealer__c`, `P_Line_Dealer__c`, `G_Line_Dealer__c`, `T_Line_Dealer__c`, `Electric_C_Line__c`, `Electric_P_Line__c`, `Electric_T_Line__c`, and `Electric_G_Line_Dealer__c` (the electric G flag is the only one with a `_Dealer` suffix). There is no Electric A Line flag and no Renewed flag. The finder dropdown order is All Bike Types (`*`), A, C, P, T, G, Electric C, Electric P, Electric T, Electric G (`assets/index.ts:314-356`). The default is the first entry, All Bike Types (`storeFinderDefaultBikeType = storeFinderBikeTypes[0]`, bound at `StoreFinderForm.vue:130`). `getFilteredStores` does not call a stock or demo-bike endpoint. The details panel labels the same flags “Product availability” (`StoreFinderDetails.vue:39-50`). `getAvailableBikeLines` and `getAvailableElectricLines` keep attributes whose meta type is `bike` or `electric` and whose value lowercases to `'true'`, in attribute-array order (`helpers/index.ts:114-132` @ `5c262cf7`, called at `StoreFinderDetails.vue:129-130`). That label is copy. The data is still the boolean dealer attribute.
 
-Changing only the filter does not call Randem again. `useStoreFinder.spec.ts:175-194` locks that.
+Changing only the filter does not call Randem again. `useStoreFinder.spec.ts:174-193` @ `5c262cf7` locks that.
 
 ### UI props and events
 
@@ -169,7 +168,8 @@ Changing only the filter does not call Randem again. `useStoreFinder.spec.ts:175
 - **StoreFinderViewControl**. No props. Map vs grid is `useUiState` state `storeFinderActiveView`, default `'map'` (`composables/useUiState/index.ts:14`, `90-91`). The control pushes a `cta_click` event (`StoreFinderViewControl.vue:44-53`).
 - **StoreFinderResults**. Props `view` (`'list'` or `'grid'`) and `results`. Each row links to `/find-a-store/stores/{locationId}`. The card renders `locationInformation.storeName`, Randem’s `distanceText` unchanged, and `getStoreAddress` (street and city). It does not render an accreditation label (`StoreFinderResults.vue:4-16`). The name field on the Randem record is `RandemLocationInformation.storeName` (`composables/useRandem/types/index.ts:49`). `FindNearestStoresResponseItem` has no top-level `storeName`.
 - **StoreFinderMap**. Props `googleMapsLoader`, `mapLocation`, `storeFinderResults`. Map id is `NUXT_ENV_STORE_FINDER_MAP_ID` (`StoreFinderMap.vue:57-67`). The marker popup shows `storeName` and the same street-and-city address. It does not show distance or an accreditation label (`StoreFinderMap.vue:102-114`). A click navigates to `/find-a-store/stores/{locationId}` unless the route is already the details page (`StoreFinderMap.vue:52-55`, `117-120`). The pin image `alt` is the accreditation string from `storeAccreditations` (Junction alt is `Brompton Junction Store`). That alt is on the pin, not in the popup.
-- **StoreFinderDetails**. Prop `selectedStore`. The heading is `storeName`. The address line is street, city, zip code, and country (`StoreFinderDetails.vue:5-11`). The details page does not render an accreditation label and does not render distance. “Book a Test Ride” renders only when `checkTestRidesAvailableAtStore` is true: `Test_Ride__c` and `Show_Email_on_COM__c` both lowercase to `'true'` (`helpers/index.ts:116-119`, `StoreFinderDetails.vue:63-72` and `127`). The spec locks the uppercase `'TRUE'` case (`StoreFinderDetails.spec.ts:115-130`). “Contact Store” renders when `emailAddress` is set and `Show_Email_on_COM__c` is not `'false'` (`StoreFinderDetails.vue:74-81` and `125`). “Get Directions” opens `https://www.google.com/maps/dir/?api=1&destination={lat},{lng}` (`StoreFinderDetails.vue:132-134`). The buttons call `showBookTestRideForm` or `showStoreContactForm`. They do not change the route.
+- **StoreFinderDetails**. Prop `selectedStore`. The heading is `storeName`. The address line is street, city, zip code, and country (`StoreFinderDetails.vue:5-11`). The details page does not render an accreditation label and does not render distance. “Book a Test Ride” renders only when `checkTestRidesAvailableAtStore` is true: `Test_Ride__c` and `Show_Email_on_COM__c` both lowercase to `'true'` (`helpers/index.ts:116-119`, `StoreFinderDetails.vue:63-72` and `127`). The spec locks the uppercase `'TRUE'` case (`StoreFinderDetails.spec.ts:115-130`). “Contact Store” renders when `emailAddress` is set and `Show_Email_on_COM__c` is not `'false'` (`StoreFinderDetails.vue:74-81` and `125`). “Get Directions” opens `https://www.google.com/maps/dir/?api=1&destination={lat},{lng}` (`StoreFinderDetails.vue:133-135` @ `5c262cf7`). The buttons call `showBookTestRideForm` or `showStoreContactForm`. They do not change the route.
+  - *Address detail (re-read `2026-11-11` on `origin/dev` @ `4b030475`, BS-1400 query-fileback).* The address is one `<span>` that joins four separate Randem fields with literal commas: `{{ street }}, {{ city }}, {{ zipCode }}, {{ country }}` (`StoreFinderDetails.vue:9-12`, line unchanged since `0e684ef6`, 2024-07-01). `state` exists on `RandemLocationInformation` (`composables/useRandem/types/index.ts:46-68`, fields at `:52-56`) but is not printed. There is no locale branch on this panel. The record comes straight from the browser axios call `GET /location/{id}` or from the nearby result, with no mapper (`composables/useRandem/index.ts:86`, `:101`). The finder card and the map popup use `getStoreAddress` (street and city only, `composables/useStoreFinder/helpers/index.ts:5-13`). The only per-locale address layout in vsf is BS-1516's `OrderSummaryAddressField.vue` (`52cd2a72`, 2026-01-14), which branches its template on `i18n.locale === 'ja-JP'` (`:3`, `:35`, `:82`) and has no shared helper. Repo mocks use placeholder strings (`tests/__mocks__/randem/nearest-stores.mock.ts:15-19`); no real or Japanese Randem address sample is in the repo.
 - **StoreFinderBTRF** and **StoreFinderCF**. Prop `selectedStore`. They are the booking and contact boundary. See section 4.
 
 ---
@@ -180,7 +180,7 @@ Changing only the filter does not call Randem again. `useStoreFinder.spec.ts:175
 
 `useRandem.findNearestStores` is `axios.get('/distance/nearby', { params, ...randemApiConfig })` (`composables/useRandem/index.ts:81-94`). Axios puts `params` on the query string. There is **no JSON body**.
 
-The store finder always passes this object (`useStoreFinder/index.ts:44-48`, locked by `useStoreFinder.spec.ts:78-83`):
+The store finder always passes this object (`useStoreFinder/index.ts:37-42` @ `5c262cf7`, locked by `useStoreFinder.spec.ts:77-82`):
 
 | Query field | Value |
 | :--- | :--- |
@@ -229,7 +229,6 @@ The date picker stores a formatted date, a space, then `$t` of `Morning` or `Aft
 
 The finder reads:
 
-- `storeJunctionPriorityRadius` for the All Stores sort (`useStoreFinder/index.ts:15-18`)
 - `storeTestRideStoreTypeEnabled` and `storeBikeHireDockStoreTypeEnabled` for two dropdown rows
 
 The raw BigCommerce namespace and key strings that flatten to those names are not hardcoded in the finder. This extract did not call BigCommerce.
@@ -286,17 +285,9 @@ Copy falls back through Vue i18n message files for the active locale. It does no
 
 `NUXT_ENV_STORE_FINDER_ENABLED` must be the string `'true'` or Nuxt does not register either route (`nuxt.config.js:238-250`). Any other value, including unset, leaves `/find-a-store` unregistered.
 
-### Junction radius trap
+### Junction radius trap (removed)
 
-All Stores sorting compares `store.distance` with `junctionPriorityRadius` using `<=` (`helpers/index.ts:90-97`). `distance` is the number Randem returned for the requested measure. The finder asks for miles and never converts units.
-
-The radius is `Number(configStore.getMetaFieldByKey('storeJunctionPriorityRadius'))` when that value is a finite number greater than 0. Otherwise it is `DEFAULT_JUNCTION_PRIORITY_RADIUS` (`useStoreFinder/index.ts:15-18`).
-
-That constant is `Number(process.env.DEFAULT_JUNCTION_PRIORITY_RADIUS) || 40233` (`helpers/index.ts:57`). Deploy sets `NUXT_ENV_DEFAULT_JUNCTION_PRIORITY_RADIUS` (`.github/workflows/deploy-vue-storefront-cloud.yml:160` and `:243`). `nuxt.config.js` has no `env` block that maps `DEFAULT_JUNCTION_PRIORITY_RADIUS` from the `NUXT_ENV_` name. A grep for an `env:` property in `nuxt.config.js` finds none. In a Nuxt build, `process.env.DEFAULT_JUNCTION_PRIORITY_RADIUS` is therefore unset unless something else injects that exact name, and the code uses `40233`.
-
-`40233` is about 25 miles if someone treats it as metres. The comparison does not treat it as metres. A Junction store at distance `300` still sorts first when the metafield is invalid, and the unit test expects that (`useStoreFinder.spec.ts:257-289`). A metafield value of `'10'` leaves a Junction store at distance `30` behind a nearer non-junction store (`useStoreFinder.spec.ts:222-254`). The practical result when the metafield is missing is that every Junction store inside the 300-mile search is in the priority group, because `300 <= 40233`.
-
-BS-3800 agrees that this radius stops deciding order once that story is in the tree. Until then the tests above still expect the pin. See [ADR-001](../decisions/ADR-001-nearest-store-order.md).
+On `0a068e28` All Stores pinned Junction shops within a radius taken from the `storeJunctionPriorityRadius` metafield, or else `process.env.DEFAULT_JUNCTION_PRIORITY_RADIUS || 40233`. The build never set that name, because deploy used the `NUXT_ENV_` name. PR #1821 (`5c262cf7`) deleted the radius, the metafield read, the constant, and the `NUXT_ENV_DEFAULT_JUNCTION_PRIORITY_RADIUS` build argument in `deploy-vue-storefront-cloud.yml` and the Dockerfile. No finder code reads a radius now. See [ADR-001](../decisions/ADR-001-nearest-store-order.md).
 
 Map and Places keys are separate and are read as `NUXT_ENV_*` names directly: `NUXT_ENV_STORE_FINDER_API_KEY` and `NUXT_ENV_STORE_FINDER_MAP_ID`. Those names match the usual Nuxt `NUXT_ENV_` client exposure. The junction radius name does not.
 
@@ -306,8 +297,8 @@ Map and Places keys are separate and are read as `NUXT_ENV_*` names directly: `N
 
 | Spec | What it locks |
 | :--- | :--- |
-| `tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts` | Default-city search calls `findNearestStores` with `measure: 'mi'`, `radius: 300`, and the default lat/lng. Invalid geometry and an undefined Randem response set `showNoResultsFoundError` and do not invent stores. Store-type changes reuse the cached nearby response. `storeJunctionPriorityRadius: '10'` stops a distance-30 Junction from jumping ahead. An invalid metafield falls back to `40233`, so a distance-300 Junction sorts first. |
-| `tests/unit/composables/useStoreFinder/helpers.spec.ts` | Address and website helpers. Unknown or empty `Level__c` yields null and those stores are excluded. `Show_on_Dealer_Locater__c: 'FALSE'` is excluded and `'TRUE'` is kept. All Stores puts in-radius Junction stores first. Test Rides keeps `Test_Ride__c === 'true'`. Electric Bike Retailers keeps `Electric_Bike_Dealer__c === 'true'`. Multi-value accreditation filters, hidden stores that would otherwise match, and bike-line filtering are locked. Marker images follow accreditation. |
+| `tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts` | Default-city search calls `findNearestStores` with `measure: 'mi'`, `radius: 300`, and the default lat/lng. Invalid geometry and an undefined Randem response set `showNoResultsFoundError` and do not invent stores. Store-type changes reuse the cached nearby response. The Junction radius tests were removed in `5c262cf7`. |
+| `tests/unit/composables/useStoreFinder/helpers.spec.ts` | Address and website helpers. Unknown or empty `Level__c` yields null and those stores are excluded. `Show_on_Dealer_Locater__c: 'FALSE'` is excluded and `'TRUE'` is kept. All Stores sorts by distance only (since `5c262cf7`). Test Rides keeps `Test_Ride__c === 'true'`. Electric Bike Retailers keeps `Electric_Bike_Dealer__c === 'true'`. Multi-value accreditation filters, hidden stores that would otherwise match, and bike-line filtering are locked. Marker images follow accreditation. |
 | `pages/StoreFinder/StoreFinderUtils.spec.ts` | Details hook returns the store from the current results, calls `findStoreByLocationId` on a miss, returns empty when there is no id, and returns the finder default on the finder page. |
 | `components/brompton/molecules/StoreFinderForm/StoreFinderForm.spec.ts` | Test Rides and Bike Hire Dock dropdown rows follow the two boolean channel flags, and stay visible when the flag is undefined. Geolocation errors: unsupported, permission denied, country outside `storeFinderCountries`, empty geocode, missing country component, and a generic failure. A supported country fills the location and can submit. |
 | `components/brompton/molecules/StoreFinderResults/StoreFinderResults.spec.ts` | No list when `results` is missing or empty. Renders one row per result. Drops rows with no `locationInformation`. |
@@ -332,7 +323,7 @@ Customer-facing type labels come from `Level__c`. `getStoreAccreditationLevel` r
 
 Salesforce cannot be written from the website because `SalesforceAPI` only logs in and reads a knowledge article. Store attributes arrive already copied onto the Randem record. The furthest the locator can go with a bad flag is to hide the store, or to log an error from the Randem call. It cannot push a correction back to Salesforce.
 
-All Stores on this commit still puts in-radius Junction shops ahead of closer shops (`helpers/index.ts:90-103`). Dave confirmed on 22 Oct 2026 that the closest shop comes first, and that equal numeric distances follow `storeName` in the storefront locale. That agreement is [ADR-001](../decisions/ADR-001-nearest-store-order.md). The result row on this commit shows the shop name, Randem's `distanceText`, and street plus city. The map pin alt is already `Brompton Junction Store` (`assets/index.ts:186`). Randem's numeric `priority` (`useRandem/types/index.ts:65`) is on the location record and the finder does not read it.
+Since `5c262cf7` every filter sorts by distance alone (`helpers/index.ts:87`), so a Junction shop no longer jumps ahead of a closer shop. Dave confirmed on 22 Oct 2026 that the closest shop comes first, and that equal numeric distances follow `storeName` in the storefront locale. That agreement is [ADR-001](../decisions/ADR-001-nearest-store-order.md). The result row on this commit shows the shop name, Randem's `distanceText`, and street plus city. The map pin alt is already `Brompton Junction Store` (`assets/index.ts:186`). Randem's numeric `priority` (`useRandem/types/index.ts:65`) is on the location record and the finder does not read it.
 
 ---
 

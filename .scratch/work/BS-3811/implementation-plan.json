@@ -1,0 +1,617 @@
+{
+  "version": 2,
+  "ticketId": "BS-3811",
+  "title": "PDP: test ride link under Add to cart and in the product sticky bar",
+  "summary": "A bike product page shows a \"Test ride a Brompton\" link below its purchase actions and in the product sticky bar. The link opens the test ride request page with the bike's line already chosen, read from the Category field, then the product name, then the brand text. The page runs no shop search and pushes no new analytics event.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ dfd7c6d8 (local HEAD 81ca1423)",
+  "estimate": {
+    "total": 2.5,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "shopper-opens-bike-page",
+      "title": "Shopper opens a bike product page",
+      "outcome": "The server renders the bike page with the product, its custom fields, and its categories already loaded, so the link is in the first HTML.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The product arrives through useAsync with includeCustomFields, so a computed over it renders the same on the server and in the browser.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "Every storefront shows the link on bike pages with the same path, because URLs carry no market prefix. The text is each market's ctaLabel, with the UK English sentence where a channel leaves it blank. Only the purchase branch above the link changes by market (out-of-stock store link, payment widget order, JobRad in Germany), so the link sits in the same place everywhere.",
+        "security": "",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Platform Native rung"
+          },
+          {
+            "section": "6",
+            "note": "SSR data path"
+          }
+        ]
+      }
+    },
+    {
+      "id": "line-matched-from-category",
+      "title": "Page matches the bike line from the Category field",
+      "outcome": "getTestRideLink tries the Category field, then the name, then BRAND__Text, and builds /find-a-store/test-ride?model=<line>. A bike with no match gets the bare path. A non-bike gets no link.",
+      "order": 2,
+      "category": "application",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "One pure helper is exported from composables/useProduct/helpers/index.ts after findCustomField. It calls BS-3802's matcher and reads labels from ATTRIBUTE_META_CONFIG.",
+        "files": [
+          {
+            "path": "composables/useProduct/helpers/index.ts",
+            "change": "modify",
+            "detail": "Add getTestRideLink after findCustomField (lines 220-225)."
+          },
+          {
+            "path": "helpers/customFieldsMapper.ts",
+            "change": "modify",
+            "detail": "Add category: 'Category' after line 14."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "get-test-ride-link",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "getTestRideLink helper in useProduct helpers",
+            "code": "import { matchModelLineFromText } from '~/composables/useTestRideModel/modelInterest';\nimport { ATTRIBUTE_META_CONFIG } from '~/composables/useStoreFinder/types';\n\nexport const getTestRideLink = (\n  texts: { category?: string; name?: string; brandText?: string },\n  isBike: boolean\n): string | null => {\n  const fromCategory = matchModelLineFromText(texts.category ?? '');\n  const line = fromCategory ?? (isBike\n    ? matchModelLineFromText(texts.name ?? '') ?? matchModelLineFromText(texts.brandText ?? '')\n    : null);\n  if (!line && !isBike) return null;\n  if (!line) return '/find-a-store/test-ride';\n  const label = ATTRIBUTE_META_CONFIG[line as keyof typeof ATTRIBUTE_META_CONFIG].label;\n  return `/find-a-store/test-ride?model=${encodeURIComponent(label)}`;\n};",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-3802#C1 matchModelLineFromText and the model query key"
+        ],
+        "dependencies": [
+          "BS-3802 must merge first, because the helper imports matchModelLineFromText."
+        ],
+        "decisions": [
+          {
+            "id": "category-key",
+            "status": "settled",
+            "summary": "Product chose the Category field on 21 Oct 2026. The spec assumes the BigCommerce key is exactly Category, and the developer confirms it on one live bike before coding."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useProduct/helpers.spec.ts",
+            "scenario": "Category field C Line on a non-bike",
+            "oracle": "Returns /find-a-store/test-ride?model=C%20Line"
+          },
+          {
+            "specFile": "tests/unit/composables/useProduct/helpers.spec.ts",
+            "scenario": "Category Electric P Line and a name containing C Line",
+            "oracle": "Returns ?model=Electric%20P%20Line, because Category wins"
+          },
+          {
+            "specFile": "tests/unit/composables/useProduct/helpers.spec.ts",
+            "scenario": "Bike named Mocked C Line Explore with no Category field",
+            "oracle": "Returns ?model=C%20Line"
+          },
+          {
+            "specFile": "tests/unit/composables/useProduct/helpers.spec.ts",
+            "scenario": "Bike with BRAND__Text P LINE and no line in its name",
+            "oracle": "Returns ?model=P%20Line"
+          },
+          {
+            "specFile": "tests/unit/composables/useProduct/helpers.spec.ts",
+            "scenario": "Accessory named C Line front bag with Category Accessories",
+            "oracle": "Returns null"
+          },
+          {
+            "specFile": "tests/unit/composables/useProduct/helpers.spec.ts",
+            "scenario": "Bike named Renewed bike",
+            "oracle": "Returns /find-a-store/test-ride with no model"
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach"
+          },
+          {
+            "section": "4",
+            "note": "Modify rows and proposed helper"
+          },
+          {
+            "section": "9",
+            "note": "Helper unit tests"
+          }
+        ]
+      }
+    },
+    {
+      "id": "link-under-purchase-actions",
+      "title": "Test ride link shows under the purchase actions",
+      "outcome": "One BrLink after the payment widgets covers the in-stock, out-of-stock, back-in-stock, and subscription branches, with its own class so the sticky bar trigger does not move.",
+      "order": 3,
+      "category": "interface",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The link text is the ctaLabel each market sets in its Bloomreach testRideConfig group, read through BS-3812. Product.vue adds isBikeProduct, testRideLink, and testRideCta after brandText in line 802, renders the link between lines 382 and 383, and passes testRideCta to ProductStickyBar.",
+        "files": [
+          {
+            "path": "pages/Product/Product.vue",
+            "change": "modify",
+            "detail": "Computeds after line 802, BrLink between lines 382 and 383, testRideCta prop on the sticky bar mount (lines 5-34)."
+          },
+          {
+            "path": "pages/Product/Product.scss",
+            "change": "modify",
+            "detail": "Add &__test-ride-link after &__store-finder-cta (line 367)."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "product-test-ride-computeds",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "Product page computeds for the test ride link",
+            "code": "const testRideCopy = useTestRideCopy();\nconst isBikeProduct = computed(() => Boolean(getProductParentCategory(product.value)?.slug?.includes('bikes')));\nconst testRideLink = computed(() => getTestRideLink({\n  category: findCustomField(product.value, customFieldsMapper.category)?.value,\n  name: product.value?.name,\n  brandText: brandText.value\n}, isBikeProduct.value));\nconst testRideCta = computed(() => (\n  testRideLink.value ? { text: testRideCopy.text('ctaLabel'), link: testRideLink.value } : null\n));",
+            "sourceSection": "4"
+          },
+          {
+            "id": "product-test-ride-link-template",
+            "kind": "proposed",
+            "language": "vue",
+            "title": "Test ride link after the payment widgets",
+            "code": "<BrLink\n  v-if=\"testRideCta\"\n  class=\"button button--secondary product__test-ride-link\"\n  :link=\"testRideCta.link\"\n>\n  {{ testRideCta.text }}\n</BrLink>",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-3812#C2 ctaLabel copy",
+          "BS-3811#C1 bike-page test ride links for BS-3813"
+        ],
+        "dependencies": [
+          "BS-3812 must merge first for useTestRideCopy."
+        ],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "manual",
+            "scenario": "C Line bike page, then out-of-stock, back-in-stock, subscription, and accessory pages",
+            "oracle": "The link sits below the payment widgets on bikes and is absent on the accessory"
+          }
+        ],
+        "markets": "Every storefront shows the link on bike pages with the same path, because URLs carry no market prefix. The text is each market's ctaLabel, with the UK English sentence where a channel leaves it blank. Only the purchase branch above the link changes by market (out-of-stock store link, payment widget order, JobRad in Germany), so the link sits in the same place everywhere.",
+        "security": "No PII. The link has no click handler, so it pushes no analytics event in this story.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Product.vue row and proposed wiring"
+          },
+          {
+            "section": "2",
+            "note": "Invariant 2, sticky bar trigger"
+          },
+          {
+            "section": "9",
+            "note": "QA smoke"
+          }
+        ]
+      }
+    },
+    {
+      "id": "link-in-sticky-bar",
+      "title": "Sticky test ride link shows in the product sticky bar",
+      "outcome": "On desktop the link sits after the primary button. On a phone it takes the product name's place, so the fixed-height bar keeps its size.",
+      "order": 4,
+      "category": "interface",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "ProductStickyBar receives testRideCta as an optional prop and renders a BrLink with class product-sticky-bar__test-ride-link at both widths, with no click handler.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.vue",
+            "change": "modify",
+            "detail": "testRideCta prop (lines 197-238), desktop link after line 126, phone link in place of the name (lines 14-16)."
+          },
+          {
+            "path": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.scss",
+            "change": "modify",
+            "detail": "Style __test-ride-link inside the fixed bar height (line 16)."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "phone-sticky-layout",
+            "status": "settled",
+            "summary": "Assumption: on a phone the link replaces the product name, because the bar is one fixed-height row. David Tidy can ask for another layout at story review."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.spec.ts",
+            "scenario": "Mount with testRideCta set",
+            "oracle": "The link renders as an anchor with the given text and href"
+          },
+          {
+            "specFile": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.spec.ts",
+            "scenario": "Mount without testRideCta",
+            "oracle": "No test ride link, and the name renders"
+          },
+          {
+            "specFile": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.spec.ts",
+            "scenario": "Mount with testRideCta set, checking the name",
+            "oracle": "The name does not render"
+          },
+          {
+            "specFile": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.spec.ts",
+            "scenario": "Click the test ride link",
+            "oracle": "dataLayerPush is not called"
+          }
+        ],
+        "markets": "",
+        "security": "The new link skips trackClickEvent, so pdp_stickybar_click does not fire for it.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "ProductStickyBar rows"
+          },
+          {
+            "section": "5",
+            "note": "Phone layout assumption"
+          },
+          {
+            "section": "9",
+            "note": "Sticky bar unit tests"
+          }
+        ]
+      }
+    },
+    {
+      "id": "request-page-opens",
+      "title": "Test ride request page opens with the line chosen",
+      "outcome": "The shopper lands on /find-a-store/test-ride, where BS-3802 reads ?model= and pre-selects C Line, and the shopper can add more lines.",
+      "order": 5,
+      "category": "result",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The route and page come from BS-3801 and the model field from BS-3802. Before BS-3801 merges, the path falls through to the catch-all page.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "BS-3802#C1"
+        ],
+        "dependencies": [
+          "BS-3801 registers /find-a-store/test-ride.",
+          "BS-3802 reads the model query."
+        ],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "manual",
+            "scenario": "Click the link on a C Line bike page",
+            "oracle": "/find-a-store/test-ride?model=C%20Line opens with C Line pre-selected"
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "5",
+            "note": "BS-3801 and BS-3802 dependencies"
+          }
+        ]
+      }
+    },
+    {
+      "id": "find-a-store-unchanged",
+      "title": "Find your nearest store and its event stay the same",
+      "outcome": "Both store links keep their class, route, and store_finder_click push, and the page never creates useStoreFinder, so Find a Store keeps its own shop list.",
+      "order": 6,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The v-if chain at lines 287-349 and both product__store-finder-cta links are untouched. The product page runs no Randem Retail search and writes no sf_results. The Google Tag Manager push store_finder_click stays on the store links only.",
+        "files": [
+          {
+            "path": "composables/useStoreFinder/index.ts",
+            "change": "unchanged",
+            "detail": "Not imported by the product page."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.spec.ts",
+            "scenario": "Existing 20 tests",
+            "oracle": "All stay green"
+          },
+          {
+            "specFile": "manual",
+            "scenario": "Click Find your nearest store",
+            "oracle": "Opens /find-a-store and pushes store_finder_click"
+          }
+        ],
+        "markets": "",
+        "security": "No new dataLayer event and no location prompt on the product page.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 1, 2, and 7"
+          },
+          {
+            "section": "6",
+            "note": "Locking tests"
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "page-to-helper",
+      "from": "shopper-opens-bike-page",
+      "to": "line-matched-from-category",
+      "label": "Product data feeds the line match",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "helper-to-page-link",
+      "from": "line-matched-from-category",
+      "to": "link-under-purchase-actions",
+      "label": "testRideCta renders the page link",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "page-link-to-sticky",
+      "from": "link-under-purchase-actions",
+      "to": "link-in-sticky-bar",
+      "label": "testRideCta passed as a prop",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "page-link-to-form",
+      "from": "link-under-purchase-actions",
+      "to": "request-page-opens",
+      "label": "Shopper clicks the test ride link",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "sticky-to-form",
+      "from": "link-in-sticky-bar",
+      "to": "request-page-opens",
+      "label": "Shopper clicks the sticky test ride link",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "page-to-regression",
+      "from": "shopper-opens-bike-page",
+      "to": "find-a-store-unchanged",
+      "label": "Store links keep working",
+      "roles": [
+        "developer",
+        "qa",
+        "risks"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-line-helper",
+      "number": 1,
+      "title": "Add the Category mapper key and getTestRideLink with its tests",
+      "outcome": "The helper returns the right link or null for the six cases in section 9, with BS-3802's matcher in place.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "line-matched-from-category"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Red first in helpers.spec.ts, then the mapper key and helper.",
+        "files": [
+          {
+            "path": "helpers/customFieldsMapper.ts",
+            "change": "modify",
+            "detail": "category key after line 14."
+          },
+          {
+            "path": "composables/useProduct/helpers/index.ts",
+            "change": "modify",
+            "detail": "getTestRideLink after line 225."
+          },
+          {
+            "path": "tests/unit/composables/useProduct/helpers.spec.ts",
+            "change": "modify",
+            "detail": "New describe block for getTestRideLink."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3802"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Helper rows"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-sticky-bar-prop",
+      "number": 2,
+      "title": "Add the testRideCta prop and links to ProductStickyBar",
+      "outcome": "The sticky bar renders the link at both widths, hides the name on a phone, and pushes nothing on click, with all 20 existing tests green.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "link-in-sticky-bar"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Four new sticky bar cases, then the prop, template, and SCSS.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.vue",
+            "change": "modify",
+            "detail": "Prop and two links."
+          },
+          {
+            "path": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.scss",
+            "change": "modify",
+            "detail": "Link styles."
+          },
+          {
+            "path": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.spec.ts",
+            "change": "modify",
+            "detail": "Four new cases after line 259."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Sticky bar rows"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-product-page-link",
+      "number": 3,
+      "title": "Wire testRideCta on the product page and render the link",
+      "outcome": "Bike pages show the link after the payment widgets and pass it to the sticky bar. A manual check covers each purchase branch and both widths.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "link-under-purchase-actions",
+        "request-page-opens",
+        "find-a-store-unchanged"
+      ],
+      "roles": [
+        "developer",
+        "qa",
+        "product"
+      ],
+      "evidence": {
+        "narrative": "Product.vue has no spec, so the QA smoke in section 9 verifies this step.",
+        "files": [
+          {
+            "path": "pages/Product/Product.vue",
+            "change": "modify",
+            "detail": "Computeds, link, and sticky bar prop."
+          },
+          {
+            "path": "pages/Product/Product.scss",
+            "change": "modify",
+            "detail": "Link spacing."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3801",
+          "BS-3812"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "QA smoke"
+          }
+        ]
+      }
+    }
+  ]
+}

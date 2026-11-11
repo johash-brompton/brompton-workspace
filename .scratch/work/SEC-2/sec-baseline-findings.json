@@ -1,0 +1,38 @@
+{
+  "repo": "brompton-integrations",
+  "run": "20261108T164050Z",
+  "runDir": "runs/20261108T164050Z",
+  "unitKey": "dep:axios:backinstock",
+  "title": "Upgrade axios to 1.16.0 in back-in-stock",
+  "tier": "P1",
+  "findingIds": [
+    "SB-373edaf3c946",
+    "SB-2ce62a9a8581",
+    "SB-9a97d5819422",
+    "SB-b9d45fc4cc7b",
+    "SB-ff80e8e14827",
+    "SB-160d90e1c752",
+    "SB-3e469b8717ba",
+    "SB-50ebfbfdf5cd",
+    "SB-c5996772da10",
+    "SB-ef0440fa018b",
+    "SB-a82b574e340b",
+    "SB-cb98a4d69cbe",
+    "SB-2a4f48fe4493"
+  ],
+  "advisories": [
+    "CVE-2026-44496",
+    "GHSA-hfxv-24rg-xrqf",
+    "CVE-2026-25639",
+    "GHSA-43fc-jf86-j433",
+    "CVE-2024-39338",
+    "GHSA-8hc4-vh64-cxmj",
+    "CVE-2025-58754",
+    "GHSA-4hjh-wcwx-xvwj",
+    "CVE-2026-44494",
+    "GHSA-35jp-ww65-95wh",
+    "CVE-2026-42033",
+    "GHSA-pf86-5x62-jrwf"
+  ],
+  "createdAt": "2026-11-09T05:23:32.543Z"
+}

@@ -1,0 +1,64 @@
+{
+  "ticketId": "SEC-2",
+  "parentEpicId": null,
+  "title": "Upgrade axios to 1.16.0 in back-in-stock",
+  "jiraUrl": "https://osv.dev/vulnerability/CVE-2026-44496",
+  "ticketType": "SECURITY",
+  "workflowStage": "REFINING",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-integrations"
+  ],
+  "verifiedCommit": "brompton-integrations dev @ a09f3b2b",
+  "requirementsSummary": {
+    "total": 0,
+    "green": 0,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "wikiStowed": false,
+  "lastUpdated": "2026-11-09",
+  "artifacts": {
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "postmanCollection": null
+  },
+  "siblingSync": {
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "SEC-1",
+        "contract": "C1",
+        "timestamp": "2026-11-09",
+        "summary": "SEC-1 now lists this story as a consumer of C1: form-data 4.0.6 or later resolved in backinstock/functions/back-in-stock/package-lock.json.",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
+  },
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-integrations",
+        "path": "backinstock/functions/back-in-stock/package-lock.json",
+        "rule": "**/package-lock.json",
+        "level": "shared"
+      }
+    ],
+    "reason": "The axios upgrade refreshes the same back-in-stock lockfile on the Alokai npm mirror, shipped by the DevOps-owned back_in_stock SAM workflows.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  }
+}

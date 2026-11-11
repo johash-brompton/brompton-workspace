@@ -11,7 +11,7 @@
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
   "requirementsSummary": {
     "total": 3,
     "green": 3,
@@ -26,24 +26,24 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-11-04",
+  "lastUpdated": "2026-11-11",
   "jiraSync": {
-    "issueUpdated": "2026-11-04T08:37:14.764+0000",
+    "issueUpdated": "2026-11-11T07:41:40.656+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
     "commentCount": 3,
     "lastCommentId": "471980",
     "lastCommentAuthor": "David Tidy",
     "lastCommentUpdated": "2026-11-04T08:36:52.871+0000",
+    "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "c8967caedc0c",
       "description": null,
       "acceptanceCriteria": "f85610dde18b",
       "storyNotes": "b8c3b02eb28f",
-      "epicFeatureDescriptions": "0295fb73b89b"
+      "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-04T17:27:31.421Z",
-    "lastCheckedAt": "2026-11-07T08:52:05.701Z",
-    "lastCheckedSlot": "2026-11-07:afternoon",
+    "lastSyncedAt": "2026-11-11T17:13:17.334Z",
+    "lastCheckedAt": "2026-11-11T17:15:24.688Z",
     "stale": false,
     "pendingChanges": []
   },
@@ -62,10 +62,21 @@
     "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0.5,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "One new test-ride page, a sibling route, an optional Bloomreach settings group, and unit tests. Half a point above BS-3662 because of that settings group. No Maps SDK and no write to the shared Find a Store results. Rechecked on 27 Oct 2026 after BS-3901 was created. The 3.0 was already the page shell plus the settings group, and it stays.",
+    "rationale": "One new test-ride page, a sibling route, one Bloomreach image field that must bypass the shared sanitizer, and six copy keys read through BS-3812's reader, plus unit tests. Half a point above BS-3662 for that Bloomreach wiring. No Maps SDK and no write to the shared Find a Store results. Rechecked on 11 Nov 2026 when the copy moved to BS-3812's single testRideConfig group; the total stays 3.0.",
     "referenceTickets": [
       "BS-3662 (2.5 SP — Convert Login from popup to dedicated page: new page, new route above the catch-all, header change)",
       "BS-3679 (2.5 SP — Convert Account Creation from popup to dedicated page: same page-and-route shape)"
     ]
-  }
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "consumes": [
+    {
+      "contract": "BS-3812#C3",
+      "hash": "6aaad371b428",
+      "ackedAt": "2026-11-11"
+    }
+  ]
 }

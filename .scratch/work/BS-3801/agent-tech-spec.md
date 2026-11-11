@@ -5,40 +5,42 @@
 > **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier M).
 > **Specification Basis**: Final Agreed Requirements (3 GREEN / 0 RED, A3 withdrawn 21 Oct 2026, phone scope confirmed 27 Oct 2026, no open product questions)
 
-Verified against `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`). Synced on 27 Oct 2026 against David Tidy's title and acceptance-criteria edits (27 Oct 09:01 to 09:21 UTC), the clone link to BS-3901, and the parent feature's prototype edit (27 Oct 09:19 UTC). On 23 Oct 2026 `/technical-analysis` re-checked `dev` (still `0a068e28`, no newer commits) and re-read the edit targets in `nuxt.config.js`, `VueStorefrontConfigBR.ts`, `stores/bloomreachVsfConfig.ts`, and `useBloomreachVsfConfig/index.ts`. The 27 Oct sync re-read `PageHero.vue`, `RenderContent.vue:40`, and the Storefront UI breakpoint helper. Every cited range still matches. A 4 Nov 2026 sync (David Tidy's comment linking BS-3901, the 28 Oct Feature Descriptions edit, and his 4 Nov replies on the parent feature) changed no requirement, estimate, or file row here. Junction pinning removal belongs to BS-3800 and BS-3803, because this page sorts no store list.
+Verified Codebase: `brompton-vsf` `origin/dev` @ `5c262cf7` (`5c262cf7014e83bc78c56558c7c3f101b4c30656`, fetched 11 Nov 2026). Local `HEAD` is `ba97db51` on `dev`, so every read used `git show origin/dev:<path>`. First verified on `0a068e28` (14 Oct 2026). Of the 22 commits since then, none touches `nuxt.config.js`, `VueStorefrontConfigBR.ts`, `stores/bloomreachVsfConfig.ts`, `useBloomreachVsfConfig/index.ts`, `PageHero.vue`, `layouts/default.vue`, or `pages/_.vue`. The junction-pinning removal (`5c262cf7`) moved the `useStoreFinder` lines cited below, and BS-3813 added a test-ride click push to `StoreFinderDetails.vue`. Bloomreach, Randem Retail, and Google were not called live.
+
+The 11 Nov revision replaces the separate `testRidePageConfig` group with the single `testRideConfig` group that BS-3812 creates. This page reads its copy through BS-3812's reader (`BS-3812#C3`). The heading and the intro moved under the banner, because PageHero prints `headingText` as plain text. The hero image became one `ImageBR` field read by the existing image helpers.
 
 ---
 
 ## 1. Executive Summary
 - **Ticket**: `BS-3801` — Request page: `/find-a-store/test-ride` layout and intro Mobile
 - **Target Repository**: `brompton-vsf`
-- **Verified Against**: branch `dev` @ commit `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`)
+- **Verified Against**: `origin/dev` @ commit `5c262cf7`
 - **Dev Total SPs**: `3.0` · **Complexity Tier**: `M`
 - **Specification Basis**: Final Agreed Requirements
-- **One-sentence outcome**: On a phone, a customer in a market that has participating stores opens `/find-a-store/test-ride` and sees the standard hero banner, then one column of model, Closest store, contact details, and Send Request, and nothing after that button except the layout footer.
+- **One-sentence outcome**: On a phone, a customer opens `/find-a-store/test-ride` and sees the standard hero banner picture, the heading and intro, then one column of Model(s), Closest store, contact details, and Send Request, with nothing after that button except the layout footer.
 
-`brompton-cornerstone` and `brompton-integrations` stay untouched. This shell does not submit a request, does not email a dealer, and does not take an enquiry number. Model choices, store search, contact fields, the empty-market message, and the rest of the test-ride copy catalogue belong to BS-3802, BS-3803, BS-3804, BS-3799, and BS-3812.
+`brompton-cornerstone` and `brompton-integrations` stay untouched. This shell does not submit a request, email a dealer, or take an enquiry number. Model choices are BS-3802, store search and the map are BS-3803, contact fields are BS-3804, the empty-search message is BS-3799 and BS-3803, the wide layout is BS-3901, and the copy catalogue with its UK English defaults is BS-3812.
 
-The acceptance criteria David Tidy saved at 09:21 UTC on 27 Oct 2026 are the requirements. That edit names the hero image as a standard Bloomreach hero banner and stacks the form as model(s), closest store and map, contact details, and a submit button. The 21 Oct 09:53 edit had already deleted the hire, subscription, and FAQ scenario (A3). The 14:14 edit on 9 Oct had already removed the line that hid navigation, search, and chat, and kept store-page and Find a Store test-ride actions on today's screen. Asitha Navaratne's 21 Oct 10:21 comment says the page ends after Send Request. David renamed this story to the phone layout at 09:01 UTC the same morning as the criteria edit, and Jira recorded BS-3901 as the clone for the wide layout at 09:02 UTC. BS-3901 puts the closest store and the map beside each other. This spec builds the route, the config group, the shell, and the stacked phone layout.
+The acceptance criteria David Tidy saved at 09:21 UTC on 27 Oct 2026 are the requirements. They name the hero image as a standard Bloomreach hero banner, take the heading and intro from the VSF config, and stack the form as model(s), closest store and map, contact details, and a submit button. The 21 Oct edit deleted the hire, subscription, and FAQ scenario (A3), and Asitha Navaratne's 21 Oct 10:21 comment ends the page after Send Request.
 
 ---
 
 ## 2. System Invariants & Cross-System Contracts
 
-1. **Randem is the dealer directory, and this page does not call it**: Store lists come from `useRandem.findNearestStores` (`GET /distance/nearby`). Salesforce in this repository only logs in and reads knowledge articles. This page must not read or write a store.
-   - Evidence: `brompton-vsf` @ `0a068e28` — `composables/useStoreFinder/index.ts:44-48`; `.wiki/invariants/cross-system-contracts.md`
-2. **A 300-mile circle is not a country-wide answer**: The finder search always sends `radius: 300` and `measure: 'mi'`. An empty circle is not "this country has no test-ride store". This page does not search. That sentence belongs to BS-3799.
-   - Evidence: `brompton-vsf` @ `0a068e28` — `composables/useStoreFinder/index.ts:44-48` and `:63-76`
-3. **Shared finder state stays on Find a Store**: `useStoreFinder` keeps the raw nearby response in `ssrRef` key `sf_findNearestStoresResponse` and the filtered list in `sf_results`. `ssrRef` is the Nuxt 2 value carried from the server render into the browser. A second caller writes those same keys. The only production caller today is `StoreFinder.vue`.
-   - Evidence: `brompton-vsf` @ `0a068e28` — `composables/useStoreFinder/index.ts:20-26` and `:63-76`; `pages/StoreFinder/StoreFinder.vue:127-134`
-4. **Find a Store has no nested page slot**: `pageState` is details only when `route.name === 'store-finder-details'`. Every other name stays on the finder. No page file contains `<router-view>`.
-   - Evidence: `brompton-vsf` @ `0a068e28` — `pages/StoreFinder/StoreFinder.vue:139-141`
-5. **The store-page test-ride button stays on the overlay**: The click handler opens the overlay, closes the contact panel, and pushes a `cta_click`. It does not change the route. The button shows when `Test_Ride__c` and `Show_Email_on_COM__c` are both true.
-   - Evidence: `brompton-vsf` @ `0a068e28` — `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:142-146`; `composables/useStoreFinder/helpers/index.ts:49-51` and `:116-119`
-6. **Config is per market, and the shared loader has no UK English fallback**: `load()` copies named sections from document `vue-storefront/config`. A missing key stays missing. HTTP 502 or 503 calls `Logger.warn`. Every other failure calls `Logger.error`. Production log level is `error`, so a `warn` is dropped in production.
-   - Evidence: `brompton-vsf` @ `0a068e28` — `composables/useBloomreachVsfConfig/index.ts:35-76`; `composables/useLogger/index.ts:13-23`
-7. **Accreditation labels stay on `Level__c`**: This shell renders no store card. Later store cards in BS-3803 still derive the customer label from `Level__c`, and the numeric `storeType` stays unused.
-   - Evidence: `brompton-vsf` @ `0a068e28` — `composables/useStoreFinder/helpers/index.ts:20-26`
+1. **Randem is the dealer directory, and this page does not call it**: Store lists come from `useRandem.findNearestStores` with a 300-mile radius. This shell reads and writes no store.
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `composables/useStoreFinder/index.ts:37-45`
+2. **Shared finder state stays on Find a Store**: `useStoreFinder` keeps its results in `ssrRef` keys, including `sf_results`. `ssrRef` is the Nuxt 2 value carried from the server render into the browser. A second caller would write those same keys. The only production caller is `StoreFinder.vue`.
+   - Evidence: `composables/useStoreFinder/index.ts:13-19` (`sf_results` at `:18`); `pages/StoreFinder/StoreFinder.vue:127-134`
+3. **Find a Store has no nested page slot**: `pageState` is details only when `route.name === 'store-finder-details'`, so a child route of `store-finder` would render the finder.
+   - Evidence: `pages/StoreFinder/StoreFinder.vue:139-141`
+4. **The store-page test-ride button stays on the overlay**: The click handler opens the overlay, closes the contact panel, and pushes two click events, the second one added by BS-3813. It does not change the route.
+   - Evidence: `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:143-148`
+5. **Config is per market, loaded once by the layout**: `load()` copies named sections of `vue-storefront/config` for the current channel. HTTP 502 or 503 calls `Logger.warn`, which production drops. Every other failure calls `Logger.error`. Under Jest the log level is `none`.
+   - Evidence: `composables/useBloomreachVsfConfig/index.ts:53-77`; `layouts/default.vue:98` and `:121-126`; `composables/useLogger/index.ts:13-27`
+6. **The sanitizer rewrites `&`**: `sanitizeHtmlValue` (`useBloomreachVsfConfig/index.ts:10-19`) uses `sanitize-html` 2.11.0, which escapes `&` to `&amp;` in text. An image URL with a query string must not pass through it.
+   - Evidence: `package.json:86`; `node_modules/sanitize-html/index.js:615-624` (working tree, the one non-`origin/dev` read)
+7. **PageHero prints its heading as text**: `headingText` renders with `{{ }}` and `marketingText` with `v-html`. Both image props are required strings, and each image renders only when its string is non-empty.
+   - Evidence: `components/brompton/organisms/PageHero/PageHero.vue:12-29`, `:33-36`, `:110-125`
 
 ---
 
@@ -46,15 +48,15 @@ The acceptance criteria David Tidy saved at 09:21 UTC on 27 Oct 2026 are the req
 
 | Rung | Finding |
 | :--- | :--- |
-| 1. History & Sibling Check | David Tidy's 27 Oct 2026 09:21 UTC acceptance criteria are the build. The hero is a standard Bloomreach hero banner, and the form is stacked: model(s), closest store and map, contact details, submit button. A3 was deleted on 21 Oct. Asitha's 21 Oct 10:21 comment ends the page at Send Request. BS-3901, created 27 Oct 09:02 UTC, owns the wide layout where the store and the map sit side by side. BS-3802, BS-3803, and BS-3804 fill the controls. BS-3808 keeps the new Test ride bar off this URL. BS-3799 owns the empty-market message. BS-3812 catalogues the remaining copy keys, including `sendRequestLabel`. |
-| 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md` already records the missing route, the missing `<router-view>`, and `dynamic-page-container` on the catch-all. Re-read on `dev` @ `0a068e28` by [codebase navigator](b6814ea3-a250-4fb3-b94a-3a42462e12f4) and [blast-radius auditor](ad3b97c5-893e-4a50-98dc-bf61643bc0bc). No cited wiki line was stale. |
-| 3. Existing Composable / Service | Reuse the layout's existing `load()` of `vue-storefront/config`. Reuse the PageHero organism (`components/brompton/organisms/PageHero/PageHero.vue`) for the banner. Pass the config image into its phone slot. Do not call `useStoreFinder()`, `useRandem`, or `StoreFinderMap`. Do not mount the CMS wrapper `components/cms/page/PageHero.vue`, because that wrapper reads a Bloomreach page component rather than the config group. |
-| 4. Platform Native | One sibling `routes.push` inside the existing `NUXT_ENV_STORE_FINDER_ENABLED === 'true'` block, before `sortRoutes`. Nuxt 2 already filled `routes` from `pages/` before `extendRoutes` runs. |
-| 5. Installed Package | `sanitize-html` is already used by the config loader. Google Maps stays out of this story. |
-| 6. Minimal Extension | Optional `testRidePageConfig` on the config type, a `| null` store field, one `storeToRefs` entry, and one `?? null` assignment in `load()`. |
-| 7. New Logic (only if needed) | New page `pages/TestRide/TestRide.vue` plus its spec. UK English fallback and the missing-key error log live on that page. |
+| 1. History & Sibling Check | The 27 Oct 2026 09:21 UTC acceptance criteria are the build. BS-3901 (cloned 27 Oct 09:02 UTC) owns the wide layout. BS-3812 creates the `testRideConfig` group, its loader, and `useTestRideCopy().text(key)`; this story consumes that as `BS-3812#C3`. BS-3802, BS-3803, and BS-3804 fill the sections. BS-3808 keeps the new Test ride bar off this URL. |
+| 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md` records the missing route and the catch-all. Re-read on `origin/dev` @ `5c262cf7` by the codebase navigator and the blast-radius auditor; no claim was taken from `.wiki/` unread. |
+| 3. Existing Composable / Service | The layout's existing `load()`, BS-3812's reader for every sentence, the PageHero organism for the picture, and `helpers/getImageUrlFromBR.ts:9-32` for the image URL and alt text. Do not call `useStoreFinder()`, `useRandem`, or `StoreFinderMap`. Do not mount the CMS wrapper `components/cms/page/PageHero.vue`, which reads a Bloomreach page component. |
+| 4. Platform Native | One sibling `routes.push` inside the existing `NUXT_ENV_STORE_FINDER_ENABLED === 'true'` block, before `sortRoutes`. |
+| 5. Installed Package | None added. Google Maps stays out of this story. |
+| 6. Minimal Extension | One optional `heroImage?: ImageBR` on BS-3812's `VueStorefrontTestRideConfigBR`, and a raw copy of it in `load()` after BS-3812's sanitized assignment. |
+| 7. New Logic (only if needed) | New page `pages/TestRide/TestRide.vue`, its stylesheet, and its spec. |
 
-**Chosen approach**: The address is not a Vue page today, so the catch-all is what a customer sees. Registering a sibling route at `/find-a-store/test-ride`, only while Find a Store is switched on, replaces that catch-all for this path. The new page reads an optional settings group the layout already loads. It draws the existing PageHero organism with the phone image, the heading, and the intro from that group, then three empty sections and a Send Request button in one column, and it ends there with no Bloomreach container under the form. The wide image stays empty for BS-3901. The page never writes `sf_results`, so a later visit to Find a Store still shows the finder's own search.
+**Chosen approach**: Registering a sibling route at `/find-a-store/test-ride`, only while Find a Store is switched on, replaces the catch-all for that path. The page asks BS-3812's reader for six sentences, so a blank market key shows the UK English default and the reader writes the error log. It takes the hero picture from `testRideConfig.heroImage` with the existing image helpers and passes it to PageHero as the phone image only. The heading and intro render under the banner as sanitized HTML from the reader. Three empty sections and a Send Request button follow in one column, and the page ends there with no Bloomreach container.
 
 ---
 
@@ -63,32 +65,51 @@ The acceptance criteria David Tidy saved at 09:21 UTC on 27 Oct 2026 are the req
 ### Modify
 | File | Change | Preserve |
 | :--- | :--- | :--- |
-| `nuxt.config.js` | Inside `extendRoutes`, before `sortRoutes` at `253`. Inside the existing flag at `238-250`, push `{ name: 'test-ride-request', path: '/find-a-store/test-ride', component: pages/TestRide/TestRide.vue }` as a sibling of `store-finder`, not as a child. Leave Nuxt's automatic route for the `pages/TestRide/` folder in place: `extendRoutes` (`150-254`) never filters file routes, and `pages/StoreFinder/`, `pages/Login/`, and `pages/BikeRegistration/` keep theirs. | Catch-all `/*` at `232-235`. Finder routes at `238-250`. HTTP cache `matchRoute` at `125-132`. No new `env` key. |
-| `types/bloomreach/VueStorefrontConfigBR.ts` | Add optional `testRidePageConfig?` on `VueStorefrontConfigBR` (`125-135`) and interface `VueStorefrontTestRidePageConfigBR`. | Existing required sections stay required. `types/bloomreach/index.ts:12` already re-exports this file. |
-| `stores/bloomreachVsfConfig.ts` | Add `testRidePageConfig: VueStorefrontTestRidePageConfigBR \| null` to the state interface (`14-24`) and initialise it to `null` (`27-36`). | Getters at `38-49`. No other page reads this field. |
-| `composables/useBloomreachVsfConfig/index.ts` | Add `testRidePageConfig` to the `storeToRefs` list (`24-34`). In `load()`, assign `testRidePageConfig.value = document.testRidePageConfig ?? null` beside the existing copies (`53-69`). | No UK fallback in this function. Checkbox sanitizing at `63-66` stays. 502/503 warn at `70-76` stays. |
-| `tests/unit/composables/useBloomreachVsfConfig/load.spec.ts` | Assert the new section is stored when the document includes it, and stays `null` when the document omits it. | Existing section assertions stay. The mock remains assignable because the field is optional. |
+| `nuxt.config.js` | Inside the flag block at `238-251`, push the `test-ride-request` route below as a sibling of `store-finder`, before `sortRoutes(routes)` at `253`. | Catch-all `/*` at `231-235`. The `store-finder` and `store-finder-details` routes at `239-250`. HTTP cache `matchRoute` at `125-132`. No `process.env` read added. |
+| `types/bloomreach/VueStorefrontConfigBR.ts` | On `VueStorefrontTestRideConfigBR` (created by BS-3812), add optional `heroImage?: ImageBR`. `ImageBR` is already imported at line `4` from `./MediaBR`. | `VueStorefrontConfigBR` at `125-135` keeps its nine required sections. BS-3812's catalogue keys stay as BS-3812 wrote them. |
+| `composables/useBloomreachVsfConfig/index.ts` | After the `testRideConfig` assignment that BS-3812 adds after line `69`, copy `document.testRideConfig.heroImage` onto the stored group unchanged when it is an object. | `sanitizeHtmlValue` at `10-19`. The assignments at `53-69`. BS-3812's catalogue loop. The 502/503 warn at `71-73`. |
+| `tests/unit/composables/useBloomreachVsfConfig/load.spec.ts` | Add the two cases in section 9. | `should save API response to bloomreachVsfConfig store` and `should set up error if API request fails`, plus BS-3812's cases. |
+
+```javascript
+routes.push({
+  name: 'test-ride-request',
+  path: '/find-a-store/test-ride',
+  component: resolve(__dirname, 'pages/TestRide/TestRide.vue')
+});
+```
+
+```typescript
+const heroImage = document.testRideConfig?.heroImage;
+if (testRideConfig.value && heroImage && typeof heroImage === 'object') {
+  testRideConfig.value = { ...testRideConfig.value, heroImage };
+}
+```
 
 ### Create (if any)
-| File | Purpose |
-| :--- | :--- |
-| `pages/TestRide/TestRide.vue` | Standard hero banner, three empty sections, map region `#test-ride-map` inside Closest store, and a Send Request button after the contact section. No `<br-component>` in the template. Reads `testRidePageConfig` with `storeToRefs`. Mounts `components/brompton/organisms/PageHero/PageHero.vue` with the phone image, heading, and intro. Leaves `desktopImage` as an empty string. Passes no banner call-to-action props. Follows the bike-registration shape: `defineComponent`, `setup()` from `@nuxtjs/composition-api`. |
-| `pages/TestRide/TestRide.scss` | One column at every width. The map region is a sized empty box inside the Closest store section. Do not place the map beside the list. That side-by-side layout is BS-3901. Do not restyle PageHero. Its own stylesheet already sets the banner height (`PageHero.scss:6-37`). |
-| `pages/TestRide/TestRide.spec.ts` | Red-green cases in section 9. |
+| File | Purpose | Follows |
+| :--- | :--- | :--- |
+| `pages/TestRide/TestRide.vue` | `defineComponent` and `setup()` from `@nuxtjs/composition-api`. Reads `testRideConfig` from `useBloomreachVsfConfigStore` with `storeToRefs`, and `text` from `useTestRideCopy()`. Mounts the PageHero organism with `mobileImage` from `getImageUrlFromBR(heroImage)`, `mobileImageAlt` from `getImageAltFromBR(heroImage)`, `desktopImage=""`, and no `headingText`, `marketingText`, or call-to-action props. Under it: `<h1 class="test-ride__heading" v-html>` with `text('formHeading')` and `<div class="test-ride__intro" v-html>` with `text('formIntro')`. Then sections `#test-ride-model`, `#test-ride-closest-store` containing an empty `#test-ride-map`, and `#test-ride-contact`, each headed by `text('modelSectionHeading')`, `text('storeSectionHeading')`, and `text('contactSectionHeading')`. Last child of the page root: `<button id="test-ride-submit" type="button">` with `text('sendRequestLabel')`. When the image URL is `''`, call `Logger.error('testRideConfig.heroImage')`. No `<br-component>`. | `pages/BikeRegistration/BikeRegistration.vue` (`defineComponent` `:199`, `setup()` `:215`, `storeToRefs` `:218`) |
+| `pages/TestRide/TestRide.scss` | One column at every width. `#test-ride-map` is a sized empty box inside Closest store. No side-by-side rule; that is BS-3901. | `pages/BikeRegistration/BikeRegistration.scss` |
+| `pages/TestRide/TestRide.spec.ts` | Section 9 cases. | `pages/Register/Register.spec.ts` (page spec with a testing Pinia store) |
 
-Do not create `pages/find-a-store/test-ride.vue`. A file at that path would publish `/find-a-store/test-ride` from Nuxt's file routes even when the flag is not the string `true` (`nuxt.config.js:150` runs after `pages/` is scanned). The `pages/TestRide/` folder also gets an automatic `/TestRide/TestRide` route regardless of the flag, the same way `pages/StoreFinder/` gets one today. That side address is existing site-wide behaviour, and closing it is out of scope for this story.
+Do not create `pages/find-a-store/test-ride.vue`. Nuxt builds file routes before `extendRoutes` (`nuxt.config.js:150`), so a file there would publish the URL with the flag off. The `pages/TestRide/` folder still gets Nuxt's automatic `/TestRide/TestRide` route, as `pages/StoreFinder/` does today; closing that is out of scope.
 
-Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDetails.vue`, `StoreFinderMap.vue`, `StoreFinderBTRF.vue`, `composables/useStoreFinder/**`, `pages/_.vue`, `layouts/default.vue`, `Header.vue`, `pages/Product/Product.vue`, and `lang/*.json`.
+Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDetails.vue`, `StoreFinderMap.vue`, `StoreFinderBTRF.vue`, `composables/useStoreFinder/index.ts`, `composables/useTestRideCopy/index.ts`, `stores/bloomreachVsfConfig.ts`, `components/brompton/organisms/PageHero/PageHero.vue`, `helpers/getImageUrlFromBR.ts`, `pages/_.vue`, `layouts/default.vue`, `Header.vue`, `pages/Product/Product.vue`, and `lang/*.js`.
 
 ### Key contracts (interfaces, `ssrRef` keys, env mappings)
-- `testRidePageConfig` — optional on `VueStorefrontConfigBR`. Fields: `heroImage` (string of JSON, same shape as `bikeRegistrationPageConfig.backgroundImage` at `VueStorefrontConfigBR.ts:42-44`), `heroImageAltText` (string), `heading` and `intro` (`RichTextEditorBR`, read `.value` as bike registration does at `BikeRegistration.vue:260-265`), `modelSectionHeading`, `closestStoreSectionHeading`, `contactSectionHeading` (plain strings). Do not add `sendRequestLabel`. BS-3812 owns that key. This page shows the same UK English words, `Send Request`, as a constant until that key exists on the branch.
-- Hero URL — `helpers/parseJson.ts` default export. When the result is an array, use the first item's `cdn_url` as PageHero `mobileImage` (`PageHero.vue:21-25`). Pass `desktopImage=""`. PageHero requires both props (`:110-116`). An empty desktop string fails the `v-if`, so no wide image renders. When the URL is missing or the string does not parse, pass an empty `mobileImage` and log `testRidePageConfig.heroImage`. The phone image uses class `smartphone-only`, which Storefront UI hides from 1024px (`node_modules/@storefront-ui/shared/styles/helpers/_breakpoints.scss:1-29`, applied by `_breakpoints-classes.scss`). The wide image uses `desktop-only` and is hidden below 1024px.
-- Banner copy — pass the sanitized heading as `headingText` and the sanitized intro as `marketingText` (`PageHero.vue:33-36`). Do not pass `primaryCtaText` or `primaryCtaLink`. The organism pushes a click event only from `linkClickHandler` (`:216-221`), so those omitted props mean this page adds no banner click.
-- Visible UK English when a field is missing: heading `Try a Brompton`; intro `Submit this form and the store will contact you to schedule an appointment.`; sections `Model(s)`, `Closest store`, `Contact details`. The button text is the constant `Send Request` and is not logged when config is missing. Log each missing key once with `Logger.error`, including the key name and no customer data. A missing `heroImageAltText` uses an empty alt and is not an error log.
-- HTML — sanitize heading, intro, and section headings with the allow-list at `useBloomreachVsfConfig/index.ts:10-18` (`b`, `i`, `em`, `strong`, `a` with `href` and `target`) before `v-html`. Copy that allow-list into the page. Do not change the private `sanitizeHtmlValue` helper.
-- Section ids — `test-ride-model`, `test-ride-closest-store`, `test-ride-contact`. Map element id `test-ride-map`, which is a different id from `store-finder-map` (`StoreFinderMap.vue:2`). Button id `test-ride-submit`, `type="button"`, placed after the contact section. The button is the last child of the page root.
-- `sf_results` — `composables/useStoreFinder/index.ts:25`. This page does not write it.
-- `NUXT_ENV_STORE_FINDER_ENABLED` — read only at `nuxt.config.js:238` while the route table is built. The page does not read it.
+- Copy — consumed as `BS-3812#C3`. Do not restate defaults on this page, do not log catalogue keys here, and do not sanitize the reader's output again.
+- `heroImage` — `ImageBR` (`cdnImage`, `imageAlt`), the shape `headerMerchandisingConfig.backgroundImage` already uses in this document. `getImageUrlFromBR` accepts a URL, a JSON array string, or `attributes.cdn_url` in `cdnImage`, so either Bloomreach image widget works.
+- `sf_results` — `composables/useStoreFinder/index.ts:18`. This page does not write it.
+- `NUXT_ENV_STORE_FINDER_ENABLED` — read only at `nuxt.config.js:238` while routes are built. The page does not read it.
+- `getTestRidePageType` (`composables/useGTM/helpers/index.ts:169-175`, BS-3813) returns `'other'` for route name `test-ride-request`; today the path resolves through the catch-all. No event on this page reads it.
+
+### Cross-story contracts
+
+| ID | Provides | Consumers | Contract |
+| :--- | :--- | :--- | :--- |
+| C1 | Page shell of `pages/TestRide/TestRide.vue` | BS-3802, BS-3803, BS-3804, BS-3901 | Order inside the page root: PageHero (picture only), `h1.test-ride__heading`, `div.test-ride__intro`, `section#test-ride-model`, `section#test-ride-closest-store` containing an empty `#test-ride-map`, `section#test-ride-contact`, and `button#test-ride-submit` with `type="button"` as the last child. Each section starts with its heading from BS-3812's reader. The heading and intro are not passed into PageHero. The page mounts no `<br-component>`, imports nothing from `useStoreFinder`, and pushes no `dataLayer` event. |
+| C2 | Route `{ name: 'test-ride-request', path: '/find-a-store/test-ride' }` in `nuxt.config.js` | BS-3803, BS-3808, BS-3810, BS-3811 | Registered as a sibling of `store-finder` inside `NUXT_ENV_STORE_FINDER_ENABLED === 'true'`, so the path is served only when Find a Store is on. With the flag off, the path falls through to the catch-all. |
+| C3 | `testRideConfig.heroImage` (`ImageBR`, optional) | BS-3901 | Stored unsanitized by `load()`. The page reads it with `getImageUrlFromBR` and `getImageAltFromBR` and passes them to PageHero `mobileImage` and `mobileImageAlt`, with `desktopImage=""`. An empty URL renders no picture and calls `Logger.error('testRideConfig.heroImage')`. An empty alt renders `alt=""` with no log. |
 
 ---
 
@@ -96,93 +117,95 @@ Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `StoreFinderDe
 | Item | Status | Impact |
 | :--- | :--- | :--- |
 | Open product questions | Resolved | None. The 27 Oct 2026 09:21 UTC acceptance criteria are the build. |
-| Desktop and mobile split | Resolved, BS-3901 | David created BS-3901 at 09:02 UTC on 27 Oct 2026. Its criteria put the closest store and the map beside each other and say they are not stacked. No design file is attached to either story. This ticket passes an empty `desktopImage` and keeps one column. BS-3901 fills the wide image and the side-by-side layout. |
-| Bloomreach page at `/find-a-store/test-ride` | Resolved, no longer needed | A3 is withdrawn, so the page mounts no container. Anything published at that path stops showing once the route ships. Tell content editors before release. The Vue page is HTTP 200. |
-| `pages/_.vue` 404 | Resolved by the new route | Registering the route stops the catch-all. `pages/_.vue:37-40` will no longer set HTTP 404 for this path. Do not copy that 404 onto the new page. |
-| Layout page model | Resolved, leave it | `layouts/default.vue:3` renders `<br-page>` only when `content` is set. `onSSR` still calls Bloomreach `initialize` for the current path (`101-106`, `128-133`). A successful page model shows the new shell. A null model hides the header and the page together, which is how every route already behaves. |
-| BS-3812 copy catalogue | Does not block this page | This story creates `testRidePageConfig` and the hero image, heading, intro, and three section headings. BS-3812 adds the remaining keys on this same object, including `sendRequestLabel` with the default `Send Request`. It should not create a second section. If that story has already added the interface on the branch, extend it and read `sendRequestLabel` instead of the constant. |
-| BS-3802, BS-3803, BS-3804 | Later stories fill the sections | They fill `#test-ride-model`, Closest store (replacing `#test-ride-map` with their own map element id), and `#test-ride-contact`. `StoreFinderMap.vue:52-55` and `:117-120` send a popup click to `/find-a-store/stores/:id` when the route name is not `store-finder-details`. BS-3803 must not reuse that click. |
-| BS-3799 empty-market message | Does not block | This story's given is a market that has participating stores. An empty section on this page is not that message. |
-| BS-3808 Test ride bar | Already specified elsewhere | That bar is absent on this URL. This page does not mount it. |
-| BS-3810 and BS-3811 entry links | Do not block | Those stories add the article card and the bike-page link. This story does not add those links. |
+| BS-3812 copy group and reader | Blocks implement | `BS-3812#C3`. `testRideConfig`, `VueStorefrontTestRideConfigBR`, and `useTestRideCopy` are absent on `origin/dev` @ `5c262cf7` and on every branch. Start this branch from a `dev` that contains BS-3812. |
+| Section heading words | **Assumption** | The page shows BS-3812's defaults, which today read `Models` and `Your contact details`, where the acceptance criteria list "model(s)" and "contact details". David Tidy supplies the final wording through BS-3812. A change there changes `BS-3812#C3`, not this page. |
+| Hero image widget | **Assumption** | Bloomreach was not opened. The field is `ImageBR`, as `headerMerchandisingConfig.backgroundImage` is, and `getImageUrlFromBR` also reads a JSON-string or URL `cdnImage`. Confirm the widget with the content editor who publishes the group. |
+| Heading position | **Assumption** | The criteria list hero image, heading, intro, then the form. PageHero would print a rich-text heading as raw text, so the heading and intro sit directly under the picture. |
+| Bloomreach page at `/find-a-store/test-ride` | Resolved | The page mounts no container, so anything published at that path stops showing once the route ships. Tell content editors before release. |
+| BS-3802, BS-3803, BS-3804, BS-3901 | Later stories fill the shell | They rely on C1. BS-3803 binds its map to the existing `#test-ride-map`. |
+| BS-3799 empty-search message | Does not block | This story's given is a market with participating stores. BS-3803 shows that message. |
+| BS-3808 Test ride bar | Does not block | That bar is absent on this URL by BS-3808's own rule. |
 
 ---
 
 ## 6. Blast Radius & 11 Storefronts
-- **Shared callers**: `useBloomreachVsfConfig()` is called from `layouts/default.vue:98` only. Twenty-three pages and components read other fields on `useBloomreachVsfConfigStore`, including the product page, checkout login, the header, bike registration, and the test-ride overlay's checkbox label. None of them read `testRidePageConfig`. One extra `?? null` assignment leaves those fields as they are. `useStoreFinder()` is called from `StoreFinder.vue:134` only. `StoreFinderMap`, `StoreFinderBTRF`, and `StoreFinderCF` are rendered only from `StoreFinder.vue:65-80`. `find-a-store-page-container` is mounted only at `StoreFinder.vue:85`, and only in finder state. `ProductStickyBar` is mounted from `pages/Product/Product.vue:5`.
-- **Locking tests**: See section 9. They assert today's finder, overlay, map, and config load. This story adds assertions beside the config-load cases and does not rewrite the finder cases.
-- **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts:1-13`).
-  - The path is `/find-a-store/test-ride` on every storefront host. `nuxt-i18n` strategy is `no_prefix` (`i18n.config.ts:4`), and the trailing-slash middleware lowercases the path (`middleware/trailing-slash.ts:3-7`). Each channel loads its own `vue-storefront/config`. A missing key shows the UK English sentences on the page, including on a market such as France, until that channel's document is filled. Those sentences are not `$t` keys, so `lang/*.json` stays unchanged. Global has commerce switched off (`storefronts.config.ts:178-192`), so the header still renders and the search box stays hidden (`Header.vue:22-23`). The other shops show the search box. This page does not run the finder's default-city search.
-- **Env mapping trap**: `NUXT_ENV_STORE_FINDER_ENABLED` is read at route-build time (`nuxt.config.js:238`). `nuxt.config.js` has no `env: {}` block (`publicRuntimeConfig` starts at `291`). Docker sets the variable before `yarn build`, so a runtime change does not add the route. This story adds no `process.env` read on the page. Do not touch `DEFAULT_JUNCTION_PRIORITY_RADIUS` (`composables/useStoreFinder/helpers/index.ts:57`), which is a separate mapping trap.
+- **Shared callers**: `useBloomreachVsfConfig()` is called only from `layouts/default.vue:98`. Twenty-two production files read other fields of `useBloomreachVsfConfigStore` by `storeToRefs`; none reads `testRideConfig`, so one optional field leaves them as they are. `VueStorefrontConfigBR` is used by `tests/__mocks__/bloomreachVsfConfig.mock.ts`, which stays assignable because the field is optional. The PageHero organism's only importer is `components/cms/page/PageHero.vue:34`; this page is the second, and the organism does not change. `getImageUrlFromBR` already serves `helpers/formatPlpMerchandisingCard.ts`. `useStoreFinder()` is called only from `StoreFinder.vue:134`.
+- **Locking tests**: Section 9.
+- **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts:1-13`). Every host serves the same unprefixed path, because the `nuxt-i18n` strategy is `no_prefix` (`i18n.config.ts:4`) and `middleware/trailing-slash.ts:3-9` lowercases it. Each channel loads its own document, so a market that has not filled the group shows BS-3812's UK English sentences and no picture until editors publish it. Global has commerce switched off (`storefronts.config.ts:178-193`), so its header keeps the search box hidden (`Header.vue:22-23`) while the page itself renders the same.
+- **Env mapping trap**: `NUXT_ENV_STORE_FINDER_ENABLED` is read at route-build time (`nuxt.config.js:238`) and set as a Dockerfile `ARG` before `yarn build`, so changing it at runtime does not add the route. This story adds no `process.env` read; the DevOps content rule `new-env-var` does not apply.
 
 ---
 
 ## 7. CMS / Env / Config Dependencies
 | Dependency | Owner action | Fallback if missing |
 | :--- | :--- | :--- |
-| `vue-storefront/config` group `testRidePageConfig` | Editors add the optional group on each channel. `heroImage` is a JSON string with `cdn_url` for the phone banner. `heading` and `intro` are rich text and are passed into the banner. The three section headings are plain strings. Publish UK English on the United Kingdom channel so the error log is reserved for channels that have not been filled. | The page shows the UK English sentences in section 4 and draws no banner image. |
-| `heroImageAltText` | Editors add alt text with the phone image. | The phone image renders with an empty alt. That absence is not an error log. |
-| Wide banner image | BS-3901. This story passes an empty desktop image. | From 1024px the banner shows the heading and intro with no picture. |
-| Page document `/find-a-store/test-ride` | None. The page mounts no container. Editors should know that anything published at this path stops showing. | Not applicable. |
-| `NUXT_ENV_STORE_FINDER_ENABLED` | Already set to the string `true` in environments where Find a Store is on. No new variable. | The route is absent and the catch-all handles the path. |
-| `lang/*.json` | No new keys. | Not used for this shell. |
+| `vue-storefront/config` group `testRideConfig`, copy keys | BS-3812 and editors | BS-3812's reader returns the UK English default and logs `testRideConfig.<key>` once per JavaScript context. |
+| `testRideConfig.heroImage` | Editors add one image per channel, with alt text in `imageAlt`. | No picture. The page logs `testRideConfig.heroImage`. |
+| Wide picture | BS-3901 | From 1024px the banner shows no picture. |
+| Page document `/find-a-store/test-ride` | None | Not used. |
+| `NUXT_ENV_STORE_FINDER_ENABLED` | Already `true` where Find a Store is on | The route is absent and the catch-all serves the path. |
 
 ---
 
 ## 8. Security / PII / GDPR
-- **PII touched?** No — the shell collects no name, email, or phone, and it does not render a dealer email address.
-- **GTM / analytics**: The page pushes no `dataLayer` event. PageHero's `linkClickHandler` pushes `cta_click` only when a banner link is clicked (`PageHero.vue:216-221`). This page passes no banner link, so that handler does not run. The page must not copy `book_a_test_ride_form`, which sends `hashed_em`, `hashed_phone_no`, and `dealer_email` (`StoreFinderBTRF.vue:232-253`). The layout already pushes a `customer` event, including a signed-in shopper's email and name, on every route except order confirmation (`layouts/default.vue:108-118` and `:175-189`). Leave that push unchanged. `@nuxtjs/gtm` already sends `page_view` when page tracking is on (`nuxt.config.js:277-282`).
-- **Cookies / consent**: No new cookie. CMS heading and intro HTML is sanitized before `v-html`.
-- **Secrets**: No new credential and no new public endpoint. The page does not call `sendBookTestRideEmail` or `sendTestRideEvent`.
+- **PII touched?** No. The shell collects no name, email, or phone, and the only log is the key name `testRideConfig.heroImage`.
+- **HTML**: The heading and intro reach `v-html` only as the reader's output, which BS-3812's loader sanitized with the `b`, `i`, `em`, `strong`, and `a` allow-list, or as BS-3812's constants. `heroImage` skips the sanitizer on purpose (invariant 6). PageHero binds it with `:src` and `:alt` (`PageHero.vue:21-29`), and Vue escapes attribute values.
+- **GTM / analytics**: The page pushes no `dataLayer` event. PageHero pushes `cta_click` only from `linkClickHandler` (`:216-222`), bound to call-to-action links this page does not pass. Do not copy the overlay's `book_a_test_ride_form` push, which carries `hashed_em` and `hashed_phone_no` (`StoreFinderBTRF.vue:242-253`). The layout's `customer` push (`layouts/default.vue:108-119`) stays unchanged.
+- **Secrets**: No new credential, endpoint, or cookie.
 
 ---
 
 ## 9. Verifier Loop, Locking Tests & QA Smoke Plan
 
 ### Red-Green Verifier Loop (`/implement-ticket`)
-1. **Baseline Green**: Run the locking specs in the table below before editing shared callers. The expected result is that they pass on `dev` @ `0a068e28`.
-2. **Red**: Add `pages/TestRide/TestRide.spec.ts` and the two `load.spec.ts` cases. Confirm the new page spec fails because the page does not exist, and the load cases fail because the store field does not exist.
-3. **Green**: Add the route, the optional config group, and the page until the new specs and the linter pass.
-4. **Regression**: Re-run the locking specs. Finder search, the overlay, and the map spec stay green because those files are untouched.
+1. **Baseline Green**: Confirm BS-3812 is on the branch, then run the locking specs below.
+2. **Red**: Add the `load.spec.ts` cases and `pages/TestRide/TestRide.spec.ts`. The load case fails because `heroImage` is not copied, and the page spec fails because the page does not exist.
+3. **Green**: Add the type field, the loader copy, the route, and the page until the specs and the linter pass.
+4. **Mutation**: For each row below, revert the named line and confirm that test fails, then restore it.
+5. **Regression**: Re-run the locking specs.
 
 ### Unit test cases to add or update
-| Spec file | Case | Expected |
-| :--- | :--- | :--- |
-| `pages/TestRide/TestRide.spec.ts` | Mount with `testRidePageConfig` populated | The phone image `src` is the parsed `cdn_url` on `.page-hero__mobile-img`. No `.page-hero__desktop-img` is rendered. Heading and intro render inside the banner. The three section headings render in order under it. `#test-ride-map` is inside the Closest store section. `#test-ride-submit` reads `Send Request`, its type is `button`, and it is the last child of the page root. No `br-component` is rendered. |
-| `pages/TestRide/TestRide.spec.ts` | Module imports | The page module does not import `useStoreFinder`, `StoreFinderMap`, `StoreFinderBTRF`, `StoreFinder.vue`, or `sendBookTestRideEmail`. |
-| `pages/TestRide/TestRide.spec.ts` | `testRidePageConfig: null` | UK English sentences render inside the banner. No phone image. `Logger.error` is called for `heroImage`, `heading`, `intro`, and the three section headings. `Send Request` still renders and that label is not logged. Mock `useLogger`. Jest sets the real logger to `none` (`composables/useLogger/index.ts:15`), so an unmocked logger would hide the assertion. |
-| `pages/TestRide/TestRide.spec.ts` | Missing `heroImageAltText` with a valid image | The image renders with an empty alt. That key is not logged. |
-| `pages/TestRide/TestRide.spec.ts` | Heading HTML contains a `script` tag and an allowed link | The `script` tag is dropped. The allowed link can remain. |
-| `tests/unit/composables/useBloomreachVsfConfig/load.spec.ts` | Document includes `testRidePageConfig` | The store field equals that object. |
-| `tests/unit/composables/useBloomreachVsfConfig/load.spec.ts` | Document omits `testRidePageConfig` | The store field is `null`, not `undefined`. |
+| Spec file | Input | Oracle | Line it must kill |
+| :--- | :--- | :--- | :--- |
+| `tests/unit/composables/useBloomreachVsfConfig/load.spec.ts` | Document `testRideConfig` with `heroImage.cdnImage` `https://cdn.example/hero.jpg?w=1&h=2` and `imageAlt` `Folding bike` | The stored `testRideConfig.heroImage` equals the input object, and the URL still contains `&h=2` (invariant 6) | The `heroImage` copy in `load()` |
+| `tests/unit/composables/useBloomreachVsfConfig/load.spec.ts` | Document with no `testRideConfig` | `testRideConfig` stays `null`, and `axios.get` was called once | The `testRideConfig.value &&` guard |
+| `pages/TestRide/TestRide.spec.ts` | `testRideConfig` with every copy key filled and `heroImage.cdnImage` `https://cdn.example/hero.jpg` | `.page-hero__mobile-img` has that `src` and alt `Folding bike`; no `.page-hero__desktop-img`; `.page-hero__title` absent; `h1.test-ride__heading` and `.test-ride__intro` show the filled sentences | `desktopImage=""` and the `mobileImage` binding |
+| `pages/TestRide/TestRide.spec.ts` | Same config | Children of the page root, in order, match C1; `#test-ride-map` is inside `#test-ride-closest-store`; `#test-ride-submit` has `type="button"`, is the last child, and shows the filled `sendRequestLabel`; no `br-component` stub renders | The section order and the button position |
+| `pages/TestRide/TestRide.spec.ts` | `testRideConfig: null`, `useLogger` mocked, `resetLoggedTestRideCopyKeys()` in `beforeEach` | The heading reads `Try a Brompton` and the button reads `Send Request` (BS-3812 catalogue); no picture; `Logger.error` called once with `testRideConfig.heroImage` and once with `testRideConfig.formHeading` | The page's `Logger.error` call, and no second page-level log of a catalogue key |
+| `pages/TestRide/TestRide.spec.ts` | `heroImage` with a URL and empty `imageAlt` | The image has `alt=""`, and `Logger.error` is not called with `testRideConfig.heroImage` | The empty-URL condition on the log |
+| `pages/TestRide/TestRide.spec.ts` | Read the page module source | It does not import `useStoreFinder`, `StoreFinderMap`, `StoreFinderBTRF`, `StoreFinder.vue`, or `sendBookTestRideEmail` | An added finder import |
+
+Mock `~/composables/useLogger`: Jest sets the real logger to `none` (`composables/useLogger/index.ts:15`).
 
 ### Locking tests (must stay green)
 | Spec file | What it asserts today |
 | :--- | :--- |
-| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Book a Test Ride button when both attributes are `TRUE`, and its absence when either attribute is missing. |
-| `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts` | Overlay visibility, close actions, and the date split. |
-| `components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts` | Element `#store-finder-map` and the map constructor. |
-| `tests/unit/composables/useStoreFinder/helpers.spec.ts` | Dealer-locator filter, Test Rides filter, and `Level__c` accreditation. |
-| `tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts` | `measure: 'mi'`, `radius: 300`, and the cached nearby response. |
-| `pages/StoreFinder/StoreFinderUtils.spec.ts` | Details hook uses current results, then `GET /location/{id}`. |
-| `tests/unit/composables/useBloomreachVsfConfig/load.spec.ts` | Existing sections still save. The new assertions sit beside them. |
+| `tests/unit/composables/useBloomreachVsfConfig/load.spec.ts` | Existing sections save; a failed request sets the error. |
+| `tests/unit/composables/useTestRideCopy/read.spec.ts` (BS-3812) | Filled key, blank key, log-once. |
+| `components/brompton/organisms/PageHero/PageHero.spec.ts` | The organism's images, text, and links. |
+| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Book a Test Ride button and the BS-3813 click events. |
+| `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts` | Overlay visibility and close actions. |
+| `components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts` | `#store-finder-map` and the map constructor. |
+| `tests/unit/composables/useStoreFinder/helpers.spec.ts`, `useStoreFinder.spec.ts` | Finder filters and the 300-mile search. |
+| `tests/unit/composables/useGTM/helpers.spec.ts` | `getTestRidePageType` mapping. |
+| `components/brompton/organisms/RegistrationForm/RegistrationForm.spec.ts`, `pages/Register/Register.spec.ts` | Other readers of the config store. |
 
 ### QA smoke (human)
-- [ ] Happy path: With the store-finder flag on, open `/find-a-store/test-ride` on the UK shop at a width below 1024px. The hero banner, heading, intro, and three empty sections appear in order, Send Request is last, and the header is present.
-- [ ] Page ends after the button: Scroll past Send Request. Only the site footer follows, and no hire, subscription, or FAQ content appears. Pressing the button does not navigate and does not email a store.
-- [ ] Wide window: At 1024px or wider the form is still one column and the banner has no wide picture.
-- [ ] Missing settings: On France, while that channel's group is empty, the UK English sentences show and the banner image is absent.
-- [ ] Chrome that must be absent: The booking overlay and the product sticky bar are absent. Search is present, and on Global the search box stays hidden.
-- [ ] Untouched regression: On `/find-a-store/stores/:id`, Book a Test Ride still opens the overlay on that page. `/find-a-store` still shows search, results, and the map.
-- [ ] Flag off: `/find-a-store/test-ride` is not this Vue shell.
-- [ ] Cache: The HTTP cache table does not name this path. If a 404 for `/find-a-store/test-ride` was cached at the edge, purge that URL after the first deploy and load it once with a cache bypass.
+- [ ] Happy path: With the store-finder flag on, open `/find-a-store/test-ride` on the UK shop below 1024px. The picture, heading, intro, the three empty sections, and Send Request appear in that order, with the header above.
+- [ ] Page end: After Send Request only the site footer follows. Pressing the button does nothing.
+- [ ] Wide window: At 1024px or wider the form is still one column and the banner has no picture.
+- [ ] Missing settings: On France, while that channel's group is empty, the UK English sentences show and the picture is absent.
+- [ ] Absent pieces: No booking overlay and no product sticky bar. On Global the search box stays hidden.
+- [ ] Regression: On `/find-a-store/stores/:id`, Book a Test Ride still opens the overlay there.
+- [ ] Flag off: `/find-a-store/test-ride` is not this page.
+- [ ] Cache: If the edge cached a 404 for this URL, purge it after the first deploy.
 
 ### Postman (if API/payload changes)
-- No Postman change. This story adds no request. Do not fire a request at a production Bloomreach or Randem URL from this work.
+- No Postman change. This story adds no request.
 
 ---
 
 ## How to Defend This in Refinement
-- **Why this approach**: The 27 Oct acceptance criteria ask for one phone page at `/find-a-store/test-ride` with the standard hero banner, an intro from the market settings, and the form stacked through Send Request. A sibling route delivers that page and leaves Find a Store's search on its current screen. BS-3901, created the same morning, takes the wide picture and the side-by-side store and map.
-- **Alternatives rejected**: Pointing the URL at `StoreFinder.vue` would show today's search, because any route name other than `store-finder-details` is the finder. Calling `useStoreFinder()` would overwrite `sf_results`. Reusing `StoreFinderMap` unchanged would send a pin click to a store page. Mounting the Bloomreach page container to obtain a hero would also show whatever else is published at that path, which the 21 Oct withdrawal of the lower-content scenario removed. A plain image tag would leave the standard banner unused.
-- **Invariants protected**: Randem stays the dealer directory. The 300-mile search stays a BS-3799 question. `sf_results` stays the Find a Store list. Header and search stay, because the 14:14 edit removed the hide-navigation line. The new page does not copy the overlay's hashed email and phone event. The banner is mounted without its links, so it adds no click event.
+- **Why this approach**: The criteria ask for one phone page with the standard hero banner, a heading and intro from the market settings, and the form stacked through Send Request. A sibling route delivers it without touching Find a Store. BS-3812 already owns every sentence on the page, so the page asks its reader and keeps one settings group. BS-3901 adds the wide picture and the side-by-side store and map.
+- **Alternatives rejected**: A second `testRidePageConfig` group would split the heading from the other test-ride sentences and give editors two places to translate. Passing the heading into PageHero would print rich-text tags as text. Pointing the URL at `StoreFinder.vue` would show today's search. Calling `useStoreFinder()` would overwrite `sf_results`. Mounting the Bloomreach page container would show whatever is published at the path, which the A3 withdrawal removed. Sanitizing the image would turn `&` in its URL into `&amp;`.
+- **Invariants protected**: Randem stays the dealer directory. `sf_results` stays the Find a Store list. The header and search stay. The page adds no analytics event and copies no hashed contact data.

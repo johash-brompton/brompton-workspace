@@ -21,13 +21,13 @@
       "evidence": {
         "narrative": "A new Your contact details section mounts on the BS-3801 page and consumes the bike choice from BS-3802, selected shop from BS-3803, and copy from BS-3812.",
         "files": [
-          {"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the new contact section without altering the model or store-selection controls."},
-          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue", "change": "create", "detail": "Render contact fields, terms panel, marketing tick, validation, scrolling, and the Send Request action."},
+          {"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the new contact section inside #test-ride-contact, under the heading the page renders (BS-3801#C1), without altering the model or store-selection controls or the last-child Send Request button."},
+          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue", "change": "create", "detail": "Render contact fields, terms panel, and marketing tick with no heading of its own, and expose the submit handler the page button calls for validation, scrolling, and sending."},
           {"path": "components/brompton/molecules/TestRideRequestContact/diallingCodes.ts", "change": "create", "detail": "Map each storefront default-country ISO code to its deterministic telephone prefix."}
         ],
         "snippets": [],
         "contracts": ["Use autocomplete given-name, family-name, email, and tel.", "Reuse marketingSignUpCheckboxLabel but not the account terms label."],
-        "dependencies": ["BS-3801 page shell", "BS-3802 bike_type string", "BS-3803 selected shop", "BS-3812 labels, phone error, and termsSheetBody"],
+        "dependencies": ["BS-3801#C1 page shell: the page heads #test-ride-contact and owns the last-child Send Request button", "BS-3802 bike_type string", "BS-3803 selected shop", "BS-3812 labels, phone error, and termsSheetBody"],
         "decisions": [{"id": "legal-empty-body", "status": "settled", "summary": "An unpublished termsSheetBody opens an empty panel and logs the missing key; it does not block the checkbox interaction."}],
         "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Dialling prefixes, autofill, and terms panel", "oracle": "Each storefront starts with its specified prefix, inputs expose the four autofill tokens, and the modal opens even when its configured body is empty."}],
         "markets": "BE +32, FR +33, DE +49, IT +39, JP +81, NL +31, SG +65, ES +34, US +1, and UK or Global +44.",
@@ -52,7 +52,7 @@
         "snippets": [],
         "contracts": ["Use getElementScrollPosition for the first invalid field.", "Terms are required; marketing consent remains optional."],
         "dependencies": ["BS-3812 provides market labels and UK-English reader fallbacks."],
-        "decisions": [{"id":"send-button-wiring","status":"open","summary":"BS-3801 puts the Send Request button (#test-ride-submit) on the page, so its click calls the contact section's submit handler through a component ref. The developers picking up BS-3801 and BS-3804 confirm at refinement; with no reply, build the ref call and leave the button where BS-3801 put it."}],
+        "decisions": [{"id":"send-button-wiring","status":"settled","summary":"BS-3801#C1 keeps the Send Request button (#test-ride-submit, type=button) as the last child of the page root, so its click calls the contact section's submit handler through a component ref. Moving the button into the section would break that contract."}],
         "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Terms unticked or other fields invalid", "oracle": "All invalid fields are marked, the first is the scroll target, and neither send method runs."}],
         "markets": "Validation behaviour is common to all 11 storefronts; labels and phone error copy are market-configured with local UK-English fallback.",
         "security": "Invalid PII remains in the form and is not sent, logged, or added to Google Tag Manager.",

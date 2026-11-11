@@ -96,14 +96,14 @@ export const getTestRidePageType = (routeName: string | null | undefined, path: 
 | `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue` | In **bookTestRideClickHandler** (lines 142-146), after line 145, push **buildTestRideCtaClickEvent**(`'store_finder'`, `'store_finder'`, storefront). Read the storefront from `useContext().$bigcommerce.config.storefrontConfig.name` inside the handler, because the existing spec mounts without that context. | `bookTestRideClickHandler` still calls `showBookTestRideForm`, `hideStoreContactForm`, and `buildCtaClickEvent('book test ride')`. `contactStoreClickHandler`, `phoneNumberClickHandler`, `getDirectionsClickHandler`, and `websiteClickHandler` stay as they are. |
 | `components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue` | BS-3808 creates it and BS-3809 adds the minimise logic. Push the click on the bar's Test ride a Brompton button, `minimise` on the minimise button, `restore` on the tab, and the impression through the watcher described in Section 6. | Route rules, offsets, link target, session key `testRideBarMinimised`. |
 | The article card component BS-3810 creates | Push `test_ride_cta_click` with `article_card` on its button. | Card layout and copy keys. |
-| `pages/Product/Product.vue` (the link under Add to cart and the product sticky banner link from BS-3811) | Push `test_ride_cta_click` with `pdp_link` on the link's click handler. | `storeFinderClickHandler` and its `store_finder_click` push (around line 1006). |
-| The PDP block component BS-3811 creates | Push `test_ride_cta_click` with `pdp_block` on the block's button. | Block layout and copy keys. |
+| `pages/Product/Product.vue` (the `product__test-ride-link` `BrLink`) and `components/brompton/molecules/ProductStickyBar/ProductStickyBar.vue` (the `product-sticky-bar__test-ride-link` `BrLink`), both from BS-3811#C1 | Add an `@link-click` handler to each, because BS-3811 ships them with none, and push `test_ride_cta_click` with `pdp_link` and `product` in it. Render stays gated by `testRideCta`. | `storeFinderClickHandler` and its `store_finder_click` push (around line 1006). |
+| No file | BS-3811#C1 states the bike page has no test ride block, so no element exists for `pdp_block`. Keep `pdp_block` in the `TestRideCtaSource` type and push nothing for it. | Block layout and copy keys do not exist. |
 | `pages/TestRide/TestRide.vue` | BS-3801 creates it and BS-3807 adds the `request-sent` handler. Directly after **presentTestRideConfirmation** is called in that handler, push **buildTestRideRequestSubmittedEvent**(`selectedStore.locationId`, the model string, storefront). | Handler order, `router.push(returnPath)`, `StoreFinderBTRF.vue` submit path. |
 | `tests/unit/composables/useGTM/helpers.spec.ts` | Add **getTestRidePageType** cases. | Existing imports and cases. |
 | `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Add the Book a test ride click case in Section 9. | Existing address, website, and phone cases. |
 | `components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts` | BS-3808 creates it. Add the click, impression, and action cases in Section 9. | Existing cases. |
 | `pages/TestRide/TestRide.spec.ts` | BS-3801 creates it. Add the two submission cases in Section 9. | Existing cases. |
-| The specs for the article card, PDP link, and PDP block | Add one click case each. | Existing cases. |
+| The specs for the article card and the two PDP links | Add one click case each. | Existing cases. |
 
 ### Create
 | File | Purpose | Follows |
@@ -128,12 +128,12 @@ export const getTestRidePageType = (routeName: string | null | undefined, path: 
 | BS-3808 sticky bar component | Open (unshipped) | Bar click, impression, and the page type route list wait for the file. |
 | BS-3809 minimise and restore | Open (unshipped) | `test_ride_bar_action` waits for the minimise button and tab. |
 | BS-3810 article card and article bar gate | Open (unshipped) | `article_card` click and the article impression gate wait. |
-| BS-3811 PDP link and block | Open (unshipped) | `pdp_link` and `pdp_block` clicks wait. |
+| BS-3811#C1 PDP links | Open (unshipped) | `pdp_link` clicks wait. There is no PDP block, so `pdp_block` has no push. |
 | BS-3807 Request sent sheet and BS-3805 shop email result | Open (unshipped) | `test_ride_request_submitted` waits for the `request-sent` handler on `pages/TestRide/TestRide.vue`. |
 | Merge-alone check | Assumption | If this story merged first, only the shop panel click (`StoreFinderDetails.vue`) and the builders would ship, and the other events would not exist yet. `/implement-ticket` should start after the six `dependsOn` stories merge. |
 | Google Tag Manager container mapping | Outside repo | A person maps the four names in the container. This story cannot verify it. |
 
-Cross-story contracts: this story provides none. It consumes the file names and handlers of BS-3801, BS-3807, BS-3808, BS-3809, BS-3810, and BS-3811. Names for the article card and PDP block files were not fixed when this analysis was written; the implementer takes them from the merged siblings.
+Cross-story contracts: this story provides none. It consumes the file names and handlers of BS-3801, BS-3807, BS-3808, BS-3809, BS-3810, and BS-3811 (BS-3811#C1 for the two bike-page links). Names for the article card and PDP block files were not fixed when this analysis was written; the implementer takes them from the merged siblings.
 
 ---
 
@@ -186,7 +186,7 @@ Cross-story contracts: this story provides none. It consumes the file names and 
 | `components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts` | Mount with `testRideBarMinimised` = `1` | No impression on mount. Clicking the tab pushes `test_ride_bar_action` with `restore`, then one impression. A second minimise and restore pushes no second impression. | Firing the impression on mount while minimised. |
 | `components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts` | Click the minimise button, then click the tab | `test_ride_bar_action` `minimise`, then `restore`; no `test_ride_cta_click` | Pushing a CTA click from the tab. |
 | `components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts` | Route changes from `/` to `/blog/a` while the bar stays mounted | A second impression with `page_type: 'article'` | Never resetting the flag. |
-| Article card, PDP link, PDP block specs | Click each button | One `test_ride_cta_click` with `article_card`, `pdp_link`, `pdp_block` and `page_type` `article` or `product` | Copy-pasted source value. |
+| Article card and PDP link specs | Click each button, including the sticky banner link | One `test_ride_cta_click` with `article_card` or `pdp_link` and `page_type` `article` or `product` | Copy-pasted source value. |
 | `pages/TestRide/TestRide.spec.ts` | Emit `request-sent` with shop `locationId` `L1` and model string `C Line` | `dataLayerPush` called with `{ event: 'test_ride_request_submitted', store_id: 'L1', models: 'C Line', storefront: <name> }` after the confirmation flag is true | Pushing before the sheet opens, or pushing on `is_valid: false` (no emit then). |
 | `pages/TestRide/TestRide.spec.ts` | Component emits nothing (failed send) | `dataLayerPush` is not called with `test_ride_request_submitted` | Pushing outside the `request-sent` handler. |
 

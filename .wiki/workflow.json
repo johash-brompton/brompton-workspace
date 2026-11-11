@@ -50,6 +50,7 @@
     "stow-knowledge": "compound",
     "wiki-lint": "compound",
     "evolve-workflow": "compound",
+    "ship-workspace": "compound",
     "humanizer": "rules"
   },
   "extraAgents": [

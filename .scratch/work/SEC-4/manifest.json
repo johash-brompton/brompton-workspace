@@ -1,0 +1,46 @@
+{
+  "ticketId": "SEC-4",
+  "parentEpicId": null,
+  "title": "Enforce HTTPS viewer protocol on dev CloudFront distribution (AWS-0012)",
+  "jiraUrl": "https://github.com/Brompton-Bicycle/brompton-sec-baseline/releases/tag/v0.1.0",
+  "ticketType": "SECURITY",
+  "workflowStage": "REFINING",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-integrations"
+  ],
+  "verifiedCommit": "brompton-integrations dev @ a09f3b2b",
+  "requirementsSummary": {
+    "total": 0,
+    "green": 0,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "wikiStowed": false,
+  "lastUpdated": "2026-11-09",
+  "artifacts": {
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "postmanCollection": null
+  },
+  "devops": {
+    "owned": true,
+    "handoff": true,
+    "paths": [
+      {
+        "repo": "brompton-integrations",
+        "path": "terraform/dev/cloudfront/cloudfront.tf",
+        "rule": "terraform/**",
+        "level": "owned"
+      }
+    ],
+    "reason": "The fix sets the viewer protocol policy to redirect-to-https on the dev CloudFront distribution, which DevOps manages and applies through Terraform.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  }
+}

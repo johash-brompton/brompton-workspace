@@ -1,6 +1,7 @@
 # ADR-001 — Nearest shop first on Find a Store and the test ride form
 
 - **Status**: Accepted by Product (Dave, 22 Oct 2026). Confirmed again in Jira on 4 Nov 2026 (David Tidy on BS-3798: "The Junction pinning has been requested to be removed"). Absent from `brompton-vsf` `origin/dev` @ `724f0182` (full `724f01820f0c21bedb9158ce753da36927e2abad`). The sort, label, and test lines cited below are unchanged between `0a068e28` and `724f0182`.
+- **Implementation status (`2026-11-11` lint)**: `brompton-vsf` `origin/dev` @ `5c262cf7` (PR #1821, “Removed junction pinning”) delivers part of decisions 1 to 3. Every filter sorts by numeric `distance` (`composables/useStoreFinder/helpers/index.ts:87`). The Junction-first branch, the Junction-only sort, `storeJunctionPriorityRadius`, `DEFAULT_JUNCTION_PRIORITY_RADIUS`, and the `junctionPriorityRadius` parameter are deleted, together with the deploy and Dockerfile build arguments. Not in that commit: the `storeName` tie-break with `localeCompare` (decision 1), the `Brompton Junction Store` row label (decision 4), and the request-form sort (decision 5). `helpers.spec.ts:216-227` now locks distance order, and the two radius tests in `useStoreFinder.spec.ts` are gone. BS-3800 is still `READY_TO_IMPLEMENT` with no `shippedTo`. The Context section below describes `0a068e28`.
 - **Ticket**: [BS-3800](https://brompton.atlassian.net/browse/BS-3800)
 - **Parent**: [BS-3798](https://brompton.atlassian.net/browse/BS-3798)
 - **Build order**: The Find a Store half (sort, label, tests) needs neither BS-3799 nor BS-3803. Only the request-form wiring needs BS-3799 (which shops participate) and BS-3803 (where the form gets a place, and the Closest store section). BS-3799's helper `getParticipatingTestRideStores` exists only on the local branch `feature/BS-3799-participating-test-ride-stores` @ `0d0c3677` (now in `composables/useStoreFinder/helpers/index.ts:121-124`, verified 2026-11-04) and only filters; it does not sort.
@@ -32,7 +33,7 @@ The request form is not a route on this commit. `/find-a-store/test-ride` hits t
 - The approved spec puts `compareStoresByDistanceThenName` and `getJunctionStoreLabel` in `composables/useStoreFinder/helpers/nearestStoreOrder.ts`. Those files are not on `0a068e28`. Cite them as working-tree paths only after `/implement-ticket` creates them.
 - `useStoreFinder` passes the storefront `i18n.locale` into `getFilteredStores`. Japan uses that locale for the name tie-break.
 - BS-3803 calls the exported compare when the Closest store section exists. BS-3799 supplies the participating shops. This story does not reimplement either of those.
-- Invariant 6 (the `NUXT_ENV_*` name versus `process.env.DEFAULT_JUNCTION_PRIORITY_RADIUS`) stays true on this commit, because the sort still reads the radius. After implementation the unread fallback no longer changes what the customer sees. A later caller that starts reading the constant would hit the same mapping gap.
+- Invariant 6 (the `NUXT_ENV_*` name versus `process.env.DEFAULT_JUNCTION_PRIORITY_RADIUS`) was true on `0a068e28`. It no longer applies on `5c262cf7`, which deleted the constant. After implementation the unread fallback no longer changes what the customer sees. A later caller that starts reading the constant would hit the same mapping gap.
 
 ## Evidence
 

@@ -17,7 +17,7 @@
     "green": 6,
     "red": 0
   },
-  "openPoQuestionsCount": 3,
+  "openPoQuestionsCount": 2,
   "workingFallbackAvailable": true,
   "wikiStowed": true,
   "implementationOrder": 1,
@@ -25,26 +25,26 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "jiraSync": {
-    "issueUpdated": "2026-11-04T10:09:27.978+0000",
+    "issueUpdated": "2026-11-09T07:34:56.473+0000",
     "parentEpicUpdated": "2026-11-03T09:18:49.349+0000",
-    "commentCount": 7,
-    "lastCommentId": "471942",
+    "commentCount": 8,
+    "lastCommentId": "472605",
     "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-11-04T07:39:02.743+0000",
+    "lastCommentUpdated": "2026-11-09T07:34:44.881+0000",
     "fieldsHash": {
       "summary": "7ca385c060d0",
       "description": null,
-      "acceptanceCriteria": "6d5cce2d82c9",
+      "acceptanceCriteria": "c1c71c70111f",
       "storyNotes": "2d2d4abef9b0",
-      "epicFeatureDescriptions": "4b3802cf4071"
+      "epicFeatureDescriptions": "a019e5b9058b"
     },
-    "lastSyncedAt": "2026-11-04T10:14:57.627Z",
-    "lastCheckedAt": "2026-11-07T08:52:05.664Z",
-    "lastCheckedSlot": "2026-11-07:afternoon",
+    "lastSyncedAt": "2026-11-09T10:08:30.571Z",
+    "lastCheckedAt": "2026-11-09T10:08:25.235Z",
     "stale": false,
-    "pendingChanges": []
+    "pendingChanges": [],
+    "fieldsHashVersion": 2
   },
-  "lastUpdated": "2026-11-04",
+  "lastUpdated": "2026-11-10",
   "devStoryPoints": {
     "total": 1.5,
     "tier": "S",
@@ -66,5 +66,6 @@
     "prAndQaHandover": ".scratch/work/BS-1461/pr-and-qa-handover.md",
     "postmanCollection": null,
     "implementationPlan": ".scratch/work/BS-1461/implementation-plan.json"
-  }
+  },
+  "shippedTo": "dev @ 524ef2c5 (vsf #1810)"
 }

@@ -64,28 +64,28 @@
 
 | File | Purpose |
 | :--- | :--- |
-| None after review | `tests/unit/lang/findAStoreCopy.spec.ts` was created in commit `b2a1d1b6` and removed in the review commit on 29 October 2026, at Sindujan Krishnamoorthy's request on PR #1810. No unit test reads the language files now. |
+| None after review | `tests/unit/lang/findAStoreCopy.spec.ts` was created in commit `b2a1d1b6` and removed in `89ac964b` (4 November 2026), at Sindujan Krishnamoorthy's request on PR #1810. It is absent from `dev` after merge `524ef2c5`. No unit test reads the language files now. |
 
 ### Key table (sheet → code key)
 
-`LEAVE` means the file already matches the sheet. Do not touch that key. `ADD` means the key is absent today, including from `en.js`, so the customer currently sees the key text. `REVIEW` marks the 14 cells changed away from the sheet on 29 October 2026 after Kamil Stepien's review on PR #1810 (`review-fix-plan.md` section 2).
+`LEAVE` means the file already matches the sheet. Do not touch that key. `ADD` means the key is absent today, including from `en.js`, so the customer currently sees the key text. `SHEET` marks the 14 cells that commit `ea69891a` moved off the sheet after Kamil Stepien's first review. Kamil then requested changes on 29 October 2026, and `498125ac` put them back to the sheet value shown. That is what merged to `dev` in `524ef2c5` on 4 November 2026 (re-read from `origin/dev` `lang/*.js` on 10 November 2026).
 
 | Code key | de | fr | es | it | nl | ja |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `Store count` | `{n}` | `{n}` | `{n}` | `{n}` | `{n}` | `{n}` |
-| `available near` | REVIEW `Händler in der Nähe von` | REVIEW `Magasins à proximité de` | REVIEW `Tiendas disponibles cerca de` | REVIEW `Negozi disponibili nelle vicinanze di` | REVIEW `Beschikbare winkels in de buurt van` | UPDATE `お近くの店舗` (today `近くの在庫あり` at `ja.js` around `:408`) |
+| `available near` | SHEET `Händler in der Nähe` | SHEET `Magasins à proximité` | SHEET `Tiendas disponibles cerca` | SHEET `Negozi disponibili nelle vicinanze` | SHEET `Nabije beschikbare winkels` | UPDATE `お近くの店舗` (today `近くの在庫あり` at `ja.js` around `:408`) |
 | `Bike Type` | LEAVE `Bike Modell` | LEAVE `Type de vélo` | LEAVE `Tipo de bicicleta` | UPDATE `Modello di bici` | UPDATE `Fietstype` | UPDATE `モデル選択` |
 | `Preferred Date and Time` | UPDATE `Bevorzugtes Datum & Zeit` | UPDATE `Date et horaire souhaités` | UPDATE `Fecha y horario preferidos` | UPDATE `Data e orario desiderati` | UPDATE `Voorkeursdatum en -tijd` | LEAVE `希望日時` |
-| `Book a Test Ride` | UPDATE `Probefahrt buchen` | UPDATE `Réserver un essai` | REVIEW `Reservar una prueba` | REVIEW `Prenota una prova` | UPDATE `Boek een testrit` | LEAVE `試乗を予約する` |
+| `Book a Test Ride` | UPDATE `Probefahrt buchen` | UPDATE `Réserver un essai` | SHEET `Agenda una prueba de manejo` | SHEET `Prenota un test ride` | UPDATE `Boek een testrit` | LEAVE `試乗を予約する` |
 | `As soon as possible` | LEAVE `Sobald wie möglich` | LEAVE `Dès que possible` | LEAVE `Lo antes posible` | LEAVE `Appena possibile` | LEAVE `Zo snel mogelijk` | UPDATE `最短でのご案内を希望` |
-| `Apply` | LEAVE `Anfragen` | UPDATE `Confirmer` | UPDATE `Confirmar` | REVIEW `Conferma` | UPDATE `Bevestig` | LEAVE `申し込む` |
+| `Apply` | LEAVE `Anfragen` | UPDATE `Confirmer` | UPDATE `Confirmar` | SHEET `Confermare` | UPDATE `Bevestig` | LEAVE `申し込む` |
 | `Time` | LEAVE `Zeit` | UPDATE `Horaire` | LEAVE `Hora` | UPDATE `Orario` | LEAVE `Tijd` | LEAVE `時間` |
 | `Morning` | LEAVE | LEAVE | LEAVE | LEAVE | LEAVE `Ochtend` | LEAVE |
 | `Afternoon` | LEAVE | LEAVE `Après-midi` | LEAVE | LEAVE | LEAVE `Middag` | LEAVE |
-| `All Bike Types` | REVIEW `Alle Modelle` | ADD `Tous les modèles` | REVIEW `Todos los modelos de bicicletas` | REVIEW `Tutti i modelli di bici` | ADD `Alle fietstypes` | ADD `すべてのモデル` |
-| `Not Sure` | ADD `Nicht sicher` | ADD `Je ne sais pas` | ADD `No estoy seguro` | ADD `Non sono sicuro` | REVIEW `Weet ik niet` | ADD `未定` |
-| `Product availability:` | ADD `Produktverfügbarkeit` | ADD `Disponibilité des produits` | ADD `Disponibilidad del producto` | ADD `Disponibilità del prodotto` | REVIEW `Productbeschikbaarheid` | ADD `取扱モデル` |
-| `Services available:` | ADD `Verfügbare Dienstleistungen` | ADD `Services disponibles` | ADD `Servicios disponibles` | ADD `Servizi disponibili` | REVIEW `Beschikbare diensten` | ADD `サービス内容` |
+| `All Bike Types` | SHEET `Alle Bike Typen` | ADD `Tous les modèles` | SHEET `Todos modelos de bicicletas` | SHEET `Tutti modelli di bici` | ADD `Alle fietstypes` | ADD `すべてのモデル` |
+| `Not Sure` | ADD `Nicht sicher` | ADD `Je ne sais pas` | ADD `No estoy seguro` | ADD `Non sono sicuro` | SHEET `Onzeker` | ADD `未定` |
+| `Product availability:` | ADD `Produktverfügbarkeit` | ADD `Disponibilité des produits` | ADD `Disponibilidad del producto` | ADD `Disponibilità del prodotto` | SHEET `Product beschikbaarheid` | ADD `取扱モデル` |
+| `Services available:` | ADD `Verfügbare Dienstleistungen` | ADD `Services disponibles` | ADD `Servicios disponibles` | ADD `Servizi disponibili` | SHEET `Diensten beschikbaar` | ADD `サービス内容` |
 
 The colon is part of the code key for the two headings (`StoreFinderDetails.vue:40` and `:54`). The sheet sentences do not include a colon. Store the sheet sentence as the value.
 
@@ -112,7 +112,7 @@ Do not add keys for `A Line`, `C Line`, `P Line`, `T Line`, `G Line`, or the ele
 | `BS-2503` dealer-email translation | Parked. | `:value="option"` keeps the English bike name in the email and in `bike_type`. |
 | Bloomreach article `find-a-store-page-container` | Not read in refinement. | A dictionary edit cannot change it. |
 | Sheet cells that are wrong or blank | David Tidy confirmed the sheet as correct (Kamil Stepien comment `471942`, 4 November 2026). The cells in the note below are now Product-confirmed wording. | They matter only if the store-type dropdown joins this story (`po-questions.md` question 1, default: no). |
-| Product questions of 4 November 2026 | Three open, each with a default: store-type dropdown (default: stay English), three labels not in the sheet (default: stay English), 14 `REVIEW` cells against the sheet (default: restore the sheet wording). | The key table in section 4 is unchanged until the developer decides question 3. |
+| Product questions of 4 November 2026 | Question 3 (14 cells against the sheet) is closed: Kamil's change request restored the sheet wording, and that merged in `524ef2c5`. Two remain open with defaults: store-type dropdown (default: stay English), three labels not in the sheet (default: stay English). | The key table in section 4 matches `dev`. |
 
 ### Future reference if a concern is raised later
 
@@ -198,8 +198,8 @@ The dictionary spec that once locked the key table was removed after review on 2
 
 ### QA smoke (human)
 
-- [ ] Happy path: On the German shop, search Find a Store and confirm a bold number, then "Händler in der Nähe von", then the address. The bike-type list shows "Alle Modelle". C Line still filters C Line shops.
-- [ ] Review phrases: On the French, Spanish, Italian, and Dutch shops the nearby phrase leads into the address. Dutch "Not Sure" reads "Weet ik niet", Spanish booking reads "Reservar una prueba", and the Italian date picker button reads "Conferma".
+- [ ] Happy path: On the German shop, search Find a Store and confirm a bold number, then "Händler in der Nähe", then the address with no linking word (sheet wording). The bike-type list shows "Alle Bike Typen". C Line still filters C Line shops.
+- [ ] Sheet phrases: On the French, Spanish, Italian, and Dutch shops the nearby phrase is the sheet value in the key table, followed by the address. Dutch "Not Sure" reads "Onzeker", Spanish booking reads "Agenda una prueba de manejo", Italian booking reads "Prenota un test ride", and the Italian date picker button reads "Confermare".
 - [ ] Booking value: On the German booking form, choose "Nicht sicher" and submit a test request. The dealer email and `bike_type` still say "Not Sure".
 - [ ] Dutch edge: Morning is "Ochtend", Afternoon is "Middag", and the store-type list still begins with "All Stores".
 - [ ] Japanese edge: The bold count is a number, the nearby words are "お近くの店舗", and "As soon as possible" reads "最短でのご案内を希望". A Line still reads "A Line".

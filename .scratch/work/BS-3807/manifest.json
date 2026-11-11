@@ -51,90 +51,25 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-10-27T09:28:13.595+0000",
-    "parentEpicUpdated": "2026-10-27T09:19:48.959+0000",
-    "commentCount": 3,
-    "lastCommentId": "470168",
+    "issueUpdated": "2026-11-04T09:52:38.223+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+    "commentCount": 4,
+    "lastCommentId": "471981",
     "lastCommentAuthor": "David Tidy",
-    "lastCommentUpdated": "2026-10-22T16:29:23.348+0100",
+    "lastCommentUpdated": "2026-11-04T08:39:18.218+0000",
     "fieldsHash": {
       "summary": "ac1b19a4c3d3",
       "description": null,
-      "acceptanceCriteria": "f623f01305dc",
-      "storyNotes": "9d891e45d0cc",
-      "epicFeatureDescriptions": "0295fb73b89b"
+      "acceptanceCriteria": "c0f9095b540e",
+      "storyNotes": "70c376521126",
+      "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-10-27T11:17:02.939Z",
-    "lastCheckedAt": "2026-11-07T09:27:06.698Z",
+    "lastSyncedAt": "2026-11-07T09:57:32.761Z",
+    "lastCheckedAt": "2026-11-07T09:57:32.607Z",
     "lastCheckedSlot": "2026-11-07:afternoon",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "EPIC_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T09:38:06.098+0000",
-        "summary": "The parent Epic Feature Descriptions were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "David Tidy",
-        "timestamp": "2026-11-04T08:39:18.218+0000",
-        "summary": "New comment by David Tidy: @Asitha Navaratne This has been tested and confirmed as possible using a weblayer and Bloomreach CRM, so won’t be needed",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "David Tidy",
-        "timestamp": "2026-11-04T08:39:18.218+0000",
-        "summary": "New comment by David Tidy: (Reply) This has been tested and confirmed as possible using a weblayer and Bloomreach CRM, so it won't be needed.",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "David Tidy",
-        "timestamp": "2026-11-04T08:39:18.218+0000",
-        "summary": "New comment by David Tidy: @Asitha Navaratne This has been tested and confirmed as possible using a weblayer and Bloomreach CRM, so won't be needed",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "David Tidy",
-        "timestamp": "2026-11-04T08:39:18.218+0000",
-        "summary": "New comment by David Tidy: @Asitha Navaratne This has been tested and confirmed as possible using a weblayer and Bloomreach CRM, so won't be needed.",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": [],
+    "fieldsHashVersion": 2
   },
   "siblingSync": {
     "stale": false,

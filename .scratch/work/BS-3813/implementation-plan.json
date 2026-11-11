@@ -23,7 +23,7 @@
         "risks"
       ],
       "title": "Visitor taps a test ride button",
-      "outcome": "The visitor taps the bar, article card, PDP link, PDP block, or shop panel button on a page in their market.",
+      "outcome": "The visitor taps the bar, article card, PDP link, or shop panel button on a page in their market.",
       "evidence": {
         "narrative": "Five surfaces start a test ride. Four are created by sibling stories, and the shop panel button already exists.",
         "files": [
@@ -41,6 +41,11 @@
             "path": "pages/Product/Product.vue",
             "change": "modify",
             "detail": "Push on the PDP link click."
+          },
+          {
+            "path": "components/brompton/molecules/ProductStickyBar/ProductStickyBar.vue",
+            "change": "modify",
+            "detail": "Add a link-click handler on the sticky bar test ride link and push pdp_link."
           }
         ],
         "snippets": [],

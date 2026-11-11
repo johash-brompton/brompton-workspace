@@ -46,6 +46,8 @@ _Avoid_: storeType (the numeric Randem field, which the finder ignores)
 
 **Junction store**: A shop whose store type is `Brompton Junction Store`. Source: [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 2; [ADR-001](../decisions/ADR-001-nearest-store-order.md).
 
-**Participating test ride store**: A shop that accepts test ride bookings through the website, because its Randem record has both `Test_Ride__c` and the show-email attribute set to `'true'`. Source: [book-a-test-ride.md](book-a-test-ride.md) (BS-3799, `helpers/index.ts:116-124` on the BS-3799 branch).
+**Participating test ride store**: A shop that accepts test ride bookings through the website, because its Randem record has both `Test_Ride__c` and the show-email attribute set to `'true'`. Source: [book-a-test-ride.md](book-a-test-ride.md) (BS-3799, `composables/useStoreFinder/helpers/index.ts:96-104` on `brompton-vsf` `origin/dev` @ `5c262cf7`, was `:116-124` @ `dfd7c6d8`).
+
+**Test ride page type**: The kind of page a test ride analytics event came from: `home`, `article`, `product`, `store_finder`, or `other`. Every test ride analytics event carries it as `page_type`, together with the storefront name. Source: [book-a-test-ride.md](book-a-test-ride.md) 2026-11-10 lint note (BS-3813, `composables/useGTM/helpers/index.ts:169-175` on `brompton-vsf` `origin/dev` @ `dfd7c6d8`).
 
 **Enquiry number**: The six-digit reference a test ride booking receives from the `testride` Lambda counter before the dealer email is sent. Source: [brompton-integrations.md](../architecture/brompton-integrations.md) (`testRideService.ts:41-54`).

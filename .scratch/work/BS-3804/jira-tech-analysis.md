@@ -13,8 +13,8 @@
 ````markdown
 ### pages\TestRide\TestRide.vue
 - This file is created by BS-3801, so these changes land once that story, BS-3802, BS-3803, and BS-3812 are merged.
-- **TestRideRequestContact** should be mounted inside `#test-ride-contact`
-- **Open choice**: The `#test-ride-submit` click can call the contact section's submit handler through a component ref, or the button can move into the section. The developers picking up BS-3801 and BS-3804 confirm at refinement. With no reply, the ref call should be built and the button left where BS-3801 put it.
+- **TestRideRequestContact** should be mounted inside `#test-ride-contact`, under the section heading the page already renders
+- The `#test-ride-submit` click should call the contact section's submit handler through a component ref, because BS-3801 keeps that button as the last child of the page root
 - The BS-3802 model field, the BS-3803 shop selection, and `#test-ride-submit` as the last child of the page root will have to be maintained as-is
 
 ### integrations\src\testRide\testRideService.ts

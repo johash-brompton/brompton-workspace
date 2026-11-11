@@ -39,7 +39,7 @@
           "Do not import useStoreFinder or write any sf_* state."
         ],
         "dependencies": [
-          "BS-3801 supplies pages/TestRide/TestRide.vue, the route, and #test-ride-map.",
+          "BS-3801 supplies pages/TestRide/TestRide.vue and #test-ride-map (BS-3801#C1) and the route (BS-3801#C2).",
           "BS-3901 supplies the card column #test-ride-store-cards (BS-3901#C1)."
         ],
         "decisions": [
@@ -93,7 +93,7 @@
           "Use ordinary refs and onMounted; do not use useAsync or ssrRef."
         ],
         "dependencies": [
-          "BS-3801 supplies the page mount point."
+          "BS-3801 supplies the page mount point (BS-3801#C1)."
         ],
         "decisions": [],
         "tests": [
@@ -575,7 +575,7 @@
         "dependencies": [
           "BS-3799 participation helper (origin/feature/BS-3799-participating-test-ride-stores @ 0d0c3677 must reach dev)",
           "BS-3800 compare and Junction label",
-          "BS-3801 request page shell"
+          "BS-3801 request page shell (BS-3801#C1)"
         ],
         "decisions": [],
         "tests": [
@@ -736,7 +736,7 @@
           "Leave StoreFinderMap, StoreFinderResults, StoreFinderForm, useStoreFinder, nuxt.config.js, and GTM files unchanged."
         ],
         "dependencies": [
-          "BS-3801 page and route",
+          "BS-3801 page and route (BS-3801#C1, BS-3801#C2)",
           "BS-3901 card column (BS-3901#C1)",
           "BS-3812 useTestRideCopy and the four keys (BS-3812#C1)"
         ],

@@ -1,5 +1,7 @@
 # BS-1461 — Review fix plan (PR #1810)
 
+> **⚠️ SUPERSEDED (10 November 2026)**: This plan was applied in commit `ea69891a`, then fully reverted in `498125ac` after Kamil Stepien requested changes on 29 October 2026 ("The copy has to match `Test ride simple translations.xlsx`"). None of the 14 proposed values below reached `dev`. The merged copy (`524ef2c5`, 4 November 2026) is the sheet wording, recorded in `agent-tech-spec.md` section 4 as `SHEET` cells. Only the spec removal in section 3 survived, re-done in `89ac964b`. Kept as a record of what was tried. Do not use it for testing.
+
 > **🎯 Model Fit**: Tier Standard | **Operating Mode**: Scout (plan only, no product file edited)
 > **Pull request**: [brompton-vsf#1810](https://github.com/Brompton-Bicycle/brompton-vsf/pull/1810), branch `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6`
 > **Verified Codebase**: `brompton-vsf` `origin/dev` @ `724f0182`, fetched 29 October 2026. The PR branch is one commit on top of it.

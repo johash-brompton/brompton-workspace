@@ -477,6 +477,7 @@ async function runLiveBotChecks() {
     'scripts/galaxy-staleness.test.mjs',
     'scripts/sec-baseline.test.mjs',
     'scripts/sec-units.test.mjs',
+    'scripts/workspace-batches.test.mjs',
     'dashboard/agent-runner.test.mjs',
     'dashboard/request-guard.test.mjs',
     'dashboard/robot-render-policy.test.mjs',

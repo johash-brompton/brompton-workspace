@@ -4,6 +4,8 @@
 > **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier M).
 > **Model Fit**: Tier Standard (single repository `brompton-vsf`). No cross-repo change and no checkout state machine, so no frontier escalation.
 
+> ⛔ **ON HOLD (10 Nov 2026). Do not run `/implement-ticket BS-3806` from this spec.** This spec was written on the premise that customers get no acknowledgement today, and that premise is wrong. Active Bloomreach Engage `TestRideEnquiry` scenarios already email a customer confirmation on the `Test_Ride_Enquiry` event in nine markets. In production the UK scenario has sent 458 Junction and 395 dealer confirmations. Everything below is **Option B**, a second customer email from the website. Building it as written sends customers two confirmations. Q1 in `po-questions.md` asks Product to choose. The recommended fallback is Option A, which keeps and adjusts the Engage email and needs a new spec. Re-run `/technical-analysis BS-3806` once Q1 is answered. Evidence is in `brief.md` section 1.2.
+
 ---
 
 ## 1. Executive Summary
@@ -11,7 +13,7 @@
 - **Target Repository**: `brompton-vsf` (storefront wrapper plus `integrations/src/` server middleware in the same repo)
 - **Verified Against**: branch `dev` @ `0a068e28`. The test-ride files below were re-read on `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6` and match that commit. `.scratch/graphify/` was not present, so the line numbers come from those files.
 - **Dev Total SPs**: `2.5` · **Complexity Tier**: `M`
-- **Specification Basis**: Final Agreed Requirements (3 GREEN / 0 RED). Live Jira on 27 Oct 2026: acceptance criteria and story notes match the 9 Oct 15:33 text. Changelog `1189250` at 09:28 UTC only moved the sprint from Ready for Dev Refinement to Ready for Sprint Planning. Parent `BS-3798` Feature Descriptions at 09:19 UTC the same day still name this acknowledgement and assumption A1. Comment count is 0. Asitha Navaratne's Technical Analysis from 13 Oct 2026 remains "Currently an acknowledgment email is not sent to the customer".
+- **Specification Basis**: Superseded on 10 Nov 2026. The requirements now stand at 2 GREEN / 1 RED, with AC1 waiting on Q1. The original basis follows: Final Agreed Requirements (3 GREEN / 0 RED). Live Jira on 27 Oct 2026: acceptance criteria and story notes match the 9 Oct 15:33 text. Changelog `1189250` at 09:28 UTC only moved the sprint from Ready for Dev Refinement to Ready for Sprint Planning. Parent `BS-3798` Feature Descriptions at 09:19 UTC the same day still name this acknowledgement and assumption A1. Comment count is 0. Asitha Navaratne's Technical Analysis from 13 Oct 2026 remains "Currently an acknowledgment email is not sent to the customer".
 - **One-sentence outcome**: After the shop email is accepted, the customer receives a second Engage campaign at the address they typed, with the market's subject, the shop details, the models, and the preparation notes.
 
 ---

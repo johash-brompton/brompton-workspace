@@ -4,7 +4,7 @@
   "title": "Choose test-ride models and narrow participating shops",
   "summary": "Customers choose Any model or one or more bike lines. Chosen lines keep participating shops listed for every line and flagged for a test ride, and every line stays clickable.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28 (re-checked at 724f0182)",
+  "verifiedCommit": "brompton-vsf dev @ 0a068e28 (re-checked at 724f0182 and 5c262cf7)",
   "estimate": {
     "total": 2.5,
     "tier": "M"
@@ -40,11 +40,11 @@
       "status": "depends_on",
       "roles": ["overview", "product", "developer", "qa", "risks"],
       "evidence": {
-        "narrative": "The page mounts the new field inside #test-ride-model and initializes local state from route.query.model. It must stop if the BS-3801 page file is absent.",
+        "narrative": "The page mounts the new field inside section#test-ride-model, below its heading, and initializes local state from route.query.model. It must stop if the BS-3801 page file is absent.",
         "files": [{"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the field in #test-ride-model and initialize its value from the model query."}],
         "snippets": [],
         "contracts": ["The first query value is used when model is an array.", "Unknown, empty, Not Sure, Any model, and Renewed values select Any model.", "The page must not import useStoreFinder."],
-        "dependencies": ["BS-3801 must create pages/TestRide/TestRide.vue and #test-ride-model.", "BS-3811 later supplies model query values from bike pages."],
+        "dependencies": ["BS-3801 must create pages/TestRide/TestRide.vue with section#test-ride-model headed by its section heading (BS-3801#C1).", "BS-3811 later supplies model query values from bike pages."],
         "decisions": [],
         "tests": [],
         "markets": "The query contract is the same on every storefront.",
@@ -113,7 +113,7 @@
           {"specFile": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "scenario": "Mount the field with no recognized model query.", "oracle": "The button says Any model, Standard and Electric headings render, and all nine line checkboxes are enabled."},
           {"specFile": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "scenario": "Inspect component imports.", "oracle": "The component imports none of useStoreFinder, StoreFinderBTRF, or getFilteredStores."}
         ],
-        "markets": "The section heading may come from each channel through BS-3801, but the option labels remain fixed English.",
+        "markets": "The section heading comes from BS-3812's testRideConfig per channel, with Models as the fallback, and BS-3801 renders it. The option labels remain fixed English.",
         "security": "The control uses fixed text, no v-html, no cookie, and no customer contact field.",
         "sources": [{"section": "3", "note": "Native grouped checkbox approach"}, {"section": "4", "note": "Field component files and order contract"}, {"section": "8", "note": "No PII, cookies, or unsafe HTML"}]
       }
@@ -175,7 +175,7 @@
       "status": "ready",
       "roles": ["overview", "developer", "risks"],
       "evidence": {
-        "narrative": "Google Tag Manager stays outside this story. Bloomreach supplies only the BS-3801 section heading and is not used for option labels.",
+        "narrative": "Google Tag Manager stays outside this story. Bloomreach supplies only the section heading, through BS-3812's testRideConfig, which BS-3801 renders. It is not used for option labels.",
         "files": [],
         "snippets": [],
         "contracts": ["Do not push dataLayer events.", "Bloomreach does not store Any model, Standard, Electric, or the nine labels."],
@@ -260,10 +260,10 @@
       "runtimeNodeIds": ["request-page-reads-model-query", "formatted-interest-flows-to-later-form-stories"],
       "roles": ["overview", "product", "developer", "qa", "risks"],
       "evidence": {
-        "narrative": "Modify only the Model(s) placeholder after verifying that BS-3801 created the expected page and id. Stop if the page file is absent.",
+        "narrative": "Modify only section#test-ride-model, below its heading, after verifying that BS-3801 created the page and ids in BS-3801#C1. Stop if the page file is absent.",
         "files": [{"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount TestRideModelField and initialize local state from route.query.model."}],
         "snippets": [],
-        "contracts": ["Do not create the route or page shell in this ticket.", "Do not submit the value from this story."],
+        "contracts": ["Do not create the route or page shell in this ticket.", "Do not submit the value from this story.", "Add no br-component and nothing after #test-ride-submit."],
         "dependencies": ["BS-3801 is a hard prerequisite for mounting.", "BS-3811 later supplies product-derived queries.", "BS-3804 and BS-3805 later consume the formatted value."],
         "decisions": [],
         "tests": [
