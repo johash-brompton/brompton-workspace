@@ -43,11 +43,15 @@ const TARGETS_ALL = [
 ];
 
 const MCP_TIMEOUT_MS = 4 * 60 * 1000;
+/** One failed parse gets one more read, because the collector's reply is model output and varies by run. */
+export const MCP_READ_ATTEMPTS = 2;
+/** Raw CLI stdout of the last read whose reply could not be parsed (gitignored). */
+const LAST_FAILURE_FILE = path.join(SCRATCH_WORK_DIR, '_jira-check-last-failure.txt');
 /**
  * A lock is stale, even with a live pid, once it outlives the longest run plus five minutes.
- * The longest run is a one-minute `claude mcp list` plus a full read.
+ * The longest run is a one-minute `claude mcp list` plus every read attempt.
  */
-export const LOCK_STALE_AFTER_MS = MCP_TIMEOUT_MS + 60 * 1000 + 5 * 60 * 1000;
+export const LOCK_STALE_AFTER_MS = MCP_READ_ATTEMPTS * MCP_TIMEOUT_MS + 60 * 1000 + 5 * 60 * 1000;
 
 let cachedAgentBin = null;
 let cachedAgentBinKey = null;
@@ -286,23 +290,40 @@ function assertLivePayload(payload) {
   return payload;
 }
 
+/** The collector's reply could not be read as its JSON. A second read may succeed. */
+export class CollectorReplyError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'CollectorReplyError';
+    this.retryable = true;
+  }
+}
+
 /**
  * Parses the collector JSON from a CLI result string. The model sometimes narrates its
  * reads first, so a JSON object that starts a line and runs to the end is accepted.
  * Text after the JSON still fails, because a closing remark can contradict the data.
+ * The error names which of the two happened and quotes the end of the reply.
  */
 function parseResultText(result) {
   const text = result.trim();
   const starts = [0];
   for (let i = text.indexOf('\n{'); i !== -1; i = text.indexOf('\n{', i + 1)) starts.push(i + 1);
+  let firstError = null;
   for (const start of starts) {
     try {
       return JSON.parse(text.slice(start));
-    } catch {
-      // try the next line that opens an object
+    } catch (err) {
+      firstError ??= err;
     }
   }
-  throw new Error('CLI result has trailing text after the collector output');
+  const tail = JSON.stringify(preview(text.slice(-200), 200));
+  if (firstError && /after JSON/.test(firstError.message)) {
+    throw new CollectorReplyError(`CLI result has trailing text after the collector output (reply ends ${tail})`);
+  }
+  throw new CollectorReplyError(
+    `CLI result is not the collector JSON: ${firstError ? firstError.message : 'no JSON object'} (reply ends ${tail})`
+  );
 }
 
 /** Extracts the tickets/epics JSON object from Cursor CLI or Claude Code CLI stdout. */
@@ -327,16 +348,17 @@ export function parseAgentMcpPayload(stdout) {
       rejectCollectorFailure(obj.result);
       if (obj.result.tickets && typeof obj.result.tickets === 'object') return assertLivePayload(obj.result);
     }
-    throw new Error('Parsed JSON missing tickets object');
+    throw new CollectorReplyError('Parsed JSON missing tickets object');
   };
 
   try {
     return tryParse(text);
   } catch (err) {
-    if (err.message && !/JSON|tickets object|Unexpected/.test(err.message)) throw err;
+    if (err instanceof CollectorReplyError && err.message !== 'Parsed JSON missing tickets object') throw err;
+    if (!(err instanceof CollectorReplyError) && err.message && !/JSON|Unexpected/.test(err.message)) throw err;
     const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
     if (fenced) return tryParse(fenced[1].trim());
-    throw new Error('Could not parse MCP JSON from CLI output');
+    throw new CollectorReplyError('Could not parse MCP JSON from CLI output');
   }
 }
 
@@ -441,15 +463,37 @@ async function readViaClaude(cfg, prompt) {
   const mcp = writeAtlassianMcpConfig(WORKSPACE_ROOT);
   try {
     const args = buildClaudeReadArgs({ model: cfg.claudeModel, effort: cfg.claudeEffort, mcpConfigPath: mcp.file });
-    const { stdout } = await runClaude(cfg.claudeBin, args, {
-      cwd: WORKSPACE_ROOT,
-      input: prompt,
-      timeoutMs: MCP_TIMEOUT_MS,
-    });
-    return parseAgentMcpPayload(stdout);
+    return await readWithRetry(() =>
+      runClaude(cfg.claudeBin, args, { cwd: WORKSPACE_ROOT, input: prompt, timeoutMs: MCP_TIMEOUT_MS }).then((r) => r.stdout)
+    );
   } finally {
     mcp.cleanup();
   }
+}
+
+/**
+ * Runs the read and parses its reply, with one more read when the reply is not the collector
+ * JSON. Each unreadable reply is saved to LAST_FAILURE_FILE so the cause can be seen. A
+ * collector-reported failure, a CLI error, or a timeout is not retried.
+ */
+export async function readWithRetry(read, { attempts = MCP_READ_ATTEMPTS, failureFile = LAST_FAILURE_FILE } = {}) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const stdout = await read();
+    try {
+      return parseAgentMcpPayload(stdout);
+    } catch (err) {
+      if (!(err instanceof CollectorReplyError)) throw err;
+      lastError = err;
+      try {
+        await fsp.writeFile(failureFile, `attempt ${attempt} of ${attempts}, ${new Date().toISOString()}\n${err.message}\n\n${stdout}`);
+      } catch {
+        // the dump is a diagnostic only
+      }
+    }
+  }
+  const where = path.relative(WORKSPACE_ROOT, failureFile).replace(/\\/g, '/');
+  throw new Error(`${lastError.message}; ${attempts} reads failed, last reply saved to ${where}`);
 }
 
 export function payloadToFingerprintMap(descriptors, payload) {

@@ -12,6 +12,7 @@
 /.scratch/work/_jira-schedule.json
 /.scratch/work/_auto-sync.json
 /.scratch/work/_jira-check.lock
+/.scratch/work/_jira-check-last-failure.txt
 # sec-baseline freshness cache and per-machine scan index (/security-scan)
 /.scratch/work/_security/
 /.scratch/github-export/

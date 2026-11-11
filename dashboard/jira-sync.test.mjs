@@ -16,6 +16,7 @@ import {
   isUsableFingerprint,
   listCheckableTicketIds,
   parseAgentMcpPayload,
+  readWithRetry,
   payloadToFingerprintMap,
   targetsFor,
 } from './jira-sync.mjs';
@@ -259,7 +260,62 @@ test('trailing prose after a result JSON is rejected', () => {
     epics: {},
   });
   const envelope = JSON.stringify({ result: `${skeleton}\n\nI could not read Jira.` });
-  assert.throws(() => parseAgentMcpPayload(envelope), /trailing text/);
+  assert.throws(() => parseAgentMcpPayload(envelope), /trailing text.*I could not read Jira/);
+});
+
+test('a reply that is not JSON names the parse error and the end of the reply', () => {
+  const envelope = JSON.stringify({ result: '{"tickets": {"BS-3804": {"summary": "bad \\[ escape"}}}' });
+  assert.throws(() => parseAgentMcpPayload(envelope), /not the collector JSON: .*escaped character.*reply ends/);
+});
+
+function goodStdout() {
+  return JSON.stringify({
+    result: JSON.stringify({
+      cloudId: 'abc',
+      tickets: {
+        'BS-3804': {
+          issueUpdated: '2026-10-13T06:42:38.014+0100',
+          summary: 'Title',
+          description: 'Description',
+          acceptanceCriteria: 'AC',
+          storyNotes: 'Notes',
+          comments: [],
+        },
+      },
+      epics: {},
+    }),
+  });
+}
+
+test('an unreadable reply is saved and read once more', async () => {
+  const failureFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jira-retry-')), 'last-failure.txt');
+  const replies = [JSON.stringify({ result: '{"tickets":{}}\n\nI could not read Jira.' }), goodStdout()];
+  let reads = 0;
+  const payload = await readWithRetry(async () => replies[reads++], { failureFile });
+  assert.equal(reads, 2);
+  assert.equal(payload.tickets['BS-3804'].summary, 'Title');
+  assert.match(fs.readFileSync(failureFile, 'utf8'), /attempt 1 of 2[\s\S]*I could not read Jira/);
+});
+
+test('two unreadable replies fail with the reason and the saved file', async () => {
+  const failureFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jira-retry-')), 'last-failure.txt');
+  let reads = 0;
+  await assert.rejects(
+    readWithRetry(async () => { reads += 1; return JSON.stringify({ result: 'No tools were available.' }); }, { failureFile }),
+    /not the collector JSON.*2 reads failed, last reply saved to/
+  );
+  assert.equal(reads, 2);
+});
+
+test('a collector-reported failure is not read again', async () => {
+  let reads = 0;
+  await assert.rejects(
+    readWithRetry(async () => { reads += 1; return JSON.stringify({ error: 'Atlassian MCP unavailable' }); }, {
+      failureFile: path.join(os.tmpdir(), 'unused-jira-failure.txt'),
+    }),
+    /Atlassian MCP unavailable/
+  );
+  assert.equal(reads, 1);
 });
 
 test('progress narration before the result JSON is skipped', () => {
