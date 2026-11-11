@@ -1291,6 +1291,12 @@
 - **Safety core**: unchanged. No guard, hook or `gh` policy changed.
 - **Rule Line Budgets**: `00-core` (31/75), `01-arch` (44/75), `02-triage` (26/75). No rule file changed.
 
+## [2026-11-09] query-fileback | backinstock (back-in-stock Lambdas)
+- **Ticket**: SEC-1 (form-data 4.0.0 advisories, advisory mode).
+- **Verified**: `brompton-integrations` `origin/dev` @ `a09f3b2b`.
+- **Added**: [domain/back-in-stock.md](domain/back-in-stock.md): three Lambdas, triggers, outbound JSON-only HTTP, runtime `nodejs22.x`, lockfile v2 chain axios `1.6.4` to form-data `4.0.0`, CI workflows without `setup-node`, unit vs. integration test coverage of the HTTP client.
+- **INDEX**: Layer 2C row added.
+
 ## [2026-11-09] evolve | DevOps ownership boundary: map, scout handoff rows, write guard, dashboard flags
 - **Mode**: `feature`
 - **Why**: A `/security-scan` of brompton-integrations opened SEC-4 (a fix entirely in `terraform/dev/cloudfront/cloudfront.tf`) and SEC-1 to SEC-3 (lockfiles on the Alokai npm mirror, shipped by DevOps-owned SAM workflows). DevOps asked to be asked before, not after. Proposal: `.scratch/work/_evolve/devops-ownership-proposal.md`.
@@ -1314,3 +1320,86 @@
   - `USAGE_GUIDE.md`: one sentence in the Tickets View description.
 - **Safety core**: unchanged. No guard, hook or `gh` policy changed.
 - **Rule Line Budgets**: `00-core` (32/75), `01-arch` (45/75), `02-triage` (26/75). No rule file changed.
+
+---
+
+## [2026-11-09] sync | Auto-sync run (BS-1189, BS-3622, BS-3799, BS-3800, BS-3803, BS-3804)
+- **Actor**: Auto-Sync lead with one `ticket-syncer` subagent per ticket (Scout Mode).
+- **Result**: All six tickets synced. Every flag was chatter: status or assignee moves, QA Total SPs set to 2.5 on BS-3803 and BS-3804, and PR-status comments on BS-3622, BS-3799 and BS-3800. The Acceptance Criteria and Story Notes hash flags were re-render differences, since the Jira changelog shows no text edit and the live text matches each `brief.md`.
+- **Documents edited**: none. Only each `manifest.json` baseline was reset through `jira-sync.mjs ack-local` and `check-contracts.mjs ack`.
+- **Siblings edited**: none. **Wiki pages filed**: none.
+- **Still open**: BS-3622 stays `BLOCKED_ON_PO` (PO question 1, Global in the dropdown, and the AC2 RED row). BS-3799 Dev Total SPs reads 1.5 in Jira against 1.0 in the brief, which the developer updates by hand.
+
+## [2026-11-09] sync | Auto-sync run: BS-3813
+
+- BS-3813 synced with no document edits. The only changes were a PR-status comment (PR #1818 approved, Trivy scan blocking) and timestamp-only edits to AC and Story Notes, whose content hashes did not change. Only `manifest.json` baselines were acked.
+- Not checked: the parent epic Feature Descriptions hash differs while `parentEpicUpdated` is unchanged (2026-11-04). A real epic edit is not ruled out.
+- No wiki pages were added or changed.
+
+## [2026-11-10] sync | Auto-sync run (BS-1189, BS-3622, BS-3795, BS-3813)
+- **Actor**: Auto-Sync lead with one `ticket-syncer` subagent per ticket (Scout Mode).
+- **Result**: All four tickets synced. BS-1189 and BS-3622 were chatter (status, assignee and rank moves; AC and Story Notes hash flags were re-render differences), so only their `manifest.json` baselines were reset. BS-3795 gained a Bucket A entry in `brief.md` and a banner note in `jira-tech-analysis.md` for Asitha's 10 Nov comment (German subscription failure: Onfido returned `Deu` instead of `DE`, and the extra `state` field cleared earlier address fields). That is the developer's account, not checked against code. BS-3813 consumed the new BS-3811#C1 contract row: the bike-page test ride links have no click handler and no `pdp_block` element exists, so the spec, Jira fence, plan and brief were updated and the block rows and tests dropped. `pdp_block` stays in the `TestRideCtaSource` type.
+- **Siblings edited**: none. **Wiki pages filed**: none.
+- **Still open**: BS-3622 PO question 1 (Global in the dropdown) and its AC2 RED row. BS-3795 PO question 1 (Austria on the German checkout after v25.42.0) and the BUG1 RED row. BS-3813: Jira AC still lists `pdp_block` as a source value, treated as harmless, so Product may overturn it.
+
+## [2026-11-10] lint | Wiki Health & Drift Check
+- **Actor**: `/wiki-lint` (Scout Mode). **Verified Codebase**: `brompton-vsf` local `dev` @ `81ca1423`, `origin/dev` @ `dfd7c6d8` (two merges behind, read with `git show origin/dev:`); `brompton-cornerstone` `dev` = `origin/dev` @ `8f8f586d`; `brompton-integrations` `dev` = `origin/dev` @ `a09f3b2b`.
+- **Structure**: no broken relative links, no orphan pages (`LOG.md` is not indexed by design), raw source present.
+- **Graphify**: per-repo `built_at_commit` vsf `81ca1423` (one commit pair behind `origin/dev`), cornerstone `8f8f586d`, integrations `a09f3b2b` (both current). `graphify reflect` reflected 1 memory; no contested or stale lessons.
+- 🟢 **Fresh**: `back-in-stock.md`, `devops-ownership.md`, `systems.json`, `tours/` (cited vsf `81ca1423` predates only the BS-3799/BS-3813 merges), `brompton-integrations.md` (only the SEO Node 22 change, already noted), `page-surfaces.md` and `cross-system-contracts.md` (no claim contradicted by the merged diffs found; line numbers not re-walked).
+- 🟡 **Auto-updated**: `country-selector.md` rewritten on `81ca1423`+ (inline dialog dropdown, ten rows, no Global, no `SfBottomModal`). `runtime-versions.md` vsf rows to Node 22 (`36a39ac5`) and `seo` row to `nodejs22.x`. `book-a-test-ride.md` lint note for BS-3799 (`f7091394`) and BS-3813 (`dfd7c6d8`) merges. `ADR-002` records the BS-1461 merge (`524ef2c5`) and the dropped `findAStoreCopy.spec.ts`. `brompton-cornerstone.md` BS-1189 merge (`8f8f586d`) and a drift banner. INDEX rows updated.
+- 🔴 **Needs a human**: (1) BS-3622 Global question is still open with Product while dev ships the no-Global list. (2) ADR-002 phrases are on dev with no Product confirmation and no unit lock. (3) `brompton-cornerstone.md` checkout.js country-compare citations drifted (`displayedCountryMatches`, shifted lines); needs `/extract-architecture` on the checkout slice. (4) BS-1461, BS-1189, BS-3799 and BS-3813 are merged but no manifest records `shippedTo`; run `/stow-knowledge` on each. (5) `find-a-store.md`, `book-a-test-ride.md` and `brompton-vsf.md` still cite `0a068e28` as their base; 94 files changed since, so a Tier B re-walk is due. (6) Local `brompton-vsf` checkout should be pulled to `dfd7c6d8`.
+
+## [2026-11-10] stow | BS-1461, BS-1189, BS-3799 — shipped to dev
+- **Pages Updated**: none beyond the same-day lint (ADR-002, `brompton-cornerstone.md` and `book-a-test-ride.md` already record each merge). `GLOSSARY.md` participating test ride store re-cited on `brompton-vsf` `origin/dev` @ `dfd7c6d8`.
+- **Key Knowledge Compounded**: a read-only GitHub PR view confirmed all three PRs `MERGED` into `dev`. `shippedTo` set: BS-1461 `dev @ 524ef2c5 (vsf #1810)`, BS-1189 `dev @ 8f8f586d (cornerstone #188)`, BS-3799 `dev @ f7091394 (vsf #1816)`. The Jira check stops reading these tickets.
+
+## [2026-11-10] stow | BS-3813 — Phase 1 test ride analytics builders shipped
+- **Pages Updated**: `GLOSSARY.md` (new term: test ride page type), `cross-system-contracts.md` invariant 7 (the four test ride events carry no name, email or phone; only `test_ride_cta_click` is pushed, from `StoreFinderDetails.vue:147`), INDEX rows.
+- **Key Knowledge Compounded**: vsf #1818 merged Phase 1 as `dfd7c6d8`. Manifest `implementationPhases.phase1` is `SHIPPED` with its own `shippedTo`; top-level `shippedTo` stays unset and `workflowStage` stays `READY_TO_IMPLEMENT`, because Phase 2 still waits on BS-3805 and BS-3807 to BS-3811 and the Jira check must keep reading the ticket. No ADR: nothing passed the admission test.
+- **Graphify**: one `save-result` recorded on existing nodes and `reflect` re-run (2 useful memories). `graphify-sync` was not run, because it builds from the local checkout, which is still `81ca1423`; the new BS-3799/BS-3813 functions become nodes after the developer pulls `brompton-vsf` to `dfd7c6d8`.
+
+## [2026-11-11] sync | Auto-sync run — BS-3800, BS-3803, BS-3804, BS-3805, BS-3811
+- **Pages Updated**: none. No subagent reported wiki notes.
+- **Key Knowledge Compounded**: all five tickets were Jira chatter (acceptance-criteria and Story Notes hashes moved with no text change after 9 Oct; only Story Points, sprint, rank, assignee and status edits). No ticket document was edited; only the Jira and sibling-contract baselines were reset. BS-3800 is now in code review (dev PR vsf #1821) but its `workflowStage` stays `READY_TO_IMPLEMENT`. Jira Story Points differ from the manifest Dev Total SPs on BS-3804 (7 vs 4) and BS-3805 (1.5 vs 2); left for the developer to compare.
+
+## [2026-11-11] query-fileback | StoreFinderDetails address and BS-1516 ja-JP layout (BS-1400)
+- **Actor**: `codebase-navigator` (Scout Mode).
+- **Pages Updated**: `domain/find-a-store.md` (address sub-bullet under StoreFinderDetails), `INDEX.md` (find-a-store row).
+- **Key Knowledge Compounded**: on `brompton-vsf` `origin/dev` @ `4b030475` the store details address joins four separate Randem fields (`street`, `city`, `zipCode`, `country`) in one span, omits `state`, and has no locale branch. The only ja-JP address layout is the BS-1516 template branch in `OrderSummaryAddressField.vue` (`52cd2a72`), not a reusable helper. No real Randem address sample exists in the repo.
+
+## [2026-11-11] sync | Dashboard auto-sync: BS-1400, BS-3622, BS-3800, BS-3802, BS-3805, BS-3813
+- **Actor**: auto-sync lead with `ticket-syncer` subagents (Scout Mode)
+- **Result**: All six synced. The AC and Notes drift flags had no matching Jira edit in the changelog, so they were fingerprint artefacts. Only BS-3802 changed a document (a Bucket A note in `brief.md`). The other five had their baselines reset only.
+- **Wiki pages changed**: none. No subagent reported wiki notes.
+- **Follow-ups**: BS-3622 `brief.md` still shows `50. PR Issued/Code Review` while Jira shows `35. Defect`. BS-3800 code-state facts (`origin/dev` @ `724f0182`) go stale once PR 1821 merges.
+
+## [2026-11-11] technical-analysis | BS-3801 — one settings group with BS-3812, picture under the sanitizer carve-out
+- **Verified commit**: `brompton-vsf` `origin/dev` @ `5c262cf7` (local `HEAD` `ba97db51`). Edit targets unchanged since `0a068e28`; `useStoreFinder` lines moved with the junction-pinning removal.
+- **Key Knowledge Compounded**: PageHero prints `headingText` as text and `marketingText` as `v-html` (`components/brompton/organisms/PageHero/PageHero.vue:33-36`). `sanitize-html` 2.11.0 escapes `&` to `&amp;` in text, so an image URL must not pass through `sanitizeHtmlValue` (`composables/useBloomreachVsfConfig/index.ts:10-19`). `helpers/getImageUrlFromBR.ts:9-32` reads an `ImageBR` whose `cdnImage` is a URL, a JSON array string, or `attributes.cdn_url`. `getTestRidePageType` (BS-3813) maps route `test-ride-request` to `'other'`.
+- **Artifacts**: BS-3801 spec, Jira fence, plan, brief, and manifest rewritten to read copy through `BS-3812#C3` and add only `testRideConfig.heroImage`. New contract rows `BS-3801#C1` (page shell), `#C2` (route), `#C3` (picture). `BS-3812#C3` added to BS-3812's table, and its group-name coordination row marked resolved.
+- **Open**: Siblings flagged for `/sync-ticket`: BS-3802, BS-3803, BS-3804, BS-3808, BS-3810, BS-3811, BS-3901. BS-3812 Section 4 still describes the loader loop and interface without the C3 key-type rule.
+
+## [2026-11-11] sync | BS-3802 — BS-3801#C1 consumer, citations re-verified at `5c262cf7`
+- **Verified commit**: `brompton-vsf` `origin/dev` @ `5c262cf7` (local `HEAD` `ba97db51`), `git diff 0a068e28 origin/dev` over every BS-3802 citation.
+- **Key Knowledge Compounded**: `getFilteredStores` keeps the Test Rides branch at `helpers/index.ts:72-73`, the one-line bike filter at `:89-91`, and sorts by distance only at `:87`; `DEFAULT_JUNCTION_PRIORITY_RADIUS` is gone. `sf_results` is `useStoreFinder/index.ts:18` and the `getFilteredStores` call is `:45`. Since BS-1461, `StoreFinderForm.vue:71` and `StoreFinderContactFormField.vue:39` pass labels through `$t`; `lang/*.js` translates `All Bike Types` and `Not Sure` on six shops and holds no line label, so line names still print in English.
+- **Pages Updated**: `invariants/cross-system-contracts.md` (bike-line flag citation), `domain/find-a-store.md` (Test Rides citation).
+- **Artifacts**: BS-3802 spec, brief, Jira fence, plan, PO evidence, and manifest updated; `consumes` gains `BS-3801#C1`.
+- **Open**: Junction-pinning removal leaves `domain/find-a-store.md:292-296`, `invariants/cross-system-contracts.md:69` and `:105`, `architecture/brompton-vsf.md:100`, and `decisions/ADR-001-nearest-store-order.md` describing code that no longer exists on `origin/dev`. Needs `/wiki-lint`. The Jira `ack` failed with "CLI result has trailing text after the collector output"; `jiraSync` was left unchanged and was not stale.
+
+## [2026-11-11] lint | Wiki Health & Drift Check
+- **Verified Codebase**: `brompton-vsf` `HEAD` `ba97db51`, `origin/dev` `5c262cf7`; `brompton-cornerstone` `HEAD` `8f8f586d`, `origin/dev` `273d9693`; `brompton-integrations` `HEAD` `a09f3b2b`, `origin/dev` `43eb1f18`. All read with `git show origin/dev:<path>` after `git fetch --all --prune`.
+- **🟢 Fresh**: no orphan pages and no broken relative links. `page-surfaces.md` (`HeaderMenu.vue:13` unchanged; BS-3662 moved `toggleMobileMenu` at `:232` only), `country-selector.md`, `back-in-stock.md` (no cited source changed), `brompton-integrations.md`, `brompton-cornerstone.md` (only a workflow changed; its existing drift banner stands), `runtime-versions.md` vsf Dockerfile row (`FROM node:22` unchanged).
+- **🟡 Auto-updated**: PR #1821 (`5c262cf7`, Removed junction pinning) deleted the All Stores Junction pin, the Junction-only sort, `storeJunctionPriorityRadius`, `DEFAULT_JUNCTION_PRIORITY_RADIUS`, and the `NUXT_ENV_DEFAULT_JUNCTION_PRIORITY_RADIUS` build argument; one distance sort now runs after every filter (`helpers/index.ts:87`). Healed `domain/find-a-store.md` (filter rules, radius trap section, BS-3800 order section, test table, `useStoreFinder/index.ts` and helper line cites), `invariants/cross-system-contracts.md` (Known Live Trap rewritten as a removed trap, list-order bullet, `helpers/index.ts:96-99`, `StoreFinderDetails.vue:126`), `architecture/brompton-vsf.md` trap 1, `decisions/ADR-001` implementation status and Invariant 6 consequence, `domain/book-a-test-ride.md` (`:72-73`, `StoreFinderDetails.vue:133-135`), `domain/GLOSSARY.md` (participating helper `:96-104`). BS-3813 added one `useContext` line to `StoreFinderDetails.vue`, so cites after `:122` moved down one. BS-3994 Trivy report-only jobs shifted `back_in_stock_on_merge.yaml` to `:79-110` and the vsf deploy block to `:84-180` (`devops-ownership.md`). `runtime-versions.md` cornerstone CI row now cites `pull_request_push_bigcommerce.yml:69` (`matrix.node: [16.x]`); the old `:57` was already a Teams secret line.
+- **🔴 Needs a human decision**: (1) BS-3800 is `READY_TO_IMPLEMENT` with no `shippedTo`, and its spec (37 Junction mentions) and BS-3803's (19) plan edits to code that PR #1821 already removed. Whether #1821 is BS-3800's delivery, and who adds the `storeName` tie-break and the `Brompton Junction Store` row label (ADR-001 decisions 1 and 4), is for the developer. (2) Graphify graphs are behind: vsf built at `81ca1423`, cornerstone `8f8f586d`, integrations `a09f3b2b`; run `scripts/graphify-sync.ps1`. `graphify reflect` found 2 lessons, none contested or stale.
+
+
+## [2026-11-12] sync | Auto-sync run: BS-3808, BS-3810, BS-3811, BS-3901
+- **Actor**: auto-sync lead with `ticket-syncer` subagents (Scout Mode)
+- **Change applied**: sibling contract BS-3801#C2 (and C1/C3 for BS-3901) now lists these tickets as consumers. Briefs and specs updated, sibling baselines acked. Jira had no pending change on any ticket.
+- **Wiki pages filed**: none (no new code facts; only contract text was read).
+
+## [2026-11-12] evolve | Add `/ship-workspace` to commit, merge, and fast-forward workspace changes
+- **Mode**: `feature`
+- **Layer 3 Files Updated**: `.cursor/skills/ship-workspace/SKILL.md` (new), `scripts/workspace-batches.mjs` and its test (new), `AGENTS.md` §5 and §6, `.cursor/rules/00-core-colleague-and-safety.mdc` §1, `README.md`, `USAGE_GUIDE.md` (housekeeping section and cheat-sheet row), `.wiki/workflow.json` (`skillStages`), `scripts/verify-workspace.mjs` (test list).
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75)
