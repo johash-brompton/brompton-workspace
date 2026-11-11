@@ -153,6 +153,7 @@ Enforced both by instructions and by project hooks (`scripts/hooks/guard-shell.m
   - IDE chats and `/evolve-workflow` runs may commit, push a feature branch, merge, and rebase here, and run `gh pr create|merge|edit|comment|ready|close|reopen`, `gh workflow run|enable|disable`, and `gh run rerun|cancel|delete` against this repo. Scout and `/implement-ticket` runs may not.
   - Work on a `workflow/<slug>` branch cut from an up-to-date workspace `main`. Never commit on workspace `main`/`master` or a detached `HEAD` (the guard blocks it), never push to `main`/`master`, never force-push or delete a remote branch, and never use `gh pr merge --admin`. Changes reach `main` only through a merged PR. This is the workspace `main`; product repositories use `dev` or `development` and keep their own rules above.
   - PRs are squash-merged, so local branch commits never match `main`'s history. After a merge, run `git switch main` then `git pull --ff-only`. `git branch -d` refuses a squash-merged branch, and `branch -D` is blocked, so ask the developer to delete the local branch. If `git pull --ff-only` fails because local `main` has diverged, stop and report it: never merge, rebase, or retry the pull. The developer checks that `git log origin/main..main` holds nothing missing from `origin/main`, then runs `git reset --hard origin/main` themselves. `npm run update` follows the same rule.
+  - `/ship-workspace` runs this whole loop for the accumulated ticket, wiki, and workflow changes: one commit per meaningful batch (planned by `scripts/workspace-batches.mjs`), one PR, squash-merge, and `git pull --ff-only` on `main`. It runs from an IDE chat only.
   - Stage the paths you changed by name, never `git add -A` or `git add .`: the working tree often holds the developer's own unfinished edits. Run `npm test` before opening or merging a PR.
   - Run git from the workspace root (or with `git -C <workspace>`) as a plain command. The guard denies anything it cannot place in a repo: `$(...)` (except a quoted `cat <<'EOF'` commit message), backticks, escaped quotes, `git -c`, `--git-dir`, `GIT_DIR=`, or `bash -c`.
   - Destructive commands (`reset --hard`, `clean -f`, forced checkout or switch, `branch -D`, `stash drop`, `rebase --exec`) stay blocked here too.
@@ -186,7 +187,7 @@ This workspace is opened from more than one agent tool (Cursor, Claude Code), so
 Every skill execution must display a one-line **Model Fit Banner** at the top of its output. It names a capability tier, never a host tool or a specific model (`USAGE_GUIDE.md` §4 maps tiers to concrete models per tool):
 
 ### Tier Routing
-- **Tier Fast**: Best for `/teach-me`, `/bearings`, Tier A `/extract-architecture repo-map`, `/wiki-lint`, and Postman collection updates.
+- **Tier Fast**: Best for `/teach-me`, `/bearings`, `/ship-workspace`, Tier A `/extract-architecture repo-map`, `/wiki-lint`, and Postman collection updates.
 - **Tier Standard**: Best for `/grill-ticket`, single-story `/refine-story`, single-repo `/triage-bug`, `/technical-analysis`, Tier B `/extract-architecture <domain>`, single-repo `/implement-ticket`, `/stow-knowledge`, `/sync-ticket`, `/security-scan`, and `/evolve-workflow`.
 - **Tier Deep**: Best for multi-story Epic reconciliation, multi-repo or deep-regression `/triage-bug`, deep blast-radius audits, and `/senior-review`.
 
