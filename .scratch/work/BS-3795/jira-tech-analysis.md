@@ -4,7 +4,7 @@
 > **Complexity Tier**: **M** (Standard Three-Amigos Spec) — `2.5` Dev Total SPs.
 > **AI Agent Detail**: Full 9-Point fix plan with exact files and Red-Green cases lives in `agent-tech-spec.md`.
 > **Draft gate**: Severity is high and root-cause confidence is medium. Read the live German country list before `/implement`.
-> **Superseded in part (sync 7 November 2026)**: The ticket is Released/Done in Website v25.42.0. The merged fix (PRs #184 and #187) matches countries by their browser-language name and retries the address fill, instead of the three-letter resolver described below, and it does not cover Austria. The fence below is the unshipped design and is not to be pasted into Jira as it stands. Product's answer on Austria decides whether this analysis is closed or reused for a new Austria bug.
+> **Superseded in part (sync 7 November 2026)**: The ticket is Released/Done in Website v25.42.0. The merged fix (PRs #184 and #187) matches countries by their browser-language name and retries the address fill, instead of the three-letter resolver described below, and it does not cover Austria. The fence below is the unshipped design and is not to be pasted into Jira as it stands. Asitha Navaratne's comment of 10 November 2026 names the real causes: the Onfido country code format differed from what Cornerstone expected, and the German result's extra `state` field cleared the earlier address fields when it was filled. Product's answer on Austria decides whether this analysis is closed or reused for a new Austria bug.
 
 ---
 
