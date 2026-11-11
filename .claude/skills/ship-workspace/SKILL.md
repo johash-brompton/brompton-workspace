@@ -69,7 +69,8 @@ Show the developer the batch table with your final subject line for each commit,
    - `git add -- <path> <path> ...` with the exact paths from the plan. Never `git add -A` or `git add .`: files that appeared after you planned (the dashboard's auto-sync can write while you work) stay out of this run.
    - `git diff --cached --name-only` must list exactly that batch's paths. If it lists more, `git restore --staged -- <extra>` before committing.
    - `git commit -m "<subject>" -m "<body>"`. In a POSIX shell you may use the quoted heredoc form `-m "$(cat <<'EOF' ... EOF)"` instead; no other `$(...)` passes the guard.
-3. A hook that rejects a commit is a real finding. Read its message, fix the cause (usually a stray file in the stage), and commit again. Never use `--no-verify`.
+3. Spell every path and message out in full. The guard reads the command as text, so a shell variable (`$W/BS-1400/...`, `-m "$T"`) or a `\` line continuation hides which repo the command targets, and the guard blocks it as a product-repo commit. Chaining several batches with `&&` works as long as each one is written out; one or two batches per command keeps a block easy to read.
+4. A hook that rejects a commit is a real finding. Read its message, fix the cause (usually a stray file in the stage), and commit again. Never use `--no-verify`.
 
 ### Step 6: Test, push, open the PR
 1. `npm test`. If it fails, stop and report the failing check with its output. Do not push a branch that breaks `main`'s checks. If the failure comes from a file you committed (mirror drift, a rule over its line cap), fix it in a new commit only when the fix is mechanical and obvious, such as re-running `npm run setup` for mirror parity; anything else goes back to the developer.
@@ -78,12 +79,13 @@ Show the developer the batch table with your final subject line for each commit,
 
 ### Step 7: Merge and fast-forward
 1. `gh pr checks <number>`. If required checks are still running, wait with `gh pr checks <number> --watch`. If one fails, stop and report it with the link; do not merge.
-2. `gh pr merge <number> --squash --delete-branch`. Never `--admin`. If GitHub refuses the merge (review required, conflict), stop and report why.
-3. `git switch main`, then `git pull --ff-only`. If the pull fails because local `main` diverged, stop and report it (Step 1.2 explains what the developer does).
-4. The local `workflow/...` branch stays behind: `git branch -d` refuses a squash-merged branch and `branch -D` is blocked. Give the developer the delete command to run themselves.
+2. `gh pr merge <number> --squash --delete-branch`. Never `--admin`. If GitHub refuses the merge (review required, conflict), stop and report why. When the branch is checked out locally, gh also switches to `main`, fast-forwards it, and deletes the local branch, so its output ends with the `Updating <old>..<new>` / `Fast-forward` lines.
+3. Check the result rather than repeating it: `git rev-parse --abbrev-ref HEAD` should print `main`, `git status -sb` should show `## main...origin/main` with no ahead or behind count, and `git branch --list workflow/workspace-sync-*` should not list this run's branch.
+   - Still on the `workflow/...` branch, or `main` is behind: run `git switch main`, then `git pull --ff-only`. If the pull fails because local `main` diverged, stop and report it (Step 1.2 explains what the developer does).
+   - The local branch is still listed: `git branch -d` refuses a squash-merged branch and `branch -D` is blocked, so give the developer the delete command to run themselves.
 
 ### Step 8: Report
-Reply in the short status shape of `AGENTS.md` §1.3: the PR link and the merged `main` SHA, how many commits shipped in how many batches, anything left uncommitted (files that appeared mid-run, batches the developer dropped, `blocked` files), and the branch-delete command for the developer.
+Reply in the short status shape of `AGENTS.md` §1.3: the PR link and the merged `main` SHA, how many commits shipped in how many batches, anything left uncommitted (files that appeared mid-run, batches the developer dropped, `blocked` files), and the branch-delete command only if Step 7.3 found the local branch still there.
 
 ## 4. Guardrails
 - Product repositories are never staged, committed, or pushed by this skill, even when their folders show up in `git status`.

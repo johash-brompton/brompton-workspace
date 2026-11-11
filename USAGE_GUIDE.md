@@ -397,7 +397,7 @@ Domain pages in `.wiki/` (Layer 2) update during ticket work. The workflow files
      ```
 
 ### Housekeeping: Ship Your Workspace Changes to `main` (`/ship-workspace`)
-Every refinement, sync, and wiki file-back leaves files changed in this workspace. Run this from an IDE chat when the pile builds up. It plans commit batches with `node scripts/workspace-batches.mjs` (one per ticket folder, one for the wiki, one per workflow area, and one shared commit for tickets whose only change is a synced `manifest.json`), reads each diff to write a plain-English commit message, and shows you the plan once. On your yes it commits on a `workflow/workspace-sync-<date>` branch, runs `npm test`, opens a PR, squash-merges it, and fast-forwards your local `main`. You delete the local branch yourself afterwards, because the guard blocks `git branch -D`.
+Every refinement, sync, and wiki file-back leaves files changed in this workspace. Run this from an IDE chat when the pile builds up. It plans commit batches with `node scripts/workspace-batches.mjs` (one per ticket folder, one for the wiki, one per workflow area, and one shared commit for tickets whose only change is a synced `manifest.json`), reads each diff to write a plain-English commit message, and shows you the plan once. On your yes it commits on a `workflow/workspace-sync-<date>` branch, runs `npm test`, opens a PR, squash-merges it, and fast-forwards your local `main`. The merge also deletes the local branch; if one is ever left behind, the skill gives you the delete command, because the guard blocks `git branch -D`.
 - **Recommended Model**: Tier Fast
 ```text
 /ship-workspace
