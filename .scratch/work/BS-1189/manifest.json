@@ -39,7 +39,7 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "jiraSync": {
-    "issueUpdated": "2026-11-04T07:36:45.584+0000",
+    "issueUpdated": "2026-11-09T15:51:04.769+0000",
     "parentEpicUpdated": "2026-11-03T09:18:37.756+0000",
     "commentCount": 3,
     "lastCommentId": "471940",
@@ -49,17 +49,16 @@
     "fieldsHash": {
       "summary": "b590b9845863",
       "description": null,
-      "acceptanceCriteria": "f8a60ff85588",
-      "storyNotes": "eb693ee4bfc9",
-      "epicFeatureDescriptions": "9a1d53a4c7a1"
+      "acceptanceCriteria": "81bc401da126",
+      "storyNotes": "285c73e1befb",
+      "epicFeatureDescriptions": "30d12651c9f2"
     },
-    "lastSyncedAt": "2026-11-07T09:27:23.589Z",
-    "lastCheckedAt": "2026-11-07T09:27:23.589Z",
-    "lastCheckedSlot": "2026-11-07:afternoon",
+    "lastSyncedAt": "2026-11-10T05:25:08.357Z",
+    "lastCheckedAt": "2026-11-10T05:24:49.141Z",
     "stale": false,
     "pendingChanges": []
   },
-  "lastUpdated": "2026-10-30",
+  "lastUpdated": "2026-11-10",
   "artifacts": {
     "brief": ".scratch/work/BS-1189/brief.md",
     "poQuestions": ".scratch/work/BS-1189/po-questions.md",
@@ -72,5 +71,6 @@
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
-  }
+  },
+  "shippedTo": "dev @ 8f8f586d (cornerstone #188)"
 }

@@ -25,95 +25,24 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "jiraSync": {
-    "issueUpdated": "2026-11-03T10:53:29.531+0000",
+    "issueUpdated": "2026-11-11T12:25:03.961+0000",
     "parentEpicUpdated": null,
-    "commentCount": 4,
-    "lastCommentId": "470790",
+    "commentCount": 7,
+    "lastCommentId": "472609",
     "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-10-28T07:39:21.995+0000",
+    "lastCommentUpdated": "2026-11-09T07:37:22.111+0000",
     "fieldsHash": {
-      "summary": "6cd60dfbfe37",
+      "summary": "537e91ad8f2e",
       "description": null,
       "acceptanceCriteria": "d643de85ad25",
       "storyNotes": "64d66850882f",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-11-04T06:53:30.382Z",
-    "lastCheckedAt": "2026-11-07T09:27:06.657Z",
-    "lastCheckedSlot": "2026-11-07:afternoon",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NO_BASELINE",
-        "author": null,
-        "timestamp": "2026-11-04T06:53:30.382Z",
-        "summary": "Jira check failed to keep a baseline for BS-3622. Review the ticket before treating it as unchanged.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "ISSUE_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-03T10:53:29.531+0000",
-        "summary": "Jira updated this issue after the docs were last saved, and the stored baseline was empty so the field diff could not run.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Asitha Navaratne",
-        "timestamp": "2026-11-04T07:29:57.761+0000",
-        "summary": "New comment by Asitha Navaratne: @David Tidy proceeding with the assumption that the current active list of channels will be used; 1. UK 2. US 3. Singapore 4. France 5. Ger...",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Kamil Stepien",
-        "timestamp": "2026-11-04T07:41:49.078+0000",
-        "summary": "New comment by Kamil Stepien: @Asitha Navaratne will create PR in few minutes.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Asitha Navaratne",
-        "timestamp": "2026-11-04T07:29:57.761+0000",
-        "summary": "New comment by Asitha Navaratne: (Reply to the storefront list request) @David Tidy proceeding with the assumption that the current active list of channels will be used: 1....",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Asitha Navaratne",
-        "timestamp": "2026-11-04T07:29:57.761+0000",
-        "summary": "New comment by Asitha Navaratne: @David Tidy proceeding with the assumption that the current active list of channels will be used: 1. UK 2. US 3. Singapore 4. France 5. Ger...",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Asitha Navaratne",
-        "timestamp": "2026-11-04T07:29:57.761+0000",
-        "summary": "New comment by Asitha Navaratne: @David Tidy proceeding with the assumption that the current active list of channels will be used: UK, US, Singapore, France, Germany, Italy...",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md"
-        ]
-      }
-    ]
+    "lastSyncedAt": "2026-11-11T17:08:20.993Z",
+    "lastCheckedAt": "2026-11-11T17:08:06.939Z",
+    "stale": false,
+    "pendingChanges": [],
+    "fieldsHashVersion": 2
   },
   "lastUpdated": "2026-11-07",
   "artifacts": {
