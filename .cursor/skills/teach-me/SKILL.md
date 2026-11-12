@@ -17,7 +17,7 @@ Always output this banner first:
 Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
-- [ ] Step 1: Read `.wiki/INDEX.md` and relevant `.wiki/` pages + ticket files in `.scratch/work/<TICKET-ID>/`
+- [ ] Step 1: Read `.wiki/INDEX.md` and relevant `.wiki/` pages + ticket files in `.scratch/work/<TICKET-ID>/`. Re-read the code under any `> [!unverified]` or `> [!contradicted]` callout in `.wiki/` before relying on that claim.
 - [ ] Step 2: Inspect live code files (if needed) to grab exact code snippets and line numbers
 - [ ] Step 3: Deliver the 4-Layer Zoom-In Walkthrough in connected plain English
 - [ ] Step 4: Perform JIT Wiki File-Back if any newly inspected module was missing from `.wiki/`

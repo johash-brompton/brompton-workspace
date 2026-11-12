@@ -1,9 +1,27 @@
+---
+category: domain
+repos:
+  - brompton-vsf
+verifiedCommit:
+  - brompton-vsf@0a068e28
+verifiedOn: 2026-11-11
+status: current
+tickets:
+  - BS-1400
+  - BS-1461
+  - BS-1516
+  - BS-3799
+  - BS-3800
+  - BS-3801
+  - BS-3803
+---
 # Find a Store (store locator)
 
 - **Repository**: `brompton-vsf`
 - **Branch**: `dev`
 - **Last Verified Commit**: `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`); the `useStoreFinder` helper and composable, their specs, and the StoreFinderDetails script re-read on `origin/dev` @ `5c262cf7` (`2026-11-11` lint)
 - **Last Updated**: `2026-10-27` (map-view breakpoint filed below). BS-1461 sheet phrases were committed on `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6` (full `b2a1d1b604e6119973a0c876af2dc6c983583105`, `2026-10-27 11:03:21 +0530`). `git diff 0a068e28 HEAD` for the layout files in section 7 was empty, so those line ranges still match `dev` @ `0a068e28`. See [ADR-002](../decisions/ADR-002-find-a-store-sheet-phrases.md).
+- **BS-1461 merge (`2026-11-10` lint)**: BS-1461 merged to `dev` as `524ef2c5` (PR #1810). The phrase files on `origin/dev` @ `dfd7c6d8` match the BS-1461 commit `b2a1d1b6` described below (see ADR-002).
 - **Scope**: The current store locator. Test-ride and contact forms are described only where they are mounted on this page.
 - **Live calls**: Randem Retail, Salesforce, Bloomreach, Google Maps, and BigCommerce were **not** called while writing this page. Request shapes below are what the website code sends.
 

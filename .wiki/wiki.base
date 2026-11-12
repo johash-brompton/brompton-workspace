@@ -1,0 +1,47 @@
+filters:
+  and:
+    - file.ext == "md"
+    - file.hasProperty("verifiedOn")
+properties:
+  file.name:
+    displayName: Page
+  note.category:
+    displayName: Category
+  note.status:
+    displayName: Status
+  note.verifiedOn:
+    displayName: Verified on
+  note.verifiedCommit:
+    displayName: Verified commit
+  note.repos:
+    displayName: Repos
+  note.tickets:
+    displayName: Tickets
+views:
+  - type: table
+    name: Oldest first
+    order:
+      - file.name
+      - category
+      - status
+      - verifiedOn
+      - verifiedCommit
+      - repos
+      - tickets
+    sort:
+      - property: verifiedOn
+        direction: ASC
+  - type: table
+    name: Needs a re-read
+    filters:
+      and:
+        - status != "current"
+    order:
+      - file.name
+      - status
+      - verifiedOn
+      - verifiedCommit
+      - tickets
+    sort:
+      - property: verifiedOn
+        direction: ASC

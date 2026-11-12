@@ -1,3 +1,15 @@
+---
+category: architecture
+repos:
+  - brompton-integrations
+verifiedCommit:
+  - brompton-integrations@edfdf56
+verifiedOn: 2026-11-12
+status: current
+tickets:
+  - BS-3892
+  - BS-3994
+---
 # Architecture Map — `brompton-integrations` (AWS Lambda, SAM, and Terraform)
 
 - **Repository**: `brompton-integrations`

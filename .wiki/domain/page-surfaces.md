@@ -1,3 +1,15 @@
+---
+category: domain
+repos:
+  - brompton-vsf
+verifiedCommit:
+  - brompton-vsf@0a068e28
+verifiedOn: 2026-10-27
+status: current
+tickets:
+  - BS-1461
+  - BS-3811
+---
 # Home, PLP, and article surfaces
 
 > **Verified**: `brompton-vsf` branch `dev` @ `0a068e28` (`0a068e281f008dd6860dc5165d2b8417fcaded02`). Page routes re-read 2026-10-21. The page-hero banner, hero height, and page-width shells were re-read 2026-10-27 on `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6` (`b2a1d1b604e6119973a0c876af2dc6c983583105`). Those files match the parent commit `0a068e28`.

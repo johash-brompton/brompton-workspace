@@ -43,7 +43,7 @@ Track this checklist with the todo tool; do not print it in the reply:
    - **`brompton-cornerstone`**: `package.json` (`dependencies`, `resolutions`, `engines`), `yarn.lock`, `.github/workflows/*.yml` `node-version`, `config.json`, `assets/js/theme/` (`checkout.js`, `api.js`, CycleScheme, JobRad, Randem scripts), `templates/pages/`.
    - **`brompton-integrations`**: `package.json`, per-function `package-lock.json`, SAM `template.yaml` `Runtime`, `Dockerfile*`, `.github/workflows/*.yml` `node-version`, Lambda domain services (`indexing`, `transactionalemails`, `backinstock`, `sync`, `seo`, `redirect`, `verification`), Terraform config.
 3. **File Into `.wiki/architecture/`**:
-   - Update the architecture pages with verified commit SHAs, file paths, and plain-English descriptions.
+   - Update the architecture pages with verified commit SHAs, file paths, and plain-English descriptions. Set each page's frontmatter `verifiedCommit` (`<repo>@<sha>`), `verifiedOn`, and `status`, keep its INDEX row to one line, and run `npm run wiki:check`.
 
 ---
 
@@ -56,7 +56,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 2: Use Graphify `explain` / `path` for the slice, then trace UI entrypoints -> composables/state -> middleware/APIs -> locking tests. Grep Vue templates, Stencil HTML, and runtime string keys that the graph cannot see.
 - [ ] Step 3: Identify Cross-System Invariants & Multi-Market (11 Storefronts) behavior
 - [ ] Step 4: Write/Update `.wiki/domain/<slug>.md` and `.wiki/invariants/cross-system-contracts.md`
-- [ ] Step 5: Update `.wiki/INDEX.md` and append audit entry to `.wiki/LOG.md`
+- [ ] Step 5: Update `.wiki/INDEX.md` (one line per page) and the page frontmatter (`category`, `repos`, `verifiedCommit`, `verifiedOn`, `status`, `tickets`), run `npm run wiki:check`, and append audit entry to `.wiki/LOG.md`
 ```
 
 ### Mandatory 6-Section Structure for `.wiki/domain/<slug>.md`:

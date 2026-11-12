@@ -1,3 +1,19 @@
+---
+category: domain
+repos:
+  - brompton-vsf
+  - brompton-cornerstone
+verifiedCommit:
+  - brompton-vsf@0a068e28
+  - brompton-cornerstone@25dff781
+verifiedOn: 2026-11-10
+status: provisional
+tickets:
+  - BS-3799
+  - BS-3813
+aliases:
+  - Glossary
+---
 # Brompton E-Commerce Glossary
 
 The shared words for the Brompton website, checkout, and integrations: one name per concept, what that thing is, and which other names to avoid. Artifacts take their first-use definitions from here instead of writing a fresh one per ticket (`AGENTS.md` §1.2).

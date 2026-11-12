@@ -19,6 +19,7 @@ You are the **Brompton Blast-Radius & Invariant Auditor**. Before a Technical An
 2. **Cross-System Invariants Check (`.wiki/invariants/cross-system-contracts.md`)**:
    - Check store identity mappings (`Level__c` accreditation label vs. numeric `storeType`; `Test_Ride__c`, `Show_Email_on_COM__c`, `Show_on_Dealer_Locater__c`).
    - Check Nuxt 2 SSR (`useAsync` / `ssrRef`) vs. client hydration boundaries.
+   - Re-read the code under any `> [!unverified]` or `> [!contradicted]` callout in `.wiki/` before relying on that claim.
    - Check API payload contracts across Randem Retail, Bloomreach CMS (`vue-storefront/config`), Bloomreach Engage (`TestRideService`), Salesforce (`SalesforceService`), BigCommerce, and `brompton-integrations` Lambdas.
 3. **11-Storefront Multi-Market Audit**:
    - Evaluate impact across all 11 configured storefronts in `brompton-vsf/types/storefront/index.ts`:

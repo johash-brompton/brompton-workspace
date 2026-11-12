@@ -1,3 +1,19 @@
+---
+category: decision
+repos:
+  - brompton-vsf
+verifiedCommit:
+  - brompton-vsf@0a068e28
+verifiedOn: 2026-11-10
+status: current
+tickets:
+  - BS-1443
+  - BS-1461
+  - BS-1544
+  - BS-2503
+aliases:
+  - ADR-002
+---
 # ADR-002 — Find a Store sheet phrases, with English filter and booking values
 
 - **Status**: Accepted as developer scope on 26 Oct 2026. This is not a Product confirmation. The 1 Sep 2026 acceptance criteria still say the copy is entirely in the local language. Present in the `brompton-vsf` working tree on top of `dev` @ `0a068e28` (full `0a068e281f008dd6860dc5165d2b8417fcaded02`). Not committed. **Update `2026-11-10` (`/wiki-lint`)**: merged to `dev` by PR #1810 (`524ef2c5`). On `origin/dev` @ `dfd7c6d8` the `lang/`, `StoreFinderForm`, `StoreFinderCF` and `StoreFinderBTRF` files match the BS-1461 commit `b2a1d1b6` exactly (`StoreFinderForm.vue:66-71` still wraps the bike-type name in `$t` and keeps `:value="bikeType.value"`). The lock spec `tests/unit/lang/findAStoreCopy.spec.ts` was removed on the branch before merge (`89ac964b`, "remove findAStoreCopy dictionary spec") and does not exist on `dev`, so no unit test now locks these phrases. Product confirmation is still absent.

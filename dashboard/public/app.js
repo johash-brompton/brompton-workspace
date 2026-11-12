@@ -3635,6 +3635,38 @@ function wikiBreadcrumbHtml(relPath, file) {
     </nav>`;
 }
 
+// Wiki pages open with YAML properties (scripts/check-wiki-frontmatter.mjs). The reader shows the
+// body and puts the properties in the rail, so the block never renders as text.
+function splitWikiFrontmatter(md = '') {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(md);
+  if (!m) return { props: null, body: md };
+  const props = {};
+  let listKey = null;
+  for (const line of m[1].split(/\r?\n/)) {
+    const item = /^\s+-\s*(.*)$/.exec(line);
+    if (item && listKey) { props[listKey].push(item[1].trim()); continue; }
+    const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
+    if (!kv) continue;
+    listKey = kv[2] ? null : kv[1];
+    props[kv[1]] = kv[2] ? kv[2].replace(/^\[(.*)\]$/, '$1').trim() : [];
+  }
+  return { props, body: md.slice(m[0].length) };
+}
+
+function wikiPropRows(props) {
+  if (!props) return '';
+  const text = (v) => escapeHtml(Array.isArray(v) ? v.join(', ') : String(v ?? ''));
+  return [
+    ['Status', props.status],
+    ['Verified on', props.verifiedOn],
+    ['Verified commit', props.verifiedCommit],
+    ['Tickets', props.tickets],
+  ]
+    .filter(([, v]) => v && (!Array.isArray(v) || v.length))
+    .map(([label, v]) => railRow(label, text(v)))
+    .join('');
+}
+
 function renderWikiRail(file, relPath) {
   const rail = document.getElementById('wikiRailPane');
   if (!rail) return;
@@ -3656,6 +3688,7 @@ function renderWikiRail(file, relPath) {
         ${file?.lineCount ? railRow('Lines', escapeHtml(String(file.lineCount))) : ''}
         ${file?.lastModified ? railRow('Modified', escapeHtml(formatDateTime(file.lastModified))) : ''}
         ${railRow('Access', state.activeWikiImmutable ? 'Read-only reference' : 'Editable')}
+        ${wikiPropRows(splitWikiFrontmatter(state.activeWikiContent).props)}
       </dl>
     </section>
     ${
@@ -3812,7 +3845,7 @@ function renderWikiViewInner() {
     </div>
     <div class="doc-surface">
       <div class="doc-reader-content">
-        ${renderMarkdown(state.activeWikiContent)}
+        ${renderMarkdown(splitWikiFrontmatter(state.activeWikiContent).body)}
       </div>
     </div>
   `;

@@ -49,6 +49,7 @@
     "implement-ticket": "build",
     "senior-review": "review",
     "stow-knowledge": "compound",
+    "capture": "compound",
     "wiki-lint": "compound",
     "evolve-workflow": "compound",
     "ship-workspace": "compound",

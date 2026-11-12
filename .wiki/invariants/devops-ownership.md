@@ -1,3 +1,23 @@
+---
+category: invariant
+repos:
+  - brompton-vsf
+  - brompton-cornerstone
+  - brompton-integrations
+  - workspace
+verifiedCommit:
+  - brompton-vsf@81ca1423
+  - brompton-cornerstone@8f8f586d
+  - brompton-integrations@a09f3b2
+verifiedOn: 2026-11-11
+status: provisional
+tickets:
+  - BS-3994
+  - SEC-1
+  - SEC-2
+  - SEC-3
+  - SEC-4
+---
 # DevOps Ownership Boundary (`devops-ownership.md`)
 
 - **Scope**: `brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`, and the installed company `sec-baseline` scanner

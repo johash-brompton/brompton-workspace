@@ -2,7 +2,8 @@
   "version": 1,
   "hooks": {
     "sessionStart": [
-      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
+      { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 },
+      { "command": "node scripts/hooks/session-hot-cache.mjs", "timeout": 5 }
     ],
     "sessionEnd": [
       { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }

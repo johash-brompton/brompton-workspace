@@ -1,3 +1,16 @@
+---
+category: architecture
+repos:
+  - brompton-cornerstone
+verifiedCommit:
+  - brompton-cornerstone@25dff781
+verifiedOn: 2026-11-10
+status: drifted
+tickets:
+  - BS-268
+  - BS-1189
+  - BS-3795
+---
 # Architecture Map — `brompton-cornerstone` (BigCommerce Stencil checkout)
 
 - **Repository**: `brompton-cornerstone`
@@ -119,5 +132,8 @@ Static code cannot establish that this logo is the live Largest Contentful Paint
 Re-verified on `dev` @ `50f418e1` (`2026-10-29`, BS-1189 technical analysis); the lines cited above are unchanged. No Jest test reads a Stencil template today: the specs under `assets/js/test-unit/theme/` exercise JavaScript modules only, and `jest.config.js` runs them in `jsdom`, so a template spec can parse the file with `fs.readFileSync` and `innerHTML`. ESLint skips `*.spec.js` (`grunt/eslint.js`), and `npx grunt check` runs ESLint, Jest, and Stylelint (`grunt/aliases.yml`). A push to `dev`, `stage`, or `main` runs `npx grunt check`, `npx stencil bundle --name bundle`, and `stencil push -a -d -c 1` against that environment's store (`.github/workflows/pull_request_push_bigcommerce.yml:11-17,88-100`), so a merged template change can be measured on the dev store without a browser override. The `playwright/tests` folder that `playwright.config.ts:14` points to does not exist on `origin/dev`. A single-run Lighthouse comparison on 29 October 2026 showed the hint raising the logo request from Medium to High while simulated mobile LCP moved by 8 ms, because render-blocking scripts and styles gate the first paint (`.scratch/work/BS-1189/lcp-measurement-plan.md` §5.1).
 
 Merged to `dev` as `8f8f586d` (`[BS-1189] - Add fetchpriority high to checkout header logo (#188)`); `templates/pages/checkout.html:59` on `origin/dev` @ `8f8f586d` carries `fetchpriority="high"` (re-read `2026-11-10`, `/wiki-lint`). Implemented 2026-10-30 (BS-1189): `brompton-cornerstone` @ `50f418e1` + working tree (BS-1189), branch `feature/BS-1189-checkout-logo-fetchpriority`. `templates/pages/checkout.html:59` now has `fetchpriority="high"` on `img#logoImage`; the text-logo branch is unchanged. No theme JavaScript or SCSS selects `#logoImage` or `.checkoutHeader-logo`. A temporary Jest spec went Red then Green and was deleted, so no template test remains. `npx grunt check` fails on about 9800 `linebreak-style` CRLF errors on a Windows checkout (`core.autocrlf=true`), on the untouched baseline too; ESLint passes with that one rule off. `stencil bundle --name bundle` succeeds. The local browser smoke was skipped, because checkout only runs on the BigCommerce dev store. Open: the dev-store before-and-after LCP medians (`lcp-measurement-plan.md` §5.2) are not recorded, and the Jira criterion "LCP under 2.5s" needs a human edit to match the measured acceptance. Replace the working-tree citation with the real SHA after the developer commits.
+
+> [!unverified] Whether the BS-1189 logo hint changes checkout LCP on the dev store (2026-11-10)
+> The dev-store before-and-after LCP medians (`lcp-measurement-plan.md` §5.2) are not recorded, and the one Lighthouse run moved simulated mobile LCP by 8 ms. Treat any LCP improvement from `fetchpriority="high"` as unmeasured until those medians exist.
 
 Subscription country matching and address-fill retry, updated 2026-11-07 (BS-3795 auto-sync), `brompton-cornerstone` @ `8f8f586d`. Jira shows BS-3795 Released in v25.42.0 through PRs #184 (`7c4cd041`) and #187 (`e508ee6a`), which fixed the German subscription step and did not add the `iso3` lookup change an earlier brief proposed. `localizedCountryName` and `displayedCountryMatches` (`assets/js/theme/custom/subscriptionValidate.js:3-20`) match a shipping-summary country by its English name or its browser-language name, and `assets/js/theme/checkout.js:309,361,369,398` call them. `queueSubscriptionAddressFill` (`checkout.js:153-176`, `subscriptionValidate.js:73-117`) retries the address fill up to 10 times, 150 ms apart, until the country and province options exist; a new `subscriptionValidate.spec.js` covers it. The `iso3` lookups are unchanged (`checkout.js:131`, `subscriptionValidate.js:29,83`), `limitShippingCountries` is now at `checkout.js:327`, and `lang/de.json` `checkout` still holds only `title`. The Austria half of BS-3795 has no recorded fix, because neither PR touches the country list, so it stays an open PO question.

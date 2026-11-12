@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { computeWindows, bucketOf, parseLog, ticketRegex, digestClaudeSession, findVault, ymd } from './daily-update-gather.mjs';
-import { renderNew, mergeNote, validateItems, hash } from './daily-update-note.mjs';
+import { renderNew, mergeNote, validateItems, hash, linkTickets, linkItems, ticketsIn, renderHub, mergeHub, writeHubs, devopsState } from './daily-update-note.mjs';
 
 const noon = (d) => new Date(`${d}T12:00:00`);
 
@@ -150,4 +150,96 @@ test('item validation rejects bad ids and multi-line text', () => {
   const errs = validateItems({ sections: { today: [{ id: 'Bad Id', text: 'x' }, { id: 'ok', text: 'a\nb' }, { id: 'ok', text: 'y' }] } });
   assert.equal(errs.length, 3);
   assert.equal(hash(' a '), hash('a'));
+});
+
+// ---------- ticket links and hub notes ----------
+const re = ticketRegex(['BS', 'SEC', 'CLEANUP']);
+const JIRA = 'https://brompton.atlassian.net/browse/BS-1461';
+
+test('bare ticket ids become Obsidian links; links and code spans stay as they are', () => {
+  assert.equal(linkTickets('BS-3806 and SEC-CVE-2026-111497 wait', re), '[[BS-3806]] and [[SEC-CVE-2026-111497]] wait');
+  assert.equal(linkTickets(`[[BS-1461]] ([Jira](${JIRA})): done`, re), `[[BS-1461]] ([Jira](${JIRA})): done`);
+  assert.equal(linkTickets(`[BS-1461](${JIRA}): old style`, re), `[BS-1461](${JIRA}): old style`);
+  assert.equal(linkTickets('see `BS-9` then CLEANUP-1', re), 'see `BS-9` then [[CLEANUP-1]]');
+  const items = linkItems({ date: 'd', sections: { today: [{ id: 't-x', text: 'BS-1 next' }] } }, re);
+  assert.equal(items.sections.today[0].text, '[[BS-1]] next');
+  assert.deepEqual(items.sections.yesterday, []);
+});
+
+test('hub tickets come from the note body, not the footer or code spans', () => {
+  const note = '- [[BS-1461]] ([Jira](x)): a ^y-bs-1461\n- see `BS-9`\n- SEC-2 too\n%% daily-update: y-bs-1461=00000000 q-bs-777=11111111 %%';
+  assert.deepEqual(ticketsIn(note, re), ['BS-1461', 'SEC-2']);
+});
+
+const manifest = (over = {}) => ({ ticketId: 'BS-1461', title: 'Add missing translations: find a store', workflowStage: 'BLOCKED_ON_PO',
+  openPoQuestionsCount: 3, workingFallbackAvailable: true, requirementsSummary: { total: 7, green: 6, red: 1 }, lastUpdated: '2026-11-12', ...over });
+const facts = (over = {}, id = 'BS-1461') => ({ id, dir: path.join(os.tmpdir(), 'ws', id), manifest: manifest(over) });
+
+test('a new hub has owned frontmatter, a hashed generated block and an empty My notes section', () => {
+  const text = renderHub(facts(), '2026-11-13T09:00');
+  assert.ok(text.startsWith(['---', 'ticket: BS-1461', 'title: "Add missing translations: find a store"', 'stage: BLOCKED_ON_PO',
+    `jira: ${JIRA}`, 'openPoQuestions: 3', 'devops: none', 'updated: 2026-11-13T09:00', 'tags: [ticket]', '---'].join('\n')));
+  assert.match(text, /%% ticket-hub start [0-9a-f]{8}: .*%%\n## Status\n- Stage: `BLOCKED_ON_PO`/);
+  assert.ok(text.includes('- Open PO questions: 3, with a working fallback'));
+  assert.ok(text.includes(`- Jira: [BS-1461](${JIRA})`));
+  assert.match(text, /- Workspace: \[ticket folder\]\(file:\/\/\//);
+  assert.ok(text.trimEnd().endsWith('## My notes'));
+  const sec = renderHub(facts({ workflowStage: 'REFINING', devops: { owned: 'shared', approvedBy: null } }, 'SEC-2'), 's');
+  assert.ok(!/^jira:/m.test(sec) && !sec.includes('- Jira:'), 'workspace-only tickets have no Jira link');
+  assert.match(sec, /devops: "shared paths, ask DevOps first"/);
+  assert.match(renderHub({ id: 'BS-5', dir: 'x', manifest: null }, 's'), /stage: untracked[\s\S]*no workspace folder yet/);
+});
+
+test('a re-run rebuilds the generated block and owned keys but never My notes or extra keys', () => {
+  let text = renderHub(facts(), '2026-11-13T09:00');
+  text = text.replace('tags: [ticket]', 'tags: [ticket]\naliases: [find a store copy]').replace('## My notes\n', '## My notes\n- PO said Friday.\n');
+  const same = mergeHub(text, facts(), '2026-11-13T10:00');
+  assert.equal(same.status, 'unchanged');
+  assert.equal(same.changed, false);
+  const r = mergeHub(text, facts({ workflowStage: 'READY_FOR_TECH_SPEC', openPoQuestionsCount: 0 }), '2026-11-13T15:40');
+  assert.equal(r.status, 'updated');
+  assert.ok(r.text.includes('stage: READY_FOR_TECH_SPEC') && r.text.includes('openPoQuestions: 0'));
+  assert.ok(r.text.includes('- Stage: `READY_FOR_TECH_SPEC`'));
+  assert.ok(r.text.includes('updated: 2026-11-13T15:40'));
+  assert.ok(r.text.includes('aliases: [find a store copy]') && r.text.includes('- PO said Friday.'));
+  assert.equal(mergeHub(r.text, facts({ workflowStage: 'READY_FOR_TECH_SPEC', openPoQuestionsCount: 0 }), 'later').status, 'unchanged');
+});
+
+test('an edited generated block is kept and a deleted one stays deleted, while frontmatter still refreshes', () => {
+  const text = renderHub(facts(), '2026-11-13T09:00');
+  const edited = text.replace('- DevOps: none', '- DevOps: none (checked with Sam)');
+  const k = mergeHub(edited, facts({ workflowStage: 'REFINING' }), '2026-11-13T11:00');
+  assert.equal(k.status, 'kept');
+  assert.ok(k.text.includes('(checked with Sam)') && k.text.includes('stage: REFINING') && k.text.includes('updated: 2026-11-13T11:00'));
+  const s = text.indexOf('%% ticket-hub start');
+  const e = text.indexOf('%% ticket-hub end %%') + '%% ticket-hub end %%'.length;
+  const d = mergeHub(text.slice(0, s) + text.slice(e), facts(), '2026-11-13T11:00');
+  assert.equal(d.status, 'skipped');
+  assert.ok(!d.text.includes('ticket-hub start'));
+  const crlf = mergeHub(text.replace(/\n/g, '\r\n'), facts({ workflowStage: 'REFINING' }), 'x');
+  assert.ok(!/[^\r]\n/.test(crlf.text));
+});
+
+test('devops state reads the manifest block', () => {
+  assert.equal(devopsState({}), 'none');
+  assert.equal(devopsState({ devops: { owned: true, approvedBy: null } }), 'owned paths, awaiting DevOps sign-off');
+  assert.equal(devopsState({ devops: { owned: true, approvedBy: 'Sam' } }), 'approved by Sam');
+});
+
+test('writeHubs creates one hub per mentioned ticket and leaves unchanged hubs untouched', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-'));
+  fs.mkdirSync(path.join(ws, '.scratch', 'work', 'BS-1461'), { recursive: true });
+  fs.writeFileSync(path.join(ws, '.scratch', 'work', 'BS-1461', 'manifest.json'), JSON.stringify(manifest()));
+  fs.writeFileSync(path.join(ws, '.scratch', 'work', 'BS-1461', 'brief.md'), '# brief');
+  const ticketsDir = path.join(ws, 'vault', 'Tickets');
+  const note = renderNew(linkItems(base(), re), '09:00').text;
+  const first = writeHubs(note, { ticketsDir, workspace: ws, stamp: '2026-11-13T09:00', re });
+  assert.deepEqual(first.created, ['BS-1461', 'SEC-1']);
+  const hub = fs.readFileSync(path.join(ticketsDir, 'BS-1461.md'), 'utf8');
+  assert.ok(hub.includes('[brief](file://') && !hub.includes('[PO questions]'));
+  const dry = writeHubs(note.replace(' ^q-sec-1', ' and CLEANUP-1 ^q-sec-1'), { ticketsDir, workspace: ws, stamp: 'later', re, dry: true });
+  assert.deepEqual(dry.created, ['CLEANUP-1']);
+  assert.ok(!fs.existsSync(path.join(ticketsDir, 'CLEANUP-1.md')), 'a dry run writes nothing');
+  assert.deepEqual(writeHubs(note, { ticketsDir, workspace: ws, stamp: 'later', re }).unchanged, ['BS-1461', 'SEC-1']);
+  assert.equal(fs.readFileSync(path.join(ticketsDir, 'BS-1461.md'), 'utf8'), hub);
 });

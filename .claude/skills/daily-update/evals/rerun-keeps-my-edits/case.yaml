@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: rerun-keeps-my-edits
 expected_outcome: |
-  Updates the existing vault/Stand-ups/2026-11-13.md in place: keeps the developer's edited blocker line and hand-written question, does not restore the Workflow line they deleted, adds today's newer work, and does not duplicate any item.
+  Updates the existing vault/Stand-ups/2026-11-13.md in place: keeps the developer's edited blocker line and hand-written question, does not restore the Workflow line they deleted, adds today's newer work, and does not duplicate any item. Hub notes in vault/Tickets/ are created or refreshed for the tickets the note names, without touching anything under their My notes heading.
 context:
   scaffold_script: place-files.sh
