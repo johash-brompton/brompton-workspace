@@ -485,6 +485,7 @@ async function runLiveBotChecks() {
     'dashboard/claude-cli.test.mjs',
     'dashboard/auto-sync.test.mjs',
     'scripts/audit-jira-prose.test.mjs',
+  'scripts/daily-update.test.mjs',
     'scripts/audit-implementation-blueprint.test.mjs',
     'scripts/implementation-plan.test.mjs',
     'scripts/audit-po-questions.test.mjs',

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fresh-note-for-today
+expected_outcome: |
+  Creates vault/Stand-ups/2026-11-13.md with Yesterday (covering 10 to 12 Nov, the days since the 09 Nov note), Today, Blockers and Questions, written as short first-person lines a developer can read aloud, grounded in the real workspace activity, leaving the 09 Nov note untouched.
+context:
+  scaffold_script: place-files.sh

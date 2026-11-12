@@ -37,6 +37,7 @@
   ],
   "skillStages": {
     "bearings": "orient",
+    "daily-update": "orient",
     "teach-me": "orient",
     "extract-architecture": "orient",
     "grill-ticket": "refine",

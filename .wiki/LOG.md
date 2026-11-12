@@ -1421,3 +1421,10 @@
 - **Why**: when the parser could not follow a command (parentheses, backticks), the AWS guard's fallback matched "AWS CLI writes" case-insensitively and denied a harmless note edit. The fallback now matches only the lowercase CLI names.
 - **Layer 3 Files Updated**: `scripts/hooks/aws-policy.mjs`, `scripts/hooks/aws-policy.test.mjs`.
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75)
+
+## [2026-11-13] evolve | Add `/daily-update` to write the stand-up note in the Obsidian vault
+- **Mode**: `feature`
+- **Why**: the developer works several tickets in parallel agent chats and loses track of what moved before stand-up. `/daily-update` rebuilds Yesterday (since the day after the last note), Today (local midnight to now), Blockers and Questions from manifests, `.wiki/LOG.md`, dashboard todos, git and PRs, Claude Code and Cursor transcripts, and Jira (read-only), and writes `Stand-ups/<date>.md` in the vault. Re-runs merge by Obsidian block id plus a hidden hash footer, so edited lines stay, deleted lines stay deleted, and cleared blockers are stamped resolved.
+- **Layer 3 Files Updated**: `.cursor/skills/daily-update/` (SKILL.md and three eval cases), `scripts/daily-update-gather.mjs`, `scripts/daily-update-note.mjs`, `scripts/daily-update.test.mjs`, `scripts/verify-workspace.mjs`, `AGENTS.md` (§1.1, §6), `README.md`, `USAGE_GUIDE.md`, `.wiki/workflow.json` (`orient` stage).
+- **Evals**: iteration 1 passed 95% of assertions with the skill and 73% without (3 cases). Reviewer feedback was empty. Fixed afterwards: backfill `updated` stamp, `--help`, ticket ids on grouped lines.
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75)
