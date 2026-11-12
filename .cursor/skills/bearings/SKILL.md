@@ -19,6 +19,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 2: Read `.wiki/INDEX.md` and the latest 3 entries in `.wiki/LOG.md`
 - [ ] Step 3: Check if live repositories (`brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`) are present in workspace
 - [ ] Step 4: Output the 4-Part Colleague Bearings Digest
+- [ ] Step 5: Refresh the hot cache with `node scripts/hot-cache.mjs`
 ```
 
 ---
@@ -39,3 +40,8 @@ First, if any manifest has `jiraSync.stale === true`, open with a **"Jira Update
 
 ### 4. Suggested Next Command
 - Give 2–3 exact slash commands the user can run next. Put `/sync-ticket BS-XXXX` first for any ticket with a Jira update (e.g., `/refine-story BS-XXXX`, `/triage-bug BS-XXXX` for Bug tickets, `/technical-analysis BS-XXXX`, `/teach-me BS-XXXX`).
+
+---
+
+## 4. Refresh the Hot Cache
+After the digest, run `node scripts/hot-cache.mjs`. It rewrites `.scratch/hot.md`, a page of at most 40 lines with the tickets in flight, blockers and open asks, today's planned to-dos, and the next command, built from the same manifests and dashboard to-dos you just read. That page is git-ignored and belongs to this developer. It is the only file `/bearings` writes, and the script writes it, not you. A new chat can read it instead of running `/bearings` again, and the opt-in SessionStart hook shows it at the start of every chat when `BROMPTON_SESSION_CONTEXT=1`. If the script fails, say so in one line and leave the digest as it is.

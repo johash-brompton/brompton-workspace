@@ -27,7 +27,7 @@ Compare all input artefacts in strict chronological and specificity order:
 2. **Epic `Feature Descriptions` vs. `Story Description`** — In Brompton Epics, the PO often edits `Feature Descriptions` (for example, to drop numbered assumptions), whereas `Story Description` is often left as an unedited creation snapshot. Always flag when an assumption was dropped from `Feature Descriptions`!
 3. **Developer & Tech Lead Comments** — Check comments (for example, a tech lead comment with architectural guidance) and note where they align with or contradict the written Acceptance Criteria.
 4. **The Epic's HTML Prototype** — Treat prototype screens as visual reference only; explicit ticket exclusions override prototype leftovers (such as a remembered state that a sibling story drops).
-5. **Live Codebase Reality** (`.wiki/` and `brompton-vsf` / `brompton-cornerstone` / `brompton-integrations`) — Verify whether assumed APIs, fields, and routes actually exist.
+5. **Live Codebase Reality** (`.wiki/` and `brompton-vsf` / `brompton-cornerstone` / `brompton-integrations`) — Verify whether assumed APIs, fields, and routes actually exist. Re-read the code under any `> [!unverified]` or `> [!contradicted]` callout in `.wiki/` before relying on that claim.
 
 ### Step 2: Classify Every Scenario into the 3 Buckets
 - **Bucket A — Straightforward & Settled (Auto-Resolved)**:

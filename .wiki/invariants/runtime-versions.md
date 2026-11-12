@@ -1,3 +1,20 @@
+---
+category: invariant
+repos:
+  - brompton-vsf
+  - brompton-cornerstone
+  - brompton-integrations
+  - external
+verifiedCommit:
+  - brompton-vsf@0a068e28
+  - brompton-cornerstone@7c4cd041
+  - brompton-integrations@edfdf56
+verifiedOn: 2026-11-11
+status: current
+tickets:
+  - BS-3892
+  - SEC-CVE-2026-111497
+---
 # Node.js Runtime Versions & Brotli Decode Paths (`runtime-versions.md`)
 
 - **Scope**: `brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`, AWS Lambda managed runtimes, Alokai (Vue Storefront Cloud) Docker builds
@@ -27,6 +44,9 @@ This page records the Node line each deployed component runs, and every place th
 - **vsf Node 22 upgrade (`2026-11-10`, `/wiki-lint`)**: `brompton-vsf` `36a39ac5` (`update node version to 22 (#1806)`, 26 Oct 2026, merged by `7a58289a`) moves both Alokai Dockerfiles, every workflow `node-version`, `README.md` and `package.json` `engines` from 18 to 22. The three vsf rows above were re-read on `origin/dev` @ `dfd7c6d8`. Whether the running Alokai deployment has been rebuilt on the new image was not checked. The remaining Node 18 rows are the `indexing` Lambdas; the SEO row is 22 on `origin/dev` (note above), and cornerstone theme CI stays on 16.
 - **Indexing dev deploy**: The six indexing functions are created only when `ENVIRONMENT` is not `dev` (`indexing/template.yaml:71`, condition on each function). `indexing/samconfig.toml` `[dev]` passes `ENVIRONMENT="dev"` (`:23`). `[uat]` passes `uat` (`:35`) and `[prod]` passes `prod` (`:47`). A development deploy does not create those functions. UAT is the first config that does.
 - **`transactionalemails` also has a Python Lambda.** `HealthCheckFunction` is inline code on `python3.13` (`transactionalemails/template.yaml:120-135`). The order-email Lambda in that stack is `nodejs22.x` (`transactionalemails/template.yaml:265`). Re-read on `2026-10-27` during BS-3892 verification.
+
+> [!unverified] Whether the running Alokai deployment was rebuilt on the Node 22 image (2026-11-10)
+> The vsf rows above say Node 22 because the repository moved there in `36a39ac5`. Nobody read the deployed image, so re-check the Alokai deployment before telling anyone production runs Node 22.
 
 ---
 

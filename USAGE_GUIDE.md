@@ -51,7 +51,7 @@ npm run setup
 ```
 *(On Windows PowerShell, `.\scripts\setup-workspace.ps1` runs the same Node script.)*
 
-It does five things. It mirrors `.cursor/skills/` and `.cursor/agents/` into `.claude/` so Claude Code finds the same skills and subagents. It installs the safety and telemetry hooks for Cursor (`.cursor/hooks.json`). Claude Code reads the tracked `.claude/settings.json`, which runs the same four scripts: `guard-shell.mjs` blocks `git commit`, `git push`, `gh pr` writes, and mutating Jira calls in product repositories, and it lets agents read AWS through the `aws` CLI but denies every AWS change (a read that returns a secret or downloads data asks you first); `guard-scope.mjs` keeps `.wiki/raw/` immutable, holds scout bot runs to `.wiki/` and `.scratch/work/`, and in every run mode denies a write to a DevOps-owned path until the ticket records DevOps approval (it asks first on a shared path); `guard-mcp.mjs` blocks Jira, Confluence, and GitHub writes made through MCP; and `agent-telemetry.mjs` drives the dashboard robot. Each script answers in the schema of the tool that called it. In the workspace repo it lets agents commit on a feature branch, push it, and open or merge a PR, but never commit on or push `main`, and never force-push. When `.git/` is present, it installs local `post-merge` and `post-checkout` Git hooks so every future `git pull` re-syncs `.claude/` and `.cursor/hooks.json` automatically. It writes the Graphify MCP config for both tools from `scripts/mcp.template.json`, using the paths on your machine, and adds the Atlassian remote MCP to `.mcp.json` so Claude Code can read Jira. Sign in once with `/mcp` in a `claude` terminal (Cursor keeps its own Atlassian connection). It also reports which product repositories it found. When none are present, the workflow still runs from `.wiki/` alone.
+It does five things. It mirrors `.cursor/skills/` and `.cursor/agents/` into `.claude/` so Claude Code finds the same skills and subagents. It installs the safety and telemetry hooks for Cursor (`.cursor/hooks.json`). Claude Code reads the tracked `.claude/settings.json`, which runs the same four scripts: `guard-shell.mjs` blocks `git commit`, `git push`, `gh pr` writes, and mutating Jira calls in product repositories, and it lets agents read AWS through the `aws` CLI but denies every AWS change (a read that returns a secret or downloads data asks you first); `guard-scope.mjs` keeps `.wiki/raw/` immutable, holds scout bot runs to `.wiki/` and `.scratch/work/`, and in every run mode denies a write to a DevOps-owned path until the ticket records DevOps approval (it asks first on a shared path); `guard-mcp.mjs` blocks Jira, Confluence, and GitHub writes made through MCP; and `agent-telemetry.mjs` drives the dashboard robot. A fifth script, `session-hot-cache.mjs`, runs when a chat starts and prints nothing unless you opt in (Stage 1). Each script answers in the schema of the tool that called it. In the workspace repo it lets agents commit on a feature branch, push it, and open or merge a PR, but never commit on or push `main`, and never force-push. When `.git/` is present, it installs local `post-merge` and `post-checkout` Git hooks so every future `git pull` re-syncs `.claude/` and `.cursor/hooks.json` automatically. It writes the Graphify MCP config for both tools from `scripts/mcp.template.json`, using the paths on your machine, and adds the Atlassian remote MCP to `.mcp.json` so Claude Code can read Jira. Sign in once with `/mcp` in a `claude` terminal (Cursor keeps its own Atlassian connection). It also reports which product repositories it found. When none are present, the workflow still runs from `.wiki/` alone.
 
 To pull workflow, `.wiki/`, and ticket updates from teammates at any time without losing local uncommitted ticket edits, run:
 
@@ -186,6 +186,7 @@ flowchart LR
   /bearings
   ```
 - **What You Get**: Reads the Jira state the last sync left in each manifest, with no Jira call, and opens with a **"Jira Updates Detected (Action Needed)"** callout if any refined ticket has unread Jira comments or edits. If the last sync failed or ran before today, it tells you to click **Sync now** in the bell. Then gives a 30-second summary of all active tickets in `.scratch/work/`, which requirements are `GREEN` vs. `RED` (blocked on Product), `.wiki/` health, and the exact recommended build order.
+- **Hot cache**: `/bearings` and `/daily-update` finish by running `node scripts/hot-cache.mjs`, which rewrites `.scratch/hot.md`. The page holds at most 40 lines: tickets in flight with their stage, blockers and open asks, today's planned to-dos, and the next command to run. Git ignores it, and the script replaces it on every run, so edits do not last. To start every new chat with it, set `BROMPTON_SESSION_CONTEXT=1` in your environment (for Claude Code you can also put it under `env` in `.claude/settings.local.json`) and run `npm run setup` once so Cursor's `.cursor/hooks.json` picks up the hook. It is off by default because whatever a hook prints becomes model context in every chat. The agent still opens the files before it cites anything the page says.
 
 ---
 
@@ -375,7 +376,18 @@ After finishing a refinement or implementation:
   ```
 - **What They Do**:
   - `/stow-knowledge` folds new code citations, edge cases, and ADRs from `.scratch/work/<TICKET-ID>/` into `.wiki/` and logs the operation in `.wiki/LOG.md`. It adds settled terms to `.wiki/domain/GLOSSARY.md`, and it writes an ADR from `adr.template.md` only when a decision is hard to reverse, surprising without context, and the result of a real trade-off. When the local graph exists, it also records the verified nodes with `graphify save-result` and `graphify reflect` under `.scratch/graphify/`.
-  - `/wiki-lint` checks `git diff` between the commit SHA recorded in `.wiki/INDEX.md` and `HEAD`, flagging and updating any `.wiki/` page whose underlying source files were modified by teammates. It also compares Graphify `built_at_commit` with those SHAs and surfaces stale graph lessons.
+  - `/wiki-lint` runs `npm run wiki:check`, then checks `git diff` between each page's `verifiedCommit` and `HEAD`, flagging and updating any `.wiki/` page whose underlying source files were modified by teammates. It also compares Graphify `built_at_commit` with those SHAs, surfaces stale graph lessons, lists claims marked `[!unverified]` or `[!contradicted]`, and reports what a `LOG.md` fold would move.
+
+### Reading the Wiki in Obsidian
+Open the `.wiki/` folder as an Obsidian vault (Open folder as vault). The links are ordinary relative Markdown links, so the graph view and the backlinks pane work straight away: open an ADR and the backlinks pane lists every page that cites it. Obsidian keeps its own settings in `.wiki/.obsidian/`, which git ignores.
+
+Obsidian shows each page's properties at the top: `category`, `repos`, `verifiedCommit` (the commit the page's citations rest on, as `repo@sha`), `verifiedOn` (the last day someone checked the page against the code), `status` (`current`, `drifted`, or `provisional`), and `tickets`. Open `wiki.base` for a table of every page with the oldest check first, and a second view of the pages that need a re-read. `/wiki-lint`, `/stow-knowledge`, and `/extract-architecture` keep these properties current, and `npm test` fails when one is missing or malformed. `INDEX.md` keeps one line per page, so any fact that matters lives in the page body.
+
+When a page holds a claim nobody could confirm, the claim sits under a callout such as `> [!unverified] Whether the running Alokai deployment was rebuilt on the Node 22 image (2026-11-10)`. Agents re-read the code before they rely on it, and `npm run wiki:check` lists every one.
+
+`LOG.md` grows with every run. `npm run wiki:fold` shows which entries are older than the first day of last month, and `npm run wiki:fold -- --apply` moves them unchanged into `.wiki/log/YYYY-MM.md`, leaving one summary line per month. Run it when `LOG.md` has no uncommitted edits, then ship the change with `/ship-workspace`.
+
+`.wiki/raw/` also holds the files `/capture` copied from your vault inbox (see Housekeeping below). Each is named `YYYY-MM-DD-<slug>-<sha8>.<ext>`, and `.wiki/raw/_captured.json` records where it came from.
 
 ---
 
@@ -405,9 +417,20 @@ Every refinement, sync, and wiki file-back leaves files changed in this workspac
 
 ### Housekeeping: Write Your Stand-up Note (`/daily-update`)
 When you work across several tickets and agent chats at once, it is hard to remember at stand-up what moved where. Run this from an IDE chat at any time of day. `node scripts/daily-update-gather.mjs` collects the facts read-only: ticket stages, `.wiki/LOG.md` entries, dashboard todos, your commits and PRs, and a digest of every Claude Code and Cursor chat since your last note. The skill also reads your assigned Jira issues. It then writes four short lists into `Stand-ups/<date>.md` in your Obsidian vault. **Yesterday** covers everything since the day after your previous note, so a Monday covers Friday. **Today** covers midnight to now and grows each time you run it. **Blockers** names who has to clear each one, and **Questions** are the decisions you want from someone. `node scripts/daily-update-note.mjs` merges each run into the note. It refreshes lines you have not touched, leaves edited lines alone, never brings back a line you deleted, and marks cleared blockers as resolved. The vault is found automatically under your OneDrive or Documents folder. Set `DAILY_UPDATE_VAULT` (and `DAILY_UPDATE_FOLDER`, default `Stand-ups`) to override it.
+
+Every run also writes a hub note, `Tickets/<ID>.md` beside your `Stand-ups/` folder, for each ticket the note mentions. Stand-up lines link the hub (`[[BS-1461]] ([Jira](...)):`), so the backlinks pane on a hub lists every stand-up that mentioned the ticket, which tells you when it got stuck. The script rebuilds the hub's frontmatter (`ticket`, `stage`, `jira`, `openPoQuestions`, `devops`, `updated`) and its Status block from the ticket's `manifest.json`. If you edit the Status block, later runs leave it as you wrote it, and if you delete it, it stays deleted. Write your own notes under `## My notes`, which the script creates once and never touches again. Set `DAILY_UPDATE_TICKETS_FOLDER` to use another folder name. The run ends by refreshing `.scratch/hot.md` (Stage 1).
 - **Recommended Model**: Tier Fast
 ```text
 /daily-update
+```
+
+### Housekeeping: File Meeting Notes and Decisions (`/capture`)
+Decisions often get made in a refinement call, a Slack thread, or a quick word with the tech lead, and never reach Jira or the wiki. Drop the note, a pasted thread, or a PDF into `Inbox/` in your Obsidian vault, then run this from an IDE chat. `node scripts/capture-inbox.mjs --dry-run` lists what is new. It recognises files already captured by their content hash, even after a rename, and refuses text files that look like they hold a token or key. The skill shows you the list and waits for your yes, because captured files are committed with the wiki and can never be edited afterwards.
+
+On your yes, it copies each file unchanged into `.wiki/raw/` as `YYYY-MM-DD-<slug>-<hash>.<ext>` and records the original name, date, and sha256 in `.wiki/raw/_captured.json`. Your inbox is never changed, so clear it yourself when you like. For each new source it writes `.scratch/work/_capture/<date>-<slug>.md`, with what the note says, what the code does at a cited commit, and what it recommends in separate sections. The proposal lists the wiki pages, ADRs, glossary entries, and `po-questions.md` answers the note implies, and quotes the line each one rests on. The skill applies none of them. Approve the rows you agree with, then run `/stow-knowledge` or make the edit. When a note answers a Product Owner question, record that answer in Jira yourself so the next sync sees it. The skill finds the vault the same way `/daily-update` does (`DAILY_UPDATE_VAULT` overrides it), and `--inbox <folder>` picks a different folder name.
+- **Recommended Model**: Tier Standard
+```text
+/capture
 ```
 
 ---
@@ -436,4 +459,5 @@ Skills name a capability tier. You pick the concrete model in whichever tool you
 | `/security-scan` | **Standard** | Grouping a large first scan into fix units | Not needed |
 | `/ship-workspace` | **Fast** | Rarely needed | Not needed |
 | `/daily-update` | **Fast** | Rarely needed | Not needed |
+| `/capture` | **Standard** | A long transcript that touches several tickets or wiki pages | Not needed |
 | `/evolve-workflow` | **Standard** | Full-workspace retrospective across 5+ tickets | Designing a complex new multi-agent sub-pipeline |

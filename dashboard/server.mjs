@@ -1078,7 +1078,9 @@ async function loadWikiAndLayer3Health() {
       title: f.title,
       lineCount: f.lineCount,
       lastModified: f.lastModified,
+      // Skip the YAML properties block at the top of a wiki page (scripts/check-wiki-frontmatter.mjs).
       preview: f.content
+        .replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
         .split(/\r?\n/)
         .filter((l) => l.trim() && !l.startsWith('#') && !l.startsWith('>'))
         .slice(0, 2)

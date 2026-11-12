@@ -13,6 +13,8 @@
     "dashboard": "node dashboard/server.mjs",
     "graph": "node scripts/graphify-sync.mjs",
     "galaxy": "node scripts/galaxy-build.mjs",
+    "wiki:check": "node scripts/check-wiki-frontmatter.mjs",
+    "wiki:fold": "node scripts/wiki-log-fold.mjs",
     "jira-prose:audit": "node scripts/audit-jira-prose.mjs --all",
     "test:jira-prose-audit": "node --test scripts/audit-jira-prose.test.mjs",
     "prose:audit": "node scripts/audit-prose-tells.mjs --all",

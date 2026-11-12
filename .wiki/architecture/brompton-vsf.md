@@ -1,3 +1,17 @@
+---
+category: architecture
+repos:
+  - brompton-vsf
+verifiedCommit:
+  - brompton-vsf@0a068e28
+verifiedOn: 2026-11-11
+status: current
+tickets:
+  - BS-1461
+  - BS-3800
+aliases:
+  - VSF
+---
 # Architecture Map — `brompton-vsf` (Alokai / Vue Storefront 2)
 
 - **Repository**: `brompton-vsf`

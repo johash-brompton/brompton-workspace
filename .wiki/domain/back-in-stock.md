@@ -1,3 +1,14 @@
+---
+category: domain
+repos:
+  - brompton-integrations
+verifiedCommit:
+  - brompton-integrations@a09f3b2b
+verifiedOn: 2026-11-09
+status: current
+tickets:
+  - SEC-1
+---
 # Back in Stock (brompton-integrations `backinstock`)
 
 - **Verified Codebase**: `brompton-integrations` `origin/dev` @ `a09f3b2b` (`2026-11-09`, HEAD == origin/dev). Filed back JIT during SEC-1 (form-data advisory).

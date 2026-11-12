@@ -1,3 +1,14 @@
+---
+category: architecture
+repos:
+  - workspace
+verifiedCommit: []
+verifiedOn: 2026-10-29
+status: current
+tickets: []
+aliases:
+  - Brommie
+---
 # Dashboard robot rendering contract
 
 Brommie is the local engineering dashboard's 3D companion. The page loads Three.js r186 (`three@0.186.1`) through `/vendor/three/build/three.module.js` and `/vendor/three/addons/`. `dashboard/three-vendor.mjs` resolves those URLs only inside `node_modules/three/build` and `node_modules/three/examples/jsm`.

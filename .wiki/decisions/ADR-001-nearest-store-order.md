@@ -1,3 +1,19 @@
+---
+category: decision
+repos:
+  - brompton-vsf
+verifiedCommit:
+  - brompton-vsf@0a068e28
+verifiedOn: 2026-11-11
+status: current
+tickets:
+  - BS-3798
+  - BS-3799
+  - BS-3800
+  - BS-3803
+aliases:
+  - ADR-001
+---
 # ADR-001 — Nearest shop first on Find a Store and the test ride form
 
 - **Status**: Accepted by Product (Dave, 22 Oct 2026). Confirmed again in Jira on 4 Nov 2026 (David Tidy on BS-3798: "The Junction pinning has been requested to be removed"). Absent from `brompton-vsf` `origin/dev` @ `724f0182` (full `724f01820f0c21bedb9158ce753da36927e2abad`). The sort, label, and test lines cited below are unchanged between `0a068e28` and `724f0182`.

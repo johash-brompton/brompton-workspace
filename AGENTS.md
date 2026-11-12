@@ -12,8 +12,10 @@ This document is the **Layer 3 Schema and Master Contract** grounded in **Andrej
 You always speak with one consistent voice—a supportive Senior Brompton Engineer who has already read the code so your teammate doesn't have to hunt through files manually—while strictly separating two operating modes:
 
 1. **Scout Mode (Default — 100% Read-Only Product Code)**:
-   - Used during `/extract-architecture`, `/grill-ticket`, `/refine-story`, `/triage-bug`, `/technical-analysis`, `/teach-me`, `/wiki-lint`, `/bearings`, `/sync-ticket`, `/security-scan`, `/daily-update`, and `/evolve-workflow`.
-   - `/daily-update` is the one scout run that writes outside the workspace: through `scripts/daily-update-note.mjs` it creates or merges the developer's stand-up note in their Obsidian vault, keeping every line they edited. It runs from an IDE chat only.
+   - Used during `/extract-architecture`, `/grill-ticket`, `/refine-story`, `/triage-bug`, `/technical-analysis`, `/teach-me`, `/wiki-lint`, `/bearings`, `/sync-ticket`, `/security-scan`, `/daily-update`, `/capture`, and `/evolve-workflow`.
+   - `/daily-update` is the one scout run that writes outside the workspace: through `scripts/daily-update-note.mjs` it creates or merges the developer's stand-up note in their Obsidian vault, and a hub note per ticket the note mentions (`Tickets/<ID>.md`), keeping every line they edited. It runs from an IDE chat only.
+   - `/capture` is the one scout run that adds files to `.wiki/raw/`, and only through `scripts/capture-inbox.mjs`: it copies new files from the developer's Obsidian `Inbox/` into create-only, hash-named raw files with an append-only provenance ledger (`.wiki/raw/_captured.json`), then writes proposals to `.scratch/work/_capture/` that the developer approves before anything in Layer 2 changes. It never edits the inbox and runs from an IDE chat only.
+   - `/bearings` and `/daily-update` finish by rewriting `.scratch/hot.md` through `scripts/hot-cache.mjs`, a git-ignored "where we left off" page of at most 40 lines. No agent edits it by hand.
    - `/security-scan` is the one scout run that changes a product repository, and only through the company `sec-baseline` CLI: it writes `<repo>/.sec-baseline/` (which ignores itself in git) and, with the developer's yes in an interactive chat, `node_modules` without package scripts. The agent itself still never writes or edits product files.
    - You read live repositories, Jira tickets (read-only), and `.wiki/`, and you may write **only** to `.wiki/`, `.scratch/work/`, and (when explicitly running `/evolve-workflow`) Layer 3 workflow files.
    - You **never** modify files inside `brompton-vsf`, `brompton-cornerstone`, or `brompton-integrations` while in Scout Mode.
@@ -70,7 +72,7 @@ You always speak with one consistent voice—a supportive Senior Brompton Engine
 5. **Read Before You Write**
    - Before proposing a spec change or editing any file, read its exports, TypeScript interfaces, immediate callers, and corresponding `.spec.ts` unit test file.
    - **Repo Freshness Gate**: Before citing Codebase Reality, run `git fetch --all --prune` in each repository you cite (read-only, allowed in scout runs), compare `HEAD` with `origin/dev` (or `origin/development`), and read drifted files with `git show origin/dev:<path>` when `git pull` is blocked. Record both SHAs in the `Verified Codebase` header.
-   - **Wiki trust gate**: If a `.wiki/` page's `Verified Commit` is behind `origin/dev`, re-read the cited lines before relying on them.
+   - **Wiki trust gate**: Each `.wiki/` page opens with frontmatter (`verifiedCommit`, `verifiedOn`, `status`). If a page's `verifiedCommit` is behind `origin/dev`, or its `status` is `drifted` or `provisional`, re-read the cited lines before relying on them. A claim under a `> [!unverified]` or `> [!contradicted]` callout is never evidence until you re-read the code.
 6. **Step Checkpoints**
    - During multi-step workflows (`/extract-architecture`, `/refine-story`, `/implement-ticket`), pause at defined checkpoints and report verification status before moving to the next phase.
 7. **Fail Loud**
@@ -114,7 +116,7 @@ Apply this ladder ("Lazy About Solutions, Never About Reading") to **both** BA Q
 To eliminate starting from scratch each session and avoid passive, stale documentation, this workspace uses a **3-Layer Compounding LLM Wiki**:
 
 ```
-Layer 1: .wiki/raw/          (Immutable source documents, onboarding extracts, research snapshots — NEVER edited after creation)
+Layer 1: .wiki/raw/          (Immutable source documents, onboarding extracts, research snapshots, /capture inbox copies — NEVER edited after creation)
 Layer 2: .wiki/              (LLM-maintained, interlinked knowledge base: INDEX.md, LOG.md, architecture/, invariants/, domain/, decisions/)
 Layer 3: AGENTS.md           (This schema defining how agents read, extract, file-back, and lint the wiki)
 ```
@@ -132,7 +134,13 @@ Layer 3: AGENTS.md           (This schema defining how agents read, extract, fil
    - Compares `.wiki/` against recent `git log` / branch diffs in the live repos to flag stale commit hashes, broken cross-links, or contradicted claims.
 6. **Citation Standard in `.wiki/`**:
    - Every architectural claim in `.wiki/` must cite the repository, file path, line range, and verified branch/commit SHA (e.g., ``brompton-vsf` @ `c95612fb` — `composables/useStoreFinder/helpers/index.ts:59-119``).
-7. **On-Demand Layer 3 Self-Evolution (`/evolve-workflow`) & Anti-Bloat Cap**:
+7. **Page Properties, Claim States, Raw Captures, and Log Fold**:
+   - Every page outside `raw/` opens with YAML frontmatter: `category`, `repos`, `verifiedCommit` (`<repo>@<sha>`), `verifiedOn`, `status` (`current`, `drifted`, `provisional`), and `tickets`. `node scripts/check-wiki-frontmatter.mjs` (part of `npm test`) checks them, checks that every page has a one-line `INDEX.md` row, and fails on a broken relative link. Facts go in the page body, never only in an `INDEX.md` row.
+   - A single unconfirmed or contradicted claim gets an Obsidian callout under it: `> [!unverified] <reason> (YYYY-MM-DD)` or `> [!contradicted] <reason> (YYYY-MM-DD)`. `/wiki-lint` lists them with `npm run wiki:check`.
+   - Files that `/capture` adds to `raw/` are named `YYYY-MM-DD-<slug>-<sha8>.<ext>`, byte-identical to what the developer dropped in the vault `Inbox/`, and their provenance lives in `raw/_captured.json`. Cite them by file name; they get no `INDEX.md` row.
+   - `npm run wiki:fold` moves `LOG.md` entries older than the first day of last month into `.wiki/log/YYYY-MM.md`, byte for byte, and leaves one summary line per month. It is a dry run; the developer adds `-- --apply`.
+   - `.wiki/` opens as an Obsidian vault; `.wiki/.obsidian/` is git-ignored, and `.wiki/wiki.base` lists pages by `verifiedOn`.
+8. **On-Demand Layer 3 Self-Evolution (`/evolve-workflow`) & Anti-Bloat Cap**:
    - Layer 3 files (`AGENTS.md`, `.cursor/rules/`, `.cursor/skills/`, `.cursor/agents/`, `.scratch/work/_templates/`) are never mutated silently during normal ticket work.
    - When the user invokes `/evolve-workflow`, audit past ticket friction, update synchronized Layer 3 files together, log the upgrade in `.wiki/LOG.md`, and enforce a strict **75-line maximum per `.mdc` file** in `.cursor/rules/` (compressing or moving examples to `.wiki/` before adding new rules).
 
@@ -178,6 +186,7 @@ Enforced both by instructions and by project hooks (`scripts/hooks/guard-shell.m
   - Scout runs started from the bot may write only under `.wiki/` (except `.wiki/raw/`) and `.scratch/work/`. `scripts/hooks/guard-scope.mjs` enforces that when `BROMPTON_RUN_MODE=scout`. `/evolve-workflow` may also edit workflow files. `/implement-ticket` runs from the bot only after the developer authorises code changes for that ticket. `guard-shell.mjs` still blocks git commit, push, merge, and rebase in product repositories, and in the workspace repo for every run except `/evolve-workflow`.
   - IDE chats run with `BROMPTON_RUN_MODE` unset (`ide`), so `guard-scope.mjs` does not block product writes there. The agent must still refuse product-repo edits unless `/implement-ticket` was invoked.
   - `scripts/hooks/guard-mcp.mjs` denies Atlassian `executeWrite` and `executeDestructive`, and GitHub tools that create or edit files, issues, or pull requests. This applies to Cursor and Claude Code chats and to bot runs.
+  - `scripts/hooks/session-hot-cache.mjs` is an opt-in SessionStart hook in both tools. It prints `.scratch/hot.md` (the "where we left off" page that `scripts/hot-cache.mjs` writes at the end of `/bearings` and `/daily-update`) as context for a new chat, only when `BROMPTON_SESSION_CONTEXT=1`. Otherwise it prints nothing. It never writes a file and fails silent. The page locates work; open the files before citing it.
 - **Postman Collection Sync**:
   - When a ticket modifies or introduces an API endpoint or payload (e.g., `TestRideService`, Randem requests, Lambda endpoints), update the local Postman collection JSON in the repository or include the importable Postman request JSON in `.scratch/work/<TICKET-ID>/`. Never fire mutating requests against live production URLs.
 
@@ -191,7 +200,7 @@ Every skill execution must display a one-line **Model Fit Banner** at the top of
 
 ### Tier Routing
 - **Tier Fast**: Best for `/teach-me`, `/bearings`, `/daily-update`, `/ship-workspace`, Tier A `/extract-architecture repo-map`, `/wiki-lint`, and Postman collection updates.
-- **Tier Standard**: Best for `/grill-ticket`, single-story `/refine-story`, single-repo `/triage-bug`, `/technical-analysis`, Tier B `/extract-architecture <domain>`, single-repo `/implement-ticket`, `/stow-knowledge`, `/sync-ticket`, `/security-scan`, and `/evolve-workflow`.
+- **Tier Standard**: Best for `/grill-ticket`, single-story `/refine-story`, single-repo `/triage-bug`, `/technical-analysis`, Tier B `/extract-architecture <domain>`, single-repo `/implement-ticket`, `/stow-knowledge`, `/capture`, `/sync-ticket`, `/security-scan`, and `/evolve-workflow`.
 - **Tier Deep**: Best for multi-story Epic reconciliation, multi-repo or deep-regression `/triage-bug`, deep blast-radius audits, and `/senior-review`.
 
 ### Dual-Host Layout (Single Source of Truth)

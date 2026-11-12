@@ -1,3 +1,14 @@
+---
+category: domain
+repos:
+  - brompton-vsf
+verifiedCommit:
+  - brompton-vsf@dfd7c6d8
+verifiedOn: 2026-11-10
+status: current
+tickets:
+  - BS-3622
+---
 # Header Country (Storefront) Selector
 
 > **Verified Commit**: `brompton-vsf` `origin/dev` @ `dfd7c6d8` (`2026-11-10`, `/wiki-lint`). The dropdown landed in `81ca1423` (`Changed country selector to a dropdown (#1815)`, 5 Nov 2026); later commits do not touch these files. Raised by BS-3622. Superseded 2026-10-31 description (63-row `SfBottomModal` list on `724f0182`) is in git history of this page.

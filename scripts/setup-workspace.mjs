@@ -5,8 +5,9 @@
 // What it does (the workflow stays blind to which agent tool you open it with):
 //   1. Mirrors .cursor/skills and .cursor/agents into .claude/skills and .claude/agents.
 //   2. Installs Cursor hooks (.cursor/hooks.json): shell guard, scout write scope,
-//      MCP write guard, and live-bot telemetry. Claude Code's .claude/settings.json
-//      is tracked in git and runs the same four scripts via $CLAUDE_PROJECT_DIR.
+//      MCP write guard, live-bot telemetry, and the opt-in session hot cache
+//      (silent unless BROMPTON_SESSION_CONTEXT=1). Claude Code's .claude/settings.json
+//      is tracked in git and runs the same scripts via $CLAUDE_PROJECT_DIR.
 //   3. Installs local Git post-merge and post-checkout hooks (when .git/ exists) so
 //      future `git pull` runs automatically re-sync mirrors and hooks.
 //   4. Writes the Graphify MCP config for both tools (.cursor/mcp.json and .mcp.json) from
@@ -56,7 +57,7 @@ for (const name of ['skills', 'agents']) {
 }
 
 // 2. Cursor hooks: shell guard, write scope, MCP guard, live-bot telemetry --------
-logStep('Installing Cursor hooks (shell, scope, MCP, telemetry)');
+logStep('Installing Cursor hooks (shell, scope, MCP, telemetry, opt-in hot cache)');
 const hooksDir = path.join(__dirname, 'hooks').replace(/\\/g, '/');
 const hooksTemplatePath = path.join(__dirname, 'hooks', 'hooks.json');
 const hooksTemplate = fs.readFileSync(hooksTemplatePath, 'utf8');

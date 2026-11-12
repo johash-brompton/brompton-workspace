@@ -11,8 +11,22 @@ A decision that fails the test belongs in the ticket's brief.md, the domain page
 Status carries provenance. Name who decided and when, and say plainly when it is a developer scope call
 rather than a Product confirmation. Provisional decisions say: PROVISIONAL (Pending PO confirmation on <TICKET-ID>).
 Optional sections (Considered Options, Evidence) appear only when they add something the other sections do not.
-Delete this comment block when filling the template.
+Delete this comment block when filling the template, so the frontmatter below becomes the first lines of the file
+(scripts/check-wiki-frontmatter.mjs checks it; status there is the wiki freshness state, not the decision status).
 -->
+---
+category: decision
+repos:
+  - <brompton-vsf | brompton-cornerstone | brompton-integrations>
+verifiedCommit:
+  - <repo>@<sha the cited lines were read on>
+verifiedOn: <YYYY-MM-DD>
+status: <current | provisional>
+tickets:
+  - <TICKET-ID>
+aliases:
+  - ADR-NNN
+---
 # ADR-NNN — <Decision in plain words, as a short sentence>
 
 - **Status**: <Accepted by Product (<name>, <date>) | Developer scope, <date>. Not a Product confirmation. | PROVISIONAL (Pending PO confirmation on <TICKET-ID>) | Superseded by ADR-NNN>. <Whether it is on `origin/dev` yet: "Absent from `<repo>` `origin/dev` @ `<sha>`" or "In `<repo>` `origin/dev` @ `<sha>`".>

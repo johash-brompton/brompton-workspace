@@ -12,6 +12,7 @@
 //   4b. Product Owner fences: a closed fence stays plain prose of one or two sentences.
 //   4c. Prose tells: brief.md sections 1, 2, 4 and the Product Owner fence (errors fail, warnings print).
 //   4d. Cross-story contracts: tables parse and consumes references resolve (sibling changes print).
+//   4e. Wiki page properties: every .wiki page has valid frontmatter and an INDEX.md row (marked claims print).
 //   5. Jira MCP sync: parseAgentMcpPayload, baseline + stale diff via BROMPTON_TEST_MCP_JSON fixture.
 
 import fs from 'node:fs';
@@ -386,6 +387,16 @@ if (!contractState.errors.length) {
   );
 }
 
+// 4e. Wiki page properties: frontmatter, INDEX rows, links; marked claims print ------------
+console.log('\n== 4e. Checking .wiki/ page properties (scripts/check-wiki-frontmatter.mjs)');
+const { checkWiki } = await import(pathToFileURL(path.join(WORKSPACE, 'scripts', 'check-wiki-frontmatter.mjs')).href);
+const wikiCheck = checkWiki(path.join(WORKSPACE, '.wiki'));
+for (const error of wikiCheck.errors) fail(`.wiki/${error.page}: ${error.message}`);
+for (const warning of wikiCheck.warnings) console.log(`  [WARN] .wiki/${warning.page}: ${warning.message}`);
+if (!wikiCheck.errors.length) {
+  pass(`${wikiCheck.pages.length} wiki page(s) have valid properties and an INDEX.md row; ${wikiCheck.claims.length} claim(s) marked unverified or contradicted`);
+}
+
 // 5. Jira MCP drift detector (fixture-backed) ---------------------------------------------
 console.log('\n== 5. Jira MCP sync (dashboard/jira-sync.mjs)');
 const jiraSyncUrl = path.join(WORKSPACE, 'dashboard', 'jira-sync.mjs');
@@ -486,11 +497,15 @@ async function runLiveBotChecks() {
     'dashboard/auto-sync.test.mjs',
     'scripts/audit-jira-prose.test.mjs',
   'scripts/daily-update.test.mjs',
+    'scripts/hot-cache.test.mjs',
+    'scripts/capture-inbox.test.mjs',
     'scripts/audit-implementation-blueprint.test.mjs',
     'scripts/implementation-plan.test.mjs',
     'scripts/audit-po-questions.test.mjs',
     'scripts/audit-prose-tells.test.mjs',
     'scripts/check-contracts.test.mjs',
+    'scripts/check-wiki-frontmatter.test.mjs',
+    'scripts/wiki-log-fold.test.mjs',
     'scripts/galaxy-build.test.mjs',
     'scripts/workflow-galaxy-build.test.mjs',
     'scripts/galaxy-staleness.test.mjs',
@@ -669,6 +684,39 @@ async function runLiveBotChecks() {
     pass('Telemetry hook allows the tool and does not print the prompt');
   } else {
     fail(`Telemetry hook output was ${telemetry.stdout} (exit ${telemetry.status})`);
+  }
+
+  // Opt-in hot cache: silent unless BROMPTON_SESSION_CONTEXT=1, never writes, both host schemas.
+  const cursorSessionStart = JSON.parse(hooksTemplate).hooks?.sessionStart || [];
+  if (cursorSessionStart.some((h) => String(h.command).includes('session-hot-cache.mjs'))) pass('hooks template runs session-hot-cache.mjs on sessionStart');
+  else fail('hooks template does not run session-hot-cache.mjs on sessionStart');
+  const claudeSessionStart = claudeSettings.hooks?.SessionStart || [];
+  if (claudeSessionStart.some((e) => e.hooks?.some((h) => h.command?.includes('$CLAUDE_PROJECT_DIR/scripts/hooks/session-hot-cache.mjs')))) {
+    pass('.claude/settings.json runs session-hot-cache.mjs on SessionStart via $CLAUDE_PROJECT_DIR');
+  } else fail('.claude/settings.json does not run session-hot-cache.mjs on SessionStart');
+  const hotDir = fs.mkdtempSync(path.join(WORKSPACE, '.scratch', 'tmp-hot-'));
+  try {
+    const hotFile = path.join(hotDir, 'hot.md');
+    fs.writeFileSync(hotFile, '# Where we left off\n- BS-0001 `REFINING`: verify fixture\n');
+    const before = fs.statSync(hotFile).mtimeMs;
+    const off = runHook('session-hot-cache.mjs', { hook_event_name: 'SessionStart' }, { BROMPTON_SESSION_CONTEXT: '', BROMPTON_HOT_CACHE_FILE: hotFile });
+    const offCursor = runHook('session-hot-cache.mjs', { hook_event_name: 'sessionStart' }, { BROMPTON_SESSION_CONTEXT: '', BROMPTON_HOT_CACHE_FILE: hotFile });
+    if (off.status === 0 && off.stdout.trim() === '' && offCursor.status === 0 && offCursor.stdout.trim() === '{}') pass('Hot cache hook prints nothing while BROMPTON_SESSION_CONTEXT is unset');
+    else fail(`Hot cache hook should be silent when off, got "${off.stdout}" / "${offCursor.stdout}"`);
+    const onClaude = runHook('session-hot-cache.mjs', { hook_event_name: 'SessionStart' }, { BROMPTON_SESSION_CONTEXT: '1', BROMPTON_HOT_CACHE_FILE: hotFile });
+    const onCursor = runHook('session-hot-cache.mjs', { hook_event_name: 'sessionStart' }, { BROMPTON_SESSION_CONTEXT: '1', BROMPTON_HOT_CACHE_FILE: hotFile });
+    let claudeCtx = '';
+    let cursorCtx = '';
+    try { claudeCtx = JSON.parse(onClaude.stdout).hookSpecificOutput.additionalContext; } catch { /* checked below */ }
+    try { cursorCtx = JSON.parse(onCursor.stdout).additional_context; } catch { /* checked below */ }
+    if (claudeCtx.includes('BS-0001') && cursorCtx.includes('BS-0001')) pass('Hot cache hook injects the page as context in both host schemas when opted in');
+    else fail(`Hot cache hook did not inject context: ${onClaude.stdout} / ${onCursor.stdout}`);
+    const missing = runHook('session-hot-cache.mjs', { hook_event_name: 'SessionStart' }, { BROMPTON_SESSION_CONTEXT: '1', BROMPTON_HOT_CACHE_FILE: path.join(hotDir, 'none.md') });
+    if (missing.status === 0 && missing.stdout.trim() === '' && fs.statSync(hotFile).mtimeMs === before && fs.readdirSync(hotDir).length === 1) {
+      pass('Hot cache hook fails silent on a missing page and writes nothing');
+    } else fail(`Hot cache hook with a missing page printed "${missing.stdout}" or wrote a file`);
+  } finally {
+    fs.rmSync(hotDir, { recursive: true, force: true });
   }
 
   const sessionStore = path.join(WORKSPACE, '.scratch', 'agent-sessions.json');

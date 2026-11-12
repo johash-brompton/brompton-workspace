@@ -15,7 +15,7 @@ Scout boundary: writes go only to `.wiki/` (never `.wiki/raw/`) and `.scratch/wo
 1. **Repo Freshness Gate**:
    - In each repository you will cite, run `git fetch --all --prune` (read-only, allowed in scout), then compare `git rev-parse HEAD` with `git rev-parse origin/dev` (or `origin/development`) and list drift with `git log --oneline HEAD..origin/dev`.
    - When the local branch is behind and `git pull` is blocked, read drifted files with `git show origin/dev:<path>`. Record both SHAs for the `Verified Codebase` header.
-   - **Wiki trust gate**: if a `.wiki/` page's `Verified Commit` is behind `origin/dev`, re-read its cited lines before relying on them.
+   - **Wiki trust gate**: if a `.wiki/` page's `verifiedCommit` frontmatter is behind `origin/dev`, or its `status` is `drifted` or `provisional`, re-read its cited lines before relying on them. A claim under a `> [!unverified]` or `> [!contradicted]` callout is never evidence until you re-read the code.
 1.2. **Check `.wiki/INDEX.md`**:
    - Read `.wiki/INDEX.md` and relevant `.wiki/architecture/`, `.wiki/domain/`, and `.wiki/invariants/` pages to locate evidence before scanning raw repository files.
 1.5. **Graph Locates, You Open the File** (skip the graph query when `.wiki/` already cites the file and line range, but still open those lines):
@@ -42,7 +42,7 @@ Scout boundary: writes go only to `.wiki/` (never `.wiki/raw/`) and `.scratch/wo
 3. **Check SSR vs. Client Execution Boundaries**:
    - Identify whether each call runs during Nuxt 2 SSR (`useAsync`, `ssrRef` hydration payload) or in the browser (Axios client calls, `window` / `sessionStorage`), and how errors are logged (`useLogger` production `error` filter).
 4. **Just-In-Time (JIT) Wiki File-Back**:
-   - If you inspect a module, composable, or integration in the live repos that is **not** yet documented in `.wiki/` (or has newer commit changes), update the relevant `.wiki/architecture/` or `.wiki/domain/` file, update `.wiki/INDEX.md`, and log `## [YYYY-MM-DD] query-fileback | <module>` in `.wiki/LOG.md`.
+   - If you inspect a module, composable, or integration in the live repos that is **not** yet documented in `.wiki/` (or has newer commit changes), update the relevant `.wiki/architecture/` or `.wiki/domain/` file and its frontmatter (`verifiedOn`, `tickets`, and `verifiedCommit` only for a repo whose citations you all re-read), keep its `.wiki/INDEX.md` row to one line, and log `## [YYYY-MM-DD] query-fileback | <module>` in `.wiki/LOG.md`.
 
 ## Symptom-to-Root-Cause Call-Chain Tracing (Bugs / `/triage-bug`)
 When investigating a **Bug**, extend the call-chain protocol as follows:

@@ -1,7 +1,22 @@
+---
+category: invariant
+repos:
+  - brompton-vsf
+  - external
+verifiedCommit:
+  - brompton-vsf@0a068e28
+verifiedOn: 2026-11-11
+status: current
+tickets:
+  - BS-1461
+  - BS-3799
+  - BS-3801
+  - BS-3813
+---
 # System Invariants & Cross-System Contracts (`cross-system-contracts.md`)
 
 - **Scope**: `brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`, Salesforce, Randem Retail, Bloomreach CMS/Engage, BigCommerce
-- **Last Verified**: `2026-10-26` for the BS-1461 copy-vs-value addendum (working tree on `brompton-vsf` `dev` @ `0a068e28`, full `0a068e281f008dd6860dc5165d2b8417fcaded02`). Invariants 1–8 were last re-read on `2026-10-23`.
+- **Last Verified**: `2026-10-26` for the BS-1461 copy-vs-value addendum (working tree on `brompton-vsf` `dev` @ `0a068e28`, full `0a068e281f008dd6860dc5165d2b8417fcaded02`). Invariants 1–8 were last re-read on `2026-10-23`. The GTM hygiene line was extended on `2026-11-10` on `brompton-vsf` `origin/dev` @ `dfd7c6d8` (BS-3813 test ride events carry no PII), and the Junction radius trap and list order were re-read on `origin/dev` @ `5c262cf7` in the `2026-11-11` lint.
 
 > **DevOps ownership** is its own page: [devops-ownership.md](devops-ownership.md) lists which paths DevOps owns or shares in each repo, and how the skills, guards, and dashboard enforce it.
 
