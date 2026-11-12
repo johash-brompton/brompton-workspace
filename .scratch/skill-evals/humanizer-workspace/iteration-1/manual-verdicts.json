@@ -1,0 +1,18 @@
+{
+  "_note": "Judged by reading each output against its draft (override 5: no new facts). Appended to grading.json by grade_humanizer.mjs.",
+  "defend-memo-paragraph": {
+    "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+    "with_skill": [true, "Every sentence maps to the draft; 'gets the change out sooner' restates 'accelerate delivery'. Unsupported 'sets the stage' and 'scalable' were cut and flagged in reply.md."],
+    "without_skill": [false, "Adds a Randem Retail definition from GLOSSARY.md ('the dealer and inventory API that supplies the shop list...') and a new closer line 'If someone asks why this design is safe: ...'."]
+  },
+  "jira-fence-house-format": {
+    "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+    "with_skill": [true, "The new sub-bullet 'Those shops can be filtered out ... with the testRideOnly flag' carries the opening sentence's fact (a test-ride filter) into the Currently bullet's pair."],
+    "without_skill": [false, "Adds 'so customers can see which shops offer test rides' and 'the page lists only the shops where a customer can book a test ride'; booking is not in the draft."]
+  },
+  "po-questions-fence": {
+    "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+    "with_skill": [true, "Option and reason sentences only restate the draft; the agent says it dropped a 'so the list is shorter' inference."],
+    "without_skill": [false, "Adds 'so the list and map are shorter and easier to scan', 'They can tell a shop exists even if they can't book a ride there', 'Either choice changes what customers see, so we'd rather not guess', and 'before we can finish this story'."]
+  }
+}

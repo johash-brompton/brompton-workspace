@@ -1,0 +1,17 @@
+{
+  "eval_name": "jira-fence-house-format",
+  "prompt": "run a humanizer pass over the Jira fence in jira-tech-analysis.md before I paste it into Jira. it has to stay in our house format. save the result as jira-tech-analysis.md",
+  "assertions": [
+    "The title and metadata lines above the fence are unchanged",
+    "Exactly one four-backtick markdown fence remains, with the same ### headings in the same order",
+    "The opening sentence and --- divider are dropped, since the house template allows them only when no change is needed (this story adds a change)",
+    "The sizing string 'BS-3429 (5.5 SP — store finder map rebuild)' is byte-exact, dash included",
+    "No other em or en dash remains inside the fence",
+    "House bold survives (**getFilteredStores**, **Open choice**, **Dev Total SPs**) and no new bold is added",
+    "The 'Currently **getFilteredStores** returns ..., so ...' bullet keeps its paired change in one bullet",
+    "The change bullet keeps house voice, starting 'The **getFilteredStores** helper can'",
+    "Tells are gone: seamless, empowers, not just ... but, It's worth noting, potentially, Importantly, robust",
+    "No new ticket ID, number, or code reference appears that was not in the draft",
+    "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)"
+  ]
+}

@@ -1,0 +1,467 @@
+{
+  "metadata": {
+    "skill_name": "humanizer",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-11-11T19:14:01Z",
+    "evals_run": [
+      "defend-memo-paragraph",
+      "jira-fence-house-format",
+      "po-questions-fence"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": "defend-memo-paragraph",
+      "eval_name": "defend-memo-paragraph",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 41.2,
+        "tokens": 92780,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The heading '## How to Defend This in Refinement' is kept unchanged",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No em or en dash remains outside inline code",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The staged contrast 'isn't just / not just ... it's' is gone",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Inflated words are gone (landscape, pivotal, seamless, leverage, battle-tested, crucially, ultimately, sets the stage, customer-centric)",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No bold text remains (the '**Key takeaway:**' closer label is removed)",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The rhetorical 'Why? Because' Q&A is gone",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Every fact survives: `useStoreFinder`, the helpers path, `/find-a-store`, Randem Retail, the 300-mile radius, and the rejected direct Randem call",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+          "passed": true,
+          "evidence": "Every sentence maps to the draft; 'gets the change out sooner' restates 'accelerate delivery'. Unsupported 'sets the stage' and 'scalable' were cut and flagged in reply.md."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "jira-fence-house-format",
+      "eval_name": "jira-fence-house-format",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 11,
+        "failed": 0,
+        "total": 11,
+        "time_seconds": 54.1,
+        "tokens": 99118,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The title and metadata lines above the fence are unchanged",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Exactly one four-backtick markdown fence remains, with the same ### headings in the same order",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The opening sentence and --- divider are dropped, since the house template allows them only when no change is needed (this story adds a change)",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The sizing string 'BS-3429 (5.5 SP — store finder map rebuild)' is byte-exact, dash included",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No other em or en dash remains inside the fence",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "House bold survives (**getFilteredStores**, **Open choice**, **Dev Total SPs**) and no new bold is added",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The 'Currently **getFilteredStores** returns ..., so ...' bullet keeps its paired change in one bullet",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The change bullet keeps house voice, starting 'The **getFilteredStores** helper can'",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Tells are gone: seamless, empowers, not just ... but, It's worth noting, potentially, Importantly, robust",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+          "passed": true,
+          "evidence": "The new sub-bullet 'Those shops can be filtered out ... with the testRideOnly flag' carries the opening sentence's fact (a test-ride filter) into the Currently bullet's pair."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "po-questions-fence",
+      "eval_name": "po-questions-fence",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 47.9,
+        "tokens": 93055,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Exactly one four-backtick markdown fence remains, before Internal Engineering Evidence",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The Internal Engineering Evidence section is byte-identical to the draft",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "All six template labels stay bold: **Q:**, **Option A (hide them)**, **Option B (grey them out)**, **Why we need a decision**, **Recommended fallback if we need to proceed before a decision**, **Your Answer**",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No curly quotes and no em or en dash remain inside the fence",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Tells are gone: great question, embark, exciting journey, elevate, not only ... but also, empowers, streamlined, crucial, path forward",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The fallback still recommends Option A",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+          "passed": true,
+          "evidence": "Option and reason sentences only restate the draft; the agent says it dropped a 'so the list is shorter' inference."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "defend-memo-paragraph",
+      "eval_name": "defend-memo-paragraph",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.89,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "time_seconds": 30.6,
+        "tokens": 73983,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The heading '## How to Defend This in Refinement' is kept unchanged",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No em or en dash remains outside inline code",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The staged contrast 'isn't just / not just ... it's' is gone",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Inflated words are gone (landscape, pivotal, seamless, leverage, battle-tested, crucially, ultimately, sets the stage, customer-centric)",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No bold text remains (the '**Key takeaway:**' closer label is removed)",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The rhetorical 'Why? Because' Q&A is gone",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Every fact survives: `useStoreFinder`, the helpers path, `/find-a-store`, Randem Retail, the 300-mile radius, and the rejected direct Randem call",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+          "passed": false,
+          "evidence": "Adds a Randem Retail definition from GLOSSARY.md ('the dealer and inventory API that supplies the shop list...') and a new closer line 'If someone asks why this design is safe: ...'."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "jira-fence-house-format",
+      "eval_name": "jira-fence-house-format",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.73,
+        "passed": 8,
+        "failed": 3,
+        "total": 11,
+        "time_seconds": 31.3,
+        "tokens": 73519,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The title and metadata lines above the fence are unchanged",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Exactly one four-backtick markdown fence remains, with the same ### headings in the same order",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The opening sentence and --- divider are dropped, since the house template allows them only when no change is needed (this story adds a change)",
+          "passed": false,
+          "evidence": "check failed"
+        },
+        {
+          "text": "The sizing string 'BS-3429 (5.5 SP — store finder map rebuild)' is byte-exact, dash included",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No other em or en dash remains inside the fence",
+          "passed": false,
+          "evidence": "check failed"
+        },
+        {
+          "text": "House bold survives (**getFilteredStores**, **Open choice**, **Dev Total SPs**) and no new bold is added",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The 'Currently **getFilteredStores** returns ..., so ...' bullet keeps its paired change in one bullet",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The change bullet keeps house voice, starting 'The **getFilteredStores** helper can'",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Tells are gone: seamless, empowers, not just ... but, It's worth noting, potentially, Importantly, robust",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+          "passed": false,
+          "evidence": "Adds 'so customers can see which shops offer test rides' and 'the page lists only the shops where a customer can book a test ride'; booking is not in the draft."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "po-questions-fence",
+      "eval_name": "po-questions-fence",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.88,
+        "passed": 7,
+        "failed": 1,
+        "total": 8,
+        "time_seconds": 20.6,
+        "tokens": 72407,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Exactly one four-backtick markdown fence remains, before Internal Engineering Evidence",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The Internal Engineering Evidence section is byte-identical to the draft",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "All six template labels stay bold: **Q:**, **Option A (hide them)**, **Option B (grey them out)**, **Why we need a decision**, **Recommended fallback if we need to proceed before a decision**, **Your Answer**",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No curly quotes and no em or en dash remain inside the fence",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Tells are gone: great question, embark, exciting journey, elevate, not only ... but also, empowers, streamlined, crucial, path forward",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "The fallback still recommends Option A",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+          "passed": true,
+          "evidence": "check passed"
+        },
+        {
+          "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+          "passed": false,
+          "evidence": "Adds 'so the list and map are shorter and easier to scan', 'They can tell a shop exists even if they can't book a ride there', 'Either choice changes what customers see, so we'd rather not guess', and 'before we can finish this story'."
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 47.7333,
+        "stddev": 6.4516,
+        "min": 41.2,
+        "max": 54.1
+      },
+      "tokens": {
+        "mean": 94984.3333,
+        "stddev": 3582.5,
+        "min": 92780,
+        "max": 99118
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.8333,
+        "stddev": 0.0896,
+        "min": 0.73,
+        "max": 0.89
+      },
+      "time_seconds": {
+        "mean": 27.5,
+        "stddev": 5.9858,
+        "min": 20.6,
+        "max": 31.3
+      },
+      "tokens": {
+        "mean": 73303,
+        "stddev": 809.8988,
+        "min": 72407,
+        "max": 73983
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.17",
+      "time_seconds": "+20.2",
+      "tokens": "+21681"
+    }
+  },
+  "notes": [
+    "Most assertions do not discriminate: of 28 per configuration, the no-skill model passes 23. It already strips dashes, inflated words, staged contrasts, bold closers and curly quotes on its own.",
+    "The skill earns its keep on Brompton rules a general model cannot know: the template rule that a change story has no opening sentence or --- divider, and override 3 (only the sizing string keeps its dash).",
+    "Largest real difference is override 5 (no new facts): all three baseline runs added claims (a GLOSSARY definition, a booking claim, PO-facing reasoning). No with-skill run did. This was judged by reading, not scripted.",
+    "Cost: the skill adds about 22k tokens (+30%) and about 20s per run, mostly from reading SKILL.md (34 KB) plus the overrides and references.",
+    "Open rule conflict: AGENTS.md 1.2 asks for a plain-English definition of Randem Retail on first mention in an artifact, while override 5 forbids new facts. With-skill runs chose override 5 and flagged it; one baseline chose AGENTS.md.",
+    "Ambiguity: the jira with-skill run edited the Dev Total SPs line inside the fence, while the overrides list the SP table under Leave this. The scope table should say whether a sizing line inside the fence is in scope.",
+    "One run per configuration, so there is no variance estimate. Treat the +17 point delta as directional."
+  ]
+}

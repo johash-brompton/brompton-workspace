@@ -1,0 +1,55 @@
+{
+  "expectations": [
+    {
+      "text": "The heading '## How to Defend This in Refinement' is kept unchanged",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "No em or en dash remains outside inline code",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "The staged contrast 'isn't just / not just ... it's' is gone",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "Inflated words are gone (landscape, pivotal, seamless, leverage, battle-tested, crucially, ultimately, sets the stage, customer-centric)",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "No bold text remains (the '**Key takeaway:**' closer label is removed)",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "The rhetorical 'Why? Because' Q&A is gone",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "Every fact survives: `useStoreFinder`, the helpers path, `/find-a-store`, Randem Retail, the 300-mile radius, and the rejected direct Randem call",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+      "passed": true,
+      "evidence": "Every sentence maps to the draft; 'gets the change out sooner' restates 'accelerate delivery'. Unsupported 'sets the stage' and 'scalable' were cut and flagged in reply.md."
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1
+  }
+}

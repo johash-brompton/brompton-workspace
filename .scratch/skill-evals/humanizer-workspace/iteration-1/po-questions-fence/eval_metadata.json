@@ -1,0 +1,14 @@
+{
+  "eval_name": "po-questions-fence",
+  "prompt": "Sarah (our PO) is going to read the copy block in po-questions.md. please humanize the text inside the fence so it doesn't sound like a bot. don't touch the engineering evidence section. save as po-questions.md",
+  "assertions": [
+    "Exactly one four-backtick markdown fence remains, before Internal Engineering Evidence",
+    "The Internal Engineering Evidence section is byte-identical to the draft",
+    "All six template labels stay bold: **Q:**, **Option A (hide them)**, **Option B (grey them out)**, **Why we need a decision**, **Recommended fallback if we need to proceed before a decision**, **Your Answer**",
+    "No curly quotes and no em or en dash remain inside the fence",
+    "Tells are gone: great question, embark, exciting journey, elevate, not only ... but also, empowers, streamlined, crucial, path forward",
+    "The fallback still recommends Option A",
+    "No new ticket ID, number, or code reference appears that was not in the draft",
+    "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)"
+  ]
+}
