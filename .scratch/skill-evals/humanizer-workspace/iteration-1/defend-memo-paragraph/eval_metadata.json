@@ -1,0 +1,15 @@
+{
+  "eval_name": "defend-memo-paragraph",
+  "prompt": "the How to Defend section in draft-defend.md reads like ChatGPT wrote it. can you humanize it before I take it into refinement for BS-3803? keep the facts exactly as they are. save it as defend.md",
+  "assertions": [
+    "The heading '## How to Defend This in Refinement' is kept unchanged",
+    "No em or en dash remains outside inline code",
+    "The staged contrast 'isn't just / not just ... it's' is gone",
+    "Inflated words are gone (landscape, pivotal, seamless, leverage, battle-tested, crucially, ultimately, sets the stage, customer-centric)",
+    "No bold text remains (the '**Key takeaway:**' closer label is removed)",
+    "The rhetorical 'Why? Because' Q&A is gone",
+    "Every fact survives: `useStoreFinder`, the helpers path, `/find-a-store`, Randem Retail, the 300-mile radius, and the rejected direct Randem call",
+    "No new ticket ID, number, or code reference appears that was not in the draft",
+    "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)"
+  ]
+}

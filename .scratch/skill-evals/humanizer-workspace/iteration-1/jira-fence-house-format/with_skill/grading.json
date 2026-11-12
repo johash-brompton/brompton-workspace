@@ -1,0 +1,65 @@
+{
+  "expectations": [
+    {
+      "text": "The title and metadata lines above the fence are unchanged",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "Exactly one four-backtick markdown fence remains, with the same ### headings in the same order",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "The opening sentence and --- divider are dropped, since the house template allows them only when no change is needed (this story adds a change)",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "The sizing string 'BS-3429 (5.5 SP — store finder map rebuild)' is byte-exact, dash included",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "No other em or en dash remains inside the fence",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "House bold survives (**getFilteredStores**, **Open choice**, **Dev Total SPs**) and no new bold is added",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "The 'Currently **getFilteredStores** returns ..., so ...' bullet keeps its paired change in one bullet",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "The change bullet keeps house voice, starting 'The **getFilteredStores** helper can'",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "Tells are gone: seamless, empowers, not just ... but, It's worth noting, potentially, Importantly, robust",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+      "passed": true,
+      "evidence": "The new sub-bullet 'Those shops can be filtered out ... with the testRideOnly flag' carries the opening sentence's fact (a test-ride filter) into the Currently bullet's pair."
+    }
+  ],
+  "summary": {
+    "passed": 11,
+    "failed": 0,
+    "total": 11,
+    "pass_rate": 1
+  }
+}

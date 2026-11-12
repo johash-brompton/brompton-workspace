@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: jira-fence-house-format
+expected_outcome: |
+  AI tells in the opening sentence and sub-bullets are removed while the Brompton house format survives: fence, ### headings, metadata, bold labels and symbols, the Currently..., so pair, the change-bullet voice, and the BS-3429 (5.5 SP — scope) sizing string with its dash.
+context:
+  scaffold_script: place-files.sh

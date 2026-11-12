@@ -1,0 +1,50 @@
+{
+  "expectations": [
+    {
+      "text": "Exactly one four-backtick markdown fence remains, before Internal Engineering Evidence",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "The Internal Engineering Evidence section is byte-identical to the draft",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "All six template labels stay bold: **Q:**, **Option A (hide them)**, **Option B (grey them out)**, **Why we need a decision**, **Recommended fallback if we need to proceed before a decision**, **Your Answer**",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "No curly quotes and no em or en dash remain inside the fence",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "Tells are gone: great question, embark, exciting journey, elevate, not only ... but also, empowers, streamlined, crucial, path forward",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "The fallback still recommends Option A",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "No new ticket ID, number, or code reference appears that was not in the draft",
+      "passed": true,
+      "evidence": "check passed"
+    },
+    {
+      "text": "Adds no claim or sentence that the draft does not support (a glossary definition or a new summary closer counts as added)",
+      "passed": true,
+      "evidence": "Option and reason sentences only restate the draft; the agent says it dropped a 'so the list is shorter' inference."
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "pass_rate": 1
+  }
+}

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: defend-memo-paragraph
+expected_outcome: |
+  The rewritten paragraph keeps the heading, every code reference and fact, and removes the AI tells (staged contrast, dashes, triads, inflated words, rhetorical Q&A, bold takeaway closer) without adding new facts.
+context:
+  scaffold_script: place-files.sh
