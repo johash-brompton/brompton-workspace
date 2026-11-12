@@ -83,6 +83,18 @@ test('AWS reads that return secrets, credentials, or data ask first', () => {
   }
 });
 
+test('prose that names AWS in a command the parser cannot follow is not a call', () => {
+  for (const cmd of [
+    "sed -i 's/(the guard hooks do not block AWS CLI writes)/(blocked)/' notes.md",
+    'node -e "console.log(1)" # AWS Lambda (prod) notes',
+  ]) {
+    for (const mode of ['ide', 'scout', 'ship']) assert.equal(decide(cmd, mode), 'allow', `${mode}: ${cmd}`);
+  }
+  for (const cmd of ['aws lambda $(echo delete-function) --function-name x', 'bash -c "(aws s3 rm s3://b/k)"']) {
+    assert.equal(decide(cmd), 'deny', cmd);
+  }
+});
+
 test('a sensitive AWS read does not hide a denied command next to it', () => {
   assert.equal(decide('aws secretsmanager get-secret-value --secret-id x && git -C brompton-vsf push'), 'deny');
   assert.equal(decide('aws secretsmanager get-secret-value --secret-id x; aws s3 rm s3://b/k'), 'deny');
