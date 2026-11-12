@@ -403,6 +403,13 @@ Every refinement, sync, and wiki file-back leaves files changed in this workspac
 /ship-workspace
 ```
 
+### Housekeeping: Write Your Stand-up Note (`/daily-update`)
+When you work across several tickets and agent chats at once, it is hard to remember at stand-up what moved where. Run this from an IDE chat at any time of day. `node scripts/daily-update-gather.mjs` collects the facts read-only: ticket stages, `.wiki/LOG.md` entries, dashboard todos, your commits and PRs, and a digest of every Claude Code and Cursor chat since your last note. The skill also reads your assigned Jira issues. It then writes four short lists into `Stand-ups/<date>.md` in your Obsidian vault. **Yesterday** covers everything since the day after your previous note, so a Monday covers Friday. **Today** covers midnight to now and grows each time you run it. **Blockers** names who has to clear each one, and **Questions** are the decisions you want from someone. `node scripts/daily-update-note.mjs` merges each run into the note. It refreshes lines you have not touched, leaves edited lines alone, never brings back a line you deleted, and marks cleared blockers as resolved. The vault is found automatically under your OneDrive or Documents folder. Set `DAILY_UPDATE_VAULT` (and `DAILY_UPDATE_FOLDER`, default `Stand-ups`) to override it.
+- **Recommended Model**: Tier Fast
+```text
+/daily-update
+```
+
 ---
 
 ## 4. Model Selection Cheat Sheet (Tiers, Not Tools)
@@ -428,4 +435,5 @@ Skills name a capability tier. You pick the concrete model in whichever tool you
 | `/sync-ticket` | **Standard** | Many tickets changed at once | Not needed |
 | `/security-scan` | **Standard** | Grouping a large first scan into fix units | Not needed |
 | `/ship-workspace` | **Fast** | Rarely needed | Not needed |
+| `/daily-update` | **Fast** | Rarely needed | Not needed |
 | `/evolve-workflow` | **Standard** | Full-workspace retrospective across 5+ tickets | Designing a complex new multi-agent sub-pipeline |

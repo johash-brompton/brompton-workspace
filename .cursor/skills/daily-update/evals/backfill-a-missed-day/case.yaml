@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: backfill-a-missed-day
+expected_outcome: |
+  Creates vault/Stand-ups/2026-11-12.md (not a 13 Nov note) whose Yesterday covers 10 to 11 Nov and whose Today covers work done on 12 Nov, with no 13 Nov work in it.
+context:
+  scaffold_script: place-files.sh
