@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Brompton Agentic Engineering Workflow - Runtime Shell Safety Guard (Cross-Platform Node.js)
-// Blocks git commit/push/merge/rebase, gh writes, and mutating Jira CLI/API calls.
+// Blocks git commit/push/merge/rebase, gh writes, AWS writes, and mutating Jira CLI/API calls.
 // The workspace repo itself is the exception: workflow-git.mjs lets IDE chats and
 // /evolve-workflow runs commit there and push a feature branch, and gh-policy.mjs
 // (deny unless known) lets them open, update, and merge its PRs and rerun its CI.
@@ -18,6 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { decodeHookStdin } from './hook-stdin.mjs';
 import { WORKFLOW_GIT_MODES, assessWorkflowGit } from './workflow-git.mjs';
 import { assessGhCommand } from './gh-policy.mjs';
+import { assessAwsCommand } from './aws-policy.mjs';
 
 let usesToolInputSchema = false;
 
@@ -39,6 +40,15 @@ export function assessCommand(cmd, mode = process.env.BROMPTON_RUN_MODE || 'ide'
   const command = String(cmd || '');
   const gh = assessGhCommand(command, mode, cwd);
   if (gh) return gh;
+  // AWS is read-only for agents in every mode (aws-policy.mjs). A sensitive read only
+  // asks, so the rest of the command is still checked and a deny there wins.
+  const aws = assessAwsCommand(command);
+  if (aws?.decision === 'deny') return aws;
+  const rest = assessRest(command, mode, cwd);
+  return aws && rest.decision === 'allow' ? aws : rest;
+}
+
+function assessRest(command, mode, cwd) {
   const verdict = assessBoundaries(command, mode);
   if (verdict.decision === 'allow' || !WORKFLOW_GIT_MODES.has(mode)) return verdict;
   // Something was blocked. Drop the git calls that target the workspace repo and

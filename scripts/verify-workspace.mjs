@@ -120,6 +120,24 @@ const testCases = [
     schema: 'cursor',
   },
   {
+    name: 'Blocks an AWS write (Cursor beforeShellExecution schema)',
+    input: { command: 'aws lambda delete-function --function-name br-dev-unused --profile brompton-dev' },
+    expectedDecision: 'deny',
+    schema: 'cursor',
+  },
+  {
+    name: 'Allows an AWS read (Claude PreToolUse schema)',
+    input: { hook_event_name: 'PreToolUse', tool_input: { command: 'aws lambda list-functions --profile marlin-prod' } },
+    expectedDecision: 'allow',
+    schema: 'claude',
+  },
+  {
+    name: 'Asks before an AWS secret read (Claude PreToolUse schema)',
+    input: { hook_event_name: 'PreToolUse', tool_input: { command: 'aws secretsmanager get-secret-value --secret-id x' } },
+    expectedDecision: 'ask',
+    schema: 'claude',
+  },
+  {
     name: 'Blocks mutating Jira REST POST',
     input: {
       tool_input: {
@@ -497,6 +515,7 @@ async function runLiveBotChecks() {
     'dashboard/robot-contrast.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
+    'scripts/hooks/aws-policy.test.mjs',
     'scripts/hooks/devops-scope.test.mjs',
     'scripts/devops-ownership.test.mjs',
     'todos/todos.test.mjs',
