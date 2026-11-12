@@ -1415,3 +1415,9 @@
 - **Why**: the AWS CLI was set up on 2026-11-12, and the shell guard only knew about Terraform and SAM writes. IAM on the read-only profiles was the only thing stopping an AWS change.
 - **Layer 3 Files Updated**: `scripts/hooks/aws-policy.mjs` and `aws-policy.test.mjs` (new), `scripts/hooks/guard-shell.mjs` (calls the policy; a sensitive-read ask never hides a deny elsewhere in the command), `scripts/verify-workspace.mjs` (three guard self-tests and the test list), `AGENTS.md` §5, `.cursor/rules/00-core-colleague-and-safety.mdc` DevOps bullet, `USAGE_GUIDE.md` (setup hook description), `.wiki/invariants/devops-ownership.md` (AWS guard and its blind spots).
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75)
+
+## [2026-11-12] evolve | Stop the AWS guard reading prose as a command
+- **Mode**: `feature`
+- **Why**: when the parser could not follow a command (parentheses, backticks), the AWS guard's fallback matched "AWS CLI writes" case-insensitively and denied a harmless note edit. The fallback now matches only the lowercase CLI names.
+- **Layer 3 Files Updated**: `scripts/hooks/aws-policy.mjs`, `scripts/hooks/aws-policy.test.mjs`.
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75)

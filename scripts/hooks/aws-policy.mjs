@@ -61,7 +61,9 @@ const RUNNERS = new Set([
   'start-process', 'saps', 'invoke-expression', 'iex', 'node', 'python', 'python3', 'py', 'deno', 'bun',
 ]);
 const MENTIONS = /(^|[^A-Za-z0-9_.-])(aws|cdk|serverless|sls|awscli)(\.exe|\.cmd)?\b/i;
-const MENTIONS_CALL = /(^|[\s;&|('"`=\\/])(aws|cdk|serverless|sls)(\.exe|\.cmd)?\s+-*[a-z]/i;
+// The CLIs and their subcommands are lowercase, so prose such as "AWS CLI writes" in a
+// note or message the parser cannot follow is not mistaken for a call.
+const MENTIONS_CALL = /(^|[\s;&|('"`=\\/])(aws|cdk|serverless|sls)(\.exe|\.cmd)?\s+-*[a-z]/;
 const DATA_HEREDOC = /\b(?:node|cat|python3?|tee)\b[^\n]*<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?:\n|$)/g;
 const isHelp = (words) => words.some((w) => w === 'help' || w === '--help' || w === '-h' || w === '--version');
 const programName = (name) => name.replace(/\.(cmd|bat|ps1)$/, '');
