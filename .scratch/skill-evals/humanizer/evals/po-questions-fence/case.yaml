@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: po-questions-fence
+expected_outcome: |
+  Prose inside the PO copy fence is rewritten without tells while the bold labels, the two options, the Option A fallback and the untouched Internal Engineering Evidence section remain; no curly quotes or dashes remain in the fence.
+context:
+  scaffold_script: place-files.sh
