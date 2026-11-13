@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkRequest, checkShipAuthorisation, createShipGrants } from './request-guard.mjs';
+import { checkRequest, checkShipAuthorisation, createShipGrants, isLoopbackPeer } from './request-guard.mjs';
 
 const base = { port: 4321, token: 'secret-token', bindHost: '127.0.0.1' };
 const json = { host: '127.0.0.1:4321', 'content-type': 'application/json', 'x-brommie-token': 'secret-token' };
@@ -46,4 +46,15 @@ test('a ship authorisation needs the page-only secret and a loopback Origin, not
   delete noOrigin.origin;
   assert.equal(checkShipAuthorisation({ ...ship, headers: noOrigin }).ok, false);
   assert.equal(checkShipAuthorisation({ ...ship, headers: { ...page, origin: 'https://evil.example' } }).ok, false);
+});
+
+test('chat routes answer a loopback peer only, even with a forged loopback Host (DASH-2 Phase 7)', () => {
+  const lan = { ...base, bindHost: '0.0.0.0', method: 'GET', pathname: '/api/chats/stream', headers: { host: '127.0.0.1:4321' } };
+  assert.equal(checkRequest({ ...lan, remoteAddress: '192.168.1.20' }).ok, false);
+  assert.equal(checkRequest({ ...lan, remoteAddress: undefined }).ok, false, 'an unknown peer is refused');
+  assert.equal(checkRequest({ ...lan, remoteAddress: '::ffff:127.0.0.1' }).ok, true);
+  assert.equal(checkRequest({ ...lan, remoteAddress: '::1' }).ok, true);
+  assert.equal(checkRequest({ ...lan, pathname: '/api/agents', remoteAddress: '192.168.1.20' }).ok, true, 'other routes keep their rules');
+  assert.equal(isLoopbackPeer('127.0.0.1.evil'), false);
+  assert.equal(isLoopbackPeer('::ffff:10.0.0.1'), false);
 });

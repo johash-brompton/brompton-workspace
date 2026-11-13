@@ -21,6 +21,18 @@ export const DEFAULT_APPROVAL_TIMEOUT_MS = 15 * 60 * 1000;
 const EVENT_LOG_LIMIT = 3000;
 
 /**
+ * "Allow for this chat" (Phase 7 security review): only the SDK's allow-rule suggestions are kept, and
+ * each is pinned to this session. A suggestion can name localSettings, projectSettings or userSettings,
+ * which would write a lasting rule into a settings file for every later chat, or be a setMode change
+ * such as acceptEdits; neither may come from a panel click.
+ */
+export function sessionRules(suggestions) {
+  return (Array.isArray(suggestions) ? suggestions : [])
+    .filter((s) => s && s.type === 'addRules' && s.behavior === 'allow' && Array.isArray(s.rules) && s.rules.length)
+    .map((s) => ({ type: 'addRules', rules: s.rules, behavior: 'allow', destination: 'session' }));
+}
+
+/**
  * Permission modes a profile may ask for. `bypassPermissions` and `auto` never: they skip the human.
  * `acceptEdits` neither, because every write asks (E11, decided 2026-11-14).
  */
@@ -427,7 +439,7 @@ export function createChatService({
           decisionReason: opts.decisionReason || null,
           blockedPath: opts.blockedPath || null,
           agentId: opts.agentID || null,
-          canAllowForSession: Array.isArray(opts.suggestions) && opts.suggestions.length > 0 && !opts.suppressAlwaysAllowRule,
+          canAllowForSession: sessionRules(opts.suggestions).length > 0 && !opts.suppressAlwaysAllowRule,
           defaultToNo: Boolean(opts.defaultToNo),
           risk: null,
           expiresAt: new Date(now() + approvalTimeoutMs).toISOString(),
@@ -638,7 +650,7 @@ export function createChatService({
       result = { behavior: 'allow', updatedInput: item.input };
     } else if (decision === 'allow-session') {
       if (!item.event.canAllowForSession) return { error: 'This request can only be allowed once.', status: 400 };
-      result = { behavior: 'allow', updatedInput: item.input, updatedPermissions: item.suggestions };
+      result = { behavior: 'allow', updatedInput: item.input, updatedPermissions: sessionRules(item.suggestions) };
     } else if (decision === 'deny') {
       result = { behavior: 'deny', message: String(message || 'The developer denied this.').slice(0, 500) };
     } else {

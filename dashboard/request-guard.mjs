@@ -19,6 +19,12 @@ function allowedHosts(port, bindHost) {
   return hosts;
 }
 
+/** True for a 127.0.0.0/8 or ::1 peer, including the IPv4-mapped form Node reports on a dual-stack socket. */
+export function isLoopbackPeer(address) {
+  const a = String(address || '').toLowerCase().replace(/^::ffff:/, '');
+  return a === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a);
+}
+
 function sameToken(a, b) {
   const left = Buffer.from(String(a || ''));
   const right = Buffer.from(String(b || ''));
@@ -30,10 +36,15 @@ function sameToken(a, b) {
  * Every request needs a loopback Host. Mutating /api/ requests also need a
  * loopback Origin (when the browser sends one), a JSON content type, and the token.
  */
-export function checkRequest({ method, pathname, headers = {}, port, token, bindHost }) {
+export function checkRequest({ method, pathname, headers = {}, port, token, bindHost, remoteAddress }) {
   const hosts = allowedHosts(port, bindHost);
   const host = String(headers.host || '').toLowerCase();
   if (!hosts.has(host)) return { ok: false, status: 403, error: 'This dashboard only answers on 127.0.0.1 or localhost.' };
+  // Chat panels run agents in the workspace, so they answer this machine only, even when HOST binds
+  // the dashboard to a LAN address: the Host header is the sender's to choose (DASH-2 Phase 7 review).
+  if (String(pathname || '').startsWith('/api/chats') && !isLoopbackPeer(remoteAddress)) {
+    return { ok: false, status: 403, error: 'Chats answer only on this machine.' };
+  }
   if (!MUTATING.has(String(method || '').toUpperCase()) || !String(pathname || '').startsWith('/api/')) {
     return { ok: true };
   }

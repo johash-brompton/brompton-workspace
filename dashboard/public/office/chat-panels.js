@@ -26,6 +26,7 @@ import {
   requestRisk, countdown, approvalKey, bubbleRequest, withSessionId, chatForAgent,
   todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, pastedImageItems,
   MODEL_CHOICES, EFFORT_CHOICES, MODE_CHOICES, modelLabel,
+  nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW,
 } from './chat-model.js';
 import { createBubbles } from './chat-bubbles.js';
 import { setCover } from './office-anchors.js';
@@ -44,6 +45,7 @@ let profiles = [{ id: 'default', label: 'Default', allows: 'Every tool. Every wr
 let mentionFiles = null; // loaded on the first `@`
 let workspaceRoot = '';
 let draftSeq = 0;
+let menuSeq = 0;
 let connectedOnce = false;
 
 // ---------- Small DOM helpers ----------
@@ -147,6 +149,17 @@ function renderTray() {
         const from = ev.dataTransfer.getData('text/chat-id');
         if (from && from !== id) { panels = reorderPanel(panels, from, panels.order.indexOf(id)); renderTray(); }
       },
+      // Shift+Left or Shift+Right reorders without a mouse, keeping focus on the chip.
+      onkeydown: (ev) => {
+        if (!ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+        const next = chipMove(panels, id, ev.key);
+        if (next === panels) return;
+        ev.preventDefault();
+        panels = next;
+        renderTray();
+        chipEls.get(id)?.focus();
+      },
+      'aria-keyshortcuts': 'Shift+ArrowLeft Shift+ArrowRight',
     }, h('span', { class: `chat-dot ${dot}` }), h('span', { class: 'chat-chip-title', text: c.title || 'New chat' }),
     c.t.pending.length ? h('span', { class: 'chat-chip-wait', title: 'Waiting for you', text: String(c.t.pending.length) }) : null);
     chip.classList.toggle('wait', c.t.pending.length > 0);
@@ -189,12 +202,16 @@ function show(id) {
 function hide(id) {
   const c = chats.get(id);
   if (!c) return;
+  const hadFocus = views.get(id)?.el.contains(document.activeElement);
   if (c.draft || id === HISTORY_ID || c.t.state === 'stopped') {
     chats.delete(id);
     setPanels(removePanel(panels, id));
+    if (hadFocus) focusStop(panels.front || 'tray');
     return;
   }
   setPanels(closePanel(panels, id));
+  // Keep a keyboard user in the chat layer, on the chip that reopens the panel.
+  if (hadFocus) chipEls.get(id)?.focus();
   api(`/api/chats/${id}/hide`, { method: 'POST' }).catch(() => {});
 }
 
@@ -378,6 +395,25 @@ window.addEventListener('keydown', (ev) => {
   next.focus();
 }, true);
 
+// F6 and Shift+F6 move between the open panels (tray order) and the tray, as between the panes of a
+// desktop app. Focus lands on the panel's composer (or search box) and brings the panel to the front.
+function focusStop(stop) {
+  if (stop === 'tray') { tray.querySelector('button')?.focus(); return; }
+  const v = views.get(stop);
+  if (!v) return;
+  setPanels(focusPanel(panels, stop));
+  v.focusInput();
+  if (!v.el.contains(document.activeElement)) v.el.querySelector('[tabindex], button, input, textarea')?.focus();
+}
+window.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'F6' || ev.altKey || ev.ctrlKey || ev.metaKey || !host?.offsetParent) return;
+  const inWin = document.activeElement?.closest?.('.chat-win');
+  const current = inWin ? [...views].find(([, v]) => v.el === inWin)?.[0] : tray.contains(document.activeElement) ? 'tray' : null;
+  ev.preventDefault();
+  ev.stopPropagation();
+  focusStop(cycleStop(panels, current, ev.shiftKey ? -1 : 1));
+}, true);
+
 // The countdowns tick once a second while any request waits.
 setInterval(() => {
   const now = Date.now();
@@ -447,7 +483,21 @@ function buildPanel(id) {
   const c = chats.get(id);
   const el = h('section', { class: 'chat-win', role: 'dialog', 'aria-modal': 'false', 'aria-label': c.title || 'Chat' });
   const dot = h('span', { class: 'chat-dot' });
-  const title = h('span', { class: 'chat-win-title' });
+  // The title doubles as a keyboard handle: arrow keys move the panel, Shift and arrow keys resize it.
+  const title = h('span', {
+    class: 'chat-win-title', tabindex: '0', 'aria-roledescription': 'panel handle',
+    'aria-keyshortcuts': 'ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
+    title: 'Arrow keys move this panel; Shift and arrow keys resize it',
+  });
+  title.addEventListener('keydown', (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const rect = nudgeRect(panels.panels[id].rect, ev.key, { resize: ev.shiftKey });
+    if (!rect) return;
+    ev.preventDefault();
+    setPanels(movePanel(panels, id, rect, viewport()));
+  });
+  // Announces state changes (replying, waiting for you, finished) without reading the stream aloud.
+  const live = h('div', { class: 'visually-hidden', role: 'status' });
   const modelChip = h('span', { class: 'chat-chip-mono hidden' });
   const planTag = h('span', { class: 'chat-tag plan hidden', title: 'Plan mode: nothing changes until you approve the plan', text: 'Plan' });
   const locateBtn = h('button', { type: 'button', class: 'chat-icon chat-locate', 'aria-label': "Show this chat's Brommie in the Office", title: 'Follow its Brommie', onclick: () => locateBrommie(id) }, '⌖');
@@ -456,8 +506,10 @@ function buildPanel(id) {
   const head = h('header', { class: 'chat-win-head' }, dot, title, planTag, modelChip, h('span', { class: 'chat-spacer' }), c.draft || id === HISTORY_ID ? null : locateBtn, stopBtn, closeBtn);
   const body = h('div', { class: 'chat-win-body' });
   const grip = h('div', { class: 'chat-resize', 'aria-hidden': 'true' });
-  el.append(head, body, grip);
+  el.append(head, live, body, grip);
   el.addEventListener('pointerdown', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); }, true);
+  // Tabbing into a panel brings it to the front too, so the focused panel is never under another.
+  el.addEventListener('focusin', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); });
   dragHandle(id, head, 'move');
   dragHandle(id, grip, 'size');
   layer.append(el);
@@ -468,6 +520,8 @@ function buildPanel(id) {
     const cc = chats.get(id);
     title.textContent = id === HISTORY_ID ? 'History' : cc.title || 'New chat';
     el.setAttribute('aria-label', title.textContent);
+    const said = cc.draft || id === HISTORY_ID ? '' : statusLine(cc.t);
+    if (live.textContent !== said) live.textContent = said;
     dot.className = `chat-dot ${cc.draft || id === HISTORY_ID ? 'hidden' : dotState(cc.t)}`;
     modelChip.textContent = [modelLabel(cc.t.model), cc.t.effort].filter(Boolean).join(' · ');
     modelChip.title = cc.t.model || '';
@@ -508,7 +562,12 @@ function dragHandle(id, handle, mode) {
 // ---------- Chat body ----------
 
 function chatBody(id, body) {
-  const list = h('div', { class: 'chat-transcript', 'aria-live': 'polite', 'aria-relevant': 'additions' });
+  // Not a live region: the panel's status line announces state changes, and a streamed reply read word
+  // by word would drown it. Only the newest TRANSCRIPT_WINDOW items are drawn (windowStart).
+  const list = h('div', { class: 'chat-transcript', role: 'region', 'aria-label': 'Transcript', tabindex: '0' });
+  const moreBtn = h('button', { type: 'button', class: 'chat-more chat-earlier-btn hidden' });
+  const drawn = h('div', { class: 'chat-drawn' });
+  list.append(moreBtn, drawn);
   const pendingBox = h('div', { class: 'chat-pending' });
   const todos = todoStrip();
   const composer = makeComposer(id, {
@@ -519,8 +578,19 @@ function chatBody(id, body) {
     },
   });
   body.append(list, pendingBox, todos.el, composer.el);
-  const nodes = []; // [{ sig, el }]
+  let nodes = []; // [{ sig, el }] for the drawn window
   let earlier = null;
+  let start = null; // index of the first drawn view item
+  let shown = TRANSCRIPT_WINDOW; // grows by a window each time Show earlier is pressed
+  const reset = () => { nodes = []; drawn.replaceChildren(); };
+  moreBtn.onclick = () => {
+    const keep = list.scrollHeight - list.scrollTop;
+    shown += TRANSCRIPT_WINDOW;
+    start = Math.max(0, (start || 0) - TRANSCRIPT_WINDOW);
+    reset();
+    render();
+    list.scrollTop = list.scrollHeight - keep; // stay on the message that was at the top
+  };
 
   function render() {
     const c = chats.get(id);
@@ -530,17 +600,24 @@ function chatBody(id, body) {
       earlier = h('div', { class: 'chat-earlier' });
       for (const item of viewItems(c.history.reduce(applyEvent, createTranscript()))) earlier.append(itemNode(item));
       earlier.append(h('div', { class: 'chat-note muted', text: 'Resumed here. Earlier messages are above.' }));
-      list.prepend(earlier);
+      drawn.before(earlier);
     }
-    const items = viewItems(c.t);
-    if (c.t.result && !c.t.streaming && c.t.state !== 'running') items.push({ kind: 'result', ...c.t.result });
-    if (c.t.state === 'stopped') items.push({ kind: 'note', tone: 'muted', text: 'This chat has stopped. Resume it from History to carry on.' });
+    const all = viewItems(c.t);
+    if (c.t.result && !c.t.streaming && c.t.state !== 'running') all.push({ kind: 'result', ...c.t.result });
+    if (c.t.state === 'stopped') all.push({ kind: 'note', tone: 'muted', text: 'This chat has stopped. Resume it from History to carry on.' });
+    const from = windowStart(all.length, start, { shown });
+    if (from !== start) { start = from; reset(); }
+    const items = all.slice(start);
+    moreBtn.classList.toggle('hidden', !start);
+    moreBtn.textContent = `Show ${Math.min(start, TRANSCRIPT_WINDOW)} earlier (${start} hidden)`;
+    // A resumed chat's earlier part sits above the oldest drawn item, so it shows only when all are drawn.
+    earlier?.classList.toggle('hidden', start > 0);
     for (let i = 0; i < items.length; i += 1) {
       const sig = signature(items[i]);
       if (nodes[i]?.sig === sig) continue;
       const el = itemNode(items[i]);
       if (nodes[i]) nodes[i].el.replaceWith(el);
-      else list.append(el);
+      else drawn.append(el);
       nodes[i] = { sig, el };
     }
     while (nodes.length > items.length) nodes.pop().el.remove();
@@ -614,7 +691,7 @@ function toolCard(tool, { compact = false } = {}) {
   const counts = diff ? diffCounts(diff) : null;
   const meta = h('span', { class: 'chat-tool-meta' });
   if (counts && (counts.add || counts.del)) meta.append(h('span', { class: 'add', text: `+${counts.add}` }), ' ', h('span', { class: 'del', text: `−${counts.del}` }), ' ');
-  if (tool.status === 'running') meta.append(h('span', { class: 'chat-spin', 'aria-label': 'running' }));
+  if (tool.status === 'running') meta.append(h('span', { class: 'chat-spin', role: 'img', 'aria-label': 'running' }));
   else if (tool.status === 'done') meta.append(h('span', { class: 'ok', text: '✓' }));
   else if (tool.status === 'denied') meta.append(h('span', { class: 'no', text: '✕ denied' }));
   else meta.append(h('span', { class: 'no', text: '✕ error' }));
@@ -829,8 +906,9 @@ function questionCard(id, p) {
 // images (downscaled in the page to stay under the server's size limit), and, when `settings` is
 // given, the model, effort and mode switcher.
 function makeComposer(id, { onSend, placeholder = 'Reply, type / for skills, @ for files', settings = null }) {
-  const ta = h('textarea', { rows: '1', 'aria-label': 'Message', placeholder });
-  const menu = h('div', { class: 'chat-slash hidden', role: 'listbox', 'aria-label': 'Suggestions' });
+  const menuId = `chat-menu-${++menuSeq}`;
+  const ta = h('textarea', { rows: '1', 'aria-label': 'Message', placeholder, 'aria-controls': menuId, 'aria-autocomplete': 'list' });
+  const menu = h('div', { class: 'chat-slash hidden', role: 'listbox', 'aria-label': 'Suggestions', id: menuId });
   const hint = h('span', { class: 'chat-hint' });
   const action = h('button', { type: 'button', class: 'chat-send', 'aria-label': 'Send' }, '↑');
   const thumbs = h('div', { class: 'chat-thumbs hidden', 'aria-label': 'Pasted images' });
@@ -850,12 +928,15 @@ function makeComposer(id, { onSend, placeholder = 'Reply, type / for skills, @ f
     active = Math.min(active, Math.max(0, matches.length - 1));
     menu.classList.toggle('hidden', !matches.length);
     menu.replaceChildren();
+    // A screen reader follows the highlighted suggestion while focus stays in the text box.
+    if (matches.length) ta.setAttribute('aria-activedescendant', `${menuId}-${active}`);
+    else ta.removeAttribute('aria-activedescendant');
     if (kind === 'mention') {
       if (matches.length) menu.append(h('div', { class: 'chat-slash-sec', text: 'Files' }));
       matches.forEach((f, n) => {
         const cut = f.lastIndexOf('/');
         menu.append(h('div', {
-          class: `chat-slash-item${n === active ? ' on' : ''}`, role: 'option', 'aria-selected': String(n === active),
+          class: `chat-slash-item${n === active ? ' on' : ''}`, role: 'option', 'aria-selected': String(n === active), id: `${menuId}-${n}`,
           onmousedown: (ev) => { ev.preventDefault(); pick(n); },
         }, h('b', { text: f.slice(cut + 1) }), h('span', { text: cut > 0 ? f.slice(0, cut) : '' })));
       });
@@ -866,7 +947,7 @@ function makeComposer(id, { onSend, placeholder = 'Reply, type / for skills, @ f
       const sec = c.kind === 'skill' ? 'Workspace skills' : 'Commands';
       if (sec !== section) { section = sec; menu.append(h('div', { class: 'chat-slash-sec', text: sec })); }
       menu.append(h('div', {
-        class: `chat-slash-item${n === active ? ' on' : ''}`, role: 'option', 'aria-selected': String(n === active),
+        class: `chat-slash-item${n === active ? ' on' : ''}`, role: 'option', 'aria-selected': String(n === active), id: `${menuId}-${n}`,
         onmousedown: (ev) => { ev.preventDefault(); pick(n); },
       }, h('b', { text: `/${c.name}` }), h('span', { text: c.description || '' })));
     });
@@ -919,7 +1000,7 @@ function makeComposer(id, { onSend, placeholder = 'Reply, type / for skills, @ f
   };
   ta.addEventListener('input', () => { active = 0; grow(); refreshMenu(); });
   ta.addEventListener('click', refreshMenu);
-  ta.addEventListener('blur', () => setTimeout(() => menu.classList.add('hidden'), 120));
+  ta.addEventListener('blur', () => setTimeout(() => { menu.classList.add('hidden'); ta.removeAttribute('aria-activedescendant'); }, 120));
   ta.addEventListener('focus', refreshMenu);
   ta.addEventListener('paste', async (ev) => {
     const items = pastedImageItems(ev.clipboardData?.items, 4 - images.length);
@@ -940,7 +1021,7 @@ function makeComposer(id, { onSend, placeholder = 'Reply, type / for skills, @ f
       }
       const slashPick = kind === 'slash' && ev.key === 'Enter' && !ev.shiftKey && !/\s/.test(ta.value);
       if (ev.key === 'Tab' || slashPick || (kind === 'mention' && ev.key === 'Enter' && !ev.shiftKey)) { ev.preventDefault(); pick(active); return; }
-      if (ev.key === 'Escape') { ev.preventDefault(); menu.classList.add('hidden'); matches = []; return; }
+      if (ev.key === 'Escape') { ev.preventDefault(); matches = []; drawMenu(); return; }
     }
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); submit(); }
     else if (ev.key === 'Escape' && running) { ev.preventDefault(); interrupt(id); }
@@ -1192,4 +1273,5 @@ window.addEventListener('workspace-view', (e) => {
 ensureMounted();
 boot();
 
-export const __chatPanels = { get panels() { return panels; }, chats, PANEL_DEFAULT };
+// For checks from the browser console (Phase 7 measured long transcripts by feeding events to onEvent).
+export const __chatPanels = { get panels() { return panels; }, chats, views, PANEL_DEFAULT, onEvent, show };

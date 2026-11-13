@@ -86,7 +86,10 @@
 
 /* ---------- Transcript ---------- */
 #view-office .chat-transcript { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
-#view-office .chat-transcript > *, #view-office .chat-earlier > * { flex: none; }
+#view-office .chat-transcript > *, #view-office .chat-earlier > *, #view-office .chat-drawn > * { flex: none; }
+#view-office .chat-drawn { display: flex; flex-direction: column; gap: 10px; }
+#view-office .chat-earlier-btn { align-self: center; }
+#view-office .chat-win-title { cursor: move; border-radius: 4px; }
 #view-office .chat-earlier { display: flex; flex-direction: column; gap: 10px; opacity: 0.75; }
 #view-office .chat-msg-user {
   align-self: flex-end; max-width: 85%; white-space: pre-wrap; word-break: break-word;

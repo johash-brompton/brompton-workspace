@@ -546,7 +546,7 @@ async function withServer(service, fn) {
       r.writeHead(status, { 'Content-Type': 'application/json' });
       r.end(JSON.stringify(data));
     };
-    const verdict = checkRequest({ method: req.method, pathname: url.pathname, headers: req.headers, port, token: TOKEN });
+    const verdict = checkRequest({ method: req.method, pathname: url.pathname, headers: req.headers, port, token: TOKEN, remoteAddress: req.socket.remoteAddress });
     if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.error });
     const readJsonBody = (r) =>
       new Promise((resolve) => {
@@ -640,4 +640,36 @@ test('a script can start a chat, stream it, answer an approval, interrupt and re
     assert.ok(replay.events.some((e) => e.type === 'approval-settled'));
     assert.equal((await fetch(`${base}/api/chats/chat-ffffff/events`)).status, 404);
   });
+});
+
+test('allow-for-session keeps only allow rules, pinned to the session, never a settings file or a mode (Phase 7)', async () => {
+  const { sessionRules } = await import('./chat-service.mjs');
+  const rules = [{ toolName: 'Bash', ruleContent: 'npm run:*' }];
+  const out = sessionRules([
+    { type: 'addRules', rules, behavior: 'allow', destination: 'localSettings' },
+    { type: 'addRules', rules, behavior: 'allow', destination: 'userSettings' },
+    { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+    { type: 'addDirectories', directories: ['C:/'], destination: 'session' },
+    { type: 'addRules', rules, behavior: 'deny', destination: 'session' },
+    { type: 'addRules', rules: [], behavior: 'allow', destination: 'session' },
+    null,
+  ]);
+  assert.deepEqual(out, [
+    { type: 'addRules', rules, behavior: 'allow', destination: 'session' },
+    { type: 'addRules', rules, behavior: 'allow', destination: 'session' },
+  ]);
+  assert.deepEqual(sessionRules(undefined), []);
+
+  // Through the service: a localSettings suggestion comes back pinned to the session, and a request
+  // whose only suggestion is a mode change is not offered allow-for-session at all.
+  const { service, engine } = makeService();
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  const lasting = h.canUseTool('Edit', { file_path: 'a.md' }, { requestId: 's1', suggestions: [{ type: 'addRules', rules, behavior: 'allow', destination: 'projectSettings' }] });
+  assert.equal(service.answer(chat.id, 's1', { decision: 'allow-session' }).status, 200);
+  assert.deepEqual((await lasting).updatedPermissions, [{ type: 'addRules', rules, behavior: 'allow', destination: 'session' }]);
+  const modeOnly = h.canUseTool('Edit', { file_path: 'b.md' }, { requestId: 's2', suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] });
+  assert.equal(service.answer(chat.id, 's2', { decision: 'allow-session' }).status, 400);
+  service.answer(chat.id, 's2', { decision: 'deny' });
+  await modeOnly;
 });

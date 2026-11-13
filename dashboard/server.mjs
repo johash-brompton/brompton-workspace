@@ -1666,7 +1666,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = parsedUrl.pathname;
-    const verdict = checkRequest({ method: req.method, pathname, headers: req.headers, port: PORT, token: DASHBOARD_TOKEN, bindHost: HOST });
+    const verdict = checkRequest({ method: req.method, pathname, headers: req.headers, port: PORT, token: DASHBOARD_TOKEN, bindHost: HOST, remoteAddress: req.socket.remoteAddress });
     if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.error });
 
     // 1. SSE Live Reload Stream

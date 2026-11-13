@@ -11,8 +11,12 @@ const nativeFetch = window.fetch.bind(window);
 window.fetch = (input, init = {}) => {
   const url = typeof input === 'string' ? input : input?.url || '';
   const method = String(init.method || (typeof input === 'object' && input?.method) || 'GET').toUpperCase();
-  const sameOrigin = url.startsWith('/') || url.startsWith(window.location.origin);
-  const pathname = new URL(url, window.location.origin).pathname;
+  // Compare parsed origins: a prefix check would also pass http://127.0.0.1:4321.evil.example/ or
+  // http://127.0.0.1:4321@evil.example/ (DASH-2 Phase 7 review).
+  let target;
+  try { target = new URL(url, window.location.origin); } catch { return nativeFetch(input, init); }
+  const sameOrigin = target.origin === window.location.origin;
+  const pathname = target.pathname;
   if (!MUTATING.has(method) || !sameOrigin || !pathname.startsWith('/api/')) {
     return nativeFetch(input, init);
   }
