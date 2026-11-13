@@ -1,0 +1,35 @@
+{
+  "ticketId": "DASH-2",
+  "parentEpicId": null,
+  "title": "Agent Office chat panels: the full Claude Code experience inside the dashboard",
+  "jiraUrl": null,
+  "ticketType": "TASK",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [],
+  "verifiedCommit": "brompton-workspace main @ 5e80330",
+  "requirementsSummary": {
+    "total": 8,
+    "green": 5,
+    "red": 3
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationPhase": "Phase 1 done 2026-11-14: developer chose the Claude Agent SDK (E1) on their own login (E9); next is Phase 2, the chat service",
+  "lastUpdated": "2026-11-14",
+  "artifacts": {
+    "brief": ".scratch/work/DASH-2/brief.md",
+    "poQuestions": null,
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "reviewFindings": null,
+    "devopsHandoff": null,
+    "postmanCollection": null,
+    "spikeNotes": ".scratch/work/DASH-2/spike-notes.md"
+  }
+}
