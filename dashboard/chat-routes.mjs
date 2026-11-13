@@ -8,9 +8,10 @@
 // The API takes a profile by id only. A caller cannot hand the service a profile object, so the
 // profile rules in chat-service.mjs are the only way a chat's options are set.
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CHAT_PROFILES } from './chat-service.mjs';
+import { CHAT_PROFILES, profileSummary } from './chat-service.mjs';
 
 const CHAT_ID = '(chat-[a-f0-9]{6,32})';
 const KEEPALIVE_MS = 25_000;
@@ -45,6 +46,45 @@ export function readWorkspaceSkills(workspaceRoot) {
   return skills.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+const FILE_CACHE_MS = 60_000;
+const FILE_LIMIT = 60_000;
+let fileCache = { root: null, at: 0, files: [] };
+
+/**
+ * Files an `@` mention can name: what git tracks in the workspace and in each product repository
+ * checked out inside it. Read-only (`git ls-files`), cached for a minute, and every path is
+ * relative to the workspace, so the page never sends or receives an absolute path.
+ */
+export function listMentionFiles(workspaceRoot, { now = Date.now(), run = gitLsFiles } = {}) {
+  if (fileCache.root === workspaceRoot && now - fileCache.at < FILE_CACHE_MS) return fileCache.files;
+  const files = [];
+  const add = (prefix, list) => {
+    for (const f of list) if (files.length < FILE_LIMIT && f) files.push(prefix ? `${prefix}/${f}` : f);
+  };
+  add('', run(workspaceRoot));
+  let entries = [];
+  try {
+    entries = fs.readdirSync(workspaceRoot, { withFileTypes: true });
+  } catch {
+    entries = [];
+  }
+  for (const d of entries) {
+    if (d.isDirectory() && /^brompton-/.test(d.name) && fs.existsSync(path.join(workspaceRoot, d.name, '.git'))) {
+      add(d.name, run(path.join(workspaceRoot, d.name)));
+    }
+  }
+  fileCache = { root: workspaceRoot, at: now, files };
+  return files;
+}
+
+function gitLsFiles(cwd) {
+  try {
+    return execFileSync('git', ['ls-files'], { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, windowsHide: true }).split(/\r?\n/);
+  } catch {
+    return [];
+  }
+}
+
 function reply(sendJson, res, result) {
   const { status = 200, error, ...rest } = result || {};
   return sendJson(res, status, error ? { error } : rest);
@@ -57,12 +97,17 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
   const method = req.method;
 
   if (method === 'GET' && pathname === '/api/chats') {
-    sendJson(res, 200, { status: service.status(), chats: service.list(), profiles: Object.values(CHAT_PROFILES) });
+    sendJson(res, 200, { status: service.status(), chats: service.list(), profiles: Object.values(CHAT_PROFILES).map(profileSummary) });
     return true;
   }
 
   if (method === 'GET' && pathname === '/api/chats/commands') {
     sendJson(res, 200, { skills: workspaceRoot ? readWorkspaceSkills(workspaceRoot) : [], workspaceRoot: workspaceRoot || '' });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/chats/files') {
+    sendJson(res, 200, { files: workspaceRoot ? listMentionFiles(workspaceRoot) : [] });
     return true;
   }
 
@@ -73,12 +118,17 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
       sendJson(res, 400, { error: 'Unknown chat profile.' });
       return true;
     }
-    const model = body.model == null || body.model === '' ? null : String(body.model);
-    if (model && !/^[a-z0-9][a-z0-9.\-[\]]{0,80}$/i.test(model)) {
-      sendJson(res, 400, { error: 'That model name is not valid.' });
-      return true;
-    }
-    const result = service.start({ resume: body.resume || null, profile, prompt: String(body.prompt || ''), model, title: String(body.title || '').slice(0, 120) });
+    // The service checks model, effort, mode and images (checkChatSettings, checkImages).
+    const result = service.start({
+      resume: body.resume || null,
+      profile,
+      prompt: String(body.prompt || ''),
+      model: body.model ?? null,
+      effort: body.effort ?? null,
+      permissionMode: body.permissionMode ?? null,
+      images: body.images ?? null,
+      title: String(body.title || '').slice(0, 120),
+    });
     reply(sendJson, res, result);
     return true;
   }
@@ -137,12 +187,17 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
     return true;
   }
 
-  const actionMatch = pathname.match(new RegExp(`^/api/chats/${CHAT_ID}/(message|interrupt|stop|hide|show)$`));
+  const actionMatch = pathname.match(new RegExp(`^/api/chats/${CHAT_ID}/(message|settings|interrupt|stop|hide|show)$`));
   if (method === 'POST' && actionMatch) {
     const [, chatId, action] = actionMatch;
     const body = await readJsonBody(req);
     let result;
-    if (action === 'message') result = service.send(chatId, body.text);
+    if (action === 'message') result = service.send(chatId, body.text, body.images ?? null);
+    else if (action === 'settings') {
+      const input = {};
+      for (const key of ['model', 'effort', 'permissionMode']) if (key in body) input[key] = body[key];
+      result = await service.configure(chatId, input);
+    }
     else if (action === 'interrupt') result = await service.interrupt(chatId);
     else if (action === 'stop') result = service.stop(chatId);
     else result = service.setHidden(chatId, action === 'hide');

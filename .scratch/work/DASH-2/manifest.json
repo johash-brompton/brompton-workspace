@@ -18,7 +18,7 @@
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phase 5 done 2026-11-14 (PR #78 merged): Office link with rings, Brommie click opens its panel, Locate; next is Phase 6, should-have tier",
+  "implementationPhase": "Phase 6 built 2026-11-14 on workflow/dash-2-should-have (profiles, switcher and plan mode, task strip, @ mentions, pasted images, nested subagents); PR waiting for approval; next is Phase 7",
   "lastUpdated": "2026-11-14",
   "artifacts": {
     "brief": ".scratch/work/DASH-2/brief.md",

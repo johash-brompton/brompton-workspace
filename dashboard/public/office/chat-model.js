@@ -112,8 +112,11 @@ const READ_LIKE = new Set(['Read', 'Grep', 'Glob', 'LS', 'WebFetch', 'WebSearch'
 const DENIED = /(denied|blocked|not allowed|permission)/i;
 
 export function createTranscript() {
-  return { items: [], tools: {}, streaming: null, state: 'starting', sessionId: null, sessionIds: [], model: null, commands: [], pending: [], lastSeq: 0, result: null };
+  return { items: [], tools: {}, streaming: null, state: 'starting', sessionId: null, sessionIds: [], model: null, effort: null, permissionMode: null, commands: [], pending: [], lastSeq: 0, result: null };
 }
+
+/** Tools whose work the todo strip shows, so the transcript leaves their cards out. */
+export const TASK_TOOLS = new Set(['TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskGet', 'TaskList']);
 
 const withItem = (t, item) => ({ ...t, items: [...t.items, item] });
 
@@ -140,14 +143,18 @@ export function applyEvent(t, ev) {
         sessionId: ev.sessionId || t.sessionId,
         sessionIds: withSessionId(t.sessionIds, ev.sessionId),
         model: ev.model || t.model,
+        permissionMode: ev.permissionMode || t.permissionMode,
+        effort: ev.effort || t.effort,
         commands: [...new Set([...(ev.slashCommands || []), ...(ev.skills || [])].map(String))],
       };
+    case 'settings':
+      return { ...t, model: ev.model ?? t.model, effort: ev.effort ?? null, permissionMode: ev.permissionMode || t.permissionMode };
     case 'state':
       return { ...t, state: ev.state, ...(ev.state === 'stopped' ? { streaming: null } : {}) };
     case 'user':
-      return withItem(endStream({ ...t, result: null }), { kind: 'user', text: String(ev.text || '') });
+      return withItem(endStream({ ...t, result: null }), { kind: 'user', text: String(ev.text || ''), images: Number(ev.images) || 0 });
     case 'text-delta': {
-      if (parent) return t; // subagent text stays inside its Agent card (Phase 6 nests it)
+      if (parent) return t; // the subagent's final text arrives whole, as assistant-text
       if (t.streaming != null) {
         const items = t.items.slice();
         const at = t.streaming;
@@ -157,7 +164,14 @@ export function applyEvent(t, ev) {
       return { ...t, streaming: t.items.length, items: [...t.items, { kind: 'assistant', text: String(ev.text || ''), live: true }] };
     }
     case 'assistant-text': {
-      if (parent) return t;
+      if (parent) {
+        // A subagent's words go on its Agent card, newest last.
+        const at = t.tools[parent];
+        if (at == null) return t;
+        const items = t.items.slice();
+        items[at] = { ...items[at], said: String(ev.text || '') };
+        return { ...t, items };
+      }
       if (t.streaming != null) {
         const items = t.items.slice();
         items[t.streaming] = { kind: 'assistant', text: String(ev.text || ''), live: false };
@@ -221,13 +235,20 @@ export function chatForAgent(links, agentId, agents = []) {
 }
 
 /**
- * The items a panel draws: consecutive top-level read-only tool calls fold into one group, and
- * subagent tool calls stay out of the lead's list (Phase 6 nests them).
+ * The items a panel draws: consecutive top-level read-only tool calls fold into one group, task-list
+ * calls move to the todo strip, and each subagent's tool calls nest under the lead's Agent card as
+ * `children`, the way its helpers stand beside the lead in the Office.
  */
 export function viewItems(t) {
   const out = [];
+  const children = {};
   for (const item of t.items) {
-    if (item.kind === 'tool' && item.parent) continue;
+    if (item.kind === 'tool' && item.parent) (children[item.parent] ||= []).push(item);
+  }
+  for (const raw of t.items) {
+    if (raw.kind === 'tool' && raw.parent) continue;
+    if (raw.kind === 'tool' && TASK_TOOLS.has(raw.name)) continue;
+    const item = raw.kind === 'tool' && children[raw.id] ? { ...raw, children: children[raw.id] } : raw;
     const last = out[out.length - 1];
     if (item.kind === 'tool' && READ_LIKE.has(item.name)) {
       if (last?.kind === 'group') { last.tools.push(item); continue; }
@@ -236,6 +257,113 @@ export function viewItems(t) {
     out.push(item);
   }
   return out;
+}
+
+// ---------- Should-have tier (Phase 6) ----------
+
+/**
+ * The current task list, from the lead's own task tools in order. TodoWrite replaces the whole
+ * list; TaskCreate adds one (its id comes from the result text, else the next number, as Claude
+ * Code numbers them); TaskUpdate changes or deletes one. Returns [{ id, content, status, active }].
+ */
+export function todoList(t) {
+  let list = [];
+  for (const item of t.items || []) {
+    if (item.kind !== 'tool' || item.parent || item.status === 'denied' || item.status === 'error') continue;
+    const i = item.input || {};
+    if (item.name === 'TodoWrite' && Array.isArray(i.todos)) {
+      list = i.todos.map((x, n) => ({ id: String(n + 1), content: String(x.content || ''), status: x.status || 'pending', active: String(x.activeForm || '') }));
+    } else if (item.name === 'TaskCreate') {
+      const id = String(item.result || '').match(/#\s*(\d+)/)?.[1] || String(list.length ? Math.max(...list.map((x) => Number(x.id) || 0)) + 1 : 1);
+      list = [...list.filter((x) => x.id !== id), { id, content: String(i.subject || ''), status: 'pending', active: String(i.activeForm || '') }];
+    } else if (item.name === 'TaskUpdate' && i.taskId != null) {
+      const id = String(i.taskId);
+      if (i.status === 'deleted') list = list.filter((x) => x.id !== id);
+      else list = list.map((x) => (x.id === id ? { ...x, status: i.status || x.status, content: i.subject || x.content, active: i.activeForm || x.active } : x));
+    }
+  }
+  return list;
+}
+
+/** "2 of 5 done", and the task in progress, for the strip's one-line summary. */
+export function todoSummary(list) {
+  if (!list.length) return null;
+  const done = list.filter((x) => x.status === 'completed').length;
+  const now = list.find((x) => x.status === 'in_progress');
+  return { done, total: list.length, now: now ? now.active || now.content : null };
+}
+
+/** The plan text an ExitPlanMode request carries, or ''. */
+export function planText(input = {}) {
+  return typeof input?.plan === 'string' ? input.plan.trim() : '';
+}
+
+/**
+ * The `@` mention being typed at the caret: { start, query } where `start` is the index of the `@`,
+ * or null. The `@` must open the text or follow whitespace, and the query has no spaces.
+ */
+export function mentionAt(text, caret) {
+  const before = String(text || '').slice(0, caret);
+  const m = before.match(/(^|\s)@([^\s@]*)$/);
+  if (!m) return null;
+  return { start: before.length - m[2].length - 1, query: m[2] };
+}
+
+/**
+ * Files for the mention menu. Ranks a file-name prefix, then a file-name substring, then a path
+ * substring; every space-separated word must appear. Shorter paths win ties.
+ */
+export function matchFiles(files, query, limit = 8) {
+  const q = String(query || '').toLowerCase().replace(/\\/g, '/');
+  const words = q.split(/\s+/).filter(Boolean);
+  const scored = [];
+  for (const f of files || []) {
+    const p = String(f).toLowerCase();
+    if (!words.every((w) => p.includes(w))) continue;
+    const base = p.slice(p.lastIndexOf('/') + 1);
+    const score = !q ? 2 : base.startsWith(q) ? 0 : base.includes(q) ? 1 : 2;
+    scored.push({ f, score });
+    if (!q && scored.length >= limit) break;
+  }
+  return scored.sort((a, b) => a.score - b.score || a.f.length - b.f.length || a.f.localeCompare(b.f)).slice(0, limit).map((s) => s.f);
+}
+
+/** Replaces the mention at `start` with `@path ` and returns { text, caret }. */
+export function insertMention(text, caret, start, file) {
+  const s = String(text || '');
+  const insert = `@${file} `;
+  return { text: s.slice(0, start) + insert + s.slice(caret).replace(/^\S*/, '').replace(/^ /, ''), caret: start + insert.length };
+}
+
+/** The switcher's choices. Model aliases follow Claude Code; null means the account default. */
+export const MODEL_CHOICES = Object.freeze([
+  { value: null, label: 'Default model' },
+  { value: 'opus', label: 'Opus' },
+  { value: 'sonnet', label: 'Sonnet' },
+  { value: 'haiku', label: 'Haiku' },
+]);
+export const EFFORT_CHOICES = Object.freeze([null, 'low', 'medium', 'high', 'xhigh', 'max']);
+export const MODE_CHOICES = Object.freeze([
+  { value: 'default', label: 'Ask', hint: 'Every edit and command asks you first.' },
+  { value: 'plan', label: 'Plan', hint: 'Reads and plans only. Nothing changes until you approve the plan.' },
+]);
+
+/** The short model name for the chip: "claude-opus-5-5" -> "Opus 5.5", an alias -> "Opus". */
+export function modelLabel(model) {
+  const m = String(model || '');
+  if (!m) return '';
+  const full = m.match(/^claude-([a-z]+)-(\d+)(?:-(\d+))?/i);
+  if (full) return `${full[1][0].toUpperCase()}${full[1].slice(1)} ${full[2]}${full[3] ? `.${full[3]}` : ''}`;
+  return m[0].toUpperCase() + m.slice(1);
+}
+
+/**
+ * Reads pasted clipboard items into the shape the server takes: only PNG, JPEG, GIF and WebP,
+ * at most `limit`. Pure over a list of { kind, type }, so the filter is tested without a browser.
+ */
+export function pastedImageItems(items, limit = 4) {
+  const ok = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+  return Array.from(items || []).filter((it) => it && it.kind === 'file' && ok.has(it.type)).slice(0, limit);
 }
 
 /** Tab-dot state: run, wait, idle, err or off. */
@@ -429,6 +557,8 @@ export function requestRisk(name, input = {}, { root = '', blockedPath = null, d
   } else if (SHELL_TOOLS.has(name)) {
     tier = 'shell';
     target = String(i.command || '');
+  } else if (name === 'ExitPlanMode') {
+    target = planText(i) || 'The plan is in the chat above.';
   } else {
     target = toolSummary(name, i);
     if (!ACT[name] || !target) {

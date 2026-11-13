@@ -24,6 +24,8 @@ import {
   createTranscript, applyEvent, viewItems, dotState, toolSummary, toolDiff, diffCounts,
   filterCommands, mergeCommands, groupHistory, PANEL_DEFAULT,
   requestRisk, countdown, approvalKey, bubbleRequest, withSessionId, chatForAgent,
+  todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, pastedImageItems,
+  MODEL_CHOICES, EFFORT_CHOICES, MODE_CHOICES, modelLabel,
 } from './chat-model.js';
 import { createBubbles } from './chat-bubbles.js';
 import { setCover } from './office-anchors.js';
@@ -38,6 +40,8 @@ const chats = new Map(); // id -> { t: transcript, title, draft, error, history:
 const views = new Map(); // id -> panel DOM refs (open panels only)
 let status = { ready: false, blocker: null, live: 0, softLimit: 6 };
 let skills = [];
+let profiles = [{ id: 'default', label: 'Default', allows: 'Every tool. Every write asks you.' }];
+let mentionFiles = null; // loaded on the first `@`
 let workspaceRoot = '';
 let draftSeq = 0;
 let connectedOnce = false;
@@ -421,6 +425,7 @@ async function boot() {
   try {
     const data = await api('/api/chats');
     status = { ...status, ...(data.status || {}) };
+    if (Array.isArray(data.profiles) && data.profiles.length) profiles = data.profiles;
     for (const summary of data.chats || []) {
       if (summary.state === 'stopped') continue;
       const c = trackChat(summary, { open: !summary.hidden });
@@ -428,6 +433,7 @@ async function boot() {
       for (const ev of events) c.t = applyEvent(c.t, ev);
     }
     setPanels(panels);
+    for (const id of views.keys()) schedule(id); // a draft opened before the profiles arrived redraws them
   } catch (err) {
     console.warn('[chat] could not list chats', err);
   }
@@ -443,10 +449,11 @@ function buildPanel(id) {
   const dot = h('span', { class: 'chat-dot' });
   const title = h('span', { class: 'chat-win-title' });
   const modelChip = h('span', { class: 'chat-chip-mono hidden' });
+  const planTag = h('span', { class: 'chat-tag plan hidden', title: 'Plan mode: nothing changes until you approve the plan', text: 'Plan' });
   const locateBtn = h('button', { type: 'button', class: 'chat-icon chat-locate', 'aria-label': "Show this chat's Brommie in the Office", title: 'Follow its Brommie', onclick: () => locateBrommie(id) }, '⌖');
   const stopBtn = h('button', { type: 'button', class: 'chat-btn chat-stop', title: 'End this chat. Closing the panel does not.', onclick: () => stop(id) }, 'Stop');
   const closeBtn = h('button', { type: 'button', class: 'chat-icon', 'aria-label': 'Close panel. The chat keeps running.', title: 'Close. The chat keeps running.', onclick: () => hide(id) }, '✕');
-  const head = h('header', { class: 'chat-win-head' }, dot, title, modelChip, h('span', { class: 'chat-spacer' }), c.draft || id === HISTORY_ID ? null : locateBtn, stopBtn, closeBtn);
+  const head = h('header', { class: 'chat-win-head' }, dot, title, planTag, modelChip, h('span', { class: 'chat-spacer' }), c.draft || id === HISTORY_ID ? null : locateBtn, stopBtn, closeBtn);
   const body = h('div', { class: 'chat-win-body' });
   const grip = h('div', { class: 'chat-resize', 'aria-hidden': 'true' });
   el.append(head, body, grip);
@@ -462,8 +469,10 @@ function buildPanel(id) {
     title.textContent = id === HISTORY_ID ? 'History' : cc.title || 'New chat';
     el.setAttribute('aria-label', title.textContent);
     dot.className = `chat-dot ${cc.draft || id === HISTORY_ID ? 'hidden' : dotState(cc.t)}`;
-    modelChip.textContent = cc.t.model || '';
+    modelChip.textContent = [modelLabel(cc.t.model), cc.t.effort].filter(Boolean).join(' · ');
+    modelChip.title = cc.t.model || '';
     modelChip.classList.toggle('hidden', !cc.t.model);
+    planTag.classList.toggle('hidden', cc.draft || cc.t.permissionMode !== 'plan');
     stopBtn.classList.toggle('hidden', cc.draft || id === HISTORY_ID || cc.t.state === 'stopped');
   };
   if (id === HISTORY_ID) Object.assign(v, historyBody(body));
@@ -501,8 +510,15 @@ function dragHandle(id, handle, mode) {
 function chatBody(id, body) {
   const list = h('div', { class: 'chat-transcript', 'aria-live': 'polite', 'aria-relevant': 'additions' });
   const pendingBox = h('div', { class: 'chat-pending' });
-  const composer = makeComposer(id, { onSend: (text) => send(id, text) });
-  body.append(list, pendingBox, composer.el);
+  const todos = todoStrip();
+  const composer = makeComposer(id, {
+    onSend: (text, images) => send(id, text, images),
+    settings: {
+      get: () => { const t = chats.get(id)?.t || {}; return { model: t.model, effort: t.effort, permissionMode: t.permissionMode || 'default' }; },
+      set: (change) => configure(id, change),
+    },
+  });
+  body.append(list, pendingBox, todos.el, composer.el);
   const nodes = []; // [{ sig, el }]
   let earlier = null;
 
@@ -529,21 +545,54 @@ function chatBody(id, body) {
     }
     while (nodes.length > items.length) nodes.pop().el.remove();
     renderPending(id, pendingBox, c.t.pending);
+    todos.update(todoList(c.t));
     composer.update(c.t);
     if (nearBottom) list.scrollTop = list.scrollHeight;
   }
   return { render, focusInput: composer.focus };
 }
 
+// The task list for the current work: a one-line summary that opens into the full list.
+function todoStrip() {
+  const summary = h('summary', { class: 'chat-todo-sum' });
+  const listEl = h('ol', { class: 'chat-todo-list' });
+  const el = h('details', { class: 'chat-todos hidden' }, summary, listEl);
+  let key = '';
+  return {
+    el,
+    update(list) {
+      const k = JSON.stringify(list);
+      if (k === key) return;
+      key = k;
+      const s = todoSummary(list);
+      el.classList.toggle('hidden', !s);
+      if (!s) return;
+      summary.replaceChildren(
+        h('span', { class: 'chat-todo-count', text: `Tasks ${s.done}/${s.total}` }),
+        s.now ? h('span', { class: 'chat-todo-now', text: s.now }) : h('span', { class: 'chat-todo-now muted', text: s.done === s.total ? 'All done' : 'Waiting to start' }),
+      );
+      listEl.replaceChildren(...list.map((x) => h('li', { class: `chat-todo ${x.status}` },
+        h('span', { class: 'chat-todo-mark', 'aria-hidden': 'true', text: x.status === 'completed' ? '✓' : x.status === 'in_progress' ? '▸' : '○' }),
+        h('span', { text: x.content }),
+        h('span', { class: 'visually-hidden', text: ` (${x.status.replace('_', ' ')})` }))));
+    },
+  };
+}
+
 function signature(item) {
   if (item.kind === 'group') return `g:${item.tools.map((t) => `${t.id}:${t.status}`).join(',')}`;
-  if (item.kind === 'tool') return `t:${item.id}:${item.status}`;
+  if (item.kind === 'tool') return `t:${item.id}:${item.status}:${(item.children || []).map((c) => c.status[0]).join('')}:${item.said?.length || 0}`;
+  if (item.kind === 'user') return `u:${item.text.length}:${item.images || 0}:${item.text.slice(-16)}`;
   if (item.kind === 'result') return `r:${item.durationMs}:${item.isError}`;
   return `${item.kind}:${item.live ? 1 : 0}:${item.text?.length}:${item.text?.slice(-16)}`;
 }
 
 function itemNode(item) {
-  if (item.kind === 'user') return h('div', { class: 'chat-msg-user', text: item.text });
+  if (item.kind === 'user') {
+    return h('div', { class: 'chat-msg-user' },
+      item.images ? h('span', { class: 'chat-img-count', text: `🖼 ${item.images} image${item.images === 1 ? '' : 's'}` }) : null,
+      item.text);
+  }
   if (item.kind === 'assistant') {
     const el = h('div', { class: 'chat-msg-ai' });
     el.innerHTML = renderMarkdown(item.text, { streaming: item.live }) + (item.live ? '<span class="chat-cursor" aria-hidden="true"></span>' : '');
@@ -576,8 +625,23 @@ function toolCard(tool, { compact = false } = {}) {
   const card = h('div', { class: `chat-tool${tool.status === 'denied' || tool.status === 'error' ? ' denied' : ''}` }, row);
   let bodyEl = null;
   const isShell = tool.name === 'Bash' || tool.name === 'PowerShell';
-  const openByDefault = !compact && (diff || (isShell && tool.result) || tool.status === 'denied' || tool.status === 'error');
+  const kids = tool.children || [];
+  if (kids.length) meta.prepend(h('span', { class: 'chat-sub-count', text: `${kids.length} step${kids.length === 1 ? '' : 's'} ` }));
+  const openByDefault = !compact && (diff || (isShell && tool.result) || tool.status === 'denied' || tool.status === 'error' || (kids.length && tool.status === 'running'));
   const build = () => {
+    if (kids.length || tool.said) {
+      // A subagent's steps, nested under the lead's call as its helper stands by the lead in the Office.
+      const wrap = h('div', { class: 'chat-tool-body chat-sub' });
+      if (kids.length) wrap.append(h('div', { class: 'chat-tool-group' }, kids.slice(-12).map((k) => toolCard(k, { compact: true }))));
+      if (kids.length > 12) wrap.prepend(h('div', { class: 'chat-note muted', text: `${kids.length - 12} earlier steps` }));
+      const words = tool.said || (tool.status !== 'running' ? tool.result : '');
+      if (words) {
+        const said = h('div', { class: 'chat-msg-ai chat-sub-said' });
+        said.innerHTML = renderMarkdown(String(words).slice(0, 6000));
+        wrap.append(said);
+      }
+      return wrap;
+    }
     if (diff && tool.status !== 'denied') return h('div', { class: 'chat-tool-body' }, diffNode(diff));
     const text = String(tool.result || '').replace(/\s+$/, '');
     if (!text) return null;
@@ -629,7 +693,40 @@ function diffNode(rows) {
   return el;
 }
 
+// Plan approval: the plan as markdown, then Approve (the chat returns to Ask mode, so every write
+// after it still asks) or Keep planning with a note. 1 approves, 3 opens the note, as on other cards.
+function planCard(id, p) {
+  const send = (body) => answerRequest(id, p.requestId, body);
+  const card = h('div', { class: 'chat-ask tier-plan', tabindex: '-1', role: 'group', 'data-request': p.requestId, 'aria-label': 'The agent has a plan for you to approve' });
+  card.append(h('div', { class: 'chat-ask-title' }, h('span', { class: 'chat-tag plan', text: 'Plan' }), h('span', { text: 'Approve this plan?' }), h('span', { class: 'chat-spacer' }), timerNode(p)));
+  const text = planText(p.input);
+  const body = h('div', { class: 'chat-msg-ai chat-plan' });
+  body.innerHTML = text ? renderMarkdown(text) : '<p>The plan is in the chat above.</p>';
+  const note = h('input', { type: 'text', placeholder: 'What should change in the plan?', 'aria-label': 'What should change in the plan', maxlength: '500' });
+  const keep = () => send({ decision: 'deny', message: note.value.trim() || 'Keep planning. The developer did not approve this plan yet.' });
+  const noteRow = h('div', { class: 'chat-ask-deny hidden' }, note, h('button', { type: 'button', class: 'chat-btn', onclick: keep }, 'Send ', kbd('Enter')));
+  const startKeep = () => { noteRow.classList.remove('hidden'); note.focus(); };
+  note.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); keep(); }
+    if (ev.key === 'Escape') { ev.preventDefault(); noteRow.classList.add('hidden'); card.focus(); }
+  });
+  card.append(body,
+    h('div', { class: 'chat-row' },
+      h('button', { type: 'button', class: 'chat-btn primary', onclick: () => send({ decision: 'allow' }) }, 'Approve plan ', kbd('1')),
+      h('button', { type: 'button', class: 'chat-btn', onclick: startKeep }, 'Keep planning… ', kbd('3'))),
+    noteRow,
+    h('div', { class: 'chat-ask-scope', text: 'Approving switches the chat back to Ask mode, so each edit still asks you.' }));
+  card.addEventListener('keydown', (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.target.closest('input, textarea')) return;
+    const d = approvalKey(ev.key, 'panel');
+    if (d === 'allow') { ev.preventDefault(); send({ decision: 'allow' }); }
+    else if (d === 'deny') { ev.preventDefault(); startKeep(); }
+  });
+  return card;
+}
+
 function approvalCard(id, p) {
+  if (p.toolName === 'ExitPlanMode') return planCard(id, p);
   const r = p.risk || requestRisk(p.toolName, p.input, { root: workspaceRoot, blockedPath: p.blockedPath, decisionReason: p.decisionReason });
   const send = (body) => answerRequest(id, p.requestId, body);
   const card = h('div', { class: `chat-ask tier-${r.tier}`, tabindex: '-1', role: 'group', 'data-request': p.requestId, 'aria-label': `Approval request: ${r.act}: ${r.target}` });
@@ -728,25 +825,42 @@ function questionCard(id, p) {
 
 // ---------- Composer and slash menu ----------
 
-function makeComposer(id, { onSend, placeholder = 'Reply, or type / for skills and commands' }) {
+// The composer: text, a slash menu for skills and commands, an `@` menu for workspace files, pasted
+// images (downscaled in the page to stay under the server's size limit), and, when `settings` is
+// given, the model, effort and mode switcher.
+function makeComposer(id, { onSend, placeholder = 'Reply, type / for skills, @ for files', settings = null }) {
   const ta = h('textarea', { rows: '1', 'aria-label': 'Message', placeholder });
-  const menu = h('div', { class: 'chat-slash hidden', role: 'listbox', 'aria-label': 'Skills and commands' });
+  const menu = h('div', { class: 'chat-slash hidden', role: 'listbox', 'aria-label': 'Suggestions' });
   const hint = h('span', { class: 'chat-hint' });
-  hint.innerHTML = '<span class="chat-kbd">Enter</span> send · <span class="chat-kbd">Shift</span>+<span class="chat-kbd">Enter</span> new line';
   const action = h('button', { type: 'button', class: 'chat-send', 'aria-label': 'Send' }, '↑');
-  const el = h('div', { class: 'chat-composer' }, menu, ta, h('div', { class: 'chat-composer-foot' }, hint, h('span', { class: 'chat-spacer' }), action));
+  const thumbs = h('div', { class: 'chat-thumbs hidden', 'aria-label': 'Pasted images' });
+  const switcher = settings ? makeSwitcher(settings) : null;
+  const foot = h('div', { class: 'chat-composer-foot' }, switcher ? switcher.el : hint, h('span', { class: 'chat-spacer' }), switcher ? hint : null, action);
+  const el = h('div', { class: 'chat-composer' }, menu, thumbs, ta, foot);
   let running = false;
   let matches = [];
+  let kind = 'slash'; // or 'mention'
+  let mention = null;
   let active = 0;
+  let images = []; // [{ mediaType, data, url }]
 
   const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(180, ta.scrollHeight)}px`; };
   const commands = () => mergeCommands(skills, chats.get(id)?.t.commands || []);
-  const refreshMenu = () => {
-    const m = ta.value.match(/^\/([\w:-]*)$/);
-    matches = m ? filterCommands(commands(), m[1]) : [];
+  const drawMenu = () => {
     active = Math.min(active, Math.max(0, matches.length - 1));
     menu.classList.toggle('hidden', !matches.length);
     menu.replaceChildren();
+    if (kind === 'mention') {
+      if (matches.length) menu.append(h('div', { class: 'chat-slash-sec', text: 'Files' }));
+      matches.forEach((f, n) => {
+        const cut = f.lastIndexOf('/');
+        menu.append(h('div', {
+          class: `chat-slash-item${n === active ? ' on' : ''}`, role: 'option', 'aria-selected': String(n === active),
+          onmousedown: (ev) => { ev.preventDefault(); pick(n); },
+        }, h('b', { text: f.slice(cut + 1) }), h('span', { text: cut > 0 ? f.slice(0, cut) : '' })));
+      });
+      return;
+    }
     let section = '';
     matches.forEach((c, n) => {
       const sec = c.kind === 'skill' ? 'Workspace skills' : 'Commands';
@@ -757,38 +871,86 @@ function makeComposer(id, { onSend, placeholder = 'Reply, or type / for skills a
       }, h('b', { text: `/${c.name}` }), h('span', { text: c.description || '' })));
     });
   };
+  const refreshMenu = () => {
+    mention = mentionAt(ta.value, ta.selectionStart ?? ta.value.length);
+    if (mention) {
+      kind = 'mention';
+      if (!mentionFiles) {
+        mentionFiles = [];
+        api('/api/chats/files').then((d) => { mentionFiles = d.files || []; if (document.activeElement === ta) refreshMenu(); }).catch(() => { mentionFiles = null; });
+      }
+      matches = matchFiles(mentionFiles, mention.query);
+    } else {
+      kind = 'slash';
+      const m = ta.value.match(/^\/([\w:-]*)$/);
+      matches = m ? filterCommands(commands(), m[1]) : [];
+    }
+    drawMenu();
+  };
   const pick = (n) => {
     if (!matches[n]) return;
-    ta.value = `/${matches[n].name} `;
+    if (kind === 'mention' && mention) {
+      const next = insertMention(ta.value, ta.selectionStart ?? ta.value.length, mention.start, matches[n]);
+      ta.value = next.text;
+      ta.setSelectionRange(next.caret, next.caret);
+    } else {
+      ta.value = `/${matches[n].name} `;
+    }
     refreshMenu();
+    grow();
     ta.focus();
+  };
+  const drawThumbs = () => {
+    thumbs.classList.toggle('hidden', !images.length);
+    thumbs.replaceChildren(...images.map((img, n) => h('span', { class: 'chat-thumb' },
+      h('img', { src: img.url, alt: `Pasted image ${n + 1}` }),
+      h('button', { type: 'button', class: 'chat-thumb-x', 'aria-label': `Remove image ${n + 1}`, onclick: () => { images.splice(n, 1); drawThumbs(); ta.focus(); } }, '✕'))));
   };
   const submit = () => {
     const text = ta.value.trim();
-    if (!text || ta.disabled) return;
+    if ((!text && !images.length) || ta.disabled) return;
+    const sent = images.map(({ mediaType, data }) => ({ mediaType, data }));
     ta.value = '';
+    images = [];
+    drawThumbs();
     grow();
     refreshMenu();
-    onSend(text);
+    onSend(text, sent);
   };
   ta.addEventListener('input', () => { active = 0; grow(); refreshMenu(); });
+  ta.addEventListener('click', refreshMenu);
   ta.addEventListener('blur', () => setTimeout(() => menu.classList.add('hidden'), 120));
   ta.addEventListener('focus', refreshMenu);
+  ta.addEventListener('paste', async (ev) => {
+    const items = pastedImageItems(ev.clipboardData?.items, 4 - images.length);
+    if (!items.length) return;
+    ev.preventDefault();
+    for (const it of items) {
+      try { images.push(await shrinkImage(it.getAsFile())); } catch (err) { alertIn(id, `That image could not be read: ${err.message}`); }
+    }
+    drawThumbs();
+  });
   ta.addEventListener('keydown', (ev) => {
     if (matches.length && !menu.classList.contains('hidden')) {
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         ev.preventDefault();
         active = (active + (ev.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
-        refreshMenu();
+        drawMenu();
         return;
       }
-      if (ev.key === 'Tab' || (ev.key === 'Enter' && !ev.shiftKey && !/\s/.test(ta.value))) { ev.preventDefault(); pick(active); return; }
-      if (ev.key === 'Escape') { ev.preventDefault(); menu.classList.add('hidden'); return; }
+      const slashPick = kind === 'slash' && ev.key === 'Enter' && !ev.shiftKey && !/\s/.test(ta.value);
+      if (ev.key === 'Tab' || slashPick || (kind === 'mention' && ev.key === 'Enter' && !ev.shiftKey)) { ev.preventDefault(); pick(active); return; }
+      if (ev.key === 'Escape') { ev.preventDefault(); menu.classList.add('hidden'); matches = []; return; }
     }
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); submit(); }
     else if (ev.key === 'Escape' && running) { ev.preventDefault(); interrupt(id); }
   });
-  action.addEventListener('click', () => (running && !ta.value.trim() ? interrupt(id) : submit()));
+  action.addEventListener('click', () => (running && !ta.value.trim() && !images.length ? interrupt(id) : submit()));
+
+  const hints = (on) => (on
+    ? '<span class="chat-kbd">Enter</span> send · <span class="chat-kbd">Esc</span> interrupt'
+    : '<span class="chat-kbd">Enter</span> send · <span class="chat-kbd">Shift</span>+<span class="chat-kbd">Enter</span> new line');
+  hint.innerHTML = hints(false);
 
   return {
     el,
@@ -802,12 +964,67 @@ function makeComposer(id, { onSend, placeholder = 'Reply, or type / for skills a
       action.textContent = running ? '■' : '↑';
       action.setAttribute('aria-label', running ? 'Interrupt this turn (Esc)' : 'Send');
       action.title = running ? 'Interrupt this turn (Esc). The chat stays open.' : 'Send (Enter)';
-      hint.innerHTML = running
-        ? '<span class="chat-kbd">Enter</span> send · <span class="chat-kbd">Esc</span> interrupt'
-        : '<span class="chat-kbd">Enter</span> send · <span class="chat-kbd">Shift</span>+<span class="chat-kbd">Enter</span> new line';
+      hint.innerHTML = hints(running);
+      switcher?.update(stopped);
     },
   };
 }
+
+// Model, effort and mode for one chat: three small native selects, so each is reachable by keyboard
+// and read by a screen reader. `settings.get()` returns the current values; `settings.set(change)`
+// applies one change (a live chat posts it; the new-chat screen keeps it for the start).
+function makeSwitcher(settings) {
+  const select = (label, options, key) => {
+    const s = h('select', { class: 'chat-select', 'aria-label': label, title: label });
+    for (const o of options) s.append(h('option', { value: o.value ?? '', text: o.label }));
+    s.addEventListener('change', () => settings.set({ [key]: s.value || null }));
+    return s;
+  };
+  const model = select('Model', MODEL_CHOICES, 'model');
+  const effort = select('Effort', EFFORT_CHOICES.map((e) => ({ value: e, label: e ? `${e} effort` : 'Default effort' })), 'effort');
+  const mode = select('Permission mode', MODE_CHOICES, 'permissionMode');
+  const el = h('div', { class: 'chat-switcher' }, model, effort, mode);
+  const sync = (s, value) => {
+    const v = value ?? '';
+    // A full model id from the engine ("claude-opus-5-5") shows as its own option until changed.
+    if (![...s.options].some((o) => o.value === v)) s.append(h('option', { value: v, text: modelLabel(v) || v }));
+    if (document.activeElement !== s) s.value = v;
+  };
+  return {
+    el,
+    update(disabled) {
+      const v = settings.get();
+      sync(model, v.model);
+      sync(effort, v.effort);
+      sync(mode, v.permissionMode || 'default');
+      mode.title = MODE_CHOICES.find((m) => m.value === mode.value)?.hint || 'Permission mode';
+      for (const s of [model, effort, mode]) s.disabled = Boolean(disabled);
+    },
+  };
+}
+
+// Downscales a pasted image so its longest side is at most 1568 px (the size Claude reads best) and
+// re-encodes it, trying lower JPEG quality until it fits the server's limit.
+const MAX_SIDE = 1568;
+const MAX_B64 = 1_000_000;
+async function shrinkImage(file) {
+  if (!file) throw new Error('empty clipboard item');
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const tries = [['image/png'], ['image/jpeg', 0.9], ['image/jpeg', 0.75], ['image/jpeg', 0.6], ['image/jpeg', 0.45]];
+  for (const [type, quality] of tries) {
+    const url = canvas.toDataURL(type, quality);
+    const data = url.slice(url.indexOf(',') + 1);
+    if (data.length <= MAX_B64) return { mediaType: type, data, url };
+  }
+  throw new Error('it is too large even after shrinking');
+}
+
 
 // ---------- New chat and history ----------
 
@@ -816,10 +1033,31 @@ function draftBody(id, body) {
   const recent = h('div', { class: 'chat-recent' });
   const starters = h('div', { class: 'chat-starters' }, STARTERS.map((name) =>
     h('button', { type: 'button', class: 'chat-starter', text: `/${name}`, onclick: () => { composer.el.querySelector('textarea').value = `/${name} `; composer.focus(); } })));
-  const composer = makeComposer(id, { onSend: (text) => startChat(id, text, err), placeholder: 'Ask anything, or type / for skills' });
+  // The draft's choices, sent with the first message (E11: Default or Scout; every write asks).
+  const pick = { profileId: 'default', model: null, effort: null, permissionMode: 'default' };
+  const profileRow = h('div', { class: 'chat-profiles', role: 'radiogroup', 'aria-label': 'Chat profile' });
+  const allows = h('div', { class: 'chat-profile-allows', 'aria-live': 'polite' });
+  let drawnFor = null;
+  const drawProfiles = () => {
+    drawnFor = profiles; // the list can arrive after this panel opens; render() redraws then
+    profileRow.replaceChildren(...profiles.map((p) => h('button', {
+      type: 'button', role: 'radio', class: `chat-profile${pick.profileId === p.id ? ' on' : ''}`, 'aria-checked': String(pick.profileId === p.id),
+      title: p.description || p.label,
+      onclick: () => { pick.profileId = p.id; drawProfiles(); },
+    }, p.label)));
+    const p = profiles.find((x) => x.id === pick.profileId) || profiles[0];
+    allows.textContent = p ? `${p.description ? `${p.description} ` : ''}Allows: ${p.allows}` : '';
+  };
+  const composer = makeComposer(id, {
+    onSend: (text, images) => startChat(id, text, err, { ...pick, images }),
+    placeholder: 'Ask anything, type / for skills, @ for files',
+    settings: { get: () => pick, set: (change) => { Object.assign(pick, change); composer.update({ state: 'idle' }); } },
+  });
+  drawProfiles();
   body.append(h('div', { class: 'chat-new' },
     h('div', { class: 'chat-new-hero' }, h('h2', { text: 'What are we working on?' }),
       h('p', { text: 'Runs in the workspace as an ordinary IDE chat, under the same guards as Claude Desktop.' })),
+    h('div', { class: 'chat-profile-pick' }, profileRow, allows),
     starters, recent, err, composer.el));
   api('/api/chats/history?limit=4').then(({ sessions }) => {
     if (!sessions?.length) return;
@@ -827,6 +1065,7 @@ function draftBody(id, body) {
   }).catch(() => {});
   return {
     render() {
+      if (drawnFor !== profiles) drawProfiles();
       composer.update({ state: 'idle' });
       const blocked = status.blocker;
       err.classList.toggle('hidden', !blocked && !chats.get(id)?.error);
@@ -882,13 +1121,14 @@ function historyRow(s, query = '') {
 
 // ---------- Commands ----------
 
-async function startChat(draftId, text, errEl) {
+async function startChat(draftId, text, errEl, choice = {}) {
   const c = chats.get(draftId);
   c.error = null;
+  const title = (text || (choice.images?.length ? 'Image' : '')).slice(0, 80);
   try {
-    const res = await api('/api/chats', { method: 'POST', body: { prompt: text, title: text.slice(0, 80) } });
+    const res = await api('/api/chats', { method: 'POST', body: { prompt: text, title, profileId: choice.profileId, model: choice.model, effort: choice.effort, permissionMode: choice.permissionMode, images: choice.images } });
     const summary = res.chat || res.focus;
-    const live = { t: seeded(summary), title: summary.title || text.slice(0, 80), draft: false, error: null, history: [] };
+    const live = { t: seeded(summary), title: summary.title || title, draft: false, error: null, history: [] };
     // Events may already have arrived on the stream before this reply; keep them.
     const early = chats.get(summary.id);
     if (early) live.t = early.t;
@@ -925,8 +1165,11 @@ function alertIn(id, message) {
   if (v) v.el.querySelector('.chat-win-body')?.prepend(h('div', { class: 'chat-note error', text: message }));
 }
 
-async function send(id, text) {
-  try { await api(`/api/chats/${id}/message`, { method: 'POST', body: { text } }); } catch (err) { alertIn(id, err.message); }
+async function send(id, text, images = []) {
+  try { await api(`/api/chats/${id}/message`, { method: 'POST', body: { text, images } }); } catch (err) { alertIn(id, err.message); }
+}
+async function configure(id, change) {
+  try { await api(`/api/chats/${id}/settings`, { method: 'POST', body: change }); } catch (err) { alertIn(id, err.message); schedule(id); }
 }
 async function interrupt(id) {
   try { await api(`/api/chats/${id}/interrupt`, { method: 'POST' }); } catch (err) { alertIn(id, err.message); }
