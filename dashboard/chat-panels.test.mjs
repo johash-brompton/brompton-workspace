@@ -8,7 +8,7 @@ import {
   requestRisk, workspaceRelative, bubbleQuestion, bubbleRequest, countdown, approvalKey,
   withSessionId, chatForAgent,
   todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, modelLabel, pastedImageItems, TASK_TOOLS,
-  nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW,
+  nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW, separateBubbles,
 } from './public/office/chat-model.js';
 
 const VP = { w: 1400, h: 900 };
@@ -570,4 +570,20 @@ test('a long transcript draws only its newest items, and the window moves in jum
   const earlier = Math.max(0, start - TRANSCRIPT_WINDOW);
   assert.equal(windowStart(1001, earlier, { shown: 2 * TRANSCRIPT_WINDOW }), earlier, 'Show earlier survives the next streamed item');
   assert.equal(windowStart(1000, 0), 1000 - TRANSCRIPT_WINDOW, 'without a larger shown, the window still caps');
+});
+
+test('bubbles over Brommies that stand close together move apart; lone ones stay put', () => {
+  const overlaps = (a, b) => !(a.x + a.w <= b.x || b.x + b.w <= a.x) && a.y < b.y + b.h && b.y < a.y + a.h;
+  const lone = [{ x: 10, y: 300, w: 300, h: 120 }, { x: 400, y: 310, w: 300, h: 120 }];
+  assert.deepEqual(separateBubbles(lone), lone, 'side by side: nothing moves');
+  const close = [{ x: 100, y: 300, w: 300, h: 120 }, { x: 140, y: 320, w: 300, h: 120 }, { x: 120, y: 310, w: 300, h: 120 }];
+  const out = separateBubbles(close);
+  for (let i = 0; i < out.length; i += 1) for (let j = i + 1; j < out.length; j += 1) assert.ok(!overlaps(out[i], out[j]), `${i} and ${j} overlap`);
+  assert.equal(out[1].y, 320, 'the lowest bubble keeps its place');
+  assert.deepEqual(out.map((b) => b.x), close.map((b) => b.x), 'only heights change, so each still sits over its Brommie');
+  // Near the top there is no room above, so the bubble goes below instead.
+  const high = separateBubbles([{ x: 0, y: 20, w: 300, h: 120 }, { x: 50, y: 10, w: 300, h: 120 }]);
+  assert.ok(!overlaps(high[0], high[1]));
+  assert.ok(high.every((b) => b.y >= 8));
+  assert.deepEqual(separateBubbles([]), []);
 });

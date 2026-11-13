@@ -662,6 +662,34 @@ export function bubbleQuestion(input = {}) {
 }
 
 /** The bubble's request for a chat: the oldest pending one, with how many wait behind it. */
+/**
+ * Moves approval bubbles apart when their Brommies stand close together (Phase 7). `boxes` are the
+ * bubbles where each would sit on its own ({ x, y, w, h } in the frame). The lowest bubble keeps its
+ * place, and each one above it that would overlap a placed bubble climbs above it. A bubble with no
+ * room above (y < top) goes below the bubbles it overlaps instead. Returns new boxes in the same order.
+ */
+export function separateBubbles(boxes, { gap = 8, top = 8 } = {}) {
+  const out = boxes.map((b) => ({ ...b }));
+  const order = out.map((_, i) => i).sort((a, b) => out[b].y - out[a].y || a - b);
+  const placed = [];
+  const sideBySide = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x;
+  const clash = (a, b) => !sideBySide(a, b) && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+  for (const i of order) {
+    const b = out[i];
+    for (let tries = 0; tries <= placed.length; tries += 1) {
+      const hit = placed.find((p) => clash(b, p));
+      if (!hit) break;
+      b.y = hit.y - b.h - gap;
+    }
+    if (b.y < top) {
+      const under = placed.filter((p) => !sideBySide(b, p));
+      b.y = Math.max(top, ...under.map((p) => p.y + p.h + gap));
+    }
+    placed.push(b);
+  }
+  return out;
+}
+
 export function bubbleRequest(pending = []) {
   if (!pending.length) return null;
   const sorted = pending.slice().sort((a, b) => String(a.expiresAt || '').localeCompare(String(b.expiresAt || '')));

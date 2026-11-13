@@ -48,7 +48,7 @@ A panel chat is an ordinary IDE chat. Nothing in this feature loosens a guard.
 
 ## The page
 
-`public/office/chat-panels.js` draws the panels, the tray, and the dialogs. `public/office/chat-model.js` holds the pure parts that the tests import. `applyEvent()` (line 159) folds events into a transcript. `viewItems()` (line 269) groups read-only tool calls, moves task tools to the todo strip and nests subagent steps under the lead's Agent card. `todoList()` (line 296) builds the task strip. `public/office/chat-bubbles.js:23` pins an approval bubble to the chat's Brommie, or to its tray chip when the Office has no Brommie for it.
+`public/office/chat-panels.js` draws the panels, the tray, and the dialogs. `public/office/chat-model.js` holds the pure parts that the tests import. `applyEvent()` (line 159) folds events into a transcript. `viewItems()` (line 269) groups read-only tool calls, moves task tools to the todo strip and nests subagent steps under the lead's Agent card. `todoList()` (line 296) builds the task strip. `public/office/chat-bubbles.js:23` pins an approval bubble to the chat's Brommie, or to its tray chip when the Office has no Brommie for it. When Brommies stand close together, `separateBubbles()` in `chat-model.js` keeps the lowest bubble in place and stacks the others above it (or below, near the top of the view), and a moved bubble hides its arrow.
 
 A chat's Brommie is the telemetry agent whose id is the chat's SDK session id. `chatForAgent()` (`chat-model.js:254`) maps a lead or a helper to its chat, so focusing a panel rings its Brommies and clicking a Brommie opens its panel.
 
@@ -64,8 +64,8 @@ A chat's Brommie is the telemetry agent whose id is the chat's SDK session id. `
 
 A closed panel has no DOM. A transcript draws only its newest 200 items. The drawn window moves forward in jumps of 100 so that a new message does not redraw every row, and "Show earlier" adds 200 at a time (`windowStart()`, `chat-model.js:435`). Phase 7 measured this in the browser pane with eight synthetic chats of 1,200 events each and three panels open. The JS heap was 36 MB after loading them, and three long panels redrew in about 5 ms. Eight chats streamed a delta every 16 ms for 5 s with no long task. The pane ran at 30 fps both idle and while streaming, so the panels cost no frames there. Phase 3 measured 60 fps on a full-speed window.
 
+Pasted images were checked live in Phase 7. A 2400 px PNG pasted into a new Scout chat on Haiku was shrunk to 1568 px in the page, and the reply read its text back. A JPEG pasted into a follow-up message worked the same way. The event log kept only the image count.
+
 ## Known limits
 
-- The live image send is covered only by tests. The account hit its usage limit in Phase 6, before an image could be sent.
-- Bubbles can overlap when Brommies stand close together.
 - The "later" tier (context-usage indicator, hook output, rewind) is not built.

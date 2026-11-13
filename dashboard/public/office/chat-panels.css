@@ -212,6 +212,8 @@
   background: inherit; border-right: 1px solid var(--amber); border-bottom: 1px solid var(--amber);
 }
 #view-office .chat-bubble.below::after { bottom: auto; top: -7px; border: 0; border-left: 1px solid var(--amber); border-top: 1px solid var(--amber); }
+/* A bubble moved up to clear another would point its arrow into that bubble; its header names the chat. */
+#view-office .chat-bubble.stacked::after { display: none; }
 #view-office .chat-bubble-who { color: var(--text-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #view-office .chat-bubble-who b { color: var(--text-secondary); font-weight: 600; }
 #view-office .chat-bubble-more { color: var(--amber); }
