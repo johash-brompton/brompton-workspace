@@ -131,3 +131,17 @@
 @media (prefers-reduced-motion: reduce) {
   #view-office .office-map-room rect:first-of-type { transition: none; }
 }
+
+/* Phase 6: live agents. Other Brommies on the mini map, and the hover card for a Brommie. */
+#view-office .office-map-other { stroke: var(--bg-surface); stroke-width: 0.15; pointer-events: none; }
+#view-office .office-agent-card {
+  position: absolute; z-index: 4; pointer-events: none; max-width: 300px;
+  background: var(--bg-surface); border: 1px solid var(--border-color); border-left: 3px solid var(--card-accent, var(--accent-primary));
+  border-radius: var(--radius-md, 8px); padding: 8px 10px; box-shadow: var(--shadow-lg); font-size: 12px; color: var(--text-secondary);
+}
+#view-office .office-agent-card b { display: block; color: var(--text-primary); font-size: 13px; }
+#view-office .office-agent-card .meta { font: 11px var(--font-mono); color: var(--text-muted); }
+#view-office .office-agent-card .status { margin-top: 4px; font-weight: 600; color: var(--text-primary); }
+#view-office .office-agent-card .file { font: 11px var(--font-mono); color: var(--text-muted); word-break: break-all; }
+#view-office .office-agent-card .file:empty, #view-office .office-agent-card .meta:empty { display: none; }
+#view-office .office-agent-card .hint { margin-top: 4px; font-size: 11px; color: var(--text-muted); }

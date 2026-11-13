@@ -1103,5 +1103,10 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     setTheme(theme) {
       for (const pod of model.pods.values()) pod.stage?.setTheme(theme);
     },
+    /** Selects an agent and opens its menu, for a click on its Brommie in the Office. */
+    openAgent(id) {
+      if (benchCount > 0 || !id) return;
+      selectAgent(id, { openMenu: true });
+    },
   };
 }

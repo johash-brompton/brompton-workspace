@@ -1,0 +1,169 @@
+// Live agents in the Agent Office (DASH-1 Phase 6). Pure data and maths: no Three.js, no DOM, so node tests
+// can import it. office-view.js turns each agent from GET /api/agents (or the SSE `agent-state-updated`
+// event) into one Brommie, and this module decides where that Brommie stands and how it looks.
+
+import { CORRIDOR, inRect } from './office-layout.js';
+
+// The rooms are the session model's zones made visible (dashboard/session-model.mjs SKILL_AGENT_PROFILE and
+// WATCH_ONLY_SKILL_PROFILE). The Codebase Vault has no room of its own: reading code and explaining it
+// happens among the books.
+export const ZONE_ROOM = {
+  'refinement-studio': 'refine',
+  'spec-forge': 'spec',
+  'workflow-lab': 'workflow',
+  'wiki-library': 'library',
+  'codebase-vault': 'library',
+  'security-lab': 'security',
+  workshop: 'workshop',
+  'review-room': 'review',
+  'idle-lounge': 'lounge',
+};
+
+// Dashboard role ids (server.mjs AGENT_ROLES) to the Office role keys (office-layout.js ROLES).
+export const ROLE_KEY = {
+  'lead-liaison': 'liaison',
+  'ba-refinement-analyst': 'analyst',
+  'codebase-navigator': 'navigator',
+  'blast-radius-auditor': 'auditor',
+  'wiki-cartographer': 'cartographer',
+  'colleague-teacher': 'teacher',
+};
+
+const ROBOT_STATES = new Set(['idle', 'refining', 'scanning', 'coding', 'reviewing', 'stowing', 'celebrating', 'blocked']);
+const FINISHED = new Set(['done', 'stopped']);
+
+/**
+ * Where one agent belongs and how it looks there.
+ * at: 'spot' (working at the room's desk), 'glass' (waiting for the developer at the Lounge's front glass),
+ * or 'rest' (finished or standing by in the Lounge, folding on the pad).
+ */
+export function poseForAgent(agent) {
+  const a = agent || {};
+  const helper = Boolean(a.parentId);
+  const status = String(a.runStatus || '');
+  const activity = ROBOT_STATES.has(a.activityState) ? a.activityState : 'scanning';
+  const role = ROLE_KEY[a.role] || 'liaison';
+  // Helpers never wait for the developer (session-model.mjs), so only a lead walks to the glass.
+  if (!helper && (status === 'waiting' || a.action === 'waiting')) {
+    return { room: 'lounge', at: 'glass', state: 'blocked', action: 'waiting', label: a.actionLabel || '', status: 'waiting', role };
+  }
+  const resting = FINISHED.has(status) || (status === 'idle' && activity === 'idle') || (a.primary && activity === 'idle');
+  if (resting) {
+    return { room: 'lounge', at: 'rest', state: activity === 'celebrating' ? 'celebrating' : 'idle', action: null, label: '', status: status === 'done' ? 'done' : '', role };
+  }
+  // A `.wiki/` file sends the agent to the Library, whatever its skill; everything else is the skill's room.
+  const file = String(a.filePath || '').replace(/\\/g, '/');
+  const room = file.startsWith('.wiki/') ? 'library' : ZONE_ROOM[a.zone] || 'lounge';
+  return {
+    room,
+    at: room === 'lounge' ? 'rest' : 'spot',
+    state: activity,
+    action: a.action || null,
+    label: a.actionLabel || '',
+    status: status === 'error' ? 'error' : '',
+    role,
+  };
+}
+
+// Offsets from a room's work spot, so several Brommies in one room stand side by side, not in one place.
+const SLOT_OFFSETS = [[0, 0], [1.0, 0.55], [-1.0, 0.55], [0, 1.15], [1.0, -0.55], [-1.0, -0.55], [2.0, 0.2], [-2.0, 0.2]];
+export const ROOM_MARGIN = 0.45;
+
+/** The k-th standing point near `base`, kept `ROOM_MARGIN` inside the room. */
+export function slotPoint(room, base, k) {
+  const [dx, dz] = SLOT_OFFSETS[k % SLOT_OFFSETS.length];
+  const ring = Math.floor(k / SLOT_OFFSETS.length) * 0.35;
+  return clampToRoom(room, { x: base.x + dx + ring, z: base.z + dz + ring });
+}
+
+export function clampToRoom(room, p) {
+  return {
+    x: Math.min(room.x1 - ROOM_MARGIN, Math.max(room.x0 + ROOM_MARGIN, p.x)),
+    z: Math.min(room.z1 - ROOM_MARGIN, Math.max(room.z0 + ROOM_MARGIN, p.z)),
+  };
+}
+
+/** The point an agent stands on for its pose. `k` is its slot among the agents sharing that point. */
+export function standPoint(rooms, pose, k) {
+  const room = rooms[pose.room] || rooms.lounge;
+  const base = pose.at === 'glass' ? room.glassSpot || room.spot : room.spot;
+  return slotPoint(room, base, k);
+}
+
+/**
+ * The whole cast for one agent list: one entry per agent, with its pose and its slot. Leads keep the
+ * order the server sends; helpers follow their parent. Slots are counted per room and stand point, so two
+ * leads in the Refinement Studio take slots 0 and 1, and a lead at the glass never shares the pad.
+ */
+export function castAgents(agents, max = 8) {
+  const list = Array.isArray(agents) ? agents : [];
+  const leads = list.filter((a) => !a.parentId);
+  const helpers = list.filter((a) => a.parentId && leads.some((l) => l.id === a.parentId));
+  const ordered = [];
+  for (const lead of leads) {
+    ordered.push(lead);
+    for (const h of helpers) if (h.parentId === lead.id) ordered.push(h);
+  }
+  const used = new Map();
+  return ordered.slice(0, max * 2).map((agent) => {
+    const pose = poseForAgent(agent);
+    const key = `${pose.room}|${pose.at}`;
+    const k = used.get(key) || 0;
+    used.set(key, k + 1);
+    return { id: agent.id, helper: Boolean(agent.parentId), parentId: agent.parentId || null, pose, slot: k, agent };
+  });
+}
+
+/** True for any field that changes how a Brommie looks or where it goes. */
+export function castChanged(a, b) {
+  if (!a || !b) return true;
+  const p = a.pose, q = b.pose;
+  return a.slot !== b.slot || p.room !== q.room || p.at !== q.at || p.state !== q.state || p.action !== q.action || p.label !== q.label || p.status !== q.status || p.role !== q.role;
+}
+
+/** The room a point lies in, 'corridor', or null (outside the plan). Doorways count as their room. */
+export function regionAt(rooms, p) {
+  for (const r of Object.values(rooms)) if (inRect(r, p)) return r.id;
+  if (p.z >= CORRIDOR.z0 && p.z <= CORRIDOR.z1 && p.x >= CORRIDOR.x0 && p.x <= CORRIDOR.x1) return 'corridor';
+  return null;
+}
+
+/** Corridor lane for the n-th walker, so walkers in the corridor pass side by side (±1 m at most). */
+export function laneFor(n) {
+  if (!n) return 0;
+  const step = Math.ceil(n / 2) * 0.35;
+  return Math.min(1, step) * (n % 2 ? 1 : -1);
+}
+
+/**
+ * Separation steering: the push that moves `p` away from every neighbour closer than `radius`, stronger
+ * the closer it is. Returns { x, z } in metres per second at `strength`.
+ */
+export function separation(p, others, radius = 0.9, strength = 1.2) {
+  let x = 0, z = 0;
+  for (const o of others) {
+    const dx = p.x - o.x, dz = p.z - o.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= radius) continue;
+    if (d < 1e-4) { x += strength; continue; } // two on one spot: step sideways, deterministically
+    const w = (radius - d) / radius;
+    x += (dx / d) * w * strength;
+    z += (dz / d) * w * strength;
+  }
+  return { x, z };
+}
+
+/** One line per hover card field. Never prompt text: the server only sends structural summaries. */
+export function agentCard(agent) {
+  const a = agent || {};
+  const who = a.parentId ? `${a.name || 'Helper'}${a.subagentType ? ` (${a.subagentType})` : ''}` : a.name || 'Brommie';
+  const source = a.parentId ? 'Helper' : a.source === 'bot' ? 'Bot run' : a.source === 'cursor' ? 'IDE chat' : 'Standby';
+  const status = { running: 'Working', waiting: 'Waiting for you', done: 'Done', error: 'Stopped with an error', stopped: 'Stopped', idle: 'Standing by' }[a.runStatus] || 'Working';
+  return {
+    title: who,
+    meta: [source, a.slashCommand || '', a.ticketId && !(a.slashCommand || '').includes(a.ticketId) ? a.ticketId : ''].filter(Boolean).join(' · '),
+    status,
+    message: a.message || '',
+    file: a.filePath || '',
+  };
+}

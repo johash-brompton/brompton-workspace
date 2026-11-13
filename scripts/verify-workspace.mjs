@@ -553,6 +553,7 @@ async function runLiveBotChecks() {
     'dashboard/office-merge.test.mjs',
     'dashboard/office-hologram.test.mjs',
     'dashboard/office-boards.test.mjs',
+    'dashboard/office-agents.test.mjs',
     'dashboard/workspace-watch.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
