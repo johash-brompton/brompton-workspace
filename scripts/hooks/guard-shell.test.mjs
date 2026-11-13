@@ -10,6 +10,8 @@ test('a scout run cannot change a repository or install packages from the shell'
     'git -C brompton-vsf switch dev',
     'git branch feature/x',
     'git stash',
+    'git.exe -C brompton-vsf switch dev',
+    'git.exe branch feature/x',
     'npm install lodash',
     'Set-Content brompton-vsf/pages/index.vue "x"',
     'echo hi > brompton-vsf/README.md',
@@ -25,6 +27,15 @@ test('a scout run can still read, and a normal chat or ship run keeps branch com
   assert.equal(decide('git checkout -b feature/BS-3799', 'ship'), 'allow');
   assert.equal(decide('git checkout -b feature/BS-3799', 'ide'), 'allow');
   assert.equal(decide('git push origin main', 'ship'), 'deny');
+});
+
+test('git.exe is held to the same commit and push rules as git in a product repo', () => {
+  for (const cmd of ['git.exe commit -m "x"', 'git.exe push origin dev', 'git.exe -C brompton-vsf push --force', 'git.exe reset --hard']) {
+    assert.equal(decide(cmd, 'ship'), 'deny', cmd);
+    // inProduct is defined below; node:test runs this body after the module has loaded.
+    assert.equal(inProduct(cmd, 'ide'), 'deny', cmd);
+  }
+  assert.equal(inProduct('git.exe status -sb', 'ide'), 'allow');
 });
 
 test('a scout run can fetch and read origin/dev but cannot pull or switch branches', () => {
@@ -221,6 +232,9 @@ test('5. anything gh does not list as a read is denied, including bypass routes'
     'gh extension install owner/gh-x',
     'gh auth login',
     'gh auth token',
+    'gh auth status --show-token',
+    'gh auth status -t',
+    'gh auth status --hostname github.com --show-token',
     'gh issue create --title x',
     'gh gist create notes.md',
     'gh cache delete --all',
