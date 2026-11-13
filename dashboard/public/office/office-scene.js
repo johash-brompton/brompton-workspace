@@ -7,6 +7,7 @@ import { FLOOR, CORRIDOR, DOOR_HALF, ROLES } from './office-layout.js';
 import { F, fit } from './office-displays.js';
 import { PITCH_DEFAULT, TARGET_Y, frustumHalf, viewDir, yawForQuarter, wallStands, platePose } from './office-camera.js';
 import { frostedBandTexture, softRectTexture } from './office-materials.js';
+import { OFFICE_RENDER, tuneLightsChunk } from './office-quality.js';
 
 // Textured surfaces read darker than flat ones, so these bases are tuned for the Phase 3 maps.
 export const PAL = {
@@ -14,7 +15,7 @@ export const PAL = {
     slab: 0x111317, slabSide: 0x0e1014, floor: 0x1e2127, rug: 0x292e37, corridor: 0x17191e, wall: 0x262a31, wallTop: 0x30353e,
     metal: 0x8a929e, glass: 0xb4c4ff, glassOpacity: 0.22, furniture: 0x2c3139, furniture2: 0x353b44, top: 0x5d4b3a,
     fabric: 0x353c4a, screen: 0x0d1014, paper: 0xdfe3ea, wood: 0x5a4636, anodised: 0x2b3038, rubber: 0x1a1d22, leather: 0x4a3328,
-    exposure: 1.2, env: 0.45, hemi: 0.5, key: 2.0, panel: 2.4, panelActive: 6, bg: 0x0f1216, vignette: 0.9,
+    exposure: 1.2, env: 0.45, hemi: 0.5, key: 2.0, panel: 2.4, panelActive: 6, bg: 0x0f1216,
     window: 0x2a3a5c, windowOpacity: 0.55, windowGlow: 0x24324f, pool: 0.16, spill: 0.22, contact: 0.5, contactSoft: 0.28,
     plateText: 'rgba(242,244,247,0.82)', plateMuted: 'rgba(180,186,196,0.55)',
   },
@@ -22,7 +23,7 @@ export const PAL = {
     slab: 0xe4e7ec, slabSide: 0xcfd4dc, floor: 0xe2e4e8, rug: 0xeceff3, corridor: 0xd8dbe0, wall: 0xe9ebef, wallTop: 0xdfe3e9,
     metal: 0xc0c6cf, glass: 0x8ea6ff, glassOpacity: 0.28, furniture: 0xe9ecf0, furniture2: 0xdde1e7, top: 0xd9c6aa,
     fabric: 0xd6dbe3, screen: 0x12161c, paper: 0xffffff, wood: 0xc4a47c, anodised: 0x454c57, rubber: 0x2a2e35, leather: 0x8c6a52,
-    exposure: 0.82, env: 0.45, hemi: 0.55, key: 1.5, panel: 0.9, panelActive: 2.6, bg: 0xeef0f3, vignette: 0.45,
+    exposure: 0.82, env: 0.45, hemi: 0.55, key: 1.5, panel: 0.9, panelActive: 2.6, bg: 0xeef0f3,
     window: 0xcfdcf0, windowOpacity: 0.85, windowGlow: 0x9fb6dc, pool: 0.28, spill: 0.1, contact: 0.3, contactSoft: 0.16,
     plateText: 'rgba(18,22,28,0.78)', plateMuted: 'rgba(75,84,98,0.6)',
   },
@@ -31,16 +32,44 @@ export const PAL = {
 // The sun comes in low through the back-left windows, so shadows run long toward the default view.
 export const SUN = { pos: { x: -4, y: 20, z: -6 }, target: { x: 12, y: 0, z: 8 } };
 
+/**
+ * The Office's light culling (office-quality.js `tuneLightsChunk`), applied per material through
+ * onBeforeCompile so three's shared shader chunks, and the other dashboard views, stay untouched.
+ * `tune(root)` walks an object tree once; call it again for anything added later (a new Brommie or
+ * prop). A material it misses renders exactly as before, only slower. Glass is marked
+ * `userData.noPanelLight` and skips the room panels. Returns a no-op when the chunk is not recognised.
+ */
+export function createLightTuning(THREE) {
+  const lit = tuneLightsChunk(THREE.ShaderChunk.lights_fragment_begin);
+  const glass = tuneLightsChunk(THREE.ShaderChunk.lights_fragment_begin, { panels: false });
+  if (!lit || !glass) { console.warn('[office] light culling off: unrecognised three lights chunk'); return () => {}; }
+  const stock = THREE.Material.prototype.onBeforeCompile;
+  const tuneMaterial = (m) => {
+    const lighted = m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
+    if (!lighted || m.userData.officeLights) return;
+    if (m.onBeforeCompile !== stock) return; // someone else's hook: leave it alone
+    const body = m.userData.noPanelLight ? glass : lit, key = m.userData.noPanelLight ? 'office-lights-glass' : 'office-lights';
+    m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', body); };
+    m.customProgramCacheKey = () => key;
+    m.userData.officeLights = true;
+    m.needsUpdate = true;
+  };
+  return (root) => root.traverse((o) => {
+    if (!o.material) return;
+    if (Array.isArray(o.material)) o.material.forEach(tuneMaterial); else tuneMaterial(o.material);
+  });
+}
+
 export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, host, rooms, displays, lib, theme = 'dark' }) {
   const ctx = { THREE, RoundedBoxGeometry, rooms, displays, theme };
 
   // ---------- Renderer, scene, camera ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(OFFICE_RENDER.pixelRatio); // 1x with the canvas's own MSAA: smoothness first (D7)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap; // r186 removed PCFSoftShadowMap; the view sets the tier's type
+  renderer.shadowMap.type = THREE.PCFShadowMap; // r186 removed PCFSoftShadowMap; PCF is soft via radius
   renderer.setClearColor(0x000000, 0);
   host.appendChild(renderer.domElement);
 
@@ -77,9 +106,9 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
   key.position.set(SUN.pos.x, SUN.pos.y, SUN.pos.z);
   key.target.position.set(SUN.target.x, SUN.target.y, SUN.target.z);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(OFFICE_RENDER.shadowSize, OFFICE_RENDER.shadowSize);
   Object.assign(key.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 70 });
-  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
+  key.shadow.bias = OFFICE_RENDER.shadowBias; key.shadow.normalBias = 0.02; key.shadow.radius = OFFICE_RENDER.shadowRadius;
   const rim = new THREE.DirectionalLight(0xf0c27a, 0.15);
   rim.position.set(CENTER.x - 10, 12, CENTER.z - 14);
   scene.add(hemi, key, key.target, rim);
@@ -112,16 +141,17 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
     if (!M.glass) {
       M.glass = new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.4, metalness: 0, envMapIntensity: 0.15, depthWrite: false, side: THREE.DoubleSide, alphaMap: FROSTED });
       M.glass.userData.mergeable = true; // faint, depth-write off: merged panes look the same as separate ones
+      M.glass.userData.noPanelLight = true; // createLightTuning: the faint panes skip the room panels
     }
     M.glass.color.setHex(p.glass); M.glass.opacity = p.glassOpacity;
-    // Windows glow faintly with daylight; the intensity stays under the bloom gate on purpose.
+    // Windows glow faintly with daylight.
     if (!M.window) M.window = new THREE.MeshPhysicalMaterial({ transparent: true, roughness: 0.1, clearcoat: 1, depthWrite: false, emissiveIntensity: 0.25 });
     M.window.color.setHex(p.window); M.window.opacity = p.windowOpacity; M.window.emissive.setHex(p.windowGlow);
     renderer.toneMappingExposure = p.exposure;
     scene.environmentIntensity = p.env;
     hemi.intensity = p.hemi; key.intensity = p.key;
     hemi.groundColor.setHex(ctx.theme === 'dark' ? 0x1b2330 : 0xcfd4dc);
-    // An opaque background: post-processing needs it, and the vignette gives back the stage gradient.
+    // An opaque background in the theme's stage colour.
     scene.background = new THREE.Color(p.bg);
     contactMat.opacity = p.contact; contactSoft.opacity = p.contactSoft;
     for (const m of decals.pool) m.material.opacity = p.pool;

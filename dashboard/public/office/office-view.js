@@ -5,9 +5,7 @@
 
 import { ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
 import { buildOfficeData } from './office-data.js';
-import {
-  OFFICE_TIERS, QUALITY_CHOICES, initialAutoState, autoStep, lowerTier, startTier, parseQualityChoice, tierPixelRatio, percentile,
-} from './office-quality.js';
+import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 
 const panel = document.getElementById('view-office');
 const PARAMS = new URLSearchParams(window.location.search);
@@ -15,11 +13,6 @@ const DEMO = PARAMS.has('officeDemo');
 const BENCH = PARAMS.has('officeBench');
 // ?bots=3 parks extra full-detail Brommies in the Lounge, for the frame budget check (bench only).
 const EXTRA_BOTS = BENCH ? Math.max(0, Math.min(7, Number(PARAMS.get('bots') || 1) - 1)) : 0;
-const QUALITY_KEY = 'brompton.office.quality.v1';
-const qualityStore = {
-  get() { try { return window.localStorage.getItem(QUALITY_KEY); } catch { return null; } },
-  set(v) { try { window.localStorage.setItem(QUALITY_KEY, v); } catch { /* private window or blocked storage */ } },
-};
 const currentTheme = () => (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
 
 let office = null;
@@ -36,13 +29,6 @@ function shell() {
       <span class="office-crumb" id="officeCrumb">Overview</span>
       <button type="button" class="office-follow hidden" id="officeFollowChip" title="Stop following">Following Brommie <span aria-hidden="true">×</span></button>
       <span class="office-spacer"></span>
-      <label class="office-quality" title="Render quality. Auto starts at Medium and steps down if frames slow.">
-        <span class="office-sr">Quality</span>
-        <select class="office-select" id="officeQuality">
-          <option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
-        </select>
-      </label>
-      <button type="button" class="office-btn" id="officeTilt" aria-pressed="false" title="Tilt-shift depth of field (Medium and High)">Tilt-shift</button>
       <button type="button" class="office-btn" id="officeOverview">Overview</button>
       ${DEMO ? `
       <button type="button" class="office-btn" id="officePlay">Pause</button>
@@ -81,7 +67,7 @@ async function boot() {
   const t0 = performance.now();
   shell();
   const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { RectAreaLightUniformsLib }, { mergeGeometries }, { createAgentRobotMesh }, { createDisplays },
-    { createOfficeScene, PAL }, { buildRoomContents }, { createOfficeControls }, { createMaterialLibrary }, { mergeStatic }, { createOfficePost }, data] = await Promise.all([
+    { createOfficeScene, createLightTuning, PAL }, { buildRoomContents }, { createOfficeControls }, { createMaterialLibrary }, { mergeStatic }, data] = await Promise.all([
     import('three'),
     import('three/addons/geometries/RoundedBoxGeometry.js'),
     import('three/addons/environments/RoomEnvironment.js'),
@@ -94,7 +80,6 @@ async function boot() {
     import('./office-controls.js'),
     import('./office-materials.js'),
     import('./office-merge.js'),
-    import('./office-post.js'),
     loadData(),
   ]);
   bootTimes.loadMs = Math.round(performance.now() - t0);
@@ -115,8 +100,10 @@ async function boot() {
     ...Object.values(rooms).flatMap((r) => [r.strip, r.heat, r.plate?.pivot, r.ring, r.beam, r.pad, ...(r.slabs || [])]),
   ];
   ctx.mergeStats = mergeStatic(THREE, mergeGeometries, ctx.world, rooms, keep);
+  ctx.tuneLights = createLightTuning(THREE);
+  ctx.tuneLights(ctx.scene);
   panel.querySelector('#officeDataAt').textContent = new Date(data.generatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const o = startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentRobotMesh, createOfficeControls, createOfficePost });
+  const o = startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentRobotMesh, createOfficeControls });
   // Compile every material's shader before the first frame, so the view never stutters on a new program.
   bootTimes.buildMs = Math.round(performance.now() - t0) - bootTimes.loadMs;
   ctx.placeCamera();
@@ -128,15 +115,11 @@ async function boot() {
   return o;
 }
 
-function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentRobotMesh, createOfficeControls, createOfficePost }) {
+function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentRobotMesh, createOfficeControls }) {
   const { scene, camera, renderer, view } = ctx;
   const $ = (id) => panel.querySelector(`#${id}`);
   const V = (p) => new THREE.Vector3(p.x, 0, p.z);
   const R = Object.values(rooms);
-  // Quality state (applied further down, once the post-processing exists).
-  let qualityChoice = parseQualityChoice(PARAMS.get('officeQuality') || qualityStore.get());
-  let tier = null, autoState = initialAutoState();
-
   // ---------- Brommie ----------
   const robots = [];
   function makeBrommie(role, scale, detail = 'full') {
@@ -144,13 +127,12 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     const holder = new THREE.Group();
     holder.add(rm.group);
     holder.scale.setScalar(scale);
-    holder.userData.bloomOccluder = true; // office-post.js: the body blocks its own eye glow
-    const sun = tier ? OFFICE_TIERS[tier].botShadows : false;
-    rm.group.traverse((m) => { if (m.isMesh) m.castShadow = sun; });
+    rm.group.traverse((m) => { if (m.isMesh) m.castShadow = OFFICE_RENDER.botShadows; });
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: displays.radial, color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02 / scale;
     holder.add(shadow);
     scene.add(holder);
+    ctx.tuneLights(holder);
     const bot = { rm, holder, role, path: [], speed: 2.4, yaw: 0, goalYaw: 0 };
     robots.push(bot);
     return bot;
@@ -225,6 +207,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (role === currentRole) return;
     currentRole = role;
     brommie.rm.setRole(ROLES[role]);
+    ctx.tuneLights(brommie.holder); // a new role can build a new prop with new materials
   }
 
   function next() {
@@ -365,56 +348,11 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     $('officeRestart').onclick = restart;
   }
 
-  // ---------- Quality tiers (office-quality.js): smoothness first, decision D7 ----------
-  const post = createOfficePost(renderer, scene, camera);
-  ctx.onResize = () => post.setSize();
-  const SHADOW_TYPES = { pcf: THREE.PCFShadowMap, vsm: THREE.VSMShadowMap };
-  const qualitySel = $('officeQuality');
-  function applyTier(next) {
-    if (next === tier) return;
-    tier = next;
-    const t = OFFICE_TIERS[tier], key = ctx.key;
-    renderer.setPixelRatio(tierPixelRatio(tier, window.devicePixelRatio));
-    const type = SHADOW_TYPES[t.shadow];
-    if (renderer.shadowMap.type !== type || key.shadow.mapSize.x !== t.shadowSize) {
-      renderer.shadowMap.type = type;
-      key.shadow.mapSize.set(t.shadowSize, t.shadowSize);
-      // Free the old maps (VSM keeps a second blur target) so a lower tier holds nothing of a higher one.
-      key.shadow.map?.dispose(); key.shadow.map = null;
-      key.shadow.mapPass?.dispose(); key.shadow.mapPass = null;
-      if (type === THREE.VSMShadowMap) { key.shadow.radius = 8; key.shadow.blurSamples = 16; key.shadow.bias = -0.0006; }
-      else { key.shadow.radius = 4; key.shadow.bias = -0.0004; }
-    }
-    for (const b of robots) b.rm.group.traverse((m) => { if (m.isMesh) m.castShadow = t.botShadows; });
-    post.setTier(tier);
-    post.setVignette(PAL[ctx.theme].vignette);
-    ctx.placeCamera();
-    autoState = initialAutoState();
-    qualitySel.options[0].textContent = qualityChoice === 'auto' ? `Auto (${tier})` : 'Auto';
-    $('officeTilt').disabled = !t.post;
-  }
-  function setQuality(choice) {
-    qualityChoice = parseQualityChoice(choice);
-    qualityStore.set(qualityChoice);
-    qualitySel.value = qualityChoice;
-    tier = null;
-    applyTier(startTier(qualityChoice));
-  }
-  qualitySel.value = qualityChoice;
-  qualitySel.onchange = () => setQuality(qualitySel.value);
-  $('officeTilt').onclick = (ev) => {
-    post.setTilt(!post.state.tilt);
-    ev.currentTarget.setAttribute('aria-pressed', String(post.state.tilt));
-    ev.currentTarget.classList.toggle('on', post.state.tilt);
-  };
-  applyTier(startTier(qualityChoice));
-
   // Follow the dashboard theme toggle.
   new MutationObserver(() => {
     const t = currentTheme();
     if (t === ctx.theme) return;
     ctx.setTheme(t);
-    post.setVignette(PAL[t].vignette);
     for (const b of robots) b.rm.setTheme(t);
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -448,6 +386,9 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   ctx.placeCamera();
   if (DEMO) restart(); else rest();
   let raf = 0, last = performance.now(), fresh = true, benchPaint = 0, mapsStarted = false, alive = true;
+  renderer.shadowMap.autoUpdate = false;
+  let shadowSig = '';
+  const shadowSignature = () => `${view.quarter}|${ctx.walls.map((w) => w.lift.toFixed(3)).join(',')}`;
   const frameTimes = [];
   function frame(now) {
     raf = 0;
@@ -456,15 +397,15 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (playing) update(dt * speed);
     controls.update(dt);
     ctx.placeCamera();
-    renderer.info.reset();
-    post.render(dt);
+    // The sun never moves and nothing that casts a sun shadow animates (Brommies, LEDs, slabs and rings
+    // cast none), so its shadow map renders only while an outer wall lowers or rises (its wall mounts
+    // hide with it) or the floor plates turn to a new quarter.
+    const sig = shadowSignature();
+    if (sig !== shadowSig) { shadowSig = sig; renderer.shadowMap.needsUpdate = true; }
+    renderer.render(scene, camera);
     // The first frame after a start or a tab switch measures the pause, not the render: skip it.
     if (!fresh) {
       frameTimes.push(interval); if (frameTimes.length > 240) frameTimes.shift();
-      if (qualityChoice === 'auto' && tier !== 'low') {
-        autoState = autoStep(autoState, interval, now / 1000);
-        if (autoState.drop) applyTier(lowerTier(tier));
-      }
     }
     fresh = false;
     // Draw the real surface maps once the office is on screen, in idle slices.
@@ -473,15 +414,13 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     raf = requestAnimationFrame(frame);
   }
   function setActive(on) {
-    if (on && !raf) { last = performance.now(); fresh = true; autoState = initialAutoState(); raf = requestAnimationFrame(frame); }
+    if (on && !raf) { last = performance.now(); fresh = true; raf = requestAnimationFrame(frame); }
     else if (!on && raf) { cancelAnimationFrame(raf); raf = 0; }
   }
-  renderer.info.autoReset = false; // the composer renders several times a frame; count them all
-
   function benchStats() {
     const info = renderer.info;
     return {
-      tier, choice: qualityChoice, dpr: renderer.getPixelRatio(),
+      dpr: renderer.getPixelRatio(), budgetMs: +FRAME_BUDGET_MS.toFixed(1),
       boot: `load ${bootTimes.loadMs} + build ${bootTimes.buildMs} + compile ${bootTimes.compileMs} ms`,
       p95Ms: +percentile(frameTimes, 0.95).toFixed(1), medianMs: +percentile(frameTimes, 0.5).toFixed(1),
       drawCalls: info.render.calls, triangles: info.render.triangles, programs: info.programs?.length ?? 0,
@@ -491,37 +430,27 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     };
   }
 
-  // Resource cost of each tier at the current panel size. Each frame ends with a 1-pixel readPixels,
-  // which waits for the GPU, so the time is real work rather than rAF pacing. Bench and debugging only.
-  function measure(frames = 40) {
+  // GPU-synced cost at the current panel size, without vsync. A readPixels after every frame would wait
+  // for the display's refresh (a 16.7 ms floor on a 60 Hz screen), so frames are drawn in batches of
+  // `batch` and one 1-pixel readPixels ends each batch; each sample is the batch time over its frames.
+  // The time is real CPU + GPU work rather than rAF pacing. Bench and debugging only.
+  function measure(samples = 30, batch = 8) {
     const gl = renderer.getContext(), px = new Uint8Array(4);
-    const savedChoice = qualityChoice, savedTier = tier;
-    const bytesPer = (t) => {
-      const ch = t.texture?.format === THREE.RGFormat ? 2 : t.texture?.format === THREE.RedFormat ? 1 : 4;
-      const b = t.texture?.type === THREE.HalfFloatType ? 2 : t.texture?.type === THREE.FloatType ? 4 : 1;
-      return ch * b + (t.depthBuffer || t.depthTexture ? 4 : 0);
+    const run = () => { for (let i = 0; i < batch; i++) renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    for (let i = 0; i < 3; i++) run();
+    const total = [];
+    for (let i = 0; i < samples; i++) { const t0 = performance.now(); run(); total.push((performance.now() - t0) / batch); }
+    const W = renderer.domElement.width, H = renderer.domElement.height;
+    const sm = ctx.key.shadow.map;
+    const row = {
+      buffer: `${W}x${H}`, medianMs: +percentile(total, 0.5).toFixed(1), p95Ms: +percentile(total, 0.95).toFixed(1),
+      drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      canvasMB: Math.round((W * H * (4 * 4 + 4 * 4 + 4)) / 1048576), // 4x MSAA colour + depth, plus the resolved colour
+      shadowMB: sm ? Math.round((sm.width * sm.height * 8) / 1048576) : 0,
+      textureMB: Math.round((Object.keys(lib.kinds).length ? 7 * 3 * 512 * 512 * 4 * 1.33 : 0) / 1048576),
     };
-    const rtMB = (list) => Math.round(list.filter(Boolean).reduce((s, t) => s + t.width * t.height * bytesPer(t), 0) / 1048576);
-    const rows = [];
-    for (const t of ['low', 'medium', 'high']) {
-      qualityChoice = t; tier = null; applyTier(t);
-      const draw = () => { renderer.info.reset(); post.render(1 / 60); };
-      for (let i = 0; i < 15; i++) { draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
-      const total = [];
-      for (let i = 0; i < frames; i++) { const t0 = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); total.push(performance.now() - t0); }
-      const W = renderer.domElement.width, H = renderer.domElement.height;
-      const row = {
-        tier: t, buffer: `${W}x${H}`, medianMs: +percentile(total, 0.5).toFixed(1), p95Ms: +percentile(total, 0.95).toFixed(1),
-        drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-        canvasMB: Math.round((W * H * (4 * 4 + 4 * 4 + 4)) / 1048576), // 4x MSAA colour + depth, plus the resolved colour
-        postMB: rtMB(post.targets()), shadowMB: rtMB([ctx.key.shadow.map, ctx.key.shadow.mapPass]),
-        textureMB: Math.round((Object.keys(lib.kinds).length ? 7 * 3 * 512 * 512 * 4 * 1.33 : 0) / 1048576),
-      };
-      row.totalMB = row.canvasMB + row.postMB + row.shadowMB + row.textureMB;
-      rows.push(row);
-    }
-    qualityChoice = savedChoice; tier = null; applyTier(savedTier);
-    return rows;
+    row.totalMB = row.canvasMB + row.shadowMB + row.textureMB;
+    return row;
   }
 
   // Debug hook: fast-forward the run and jump the camera without waiting on the clock.
@@ -542,8 +471,6 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     info: () => renderer.info.render,
     bench: benchStats,
     measure,
-    get tier() { return tier; },
-    setQuality,
     maps: () => ({ ...lib.stats }),
     get scene() { return scene; },
   };

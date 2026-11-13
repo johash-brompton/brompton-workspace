@@ -1,7 +1,7 @@
 // Static geometry merge for the Agent Office (DASH-1 Phase 3).
 // The office is built from about a thousand small meshes. Everything that never moves, never hides and
 // is never picked is baked into one mesh per (room, material, shadow flags), which cuts draw calls in
-// every pass (main, shadow, bloom, AO) without changing a pixel.
+// every pass (main and shadow) without changing a pixel.
 
 /** The room a point stands in, or 'shell' for the corridor, walls and slab. */
 export function roomAt(rooms, x, z) {
