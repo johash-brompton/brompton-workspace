@@ -18,7 +18,7 @@
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phase 5 built 2026-11-14 (Office link: rings, Brommie click opens its panel, Locate); waiting for approval before merge, then Phase 6",
+  "implementationPhase": "Phase 5 done 2026-11-14 (PR #78 merged): Office link with rings, Brommie click opens its panel, Locate; next is Phase 6, should-have tier",
   "lastUpdated": "2026-11-14",
   "artifacts": {
     "brief": ".scratch/work/DASH-2/brief.md",
