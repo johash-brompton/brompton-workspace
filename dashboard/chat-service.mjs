@@ -199,6 +199,27 @@ export function mapSdkMessage(msg) {
   return [];
 }
 
+/**
+ * Events for a past session read from disk. Live chats get their `user` event from send(), so
+ * only history adds the developer's own prompts here. A slash command shows as its name; other
+ * wrapped text (command output, system reminders) and the SDK's meta messages are left out.
+ */
+export function historyEvents(messages) {
+  const events = [];
+  for (const msg of messages || []) {
+    if (msg?.type === 'user' && !msg.parent_tool_use_id && !msg.isMeta) {
+      const content = msg.message?.content;
+      const hasToolResult = Array.isArray(content) && content.some((b) => b?.type === 'tool_result');
+      const text = hasToolResult ? '' : textOf(content).trim();
+      const command = text.match(/<command-name>\s*(\/?[\w:-]+)\s*<\/command-name>/);
+      if (command) events.push({ type: 'user', text: command[1].startsWith('/') ? command[1] : `/${command[1]}` });
+      else if (text && !text.startsWith('<')) events.push({ type: 'user', text: text.slice(0, 20000) });
+    }
+    events.push(...mapSdkMessage(msg));
+  }
+  return events;
+}
+
 function matchesQuery(info, query) {
   if (!query) return true;
   const hay = [info.summary, info.customTitle, info.firstPrompt, info.gitBranch, info.sessionId].filter(Boolean).join(' ').toLowerCase();
@@ -531,7 +552,7 @@ export function createChatService({
     const id = String(sessionId || '');
     if (!/^[0-9a-f-]{8,64}$/i.test(id)) return { error: 'That session id is not valid.', status: 400 };
     const messages = await engine.readSession(id, { dir: workspaceRoot });
-    return { sessionId: id, events: (messages || []).flatMap((msg) => mapSdkMessage(msg)), status: 200 };
+    return { sessionId: id, events: historyEvents(messages), status: 200 };
   }
 
   function stopAll() {
