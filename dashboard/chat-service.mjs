@@ -1,0 +1,542 @@
+// Chat service for the Office chat panels (DASH-2 Phase 2).
+//
+// Runs Claude Code chats through an injected engine (the Claude Agent SDK in
+// production, a fake in tests) and turns their messages into small panel
+// events. Every chat is an ordinary IDE chat: the workspace is its cwd,
+// BROMPTON_RUN_MODE is unset, and the `.claude/settings.json` hooks load
+// unchanged (E6, E12). Nothing here can loosen a guard: a profile may only
+// narrow what a chat does, and `bypassPermissions` is refused.
+//
+// Approvals and questions come through the engine's permission callback. The
+// service parks each one until the panel or the Brommie bubble answers, and a
+// timeout denies it. Hiding a panel never touches a parked request; only Stop
+// does.
+
+import crypto from 'node:crypto';
+import { findGitBash, hookShellError } from './claude-cli.mjs';
+
+export const DEFAULT_SOFT_LIMIT = 6;
+export const DEFAULT_APPROVAL_TIMEOUT_MS = 15 * 60 * 1000;
+const EVENT_LOG_LIMIT = 3000;
+
+/** Permission modes a profile may ask for. `bypassPermissions` and `auto` never: they skip the human. */
+export const PROFILE_PERMISSION_MODES = new Set(['default', 'acceptEdits', 'plan', 'dontAsk']);
+const PROFILE_KEYS = new Set(['id', 'label', 'description', 'model', 'permissionMode', 'allowedTools', 'disallowedTools', 'appendSystemPrompt']);
+
+/** Only "Default" ships in Phase 2. The list and picker are designed with the developer in Phase 6 (E11). */
+export const CHAT_PROFILES = Object.freeze({
+  default: Object.freeze({
+    id: 'default',
+    label: 'Default',
+    description: 'An ordinary Claude Code chat in the workspace, under the same hooks as a Desktop chat.',
+    model: null,
+    permissionMode: 'default',
+    allowedTools: [],
+    disallowedTools: [],
+    appendSystemPrompt: '',
+  }),
+});
+
+/** Validates a profile. Returns { profile } or { error }. Unknown keys are refused so nothing can smuggle engine options in. */
+export function validateProfile(input) {
+  const profile = input && typeof input === 'object' ? input : {};
+  const unknown = Object.keys(profile).filter((key) => !PROFILE_KEYS.has(key));
+  if (unknown.length) return { error: `A chat profile cannot set ${unknown.join(', ')}.` };
+  const mode = profile.permissionMode || 'default';
+  if (!PROFILE_PERMISSION_MODES.has(mode)) return { error: `A chat profile cannot use the ${mode} permission mode.` };
+  const list = (value, name) => {
+    if (value == null) return [];
+    if (!Array.isArray(value) || value.some((item) => typeof item !== 'string' || !item.trim())) {
+      throw new Error(`${name} must be a list of tool names.`);
+    }
+    return value.map((item) => item.trim());
+  };
+  try {
+    return {
+      profile: {
+        id: String(profile.id || 'custom'),
+        label: String(profile.label || profile.id || 'Custom'),
+        model: profile.model ? String(profile.model) : null,
+        permissionMode: mode,
+        allowedTools: list(profile.allowedTools, 'allowedTools'),
+        disallowedTools: list(profile.disallowedTools, 'disallowedTools'),
+        appendSystemPrompt: String(profile.appendSystemPrompt || ''),
+      },
+    };
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+// Variables a parent Claude Code session sets for its own children. A panel chat must not inherit
+// them (spike note: "the child inherits the dashboard's environment"), nor a bot run's mode or ticket.
+const STRIPPED_ENV = /^(CLAUDECODE|CLAUDE_CODE_(?!GIT_BASH_PATH$).*|CLAUDE_AGENT_SDK_.*|BROMPTON_RUN_MODE|BROMPTON_TICKET)$/i;
+
+export function chatEnv(baseEnv, gitBash) {
+  const env = {};
+  for (const [key, value] of Object.entries(baseEnv || {})) {
+    if (value != null && !STRIPPED_ENV.test(key)) env[key] = value;
+  }
+  if (gitBash) env.CLAUDE_CODE_GIT_BASH_PATH = gitBash;
+  return env;
+}
+
+/**
+ * Engine options for one chat. The profile fills only its own fields; the safety-relevant ones
+ * (settings sources, cwd, env, prompt preset) are set here after it and cannot be overridden.
+ */
+export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = process.env, resume = null, model = null }) {
+  const options = {
+    model: model || profile.model || undefined,
+    permissionMode: profile.permissionMode,
+    allowedTools: [...profile.allowedTools],
+    disallowedTools: [...profile.disallowedTools],
+    systemPrompt: { type: 'preset', preset: 'claude_code', ...(profile.appendSystemPrompt ? { append: profile.appendSystemPrompt } : {}) },
+    // All three sources, so `.claude/settings.json` and its four hooks always load.
+    settingSources: ['user', 'project', 'local'],
+    cwd: workspaceRoot,
+    env: chatEnv(baseEnv, gitBash),
+    includePartialMessages: true,
+    allowDangerouslySkipPermissions: false,
+  };
+  if (resume) options.resume = resume;
+  if (!options.model) delete options.model;
+  return options;
+}
+
+/** Why chats cannot start on this machine, or null. Git Bash is required on Windows (E12). */
+export function chatStartBlocker({ platform = process.platform, gitBash, engineError = null }) {
+  const shell = hookShellError(platform, gitBash, 'The chat');
+  if (shell) return shell;
+  if (engineError) return engineError;
+  return null;
+}
+
+function textOf(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((block) => (block?.type === 'text' ? block.text : ''))
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * Maps one SDK message to zero or more panel events. Pure, so the panel contract is tested
+ * without the SDK. Every event keeps `parentToolUseId`, which nests subagent output under the
+ * lead's Agent call.
+ */
+export function mapSdkMessage(msg) {
+  if (!msg || typeof msg !== 'object') return [];
+  const parentToolUseId = msg.parent_tool_use_id || null;
+  if (msg.type === 'system' && msg.subtype === 'init') {
+    return [
+      {
+        type: 'init',
+        sessionId: msg.session_id,
+        model: msg.model || null,
+        permissionMode: msg.permissionMode || null,
+        slashCommands: Array.isArray(msg.slash_commands) ? msg.slash_commands : [],
+        skills: Array.isArray(msg.skills) ? msg.skills : [],
+      },
+    ];
+  }
+  if (msg.type === 'system' && /^task_(started|progress|updated|notification)$/.test(msg.subtype || '')) {
+    return [
+      {
+        type: 'subagent',
+        phase: msg.subtype.slice(5),
+        taskId: msg.task_id || null,
+        toolUseId: msg.tool_use_id || null,
+        description: msg.description || msg.summary || '',
+        status: msg.status || null,
+        parentToolUseId,
+      },
+    ];
+  }
+  if (msg.type === 'stream_event') {
+    const delta = msg.event?.type === 'content_block_delta' ? msg.event.delta : null;
+    if (delta?.type === 'text_delta' && delta.text) return [{ type: 'text-delta', text: delta.text, parentToolUseId }];
+    return [];
+  }
+  if (msg.type === 'assistant') {
+    const events = [];
+    for (const block of msg.message?.content || []) {
+      if (block.type === 'text' && block.text) events.push({ type: 'assistant-text', text: block.text, parentToolUseId });
+      if (block.type === 'tool_use') {
+        events.push({ type: 'tool-use', toolUseId: block.id, name: block.name, input: block.input || {}, parentToolUseId });
+        if (block.name === 'TodoWrite' && Array.isArray(block.input?.todos)) {
+          events.push({ type: 'todos', todos: block.input.todos, parentToolUseId });
+        }
+      }
+    }
+    return events;
+  }
+  if (msg.type === 'user' && Array.isArray(msg.message?.content)) {
+    return msg.message.content
+      .filter((block) => block?.type === 'tool_result')
+      .map((block) => ({
+        type: 'tool-result',
+        toolUseId: block.tool_use_id,
+        isError: Boolean(block.is_error),
+        text: textOf(block.content).slice(0, 20000),
+        parentToolUseId,
+      }));
+  }
+  if (msg.type === 'result') {
+    return [
+      {
+        type: 'result',
+        subtype: msg.subtype || null,
+        isError: Boolean(msg.is_error),
+        text: typeof msg.result === 'string' ? msg.result : '',
+        costUsd: typeof msg.total_cost_usd === 'number' ? msg.total_cost_usd : null,
+        durationMs: typeof msg.duration_ms === 'number' ? msg.duration_ms : null,
+        sessionId: msg.session_id || null,
+      },
+    ];
+  }
+  return [];
+}
+
+function matchesQuery(info, query) {
+  if (!query) return true;
+  const hay = [info.summary, info.customTitle, info.firstPrompt, info.gitBranch, info.sessionId].filter(Boolean).join(' ').toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => hay.includes(word));
+}
+
+/**
+ * Engine contract (see chat-engine.mjs for the SDK one):
+ *   engine.open({ options, canUseTool, onMessage, onEnd }) -> { send(text), interrupt(), close() }
+ *   engine.listSessions({ dir }) -> Promise<SDKSessionInfo[]>
+ *   engine.readSession(sessionId, { dir }) -> Promise<messages[]>
+ *   engine.unavailable() -> string | null   (why the engine cannot run, e.g. not installed)
+ */
+export function createChatService({
+  engine,
+  workspaceRoot,
+  gitBash = findGitBash(),
+  platform = process.platform,
+  baseEnv = process.env,
+  liveElsewhere = () => false,
+  softLimit = DEFAULT_SOFT_LIMIT,
+  approvalTimeoutMs = DEFAULT_APPROVAL_TIMEOUT_MS,
+  now = () => Date.now(),
+  newId = () => `chat-${crypto.randomBytes(6).toString('hex')}`,
+} = {}) {
+  const chats = new Map();
+  const listeners = new Set();
+
+  function blocker() {
+    return chatStartBlocker({ platform, gitBash, engineError: engine?.unavailable?.() || null });
+  }
+
+  function liveCount() {
+    let count = 0;
+    for (const chat of chats.values()) if (chat.state !== 'stopped') count += 1;
+    return count;
+  }
+
+  function status() {
+    const live = liveCount();
+    return { ready: !blocker(), blocker: blocker(), live, softLimit, overLimit: live > softLimit, gitBash: gitBash || null };
+  }
+
+  function summary(chat) {
+    return {
+      id: chat.id,
+      sessionId: chat.sessionId,
+      profile: chat.profile.id,
+      model: chat.model,
+      state: chat.state,
+      hidden: chat.hidden,
+      title: chat.title,
+      startedAt: chat.startedAt,
+      updatedAt: chat.updatedAt,
+      pending: [...chat.pending.values()].map((item) => item.event),
+      lastSeq: chat.seq,
+    };
+  }
+
+  function emit(chat, event) {
+    chat.seq += 1;
+    chat.updatedAt = new Date(now()).toISOString();
+    const full = { ...event, chatId: chat.id, seq: chat.seq, at: chat.updatedAt };
+    chat.log.push(full);
+    if (chat.log.length > EVENT_LOG_LIMIT) chat.log.splice(0, chat.log.length - EVENT_LOG_LIMIT);
+    for (const listener of listeners) {
+      try {
+        listener(full);
+      } catch {
+        // a broken listener (closed SSE socket) must not stop the chat
+      }
+    }
+    return full;
+  }
+
+  function setState(chat, state) {
+    if (chat.state === state) return;
+    chat.state = state;
+    emit(chat, { type: 'state', state });
+  }
+
+  function settle(chat, requestId, result, reason) {
+    const item = chat.pending.get(requestId);
+    if (!item) return false;
+    chat.pending.delete(requestId);
+    clearTimeout(item.timer);
+    item.resolve(result);
+    emit(chat, { type: 'approval-settled', requestId, behavior: result.behavior, reason });
+    if (!chat.pending.size && chat.state === 'waiting') setState(chat, 'running');
+    return true;
+  }
+
+  function makeCanUseTool(chat) {
+    return (toolName, input, opts = {}) =>
+      new Promise((resolve) => {
+        if (chat.state === 'stopped') {
+          resolve({ behavior: 'deny', message: 'The chat was stopped.' });
+          return;
+        }
+        const requestId = String(opts.requestId || opts.toolUseID || crypto.randomBytes(8).toString('hex'));
+        const isQuestion = toolName === 'AskUserQuestion';
+        const event = {
+          type: isQuestion ? 'question' : 'approval',
+          requestId,
+          toolName,
+          toolUseId: opts.toolUseID || null,
+          input,
+          title: opts.title || null,
+          description: opts.description || null,
+          decisionReason: opts.decisionReason || null,
+          blockedPath: opts.blockedPath || null,
+          agentId: opts.agentID || null,
+          canAllowForSession: Array.isArray(opts.suggestions) && opts.suggestions.length > 0 && !opts.suppressAlwaysAllowRule,
+          defaultToNo: Boolean(opts.defaultToNo),
+          expiresAt: new Date(now() + approvalTimeoutMs).toISOString(),
+        };
+        const timer = setTimeout(() => {
+          settle(chat, requestId, { behavior: 'deny', message: 'Nobody answered in time, so the dashboard denied this.' }, 'timeout');
+        }, approvalTimeoutMs);
+        chat.pending.set(requestId, { resolve, timer, event, suggestions: opts.suggestions || [], input });
+        opts.signal?.addEventListener?.('abort', () => settle(chat, requestId, { behavior: 'deny', message: 'Cancelled.' }, 'aborted'), { once: true });
+        emit(chat, event);
+        setState(chat, 'waiting');
+      });
+  }
+
+  function findBySession(sessionId) {
+    for (const chat of chats.values()) if (chat.sessionId === sessionId && chat.state !== 'stopped') return chat;
+    return null;
+  }
+
+  /**
+   * Starts a chat. `resume` reopens a past session. Returns { chat } (201), { focus } when that
+   * session is already open here (E5), or { error, status }.
+   */
+  function start({ resume = null, profile = CHAT_PROFILES.default, prompt = '', model = null, title = '' } = {}) {
+    const block = blocker();
+    if (block) return { error: block, status: 503 };
+    const checked = validateProfile(profile);
+    if (checked.error) return { error: checked.error, status: 400 };
+    const resumeId = resume ? String(resume) : null;
+    if (resumeId && !/^[0-9a-f-]{8,64}$/i.test(resumeId)) return { error: 'That session id is not valid.', status: 400 };
+    if (resumeId) {
+      const open = findBySession(resumeId);
+      if (open) {
+        open.hidden = false;
+        emit(open, { type: 'focus' });
+        return { focus: summary(open), status: 200 };
+      }
+      if (liveElsewhere(resumeId)) {
+        return { error: 'That session is live in another window. Close it there first so two chats do not write to it at once.', status: 409 };
+      }
+    }
+    const chat = {
+      id: newId(),
+      sessionId: resumeId,
+      profile: checked.profile,
+      model: model || checked.profile.model,
+      state: 'starting',
+      hidden: false,
+      title: String(title || ''),
+      startedAt: new Date(now()).toISOString(),
+      updatedAt: new Date(now()).toISOString(),
+      seq: 0,
+      log: [],
+      pending: new Map(),
+      handle: null,
+    };
+    chats.set(chat.id, chat);
+    const options = buildEngineOptions({ profile: checked.profile, workspaceRoot, gitBash, baseEnv, resume: resumeId, model });
+    try {
+      chat.handle = engine.open({
+        options,
+        canUseTool: makeCanUseTool(chat),
+        onMessage: (msg) => onMessage(chat, msg),
+        onEnd: (err) => onEnd(chat, err),
+      });
+    } catch (err) {
+      chats.delete(chat.id);
+      return { error: `The chat could not start: ${err.message}`, status: 500 };
+    }
+    emit(chat, { type: 'started', resume: resumeId, profile: checked.profile.id });
+    if (prompt) send(chat.id, prompt);
+    const live = liveCount();
+    return { chat: summary(chat), status: 201, live, softLimit, overLimit: live > softLimit };
+  }
+
+  function onMessage(chat, msg) {
+    if (chat.state === 'stopped') return;
+    if (msg?.session_id && !chat.sessionId) chat.sessionId = msg.session_id;
+    for (const event of mapSdkMessage(msg)) {
+      if (event.type === 'init') chat.model = event.model || chat.model;
+      emit(chat, event);
+      if (event.type === 'result') setState(chat, 'idle');
+    }
+  }
+
+  function onEnd(chat, err) {
+    if (chat.state === 'stopped') return;
+    for (const requestId of [...chat.pending.keys()]) settle(chat, requestId, { behavior: 'deny', message: 'The chat ended.' }, 'ended');
+    if (err) emit(chat, { type: 'error', message: String(err.message || err).slice(0, 500) });
+    setState(chat, 'stopped');
+  }
+
+  function get(chatId) {
+    const chat = chats.get(String(chatId || ''));
+    return chat || null;
+  }
+
+  function send(chatId, text) {
+    const chat = get(chatId);
+    if (!chat) return { error: 'That chat does not exist.', status: 404 };
+    if (chat.state === 'stopped') return { error: 'That chat has stopped. Resume it from history.', status: 409 };
+    const body = String(text || '').trim();
+    if (!body) return { error: 'Message text is required.', status: 400 };
+    if (!chat.title) chat.title = body.slice(0, 80);
+    emit(chat, { type: 'user', text: body });
+    chat.handle.send(body);
+    setState(chat, chat.pending.size ? 'waiting' : 'running');
+    return { chat: summary(chat), status: 200 };
+  }
+
+  async function interrupt(chatId) {
+    const chat = get(chatId);
+    if (!chat) return { error: 'That chat does not exist.', status: 404 };
+    if (chat.state === 'stopped') return { error: 'That chat has stopped.', status: 409 };
+    for (const requestId of [...chat.pending.keys()]) settle(chat, requestId, { behavior: 'deny', message: 'Interrupted by the developer.', interrupt: true }, 'interrupted');
+    await chat.handle.interrupt();
+    emit(chat, { type: 'interrupted' });
+    setState(chat, 'idle');
+    return { chat: summary(chat), status: 200 };
+  }
+
+  function stop(chatId) {
+    const chat = get(chatId);
+    if (!chat) return { error: 'That chat does not exist.', status: 404 };
+    if (chat.state === 'stopped') return { chat: summary(chat), status: 200 };
+    for (const requestId of [...chat.pending.keys()]) settle(chat, requestId, { behavior: 'deny', message: 'The chat was stopped.' }, 'stopped');
+    setState(chat, 'stopped');
+    try {
+      chat.handle.close();
+    } catch {
+      // the engine may already be gone
+    }
+    return { chat: summary(chat), status: 200 };
+  }
+
+  /** Hiding is only a panel state. The chat and any parked approval keep going (E2). */
+  function setHidden(chatId, hidden) {
+    const chat = get(chatId);
+    if (!chat) return { error: 'That chat does not exist.', status: 404 };
+    chat.hidden = Boolean(hidden);
+    emit(chat, { type: hidden ? 'hidden' : 'shown' });
+    return { chat: summary(chat), status: 200 };
+  }
+
+  /**
+   * Answers a parked request. `decision`: 'allow' | 'allow-session' | 'deny'. For a question,
+   * `answers` maps each question text to the chosen label(s).
+   */
+  function answer(chatId, requestId, { decision, message = '', answers = null } = {}) {
+    const chat = get(chatId);
+    if (!chat) return { error: 'That chat does not exist.', status: 404 };
+    const item = chat.pending.get(String(requestId || ''));
+    if (!item) return { error: 'That request was already answered or has expired.', status: 410 };
+    let result;
+    if (item.event.type === 'question') {
+      if (decision === 'deny') result = { behavior: 'deny', message: message || 'The developer declined to answer.' };
+      else {
+        if (!answers || typeof answers !== 'object') return { error: 'Answers are required.', status: 400 };
+        const clean = {};
+        for (const [question, value] of Object.entries(answers)) clean[String(question)] = Array.isArray(value) ? value.map(String).join(', ') : String(value);
+        result = { behavior: 'allow', updatedInput: { ...item.input, answers: clean } };
+      }
+    } else if (decision === 'allow') {
+      result = { behavior: 'allow', updatedInput: item.input };
+    } else if (decision === 'allow-session') {
+      if (!item.event.canAllowForSession) return { error: 'This request can only be allowed once.', status: 400 };
+      result = { behavior: 'allow', updatedInput: item.input, updatedPermissions: item.suggestions };
+    } else if (decision === 'deny') {
+      result = { behavior: 'deny', message: String(message || 'The developer denied this.').slice(0, 500) };
+    } else {
+      return { error: 'Decision must be allow, allow-session or deny.', status: 400 };
+    }
+    settle(chat, item.event.requestId, result, decision);
+    return { chat: summary(chat), status: 200 };
+  }
+
+  function subscribe(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  /** Events after `afterSeq`, so a panel reopened from hidden can catch up. */
+  function replay(chatId, afterSeq = 0) {
+    const chat = get(chatId);
+    if (!chat) return null;
+    return chat.log.filter((event) => event.seq > afterSeq);
+  }
+
+  function list() {
+    return [...chats.values()].map(summary);
+  }
+
+  async function history({ query = '', limit = 50 } = {}) {
+    const sessions = await engine.listSessions({ dir: workspaceRoot });
+    return (sessions || [])
+      .filter((info) => matchesQuery(info, String(query || '').trim()))
+      .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0))
+      .slice(0, Math.max(1, Math.min(200, Number(limit) || 50)))
+      .map((info) => {
+        const here = findBySession(info.sessionId);
+        return {
+          sessionId: info.sessionId,
+          title: info.customTitle || info.summary || info.firstPrompt || info.sessionId,
+          firstPrompt: info.firstPrompt || '',
+          gitBranch: info.gitBranch || null,
+          lastModified: info.lastModified || null,
+          openChatId: here ? here.id : null,
+          liveElsewhere: !here && Boolean(liveElsewhere(info.sessionId)),
+        };
+      });
+  }
+
+  async function readHistory(sessionId) {
+    const id = String(sessionId || '');
+    if (!/^[0-9a-f-]{8,64}$/i.test(id)) return { error: 'That session id is not valid.', status: 400 };
+    const messages = await engine.readSession(id, { dir: workspaceRoot });
+    return { sessionId: id, events: (messages || []).flatMap((msg) => mapSdkMessage(msg)), status: 200 };
+  }
+
+  function stopAll() {
+    for (const chat of chats.values()) stop(chat.id);
+  }
+
+  return { status, start, send, interrupt, stop, setHidden, answer, subscribe, replay, list, history, readHistory, stopAll, get: (id) => (get(id) ? summary(get(id)) : null) };
+}

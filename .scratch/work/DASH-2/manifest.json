@@ -18,7 +18,7 @@
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phase 1 done 2026-11-14: developer chose the Claude Agent SDK (E1) on their own login (E9); next is Phase 2, the chat service",
+  "implementationPhase": "Phase 2 done 2026-11-14: chat service on the Agent SDK from the opt-in dashboard/chat-engine package (E10); next is Phase 3, panels, mockup first",
   "lastUpdated": "2026-11-14",
   "artifacts": {
     "brief": ".scratch/work/DASH-2/brief.md",

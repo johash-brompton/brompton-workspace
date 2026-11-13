@@ -1,0 +1,107 @@
+// The production engine for chat-service.mjs: the Claude Agent SDK (DASH-2, E1).
+//
+// The SDK lives in the opt-in sub-package `dashboard/chat-engine/` (E10), because it brings a
+// 351 MB Claude Code binary that the workspace install and CI should not download. Until
+// `npm run chat:install` has run, `unavailable()` says so and the service refuses to start chats.
+//
+// One chat is one SDK query in streaming-input mode: messages are pushed into an async queue,
+// and the query's output is forwarded message by message.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const ENGINE_DIR = path.join(HERE, 'chat-engine');
+const SDK_ENTRY = path.join(ENGINE_DIR, 'node_modules', '@anthropic-ai', 'claude-agent-sdk', 'sdk.mjs');
+
+export const NOT_INSTALLED =
+  'The chat engine is not installed. Run `npm run chat:install` in the workspace (it downloads the Claude Agent SDK, about 350 MB, into dashboard/chat-engine/), then restart the dashboard.';
+
+/** A minimal async queue the SDK reads user messages from. */
+export function createInputQueue() {
+  const items = [];
+  let wake = null;
+  let ended = false;
+  return {
+    push(item) {
+      if (ended) return false;
+      items.push(item);
+      wake?.();
+      wake = null;
+      return true;
+    },
+    end() {
+      ended = true;
+      wake?.();
+      wake = null;
+    },
+    async *[Symbol.asyncIterator]() {
+      while (true) {
+        while (items.length) yield items.shift();
+        if (ended) return;
+        await new Promise((resolve) => {
+          wake = resolve;
+        });
+      }
+    },
+  };
+}
+
+export function userMessage(text) {
+  return { type: 'user', message: { role: 'user', content: String(text) }, parent_tool_use_id: null };
+}
+
+/**
+ * Wraps a loaded SDK module as a chat-service engine. Split from the loader so a test can pass a
+ * stub with the same `query`, `listSessions` and `getSessionMessages` shape.
+ */
+export function engineFromSdk(sdk) {
+  return {
+    unavailable: () => null,
+    open({ options, canUseTool, onMessage, onEnd }) {
+      const input = createInputQueue();
+      const q = sdk.query({ prompt: input, options: { ...options, canUseTool } });
+      (async () => {
+        try {
+          for await (const msg of q) onMessage(msg);
+          onEnd(null);
+        } catch (err) {
+          onEnd(err);
+        }
+      })();
+      return {
+        send: (text) => input.push(userMessage(text)),
+        interrupt: () => q.interrupt(),
+        close: () => {
+          input.end();
+          q.close();
+        },
+      };
+    },
+    listSessions: ({ dir }) => sdk.listSessions({ dir }),
+    readSession: (sessionId, { dir }) => sdk.getSessionMessages(sessionId, { dir }),
+  };
+}
+
+/** Loads the SDK from the opt-in sub-package, or returns an engine that explains why it cannot. */
+export async function loadSdkEngine({ entry = SDK_ENTRY } = {}) {
+  const missing = {
+    unavailable: () => NOT_INSTALLED,
+    open() {
+      throw new Error(NOT_INSTALLED);
+    },
+    listSessions: async () => {
+      throw new Error(NOT_INSTALLED);
+    },
+    readSession: async () => {
+      throw new Error(NOT_INSTALLED);
+    },
+  };
+  if (!fs.existsSync(entry)) return missing;
+  try {
+    return engineFromSdk(await import(pathToFileURL(entry).href));
+  } catch (err) {
+    return { ...missing, unavailable: () => `The chat engine failed to load: ${err.message}` };
+  }
+}
