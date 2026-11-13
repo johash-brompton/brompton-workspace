@@ -22,20 +22,22 @@ export function buildRoomContents(ctx, data) {
 }
 
 function makeProps(ctx) {
-  const { THREE, M, add, rbox, cyl, world } = ctx;
+  const { THREE, M, add, rbox, cyl, world, contact } = ctx;
   return {
     chair(x, z, rot = 0, mat = M.fabric) {
       const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
       rbox(0.5, 0.08, 0.5, mat, 0, 0.42, 0, 0.04, { parent: g });
       rbox(0.5, 0.5, 0.08, mat, 0, 0.5, -0.21, 0.04, { parent: g });
-      cyl(0.03, 0.03, 0.42, M.metal, 0, 0, 0, 8, { parent: g });
-      cyl(0.22, 0.22, 0.03, M.metal, 0, 0, 0, 20, { parent: g });
+      cyl(0.03, 0.03, 0.42, M.anodised, 0, 0, 0, 8, { parent: g });
+      cyl(0.22, 0.22, 0.03, M.anodised, 0, 0, 0, 20, { parent: g });
+      contact(0.42, 0.42, 0, 0, g);
     },
     table(w, d, x, z, h = 0.74) {
       rbox(w, 0.05, d, M.top, x, h - 0.05, z, 0.025);
       for (const [dx, dz] of [[-w / 2 + 0.08, -d / 2 + 0.08], [w / 2 - 0.08, -d / 2 + 0.08], [-w / 2 + 0.08, d / 2 - 0.08], [w / 2 - 0.08, d / 2 - 0.08]]) {
-        add(new THREE.Mesh(new THREE.BoxGeometry(0.04, h - 0.05, 0.04), M.metal), x + dx, (h - 0.05) / 2, z + dz);
+        add(new THREE.Mesh(new THREE.BoxGeometry(0.04, h - 0.05, 0.04), M.anodised), x + dx, (h - 0.05) / 2, z + dz);
       }
+      contact(w * 0.9, d * 0.9, x, z, world, true); // a table top shades a wide, faint patch
     },
     laptop(x, y, z, rot = 0, accent = UI.blue) {
       const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
@@ -47,13 +49,15 @@ function makeProps(ctx) {
     mug(x, y, z) { cyl(0.045, 0.04, 0.1, M.ceramic, x, y, z, 16); },
     plant(x, z, s = 1, pot = M.top) {
       cyl(0.24 * s, 0.19 * s, 0.48 * s, pot, x, 0, z);
+      contact(0.4 * s, 0.4 * s, x, z);
       for (let i = 0; i < 8; i++) {
         const m = add(new THREE.Mesh(new THREE.SphereGeometry(0.24 * s, 14, 10), M.leaf), x + Math.cos(i * 2.4) * 0.2 * s, 0.75 * s + (i % 3) * 0.2 * s, z + Math.sin(i * 2.4) * 0.2 * s);
         m.scale.set(1, 1.4, 0.6); m.rotation.y = i;
       }
     },
     floorLamp(x, z) {
-      cyl(0.16, 0.18, 0.03, M.metal, x, 0, z); cyl(0.015, 0.015, 1.55, M.metal, x, 0.03, z, 8);
+      cyl(0.16, 0.18, 0.03, M.anodised, x, 0, z); cyl(0.015, 0.015, 1.55, M.metal, x, 0.03, z, 8);
+      contact(0.3, 0.3, x, z);
       cyl(0.12, 0.2, 0.22, M.ceramic, x, 1.5, z, 24);
       const l = new THREE.PointLight(0xffe2b8, 1.6, 3.5, 2); l.position.set(x, 1.45, z); world.add(l);
     },
@@ -127,7 +131,8 @@ function library(ctx, P, data) {
   });
   const book = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.66), new THREE.MeshStandardMaterial({ map: ledger, roughness: 0.9 }));
   book.rotation.x = -Math.PI / 2; add(book, 2.8, 0.745, 3.75, { cast: false });
-  P.chair(2.4, 4.7, Math.PI); P.chair(3.6, 4.7, Math.PI);
+  P.chair(2.4, 4.7, Math.PI, M.leather); P.chair(3.6, 4.7, Math.PI, M.leather);
+  ctx.spill(0xffd08a, 3.2, 2.2, 3.0, 3.8, 0.7); // the reading table under its lamp
   // globe and reading lamp
   cyl(0.12, 0.16, 0.7, M.wood, 5.2, 0, 4.9);
   add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 32, 20), new THREE.MeshStandardMaterial({ color: 0x5e80ff, roughness: 0.4 })), 5.2, 0.98, 4.9);
@@ -166,6 +171,7 @@ function refine(ctx, P, byStage) {
     });
   });
   screenMesh(4.2, 2.0, board, 9, 2.55, 0.08, 0, M.metal);
+  ctx.spill(0xe8eeff, 4.6, 1.8, 9, 0.9, 0.6);
   // marker tray
   rbox(1.2, 0.04, 0.12, M.metal, 9, 0.5, 0.18, 0.01);
   [UI.red, UI.blue, '#12161c'].forEach((c, i) => cyl(0.015, 0.015, 0.12, new THREE.MeshStandardMaterial({ color: c }), 8.7 + i * 0.12, 0.54, 0.18, 8));
@@ -196,6 +202,7 @@ function spec(ctx, P, byStage) {
     g.font = F(400, h * 0.045, true); g.fillStyle = '#8b939f'; g.fillText('9-point agent spec · blueprint audit', w * 0.62, h * 0.94);
   });
   screenMesh(3.8, 1.9, wall, 15, 2.5, 0.1);
+  ctx.spill(ROLES.liaison.accent, 4.4, 1.8, 15, 0.9);
   const t = new THREE.Group(); t.position.set(15.6, 0, 3.8); world.add(t);
   cyl(0.05, 0.05, 0.9, M.metal, -0.8, 0, 0, 12, { parent: t }); cyl(0.05, 0.05, 0.9, M.metal, 0.8, 0, 0, 12, { parent: t });
   const top = new THREE.Group(); top.position.set(0, 0.95, 0); top.rotation.x = -0.35; t.add(top);
@@ -227,6 +234,7 @@ function workflow(ctx, P, data) {
   cyl(0.75, 0.9, 0.7, M.furniture2, 21, 0, 2.6, 40);
   r.ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 12, 64), glow(0x5e80ff, 1.2)), 21, 0.72, 2.6, { cast: false });
   r.ring.rotation.x = Math.PI / 2;
+  ctx.spill(0x5e80ff, 3.2, 3.2, 21, 2.6, 1.2);
   // one glass slab per always-on rule file, showing its line budget against the 75-line cap
   r.slabs = data.rules.map((rule, i) => {
     const tex = displays.display(0.62, 0.82, 600, (g, w, h) => {
@@ -282,6 +290,7 @@ function security(ctx, P, data, anim) {
     });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     scr.rotation.y = Math.PI / 2; add(scr, 1.106, 1.5, z, { cast: false });
+    ctx.spill(ROLES.navigator.accent, 1.6, 1.6, 1.8, z, 0.8);
     for (let k = 0; k < 8; k++) {
       const red = k < Math.min(3, t.P0 || 0);
       const led = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.07), glow(red ? 0xf05252 : k % 3 === 0 ? 0xf0b429 : 0x06b6d4, 1.5)), 1.11, 0.2 + k * 0.08, z - 0.5 + (k % 2) * 0.12, { cast: false });
@@ -318,6 +327,7 @@ function workshop(ctx, P, byStage) {
   const st = new THREE.Group(); st.position.set(7.55, 0, 9.66); world.add(st);
   for (const dx of [-1.15, 1.15]) add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.3, 0.06), M.metal), dx, 1.15, 0, { parent: st });
   screenMesh(2.4, 1.45, board, 0, 2.3, 0.04, 0, M.screen, st);
+  ctx.spill(ROLES.auditor.accent, 2.8, 1.6, 7.55, 10.5, 0.8);
   // workbench with dual monitors
   P.rug(2.6, 2.6, 8.0, 14.4);
   rbox(1.4, 0.06, 2.0, M.top, 7.4, 0.72, 14.4, 0.03);
@@ -373,6 +383,7 @@ function review(ctx, P, byStage) {
   add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), M.metal), 14.4, 0.65, 10.4);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), M.metal), 16.0, 0.65, 10.4);
   screenMesh(3.0, 1.6, tex, 15.2, 2.2, 10.45);
+  ctx.spill(ROLES.auditor.accent, 3.4, 1.6, 15.2, 11.2, 0.8);
   P.rug(3.6, 2.0, 15.6, 13.4);
   P.table(3.0, 1.0, 15.6, 13.4);
   P.laptop(15.0, 0.74, 13.25, Math.PI, ROLES.auditor.accent); P.laptop(16.3, 0.74, 13.25, Math.PI, ROLES.liaison.accent);
@@ -403,6 +414,7 @@ function lounge(ctx, P, data, byStage) {
   });
   rbox(2.4, 0.5, 0.45, M.furniture2, 20.6, 0, 9.85, 0.05);
   screenMesh(2.3, 1.3, tv, 20.6, 1.95, 9.85);
+  ctx.spill(0x5e80ff, 2.8, 1.6, 20.6, 10.6, 0.8);
   P.rug(3.4, 2.4, 20.9, 11.8);
   rbox(2.4, 0.42, 0.9, M.fabric, 20.6, 0, 12.5, 0.15);
   rbox(2.4, 0.55, 0.22, M.fabric, 20.6, 0.3, 12.95, 0.1);
@@ -417,4 +429,5 @@ function lounge(ctx, P, data, byStage) {
   cyl(0.8, 0.85, 0.06, M.furniture2, r.spot.x, 0, r.spot.z, 48);
   r.pad = add(new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.035, 10, 64), glow(0x2f5bd8, 0.9)), r.spot.x, 0.07, r.spot.z, { cast: false });
   r.pad.rotation.x = Math.PI / 2;
+  ctx.spill(0x2f5bd8, 2.2, 2.2, r.spot.x, r.spot.z, 1.0);
 }

@@ -5,9 +5,14 @@
 
 import { ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
 import { buildOfficeData } from './office-data.js';
+import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 
 const panel = document.getElementById('view-office');
-const DEMO = new URLSearchParams(window.location.search).has('officeDemo');
+const PARAMS = new URLSearchParams(window.location.search);
+const DEMO = PARAMS.has('officeDemo');
+const BENCH = PARAMS.has('officeBench');
+// ?bots=3 parks extra full-detail Brommies in the Lounge, for the frame budget check (bench only).
+const EXTRA_BOTS = BENCH ? Math.max(0, Math.min(7, Number(PARAMS.get('bots') || 1) - 1)) : 0;
 const currentTheme = () => (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
 
 let office = null;
@@ -36,6 +41,7 @@ function shell() {
       <p><b>The boards are real.</b> They show the workspace as of <span id="officeDataAt"></span>: tickets by stage and open PO questions from the manifests, wiki page status, rule budgets, security scan tiers and recent upgrades.</p>
       <p>${DEMO ? "Brommie's run is scripted." : 'Brommie rests in the Lounge until live sessions drive it. Add <code>?officeDemo=1</code> to the address to watch a scripted run.'}</p>
     </div>
+    ${BENCH ? '<pre class="office-bench" id="officeBench"></pre>' : ''}
     <div class="office-caption" aria-live="polite">
       <div class="office-caption-row"><span class="office-chip" id="officeSkill">idle</span><span class="office-state" id="officeState">Resting in the Lounge</span></div>
       <div class="office-path" id="officePath"></div>
@@ -56,38 +62,64 @@ async function loadData() {
   return buildOfficeData({ overview, security });
 }
 
+const bootTimes = {};
 async function boot() {
+  const t0 = performance.now();
   shell();
-  const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { createAgentRobotMesh }, { createDisplays }, { createOfficeScene }, { buildRoomContents }, { createOfficeControls }, data] = await Promise.all([
+  const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { RectAreaLightUniformsLib }, { mergeGeometries }, { createAgentRobotMesh }, { createDisplays },
+    { createOfficeScene, createLightTuning, PAL }, { buildRoomContents }, { createOfficeControls }, { createMaterialLibrary }, { mergeStatic }, data] = await Promise.all([
     import('three'),
     import('three/addons/geometries/RoundedBoxGeometry.js'),
     import('three/addons/environments/RoomEnvironment.js'),
+    import('three/addons/lights/RectAreaLightUniformsLib.js'),
+    import('three/addons/utils/BufferGeometryUtils.js'),
     import('/robot-companion.js'),
     import('./office-displays.js'),
     import('./office-scene.js'),
     import('./office-rooms.js'),
     import('./office-controls.js'),
+    import('./office-materials.js'),
+    import('./office-merge.js'),
     loadData(),
   ]);
+  bootTimes.loadMs = Math.round(performance.now() - t0);
+  RectAreaLightUniformsLib.init();
   const host = panel.querySelector('#officeStage');
   const rooms = buildRooms();
   const displays = createDisplays(THREE, 8);
-  const ctx = createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, host, rooms, displays, theme: currentTheme() });
+  const lib = createMaterialLibrary(THREE, { size: 512, anisotropy: 8 });
+  const ctx = createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, host, rooms, displays, lib, theme: currentTheme() });
   ctx.displays = displays;
   const anim = buildRoomContents(ctx, data);
   ctx.collectWallMounts();
+  lib.worldUV(ctx.world);
+  // Bake everything that never moves into one mesh per room and material. Keep apart what animates,
+  // is picked, turns with the camera quarter, or hides with an outer wall.
+  const keep = [
+    ...ctx.walls.flatMap((w) => [w.group, ...w.mounts]), ...ctx.roomFloors, ...anim.leds,
+    ...Object.values(rooms).flatMap((r) => [r.strip, r.heat, r.plate?.pivot, r.ring, r.beam, r.pad, ...(r.slabs || [])]),
+  ];
+  ctx.mergeStats = mergeStatic(THREE, mergeGeometries, ctx.world, rooms, keep);
+  ctx.tuneLights = createLightTuning(THREE);
+  ctx.tuneLights(ctx.scene);
   panel.querySelector('#officeDataAt').textContent = new Date(data.generatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const o = startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, createOfficeControls });
+  const o = startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentRobotMesh, createOfficeControls });
+  // Compile every material's shader before the first frame, so the view never stutters on a new program.
+  bootTimes.buildMs = Math.round(performance.now() - t0) - bootTimes.loadMs;
+  ctx.placeCamera();
+  const tc = performance.now();
+  await ctx.renderer.compileAsync(ctx.scene, ctx.camera).catch(() => {});
+  bootTimes.compileMs = Math.round(performance.now() - tc);
+  bootTimes.readyMs = Math.round(performance.now() - t0);
   panel.querySelector('#officeLoading')?.remove();
   return o;
 }
 
-function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, createOfficeControls }) {
+function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentRobotMesh, createOfficeControls }) {
   const { scene, camera, renderer, view } = ctx;
   const $ = (id) => panel.querySelector(`#${id}`);
   const V = (p) => new THREE.Vector3(p.x, 0, p.z);
   const R = Object.values(rooms);
-
   // ---------- Brommie ----------
   const robots = [];
   function makeBrommie(role, scale, detail = 'full') {
@@ -95,16 +127,22 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, 
     const holder = new THREE.Group();
     holder.add(rm.group);
     holder.scale.setScalar(scale);
-    rm.group.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+    rm.group.traverse((m) => { if (m.isMesh) m.castShadow = OFFICE_RENDER.botShadows; });
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: displays.radial, color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02 / scale;
     holder.add(shadow);
     scene.add(holder);
+    ctx.tuneLights(holder);
     const bot = { rm, holder, role, path: [], speed: 2.4, yaw: 0, goalYaw: 0 };
     robots.push(bot);
     return bot;
   }
   const brommie = makeBrommie('analyst', 0.78);
+  for (let i = 0; i < EXTRA_BOTS; i++) {
+    const b = makeBrommie(['liaison', 'auditor', 'navigator', 'cartographer'][i % 4], 0.78);
+    b.holder.position.set(19.8 + (i % 3) * 1.3, 0, 11.0 + Math.floor(i / 3) * 1.4);
+    b.yaw = b.goalYaw = view.yaw; b.holder.rotation.y = view.yaw;
+  }
 
   // ---------- Movement ----------
   function routeTo(bot, from, to, end, lane = 0) { bot.path = routePoints(from, to, end, lane).map(V); }
@@ -169,6 +207,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, 
     if (role === currentRole) return;
     currentRole = role;
     brommie.rm.setRole(ROLES[role]);
+    ctx.tuneLights(brommie.holder); // a new role can build a new prop with new materials
   }
 
   function next() {
@@ -266,7 +305,8 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, 
       r.active += ((on ? 1 : 0) - r.active) * Math.min(1, dt * 3);
       r.strip.material.emissiveIntensity = 0.35 + r.active * 2.4 + (controls.hovered === r ? 0.8 : 0);
       r.heat.material.opacity = Math.min(0.32, r.visits * 0.06) + r.active * 0.12;
-      r.lamp.intensity = (ctx.theme === 'dark' ? 5 : 2.5) + r.active * 6;
+      const pal = PAL[ctx.theme];
+      r.panel.intensity = pal.panel + r.active * (pal.panelActive - pal.panel);
     }
     const w = rooms.workshop, da = simT - denyT;
     w.doorMat.opacity = da < 3.6 ? Math.min(1, da * 4) * Math.min(1, (3.6 - da) * 2) * (0.35 + 0.15 * Math.sin(simT * 10)) : 0;
@@ -345,19 +385,72 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, 
   // ---------- Loop ----------
   ctx.placeCamera();
   if (DEMO) restart(); else rest();
-  let raf = 0, last = performance.now();
+  let raf = 0, last = performance.now(), fresh = true, benchPaint = 0, mapsStarted = false, alive = true;
+  renderer.shadowMap.autoUpdate = false;
+  let shadowSig = '';
+  const shadowSignature = () => `${view.quarter}|${ctx.walls.map((w) => w.lift.toFixed(3)).join(',')}`;
+  const frameTimes = [];
   function frame(now) {
     raf = 0;
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const interval = now - last;
+    const dt = Math.min(0.05, interval / 1000); last = now;
     if (playing) update(dt * speed);
     controls.update(dt);
     ctx.placeCamera();
+    // The sun never moves and nothing that casts a sun shadow animates (Brommies, LEDs, slabs and rings
+    // cast none), so its shadow map renders only while an outer wall lowers or rises (its wall mounts
+    // hide with it) or the floor plates turn to a new quarter.
+    const sig = shadowSignature();
+    if (sig !== shadowSig) { shadowSig = sig; renderer.shadowMap.needsUpdate = true; }
     renderer.render(scene, camera);
+    // The first frame after a start or a tab switch measures the pause, not the render: skip it.
+    if (!fresh) {
+      frameTimes.push(interval); if (frameTimes.length > 240) frameTimes.shift();
+    }
+    fresh = false;
+    // Draw the real surface maps once the office is on screen, in idle slices.
+    if (!mapsStarted) { mapsStarted = true; lib.build({ isAlive: () => alive }); }
+    if (BENCH && now - benchPaint > 500) { benchPaint = now; $('officeBench').textContent = Object.entries(benchStats()).map(([k, v]) => `${k.padEnd(12)} ${v}`).join('\n'); }
     raf = requestAnimationFrame(frame);
   }
   function setActive(on) {
-    if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    if (on && !raf) { last = performance.now(); fresh = true; raf = requestAnimationFrame(frame); }
     else if (!on && raf) { cancelAnimationFrame(raf); raf = 0; }
+  }
+  function benchStats() {
+    const info = renderer.info;
+    return {
+      dpr: renderer.getPixelRatio(), budgetMs: +FRAME_BUDGET_MS.toFixed(1),
+      boot: `load ${bootTimes.loadMs} + build ${bootTimes.buildMs} + compile ${bootTimes.compileMs} ms`,
+      p95Ms: +percentile(frameTimes, 0.95).toFixed(1), medianMs: +percentile(frameTimes, 0.5).toFixed(1),
+      drawCalls: info.render.calls, triangles: info.render.triangles, programs: info.programs?.length ?? 0,
+      textures: info.memory.textures, geometries: info.memory.geometries,
+      meshes: `${ctx.mergeStats.before} -> ${ctx.mergeStats.after}`, bots: robots.length,
+      maps: lib.stats.done ? `${lib.stats.mode} ${Math.round(lib.stats.builtMs)} ms, longest main-thread step ${lib.stats.longestSliceMs.toFixed(1)} ms` : `building (${lib.stats.mode || 'waiting'})`,
+    };
+  }
+
+  // GPU-synced cost at the current panel size, without vsync. A readPixels after every frame would wait
+  // for the display's refresh (a 16.7 ms floor on a 60 Hz screen), so frames are drawn in batches of
+  // `batch` and one 1-pixel readPixels ends each batch; each sample is the batch time over its frames.
+  // The time is real CPU + GPU work rather than rAF pacing. Bench and debugging only.
+  function measure(samples = 30, batch = 8) {
+    const gl = renderer.getContext(), px = new Uint8Array(4);
+    const run = () => { for (let i = 0; i < batch; i++) renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    for (let i = 0; i < 3; i++) run();
+    const total = [];
+    for (let i = 0; i < samples; i++) { const t0 = performance.now(); run(); total.push((performance.now() - t0) / batch); }
+    const W = renderer.domElement.width, H = renderer.domElement.height;
+    const sm = ctx.key.shadow.map;
+    const row = {
+      buffer: `${W}x${H}`, medianMs: +percentile(total, 0.5).toFixed(1), p95Ms: +percentile(total, 0.95).toFixed(1),
+      drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      canvasMB: Math.round((W * H * (4 * 4 + 4 * 4 + 4)) / 1048576), // 4x MSAA colour + depth, plus the resolved colour
+      shadowMB: sm ? Math.round((sm.width * sm.height * 8) / 1048576) : 0,
+      textureMB: Math.round((Object.keys(lib.kinds).length ? 7 * 3 * 512 * 512 * 4 * 1.33 : 0) / 1048576),
+    };
+    row.totalMB = row.canvasMB + row.shadowMB + row.textureMB;
+    return row;
   }
 
   // Debug hook: fast-forward the run and jump the camera without waiting on the clock.
@@ -376,9 +469,13 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, 
     get view() { return { x: +view.target.x.toFixed(2), z: +view.target.z.toFixed(2), zoom: +view.zoom.toFixed(2), quarter: view.quarter, pitch: +view.pitch.toFixed(3), following: controls.following }; },
     walls: () => ctx.walls.map((w) => +w.lift.toFixed(2)),
     info: () => renderer.info.render,
+    bench: benchStats,
+    measure,
+    maps: () => ({ ...lib.stats }),
+    get scene() { return scene; },
   };
 
-  return { setActive };
+  return { setActive, stop() { alive = false; setActive(false); } };
 }
 
 function showError(err) {

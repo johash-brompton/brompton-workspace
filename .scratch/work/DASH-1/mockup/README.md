@@ -18,12 +18,25 @@ cp node_modules/three/build/three.module.js node_modules/three/build/three.core.
 ```
 
 ```bash
+cp -r node_modules/three/examples/jsm/postprocessing node_modules/three/examples/jsm/shaders node_modules/three/examples/jsm/lights node_modules/three/examples/jsm/math node_modules/three/examples/jsm/utils .scratch/galaxy-mockups/vendor/jsm/
+```
+
+```bash
 cp dashboard/public/robot-companion.js dashboard/public/robot-render-policy.js .scratch/galaxy-mockups/vendor/brommie/
 ```
 
 ```bash
-cp .scratch/work/DASH-1/mockup/agent-office.html .scratch/work/DASH-1/mockup/build-office-data.mjs .scratch/galaxy-mockups/
+cp .scratch/work/DASH-1/mockup/agent-office.html .scratch/work/DASH-1/mockup/office-materials.js .scratch/work/DASH-1/mockup/office-post.js .scratch/work/DASH-1/mockup/build-office-data.mjs .scratch/galaxy-mockups/
 ```
+
+(Create `.scratch/galaxy-mockups/vendor/jsm` first with `mkdir -p`. The page maps `three/addons/` to it, as the dashboard does.)
+
+## Phase 3 look (2026-11-13, waiting for approval)
+
+- `office-materials.js`: procedural PBR maps (concrete, brushed and anodised aluminium, oak, fabric weave, painted wall, rubber, leather), drawn once on canvas, shared by both themes, UVs projected in world metres.
+- `office-post.js`: GTAO, selective bloom (emissive materials only), optional tilt-shift, vignette, tone mapping, SMAA; the Low / Medium / High tier table and the pure Auto step.
+- In the page: a ceiling area light per room, a low sun through the back-left windows with window light on the floor, VSM soft shadows on High, contact shadows under furniture, light spill under screens, frosted bands on the glass. The Wiki Library is the fully dressed room (leather chairs, oak, brass).
+- URL switches: `?look=before` (Phase 1 look), `?tier=low|medium|high`, `?theme=light`, `?focus=<room>&zoom=<n>`, `?tilt=1`, `?officeBench=1` (frame-time and draw-call overlay), `?bots=3` (extra parked Brommies for the frame budget check). The top bar has the same look, quality and tilt-shift controls.
 
 ```bash
 node .scratch/galaxy-mockups/build-office-data.mjs

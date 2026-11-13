@@ -1,6 +1,6 @@
 # DASH-1 plan: Agent Office view in the dashboard
 
-> **Status**: Phase 2 done (camera and navigation controls, 2026-11-13). Next: Phase 3 (mockup first) or Phase 5.
+> **Status**: Phase 3 built (game-engine visual pass, 2026-11-13), cut to one look, the former Low tier, with no quality menu (D7). It holds 60 fps on the dev laptop with the pane visible. 120 fps is borderline: a median of 8.2–10.4 ms against an 8.3 ms budget under sustained load (session log, Phase 3b). Next: the developer decides whether to trade some look for 120 fps, then Phase 4 (mockup first) or Phase 5.
 > **Where the work happens**: the workspace repo (`dashboard/`), in IDE chats on a `workflow/dash-1-<phase>` branch cut from an up-to-date `main`, one PR per phase, `npm test` green before merge (AGENTS.md §5, workspace-repo rules). This is not `/implement-ticket` work: that skill is for the product repositories.
 > **Reference mockup**: `mockup/agent-office.html` in this folder. `mockup/README.md` says how to run it.
 > **Verified Codebase**: `brompton-workspace` `main` @ `c89e383` (2026-11-13)
@@ -55,9 +55,9 @@ Goal: move around the office as freely as a strategy-game map, without losing th
 - [x] Tests: `dashboard/office-camera.test.mjs` (18 tests: quarter angles, orthonormal axes, clamps, pan follows the pointer and zoom keeps the cursor point fixed from all four quarters, room framing fits every room from every quarter, wall drop per quarter, plate poses, number keys, saved-view parsing). Added to `npm test`.
 - **Done when**: every control works by mouse, keyboard and trackpad, the camera can't leave the office, and rotating keeps every room readable.
 
-### Phase 3: Game-engine visual pass: materials, light, post-processing (status: `todo`, mockup first)
+### Phase 3: Game-engine visual pass: materials and light (status: `built`; one look, the former Low tier; 120 fps borderline, see the Phase 3b log row)
 Goal: the office reads like a real-time game scene, with surfaces that have texture and light that falls the way it does in a game engine, still in dashboard colours.
-- [ ] **Material library** (`office-materials.js`): procedural PBR textures drawn once on canvas and cached, each with albedo, normal and roughness maps.
+- [x] **Material library** (`office-materials.js`): procedural PBR textures drawn once on canvas and cached, each with albedo, normal and roughness maps. Port: one texture per recipe (each kind's tiling is baked into its UVs, so no per-kind copies), 4×4 placeholders at start so shaders compile once, and the real maps drawn in `office-maps-worker.js`, a Web Worker, with idle slices as the fallback.
   - polished concrete floor with micro-variation and soft seams
   - brushed aluminium, with a separate anodised dark version
   - oak veneer for shelves and tables
@@ -66,25 +66,23 @@ Goal: the office reads like a real-time game scene, with surfaces that have text
   - matte painted walls with a faint roller texture
   - rubber and leather trims
   - Both themes reuse the same maps and only change the base colour.
-- [ ] **Lighting**:
+- [x] **Lighting** (VSM on High, PCF below it; the sun comes from the back-left, the outer walls cast no shadow, and window light is drawn on the floor):
   - a `RectAreaLight` ceiling panel per room, replacing the point lights
   - a window light with a soft sun angle and long shadows
   - VSM or PCSS soft shadows from a single shadow light
   - contact shadows under furniture
   - emissive screens and LEDs that light their surroundings slightly
-- [ ] **Post-processing** (`office-post.js`) with `EffectComposer`:
-  - `GTAOPass` for ambient occlusion in corners and under desks
-  - `UnrealBloomPass` limited to emissive layers (screens, LEDs, door lights, Brommie's eyes); the dashboard's own robot stage avoids bloom, so keep it selective
-  - `SMAAPass`
-  - `OutputPass` for tone mapping
-  - optional `BokehPass` tilt-shift when zoomed in
-  - a soft vignette
-- [ ] **Quality tiers** (Low / Medium / High / Auto) in the same style as `robot-render-policy.js`:
-  - Auto steps down when the 95th-percentile frame time stays over 16.7 ms for 3 seconds.
-  - Low turns post-processing off and caps the device pixel ratio at 1.
-- [ ] **Performance harness**: `?officeBench=1` records 95th-percentile frame time, draw calls, triangles and programs, the same way `?robotBench` does.
-- [ ] Update `mockup/agent-office.html` with one fully textured room first, then get the developer's yes before porting.
-- **Done when**: the developer approves the look, High holds 60 fps on the dev laptop with 3 Brommies at overview zoom, and the bench numbers go in the session log.
+- [x] ~~**Post-processing** (`office-post.js`: GTAO, selective bloom, tilt-shift, vignette, SMAA)~~ Built, then removed on 2026-11-13 with the Medium and High tiers (D7). The canvas keeps its own 4× MSAA.
+- [x] **One look, no quality menu** (`office-quality.js`). The developer kept only the Low tier (D7): no post-processing, device pixel ratio 1, PCF sun shadows at 1024, and no Brommie sun shadows (the soft blob under each robot stands in). Textured surfaces, room light panels, sun, contact shadows, window light and screen spill stay. The quality menu, the Tilt-shift button, Auto and the `brompton.office.quality.v1` key are gone. three r186 removed `PCFSoftShadowMap`, so the sun uses `PCFShadowMap` with radius 4.
+  - No hitch: every shader compiles before the first frame (`renderer.compileAsync`), and the procedural maps are drawn in a worker after it.
+- [x] **Frame-time work for 120 Hz** (Phase 3b):
+  - The sun's shadow map renders only when an outer wall moves or the quarter turns (`shadowMap.autoUpdate = false`), because nothing that casts a sun shadow animates.
+  - `createLightTuning` in `office-scene.js` applies `tuneLightsChunk` from `office-quality.js` per material. Each room panel fades out between 8 and 11 m from its centre and is skipped beyond 11 m; the glass partitions skip the panels; desk lamps are skipped past their own range. The largest change from three's stock lighting is 10 of 255 colour levels, on 0.04% of pixels.
+- [x] **Static merge** (`office-merge.js`): one mesh per room, material and shadow flags; walls, wall mounts, picked floors, plates and animated parts stay apart.
+- [x] **Performance harness**: `?officeBench=1` shows the 95th-percentile and median frame times against the 8.3 ms budget, draw calls, triangles, programs, boot times, the merge count and the map build; `?bots=3` parks extra Brommies; `__office.measure()` times batches of 8 GPU-synced renders and counts GPU memory. Batches avoid the 16.7 ms vsync floor that a readPixels after every frame hits.
+- [x] Update `mockup/agent-office.html` with one fully textured room first, then get the developer's yes before porting. (Approved 2026-11-13.)
+- [x] Tests: `dashboard/office-quality.test.mjs` (the fixed render settings, the 120 Hz budget, percentile, and the light-culling chunk against three's real `lights_fragment_begin`) and `dashboard/office-merge.test.mjs` (merge keeps bounds, keeps what must stay apart, maps are deterministic and in range). Both in `npm test`.
+- **Done when**: the developer approves the look, the one look holds 60 fps with no visible hitch on the dev laptop (Intel integrated graphics) with 3 Brommies at overview zoom (met: rAF p95 16.8–17.1 ms), and the bench numbers go in the session log. 120 fps (8.3 ms) was asked for afterwards and is borderline; see the Phase 3b row.
 
 ### Phase 4: Room detail pass (status: `todo`, mockup first; one or two rooms per session)
 Goal: each room looks lived in and specific to its job, and every prop either carries information or quietly adds atmosphere. The checklist per room:
@@ -172,16 +170,17 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 | D1 | Does the Office become the default view, or sit as a tab next to Galaxy? | Start as a tab. Make it the default after Phase 6, once it shows real sessions. | open |
 | D2 | Implementation and review both use the auditor green on the dashboard. Give review its own colour? | Keep the dashboard's role colours for Brommie. Give the Review Room its own room accent (teal, the teacher colour is taken, so a muted green-teal) only on the door light and floor plate. | open |
 | D3 | Textures: procedural (drawn in code) or image assets checked into the repo? | Procedural. No downloads, no licences, theme-friendly, and small. Revisit only if a material can't look right procedurally. | open |
-| D4 | Bloom and tilt-shift by default? | Bloom on at Medium and High, limited to emissive objects. Tilt-shift off by default, as a toggle. | open |
+| D4 | Bloom and tilt-shift by default? | Superseded by D7: the Office has no post-processing, so neither bloom nor tilt-shift exists. | closed by D7, 2026-11-13 |
 | D5 | Rotation: 90° snaps only, or free orbit? | Snaps, plus a temporary Alt-drag tilt. Free orbit breaks the cutaway walls and the "learn the map" goal. | built as recommended in Phase 2; developer to confirm |
 | D6 | Do the floating robot pods on other views stay once the Office shows live sessions? | Keep them. The Office is a view; the pods follow you everywhere. Revisit after Phase 6. | open |
+| D7 | Smoothness or detail when they conflict? | Smoothness. The Office has one look, the former Low tier: no post-processing, 1× pixels, a 1024 PCF sun map, no Brommie sun shadows, and no quality menu. Medium, High, Auto and tilt-shift were removed. Earlier measurement with 3 Brommies at 1.5× display scaling: Low ~125 MB GPU memory, Medium ~415 MB, High ~530 MB. | decided by the developer, 2026-11-13; Low only confirmed 2026-11-13 |
 
 ## Risks
 
 - **Frame budget.** Eight full Brommies already cost about 90 draw calls each, before the room geometry and post-processing are added. Mitigations:
   - instancing for repeated props
   - merged static geometry per room
-  - quality tiers
+  - one fixed look (D7), a static sun shadow map and per-room light culling
   - helper detail for Brommies far from the camera
 - **Scope creep.** Each phase ships and gets used before the next starts. Phase 4 is split by room for the same reason.
 - **Distraction.** Ambient motion stays subtle; strong motion is reserved for approval waits and errors. Reduced motion is honoured everywhere.
@@ -194,3 +193,5 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 | 2026-11-13 | 0 | Concept reviewed; three mockups (`city.html` rejected as too dense, `agent-room.html` single room, `agent-office.html` approved). Rooms named on the floor, boards fed by real workspace data. Ticket and plan created. | none | Start Phase 1. The approved mockup is in `mockup/`. The developer wants more pan/zoom controls (Phase 2) and a game-engine look with surface textures (Phase 3). |
 | 2026-11-13 | 1 | Mockup ported to `dashboard/public/office/` (layout, data, displays, scene, rooms, view, css) as an **Office** tab next to Galaxy. Real Brommie, dashboard theme, lazy start, loop stops on other views and hidden tabs. Demo run checked end to end in the browser (17 steps, approval, two helpers); dark and light screenshots taken. Layout and data tests added to `npm test`; suite green. | #63 | Start Phase 2. Overview renders about 877 draw calls and 176k triangles with one Brommie, far over the budget, because nothing is merged or instanced yet: Phase 3 must merge static geometry per room. The floating robot pod sits over the Office title top-left (D6); Phase 2's room switcher should avoid that corner. The Lounge TV footer shows the latest `LOG.md` entry, since the browser has no git log. |
 | 2026-11-13 | 2 | `office-camera.js` (pure camera maths) and `office-controls.js` (input, room switcher, help, saved view) added; the scene camera now orbits by yaw and pitch, four outer walls lower when they face the camera, plates turn per quarter. Checked in the browser: wheel zoom to cursor, drag pan, Q/E all four quarters, Alt tilt and spring-back, map click focus, double-click follow, saved view restored after reload, `?` sheet, light and dark, demo run with follow from quarter 3. `npm test` green. | see PR | Seen from quarters 1–3, the boards and TVs show their backs, because they face the quarter-0 camera. Phase 4 can decide whether some boards turn or get a second face. The `+` key in the browser tool's key action didn't register, but a dispatched `+` did. The overview now looks at desk height (0.9 m, was 1.8 m), so the office sits slightly lower in frame. Start Phase 3 with the mockup, or Phase 5. |
+| 2026-11-13 | 3 | Mockup approved, then ported: `office-materials.js` (+ `office-maps-worker.js`), `office-post.js`, `office-quality.js`, `office-merge.js`; scene and rooms get the textured surfaces, room light panels, sun, contact shadows, window light and screen spill. Bench with 3 Brommies at overview, headless Chrome on the dev laptop's Intel graphics, panel 1578×750: draw calls Low 600 / Medium 901 / High 2,319 (mockup 1,309 / 2,438 / 3,849); GPU memory about 77 / 182 / 245 MB; world meshes 410 → 247 after the merge; boot 1.9 s to first frame (0.8 load, 0.8 build, 0.2 compile); maps built in the worker in about 1 s with the longest main-thread step 6–9 ms. Checked both themes, Medium/High/Low, a turned quarter, no console errors. `npm test` green. | see PR | **Open: real fps.** Headless frame times are not real, and Auto dropped to Low there at about 20 fps. Open the Office tab with the pane visible and `?officeBench=1&bots=3` and confirm Medium holds 60 fps (p95 under 18.7 ms). A full Brommie is about 120 meshes, the biggest remaining cost: Phase 6 should use the robot's `simple` detail for Brommies far from the camera. |
+| 2026-11-13 | 3b | Low became the only look: `office-post.js` deleted; the quality menu, the Tilt-shift button, Auto and `brompton.office.quality.v1` removed; `office-quality.js` reduced to the fixed settings plus `tuneLightsChunk`. Then frame-time work for 120 Hz, measured in the visible browser pane on the dev laptop (Intel integrated graphics, ANGLE D3D11), 3 Brommies at overview, panel 842×574 at 1× pixels. That display refreshes at 60 Hz, so rAF cannot show 120 fps: the view holds 60 fps (rAF median 16.7 ms, p95 16.8–17.1 ms). Frame cost came from `__office.measure()`, which times batches of 8 GPU-synced renders. A readPixels after every frame hits a 16.7 ms vsync floor. Before and after were measured alternately, back to back, under sustained load. **Before** (Phase 3 Low): median 12.4–14.7 ms, p95 13.8–17.0 ms, 578 draw calls, 224k triangles. **After**: median 8.2–10.4 ms, p95 9.4–12.3 ms, 498 draw calls, 185k triangles. GPU memory was 53 MB in both (canvas 17, sun map 8, textures 28). With a cool GPU, both run about 2.5× faster: before 4.9 ms, after 4.0 ms. Where the time went, by switching parts off: the 8 room panels were about half the frame (12.5 → 5.7 ms without them), the 3 Brommies about 2 ms, the sun's shadow pass about 1.5 ms, the glass about 1.4 ms, and the lamps under 1 ms. The robot's `simple` detail saves almost nothing here, because a Brommie still draws 71–84 meshes either way, so the bench keeps full detail. Changes: the shadow map re-renders only when a wall moves or the quarter turns (a pixel diff against a forced re-render after a turn was 0), and per-room light culling (largest change 10 of 255 levels, on 0.04% of pixels). Boot reached the first frame in 0.4 s with a warm shader cache; the first compile after the change took 3.2 s. Checked dark and light themes, a turned quarter, and the demo run (role changes and helpers are tuned). `npm test` green. | #65 | **120 fps is borderline on this laptop**: the median sits at or just above the 8.3 ms budget under sustained load and the p95 is 9.4–12.3 ms, while a cool GPU is well inside it. More speed now means a visible change, so it is the developer's call. Options: fade the panels from 6–9 m instead of 8–11 m (largest change 18 of 255 levels, about 1 ms), give each room a cheaper light than the `RectAreaLight` panel, or merge Brommie's meshes in `robot-companion.js`, which the dashboard robot shares (about 2 ms for 3 robots). The measurement also needs a 120 Hz display to confirm in rAF. |
