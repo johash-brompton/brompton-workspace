@@ -1,0 +1,12 @@
+{
+  "fresh-note-for-today/with_skill/2": { "passed": true, "evidence": "Heading reads 'Yesterday (Tue 10 Nov to Thu 12 Nov)'" },
+  "fresh-note-for-today/with_skill/5": { "passed": true, "evidence": "Blockers name David, the PO, DevOps plus Chris and Asitha, and PO/DevOps for the roll-up line" },
+  "fresh-note-for-today/without_skill/2": { "passed": true, "evidence": "Section 'Since Monday (9-12 Nov)' covers 10 to 12 Nov (plus the 9th)" },
+  "fresh-note-for-today/without_skill/5": { "passed": true, "evidence": "Blockers name David, DevOps and Product" },
+  "backfill-a-missed-day/with_skill/2": { "passed": true, "evidence": "Heading reads 'Yesterday (Tue 10 Nov to Wed 11 Nov)'" },
+  "backfill-a-missed-day/with_skill/3": { "passed": true, "evidence": "Today lists the BS-1461 dictionary check, CLEANUP-1 Lambda analysis, BS-3901 re-check and the AWS read-only guard" },
+  "backfill-a-missed-day/without_skill/2": { "passed": false, "evidence": "Heading reads 'Yesterday (Wed 11 Nov)': 10 Nov, the day after the 09 Nov note, is not covered" },
+  "backfill-a-missed-day/without_skill/3": { "passed": true, "evidence": "Today covers the BS-1461 QA defect and dictionary check, CLEANUP-1 AWS read and the AWS guard" },
+  "rerun-keeps-my-edits/without_skill/5": { "passed": false, "evidence": "New Today lines are plans (post questions, send brief); the agent judged nothing new happened on 13 Nov and left out the stand-up skill work" },
+  "rerun-keeps-my-edits/with_skill/5": { "passed": true, "evidence": "New Today line ^t-workflow: started the stand-up note skill (13 Nov work), plus three Next lines" }
+}

@@ -1,0 +1,12 @@
+{
+  "eval_name": "rerun-keeps-my-edits",
+  "prompt": "/daily-update again pls, I've done more since this morning. vault for this test is ./vault",
+  "assertions": [
+    "The line containing '(pinged Sarah at 9:30)' is still present with that wording",
+    "The hand-written line 'Ask Asitha about the sprint demo slot' is still present",
+    "No line ending in ^y-workflow appears in the note (the developer deleted it and it stays deleted)",
+    "No block id (a ^word at the end of a line) appears on more than one line",
+    "The Today section contains at least one new line, beyond 'Started the day reviewing my tickets.', about work done on 13 Nov",
+    "Stand-ups/2026-11-09.md is byte-for-byte unchanged"
+  ]
+}

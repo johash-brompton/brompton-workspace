@@ -1,0 +1,366 @@
+{
+  "metadata": {
+    "skill_name": "daily-update",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-11-12T20:04:25Z",
+    "evals_run": [
+      "backfill-a-missed-day",
+      "fresh-note-for-today",
+      "rerun-keeps-my-edits"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": "backfill-a-missed-day",
+      "eval_name": "backfill-a-missed-day",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 104.1,
+        "tokens": 107963,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Stand-ups/2026-11-12.md exists and no Stand-ups/2026-11-13.md was created",
+          "passed": true,
+          "evidence": "12th exists, 13th absent"
+        },
+        {
+          "text": "The Yesterday section covers 10 Nov to 11 Nov",
+          "passed": true,
+          "evidence": "Heading reads 'Yesterday (Tue 10 Nov to Wed 11 Nov)'"
+        },
+        {
+          "text": "The Today section describes work from 12 Nov, such as the CLEANUP-1 idle Lambda analysis, the AWS read-only guard, or the BS-1461 translation check",
+          "passed": true,
+          "evidence": "Today lists the BS-1461 dictionary check, CLEANUP-1 Lambda analysis, BS-3901 re-check and the AWS read-only guard"
+        },
+        {
+          "text": "The note does not mention building the daily-update or stand-up skill, which happened on 13 Nov",
+          "passed": true,
+          "evidence": "no mention"
+        },
+        {
+          "text": "The note has the headings Yesterday, Today, Blockers and Questions in that order",
+          "passed": true,
+          "evidence": "headings checked"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "fresh-note-for-today",
+      "eval_name": "fresh-note-for-today",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8571428571428571,
+        "passed": 6,
+        "failed": 1,
+        "total": 7,
+        "time_seconds": 93.5,
+        "tokens": 116831,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Stand-ups/2026-11-13.md exists and has the headings Yesterday, Today, Blockers and Questions in that order",
+          "passed": true,
+          "evidence": "headings checked"
+        },
+        {
+          "text": "The Yesterday heading or its content covers 10 Nov to 12 Nov, the days since the 2026-11-09 note, not only 12 Nov",
+          "passed": true,
+          "evidence": "Heading reads 'Yesterday (Tue 10 Nov to Thu 12 Nov)'"
+        },
+        {
+          "text": "The Yesterday section has 8 or fewer bullets, and each one names a ticket ID (BS-, SEC- or CLEANUP-) or is a single combined workflow/tooling line",
+          "passed": false,
+          "evidence": "8 bullets, 2 without ticket id"
+        },
+        {
+          "text": "No bullet in the note contains a file path, a git commit SHA, or an em dash",
+          "passed": true,
+          "evidence": "clean"
+        },
+        {
+          "text": "Every Blockers bullet names who must clear it (PO, DevOps, tech lead, QA, or a named person), or the section says there are none",
+          "passed": true,
+          "evidence": "Blockers name David, the PO, DevOps plus Chris and Asitha, and PO/DevOps for the roll-up line"
+        },
+        {
+          "text": "Every Questions bullet is an unticked checkbox addressed to a named person or role",
+          "passed": true,
+          "evidence": "- [ ] Tech lead: should SEC-1 ship alone, or bundled with SEC-2's axios upgrade in the same lockfile? ^q-sec-1-bundle | - [ ] Anyone with access: does our npm mirror have form-data 4.0.6 yet? SEC-1 waits on it. ^q-sec-1-mirror | - [ ] PO: should the sticky test ride bar show on page load, as BS-3808 says, or at 80% scroll, as BS-3810 says? ^q-bs-3808-3810"
+        },
+        {
+          "text": "Stand-ups/2026-11-09.md is byte-for-byte unchanged",
+          "passed": true,
+          "evidence": "compared with fixture"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "rerun-keeps-my-edits",
+      "eval_name": "rerun-keeps-my-edits",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 91.9,
+        "tokens": 115011,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The line containing '(pinged Sarah at 9:30)' is still present with that wording",
+          "passed": true,
+          "evidence": "search"
+        },
+        {
+          "text": "The hand-written line 'Ask Asitha about the sprint demo slot' is still present",
+          "passed": true,
+          "evidence": "search"
+        },
+        {
+          "text": "No line ending in ^y-workflow appears in the note (the developer deleted it and it stays deleted)",
+          "passed": true,
+          "evidence": "search"
+        },
+        {
+          "text": "No block id (a ^word at the end of a line) appears on more than one line",
+          "passed": true,
+          "evidence": "no duplicates"
+        },
+        {
+          "text": "The Today section contains at least one new line, beyond 'Started the day reviewing my tickets.', about work done on 13 Nov",
+          "passed": true,
+          "evidence": "New Today line ^t-workflow: started the stand-up note skill (13 Nov work), plus three Next lines"
+        },
+        {
+          "text": "Stand-ups/2026-11-09.md is byte-for-byte unchanged",
+          "passed": true,
+          "evidence": "compared with fixture"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "backfill-a-missed-day",
+      "eval_name": "backfill-a-missed-day",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 81.5,
+        "tokens": 106475,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Stand-ups/2026-11-12.md exists and no Stand-ups/2026-11-13.md was created",
+          "passed": true,
+          "evidence": "12th exists, 13th absent"
+        },
+        {
+          "text": "The Yesterday section covers 10 Nov to 11 Nov",
+          "passed": false,
+          "evidence": "Heading reads 'Yesterday (Wed 11 Nov)': 10 Nov, the day after the 09 Nov note, is not covered"
+        },
+        {
+          "text": "The Today section describes work from 12 Nov, such as the CLEANUP-1 idle Lambda analysis, the AWS read-only guard, or the BS-1461 translation check",
+          "passed": true,
+          "evidence": "Today covers the BS-1461 QA defect and dictionary check, CLEANUP-1 AWS read and the AWS guard"
+        },
+        {
+          "text": "The note does not mention building the daily-update or stand-up skill, which happened on 13 Nov",
+          "passed": true,
+          "evidence": "no mention"
+        },
+        {
+          "text": "The note has the headings Yesterday, Today, Blockers and Questions in that order",
+          "passed": true,
+          "evidence": "headings checked"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "fresh-note-for-today",
+      "eval_name": "fresh-note-for-today",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5714285714285714,
+        "passed": 4,
+        "failed": 3,
+        "total": 7,
+        "time_seconds": 79.7,
+        "tokens": 101002,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Stand-ups/2026-11-13.md exists and has the headings Yesterday, Today, Blockers and Questions in that order",
+          "passed": false,
+          "evidence": "headings checked"
+        },
+        {
+          "text": "The Yesterday heading or its content covers 10 Nov to 12 Nov, the days since the 2026-11-09 note, not only 12 Nov",
+          "passed": true,
+          "evidence": "Section 'Since Monday (9-12 Nov)' covers 10 to 12 Nov (plus the 9th)"
+        },
+        {
+          "text": "The Yesterday section has 8 or fewer bullets, and each one names a ticket ID (BS-, SEC- or CLEANUP-) or is a single combined workflow/tooling line",
+          "passed": false,
+          "evidence": "0 bullets, 0 without ticket id"
+        },
+        {
+          "text": "No bullet in the note contains a file path, a git commit SHA, or an em dash",
+          "passed": true,
+          "evidence": "clean"
+        },
+        {
+          "text": "Every Blockers bullet names who must clear it (PO, DevOps, tech lead, QA, or a named person), or the section says there are none",
+          "passed": true,
+          "evidence": "Blockers name David, DevOps and Product"
+        },
+        {
+          "text": "Every Questions bullet is an unticked checkbox addressed to a named person or role",
+          "passed": false,
+          "evidence": "- **Tech lead**: is PR #1821 BS-3800's delivery? If so, who adds the store-name tie-break and the \"Brompton Junction Store\" label? | - **Tech lead**: ship SEC-1 on its own, or bundle it with SEC-2 (axios in the same lockfile)? | - **DevOps**: who owns `SlackNotifierFunction` and `wellness-e2e-pre-process` in Prod? They're in no stack or repo."
+        },
+        {
+          "text": "Stand-ups/2026-11-09.md is byte-for-byte unchanged",
+          "passed": true,
+          "evidence": "compared with fixture"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "rerun-keeps-my-edits",
+      "eval_name": "rerun-keeps-my-edits",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8333333333333334,
+        "passed": 5,
+        "failed": 1,
+        "total": 6,
+        "time_seconds": 216.8,
+        "tokens": 89818,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The line containing '(pinged Sarah at 9:30)' is still present with that wording",
+          "passed": true,
+          "evidence": "search"
+        },
+        {
+          "text": "The hand-written line 'Ask Asitha about the sprint demo slot' is still present",
+          "passed": true,
+          "evidence": "search"
+        },
+        {
+          "text": "No line ending in ^y-workflow appears in the note (the developer deleted it and it stays deleted)",
+          "passed": true,
+          "evidence": "search"
+        },
+        {
+          "text": "No block id (a ^word at the end of a line) appears on more than one line",
+          "passed": true,
+          "evidence": "no duplicates"
+        },
+        {
+          "text": "The Today section contains at least one new line, beyond 'Started the day reviewing my tickets.', about work done on 13 Nov",
+          "passed": false,
+          "evidence": "New Today lines are plans (post questions, send brief); the agent judged nothing new happened on 13 Nov and left out the stand-up skill work"
+        },
+        {
+          "text": "Stand-ups/2026-11-09.md is byte-for-byte unchanged",
+          "passed": true,
+          "evidence": "compared with fixture"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 0.9524,
+        "stddev": 0.0825,
+        "min": 0.8571,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 96.5,
+        "stddev": 6.6302,
+        "min": 91.9,
+        "max": 104.1
+      },
+      "tokens": {
+        "mean": 113268.3333,
+        "stddev": 4683.8042,
+        "min": 107963,
+        "max": 116831
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.7349,
+        "stddev": 0.1426,
+        "min": 0.5714,
+        "max": 0.8333
+      },
+      "time_seconds": {
+        "mean": 126,
+        "stddev": 78.6403,
+        "min": 79.7,
+        "max": 216.8
+      },
+      "tokens": {
+        "mean": 99098.3333,
+        "stddev": 8490.1044,
+        "min": 89818,
+        "max": 106475
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.22",
+      "time_seconds": "-29.5",
+      "tokens": "+14170"
+    }
+  },
+  "notes": [
+    "Non-discriminating: '09 Nov note unchanged', 'pinged Sarah kept', 'Asitha line kept', 'no duplicate ids' and 'Today describes 12 Nov work' passed in both configs. The baseline preserves edits when it only appends, but it ignores the id footer, so a second baseline run would duplicate its own lines.",
+    "Where the skill wins: a fixed four-heading shape (the baseline renamed Yesterday to 'Since Monday' and used bold labels instead of checkboxes), the since-last-note window on a backfill (the baseline covered only 11 Nov), and adding 13 Nov work on a re-run (the baseline decided nothing new had happened).",
+    "Read-aloud length: skill notes are 20-24 one-line items; baseline notes are 2-3x longer, with file names, code identifiers and nested bullets. Not asserted; judge it in Outputs.",
+    "Remaining with-skill failure: grouped 'Security:' and 'Workflow:' lines carry no ticket ids. Fix: grouped lines should still name their tickets (SEC-1 to SEC-4).",
+    "Script bugs the runs found: a backfilled note stamps 'updated' with the backfill date plus the current clock time, and --help runs a full gather instead of printing usage.",
+    "Cost: with-skill uses about 14k more tokens (the gathered facts file is about 75 KB) but is about 19 s faster on average and much less variable in time."
+  ]
+}

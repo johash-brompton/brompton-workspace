@@ -1422,6 +1422,11 @@
 - **Layer 3 Files Updated**: `scripts/hooks/aws-policy.mjs`, `scripts/hooks/aws-policy.test.mjs`.
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75)
 
+## [2026-11-12] scout | CLEANUP-1 idle eCommerce Lambdas (AWS read-only)
+- **What**: 15 months of daily `Invocations` for all 24 Prod and 22 UAT functions, plus invoke policies, event source mappings, EventBridge rules, API Gateway usage, and S3 prefixes for the idle ones. Evidence in `.scratch/work/CLEANUP-1/evidence.md`.
+- **New facts**: `InventoryUpdateFunction` writes `inventory-*.json` to `brompton-product-indexing-<env>` (`indexing/functions/product-update/src/writer/bucketWriter.ts:22` @ `43eb1f1`), and those files trigger `InventoryDocumentLoader`. Both stopped in Prod on 2026-02-09, when the `inventory` stack went live. `OutOfStockFunction` has had 0 Prod runs since Aug 2025. All six indexing functions are deployed on `nodejs18.x` in Prod and UAT, which contradicts the "disabled" note that archived BS-3892.
+- **Wiki follow-up**: `.wiki/invariants/runtime-versions.md` row 19 is still correct on runtime. Add the deployed state and the idle and retire status after the owners answer (run `/stow-knowledge`).
+
 ## [2026-11-13] evolve | Add `/daily-update` to write the stand-up note in the Obsidian vault
 - **Mode**: `feature`
 - **Why**: the developer works several tickets in parallel agent chats and loses track of what moved before stand-up. `/daily-update` rebuilds Yesterday (since the day after the last note), Today (local midnight to now), Blockers and Questions from manifests, `.wiki/LOG.md`, dashboard todos, git and PRs, Claude Code and Cursor transcripts, and Jira (read-only), and writes `Stand-ups/<date>.md` in the vault. Re-runs merge by Obsidian block id plus a hidden hash footer, so edited lines stay, deleted lines stay deleted, and cleared blockers are stamped resolved.

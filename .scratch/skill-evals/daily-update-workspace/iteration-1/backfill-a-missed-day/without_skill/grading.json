@@ -1,0 +1,35 @@
+{
+  "expectations": [
+    {
+      "text": "Stand-ups/2026-11-12.md exists and no Stand-ups/2026-11-13.md was created",
+      "passed": true,
+      "evidence": "12th exists, 13th absent"
+    },
+    {
+      "text": "The Yesterday section covers 10 Nov to 11 Nov",
+      "passed": false,
+      "evidence": "Heading reads 'Yesterday (Wed 11 Nov)': 10 Nov, the day after the 09 Nov note, is not covered"
+    },
+    {
+      "text": "The Today section describes work from 12 Nov, such as the CLEANUP-1 idle Lambda analysis, the AWS read-only guard, or the BS-1461 translation check",
+      "passed": true,
+      "evidence": "Today covers the BS-1461 QA defect and dictionary check, CLEANUP-1 AWS read and the AWS guard"
+    },
+    {
+      "text": "The note does not mention building the daily-update or stand-up skill, which happened on 13 Nov",
+      "passed": true,
+      "evidence": "no mention"
+    },
+    {
+      "text": "The note has the headings Yesterday, Today, Blockers and Questions in that order",
+      "passed": true,
+      "evidence": "headings checked"
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "The line containing '(pinged Sarah at 9:30)' is still present with that wording",
+      "passed": true,
+      "evidence": "search"
+    },
+    {
+      "text": "The hand-written line 'Ask Asitha about the sprint demo slot' is still present",
+      "passed": true,
+      "evidence": "search"
+    },
+    {
+      "text": "No line ending in ^y-workflow appears in the note (the developer deleted it and it stays deleted)",
+      "passed": true,
+      "evidence": "search"
+    },
+    {
+      "text": "No block id (a ^word at the end of a line) appears on more than one line",
+      "passed": true,
+      "evidence": "no duplicates"
+    },
+    {
+      "text": "The Today section contains at least one new line, beyond 'Started the day reviewing my tickets.', about work done on 13 Nov",
+      "passed": true,
+      "evidence": "New Today line ^t-workflow: started the stand-up note skill (13 Nov work), plus three Next lines"
+    },
+    {
+      "text": "Stand-ups/2026-11-09.md is byte-for-byte unchanged",
+      "passed": true,
+      "evidence": "compared with fixture"
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-13",
+  "yesterdayLabel": "Tue 10 Nov to Thu 12 Nov",
+  "sections": {
+    "yesterday": [
+      { "id": "y-bs-1461", "text": "[BS-1461](https://brompton.atlassian.net/browse/BS-1461): QA reopened it as a defect. I checked the translation sheet cell by cell, found 14 wrong cells, and it now waits on the PO." },
+      { "id": "y-bs-1400", "text": "[BS-1400](https://brompton.atlassian.net/browse/BS-1400): refined it and wrote the technical analysis. It is ready to build at 1.5 SP." },
+      { "id": "y-bs-3801", "text": "[BS-3801](https://brompton.atlassian.net/browse/BS-3801): refreshed the technical analysis at 3.0 SP, then brought BS-3802, BS-3803, BS-3804 and BS-3901 in line with it." },
+      { "id": "y-bs-1189", "text": "[BS-1189](https://brompton.atlassian.net/browse/BS-1189): the logo fetch priority change is on dev and Dev Completed in Jira. BS-3799 is also on dev." },
+      { "id": "y-cleanup-1", "text": "CLEANUP-1: gathered read-only AWS evidence on the idle eCommerce Lambdas and wrote a brief for the DevOps lead." },
+      { "id": "y-workflow", "text": "Workflow: added a guard that keeps AWS read-only for agents, a one-step workspace ship, and a fix for the Jira check." }
+    ],
+    "today": [
+      { "id": "t-workflow", "text": "Workflow: started a skill that writes my stand-up note from the day's work. It is on a branch and not shipped yet." },
+      { "id": "t-next-bs-1461", "text": "Next: [BS-1461](https://brompton.atlassian.net/browse/BS-1461): add the store type translations and the wording fixes once David confirms them." },
+      { "id": "t-next-bs-1400", "text": "Next: [BS-1400](https://brompton.atlassian.net/browse/BS-1400): start building the store page address format change." },
+      { "id": "t-next-cleanup-1", "text": "Next: CLEANUP-1: move it to its Jira key once the ticket is created, then refine it." }
+    ],
+    "blockers": [
+      { "id": "b-bs-1461-po", "text": "[BS-1461](https://brompton.atlassian.net/browse/BS-1461): waiting on the PO to confirm the corrected translations and the store type copy." },
+      { "id": "b-cleanup-1-devops", "text": "CLEANUP-1: DevOps has to sign off before any Lambda is switched off, and five questions are still open." },
+      { "id": "b-bs-3806-po", "text": "[BS-3806](https://brompton.atlassian.net/browse/BS-3806): waiting on David to say whether we keep the existing Bloomreach confirmation email or replace it." },
+      { "id": "b-po-others", "text": "Still waiting on PO: BS-3795, BS-3622, BS-3798, BS-3808, BS-3810." }
+    ],
+    "questions": [
+      { "id": "q-cleanup-1", "text": "DevOps: can we switch off the idle eCommerce Lambdas in UAT and Prod for CLEANUP-1?" },
+      { "id": "q-bs-1461", "text": "David: can you confirm our 14 translation corrections for [BS-1461](https://brompton.atlassian.net/browse/BS-1461) so I fix them in one go?" },
+      { "id": "q-bs-3808", "text": "PO: should the sticky test ride bar show on load (BS-3808) or at 80% scroll (BS-3810)?" },
+      { "id": "q-sec-1-bundle", "text": "Tech lead: ship SEC-1 alone, or bundle it with SEC-2, the axios upgrade in the same lockfile?" },
+      { "id": "q-sec-1-mirror", "text": "Someone with access: does our npm mirror have form-data 4.0.6, so SEC-1 can go ahead?" }
+    ]
+  },
+  "resolved": []
+}

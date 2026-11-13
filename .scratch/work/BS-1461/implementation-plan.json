@@ -2,12 +2,12 @@
   "version": 2,
   "ticketId": "BS-1461",
   "title": "Translate Find a Store copy without changing stored values",
-  "summary": "Six non-English storefronts show the approved finder wording while search filters, dealer emails, and analytics retain their existing English values.",
+  "summary": "Six non-English storefronts show the approved finder wording, including the Store Type dropdown once Product sends the reviewed names, while search filters, dealer emails, and analytics retain their existing English values.",
   "specificationBasis": "FALLBACK",
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
   "estimate": {
-    "total": 1.5,
-    "tier": "S"
+    "total": 2,
+    "tier": "M"
   },
   "runtimeNodes": [
     {
@@ -17,18 +17,41 @@
       "order": 1,
       "category": "customer",
       "status": "complete",
-      "roles": ["overview", "product", "qa"],
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
       "evidence": {
         "narrative": "All eleven storefronts use the same finder templates, but this story changes only the six named non-English dictionaries.",
         "files": [],
         "snippets": [],
-        "contracts": ["Vue i18n falls back to en-GB when a local key is missing."],
-        "dependencies": ["The translation sheet is the approved wording source for this fallback."],
-        "decisions": [{"id": "sheet-scope", "status": "settled", "summary": "The developer approved using the phrases present in the translation sheet on 26 October 2026."}],
+        "contracts": [
+          "Vue i18n falls back to en-GB when a local key is missing."
+        ],
+        "dependencies": [
+          "The translation sheet is the approved wording source for this fallback."
+        ],
+        "decisions": [
+          {
+            "id": "sheet-scope",
+            "status": "settled",
+            "summary": "The developer approved using the phrases present in the translation sheet on 26 October 2026."
+          }
+        ],
         "tests": [],
         "markets": "Germany, France, Spain, Italy, the Netherlands, and Japan receive local copy. United Kingdom, Belgium, Global, United States, and Singapore keep their English files.",
         "security": "Opening the finder adds no customer data or consent change.",
-        "sources": [{"section": "1", "note": "Outcome and specification basis"}, {"section": "6", "note": "Eleven-storefront coverage"}]
+        "sources": [
+          {
+            "section": "1",
+            "note": "Outcome and specification basis"
+          },
+          {
+            "section": "6",
+            "note": "Eleven-storefront coverage"
+          }
+        ]
       }
     },
     {
@@ -38,26 +61,72 @@
       "order": 2,
       "category": "application",
       "status": "complete",
-      "roles": ["overview", "product", "developer", "qa"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
       "evidence": {
         "narrative": "The six dictionaries carry the exact key table from the spec, including the Japanese and Dutch edge cases.",
         "files": [
-          {"path": "lang/de.js", "change": "modify", "detail": "Apply the German values from the section 4 key table."},
-          {"path": "lang/fr.js", "change": "modify", "detail": "Apply the French values from the section 4 key table."},
-          {"path": "lang/es.js", "change": "modify", "detail": "Apply the Spanish values and trim sheet whitespace."},
-          {"path": "lang/it.js", "change": "modify", "detail": "Apply the Italian values from the section 4 key table."},
-          {"path": "lang/nl.js", "change": "modify", "detail": "Apply the Dutch values while preserving Ochtend and Middag."},
-          {"path": "lang/ja.js", "change": "modify", "detail": "Apply the Japanese values without clearing blank sheet cells."}
+          {
+            "path": "lang/de.js",
+            "change": "modify",
+            "detail": "Apply the German values from the section 4 key table."
+          },
+          {
+            "path": "lang/fr.js",
+            "change": "modify",
+            "detail": "Apply the French values from the section 4 key table."
+          },
+          {
+            "path": "lang/es.js",
+            "change": "modify",
+            "detail": "Apply the Spanish values and trim sheet whitespace."
+          },
+          {
+            "path": "lang/it.js",
+            "change": "modify",
+            "detail": "Apply the Italian values from the section 4 key table."
+          },
+          {
+            "path": "lang/nl.js",
+            "change": "modify",
+            "detail": "Apply the Dutch values while preserving Ochtend and Middag."
+          },
+          {
+            "path": "lang/ja.js",
+            "change": "modify",
+            "detail": "Apply the Japanese values without clearing blank sheet cells."
+          }
         ],
         "snippets": [],
-        "contracts": ["The result count and nearby phrase remain separate lookups.", "Blank sheet cells never replace existing dictionary values."],
-        "dependencies": ["Bloomreach page articles and marketing copy remain separate from these dictionaries."],
-        "decisions": [],
-        "tests": [
+        "contracts": [
+          "The result count and nearby phrase remain separate lookups.",
+          "Blank sheet cells never replace existing dictionary values."
         ],
+        "dependencies": [
+          "Bloomreach page articles and marketing copy remain separate from these dictionaries."
+        ],
+        "decisions": [],
+        "tests": [],
         "markets": "The six local dictionaries change; the three English dictionary files remain untouched.",
         "security": "Dictionary changes do not add PII, analytics fields, secrets, or cookies.",
-        "sources": [{"section": "4", "note": "Dictionary key table"}, {"section": "7", "note": "Bloomreach boundary"}, {"section": "9", "note": "Language-file tests"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Dictionary key table"
+          },
+          {
+            "section": "7",
+            "note": "Bloomreach boundary"
+          },
+          {
+            "section": "9",
+            "note": "Language-file tests"
+          }
+        ]
       }
     },
     {
@@ -67,56 +136,301 @@
       "order": 3,
       "category": "interface",
       "status": "complete",
-      "roles": ["overview", "product", "developer", "qa"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
       "evidence": {
         "narrative": "Two templates apply the existing translation lookup only to visible text.",
         "files": [
-          {"path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue", "change": "modify", "detail": "Translate bikeType.name while retaining bikeType.value and the existing key."},
-          {"path": "components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue", "change": "modify", "detail": "Translate dropdown option text while retaining the English option value."}
+          {
+            "path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue",
+            "change": "modify",
+            "detail": "Translate bikeType.name while retaining bikeType.value and the existing key."
+          },
+          {
+            "path": "components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue",
+            "change": "modify",
+            "detail": "Translate dropdown option text while retaining the English option value."
+          }
         ],
         "snippets": [],
-        "contracts": ["storeFinderBikeTypes[].value remains the attribute id or *.", "testRideForm.bikeType remains the English option string.", "Store-type names remain untranslated for parked BS-1544."],
-        "dependencies": ["BS-1544 owns store accreditation labels.", "BS-2503 owns dealer-email translation."],
+        "contracts": [
+          "storeFinderBikeTypes[].value remains the attribute id or *.",
+          "testRideForm.bikeType remains the English option string."
+        ],
+        "dependencies": [
+          "BS-2503 owns dealer-email translation."
+        ],
         "decisions": [],
         "tests": [
-          {"specFile": "StoreFinderForm.spec.ts", "scenario": "Render translated C Line and Test Rides options.", "oracle": "C Line has translated text and value C_Line_Dealer__c, while Test Rides keeps English text and value."},
-          {"specFile": "StoreFinderContactFormField.spec.ts", "scenario": "Select translated Not Sure from a dropdown.", "oracle": "The displayed option is translated and the emitted value remains Not Sure."}
+          {
+            "specFile": "StoreFinderForm.spec.ts",
+            "scenario": "Render translated C Line and Test Rides options.",
+            "oracle": "C Line shows translated text with value C_Line_Dealer__c, and Test Rides shows translated text with value Test Rides."
+          },
+          {
+            "specFile": "StoreFinderContactFormField.spec.ts",
+            "scenario": "Select translated Not Sure from a dropdown.",
+            "oracle": "The displayed option is translated and the emitted value remains Not Sure."
+          }
         ],
         "markets": "Visible translations vary by dictionary, but filter and submission values are market-independent.",
         "security": "Keeping the English value prevents translated customer choices from changing the existing dealer email and Google Tag Manager payload.",
-        "sources": [{"section": "2", "note": "Search and booking identity contracts"}, {"section": "4", "note": "Template changes"}, {"section": "8", "note": "Analytics constraint"}, {"section": "9", "note": "Component tests"}]
+        "sources": [
+          {
+            "section": "2",
+            "note": "Search and booking identity contracts"
+          },
+          {
+            "section": "4",
+            "note": "Template changes"
+          },
+          {
+            "section": "8",
+            "note": "Analytics constraint"
+          },
+          {
+            "section": "9",
+            "note": "Component tests"
+          }
+        ]
+      }
+    },
+    {
+      "id": "store-type-dropdown-shows-local-names",
+      "title": "Store Type dropdown shows each shop's own store-type names",
+      "outcome": "German, French, Spanish, Italian, Dutch, and Japanese shoppers read the store types in their language, while the option still submits the English name.",
+      "order": 4,
+      "category": "interface",
+      "status": "blocked",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "QA failed the story on 12 November 2026 because this dropdown still prints the English name. The template looks the name up like the Bike Type dropdown does, and the eight keys arrive once David Tidy finishes reviewing the Store types pick list.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue",
+            "change": "modify",
+            "detail": "Line 58 prints $t(storeType.name); the value and key stay storeType.name."
+          },
+          {
+            "path": "lang/de.js",
+            "change": "modify",
+            "detail": "Add the eight store-type keys next to \"Store Type\" (line 453) with David Tidy's reviewed values."
+          },
+          {
+            "path": "lang/fr.js",
+            "change": "modify",
+            "detail": "Add the eight store-type keys next to \"Store Type\" (line 452)."
+          },
+          {
+            "path": "lang/es.js",
+            "change": "modify",
+            "detail": "Add the eight store-type keys next to \"Store Type\" (line 452)."
+          },
+          {
+            "path": "lang/it.js",
+            "change": "modify",
+            "detail": "Add the eight store-type keys next to \"Store Type\" (line 452)."
+          },
+          {
+            "path": "lang/nl.js",
+            "change": "modify",
+            "detail": "Add the eight store-type keys next to \"Store Type\" (line 452)."
+          },
+          {
+            "path": "lang/ja.js",
+            "change": "modify",
+            "detail": "Add the eight store-type keys next to \"Store Type\" (line 453)."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "store-type-option-lookup",
+            "kind": "proposed",
+            "language": "vue",
+            "title": "Store Type option with a display-only lookup",
+            "code": "<option\n  v-for=\"storeType in filteredStoreTypes\"\n  :key=\"storeType.name\"\n  :value=\"storeType.name\"\n>\n  {{ $t(storeType.name) }}\n</option>",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "Only the visible option text is translated; storeType.name stays the option value.",
+          "A store-type key missing from a language file falls back to the English name.",
+          "The BigCommerce Channel Metafields storeTestRideStoreTypeEnabled and storeBikeHireDockStoreTypeEnabled hide options by matching the English name."
+        ],
+        "dependencies": [
+          "David Tidy's reviewed Store types pick list (po-questions.md question 1)."
+        ],
+        "decisions": [
+          {
+            "id": "store-type-wording",
+            "status": "open",
+            "summary": "David Tidy is reviewing the Store types pick list. Until his values arrive, nothing from sheet rows 11 to 17 is copied and the dropdown stays English."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Open the Store Type dropdown on each of the six shops after the keys are added, then search with Test Rides.",
+            "oracle": "The options read in the shop's language and Test Rides still returns test-ride shops; the UK shop still reads All Stores."
+          }
+        ],
+        "markets": "Germany, France, Spain, Italy, the Netherlands, and Japan get the store-type keys. The United Kingdom, Belgium, Global, the United States, and Singapore keep the English names through the fallback.",
+        "security": "The GTM filter_click and store_search events keep the English store-type value, and no customer data is added.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Search identity invariant"
+          },
+          {
+            "section": "4",
+            "note": "Defect fix rows and store-type option snippet"
+          },
+          {
+            "section": "5",
+            "note": "Wording blocker"
+          },
+          {
+            "section": "9",
+            "note": "Store-type QA smoke"
+          }
+        ]
       }
     },
     {
       "id": "search-and-booking-keep-identities",
       "title": "Search and booking retain their existing English identities",
       "outcome": "Finder filtering still uses attribute ids, and the dealer email plus booking analytics still receive the English bike choice.",
-      "order": 4,
+      "order": 5,
       "category": "result",
       "status": "complete",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "The visible copy changes without writing shared finder state or changing any request payload.",
         "files": [],
         "snippets": [],
-        "contracts": ["sf_results, sf_findNearestStoresResponse, sf_selectedStoreType, and sf_selectedBikeType remain untouched.", "No NUXT_ENV_* mapping changes.", "Google Tag Manager receives no new dataLayer field."],
-        "dependencies": ["Bloomreach and Cookiebot remain unchanged external boundaries."],
+        "contracts": [
+          "sf_results, sf_findNearestStoresResponse, sf_selectedStoreType, and sf_selectedBikeType remain untouched.",
+          "The store-type option value stays the English name used by submit, the Channel Metafield flags, and GTM store_type.",
+          "No NUXT_ENV_* mapping changes.",
+          "Google Tag Manager receives no new dataLayer field."
+        ],
+        "dependencies": [
+          "Bloomreach and Cookiebot remain unchanged external boundaries."
+        ],
         "decisions": [],
         "tests": [
-          {"specFile": "manual-smoke", "scenario": "Choose Nicht sicher on the German booking form and submit the request.", "oracle": "The customer sees the translated choice while the dealer email and bike_type remain Not Sure."},
-          {"specFile": "manual-smoke", "scenario": "Search with C Line on the German finder.", "oracle": "The translated label still filters stores by C_Line_Dealer__c."},
-          {"specFile": "manual-smoke", "scenario": "Check the UK, Belgium, and German finder regressions.", "oracle": "English storefront copy stays unchanged, and German Map and Grid labels remain as they were."}
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Choose Nicht sicher on the German booking form and submit the request.",
+            "oracle": "The customer sees the translated choice while the dealer email and bike_type remain Not Sure."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Search with C Line on the German finder.",
+            "oracle": "The translated label still filters stores by C_Line_Dealer__c."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Check the UK, Belgium, and German finder regressions.",
+            "oracle": "English storefront copy stays unchanged, and German Map and Grid labels remain as they were."
+          }
         ],
         "markets": "Shared finder and booking identities remain the same across all eleven storefronts.",
         "security": "No raw or hashed customer PII is added. Existing analytics and Cookiebot behavior remain unchanged.",
-        "sources": [{"section": "6", "note": "Blast radius"}, {"section": "8", "note": "PII and analytics"}, {"section": "9", "note": "QA smoke"}]
+        "sources": [
+          {
+            "section": "6",
+            "note": "Blast radius"
+          },
+          {
+            "section": "8",
+            "note": "PII and analytics"
+          },
+          {
+            "section": "9",
+            "note": "QA smoke"
+          }
+        ]
       }
     }
   ],
   "runtimeEdges": [
-    {"id": "local-page-loads-dictionary", "from": "customer-opens-local-finder", "to": "finder-resolves-local-labels", "label": "loads the storefront dictionary", "roles": ["overview", "product", "developer", "qa"]},
-    {"id": "dictionary-feeds-visible-options", "from": "finder-resolves-local-labels", "to": "templates-translate-visible-options", "label": "supplies translated display text", "roles": ["overview", "product", "developer", "qa"]},
-    {"id": "options-preserve-contract-values", "from": "templates-translate-visible-options", "to": "search-and-booking-keep-identities", "label": "submits original English values and ids", "roles": ["overview", "developer", "qa", "risks"]}
+    {
+      "id": "local-page-loads-dictionary",
+      "from": "customer-opens-local-finder",
+      "to": "finder-resolves-local-labels",
+      "label": "loads the storefront dictionary",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "dictionary-feeds-visible-options",
+      "from": "finder-resolves-local-labels",
+      "to": "templates-translate-visible-options",
+      "label": "supplies translated display text",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "options-preserve-contract-values",
+      "from": "templates-translate-visible-options",
+      "to": "search-and-booking-keep-identities",
+      "label": "submits original English values and ids",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "dictionary-feeds-store-types",
+      "from": "finder-resolves-local-labels",
+      "to": "store-type-dropdown-shows-local-names",
+      "label": "supplies translated store-type names",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "store-type-keeps-english-value",
+      "from": "store-type-dropdown-shows-local-names",
+      "to": "search-and-booking-keep-identities",
+      "label": "submits the English store-type name",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ]
+    }
   ],
   "buildSteps": [
     {
@@ -125,27 +439,99 @@
       "title": "Apply the approved copy to six language dictionaries",
       "outcome": "The specified labels match the sheet in every targeted language without changing English files or blank cells.",
       "status": "complete",
-      "runtimeNodeIds": ["finder-resolves-local-labels"],
-      "roles": ["overview", "developer", "qa"],
+      "runtimeNodeIds": [
+        "finder-resolves-local-labels"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
       "evidence": {
         "narrative": "Update the six dictionaries as one translation change. After review, the dictionary spec was removed, so the key table is checked by review and the browser smoke.",
         "files": [
-          {"path": "lang/de.js", "change": "modify", "detail": "Apply the German key-table values."},
-          {"path": "lang/fr.js", "change": "modify", "detail": "Apply the French key-table values."},
-          {"path": "lang/es.js", "change": "modify", "detail": "Apply the Spanish key-table values."},
-          {"path": "lang/it.js", "change": "modify", "detail": "Apply the Italian key-table values."},
-          {"path": "lang/nl.js", "change": "modify", "detail": "Apply the Dutch key-table values."},
-          {"path": "lang/ja.js", "change": "modify", "detail": "Apply the Japanese key-table values."},
-          {"path": "tests/unit/lang/findAStoreCopy.spec.ts", "change": "delete", "detail": "Removed after review on PR #1810. No unit test reads the language files."}
+          {
+            "path": "lang/de.js",
+            "change": "modify",
+            "detail": "Apply the German key-table values."
+          },
+          {
+            "path": "lang/fr.js",
+            "change": "modify",
+            "detail": "Apply the French key-table values."
+          },
+          {
+            "path": "lang/es.js",
+            "change": "modify",
+            "detail": "Apply the Spanish key-table values."
+          },
+          {
+            "path": "lang/it.js",
+            "change": "modify",
+            "detail": "Apply the Italian key-table values."
+          },
+          {
+            "path": "lang/nl.js",
+            "change": "modify",
+            "detail": "Apply the Dutch key-table values."
+          },
+          {
+            "path": "lang/ja.js",
+            "change": "modify",
+            "detail": "Apply the Japanese key-table values."
+          },
+          {
+            "path": "tests/unit/lang/findAStoreCopy.spec.ts",
+            "change": "delete",
+            "detail": "Removed after review on PR #1810. No unit test reads the language files."
+          }
         ],
         "snippets": [],
-        "contracts": ["Use code key spelling and preserve blank or excluded sheet cells."],
-        "dependencies": ["The approved translation sheet supplies the wording."],
-        "decisions": [{"id": "translation-scope", "status": "settled", "summary": "This fallback implements the phrases present in the sheet and records the remaining untranslated areas for later stories."}, {"id": "review-copy-override", "status": "open", "summary": "After review on 29 October 2026, 14 sheet phrases were corrected. On 4 November 2026 Product confirmed the sheet and asked for the sheet wording. Default: restore the sheet wording. Question 3 in po-questions.md."}, {"id": "store-type-dropdown", "status": "open", "summary": "The sheet has a store-type column and BS-1544 is parked. Default: leave the dropdown in English. Question 1 in po-questions.md."}, {"id": "labels-not-in-sheet", "status": "open", "summary": "Brompton Bike Hire Dock, Workshop and servicing, and Test rides have no sheet wording. Default: stay in English. Question 2 in po-questions.md."}],
+        "contracts": [
+          "Use code key spelling and preserve blank or excluded sheet cells."
+        ],
+        "dependencies": [
+          "The approved translation sheet supplies the wording."
+        ],
+        "decisions": [
+          {
+            "id": "translation-scope",
+            "status": "settled",
+            "summary": "This fallback implements the phrases present in the sheet and records the remaining untranslated areas in agent-tech-spec.md section 5."
+          },
+          {
+            "id": "review-copy-override",
+            "status": "settled",
+            "summary": "Kamil Stepien's change request restored the sheet wording for the 14 reviewed cells, merged in 524ef2c5."
+          },
+          {
+            "id": "labels-not-in-sheet",
+            "status": "open",
+            "summary": "Brompton Bike Hire Dock, Workshop and servicing, and Test rides have no sheet wording. Default: stay in English. Question 3 in po-questions.md."
+          },
+          {
+            "id": "live-cells-outside-pick-list",
+            "status": "open",
+            "summary": "Nine live cells outside the pick list read as errors in the independent check. Asked separately; default: leave them as the sheet has them."
+          }
+        ],
         "tests": [],
         "markets": "Only Germany, France, Spain, Italy, the Netherlands, and Japan receive dictionary changes.",
         "security": "This step changes static copy and introduces no customer data.",
-        "sources": [{"section": "4", "note": "Key table and create list"}, {"section": "5", "note": "Approved fallback scope"}, {"section": "9", "note": "Dictionary verifier cases"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Key table and create list"
+          },
+          {
+            "section": "5",
+            "note": "Approved fallback scope"
+          },
+          {
+            "section": "9",
+            "note": "Dictionary verifier cases"
+          }
+        ]
       }
     },
     {
@@ -154,25 +540,173 @@
       "title": "Translate visible options while preserving submission values",
       "outcome": "Bike and booking choices display local copy, while filtering, dealer email, and analytics continue to use their existing identifiers.",
       "status": "complete",
-      "runtimeNodeIds": ["templates-translate-visible-options", "search-and-booking-keep-identities"],
-      "roles": ["overview", "developer", "qa", "risks"],
+      "runtimeNodeIds": [
+        "templates-translate-visible-options",
+        "search-and-booking-keep-identities"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
         "narrative": "Apply translation lookups to display text, then prove the value attributes and emitted events remain unchanged.",
         "files": [
-          {"path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue", "change": "modify", "detail": "Translate bike option text and keep the bike attribute id."},
-          {"path": "components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue", "change": "modify", "detail": "Translate dropdown text and keep the English option value."}
+          {
+            "path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue",
+            "change": "modify",
+            "detail": "Translate bike option text and keep the bike attribute id."
+          },
+          {
+            "path": "components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue",
+            "change": "modify",
+            "detail": "Translate dropdown text and keep the English option value."
+          }
         ],
         "snippets": [],
-        "contracts": ["Do not translate storeType.name.", "Do not change dealer-email or analytics payloads."],
-        "dependencies": ["BS-1544 and BS-2503 remain separate parked stories."],
+        "contracts": [
+          "Keep bikeType.value and the English booking option as the submitted values.",
+          "Do not change dealer-email or analytics payloads."
+        ],
+        "dependencies": [
+          "BS-2503 remains a separate parked story."
+        ],
         "decisions": [],
         "tests": [
-          {"specFile": "StoreFinderForm.spec.ts", "scenario": "Render translated bike options beside unchanged store-type options.", "oracle": "Visible bike copy changes without changing C_Line_Dealer__c or Test Rides."},
-          {"specFile": "StoreFinderContactFormField.spec.ts", "scenario": "Select translated Not Sure.", "oracle": "The component emits the English Not Sure value."}
+          {
+            "specFile": "StoreFinderForm.spec.ts",
+            "scenario": "Render translated bike options.",
+            "oracle": "Visible bike copy changes without changing C_Line_Dealer__c."
+          },
+          {
+            "specFile": "StoreFinderContactFormField.spec.ts",
+            "scenario": "Select translated Not Sure.",
+            "oracle": "The component emits the English Not Sure value."
+          }
         ],
         "markets": "The same template behavior applies across all eleven storefronts.",
         "security": "The step adds no PII or dataLayer fields and keeps existing dealer-email values stable.",
-        "sources": [{"section": "4", "note": "Template edits"}, {"section": "8", "note": "Analytics boundary"}, {"section": "9", "note": "Component verifier cases"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Template edits"
+          },
+          {
+            "section": "8",
+            "note": "Analytics boundary"
+          },
+          {
+            "section": "9",
+            "note": "Component verifier cases"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-translate-store-type-dropdown",
+      "number": 3,
+      "title": "Translate the Store Type dropdown text for the QA defect",
+      "outcome": "The Store Type dropdown reads in each shop's language once the reviewed names are in, and search, flags, and analytics still use the English name.",
+      "status": "blocked",
+      "runtimeNodeIds": [
+        "store-type-dropdown-shows-local-names",
+        "search-and-booking-keep-identities"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Flip the existing locking test first so it fails, change the one template line, then add the eight keys to the six files when David Tidy's values arrive. The template line alone is safe to merge because missing keys show English.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.spec.ts",
+            "change": "modify",
+            "detail": "Line 190 expects Translated Test Rides; line 191 still expects the value Test Rides."
+          },
+          {
+            "path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue",
+            "change": "modify",
+            "detail": "Line 58 becomes {{ $t(storeType.name) }}."
+          },
+          {
+            "path": "lang/de.js",
+            "change": "modify",
+            "detail": "Add the reviewed store-type keys."
+          },
+          {
+            "path": "lang/fr.js",
+            "change": "modify",
+            "detail": "Add the reviewed store-type keys."
+          },
+          {
+            "path": "lang/es.js",
+            "change": "modify",
+            "detail": "Add the reviewed store-type keys."
+          },
+          {
+            "path": "lang/it.js",
+            "change": "modify",
+            "detail": "Add the reviewed store-type keys."
+          },
+          {
+            "path": "lang/nl.js",
+            "change": "modify",
+            "detail": "Add the reviewed store-type keys."
+          },
+          {
+            "path": "lang/ja.js",
+            "change": "modify",
+            "detail": "Add the reviewed store-type keys."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "storeType.name stays the option value and key.",
+          "English language files are not edited."
+        ],
+        "dependencies": [
+          "David Tidy's reviewed Store types pick list (po-questions.md question 1).",
+          "Product confirmation in Jira that the list belongs to BS-1461 and whether BS-1544 closes (question 2)."
+        ],
+        "decisions": [
+          {
+            "id": "store-type-wording",
+            "status": "open",
+            "summary": "Waiting for David Tidy's reviewed store-type names. Default if nobody replies: the dropdown stays English."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "StoreFinderForm.spec.ts",
+            "scenario": "Mock $t to translate Test Rides and render the Store Type dropdown.",
+            "oracle": "The option text is Translated Test Rides and its value is Test Rides."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Search with each store type on the German shop after the keys are added.",
+            "oracle": "Each option reads in German and returns the same shops as before."
+          }
+        ],
+        "markets": "Only the six non-English language files gain keys; the five English-language shops see no change.",
+        "security": "No PII or dataLayer field is added; GTM keeps the English store-type value.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Defect fix rows"
+          },
+          {
+            "section": "5",
+            "note": "Wording blocker"
+          },
+          {
+            "section": "9",
+            "note": "Defect verifier step and test row"
+          }
+        ]
       }
     }
   ]

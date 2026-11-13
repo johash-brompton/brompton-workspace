@@ -1,0 +1,45 @@
+{
+  "expectations": [
+    {
+      "text": "Stand-ups/2026-11-13.md exists and has the headings Yesterday, Today, Blockers and Questions in that order",
+      "passed": false,
+      "evidence": "headings checked"
+    },
+    {
+      "text": "The Yesterday heading or its content covers 10 Nov to 12 Nov, the days since the 2026-11-09 note, not only 12 Nov",
+      "passed": true,
+      "evidence": "Section 'Since Monday (9-12 Nov)' covers 10 to 12 Nov (plus the 9th)"
+    },
+    {
+      "text": "The Yesterday section has 8 or fewer bullets, and each one names a ticket ID (BS-, SEC- or CLEANUP-) or is a single combined workflow/tooling line",
+      "passed": false,
+      "evidence": "0 bullets, 0 without ticket id"
+    },
+    {
+      "text": "No bullet in the note contains a file path, a git commit SHA, or an em dash",
+      "passed": true,
+      "evidence": "clean"
+    },
+    {
+      "text": "Every Blockers bullet names who must clear it (PO, DevOps, tech lead, QA, or a named person), or the section says there are none",
+      "passed": true,
+      "evidence": "Blockers name David, DevOps and Product"
+    },
+    {
+      "text": "Every Questions bullet is an unticked checkbox addressed to a named person or role",
+      "passed": false,
+      "evidence": "- **Tech lead**: is PR #1821 BS-3800's delivery? If so, who adds the store-name tie-break and the \"Brompton Junction Store\" label? | - **Tech lead**: ship SEC-1 on its own, or bundle it with SEC-2 (axios in the same lockfile)? | - **DevOps**: who owns `SlackNotifierFunction` and `wellness-e2e-pre-process` in Prod? They're in no stack or repo."
+    },
+    {
+      "text": "Stand-ups/2026-11-09.md is byte-for-byte unchanged",
+      "passed": true,
+      "evidence": "compared with fixture"
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 3,
+    "total": 7,
+    "pass_rate": 0.5714285714285714
+  }
+}

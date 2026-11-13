@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-12",
+  "yesterdayLabel": "Tue 10 Nov to Wed 11 Nov",
+  "sections": {
+    "yesterday": [
+      { "id": "y-bs-1461", "text": "[BS-1461](https://brompton.atlassian.net/browse/BS-1461): checked it on dev and every check passed, except the Dutch booking, which would email a real dealer. QA handover updated." },
+      { "id": "y-bs-1400", "text": "[BS-1400](https://brompton.atlassian.net/browse/BS-1400): refined it and wrote the technical analysis. Ready to build at 1.5 SP, once I read a real UK and Japanese address." },
+      { "id": "y-bs-3806", "text": "[BS-3806](https://brompton.atlassian.net/browse/BS-3806): raised a PO question on the customer email and put the spec on hold until it is answered." },
+      { "id": "y-bs-3801", "text": "[BS-3801](https://brompton.atlassian.net/browse/BS-3801): refreshed the analysis at 3.0 SP, reading its copy from the BS-3812 config, and brought BS-3802, BS-3803 and BS-3804 in line." },
+      { "id": "y-security", "text": "Security: grouped the brompton-integrations scan into 18 fix batches, and confirmed the axios upgrades only touch package files in all three repos." },
+      { "id": "y-workflow", "text": "Workflow: recorded BS-1189, BS-3799 and BS-3813 Phase 1 as shipped to dev, ran two wiki lints, and fixed the Jira sync retry." }
+    ],
+    "today": [
+      { "id": "t-bs-1461", "text": "[BS-1461](https://brompton.atlassian.net/browse/BS-1461): QA flagged the store type dropdown in English. It was deferred to BS-1544, but that reason no longer holds. Now blocked on PO wording." },
+      { "id": "t-bs-1461-translations", "text": "[BS-1461](https://brompton.atlassian.net/browse/BS-1461): checked the translations against dictionaries. 14 look wrong, and nine of those are already live." },
+      { "id": "t-cleanup-1", "text": "CLEANUP-1: confirmed the old product-indexing Lambdas in UAT and Prod are unused, then wrote a DevOps brief and a Jira draft to retire them." },
+      { "id": "t-bs-3901", "text": "[BS-3901](https://brompton.atlassian.net/browse/BS-3901): re-checked it against the latest dev. Sizing and the BS-3803 contract are unchanged." },
+      { "id": "t-workflow", "text": "Workflow: agents can now only read AWS, and I fixed and shipped the workspace sync tooling in four merged PRs." },
+      { "id": "t-next-bs-1461", "text": "Next: [BS-1461](https://brompton.atlassian.net/browse/BS-1461) technical analysis and the store type translations, once David posts the wording." },
+      { "id": "t-next-cleanup-1", "text": "Next: CLEANUP-1 moves to a real Jira ticket once the draft is created." },
+      { "id": "t-next-bs-1400", "text": "Next: start building [BS-1400](https://brompton.atlassian.net/browse/BS-1400), then BS-3812 and BS-3800." }
+    ],
+    "blockers": [
+      { "id": "b-bs-1461-po", "text": "[BS-1461](https://brompton.atlassian.net/browse/BS-1461): waiting on David for the store type wording before I can add the translations." },
+      { "id": "b-bs-3806-po", "text": "[BS-3806](https://brompton.atlassian.net/browse/BS-3806): waiting on David to decide on the customer acknowledgement email." },
+      { "id": "b-cleanup-1-devops", "text": "CLEANUP-1: retiring the Lambdas needs DevOps Lead sign-off, plus answers from Chris Warren and Asitha." },
+      { "id": "b-still-waiting", "text": "Still waiting on PO: BS-3622, BS-3795, BS-3798, BS-3808, BS-3810. Still waiting on DevOps sign-off: SEC-1 to SEC-4." }
+    ],
+    "questions": [
+      { "id": "q-bs-1461-wording", "text": "David: can you confirm the store type dropdown wording, so it ships in BS-1461 rather than waiting for BS-1544?" },
+      { "id": "q-bs-3806-email", "text": "David: for BS-3806, do we keep the existing Bloomreach confirmation email or replace it?" },
+      { "id": "q-bs-3808-3810", "text": "PO: should the sticky test ride bar show on page load (BS-3808) or at 80% scroll (BS-3810)?" },
+      { "id": "q-bs-3800-pr", "text": "Tech lead: is vsf PR 1821 the delivery for BS-3800, or is BS-3800 still to build?" },
+      { "id": "q-sec-1-bundle", "text": "Tech lead: ship SEC-1 alone, or bundle it with SEC-2, the axios upgrade in the same lockfile?" },
+      { "id": "q-sec-1-mirror", "text": "Someone with access: does our npm mirror have form-data 4.0.6 for SEC-1?" }
+    ]
+  },
+  "resolved": []
+}
