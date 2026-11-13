@@ -9,7 +9,7 @@ import * as autoSync from './auto-sync.mjs';
 import { computeContractState, siblingSyncFor } from '../scripts/check-contracts.mjs';
 import { devopsAction, devopsStatus, isProvisional, loadOwnershipMap } from '../scripts/devops-ownership.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
-import { TOKEN_HEADER, checkRequest, createShipGrants, createToken } from './request-guard.mjs';
+import { TOKEN_HEADER, checkRequest, checkShipAuthorisation, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
 import { loadGalaxy, loadWorkflowGalaxy } from './galaxy-route.mjs';
 import { listOverlayTickets, loadTicketOverlay } from './galaxy-ticket.mjs';
@@ -70,6 +70,8 @@ const HOST = process.env.HOST || '127.0.0.1';
 const TOKEN_PATH = path.join(WORKSPACE_ROOT, '.scratch', `dashboard-token-${PORT}`);
 const DASHBOARD_TOKEN = createToken();
 const shipGrants = createShipGrants();
+// Second secret for ship grants: served only inside index.html, never written to disk (audit F-03).
+const SHIP_SECRET = createToken();
 // PRs tab: read-only gh calls only (dashboard/github-prs.mjs), cached for a minute.
 const prService = createPrService();
 // Security tab: is the installed company sec-baseline skill the latest release? The GitHub
@@ -1604,8 +1606,37 @@ function readJsonBody(req) {
 function isSafeWorkspaceFile(relPath = '') {
   const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
   const fullPath = path.resolve(WORKSPACE_ROOT, normalized);
-  if (!fullPath.startsWith(WORKSPACE_ROOT)) return null;
+  if (fullPath !== WORKSPACE_ROOT && !fullPath.startsWith(WORKSPACE_ROOT + path.sep)) return null;
   return fullPath;
+}
+
+/**
+ * Resolves a path for PUT /api/file. The `.wiki/` and `.wiki/raw/` checks run on the resolved path,
+ * so `.wiki/../scripts/...` or `.wiki/./raw/...` cannot slip past a raw-string prefix test.
+ */
+function editableWikiFile(relPath = '') {
+  const fullPath = isSafeWorkspaceFile(relPath);
+  if (!fullPath) return null;
+  let rel = path.relative(WORKSPACE_ROOT, fullPath).split(path.sep).join('/');
+  if (process.platform === 'win32') rel = rel.toLowerCase();
+  if (!rel.startsWith('.wiki/') || rel.startsWith('.wiki/raw/') || rel === '.wiki/raw') return null;
+  return fullPath;
+}
+
+// GET /api/file serves only what the page reads (wiki pages, including read-only raw sources) and the
+// workflow docs its own comment promises. Everything else, such as .env, .claude/, .cursor/mcp.json, and
+// .scratch/dashboard-token-<port>, is refused.
+const READABLE_DIRS = ['.wiki/', '.cursor/rules/', '.cursor/skills/', '.cursor/agents/'];
+const READABLE_FILES = new Set(['agents.md', 'readme.md', 'usage_guide.md']);
+
+function readableWorkspaceFile(relPath = '') {
+  const fullPath = isSafeWorkspaceFile(relPath);
+  if (!fullPath) return null;
+  const rel = path.relative(WORKSPACE_ROOT, fullPath).split(path.sep).join('/');
+  const lower = rel.toLowerCase();
+  if (/(^|\/)(\.env[^/]*|dashboard-token-[^/]*)$/.test(lower)) return null;
+  if (READABLE_FILES.has(lower) || READABLE_DIRS.some((dir) => lower.startsWith(dir))) return { fullPath, rel };
+  return null;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -1672,6 +1703,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && pathname === '/api/runs/authorise') {
+      const ship = checkShipAuthorisation({ headers: req.headers, port: PORT, bindHost: HOST, shipSecret: SHIP_SECRET });
+      if (!ship.ok) return sendJson(res, ship.status, { error: ship.error });
       const body = await readJsonBody(req);
       const ticketId = String(body.ticketId || '').trim().toUpperCase();
       if (!/^BS-\d+$/.test(ticketId)) return sendJson(res, 400, { error: 'Ticket ID must match BS-<number>.' });
@@ -1864,32 +1897,32 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, updated);
     }
 
-    // 7. Read Any Safe Workspace Doc (.wiki/*, .cursor/*, AGENTS.md, USAGE_GUIDE.md)
+    // 7. Read a workspace doc the page shows (.wiki/*, .cursor/{rules,skills,agents}/*, AGENTS.md, README.md, USAGE_GUIDE.md)
     if (req.method === 'GET' && pathname === '/api/file') {
       const relPath = parsedUrl.searchParams.get('path') || '';
-      const fullPath = isSafeWorkspaceFile(relPath);
-      if (!fullPath || !fs.existsSync(fullPath)) {
+      const readable = readableWorkspaceFile(relPath);
+      if (!readable) return sendJson(res, 403, { error: `The dashboard does not serve ${relPath}.` });
+      if (!fs.existsSync(readable.fullPath) || !fs.statSync(readable.fullPath).isFile()) {
         return sendJson(res, 404, { error: `File not found: ${relPath}` });
       }
-      const content = await readSafeText(fullPath);
+      const content = await readSafeText(readable.fullPath);
       return sendJson(res, 200, {
         relPath,
         content,
-        immutable: relPath.replace(/\\/g, '/').startsWith('.wiki/raw/'),
+        immutable: readable.rel.toLowerCase().startsWith('.wiki/raw/'),
       });
     }
 
     // 8. Save Edits to Layer 2 Wiki File (Protects Layer 1 .wiki/raw/ immutability)
     if (req.method === 'PUT' && pathname === '/api/file') {
       const body = await readJsonBody(req);
-      const relPath = String(body.relPath || '').replace(/\\/g, '/');
-      if (!relPath.startsWith('.wiki/') || relPath.startsWith('.wiki/raw/')) {
+      const fullPath = editableWikiFile(String(body.relPath || ''));
+      if (!fullPath) {
         return sendJson(res, 403, {
           error: 'Only Layer 2 (.wiki/) files can be edited here. Layer 1 (.wiki/raw/) is immutable.',
         });
       }
-      const fullPath = isSafeWorkspaceFile(relPath);
-      if (!fullPath) return sendJson(res, 400, { error: 'Invalid path' });
+      const relPath = path.relative(WORKSPACE_ROOT, fullPath).split(path.sep).join('/');
       await fsp.writeFile(fullPath, String(body.content || ''), 'utf8');
       broadcastChange(relPath);
       return sendJson(res, 200, { ok: true, relPath });
@@ -2016,7 +2049,10 @@ const server = http.createServer(async (req, res) => {
       if (path.basename(safeStaticPath) === 'index.html') {
         content = content
           .toString('utf8')
-          .replace('<head>', `<head>\n  <meta name="brommie-token" content="${DASHBOARD_TOKEN}" />`);
+          .replace(
+            '<head>',
+            `<head>\n  <meta name="brommie-token" content="${DASHBOARD_TOKEN}" />\n  <meta name="brommie-ship-secret" content="${SHIP_SECRET}" />`
+          );
         res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
         res.end(content);
         return;

@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { decodeHookStdin } from './hook-stdin.mjs';
+import { blockUnreadablePayload } from './hook-output.mjs';
 import { WORKFLOW_GIT_MODES, assessWorkflowGit } from './workflow-git.mjs';
 import { assessGhCommand } from './gh-policy.mjs';
 import { assessAwsCommand } from './aws-policy.mjs';
@@ -29,15 +30,55 @@ let usesToolInputSchema = false;
 // Read-only git stays allowed in scout mode: git fetch, git log, git show
 // (including git show origin/dev:<path>), git diff, and git branch --show-current.
 const SCOUT_SHELL_WRITES = [
-  /\bgit(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+(checkout|switch|stash|add|rm|mv|restore|reset|clean|init|clone|pull|worktree|apply|am|cherry-pick|revert|tag)\b/i,
-  /\bgit(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+branch\s+(?!--show-current\b|--list\b|-[alrv]+\b|--contains\b|$)\S/i,
+  /\bgit(?:\.exe)?(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+(checkout|switch|stash|add|rm|mv|restore|reset|clean|init|clone|pull|worktree|apply|am|cherry-pick|revert|tag)\b/i,
+  /\bgit(?:\.exe)?(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+branch\s+(?!--show-current\b|--list\b|-[alrv]+\b|--contains\b|$)\S/i,
   /\b(npm|pnpm|yarn)(?:\.cmd)?\s+(install|i|add|remove|uninstall|ci|update|upgrade|link)\b/i,
   /\b(Set-Content|Add-Content|Out-File|New-Item|Remove-Item|Move-Item|Copy-Item|Rename-Item|del|erase|rmdir|rm|mv|cp|touch|tee)\b[^|;&]*\bbrompton-(vsf|cornerstone|integrations)\b/i,
   />>?\s*["']?[^\s|;&]*brompton-(vsf|cornerstone|integrations)\b/i,
 ];
 
+// The dashboard token file signs hook events, and the dashboard API can edit the wiki and start
+// bot runs. Hooks read the token themselves; an agent's shell has no reason to (audit F-02, F-03).
+// Like every rule here, this stops honest mistakes: a script file or a glob such as dash* gets past it.
+// The file name must start a path segment, so a folder such as audit-dashboard-token-x does not match.
+const DASHBOARD_TOKEN_FILE = /(?:^|[\\/\s"'=(])dashboard-token-[\w*?[{$%]/i;
+
+function dashboardPorts() {
+  return new Set(['4321', String(process.env.BROMPTON_DASHBOARD_PORT || '4321')]);
+}
+
+function assessDashboardAccess(command, mode) {
+  if (DASHBOARD_TOKEN_FILE.test(command)) {
+    return {
+      decision: 'deny',
+      userMessage: 'Blocked by Brompton Safety Guard: agents never read the dashboard token file (.scratch/dashboard-token-<port>).',
+      agentMessage:
+        'DASHBOARD BOUNDARY: Do not read, print, or copy .scratch/dashboard-token-*. The telemetry hook reads it on its own. If you only need to search code that names it, search for "dashboard-token" without the trailing dash.',
+    };
+  }
+  const ports = dashboardPorts();
+  const urls = command.matchAll(/(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)(?!\d)/gi);
+  if (![...urls].some((m) => ports.has(m[1]))) return null;
+  const botRun = mode === 'scout' || mode === 'config' || mode === 'ship';
+  return {
+    decision: botRun ? 'deny' : 'ask',
+    userMessage: botRun
+      ? 'Blocked by Brompton Safety Guard: bot runs never call the local dashboard API from the shell.'
+      : 'This shell command calls the local dashboard API, which can edit the wiki and authorise ship runs. Allow it only if you asked for it.',
+    agentMessage:
+      'DASHBOARD BOUNDARY: Do not call the dashboard on 127.0.0.1/localhost from the shell. Read workspace files directly, and use the browser pane if the developer asked you to look at the dashboard.',
+  };
+}
+
 export function assessCommand(cmd, mode = process.env.BROMPTON_RUN_MODE || 'ide', cwd = process.cwd()) {
   const command = String(cmd || '');
+  const dashboard = assessDashboardAccess(command, mode);
+  if (dashboard?.decision === 'deny') return dashboard;
+  const verdict = assessGuards(command, mode, cwd);
+  return dashboard && verdict.decision === 'allow' ? dashboard : verdict;
+}
+
+function assessGuards(command, mode, cwd) {
   const gh = assessGhCommand(command, mode, cwd);
   if (gh) return gh;
   // AWS is read-only for agents in every mode (aws-policy.mjs). A sensitive read only
@@ -88,7 +129,7 @@ function assessBoundaries(command, mode) {
   const gitGlobalFlag = '(?:\\s+(?:-[Cc]\\s+(?:"[^"]*"|\'[^\']*\'|\\S+)|--[a-z][a-z-]*(?:=\\S+)?))*';
   const gitMutations =
     'commit|push|merge|rebase|cherry-pick|am|apply|tag\\s+-[a-z]*a|reset\\s+--hard|clean\\s+-[a-z]*f|checkout\\s+(?:--|-f\\b|--force\\b)|restore(?!\\s+--staged\\b)|stash\\s+(?:drop|clear)|branch\\s+-D\\b';
-  const gitRegex = new RegExp(`\\bgit${gitGlobalFlag}\\s+(${gitMutations})`, 'i');
+  const gitRegex = new RegExp(`\\bgit(?:\\.exe)?${gitGlobalFlag}\\s+(${gitMutations})`, 'i');
   if (gitRegex.test(command)) {
     return {
       decision: 'deny',
@@ -169,6 +210,7 @@ function isDirectRun() {
 }
 
 if (isDirectRun()) {
+let parsedPayload = false;
 try {
   let rawInput = '';
   try {
@@ -177,12 +219,11 @@ try {
     rawInput = '';
   }
 
-  if (!rawInput || !rawInput.trim()) {
-    writeGuardDecision('allow');
-    process.exit(0);
-  }
+  // Both hosts always send a payload; without one there is no command to judge.
+  if (!rawInput || !rawInput.trim()) blockUnreadablePayload('guard-shell.mjs');
 
   const payload = JSON.parse(rawInput);
+  parsedPayload = true;
   usesToolInputSchema = wantsClaudeDecision(payload);
   const cmd = commandFrom(payload);
 
@@ -190,6 +231,8 @@ try {
   writeGuardDecision(assessed.decision, assessed.userMessage, assessed.agentMessage);
   process.exit(0);
 } catch {
+  // Before the payload parses, the answer schema is unknown (see blockUnreadablePayload).
+  if (!parsedPayload) blockUnreadablePayload('guard-shell.mjs');
   writeGuardDecision(
     'ask',
     'Brompton Safety Guard could not parse command payload. Please review command manually.',

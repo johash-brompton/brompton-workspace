@@ -94,6 +94,8 @@ function assessCall(args, dir, mode) {
   const rest = args.slice(2);
   if (!command || command === '--version' || isHelp(args)) return null;
   if (command === 'api') return isApiRead(args.slice(1)) ? null : DENY;
+  // `gh auth status --show-token` (or -t) prints the token, so it is treated like `gh auth token`.
+  if (command === 'auth' && rest.some((t) => /^(-t|--show-token)(=|$)/i.test(t.text))) return DENY;
   if (Object.hasOwn(READS, command) && (READS[command] === null || READS[command].has(action))) return null;
   if (WORKSPACE_WRITES[command]?.has(action)) {
     if (!WORKFLOW_GIT_MODES.has(mode) || !targetsWorkspace(rest, dir)) return DENY;

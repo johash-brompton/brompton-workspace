@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // MCP write guard for Cursor (beforeMCPExecution) and Claude Code (PreToolUse, matcher mcp__.*),
 // including IDE chats. Denies Atlassian writes and GitHub mutations. Reads stay allowed.
-// Permission hooks block on invalid JSON, so this always prints a decision.
+// A parsed payload always gets a decision in its host's schema; a missing or unparseable
+// payload exits 2 (blockUnreadablePayload), which blocks in both hosts.
 
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { formatDecision, isClaudePayload } from './hook-output.mjs';
+import { blockUnreadablePayload, formatDecision, isClaudePayload } from './hook-output.mjs';
 import { assessMcpCall } from './mcp-policy.mjs';
 import { decodeHookStdin } from './hook-stdin.mjs';
 
@@ -17,6 +18,7 @@ function emit(decision) {
 }
 
 function runCli() {
+  let parsed = false;
   try {
     let raw = '';
     try {
@@ -24,7 +26,9 @@ function runCli() {
     } catch {
       raw = '';
     }
-    const payload = raw && raw.trim() ? JSON.parse(raw) : {};
+    if (!raw || !raw.trim()) blockUnreadablePayload('guard-mcp.mjs');
+    const payload = JSON.parse(raw);
+    parsed = true;
     claude = isClaudePayload(payload);
     emit(
       assessMcpCall({
@@ -35,6 +39,7 @@ function runCli() {
     );
     process.exit(0);
   } catch {
+    if (!parsed) blockUnreadablePayload('guard-mcp.mjs');
     emit({
       decision: 'deny',
       userMessage: 'The MCP guard could not read this call, so it was blocked.',

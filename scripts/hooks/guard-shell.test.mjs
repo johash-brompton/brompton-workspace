@@ -10,6 +10,8 @@ test('a scout run cannot change a repository or install packages from the shell'
     'git -C brompton-vsf switch dev',
     'git branch feature/x',
     'git stash',
+    'git.exe -C brompton-vsf switch dev',
+    'git.exe branch feature/x',
     'npm install lodash',
     'Set-Content brompton-vsf/pages/index.vue "x"',
     'echo hi > brompton-vsf/README.md',
@@ -25,6 +27,15 @@ test('a scout run can still read, and a normal chat or ship run keeps branch com
   assert.equal(decide('git checkout -b feature/BS-3799', 'ship'), 'allow');
   assert.equal(decide('git checkout -b feature/BS-3799', 'ide'), 'allow');
   assert.equal(decide('git push origin main', 'ship'), 'deny');
+});
+
+test('git.exe is held to the same commit and push rules as git in a product repo', () => {
+  for (const cmd of ['git.exe commit -m "x"', 'git.exe push origin dev', 'git.exe -C brompton-vsf push --force', 'git.exe reset --hard']) {
+    assert.equal(decide(cmd, 'ship'), 'deny', cmd);
+    // inProduct is defined below; node:test runs this body after the module has loaded.
+    assert.equal(inProduct(cmd, 'ide'), 'deny', cmd);
+  }
+  assert.equal(inProduct('git.exe status -sb', 'ide'), 'allow');
 });
 
 test('a scout run can fetch and read origin/dev but cannot pull or switch branches', () => {
@@ -141,7 +152,28 @@ test('ship and scout runs get no workflow exemption', () => {
   assert.equal(inWorkspace('git add AGENTS.md', 'scout'), 'deny');
 });
 
-test.after(() => fs.rmSync(productRepo, { recursive: true, force: true }));
+// A linked worktree of the workspace (a parallel agent session) counts as the workspace.
+// It is added detached so the test creates no branch; commits name their branch with onBranch.
+const workspaceWorktree = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ws-worktree-')), 'wt');
+execFileSync('git', ['-C', WORKSPACE_ROOT, 'worktree', 'add', '-q', '--detach', workspaceWorktree], { stdio: 'ignore' });
+const inWorktree = (cmd, mode = 'ide') => assessCommand(cmd, mode, workspaceWorktree).decision;
+
+test('a linked worktree of the workspace gets the workspace rules, product repos do not', () => {
+  assert.equal(inWorktree(`${onBranch}git commit -m "x"`), 'allow');
+  assert.equal(inWorktree(`git -C "${workspaceWorktree}" switch -c workflow/test && git commit -m "x"`), 'allow');
+  assert.equal(inWorktree('git commit -m "x"'), 'deny', 'detached HEAD stays blocked');
+  assert.equal(inWorktree('git switch main && git commit -m "x"'), 'deny', 'main stays blocked');
+  assert.equal(inWorktree(`${onBranch}git push --force origin workflow/test`), 'deny');
+  assert.equal(inWorktree(`${onBranch}git commit -m "x"`, 'ship'), 'deny');
+  assert.equal(inWorktree(`git -C "${productRepo}" commit -m x`), 'deny');
+  assert.equal(inProduct(`${onBranch}git commit -m "x"`), 'deny');
+});
+
+test.after(() => {
+  fs.rmSync(productRepo, { recursive: true, force: true });
+  execFileSync('git', ['-C', WORKSPACE_ROOT, 'worktree', 'remove', '--force', workspaceWorktree], { stdio: 'ignore' });
+  fs.rmSync(path.dirname(workspaceWorktree), { recursive: true, force: true });
+});
 
 // gh is deny unless known. One block per policy decision.
 const VSF = 'Brompton-Bicycle/brompton-vsf';
@@ -221,6 +253,9 @@ test('5. anything gh does not list as a read is denied, including bypass routes'
     'gh extension install owner/gh-x',
     'gh auth login',
     'gh auth token',
+    'gh auth status --show-token',
+    'gh auth status -t',
+    'gh auth status --hostname github.com --show-token',
     'gh issue create --title x',
     'gh gist create notes.md',
     'gh cache delete --all',
@@ -273,4 +308,68 @@ test('read-only terraform and SAM commands, and messages that name them, stay al
 test('git messages that mention gh are not mistaken for gh calls', () => {
   assert.equal(inWorkspace(`${onBranch}git commit -m "Document gh pr merge rules"`), 'allow');
   assert.equal(inWorkspace('gh pr create --title "Guard" --body "Blocks git push to main"'), 'allow');
+});
+
+test('no agent shell reads the dashboard token file, in any mode (audit F-02, F-03)', () => {
+  for (const cmd of [
+    'cat .scratch/dashboard-token-4321',
+    'cat .scratch/dashboard-token-*',
+    'Get-Content .scratch\\dashboard-token-4321',
+    'type .scratch\\dashboard-token-4321',
+    'gc "$PWD/.scratch/dashboard-token-4321" | Set-Clipboard',
+    `node -e "console.log(require('fs').readFileSync('.scratch/dashboard-token-4321','utf8'))"`,
+  ]) {
+    for (const mode of ['ide', 'scout', 'ship']) assert.equal(decide(cmd, mode), 'deny', `${mode}: ${cmd}`);
+  }
+});
+
+test('agent shells cannot call the dashboard API: a bot run is denied, an IDE chat asks', () => {
+  for (const cmd of [
+    'curl http://127.0.0.1:4321/',
+    'curl -s -X POST localhost:4321/api/runs/authorise -d "{}"',
+    'Invoke-WebRequest http://localhost:4321/api/file?path=.env',
+    `node -e "fetch('http://[::1]:4321/').then(r => r.text()).then(console.log)"`,
+  ]) {
+    assert.equal(decide(cmd, 'scout'), 'deny', cmd);
+    assert.equal(decide(cmd, 'ship'), 'deny', cmd);
+    assert.equal(decide(cmd, 'ide'), 'ask', cmd);
+  }
+});
+
+test('code searches that name the token, and other local servers, stay allowed', () => {
+  for (const cmd of [
+    'grep -rn "dashboard-token" dashboard/server.mjs',
+    'ls .scratch',
+    'npm test',
+    'curl http://localhost:3000/',
+    'curl http://127.0.0.1:43210/',
+    'node scripts/verify-workspace.mjs',
+  ]) {
+    assert.equal(decide(cmd, 'scout'), 'allow', cmd);
+  }
+});
+
+// File tools: Cursor's preToolUse sends every tool to guard-scope.mjs; Claude Code denies the Read
+// family through a permissions rule, because its guard-scope hook only sees edit tools.
+import { decideScope } from './guard-scope.mjs';
+
+test('file tools cannot open the dashboard token file, and other files stay readable', () => {
+  const token = path.join(WORKSPACE_ROOT, '.scratch', 'dashboard-token-4321');
+  for (const [tool, input] of [
+    ['Read', { path: token }],
+    ['Read', { target_file: '.scratch/dashboard-token-4321' }],
+    ['Grep', { pattern: '.', path: token }],
+    ['Glob', { glob_pattern: '.scratch/dashboard-token-*' }],
+  ]) {
+    assert.equal(decideScope({ tool_name: tool, tool_input: input }, {}).permission, 'deny', `${tool} ${JSON.stringify(input)}`);
+  }
+  assert.equal(decideScope({ tool_name: 'Read', tool_input: { path: path.join(WORKSPACE_ROOT, 'dashboard', 'server.mjs') } }, {}).permission, 'allow');
+  assert.equal(decideScope({ tool_name: 'Grep', tool_input: { pattern: 'dashboard-token', path: 'dashboard' } }, {}).permission, 'allow');
+  const settings = JSON.parse(fs.readFileSync(path.join(WORKSPACE_ROOT, '.claude', 'settings.json'), 'utf8'));
+  assert.ok(settings.permissions.deny.includes('Read(/.scratch/dashboard-token-*)'), 'Claude settings deny Read of the token file');
+});
+
+test('a folder whose name merely contains dashboard-token is not the token file', () => {
+  assert.equal(decide('ls "C:/work/.claude/worktrees/audit-dashboard-token-69edaf/dashboard"', 'scout'), 'allow');
+  assert.equal(decideScope({ tool_name: 'Read', tool_input: { path: 'C:/w/audit-dashboard-token-1/README.md' } }, {}).permission, 'allow');
 });

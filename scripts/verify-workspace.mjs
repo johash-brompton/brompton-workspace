@@ -569,7 +569,8 @@ async function runLiveBotChecks() {
   const installedOk = ['agent-telemetry.mjs', 'guard-scope.mjs', 'guard-mcp.mjs', 'guard-shell.mjs']
     .every((script) => installedCommands.includes(script))
     && installedHooks.hooks.beforeMCPExecution?.[0]?.failClosed === true
-    && installedHooks.hooks.beforeShellExecution?.[0]?.failClosed === true;
+    && installedHooks.hooks.beforeShellExecution?.[0]?.failClosed === true
+    && installedHooks.hooks.preToolUse?.find((h) => String(h.command).includes('guard-scope.mjs'))?.failClosed === true;
   if (installedOk) pass('Installed .cursor/hooks.json parses and names every guard');
   else fail('Installed .cursor/hooks.json is missing a guard or failClosed');
   if (hooksTemplate.includes('afterAgentThought') || installedCommands.includes('afterAgentThought')) {
@@ -684,6 +685,66 @@ async function runLiveBotChecks() {
     else fail(`.claude/settings.json does not run ${script} on PreToolUse "${matcher || '*'}" via $CLAUDE_PROJECT_DIR`);
   }
 
+  // F-01: Claude Code treats any exit other than 2 as a non-blocking error and runs the tool,
+  // so a guard command whose script cannot start must exit 2 itself.
+  const { findGitBash } = await import(pathToFileURL(path.join(WORKSPACE, 'dashboard', 'claude-cli.mjs')).href);
+  const hookShell = process.platform === 'win32' ? findGitBash() : '/bin/sh';
+  const shellProbe = JSON.stringify({ hook_event_name: 'PreToolUse', cwd: WORKSPACE, tool_name: 'Bash', tool_input: { command: 'git status' } });
+  if (!hookShell) {
+    fail('Git Bash was not found, so the fail-closed guard commands in .claude/settings.json could not be tested');
+  } else {
+    for (const [matcher, script] of [
+      ['Bash|PowerShell', 'guard-shell.mjs'],
+      ['Write|Edit|MultiEdit|NotebookEdit', 'guard-scope.mjs'],
+      ['mcp__.*', 'guard-mcp.mjs'],
+    ]) {
+      const command = claudePre
+        .find((entry) => (entry.matcher || '') === matcher)
+        ?.hooks?.find((h) => h.command?.includes(script))?.command;
+      if (!command) continue;
+      const runGuardCommand = (dir) =>
+        spawnSync(hookShell, ['-c', command], {
+          input: shellProbe,
+          encoding: 'utf8',
+          env: { ...process.env, BROMPTON_DASHBOARD_PORT: '9', CLAUDE_PROJECT_DIR: dir },
+        });
+      for (const [label, dir] of [
+        ['the script path is missing', path.join(WORKSPACE, '.scratch', 'no-such-project-dir')],
+        ['$CLAUDE_PROJECT_DIR is empty', ''],
+      ]) {
+        const result = runGuardCommand(dir);
+        if (result.status === 2 && /blocked/i.test(result.stderr)) pass(`${script} hook command blocks (exit 2) when ${label}`);
+        else fail(`${script} hook command should exit 2 when ${label}, got exit ${result.status}: ${result.stderr}`);
+      }
+      const working = runGuardCommand(WORKSPACE);
+      if (working.status === 0) pass(`${script} hook command still runs normally from the project folder`);
+      else fail(`${script} hook command failed from the project folder (exit ${working.status}): ${working.stderr}`);
+    }
+  }
+
+  // A guard that gets no payload, or one it cannot parse, cannot tell which host asked, so it
+  // exits 2 (a block in Claude Code, and in Cursor under failClosed) instead of allowing.
+  for (const script of ['guard-shell.mjs', 'guard-scope.mjs', 'guard-mcp.mjs']) {
+    for (const [label, input] of [['empty stdin', ''], ['unparseable stdin', '{not json']]) {
+      const result = spawnSync(process.execPath, [path.join(WORKSPACE, 'scripts', 'hooks', script)], {
+        input,
+        encoding: 'utf8',
+        env: { ...process.env, BROMPTON_DASHBOARD_PORT: '9' },
+      });
+      if (result.status === 2 && /blocked/i.test(result.stderr)) pass(`${script} blocks on ${label}`);
+      else fail(`${script} should exit 2 on ${label}, got exit ${result.status}: ${result.stdout}${result.stderr}`);
+    }
+  }
+  const { scopeErrorDecision } = await import(pathToFileURL(path.join(WORKSPACE, 'scripts', 'hooks', 'guard-scope.mjs')).href);
+  if (typeof scopeErrorDecision !== 'function') {
+    fail('guard-scope.mjs does not export scopeErrorDecision');
+  } else {
+    const ideError = scopeErrorDecision('ide').permission;
+    const scoutError = scopeErrorDecision('scout').permission;
+    if (ideError === 'ask' && scoutError === 'deny') pass('guard-scope asks in an IDE chat and denies in a scout run when it hits an error');
+    else fail(`guard-scope error decisions should be ask (ide) and deny (scout), got ${ideError} and ${scoutError}`);
+  }
+
   const telemetry = runHook('agent-telemetry.mjs', {
     hook_event_name: 'preToolUse',
     conversation_id: 'conv-test',
@@ -745,7 +806,8 @@ async function runLiveBotChecks() {
     };
     const child = spawn(process.execPath, [path.join(WORKSPACE, 'dashboard', 'server.mjs')], {
       cwd: WORKSPACE,
-      env: { ...process.env, PORT: '4398', HOST: '127.0.0.1' },
+      // JIRA_AUTO_SYNC=off: the test dashboard must never start a paid headless Jira sync.
+      env: { ...process.env, PORT: '4398', HOST: '127.0.0.1', JIRA_AUTO_SYNC: 'off' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let started = false;
@@ -757,6 +819,7 @@ async function runLiveBotChecks() {
       if (!child.killed) child.kill();
       setTimeout(() => {
         restoreSessions();
+        fs.rmSync(path.join(WORKSPACE, '.scratch', 'dashboard-token-4398'), { force: true });
         resolve();
       }, 400);
     };
@@ -807,6 +870,61 @@ async function runLiveBotChecks() {
         else fail('A hook event did not create a robot');
         if (denied.status === 403) pass('/implement-ticket from the bot requires a server-issued grant');
         else fail(`/implement-ticket without authorisation returned ${denied.status}`);
+        const guardFile = path.join(WORKSPACE, 'scripts', 'hooks', 'guard-shell.mjs');
+        const guardBefore = fs.readFileSync(guardFile);
+        const escapes = ['.wiki/../scripts/hooks/guard-shell.mjs', '.wiki/./raw/verify-escape.md', '.wiki\..\.claude\settings.json'];
+        const escapeStatuses = [];
+        for (const relPath of escapes) {
+          const put = await fetch('http://127.0.0.1:4398/api/file', {
+            method: 'PUT',
+            headers: signed,
+            body: JSON.stringify({ relPath, content: 'overwritten by verify-workspace' }),
+          });
+          escapeStatuses.push(put.status);
+        }
+        const guardOverwritten = !guardBefore.equals(fs.readFileSync(guardFile));
+        if (guardOverwritten) fs.writeFileSync(guardFile, guardBefore);
+        const rawProbe = path.join(WORKSPACE, '.wiki', 'raw', 'verify-escape.md');
+        const rawWritten = fs.existsSync(rawProbe);
+        if (rawWritten) fs.rmSync(rawProbe, { force: true });
+        if (escapeStatuses.every((s) => s === 403) && !guardOverwritten && !rawWritten) {
+          pass('PUT /api/file rejects paths that resolve outside Layer 2 of .wiki/');
+        } else {
+          fail(`PUT /api/file traversal returned ${escapeStatuses.join(', ')}`);
+        }
+        // GET /api/file serves only what the UI reads; reads change nothing, so a vulnerable build leaves no damage.
+        const getStatus = async (relPath) => (await fetch(`http://127.0.0.1:4398/api/file?path=${encodeURIComponent(relPath)}`)).status;
+        const secretReads = ['.scratch/dashboard-token-4398', '.env', '.claude/settings.json', '.wiki/../.scratch/dashboard-token-4398', 'scripts/hooks/guard-shell.mjs'];
+        const secretStatuses = await Promise.all(secretReads.map(getStatus));
+        const wikiStatus = await getStatus('.wiki/INDEX.md');
+        if (secretStatuses.every((s) => s === 403 || s === 404) && wikiStatus === 200) {
+          pass('GET /api/file serves .wiki/ pages and refuses the token file, .env, and .claude/');
+        } else {
+          fail(`GET /api/file returned ${secretStatuses.join(', ')} for secrets and ${wikiStatus} for .wiki/INDEX.md`);
+        }
+        // The token file alone must not buy a ship grant. A grant issued by a vulnerable build lives only in
+        // this throwaway server's memory and dies with it.
+        const tokenOnly = await fetch('http://127.0.0.1:4398/api/runs/authorise', {
+          method: 'POST',
+          headers: signed,
+          body: JSON.stringify({ ticketId: 'BS-3799' }),
+        });
+        const page = await (await fetch('http://127.0.0.1:4398/')).text();
+        const shipSecret = (page.match(/name="brommie-ship-secret" content="([0-9a-f]+)"/) || [])[1] || '';
+        const fromPage = await fetch('http://127.0.0.1:4398/api/runs/authorise', {
+          method: 'POST',
+          headers: { ...signed, Origin: 'http://127.0.0.1:4398', 'X-Brommie-Ship-Secret': shipSecret },
+          body: JSON.stringify({ ticketId: 'BS-3799' }),
+        });
+        const shipSecretOnDisk = fs.readdirSync(path.join(WORKSPACE, '.scratch')).some((name) => {
+          const full = path.join(WORKSPACE, '.scratch', name);
+          return shipSecret && fs.statSync(full).isFile() && fs.statSync(full).size < 4096 && fs.readFileSync(full, 'utf8').includes(shipSecret);
+        });
+        if (tokenOnly.status === 403 && fromPage.status === 201 && !shipSecretOnDisk) {
+          pass('A ship grant needs the page-only secret, not just the token file');
+        } else {
+          fail(`/api/runs/authorise returned ${tokenOnly.status} with the token alone and ${fromPage.status} from the page`);
+        }
       } catch (err) {
         fail(`Dashboard API check failed: ${err.message}`);
       } finally {

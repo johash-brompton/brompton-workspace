@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkRequest, createShipGrants } from './request-guard.mjs';
+import { checkRequest, checkShipAuthorisation, createShipGrants } from './request-guard.mjs';
 
 const base = { port: 4321, token: 'secret-token', bindHost: '127.0.0.1' };
 const json = { host: '127.0.0.1:4321', 'content-type': 'application/json', 'x-brommie-token': 'secret-token' };
@@ -34,4 +34,16 @@ test('a ship grant is single use, scoped to its ticket, and expires', () => {
   assert.equal(grants.consume(grant.id, 'BS-3810', 20).ok, false);
   const stale = grants.issue('BS-3810', 0);
   assert.equal(grants.consume(stale.id, 'BS-3810', 5000).ok, false);
+});
+
+test('a ship authorisation needs the page-only secret and a loopback Origin, not just the token', () => {
+  const ship = { port: 4321, bindHost: '127.0.0.1', shipSecret: 'page-secret' };
+  const page = { ...json, origin: 'http://127.0.0.1:4321', 'x-brommie-ship-secret': 'page-secret' };
+  assert.equal(checkShipAuthorisation({ ...ship, headers: page }).ok, true);
+  assert.equal(checkShipAuthorisation({ ...ship, headers: { ...json } }).ok, false);
+  assert.equal(checkShipAuthorisation({ ...ship, headers: { ...page, 'x-brommie-ship-secret': 'secret-token' } }).ok, false);
+  const noOrigin = { ...page };
+  delete noOrigin.origin;
+  assert.equal(checkShipAuthorisation({ ...ship, headers: noOrigin }).ok, false);
+  assert.equal(checkShipAuthorisation({ ...ship, headers: { ...page, origin: 'https://evil.example' } }).ok, false);
 });

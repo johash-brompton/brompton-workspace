@@ -7,14 +7,14 @@
 // Cursor chat has no such variable and is treated as "ide": product edits stay
 // allowed, and .wiki/raw stays blocked. In every mode, a write to a path the
 // DevOps ownership map owns is denied until the ticket's manifest records
-// approval, and a shared path asks first (devops-scope.mjs). Invalid output would block the tool,
-// so every path prints JSON and exits 0.
+// approval, and a shared path asks first (devops-scope.mjs). A parsed payload always gets a
+// JSON answer and exit 0; a missing or unparseable payload exits 2 (blockUnreadablePayload).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeHookStdin } from './hook-stdin.mjs';
-import { formatDecision, isClaudePayload } from './hook-output.mjs';
+import { blockUnreadablePayload, formatDecision, isClaudePayload } from './hook-output.mjs';
 import { assessMcpCall } from './mcp-policy.mjs';
 import { assessWorkspaceWrite, toWorkspaceRelative } from './write-scope.mjs';
 import { assessDevopsWrite } from './devops-scope.mjs';
@@ -55,6 +55,11 @@ export function decideScope(payload, env = process.env) {
       ? { permission: 'deny', user_message: verdict.userMessage, agent_message: verdict.agentMessage }
       : { permission: 'allow' };
   }
+  // No agent tool opens the dashboard token file; the telemetry hook reads it itself (audit F-02, F-03).
+  const named = [filePathOf(input), input.glob_pattern, input.glob];
+  if (named.some((value) => /(?:^|[\\/])dashboard-token-/i.test(String(value || '')))) {
+    return deny('Agents never read the dashboard token file (.scratch/dashboard-token-<port>). The telemetry hook reads it on its own.');
+  }
   if (!WRITE_TOOLS.has(tool)) return { permission: 'allow' };
 
   const raw = String(filePathOf(input) || '');
@@ -86,7 +91,16 @@ function emit(decision) {
   process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 
+// An error after the payload parsed (for example a broken DevOps ownership map) still has a
+// known host, so it answers in that schema: a bot run is denied, an IDE chat asks the developer.
+export function scopeErrorDecision(mode) {
+  if (mode === 'scout' || mode === 'config') return deny('The scope guard could not read this write, so it was blocked.');
+  const reason = 'The scope guard hit an error, so it could not check the write scope or the DevOps ownership map. Review this write before allowing it.';
+  return { permission: 'ask', user_message: reason, agent_message: reason };
+}
+
 function runCli() {
+  let parsed = false;
   try {
     let raw = '';
     try {
@@ -94,17 +108,15 @@ function runCli() {
     } catch {
       raw = '';
     }
-    const payload = raw && raw.trim() ? JSON.parse(raw) : {};
+    if (!raw || !raw.trim()) blockUnreadablePayload('guard-scope.mjs');
+    const payload = JSON.parse(raw);
+    parsed = true;
     claude = isClaudePayload(payload);
     emit(decideScope(payload));
     process.exit(0);
   } catch {
-    const mode = process.env.BROMPTON_RUN_MODE || 'ide';
-    if (mode === 'scout' || mode === 'config') {
-      emit(deny('The scope guard could not read this write, so it was blocked.'));
-    } else {
-      emit({ permission: 'allow' });
-    }
+    if (!parsed) blockUnreadablePayload('guard-scope.mjs');
+    emit(scopeErrorDecision(process.env.BROMPTON_RUN_MODE || 'ide'));
     process.exit(0);
   }
 }

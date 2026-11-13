@@ -9,7 +9,7 @@
 // The guard only sees a command string, so this module works out which repo each
 // git call targets: the hook cwd, any leading `cd`, and any `git -C`. A git
 // call counts as the workspace only when `git rev-parse --show-toplevel` for that
-// directory is this workspace root. Anything the parser cannot follow ($(...),
+// directory is this workspace root or a linked worktree of it. Anything the parser cannot follow ($(...),
 // backticks, escaped quotes, subshells, --git-dir, GIT_DIR=) gets no exemption,
 // so the normal deny rules apply to it.
 
@@ -178,9 +178,15 @@ function gitOut(dir, args) {
   }).trim();
 }
 
+// A linked worktree of this repository (for example a parallel agent session under
+// .claude/worktrees/) shares its git common dir, so it counts as the workspace too.
+// A product repo, even one nested inside the workspace folder, has its own common dir.
+const commonDir = (dir) => canonical(gitOut(dir, ['rev-parse', '--path-format=absolute', '--git-common-dir']));
+
 export function isWorkspaceRepo(dir) {
   try {
-    return canonical(gitOut(dir, ['rev-parse', '--show-toplevel'])) === canonical(WORKSPACE_ROOT);
+    if (canonical(gitOut(dir, ['rev-parse', '--show-toplevel'])) === canonical(WORKSPACE_ROOT)) return true;
+    return commonDir(dir) === commonDir(WORKSPACE_ROOT);
   } catch {
     return false;
   }

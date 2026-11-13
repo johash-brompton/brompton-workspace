@@ -56,6 +56,19 @@ export const SEARCH_TOOL = 'mcp__atlassian__searchJiraIssuesUsingJql';
 const PROBE_TOOLS = ['mcp__atlassian__getAccessibleAtlassianResources', SEARCH_TOOL];
 const JIRA_READ_TOOLS = [...CLAUDE_READ_TOOLS, SEARCH_TOOL];
 const SYNCER_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash', ...JIRA_READ_TOOLS];
+// The run reads Jira comments that anyone with Jira access can write, so the shell allowlist names
+// each command /sync-ticket and the ticket-syncer use, never a folder. Claude Code reads `*` in a
+// Bash rule as any characters, `/` and `..` included: `Bash(node scripts/*)` let
+// `node scripts/../x.cjs` run (checked 2026-11-13, CLI 2.1.318, dontAsk). LEAD_DENIED closes `..`.
+export const SYNC_SCRIPT_COMMANDS = [
+  'node scripts/audit-po-questions.mjs *',
+  'node scripts/audit-prose-tells.mjs *',
+  'node scripts/audit-implementation-blueprint.mjs *',
+  'node scripts/audit-jira-prose.mjs *',
+  'node scripts/devops-ownership.mjs check *',
+  'node scripts/check-contracts.mjs ack *',
+  'node dashboard/jira-sync.mjs ack-local *',
+];
 const LEAD_ALLOWED = [
   'Read',
   'Edit',
@@ -64,13 +77,13 @@ const LEAD_ALLOWED = [
   'Grep',
   'Agent',
   'Task',
-  'Bash(node scripts/*)',
-  'Bash(node dashboard/jira-sync.mjs ack-local *)',
-  'Bash(git fetch *)',
+  ...SYNC_SCRIPT_COMMANDS.map((c) => `Bash(${c})`),
+  // Repo Freshness Gate: fetch only the configured remotes.
+  'Bash(git fetch --all --prune)',
+  'Bash(git -C * fetch --all --prune)',
   'Bash(git log *)',
   'Bash(git show *)',
   'Bash(git rev-parse *)',
-  'Bash(git -C * fetch *)',
   'Bash(git -C * log *)',
   'Bash(git -C * show *)',
   'Bash(git -C * rev-parse *)',
@@ -83,6 +96,15 @@ const LEAD_DENIED = [
   'Bash(node dashboard/jira-sync.mjs ack *)',
   'Bash(node scripts/check-contracts.mjs check*)',
   'Bash(node dashboard/auto-sync.mjs*)',
+  // A `*` above would otherwise reach a file outside scripts/ or pass a path that climbs out.
+  'Bash(node *..*)',
+  // git options that run a program, load config, or write a file (`-C *` would otherwise absorb them).
+  'Bash(git -c *)',
+  'Bash(git * -c *)',
+  'Bash(git *--config-env*)',
+  'Bash(git *--upload-pack*)',
+  'Bash(git *--exec-path*)',
+  'Bash(git *--output*)',
 ];
 
 // ---------------------------------------------------------------------------
@@ -436,6 +458,11 @@ export function triageKind(manifest) {
   return 'sync';
 }
 
+/** True while the manifest holds a PO answer taken from Jira that the developer has not confirmed. */
+export function hasProposedAnswers(manifest) {
+  return Array.isArray(manifest?.proposedAnswers) && manifest.proposedAnswers.some((a) => a?.status === 'proposed');
+}
+
 /** Keeps whole groups, in order, up to `max` tickets (always at least the first group). */
 export function capPlan(plan, max) {
   const kept = [];
@@ -451,13 +478,23 @@ export function capPlan(plan, max) {
   return { plan: { ...plan, groups: kept }, deferred };
 }
 
+/**
+ * Jira comment text as one JSON string literal per comment. Anyone with Jira access writes it, so
+ * `<` and `>` are escaped too: a comment cannot close the block it is quoted in.
+ */
+export function quoteJiraText(text) {
+  return JSON.stringify(String(text || '').slice(0, 600))
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e');
+}
+
 export function buildTriagePrompt(entries) {
   const blocks = entries.map(([id, m]) => {
     const comments = (m.jiraSync.pendingChanges || [])
       .filter((c) => c.type !== 'ISSUE_UPDATED')
-      .map((c) => `  - ${String(c.summary || '').replace(/\s+/g, ' ').slice(0, 600)}`)
+      .map((c) => quoteJiraText(c.summary))
       .join('\n');
-    return `## ${id}: ${m.title || ''}\nOpen PO questions: ${m.openPoQuestionsCount || 0}\n${comments}`;
+    return `## ${id}: ${m.title || ''}\nOpen PO questions: ${m.openPoQuestionsCount || 0}\n<jira-comments>\n${comments}\n</jira-comments>`;
   });
   return fs.readFileSync(path.join(PROMPTS_DIR, 'triage.md'), 'utf8').replace('{{TICKETS}}', blocks.join('\n\n'));
 }
@@ -615,7 +652,7 @@ async function runAutoSyncOnce({ manual, guard, log, onStatus }) {
 
     // Free triage first: finish what an interrupted run already synced, and clear changes that
     // no document depends on. Only what is left reaches an agent.
-    const triage = { cleared: [], deferred: [] };
+    const triage = { cleared: [], likelyChatter: [], awaitingConfirmation: [], deferred: [] };
     const clear = async (id, reason) => {
       try {
         await acknowledgeLocal(id);
@@ -627,24 +664,40 @@ async function runAutoSyncOnce({ manual, guard, log, onStatus }) {
     await step('triaging');
     const contractState = writeSiblingSync(workDir());
     let candidates = readManifests(await listCheckableTicketIds());
+    // A PO answer an earlier run took from Jira waits for the developer's /sync-ticket. Until then the
+    // ticket stays flagged and no unattended run touches it again.
+    const held = new Set();
     for (const [id, m] of candidates) {
-      if (!(m.jiraSync?.stale || m.siblingSync?.stale)) continue;
+      if ((m.jiraSync?.stale || m.siblingSync?.stale) && hasProposedAnswers(m)) {
+        held.add(id);
+        triage.awaitingConfirmation.push(id);
+      }
+    }
+    for (const [id, m] of candidates) {
+      if (!(m.jiraSync?.stale || m.siblingSync?.stale) || held.has(id)) continue;
       if (carried.includes(id) && !m.siblingSync?.stale && jiraStateSeenBy(m.jiraSync, prev.syncingAt || prev.startedAt)) await clear(id, 'synced by the previous run, which stopped before saving the baseline');
       else if (triageKind(m) === 'ack') await clear(id, 'Jira updated a field no document uses (status, assignee or sprint)');
     }
     candidates = readManifests(await listCheckableTicketIds());
-    const commentOnly = [...candidates].filter(([, m]) => triageKind(m) === 'comments');
+    const commentOnly = [...candidates].filter(([id, m]) => !held.has(id) && triageKind(m) === 'comments');
     if (commentOnly.length) {
       const verdicts = await runTriage(cfg, run, commentOnly);
       status.costUsd.triage = verdicts.cost;
       for (const [id] of commentOnly) {
         const v = verdicts.data[id];
-        if (v?.decision === 'chatter') await clear(id, `comment changes no requirement: ${v.reason || 'chatter'}`);
+        // The verdict came from a model reading untrusted text, so it only skips the agent. The
+        // ticket stays flagged in the bell until the developer acknowledges or syncs it.
+        if (v?.decision === 'chatter') {
+          held.add(id);
+          triage.likelyChatter.push({ ticketId: id, reason: String(v.reason || 'chatter').slice(0, 200) });
+        }
       }
     }
 
     candidates = readManifests(await listCheckableTicketIds());
-    const ids = [...candidates].filter(([, m]) => m.jiraSync?.stale || m.siblingSync?.stale).map(([id]) => id);
+    const ids = [...candidates]
+      .filter(([id, m]) => !held.has(id) && (m.jiraSync?.stale || m.siblingSync?.stale))
+      .map(([id]) => id);
     const { plan, deferred } = capPlan(buildSyncPlan(ids, contractState), run.maxTickets);
     triage.deferred = deferred;
     await step('planned', { plan, triage });
@@ -660,9 +713,14 @@ async function runAutoSyncOnce({ manual, guard, log, onStatus }) {
     status.costUsd.lead = lead.cost;
     const result = { synced: lead.data.synced || [], failed: lead.data.failed || [], wikiFiled: lead.data.wikiFiled || [] };
 
-    // Each subagent acks its own ticket; this catches any that did not.
+    // Each subagent acks its own ticket; this catches any that did not. A ticket where the subagent
+    // recorded a proposed PO answer stays flagged for the developer.
     for (const id of result.synced) {
       const m = readManifests([id]).get(id);
+      if (m && hasProposedAnswers(m)) {
+        triage.awaitingConfirmation.push(id);
+        continue;
+      }
       if (m?.jiraSync?.stale && canAcknowledgeLocally(m.jiraSync)) await acknowledgeLocal(id).catch(() => {});
     }
     await step('done', { finishedAt: new Date().toISOString(), result });

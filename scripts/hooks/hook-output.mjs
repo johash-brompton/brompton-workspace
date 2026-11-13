@@ -9,6 +9,16 @@
 // For Claude, "allow" prints {} so the guard only ever narrows: an explicit
 // permissionDecision "allow" would skip the developer's own permission prompt.
 
+// A guard that got no payload, or one it cannot parse, does not know which schema to
+// answer in, and a JSON answer in the wrong schema lets the call through. Exit 2 blocks
+// in Claude Code (stderr becomes the reason) and in Cursor (exit 2, and failClosed).
+export function blockUnreadablePayload(guard) {
+  process.stderr.write(
+    `Brompton ${guard} could not read the hook payload, so this tool call was blocked. Retry the call; if it keeps failing, check the hook setup with npm test.\n`
+  );
+  process.exit(2);
+}
+
 export function isClaudePayload(payload) {
   return String(payload?.hook_event_name || '') === 'PreToolUse';
 }

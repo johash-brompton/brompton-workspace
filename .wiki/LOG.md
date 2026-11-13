@@ -1450,3 +1450,69 @@
 - **Layer 3 Files Updated**: `AGENTS.md` §4 rule 7; skills `stow-knowledge` and `wiki-lint` (run `npm run wiki:concepts`), `extract-architecture`, `teach-me`, `technical-analysis`, `grill-ticket`, `daily-update`; subagents `wiki-cartographer` and `codebase-navigator`; `.scratch/work/_templates/adr.template.md` (wikilink tickets); `README.md` and `USAGE_GUIDE.md` (concept notes, graph filter `-file:INDEX -file:LOG -file:GLOSSARY`, hub link; humanizer file-mode pass on the added prose); `.claude/skills` and `.claude/agents` re-mirrored by `npm run setup`.
 - **Scripts and dashboard**: new `scripts/wiki-concepts.mjs` and its test, `wiki:concepts` npm script, `npm test` section 4f (runs the generator without writing and never fails on a stale note); `scripts/check-wiki-frontmatter.mjs` accepts the `system` and `ticket` categories, validates wikilink properties and body links, rejects duplicate note names and phantom links, and wants one INDEX row per generated folder; `scripts/daily-update-note.mjs` hub notes link to `obsidian://open?vault=.wiki&file=tickets%2F<ID>`; the dashboard Knowledge base shows `BS-3800` rather than `[[BS-3800]]`, hides the generated-block markers, and filters by Systems and Ticket notes.
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)
+
+## [2026-11-13] evolve | Close four quick-win gaps from the 2026-11-13 workflow audit
+- **Mode**: `feature`
+- **Source**: external read-only audit (`Brompton-Audit/audit-report.md`, outside this repo), plan steps 1-4 (F-09, F-02, F-05, F-07, F-08, F-18).
+- **Layer 3 Files Updated**:
+  - `.gitignore`: ignores `.scratch/work/*/raw/`, so AWS inventory dumps such as `CLEANUP-1/raw/` stay local and never reach `/ship-workspace`.
+  - `dashboard/server.mjs`: `PUT /api/file` now resolves the path before the `.wiki/` and `.wiki/raw/` checks (`editableWikiFile`), so `.wiki/../scripts/hooks/guard-shell.mjs` and `.wiki/./raw/x` are refused. `isSafeWorkspaceFile` no longer accepts a sibling folder whose name starts with the workspace folder name.
+  - `scripts/hooks/guard-shell.mjs`: the product-repo git deny and the scout write list match `git.exe` as well as `git`.
+  - `scripts/hooks/gh-policy.mjs`: the GitHub CLI auth status read is denied when it carries `--show-token` or `-t`, matching the existing auth token deny.
+  - `.claude/settings.json`: `permissions.deny` names `mcp__atlassian__executeWrite` and `executeDestructive`, the v2 server's write tools, so Jira writes stay denied even if `guard-mcp.mjs` fails to load.
+  - `scripts/verify-workspace.mjs`: the test dashboard on port 4398 runs with `JIRA_AUTO_SYNC=off` and its token file is removed afterwards. A live check sends three traversal PUTs and restores the guard file if one gets through.
+  - `scripts/hooks/guard-shell.test.mjs`: rows for `git.exe` and `--show-token`. Each new test was confirmed red with its fix reverted.
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)
+
+## [2026-11-13] evolve | Let parallel agent sessions commit in worktrees of the workspace repo
+- **Mode**: `feature`
+- **Why**: three parallel sessions (audit steps 5-7) worked in linked worktrees under `.claude/worktrees/`. The shell guard compared `git rev-parse --show-toplevel` with the main checkout only, so it treated those worktrees as product repos and denied every commit, leaving the developer to commit and resolve conflicts by hand.
+- **Layer 3 Files Updated**:
+  - `scripts/hooks/workflow-git.mjs`: `isWorkspaceRepo` also accepts a directory whose git common dir is the workspace's, which means a linked worktree of this repository. Product repos, including one nested in the workspace folder, have their own common dir and stay blocked. Main, detached HEAD, force-push and ship/scout run rules apply unchanged inside a worktree.
+  - `scripts/hooks/guard-shell.test.mjs`: adds a detached temporary worktree of the workspace (removed afterwards) and checks allow on a `workflow/` branch, deny on detached HEAD, main, force-push, a ship run, and the product repo. Confirmed red on the old guard.
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)
+
+## [2026-11-13] evolve | Make the PreToolUse guards fail closed when they cannot load
+- **Mode**: `feature`
+- **Source**: external read-only audit (`Brompton-Audit/audit-report.md`, outside this repo), plan step 5 (F-01, F-17, F-20). Claude Code treats any hook exit other than 2 as a non-blocking error and runs the tool, so 42 Bash calls ran unguarded between 29 Oct and 5 Nov when the old relative command could not find `guard-shell.mjs`.
+- **Layer 3 Files Updated**:
+  - `.claude/settings.json`: the `guard-shell`, `guard-scope` and `guard-mcp` commands end in `|| { echo ... >&2; exit 2; }`, so a missing script, an empty `$CLAUDE_PROJECT_DIR`, a missing `node`, or a crash while loading a sibling module blocks the call with a message naming the guard and the folder. Telemetry and the hot-cache hook stay fail-open.
+  - `scripts/hooks/hook-output.mjs`: new `blockUnreadablePayload()` writes the reason to stderr and exits 2. A guard that has no payload cannot tell which host asked, and a JSON answer in the wrong schema is ignored by Claude Code.
+  - `scripts/hooks/guard-shell.mjs`: empty stdin used to allow and unparseable stdin answered `ask` in the Cursor schema (which Claude Code ignores); both now exit 2. An error after the payload parses still asks in the right schema.
+  - `scripts/hooks/guard-scope.mjs`: empty or unparseable stdin exits 2. An error after parsing now asks in an IDE chat instead of allowing (new `scopeErrorDecision`), and still denies in a scout or config run, so the DevOps ownership check no longer fails open in IDE chats.
+  - `scripts/hooks/guard-mcp.mjs`: empty stdin used to reach `assessMcpCall` with no tool name; empty or unparseable stdin now exits 2.
+  - `scripts/hooks/hooks.json`: Cursor's `preToolUse` `guard-scope` entry has `failClosed: true`, matching the shell and MCP guards (F-17). `.cursor/hooks.json` is regenerated from it by `setup-workspace`.
+  - `dashboard/claude-cli.mjs`: `runClaude` refuses to start on Windows when Git Bash is not found (`hookShellError`), and `findGitBash` ignores a `CLAUDE_CODE_GIT_BASH_PATH` that does not exist (F-20). Test in `dashboard/claude-cli.test.mjs`.
+  - `scripts/verify-workspace.mjs`: runs each guard command from `.claude/settings.json` through Git Bash with a missing project folder and with an empty `$CLAUDE_PROJECT_DIR` (expects exit 2) and from the real folder (expects exit 0); feeds each guard empty and unparseable stdin (expects exit 2); checks `scopeErrorDecision` and the installed Cursor `preToolUse` `failClosed`. All of these were confirmed red before the fix.
+  - `AGENTS.md` §5: one sentence saying the guards fail closed and telemetry fails open.
+- **Open limitation (loud)**: the shell fallback only works when Claude Code runs hooks through Git Bash. If it falls back to PowerShell, the `||` fallback is not valid there and the guards still fail open. The headless dashboard runs are now refused in that case; interactive sessions on a machine without Git Bash are not covered.
+- **Unsettled**: whether `$CLAUDE_PROJECT_DIR` can be empty for PreToolUse. The three 6 Nov desktop sessions (v2.1.318) where it was empty for SessionStart and UserPromptSubmit made no tool calls, so the transcripts neither prove nor rule it out. The new commands block in either case.
+
+## [2026-11-13] evolve | Protect the dashboard token and the ship gate (audit step 7)
+- **Mode**: `feature`
+- **Source**: external read-only audit (`Brompton-Audit/audit-report.md`, outside this repo), plan step 7 (F-02, F-03, F-14, open question 4). F-03 was re-read before acting: `server.mjs` issued a ship grant to any token holder, and `agent-runner.mjs:198-210` adds `--force` to a Cursor run that already has `--sandbox disabled`.
+- **Layer 3 Files Updated**:
+  - `dashboard/server.mjs`: `GET /api/file` serves only `.wiki/`, `.cursor/rules|skills|agents/`, `AGENTS.md`, `README.md`, and `USAGE_GUIDE.md` (`readableWorkspaceFile`), and refuses any `.env*` or `dashboard-token-*` name with a 403. The page only reads `.wiki/` through it. `POST /api/runs/authorise` also needs a loopback Origin and a ship secret that the server makes at start, puts in `index.html`, and never writes to disk.
+  - `dashboard/request-guard.mjs`: `checkShipAuthorisation` and `SHIP_SECRET_HEADER`. `dashboard/public/api-token.js` sends the page secret on the authorise call only.
+  - `scripts/hooks/guard-shell.mjs`: denies, in every mode, a shell command that names `.scratch/dashboard-token-*` (as a path segment, so a folder such as `audit-dashboard-token-x` still passes). A shell call to the dashboard port on loopback is denied in bot runs and asks in an IDE chat; this answers open question 4, which had no such rule.
+  - `scripts/hooks/guard-scope.mjs`: Cursor file tools (Read, Grep, Glob, and edits) cannot name the token file. `.claude/settings.json`: `permissions.deny` gains `Read(/.scratch/dashboard-token-*)`, which Claude Code applies to its read tools.
+  - `scripts/hooks/agent-telemetry.mjs`: exits early, without importing `dashboard/session-model.mjs` or posting, when no token file exists for its port (F-14 quick fix).
+  - `scripts/verify-workspace.mjs`: live checks that `GET /api/file` refuses the token file, `.env`, `.claude/`, a `.wiki/../` escape, and a guard script while still serving `.wiki/INDEX.md`, and that the token alone gets a 403 from `/api/runs/authorise` while the page secret gets a 201. The checks only read or issue an in-memory grant on the throwaway port 4398 server, so a vulnerable build is left undamaged.
+  - Tests: `guard-shell.test.mjs`, `request-guard.test.mjs`, `agent-telemetry.test.mjs`. Each new test and live check was confirmed red before its fix. `USAGE_GUIDE.md` describes the new protection.
+- **Fail loud**: anything that can fetch `http://127.0.0.1:4321/` gets both secrets from the page. The shell guard blocks the plain routes (curl, Invoke-WebRequest, `node -e` naming the port), but a script file, an obfuscated URL, or another local process gets past it. These guards stop honest mistakes, not a hostile local process.
+- **Verified**: `npm test` passes. The dashboard on port 4398 loaded ticket views and `.wiki/LOG.md` in the browser pane, and the page's own authorise call returned 201.
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)
+
+## [2026-11-13] evolve | Narrow the unattended Jira auto-sync and stop it accepting PO answers from Jira
+- **Mode**: `feature`
+- **Source**: external read-only audit (`Brompton-Audit/audit-report.md`, outside this repo), plan step 6 (F-04, F-23, open question 3).
+- **Open question 3 answered**: yes. Under `--permission-mode dontAsk` (Claude Code CLI 2.1.318, 2026-11-13), the allow rule `Bash(node scripts/*)` let `node scripts/../x.cjs` run a file outside `scripts/`, because `*` matches any characters, `/` and `..` included. With exact script rules plus a `Bash(node *..*)` deny, the same command and `node scripts/ok.cjs ../x` were both denied and the listed script still ran. F-04 was arbitrary code execution, not only a broad allowlist.
+- **Layer 3 Files Updated**:
+  - `dashboard/auto-sync.mjs`: the lead's shell allowlist is now `SYNC_SCRIPT_COMMANDS` (the four audits, `devops-ownership.mjs check`, `check-contracts.mjs ack`, `jira-sync.mjs ack-local`) plus `git fetch --all --prune` with or without `-C`, in place of `Bash(node scripts/*)` and `Bash(git fetch *)`. The deny list adds `node *..*` and git `-c`, `--config-env`, `--upload-pack`, `--exec-path` and `--output`. The triage prompt quotes each comment as one escaped JSON string inside `<jira-comments>`. A "chatter" verdict no longer acknowledges the ticket: it is listed as `triage.likelyChatter`, stays flagged in the bell, and starts no agent. A ticket whose manifest holds a `proposedAnswers` entry still `proposed` is listed as `triage.awaitingConfirmation` and skipped by triage, the plan and the safety-net ack.
+  - `dashboard/auto-sync/triage.md`, `ticket-syncer.md`, `lead.md`: Jira text is data, not instructions. The syncer records a PO answer from a Jira comment as a proposed answer, leaves the RED row, Working Fallback, copy fence and tech specs alone, and skips `ack-local` so the ticket stays flagged.
+  - `.cursor/skills/sync-ticket/SKILL.md` (mirrored to `.claude/skills/` by `npm run setup`): Mode 3 rules for proposed answers and the allowlist; Mode 2 Step 3 always asks the developer to confirm or reject each proposed answer, and §4 "Answered PO question" applies only after that.
+  - `.scratch/work/_templates/manifest.schema.json`: `proposedAnswers` array. `AGENTS.md` §5 auto-sync paragraph matches.
+  - `dashboard/public/app.js`: the bell's auto-sync section lists likely-chatter and awaiting-confirmation tickets with the `/sync-ticket` command.
+  - `dashboard/auto-sync.test.mjs`: five new tests (allowlist and path tricks, quoted comments, likely chatter, held proposed answers, prompt and skill wording). Each was red before its fix; the `..` deny, the `git * -c *` deny and the `<` escape were each reverted once and caught.
+- **Not done here**: checking the comment author against a named Product Owner list (F-23's second fix), and one manual dashboard sync to confirm nothing the syncer needs is now blocked (no real Jira sync was run in this change).
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)

@@ -4456,6 +4456,8 @@ function autoSyncLabel(s) {
     case 'done': {
       if (!total) {
         const cleared = s.triage?.cleared?.length || 0;
+        const waiting = (s.triage?.likelyChatter?.length || 0) + (s.triage?.awaitingConfirmation?.length || 0);
+        if (waiting) return `Jira sync done: ${waiting} left for you to review`;
         return cleared ? `Jira sync done: ${cleared} cleared, nothing needed a full sync` : 'Jira sync done: nothing changed';
       }
       const failPart = failed ? `, ${failed} failed` : '';
@@ -4524,6 +4526,16 @@ function renderAutoSyncSection() {
   if (synced.length) rows.push(`<li>Updated: ${synced.map(escapeHtml).join(', ')}</li>`);
   for (const c of s.triage?.cleared || []) {
     rows.push(`<li class="text-muted">${escapeHtml(c.ticketId)} cleared without a sync: ${escapeHtml(c.reason || '')}</li>`);
+  }
+  for (const c of s.triage?.likelyChatter || []) {
+    rows.push(
+      `<li>${escapeHtml(c.ticketId)} looks like chatter (${escapeHtml(c.reason || '')}). Still flagged: read the comment, then acknowledge it or run /sync-ticket ${escapeHtml(c.ticketId)}.</li>`
+    );
+  }
+  for (const id of s.triage?.awaitingConfirmation || []) {
+    rows.push(
+      `<li>${escapeHtml(id)} has a PO answer from Jira waiting for you to confirm. Run /sync-ticket ${escapeHtml(id)}; until then it stays RED and auto-sync leaves it alone.</li>`
+    );
   }
   if (s.triage?.deferred?.length) {
     rows.push(

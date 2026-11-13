@@ -57,6 +57,30 @@ export function checkRequest({ method, pathname, headers = {}, port, token, bind
   return { ok: true };
 }
 
+export const SHIP_SECRET_HEADER = 'x-brommie-ship-secret';
+
+/**
+ * Extra check for POST /api/runs/authorise. The dashboard token sits in a file that hooks read,
+ * so it cannot be the human gate on its own. The ship secret lives only in the served page (never
+ * on disk), and a browser always sends a loopback Origin with the page's fetch.
+ */
+export function checkShipAuthorisation({ headers = {}, port, bindHost, shipSecret }) {
+  const origin = String(headers.origin || '').toLowerCase();
+  let originHost = '';
+  try {
+    originHost = origin ? new URL(origin).host : '';
+  } catch {
+    originHost = '';
+  }
+  if (!allowedHosts(port, bindHost).has(originHost)) {
+    return { ok: false, status: 403, error: 'Authorise code changes from the dashboard page.' };
+  }
+  if (!sameToken(headers[SHIP_SECRET_HEADER], shipSecret)) {
+    return { ok: false, status: 403, error: 'The ship authorisation secret is missing or stale. Reload the dashboard page.' };
+  }
+  return { ok: true };
+}
+
 /** Single-use, ticket-scoped authorisation for ship (/implement-ticket) runs. */
 export function createShipGrants({ ttlMs = SHIP_GRANT_TTL_MS } = {}) {
   const grants = new Map();
