@@ -9,6 +9,7 @@ import {
   withSessionId, chatForAgent,
   todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, modelLabel, pastedImageItems, TASK_TOOLS,
   nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW, separateBubbles,
+  contextSummary, contextLevel, contextBanner, contextInsights, formatTokens, hookSaid, hookTarget, rewindPlan, filePreview, rewoundNote,
 } from './public/office/chat-model.js';
 
 const VP = { w: 1400, h: 900 };
@@ -586,4 +587,172 @@ test('bubbles over Brommies that stand close together move apart; lone ones stay
   assert.ok(!overlaps(high[0], high[1]));
   assert.ok(high.every((b) => b.y >= 8));
   assert.deepEqual(separateBubbles([]), []);
+});
+
+// ---------- Later tier (Phase 8) ----------
+
+// Shaped like the live probe of 2026-11-14 (getContextUsage summary on Haiku 5.5, this workspace).
+const RAW_CONTEXT = {
+  categories: [
+    { id: 'system_prompt', tokens: 3343, kind: 'used' }, { id: 'system_tools', tokens: 9523, kind: 'used' },
+    { id: 'mcp_instructions', tokens: 2388, kind: 'used' }, { id: 'mcp_tools_deferred', tokens: 28027, kind: 'deferred' },
+    { id: 'system_tools_deferred', tokens: 23181, kind: 'deferred' }, { id: 'custom_agents', tokens: 634, kind: 'used' },
+    { id: 'memory_files', tokens: 12235, kind: 'used' }, { id: 'skills', tokens: 7408, kind: 'used' },
+    { id: 'messages', tokens: 17951, kind: 'used' }, { id: 'autocompact_buffer', tokens: 33000, kind: 'buffer' },
+    { id: 'free_space', tokens: 913518, kind: 'free' },
+  ],
+  totalTokens: 53482, maxTokens: 1000000, rawMaxTokens: 1000000, percentage: 5, model: 'claude-haiku-5-5',
+  autoCompactThreshold: 967000, isAutoCompactEnabled: true,
+  memoryFiles: [
+    { path: 'C:\\ws\\CLAUDE.md', type: 'Project', tokens: 183 },
+    { path: 'C:\\ws\\AGENTS.md', type: 'Project', tokens: 11686 },
+    { path: 'C:\\Users\\me\\.claude\\projects\\ws\\memory\\MEMORY.md', type: 'AutoMem', tokens: 366 },
+  ],
+  mcpTools: [
+    { name: 'mcp__atlassian__a', serverName: 'atlassian', tokens: 9000, isLoaded: false },
+    { name: 'mcp__atlassian__b', serverName: 'atlassian', tokens: 3642, isLoaded: false },
+    { name: 'mcp__graphify__q', serverName: 'graphify', tokens: 2172, isLoaded: false },
+    { name: 'mcp__graphify__r', serverName: 'graphify', tokens: 500, isLoaded: true },
+  ],
+  mcpInstructions: [{ serverName: 'atlassian', tokens: 817 }, { serverName: 'claude.ai Meetings', tokens: 589 }],
+  agents: [{ agentType: 'a', tokens: 300 }, { agentType: 'b', tokens: 334 }],
+  skills: { totalSkills: 42, includedSkills: 42, tokens: 7408, skillFrontmatter: [{ name: 'docs', tokens: 343 }, { name: 'dataviz', tokens: 482 }, { name: 'pptx', tokens: 328 }, { name: 'tiny', tokens: 10 }] },
+  messageBreakdown: {
+    toolCallTokens: 112, toolResultTokens: 170, attachmentTokens: 46556, assistantMessageTokens: 47, userMessageTokens: 40,
+    toolCallsByType: [{ name: 'Read', callTokens: 51, resultTokens: 129 }, { name: 'Grep', callTokens: 61, resultTokens: 41 }],
+  },
+};
+
+test('contextSummary groups every used token once, in the groups the popup draws', () => {
+  const s = contextSummary(RAW_CONTEXT, { root: 'C:\\ws' });
+  assert.deepEqual(s.groups.map((g) => g.id), ['conversation', 'instructions', 'tools', 'skills']);
+  assert.equal(s.groups.reduce((a, g) => a + g.tokens, 0), 53482, 'the groups add up to what is used');
+  assert.deepEqual([s.used, s.max, s.pct, s.compactAt, s.reserve, s.free], [53482, 1000000, 5, 967000, 33000, 913518]);
+  const conv = s.groups[0];
+  assert.deepEqual(conv.items.map((i) => [i.label, i.tokens]), [
+    ['Tool results', 170], ['Read', 129], ['Grep', 41],
+    ["Claude's replies and tool calls", 159], ['Your messages', 40],
+    ['Reminders and listings Claude Code adds', 17951 - 170 - 159 - 40],
+  ]);
+  assert.deepEqual(s.groups[1].items.map((i) => i.label), ['AGENTS.md', 'System prompt', 'MEMORY.md (auto memory)', 'CLAUDE.md']);
+  assert.equal(s.biggestFile.label, 'AGENTS.md');
+  assert.deepEqual(s.groups[3].items.map((i) => i.label), ['42 skills', 'largest: dataviz, docs, pptx', '2 agents']);
+  assert.equal(s.deferred.tokens, 28027 + 23181);
+  assert.deepEqual(s.deferred.items.map((i) => [i.label, i.tokens]), [['Server tools: atlassian', 12642], ['Server tools: graphify', 2172], ['More built-in tools', 23181]]);
+  assert.equal(contextSummary(null), null);
+  // An unknown used category is kept in Other, so the total still adds up.
+  const extra = contextSummary({ ...RAW_CONTEXT, totalTokens: 53582, categories: [...RAW_CONTEXT.categories, { id: 'new_thing', name: 'New thing', tokens: 100, kind: 'used' }] });
+  assert.equal(extra.groups.at(-1).id, 'other');
+  assert.equal(extra.groups.reduce((a, g) => a + g.tokens, 0), 53582);
+  assert.equal(contextSummary({ ...RAW_CONTEXT, isAutoCompactEnabled: false }).compactAt, null);
+});
+
+test('the ring is yellow from 50% and red from 85%; the banner starts at 85%', () => {
+  assert.deepEqual([0, 49, 50, 84, 85, 100].map(contextLevel), ['ok', 'ok', 'half', 'half', 'full', 'full']);
+  assert.equal(contextBanner({ pct: 84 }), null);
+  assert.equal(contextBanner({ pct: 85 }).tone, 'warn');
+  assert.equal(contextBanner({ pct: 91 }).tone, 'warn');
+  assert.equal(contextBanner({ pct: 92 }).tone, 'full');
+  assert.equal(contextBanner(null), null);
+  assert.deepEqual([999, 1000, 53482, 913518, 1000000].map(formatTokens), ['999', '1.0k', '53.5k', '914k', '1M']);
+});
+
+test('context insights: growth and runway, setup share, the heaviest tool, cache and compactions', () => {
+  const s = contextSummary(RAW_CONTEXT, { root: 'C:\\ws' });
+  const ids = (list) => list.map((i) => i.id);
+  assert.deepEqual(ids(contextInsights(s)), ['setup', 'compact'], 'one reading: no growth yet');
+  const two = contextInsights(s, { turns: [53000, 53482], cache: 97, toolCounts: { Read: 1 } });
+  assert.deepEqual(ids(two), ['rate', 'setup', 'cache', 'compact']);
+  assert.equal(two[0].title, 'Last reply added 482');
+  assert.match(two[0].text, /more than 1,000 replies/);
+  assert.equal(two[0].tone, '');
+  assert.match(two[1].text, /AGENTS\.md alone is 11\.7k/);
+  assert.equal(two[2].title, "97% of the last reply's input came from the cache");
+  // Near the limit the runway is counted and turns yellow at 20 replies or fewer.
+  const near = { ...s, used: 900000 };
+  const r = contextInsights(near, { turns: [800000, 900000] })[0];
+  assert.match(r.text, /compacts in about 0 replies/);
+  assert.equal(r.tone, 'warn');
+  assert.equal(contextInsights({ ...s, used: 760000 }, { turns: [750000, 760000] })[0].tone, 'warn', '20 replies left');
+  assert.equal(contextInsights({ ...s, used: 750000 }, { turns: [740000, 750000] })[0].tone, '', '21 replies left');
+  // A big tool result is named with its call count; the setup line goes once the conversation is larger.
+  const heavy = contextSummary({ ...RAW_CONTEXT, totalTokens: 100000, categories: RAW_CONTEXT.categories.map((c) => (c.id === 'messages' ? { ...c, tokens: 64469 } : c)), messageBreakdown: { ...RAW_CONTEXT.messageBreakdown, toolCallsByType: [{ name: 'Bash', resultTokens: 40000 }] } });
+  const h = contextInsights(heavy, { toolCounts: { Bash: 6 } });
+  assert.deepEqual(ids(h), ['tool', 'compact']);
+  assert.equal(h[0].text.startsWith('40.0k over 6 calls'), true);
+  const c = contextInsights(s, { compactions: [{ preTokens: 188000 }] }).at(-1);
+  assert.equal(c.title, 'Compacted once');
+  assert.match(c.text, /started at 188k/);
+  assert.deepEqual(contextInsights(null), []);
+});
+
+test('hookSaid shows a deny, an ask, a block and exit-code 2 word for word, and drops silence', () => {
+  const json = (o) => JSON.stringify(o);
+  assert.deepEqual(hookSaid({ output: json({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'No terraform.' } }) }), { decision: 'deny', text: 'No terraform.' });
+  assert.deepEqual(hookSaid({ output: json({ hookSpecificOutput: { permissionDecision: 'ask', permissionDecisionReason: 'Shared with DevOps.' } }) }), { decision: 'ask', text: 'Shared with DevOps.' });
+  assert.deepEqual(hookSaid({ output: json({ decision: 'block', reason: 'Lint failed.' }) }), { decision: 'block', text: 'Lint failed.' });
+  assert.deepEqual(hookSaid({ exitCode: 2, stderr: 'Blocked: product repo.' }), { decision: 'deny', text: 'Blocked: product repo.' });
+  assert.equal(hookSaid({ output: '{}\n' }), null);
+  assert.equal(hookSaid({ output: '' }), null);
+  assert.equal(hookSaid({ output: json({ hookSpecificOutput: { permissionDecision: 'allow' } }) }), null, 'a bare allow says nothing');
+  assert.deepEqual(hookSaid({ output: json({ hookSpecificOutput: { permissionDecision: 'allow', permissionDecisionReason: 'Read-only.' } }) }), { decision: 'allow', text: 'Read-only.' });
+  assert.deepEqual(hookSaid({ output: json({ systemMessage: 'Heads up.' }) }), { decision: 'note', text: 'Heads up.' });
+  assert.deepEqual(hookSaid({ outcome: 'error', exitCode: 1, stderr: 'node not found' }), { decision: 'error', text: 'node not found' });
+  assert.equal(hookSaid({ output: 'x'.repeat(5000), exitCode: 2 }).text.length, 4001);
+});
+
+test('a hook joins the oldest running card with its tool name, else the newest one', () => {
+  const tool = (id, name, status) => ({ kind: 'tool', id, name, status });
+  const items = [tool('1', 'Bash', 'done'), { kind: 'assistant', text: 'x' }, tool('2', 'Bash', 'running'), tool('3', 'Bash', 'running'), tool('4', 'Edit', 'done')];
+  assert.equal(hookTarget(items, 'Bash'), 2);
+  assert.equal(hookTarget(items, 'Edit'), 4);
+  assert.equal(hookTarget(items, 'Write'), -1);
+  assert.equal(hookTarget([tool('1', 'Bash', 'done'), tool('2', 'Bash', 'denied')], 'Bash'), 1);
+  let t = createTranscript();
+  t = applyEvent(t, { type: 'tool-use', toolUseId: 'b1', name: 'Bash', input: { command: 'terraform apply' } });
+  t = applyEvent(t, { type: 'hook', hookEvent: 'PreToolUse', toolName: 'Bash', decision: 'deny', text: 'No terraform.' });
+  t = applyEvent(t, { type: 'hook', hookEvent: 'PreToolUse', toolName: 'Write', decision: 'deny', text: 'lost' });
+  assert.deepEqual(t.items[0].hooks, [{ event: 'PreToolUse', decision: 'deny', text: 'No terraform.' }]);
+});
+
+test('context, compaction and cache fold into the transcript', () => {
+  let t = createTranscript();
+  const context = contextSummary(RAW_CONTEXT);
+  t = applyEvent(t, { type: 'context', context });
+  t = applyEvent(t, { type: 'context', context: { ...context, used: 60000 } });
+  assert.deepEqual(t.contextTurns, [53482, 60000]);
+  assert.equal(t.context.used, 60000);
+  t = applyEvent(t, { type: 'context' });
+  assert.equal(t.contextTurns.length, 2, 'an empty reading is ignored');
+  t = applyEvent(t, { type: 'result', cache: 97 });
+  assert.equal(t.cache, 97);
+  t = applyEvent(t, { type: 'compact', trigger: 'auto', preTokens: 188000 });
+  assert.deepEqual(t.compactions, [{ trigger: 'auto', preTokens: 188000 }]);
+  assert.match(t.items.at(-1).text, /compacted automatically at 188k/);
+});
+
+test('rewind: the plan counts what goes, and the rewound event cuts the transcript there', () => {
+  let t = createTranscript();
+  t = applyEvent(t, { type: 'user', text: 'one', uuid: 'u1' });
+  t = applyEvent(t, { type: 'assistant-text', text: 'ok' });
+  t = applyEvent(t, { type: 'context', context: { used: 1, groups: [] } });
+  t = applyEvent(t, { type: 'user', text: 'two', uuid: 'u2', images: 1 });
+  t = applyEvent(t, { type: 'tool-use', toolUseId: 'w1', name: 'Write', input: {} });
+  t = applyEvent(t, { type: 'tool-use', toolUseId: 't1', name: 'TodoWrite', input: {} });
+  t = applyEvent(t, { type: 'assistant-text', text: 'done' });
+  t = applyEvent(t, { type: 'context', context: { used: 2, groups: [] } });
+  assert.deepEqual(rewindPlan(t, 'u2'), { at: 2, text: 'two', images: 1, messages: 1, replies: 1, tools: 1 });
+  assert.equal(rewindPlan(t, 'nope'), null);
+  assert.equal(rewindPlan(t, null), null);
+  const r = applyEvent(t, { type: 'rewound', uuid: 'u2', files: 1 });
+  assert.deepEqual(r.items.map((i) => i.kind), ['user', 'assistant', 'note']);
+  assert.equal(r.items.at(-1).text, 'Rewound to here. The conversation after this point is gone. 1 file was restored.');
+  assert.deepEqual(r.tools, {});
+  assert.deepEqual(r.contextTurns, [1]);
+  assert.equal(applyEvent(t, { type: 'rewound', uuid: 'nope' }), t);
+  assert.match(rewoundNote({ files: null }), /Files on disk were not changed/);
+  assert.match(rewoundNote({ files: 0 }), /No file needed restoring/);
+  assert.match(rewoundNote({ files: 3 }), /3 files were restored/);
+  assert.deepEqual(filePreview({ canRewind: true, filesChanged: ['C:\\ws\\a\\b.txt', 'D:\\x.txt'], insertions: 2 }, { root: 'C:\\ws' }), { canRewind: true, files: ['a/b.txt', 'D:\\x.txt'], insertions: 2, deletions: 0, error: null });
+  assert.equal(filePreview(null).canRewind, false);
 });

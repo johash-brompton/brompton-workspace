@@ -27,6 +27,7 @@ import {
   todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, pastedImageItems,
   MODEL_CHOICES, EFFORT_CHOICES, MODE_CHOICES, modelLabel,
   nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW,
+  contextLevel, contextBanner, contextInsights, formatTokens, toolCallCounts, rewindPlan,
 } from './chat-model.js';
 import { createBubbles } from './chat-bubbles.js';
 import { setCover } from './office-anchors.js';
@@ -503,10 +504,28 @@ function buildPanel(id) {
   const locateBtn = h('button', { type: 'button', class: 'chat-icon chat-locate', 'aria-label': "Show this chat's Brommie in the Office", title: 'Follow its Brommie', onclick: () => locateBrommie(id) }, '⌖');
   const stopBtn = h('button', { type: 'button', class: 'chat-btn chat-stop', title: 'End this chat. Closing the panel does not.', onclick: () => stop(id) }, 'Stop');
   const closeBtn = h('button', { type: 'button', class: 'chat-icon', 'aria-label': 'Close panel. The chat keeps running.', title: 'Close. The chat keeps running.', onclick: () => hide(id) }, '✕');
-  const head = h('header', { class: 'chat-win-head' }, dot, title, planTag, modelChip, h('span', { class: 'chat-spacer' }), c.draft || id === HISTORY_ID ? null : locateBtn, stopBtn, closeBtn);
+  // Phase 8: the context ring. It fills as the chat uses its window, yellow from 50%, red from 85%,
+  // and opens the full breakdown with insights.
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ring.setAttribute('viewBox', '0 0 20 20');
+  ring.setAttribute('aria-hidden', 'true');
+  ring.innerHTML = '<circle class="track" cx="10" cy="10" r="8"/><circle class="fill" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="50.27"/>';
+  const ctxPct = h('span');
+  const ctxPop = h('div', { class: 'chat-ctx-pop hidden', role: 'dialog', 'aria-label': 'Context window', tabindex: '-1' });
+  const ctxBtn = h('button', { type: 'button', class: 'chat-ctx hidden', 'aria-expanded': 'false', 'aria-haspopup': 'dialog' }, ring, ctxPct);
+  const setCtxOpen = (open) => {
+    ctxPop.classList.toggle('hidden', !open);
+    ctxBtn.setAttribute('aria-expanded', String(open));
+    if (open) { drawContext(ctxPop, chats.get(id)); ctxPop.focus(); }
+  };
+  ctxBtn.onclick = () => setCtxOpen(ctxPop.classList.contains('hidden'));
+  ctxPop.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setCtxOpen(false); ctxBtn.focus(); } });
+  el.addEventListener('pointerdown', (ev) => { if (!ctxPop.classList.contains('hidden') && !ctxPop.contains(ev.target) && !ctxBtn.contains(ev.target)) setCtxOpen(false); });
+  const banner = h('div', { class: 'chat-ctx-banner hidden', role: 'note' });
+  const head = h('header', { class: 'chat-win-head' }, dot, title, c.draft || id === HISTORY_ID ? null : ctxBtn, planTag, modelChip, h('span', { class: 'chat-spacer' }), c.draft || id === HISTORY_ID ? null : locateBtn, stopBtn, closeBtn);
   const body = h('div', { class: 'chat-win-body' });
   const grip = h('div', { class: 'chat-resize', 'aria-hidden': 'true' });
-  el.append(head, live, body, grip);
+  el.append(head, banner, ctxPop, live, body, grip);
   el.addEventListener('pointerdown', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); }, true);
   // Tabbing into a panel brings it to the front too, so the focused panel is never under another.
   el.addEventListener('focusin', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); });
@@ -528,6 +547,22 @@ function buildPanel(id) {
     modelChip.classList.toggle('hidden', !cc.t.model);
     planTag.classList.toggle('hidden', cc.draft || cc.t.permissionMode !== 'plan');
     stopBtn.classList.toggle('hidden', cc.draft || id === HISTORY_ID || cc.t.state === 'stopped');
+    // Rewind buttons show only while the chat is idle (CSS hides them on a busy panel).
+    el.classList.toggle('chat-busy', Boolean(cc.draft) || cc.t?.state !== 'idle');
+    const ctx = cc.t?.context;
+    ctxBtn.classList.toggle('hidden', !ctx);
+    if (ctx) {
+      const pct = Math.round(ctx.pct);
+      ctxBtn.className = `chat-ctx ${contextLevel(pct)}`;
+      ring.lastChild.setAttribute('stroke-dashoffset', String(50.27 * (1 - Math.min(100, pct) / 100)));
+      ctxPct.textContent = `${pct}%`;
+      ctxBtn.setAttribute('aria-label', `Context window: ${formatTokens(ctx.used)} of ${formatTokens(ctx.max)} tokens used, ${pct} percent. Open the breakdown.`);
+      ctxBtn.title = 'How full the context window is';
+      const b = contextBanner(ctx);
+      banner.className = `chat-ctx-banner ${b ? b.tone : 'hidden'}`;
+      banner.textContent = b ? `⚠ ${b.text}` : '';
+      if (!ctxPop.classList.contains('hidden') && ctxPop.dataset.key !== `${cc.t.lastSeq}`) drawContext(ctxPop, cc);
+    } else banner.className = 'chat-ctx-banner hidden';
   };
   if (id === HISTORY_ID) Object.assign(v, historyBody(body));
   else if (c.draft) Object.assign(v, draftBody(id, body));
@@ -577,7 +612,9 @@ function chatBody(id, body) {
       set: (change) => configure(id, change),
     },
   });
-  body.append(list, pendingBox, todos.el, composer.el);
+  const rewindBox = h('div', { class: 'chat-rw-box hidden' });
+  const rewinder = rewindDialog(id, rewindBox, composer);
+  body.append(list, rewindBox, pendingBox, todos.el, composer.el);
   let nodes = []; // [{ sig, el }] for the drawn window
   let earlier = null;
   let start = null; // index of the first drawn view item
@@ -615,7 +652,7 @@ function chatBody(id, body) {
     for (let i = 0; i < items.length; i += 1) {
       const sig = signature(items[i]);
       if (nodes[i]?.sig === sig) continue;
-      const el = itemNode(items[i]);
+      const el = itemNode(items[i], id);
       if (nodes[i]) nodes[i].el.replaceWith(el);
       else drawn.append(el);
       nodes[i] = { sig, el };
@@ -624,9 +661,11 @@ function chatBody(id, body) {
     renderPending(id, pendingBox, c.t.pending);
     todos.update(todoList(c.t));
     composer.update(c.t);
+    // A rewind is offered only on an idle chat; a new turn closes an open dialog.
+    if (rewinder.isOpen() && c.t.state !== 'idle') rewinder.close();
     if (nearBottom) list.scrollTop = list.scrollHeight;
   }
-  return { render, focusInput: composer.focus };
+  return { render, focusInput: composer.focus, openRewind: rewinder.open };
 }
 
 // The task list for the current work: a one-line summary that opens into the full list.
@@ -658,17 +697,21 @@ function todoStrip() {
 
 function signature(item) {
   if (item.kind === 'group') return `g:${item.tools.map((t) => `${t.id}:${t.status}`).join(',')}`;
-  if (item.kind === 'tool') return `t:${item.id}:${item.status}:${(item.children || []).map((c) => c.status[0]).join('')}:${item.said?.length || 0}`;
+  if (item.kind === 'tool') return `t:${item.id}:${item.status}:${(item.children || []).map((c) => c.status[0]).join('')}:${item.said?.length || 0}:${item.hooks?.length || 0}`;
   if (item.kind === 'user') return `u:${item.text.length}:${item.images || 0}:${item.text.slice(-16)}`;
   if (item.kind === 'result') return `r:${item.durationMs}:${item.isError}`;
   return `${item.kind}:${item.live ? 1 : 0}:${item.text?.length}:${item.text?.slice(-16)}`;
 }
 
-function itemNode(item) {
+function itemNode(item, id = null) {
   if (item.kind === 'user') {
-    return h('div', { class: 'chat-msg-user' },
+    const msg = h('div', { class: 'chat-msg-user' },
       item.images ? h('span', { class: 'chat-img-count', text: `🖼 ${item.images} image${item.images === 1 ? '' : 's'}` }) : null,
       item.text);
+    // Phase 8: rewind to here. Only messages sent in this panel carry the uuid the engine needs.
+    if (!item.uuid || !id) return msg;
+    const btn = h('button', { type: 'button', class: 'chat-rewind', 'data-uuid': item.uuid, 'aria-label': 'Rewind to this message', title: 'Rewind to here', onclick: () => views.get(id)?.openRewind?.(item.uuid) }, '↶');
+    return h('div', { class: 'chat-user-row' }, btn, msg);
   }
   if (item.kind === 'assistant') {
     const el = h('div', { class: 'chat-msg-ai' });
@@ -700,11 +743,16 @@ function toolCard(tool, { compact = false } = {}) {
     h('span', { class: 'chat-tool-arg', text: toolSummary(tool.name, tool.input, { root: workspaceRoot }) }),
     meta);
   const card = h('div', { class: `chat-tool${tool.status === 'denied' || tool.status === 'error' ? ' denied' : ''}` }, row);
+  // Phase 8: what a hook said on this call, word for word, always visible (even on a compact card).
+  const hooks = tool.hooks || [];
+  for (const hk of hooks) card.append(hookNode(hk, tool.name));
   let bodyEl = null;
   const isShell = tool.name === 'Bash' || tool.name === 'PowerShell';
   const kids = tool.children || [];
   if (kids.length) meta.prepend(h('span', { class: 'chat-sub-count', text: `${kids.length} step${kids.length === 1 ? '' : 's'} ` }));
-  const openByDefault = !compact && (diff || (isShell && tool.result) || tool.status === 'denied' || tool.status === 'error' || (kids.length && tool.status === 'running'));
+  // A hook's deny already says why, so the error text that repeats it stays folded.
+  const hookDenied = hooks.some((hk) => hk.decision === 'deny' || hk.decision === 'block');
+  const openByDefault = !compact && (diff || (isShell && tool.result && !hookDenied) || ((tool.status === 'denied' || tool.status === 'error') && !hookDenied) || (kids.length && tool.status === 'running'));
   const build = () => {
     if (kids.length || tool.said) {
       // A subagent's steps, nested under the lead's call as its helper stands by the lead in the Office.
@@ -741,6 +789,131 @@ function toolCard(tool, { compact = false } = {}) {
   if (openByDefault) toggle(true);
   return card;
 }
+
+// ---------- Later tier (Phase 8) ----------
+
+const HOOK_TAGS = { deny: 'Hook denied', block: 'Hook blocked', ask: 'Hook asked', allow: 'Hook allowed', note: 'Hook said', error: 'Hook failed' };
+
+function hookNode(hk, toolName) {
+  const tone = hk.decision === 'block' ? 'deny' : hk.decision;
+  return h('div', { class: 'chat-hook' },
+    h('div', { class: 'chat-hook-head' },
+      h('span', { class: `chat-hook-tag ${tone}`, text: HOOK_TAGS[hk.decision] || 'Hook said' }),
+      h('span', { text: `${hk.event || 'Tool'} hook on ${toolName}` })),
+    hk.text ? h('div', { class: 'chat-hook-said', text: hk.text }) : null);
+}
+
+const CTX_COLOURS = { conversation: 'var(--chat-ctx-conv)', instructions: 'var(--chat-ctx-mem)', tools: 'var(--chat-ctx-tools)', skills: 'var(--chat-ctx-skills)', other: 'var(--text-muted)' };
+
+/** The context popup: the full breakdown, grouped, then insights. Redrawn when a new reading arrives. */
+function drawContext(pop, c) {
+  const t = c?.t;
+  const ctx = t?.context;
+  pop.dataset.key = String(t?.lastSeq || '');
+  if (!ctx) { pop.replaceChildren(h('p', { class: 'chat-note muted', text: 'The breakdown appears after the first reply.' })); return; }
+  const pct = (n) => (ctx.max ? (n / ctx.max) * 100 : 0);
+  const share = (n) => (ctx.used ? `${Math.round((n / ctx.used) * 100)}%` : '');
+  const top = h('div', { class: 'chat-ctx-top' },
+    h('span', { class: 'chat-ctx-big', text: `${Math.round(ctx.pct)}%` }),
+    h('span', { class: 'chat-ctx-of', text: `${formatTokens(ctx.used)} of ${formatTokens(ctx.max)} tokens used` }),
+    ctx.model ? h('span', { class: 'chat-ctx-model', text: modelLabel(ctx.model) || ctx.model }) : null);
+  const stack = h('div', { class: 'chat-ctx-stack', 'aria-hidden': 'true' },
+    ...ctx.groups.map((g) => h('i', { style: `width:${pct(g.tokens)}%;background:${CTX_COLOURS[g.id] || CTX_COLOURS.other}` })),
+    ctx.reserve ? h('i', { class: 'res', style: `width:${pct(ctx.reserve)}%` }) : null);
+  const wrap = h('div', { class: 'chat-ctx-stack-wrap' }, stack, ctx.compactAt ? h('span', { class: 'chat-ctx-tick', style: `left:${pct(ctx.compactAt)}%`, title: 'Compaction starts here' }) : null);
+  const scale = h('div', { class: 'chat-ctx-scale' }, h('span', { text: '0' }), h('span', { text: ctx.compactAt ? `compacts at ${formatTokens(ctx.compactAt)}` : 'auto-compact is off' }), h('span', { text: formatTokens(ctx.max) }));
+  const group = (g, { swatch, n = g.tokens, p = share(g.tokens), open = false } = {}) => {
+    const items = (g.items || []).filter((i) => i.tokens > 0);
+    const summary = h('summary', {},
+      h('span', { class: 'chat-ctx-sw', style: swatch }),
+      h('span', { class: 'chat-ctx-nm' }, h('b', { text: g.label }), g.note ? h('small', { text: g.note }) : null),
+      h('span', { class: 'chat-ctx-n', text: formatTokens(n) }),
+      h('span', { class: 'chat-ctx-p', text: p }));
+    const list = h('div', { class: 'chat-ctx-items' }, ...items.flatMap((i) => [h('span', { class: i.indent ? 'indent' : '', text: i.label }), h('span', { text: formatTokens(i.tokens) })]));
+    if (g.hint) list.append(h('span', { class: 'hint', text: g.hint }));
+    return h('details', { class: `chat-ctx-grp${items.length || g.hint ? '' : ' flat'}`, open }, summary, list);
+  };
+  const groups = ctx.groups.map((g, n) => group(g, { swatch: `background:${CTX_COLOURS[g.id] || CTX_COLOURS.other}`, open: n === 0 }));
+  if (ctx.reserve) groups.push(group({ label: 'Kept free for compaction', note: 'Room Claude Code needs to write the summary', tokens: ctx.reserve, hint: ctx.compactAt ? `When the used part reaches ${formatTokens(ctx.compactAt)}, Claude Code replaces older messages with a summary so the chat can go on.` : '' }, { swatch: 'background:repeating-linear-gradient(45deg,var(--border-strong) 0 2px,transparent 2px 4px)', p: '' }));
+  if (ctx.deferred?.tokens) groups.push(group({ label: 'Not loaded yet', note: 'Tools listed by name, loaded only when Claude needs one', tokens: ctx.deferred.tokens, items: ctx.deferred.items, hint: `Not counted in the ${formatTokens(ctx.used)}. Using one of them adds its share.` }, { swatch: 'border:1px dashed var(--border-strong)', p: '' }));
+  groups.push(h('div', { class: 'chat-ctx-free' }, h('span'), h('span', { text: 'Free' }), h('span', { class: 'chat-ctx-n', text: formatTokens(ctx.free) }), h('span')));
+  const insights = contextInsights(ctx, { turns: t.contextTurns, cache: t.cache, compactions: t.compactions, toolCounts: toolCallCounts(t) });
+  const icon = { rate: '↗', setup: '⚖', tool: '⌗', cache: '⚡', compact: '⟲' };
+  const ins = h('ul', { class: 'chat-ctx-ins' }, ...insights.map((i) => h('li', { class: i.tone },
+    h('span', { class: 'ic', 'aria-hidden': 'true', text: icon[i.id] || '•' }),
+    h('span', {}, h('b', { text: i.title }), i.text ? ` ${i.text}` : ''))));
+  pop.replaceChildren(top, wrap, scale,
+    h('div', { class: 'chat-ctx-sec', text: 'Where it goes' }), ...groups,
+    h('div', { class: 'chat-ctx-sec', text: 'Insights' }), ins,
+    h('div', { class: 'chat-ctx-foot', text: "Updated after each reply from Claude Code's own count. Tools, skills and memory are the same for every chat started in this workspace." }));
+}
+
+/**
+ * The rewind dialog, above the composer like an approval. Nothing on disk changes until the developer
+ * presses the button, and the button says whether files are restored.
+ */
+function rewindDialog(id, box, composer) {
+  let uuid = null;
+  const close = () => { uuid = null; box.replaceChildren(); box.classList.add('hidden'); views.get(id)?.el.querySelectorAll('.chat-user-row.target').forEach((r) => r.classList.remove('target')); };
+  async function open(target) {
+    const c = chats.get(id);
+    const plan = c && rewindPlan(c.t, target);
+    if (!plan || c.t.state !== 'idle') return;
+    uuid = target;
+    const parts = [plural(plan.messages, 'message') + ' of yours', plural(plan.replies, 'reply', 'replies'), plural(plan.tools, 'tool call')].filter((s) => !s.startsWith('0 '));
+    const conv = h('input', { type: 'radio', name: `rw-${id}`, value: 'conv' });
+    const files = h('input', { type: 'radio', name: `rw-${id}`, value: 'files', disabled: true });
+    const fileNote = h('small', { text: 'Checking which files changed…' });
+    const fileList = h('ul', { class: 'chat-rw-files' });
+    const go = h('button', { type: 'button', class: 'chat-btn primary', text: 'Rewind the conversation' });
+    const err = h('div', { class: 'chat-rw-err hidden', role: 'alert' });
+    const label = () => { go.textContent = files.checked ? `Rewind and restore ${plural(fileList.children.length, 'file')}` : 'Rewind the conversation'; };
+    conv.checked = true;
+    conv.onchange = files.onchange = label;
+    box.replaceChildren(h('div', { class: 'chat-rw', role: 'dialog', 'aria-label': 'Rewind' },
+      h('div', { class: 'chat-rw-title', text: 'Rewind to this message?' }),
+      h('div', { class: 'chat-rw-what', text: `${parts.length ? `This removes ${parts.join(', ')}. ` : ''}Your message comes back into the box so you can change it.${plan.images ? ' Pasted images are not put back.' : ''}` }),
+      h('label', { class: 'chat-rw-choice' }, conv, h('span', {}, h('b', { text: 'Conversation only' }), h('small', { text: 'The agent forgets what came after. Files on disk stay as they are now.' }))),
+      h('label', { class: 'chat-rw-choice' }, files, h('span', {}, h('b', { text: 'Conversation and files' }), fileNote, fileList)),
+      h('div', { class: 'chat-rw-warn', text: 'Shell commands are not undone: anything Bash changed, and edits made by subagents, stay as they are.' }),
+      err,
+      h('div', { class: 'chat-rw-row' }, h('span', { class: 'chat-spacer' }), h('button', { type: 'button', class: 'chat-btn', text: 'Cancel', onclick: close }), go)));
+    box.classList.remove('hidden');
+    box.querySelector('.chat-rw').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); composer.focus(); } });
+    views.get(id)?.el.querySelector(`.chat-rewind[data-uuid="${CSS.escape(target)}"]`)?.closest('.chat-user-row')?.classList.add('target');
+    conv.focus();
+    go.onclick = async () => {
+      go.disabled = true;
+      err.classList.add('hidden');
+      try {
+        const res = await api(`/api/chats/${id}/rewind`, { method: 'POST', body: { uuid: target, files: files.checked === true } });
+        close();
+        composer.setText(res.text || plan.text);
+      } catch (e) {
+        err.textContent = e.message;
+        err.classList.remove('hidden');
+        go.disabled = false;
+      }
+    };
+    try {
+      const { preview } = await api(`/api/chats/${id}/rewind/preview`, { method: 'POST', body: { uuid: target } });
+      if (uuid !== target) return;
+      if (!preview.canRewind) fileNote.textContent = `Not available: ${preview.error || 'this chat has no file history for that message'}. A chat opened from History keeps file history only from when it was opened here.`;
+      else if (!preview.files.length) fileNote.textContent = 'No file was changed by Write or Edit since then.';
+      else {
+        fileNote.textContent = `Also puts back the ${plural(preview.files.length, 'file')} that Write and Edit changed since then (+${preview.insertions} −${preview.deletions} lines):`;
+        fileList.replaceChildren(...preview.files.slice(0, 20).map((f) => h('li', { text: f })));
+        if (preview.files.length > 20) fileList.append(h('li', { class: 'muted', text: `and ${preview.files.length - 20} more` }));
+        files.disabled = false;
+      }
+    } catch (e) {
+      if (uuid === target) fileNote.textContent = `Not available: ${e.message}`;
+    }
+  }
+  return { open, close, isOpen: () => uuid != null };
+}
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // Approval dialogs in the panel (Phase 4). One card per parked request, oldest first. Keys work when
 // the card has focus (Alt+A, Tab or a click): 1 Allow once, 2 Allow for this chat, 3 Deny (then
@@ -1036,6 +1209,13 @@ function makeComposer(id, { onSend, placeholder = 'Reply, type / for skills, @ f
   return {
     el,
     focus: () => ta.focus(),
+    /** Puts text back in the box (after a rewind) with the caret at the end. */
+    setText(text) {
+      ta.value = String(text || '');
+      grow();
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    },
     update(t) {
       running = t.state === 'running' || t.state === 'waiting';
       const stopped = t.state === 'stopped';
