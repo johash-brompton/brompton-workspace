@@ -70,3 +70,20 @@ test('an empty workspace still yields a drawable shape', () => {
   assert.deepEqual(d.rules, []);
   assert.deepEqual(d.security, []);
 });
+
+test('changedSlices names only the board slices that differ', async () => {
+  const { changedSlices, SLICES } = await import('./public/office/office-data.js');
+  const a = buildOfficeData({ overview, security });
+  assert.deepEqual(changedSlices(null, a), SLICES, 'the first load paints everything');
+  assert.deepEqual(changedSlices(a, buildOfficeData({ overview, security })), [], 'same data repaints nothing');
+  const answered = structuredClone(overview);
+  answered.tickets[1].manifest.openPoQuestionsCount = 1; // a PO question was answered
+  answered.serverTime = '2026-11-13T12:05:00.000Z'; // the timestamp alone never counts as a change
+  assert.deepEqual(changedSlices(a, buildOfficeData({ overview: answered, security })), ['tickets']);
+  const drifted = structuredClone(overview);
+  drifted.wiki.files[1].status = 'drifted';
+  assert.deepEqual(changedSlices(a, buildOfficeData({ overview: drifted, security })), ['wiki']);
+  const scanned = structuredClone(security);
+  scanned.repos[0].tiers = { P0: 2 };
+  assert.deepEqual(changedSlices(a, buildOfficeData({ overview, security: scanned })), ['security']);
+});

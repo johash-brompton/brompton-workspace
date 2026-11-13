@@ -4,7 +4,7 @@ import { FLOOR, ROOM_ORDER, buildRooms } from './public/office/office-layout.js'
 import {
   ZOOM_MIN, ZOOM_MAX, PITCH_DEFAULT, PITCH_MIN, PITCH_MAX, TARGET_Y, PAN_MARGIN,
   normQuarter, yawForQuarter, viewDir, screenAxes, frustumHalf, clampZoom, clampPitch, clampTarget,
-  panByPixels, panByKeys, zoomAtCursor, frameRoom, visibleFootprint, angleDelta, ease, wallStands, platePose,
+  panByPixels, panByKeys, zoomAtCursor, frameRoom, visibleFootprint, angleDelta, ease, wallStands,
   roomForKey, parseSavedView, serializeView,
 } from './public/office/office-camera.js';
 
@@ -157,26 +157,6 @@ test('the two outer walls facing the camera drop, the other two stand', () => {
   assert.deepEqual(standing(1), ['front', 'left']);
   assert.deepEqual(standing(2), ['front', 'right']);
   assert.deepEqual(standing(3), ['back', 'right']);
-});
-
-test('floor plates turn with the view and stay inside their room', () => {
-  for (const id of ROOM_ORDER) {
-    const r = rooms[id];
-    const base = { x: r.cx, z: r.door === 'back' ? r.z1 - 0.62 : r.z0 + 0.62 };
-    const Wp = 3.6, Hp = 0.9;
-    for (const q of [0, 1, 2, 3]) {
-      const p = platePose(r, base, Wp, Hp, q);
-      assert.ok(near(p.rotY, q * (Math.PI / 2)));
-      const along = q % 2 ? 'z' : 'x';
-      const halfX = along === 'x' ? Wp / 2 : Hp / 2, halfZ = along === 'x' ? Hp / 2 : Math.min(Wp / 2, (r.z1 - r.z0) / 2);
-      assert.ok(p.x - halfX >= r.x0 - 1e-9 && p.x + halfX <= r.x1 + 1e-9, `${id} q${q} x inside`);
-      assert.ok(p.z - halfZ >= r.z0 - 1e-9 && p.z + halfZ <= r.z1 + 1e-9, `${id} q${q} z inside`);
-    }
-  }
-  // Odd quarters lay the plate on the camera's side of the room.
-  const r = rooms.refine, base = { x: r.cx, z: r.z1 - 0.62 };
-  assert.ok(platePose(r, base, 3.6, 0.9, 1).x > r.cx);
-  assert.ok(platePose(r, base, 3.6, 0.9, 3).x < r.cx);
 });
 
 test('number keys 1–8 map to rooms in floor-plan order', () => {

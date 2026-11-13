@@ -43,6 +43,7 @@ import {
 import { handleTodoApi } from '../todos/routes.mjs';
 import { createPrService } from './github-prs.mjs';
 import { loadSecurityOverview } from './security-baseline.mjs';
+import { buildOfficeData } from './public/office/office-data.js';
 import { getStatus as getSecBaselineStatus } from '../scripts/sec-baseline.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1681,6 +1682,18 @@ const server = http.createServer(async (req, res) => {
         agentState: getAgentState(),
         ...wikiAndLayer3,
       });
+    }
+
+    // 2a. Office tab board data (DASH-1 Phase 5): the same ticket, wiki and security readers as
+    // /api/overview and /api/security, shaped for the room boards. No GitHub release check here, so the
+    // view can refetch it on every workspace change.
+    if (req.method === 'GET' && pathname === '/api/office') {
+      const [tickets, wikiAndLayer3, security] = await Promise.all([
+        listAllTickets(),
+        loadWikiAndLayer3Health(),
+        loadSecurityOverview({ workspaceRoot: WORKSPACE_ROOT, workDir: SCRATCH_WORK_DIR, versionStatus: null }),
+      ]);
+      return sendJson(res, 200, buildOfficeData({ overview: { serverTime: new Date().toISOString(), tickets, ...wikiAndLayer3 }, security }));
     }
 
     // 2b. Live agent sessions (Cursor hooks + bot runs)

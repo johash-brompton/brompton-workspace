@@ -1,11 +1,10 @@
 // Agent Office scene (DASH-1): renderer, iso camera, lights, theme materials and the building shell
-// (floor plate, corridor, room floors, floor name plates, outer walls, glass partitions).
+// (floor plate, corridor, room floors, outer walls, glass partitions). Room names show as a hover hologram (office-hologram.js).
 // Phase 3: textured PBR surfaces (office-materials.js), a ceiling light panel per room, a low sun through
 // the back-left windows, contact shadows, window light and screen spill on the floor.
 
 import { FLOOR, CORRIDOR, DOOR_HALF, ROLES } from './office-layout.js';
-import { F, fit } from './office-displays.js';
-import { PITCH_DEFAULT, TARGET_Y, frustumHalf, viewDir, yawForQuarter, wallStands, platePose } from './office-camera.js';
+import { PITCH_DEFAULT, TARGET_Y, frustumHalf, viewDir, yawForQuarter, wallStands } from './office-camera.js';
 import { frostedBandTexture, softRectTexture } from './office-materials.js';
 import { OFFICE_RENDER, tuneLightsChunk } from './office-quality.js';
 
@@ -17,7 +16,6 @@ export const PAL = {
     fabric: 0x353c4a, screen: 0x0d1014, paper: 0xdfe3ea, wood: 0x5a4636, anodised: 0x2b3038, rubber: 0x1a1d22, leather: 0x4a3328,
     exposure: 1.2, env: 0.45, hemi: 0.5, key: 2.0, panel: 2.4, panelActive: 6, bg: 0x0f1216,
     window: 0x2a3a5c, windowOpacity: 0.55, windowGlow: 0x24324f, pool: 0.16, spill: 0.22, contact: 0.5, contactSoft: 0.28,
-    plateText: 'rgba(242,244,247,0.82)', plateMuted: 'rgba(180,186,196,0.55)',
   },
   light: {
     slab: 0xe4e7ec, slabSide: 0xcfd4dc, floor: 0xe2e4e8, rug: 0xeceff3, corridor: 0xd8dbe0, wall: 0xe9ebef, wallTop: 0xdfe3e9,
@@ -25,7 +23,6 @@ export const PAL = {
     fabric: 0xd6dbe3, screen: 0x12161c, paper: 0xffffff, wood: 0xc4a47c, anodised: 0x454c57, rubber: 0x2a2e35, leather: 0x8c6a52,
     exposure: 0.82, env: 0.45, hemi: 0.55, key: 1.5, panel: 0.9, panelActive: 2.6, bg: 0xeef0f3,
     window: 0xcfdcf0, windowOpacity: 0.85, windowGlow: 0x9fb6dc, pool: 0.28, spill: 0.1, contact: 0.3, contactSoft: 0.16,
-    plateText: 'rgba(18,22,28,0.78)', plateMuted: 'rgba(75,84,98,0.6)',
   },
 };
 
@@ -205,23 +202,18 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY; parent.add(g);
     rbox(w + 0.08, h + 0.08, 0.06, frame, 0, -(h + 0.08) / 2, 0, 0.03, { parent: g });
     const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-    add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), 0, 0, 0.032, { parent: g, cast: false });
+    ctx.board(add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), 0, 0, 0.032, { parent: g, cast: false }), tex);
     return g;
   }
+
+  // Boards a click can open a view from (office-view.js). They stay out of the static merge.
+  ctx.boards = [];
+  ctx.board = (mesh, tex) => { mesh.userData.board = tex; ctx.boards.push(mesh); return mesh; };
 
   Object.assign(ctx, {
     renderer, scene, camera, view, CENTER, CAMERA_YAW: yaw0, key,
     M, glow, world, add, rbox, cyl, screenMesh, placeCamera, contact, spill, windowPool, decals,
     setTheme(t) { ctx.theme = t === 'light' ? 'light' : 'dark'; applyTheme(); displays.redrawAll(); },
-    // Turn the floor name plates so they read upright from this quarter.
-    setQuarter(q) {
-      for (const r of Object.values(rooms)) {
-        if (!r.plate) continue;
-        const p = platePose(r, r.plate.base, r.plate.W, r.plate.H, q);
-        r.plate.pivot.position.set(p.x, 0.026, p.z);
-        r.plate.pivot.rotation.y = p.rotY;
-      }
-    },
     // Lower the outer walls that face the camera (and anything hung on them), raise the others.
     updateWalls(dt, reduced = false) {
       for (const wall of ctx.walls) {
@@ -269,32 +261,6 @@ function buildShell(ctx) {
     world.add(r.panel);
   }
   add(new THREE.Mesh(new THREE.BoxGeometry(FW - 1, 0.012, 0.04), glow(0x2f5bd8, 0.5)), FW / 2, 0.02, CORRIDOR.z, { cast: false });
-
-  // Floor name plates: the room's name set into its floor, just inside the door, so nothing floats over the view.
-  for (const r of Object.values(rooms)) {
-    const W = r.id === 'lounge' ? 3.2 : 3.6, H = r.id === 'lounge' ? 0.8 : 0.9;
-    const tex = displays.display(W, H, 300, (g, w, h) => {
-      const p = PAL[ctx.theme];
-      g.fillStyle = ROLES[r.role].accent; g.beginPath(); g.arc(h * 0.17, h * 0.36, h * 0.07, 0, Math.PI * 2); g.fill();
-      let size = Math.round(h * 0.34);
-      g.letterSpacing = `${Math.round(h * 0.04)}px`; g.font = F(600, size);
-      while (g.measureText(r.name.toUpperCase()).width > w - h * 0.45 && size > 10) { size -= 2; g.font = F(600, size); }
-      g.fillStyle = p.plateText;
-      g.fillText(r.name.toUpperCase(), h * 0.32, h * 0.5);
-      g.letterSpacing = '0px'; g.font = F(400, h * 0.17, true); g.fillStyle = p.plateMuted;
-      g.fillText(fit(g, r.skills, w - h * 0.45), h * 0.33, h * 0.84);
-    });
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
-    plate.rotation.x = -Math.PI / 2;
-    const pivot = new THREE.Group();
-    pivot.add(plate);
-    let z = r.door === 'back' ? r.z1 - 0.62 : r.z0 + 0.62;
-    let x = Math.min(r.x1 - W / 2 - 0.15, Math.max(r.x0 + W / 2 + 0.15, r.door === 'back' ? r.cx : r.x0 + W / 2 + 0.25));
-    if (r.id === 'lounge') { x = 21.9; z = r.z1 - 0.5; } // the lounge's corridor side holds the TV, so its name sits by the front glass
-    pivot.position.set(x, 0.026, z);
-    world.add(pivot);
-    r.plate = { pivot, base: { x, z }, W, H };
-  }
 
   // Four outer walls with windows. Each sits in its own group so it can lower when it faces the camera
   // (ctx.updateWalls); from the approved quarter only the back and left walls stand, as in the mockup.

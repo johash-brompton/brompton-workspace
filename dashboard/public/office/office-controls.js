@@ -19,9 +19,17 @@ const storage = {
   set(v) { try { window.localStorage.setItem(STORE_KEY, v); } catch { /* private window or blocked storage */ } },
 };
 
+/** The tooltip for a board link (office-displays.js regions). */
+export function linkTitle(link) {
+  if (link.ticket) return `Open ${link.ticket}`;
+  if (link.wiki) return `Open ${link.wiki.replace(/^\.wiki\//, '')} in the Knowledge base`;
+  if (link.view) return `Open the ${link.view[0].toUpperCase()}${link.view.slice(1)} view`;
+  return '';
+}
+
 const editable = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
-export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pickBrommie, followTarget }) {
+export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pickBrommie, followTarget, boardLink = () => null, openLink = () => {} }) {
   const { view, renderer, CENTER } = ctx;
   const canvas = renderer.domElement;
   const $ = (id) => panel.querySelector(`#${id}`);
@@ -146,7 +154,6 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
     view.quarter = normQuarter(view.quarter + step);
     const yaw = yawForQuarter(view.quarter);
     view.goalYaw += angleDelta(view.goalYaw, yaw); // keep the angle continuous so the turn takes the short way
-    ctx.setQuarter(view.quarter);
   }
   function zoomBy(factor, ndc = { x: 0, y: 0 }) {
     const z = zoomAtCursor(goalState(), view.goalZoom * factor, ndc);
@@ -206,7 +213,9 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
       return;
     }
     hovered = pickRoom(ev);
-    panel.querySelector('.office-stage')?.classList.toggle('hover', Boolean(hovered) && hovered !== focused);
+    const link = boardLink(ev);
+    panel.querySelector('.office-stage')?.classList.toggle('hover', Boolean(link) || (Boolean(hovered) && hovered !== focused));
+    canvas.title = link ? linkTitle(link) : '';
   });
   function endPointer(ev) {
     pointers.delete(ev.pointerId);
@@ -226,6 +235,8 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
     const wasDrag = drag?.moved;
     drag = null;
     if (wasDrag || ev.detail > 1) return;
+    const link = boardLink(ev);
+    if (link) { openLink(link); return; } // a board's ticket chip or number opens the view that owns it
     const r = pickRoom(ev);
     if (r) focusRoom(r);
   });
@@ -291,7 +302,6 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
     view.zoom = view.goalZoom = saved.zoom;
     view.quarter = saved.quarter;
     view.yaw = view.goalYaw = yawForQuarter(saved.quarter);
-    ctx.setQuarter(saved.quarter);
     atOverview = saved.quarter === 0 && saved.zoom === 1 && saved.target.x === CENTER.x && saved.target.z === CENTER.z;
   }
   let lastSaved = '', saveT = 0;
