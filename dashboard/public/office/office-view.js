@@ -5,10 +5,10 @@
 // `?officeDemo=1` plays the scripted run from the approved mockup instead, for screenshots and tests.
 
 import { ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
-import { castAgents, castChanged, standPoint, regionAt, laneFor, separation, agentCard } from './office-agents.js';
+import { castAgents, castChanged, standPoint, regionAt, laneFor, separation, agentCard, highlightFor } from './office-agents.js';
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 import { createRoomHolograms } from './office-hologram.js';
-import { setLocator } from './office-anchors.js';
+import { setLocator, coverRects, freeCentreX } from './office-anchors.js';
 
 const panel = document.getElementById('view-office');
 const PARAMS = new URLSearchParams(window.location.search);
@@ -134,6 +134,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   const R = Object.values(rooms);
   // ---------- Brommie ----------
   const robots = [];
+  const ringGeo = new THREE.RingGeometry(0.62, 0.78, 40);
   function makeBrommie(role, scale, detail = 'full') {
     const rm = createAgentRobotMesh(THREE, { theme: ctx.theme, accent: ROLES[role].accent, prop: ROLES[role].prop, detail });
     const holder = new THREE.Group();
@@ -144,9 +145,15 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02 / scale;
     shadow.userData.noPick = true;
     holder.add(shadow);
+    // Focus ring (DASH-2 Phase 5): shown under the Brommie and helpers of the focused chat panel.
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: ROLES[role].accent, transparent: true, opacity: 0.85, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03 / scale;
+    ring.userData.noPick = true;
+    ring.visible = false;
+    holder.add(ring);
     scene.add(holder);
     ctx.tuneLights(holder);
-    const bot = { rm, holder, shadow, role, path: [], speed: 2.4, yaw: 0, goalYaw: 0 };
+    const bot = { rm, holder, shadow, ring, role, path: [], speed: 2.4, yaw: 0, goalYaw: 0 };
     holder.userData.bot = bot;
     robots.push(bot);
     return bot;
@@ -306,12 +313,13 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (bot.role === role || !ROLES[role]) return;
     bot.role = role;
     bot.rm.setRole(ROLES[role]);
+    bot.ring.material.color.set(ROLES[role].accent);
     ctx.tuneLights(bot.holder); // a new role can build a new prop with new materials
   }
   function disposeBot(bot) {
     scene.remove(bot.holder);
     bot.rm.dispose?.();
-    bot.shadow.geometry.dispose(); bot.shadow.material.dispose();
+    bot.shadow.geometry.dispose(); bot.shadow.material.dispose(); bot.ring.material.dispose();
     const i = robots.indexOf(bot); if (i >= 0) robots.splice(i, 1);
     leaving.delete(bot);
     if (followed === bot) followed = null;
@@ -406,7 +414,18 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
       if (controls.following) controls.setFollow(true); // the camera moves to the first lead; rename the chip
     }
     if (cardBot && !crew.has(cardBot.id)) { $('officeAgentCard').classList.add('hidden'); cardBot = null; }
+    applyChatFocus();
     paintCaption();
+  }
+  // The focused chat panel's Brommie and its helpers stand on a ring in their role colour (DASH-2 Phase 5).
+  // A leaving Brommie loses its ring. The ring pulses gently on the lead so it reads from the overview.
+  function applyChatFocus() {
+    const { lead, helpers } = highlightFor(liveAgents, chatFocus);
+    for (const bot of robots) {
+      const on = Boolean(bot.id) && crew.get(bot.id) === bot && (lead.has(bot.id) || helpers.has(bot.id));
+      bot.ring.visible = on;
+      bot.ringLead = on && lead.has(bot.id);
+    }
   }
   // A chat panel with a parked approval lights the amber lamp on its Brommie where it stands, even when
   // the panel is hidden (DASH-2 Phase 4). Telemetry alone does not see a permission request.
@@ -458,6 +477,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
         if (bot.restT > 3 && bot.rm.fold < 0.5) bot.rm.setFold(0.85);
       }
       turnBot(bot, dt);
+      if (bot.ringLead) bot.ring.material.opacity = 0.6 + 0.3 * Math.sin(simT * 3);
     }
   }
   const activeRooms = () => {
@@ -550,6 +570,12 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     pickBot,
     followTarget: () => (LIVE ? leadBot() : brommie)?.holder.position,
     followName: () => (LIVE && leadBot()?.agent?.name) || 'Brommie',
+    // Open chat panels cover part of the floor: a followed Brommie stands in the widest strip they leave.
+    followShift: () => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const cx = freeCentreX(rect.width, coverRects().map((r) => ({ x: r.left - rect.left, w: r.width })));
+      return cx == null ? null : { x: cx - rect.width / 2, y: 0 };
+    },
     // Every other Brommie for the mini map; the followed (or first) one is the map's main dot.
     mapBots: () => {
       if (!LIVE) return [];
@@ -557,11 +583,15 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
       return [...crew.values()].filter((b) => b !== lead).map((b) => ({ x: b.holder.position.x, z: b.holder.position.z, accent: ROLES[b.role]?.accent || '#3b82f6', helper: Boolean(b.entry?.helper) }));
     },
     // A click on a live Brommie follows it and opens the same robot menu as its pod (app.js, robot-pod.js).
+    // A Brommie whose chat has a panel opens that panel instead (DASH-2 Phase 5, chat-panels.js).
     onBot: LIVE ? (bot) => {
       followed = bot;
       controls.setFollow(true);
       paintCaption();
-      if (bot.id) window.dispatchEvent(new CustomEvent('workspace-open-agent', { detail: { agentId: bot.id } }));
+      if (!bot.id) return;
+      const ask = { agentId: bot.id, parentId: bot.entry?.parentId || null, handled: null };
+      window.dispatchEvent(new CustomEvent('office-agent-click', { detail: ask }));
+      if (!ask.handled) window.dispatchEvent(new CustomEvent('workspace-open-agent', { detail: { agentId: bot.id } }));
     } : null,
     boardLink,
     openLink,
@@ -719,6 +749,8 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     get step() { return step; },
     get phase() { return phase; },
     get running() { return Boolean(raf); },
+    get rings() { return [...crew].filter(([, b]) => b.ring.visible).map(([id, b]) => [id, b.ringLead ? 'lead' : 'helper']); },
+    get followedId() { return followed?.id || null; },
     get bots() { return robots.map((b) => [b.role, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1), b.stage || b.phase || '']); },
     // Live cast: [agent id, room, at, phase, x, z] per Brommie, and a way to feed a made-up agent list.
     get crew() { return [...crew.values()].map((b) => [b.id, b.entry?.pose.room, b.entry?.pose.at, b.phase, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1)]); },
@@ -737,7 +769,18 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     get scene() { return scene; },
   };
 
-  return { setActive, applyData: anim.applyData, applyAgents, applyChatWaiting, stop() { alive = false; setLocator(null); setActive(false); } };
+  // Locate in a chat panel: follow that chat's lead Brommie. Returns false when it has none in the Office.
+  function followSession(ids) {
+    const want = new Set(ids || []);
+    const bot = [...crew.values()].find((b) => !b.entry?.helper && want.has(b.id));
+    if (!bot) return false;
+    followed = bot;
+    controls.setFollow(true);
+    paintCaption();
+    return true;
+  }
+
+  return { setActive, applyData: anim.applyData, applyAgents, applyChatWaiting, applyChatFocus, followSession, stop() { alive = false; setLocator(null); setActive(false); } };
 }
 
 function showError(err) {
@@ -751,6 +794,17 @@ let chatWaiting = new Set();
 window.addEventListener('chat-waiting', (e) => {
   chatWaiting = new Set(e.detail?.sessionIds || []);
   office?.applyChatWaiting();
+});
+
+// The focused chat panel's session ids (chat-panels.js): its Brommie and helpers stand on a ring.
+let chatFocus = [];
+window.addEventListener('chat-focus', (e) => {
+  chatFocus = Array.isArray(e.detail?.sessionIds) ? e.detail.sessionIds : [];
+  office?.applyChatFocus();
+});
+window.addEventListener('office-follow-agent', (e) => {
+  const found = office?.followSession(e.detail?.sessionIds);
+  if (e.detail) e.detail.found = Boolean(found);
 });
 
 // Live agents: app.js re-sends each SSE `agent-state-updated` (and the agent state inside /api/overview) as a

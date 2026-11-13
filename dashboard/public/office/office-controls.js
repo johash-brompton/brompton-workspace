@@ -32,7 +32,7 @@ const editable = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT
 // pickBot(ev) returns the Brommie under the pointer (or null); onBot(bot) runs on a click on one. followName()
 // names the followed Brommie for the crumb and chip; mapBots() lists the other Brommies for the mini map.
 export function createOfficeControls({
-  ctx, rooms, panel, visible, pickRoom, pickBot, followTarget, boardLink = () => null, openLink = () => {},
+  ctx, rooms, panel, visible, pickRoom, pickBot, followTarget, followShift = () => null, boardLink = () => null, openLink = () => {},
   onBot = null, followName = () => 'Brommie', mapBots = () => [],
 }) {
   const { view, renderer, CENTER } = ctx;
@@ -335,7 +335,9 @@ export function createOfficeControls({
     }
     if (following) {
       const p = followTarget();
-      if (p) setGoalTarget({ x: p.x, y: TARGET_Y, z: p.z });
+      // `followShift` is a pixel offset from the canvas centre (open chat panels push it aside).
+      const s = p ? followShift() : null;
+      if (p) setGoalTarget(s ? panByPixels({ ...liveState(), target: { x: p.x, y: TARGET_Y, z: p.z } }, s.x, s.y) : { x: p.x, y: TARGET_Y, z: p.z });
     }
     const rm = reduced();
     const rate = 6;

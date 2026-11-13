@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROLES, buildRooms, inRect } from './public/office/office-layout.js';
 import {
-  ZONE_ROOM, ROLE_KEY, poseForAgent, castAgents, castChanged, standPoint, slotPoint, regionAt, laneFor, separation, agentCard, ROOM_MARGIN,
+  ZONE_ROOM, ROLE_KEY, poseForAgent, castAgents, castChanged, standPoint, slotPoint, regionAt, laneFor, separation, agentCard, ROOM_MARGIN, highlightFor,
 } from './public/office/office-agents.js';
 import { SKILL_AGENT_PROFILE, WATCH_ONLY_SKILL_PROFILE } from './session-model.mjs';
 
@@ -114,4 +114,38 @@ test('the hover card names the session without any prompt text', () => {
   assert.equal(card.meta, 'IDE chat · /refine-story BS-3800');
   assert.equal(card.status, 'Working');
   assert.equal(agentCard({ name: 'Navigator helper', parentId: 'x', subagentType: 'Explore', runStatus: 'running' }).title, 'Navigator helper (Explore)');
+});
+
+test("a focused chat lights its lead and that lead's helpers only, and blur clears them (DASH-2 Phase 5)", () => {
+  const agents = [
+    live({ id: 'lead-a' }), live({ id: 'h1', parentId: 'lead-a' }), live({ id: 'h2', parentId: 'lead-a' }),
+    live({ id: 'lead-b' }), live({ id: 'h3', parentId: 'lead-b' }),
+  ];
+  const a = highlightFor(agents, ['lead-a']);
+  assert.deepEqual([...a.lead], ['lead-a']);
+  assert.deepEqual([...a.helpers].sort(), ['h1', 'h2']);
+  const b = highlightFor(agents, ['old-id', 'lead-b']); // a resumed chat carries both ids
+  assert.deepEqual([...b.lead], ['lead-b']);
+  assert.deepEqual([...b.helpers], ['h3']);
+  for (const blur of [[], null, undefined]) {
+    const none = highlightFor(agents, blur);
+    assert.equal(none.lead.size + none.helpers.size, 0);
+  }
+  // A helper id is never treated as a lead, even if a chat somehow carries it.
+  assert.equal(highlightFor(agents, ['h1']).lead.size, 0);
+});
+
+test('a followed Brommie stands in the widest strip the chat panels leave open (DASH-2 Phase 5)', async () => {
+  const { freeCentreX } = await import('./public/office/office-anchors.js');
+  assert.equal(freeCentreX(1400, []), null); // no panels: keep the Brommie in the middle
+  assert.equal(freeCentreX(1400, [{ x: 940, w: 440 }]), 470); // one panel on the right: centre of the left 940 px
+  assert.equal(freeCentreX(1400, [{ x: 0, w: 440 }]), 920); // on the left: centre of the right strip
+  // Two overlapping panels cascade: their union counts once.
+  assert.equal(freeCentreX(1400, [{ x: 912, w: 440 }, { x: 940, w: 440 }]), 456);
+  // Panels on both sides leave the gap between them.
+  assert.equal(freeCentreX(1400, [{ x: 0, w: 400 }, { x: 1000, w: 400 }]), 700);
+  // A panel dragged half off screen covers only its visible part.
+  assert.equal(freeCentreX(1400, [{ x: 1200, w: 440 }]), 600);
+  // Too little room left: no shift.
+  assert.equal(freeCentreX(600, [{ x: 0, w: 300 }, { x: 320, w: 280 }]), null);
 });
