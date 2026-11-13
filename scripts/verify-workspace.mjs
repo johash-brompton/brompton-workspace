@@ -546,6 +546,8 @@ async function runLiveBotChecks() {
     'dashboard/security-baseline.test.mjs',
     'dashboard/security-fix-dialog.test.mjs',
     'dashboard/robot-contrast.test.mjs',
+    'dashboard/office-layout.test.mjs',
+    'dashboard/office-data.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
     'scripts/hooks/aws-policy.test.mjs',
