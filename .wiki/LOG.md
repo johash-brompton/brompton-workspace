@@ -1445,3 +1445,16 @@
 - **Layer 3 Files Updated**: `AGENTS.md` §4 rule 7; skills `stow-knowledge` and `wiki-lint` (run `npm run wiki:concepts`), `extract-architecture`, `teach-me`, `technical-analysis`, `grill-ticket`, `daily-update`; subagents `wiki-cartographer` and `codebase-navigator`; `.scratch/work/_templates/adr.template.md` (wikilink tickets); `README.md` and `USAGE_GUIDE.md` (concept notes, graph filter `-file:INDEX -file:LOG -file:GLOSSARY`, hub link; humanizer file-mode pass on the added prose); `.claude/skills` and `.claude/agents` re-mirrored by `npm run setup`.
 - **Scripts and dashboard**: new `scripts/wiki-concepts.mjs` and its test, `wiki:concepts` npm script, `npm test` section 4f (runs the generator without writing and never fails on a stale note); `scripts/check-wiki-frontmatter.mjs` accepts the `system` and `ticket` categories, validates wikilink properties and body links, rejects duplicate note names and phantom links, and wants one INDEX row per generated folder; `scripts/daily-update-note.mjs` hub notes link to `obsidian://open?vault=.wiki&file=tickets%2F<ID>`; the dashboard Knowledge base shows `BS-3800` rather than `[[BS-3800]]`, hides the generated-block markers, and filters by Systems and Ticket notes.
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)
+
+## [2026-11-13] evolve | Close four quick-win gaps from the 2026-11-13 workflow audit
+- **Mode**: `feature`
+- **Source**: external read-only audit (`Brompton-Audit/audit-report.md`, outside this repo), plan steps 1-4 (F-09, F-02, F-05, F-07, F-08, F-18).
+- **Layer 3 Files Updated**:
+  - `.gitignore`: ignores `.scratch/work/*/raw/`, so AWS inventory dumps such as `CLEANUP-1/raw/` stay local and never reach `/ship-workspace`.
+  - `dashboard/server.mjs`: `PUT /api/file` now resolves the path before the `.wiki/` and `.wiki/raw/` checks (`editableWikiFile`), so `.wiki/../scripts/hooks/guard-shell.mjs` and `.wiki/./raw/x` are refused. `isSafeWorkspaceFile` no longer accepts a sibling folder whose name starts with the workspace folder name.
+  - `scripts/hooks/guard-shell.mjs`: the product-repo git deny and the scout write list match `git.exe` as well as `git`.
+  - `scripts/hooks/gh-policy.mjs`: the GitHub CLI auth status read is denied when it carries `--show-token` or `-t`, matching the existing auth token deny.
+  - `.claude/settings.json`: `permissions.deny` names `mcp__atlassian__executeWrite` and `executeDestructive`, the v2 server's write tools, so Jira writes stay denied even if `guard-mcp.mjs` fails to load.
+  - `scripts/verify-workspace.mjs`: the test dashboard on port 4398 runs with `JIRA_AUTO_SYNC=off` and its token file is removed afterwards. A live check sends three traversal PUTs and restores the guard file if one gets through.
+  - `scripts/hooks/guard-shell.test.mjs`: rows for `git.exe` and `--show-token`. Each new test was confirmed red with its fix reverted.
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)

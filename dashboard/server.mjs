@@ -1604,7 +1604,20 @@ function readJsonBody(req) {
 function isSafeWorkspaceFile(relPath = '') {
   const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
   const fullPath = path.resolve(WORKSPACE_ROOT, normalized);
-  if (!fullPath.startsWith(WORKSPACE_ROOT)) return null;
+  if (fullPath !== WORKSPACE_ROOT && !fullPath.startsWith(WORKSPACE_ROOT + path.sep)) return null;
+  return fullPath;
+}
+
+/**
+ * Resolves a path for PUT /api/file. The `.wiki/` and `.wiki/raw/` checks run on the resolved path,
+ * so `.wiki/../scripts/...` or `.wiki/./raw/...` cannot slip past a raw-string prefix test.
+ */
+function editableWikiFile(relPath = '') {
+  const fullPath = isSafeWorkspaceFile(relPath);
+  if (!fullPath) return null;
+  let rel = path.relative(WORKSPACE_ROOT, fullPath).split(path.sep).join('/');
+  if (process.platform === 'win32') rel = rel.toLowerCase();
+  if (!rel.startsWith('.wiki/') || rel.startsWith('.wiki/raw/') || rel === '.wiki/raw') return null;
   return fullPath;
 }
 
@@ -1882,14 +1895,13 @@ const server = http.createServer(async (req, res) => {
     // 8. Save Edits to Layer 2 Wiki File (Protects Layer 1 .wiki/raw/ immutability)
     if (req.method === 'PUT' && pathname === '/api/file') {
       const body = await readJsonBody(req);
-      const relPath = String(body.relPath || '').replace(/\\/g, '/');
-      if (!relPath.startsWith('.wiki/') || relPath.startsWith('.wiki/raw/')) {
+      const fullPath = editableWikiFile(String(body.relPath || ''));
+      if (!fullPath) {
         return sendJson(res, 403, {
           error: 'Only Layer 2 (.wiki/) files can be edited here. Layer 1 (.wiki/raw/) is immutable.',
         });
       }
-      const fullPath = isSafeWorkspaceFile(relPath);
-      if (!fullPath) return sendJson(res, 400, { error: 'Invalid path' });
+      const relPath = path.relative(WORKSPACE_ROOT, fullPath).split(path.sep).join('/');
       await fsp.writeFile(fullPath, String(body.content || ''), 'utf8');
       broadcastChange(relPath);
       return sendJson(res, 200, { ok: true, relPath });

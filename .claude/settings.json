@@ -122,6 +122,8 @@
       "PowerShell(git reset --hard:*)",
       "Edit(/.wiki/raw/**)",
       "Write(/.wiki/raw/**)",
+      "mcp__atlassian__executeWrite",
+      "mcp__atlassian__executeDestructive",
       "mcp__atlassian__createJiraIssue",
       "mcp__atlassian__editJiraIssue",
       "mcp__atlassian__transitionJiraIssue",

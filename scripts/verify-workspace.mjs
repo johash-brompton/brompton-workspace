@@ -745,7 +745,8 @@ async function runLiveBotChecks() {
     };
     const child = spawn(process.execPath, [path.join(WORKSPACE, 'dashboard', 'server.mjs')], {
       cwd: WORKSPACE,
-      env: { ...process.env, PORT: '4398', HOST: '127.0.0.1' },
+      // JIRA_AUTO_SYNC=off: the test dashboard must never start a paid headless Jira sync.
+      env: { ...process.env, PORT: '4398', HOST: '127.0.0.1', JIRA_AUTO_SYNC: 'off' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let started = false;
@@ -757,6 +758,7 @@ async function runLiveBotChecks() {
       if (!child.killed) child.kill();
       setTimeout(() => {
         restoreSessions();
+        fs.rmSync(path.join(WORKSPACE, '.scratch', 'dashboard-token-4398'), { force: true });
         resolve();
       }, 400);
     };
@@ -807,6 +809,28 @@ async function runLiveBotChecks() {
         else fail('A hook event did not create a robot');
         if (denied.status === 403) pass('/implement-ticket from the bot requires a server-issued grant');
         else fail(`/implement-ticket without authorisation returned ${denied.status}`);
+        const guardFile = path.join(WORKSPACE, 'scripts', 'hooks', 'guard-shell.mjs');
+        const guardBefore = fs.readFileSync(guardFile);
+        const escapes = ['.wiki/../scripts/hooks/guard-shell.mjs', '.wiki/./raw/verify-escape.md', '.wiki\..\.claude\settings.json'];
+        const escapeStatuses = [];
+        for (const relPath of escapes) {
+          const put = await fetch('http://127.0.0.1:4398/api/file', {
+            method: 'PUT',
+            headers: signed,
+            body: JSON.stringify({ relPath, content: 'overwritten by verify-workspace' }),
+          });
+          escapeStatuses.push(put.status);
+        }
+        const guardOverwritten = !guardBefore.equals(fs.readFileSync(guardFile));
+        if (guardOverwritten) fs.writeFileSync(guardFile, guardBefore);
+        const rawProbe = path.join(WORKSPACE, '.wiki', 'raw', 'verify-escape.md');
+        const rawWritten = fs.existsSync(rawProbe);
+        if (rawWritten) fs.rmSync(rawProbe, { force: true });
+        if (escapeStatuses.every((s) => s === 403) && !guardOverwritten && !rawWritten) {
+          pass('PUT /api/file rejects paths that resolve outside Layer 2 of .wiki/');
+        } else {
+          fail(`PUT /api/file traversal returned ${escapeStatuses.join(', ')}`);
+        }
       } catch (err) {
         fail(`Dashboard API check failed: ${err.message}`);
       } finally {

@@ -29,8 +29,8 @@ let usesToolInputSchema = false;
 // Read-only git stays allowed in scout mode: git fetch, git log, git show
 // (including git show origin/dev:<path>), git diff, and git branch --show-current.
 const SCOUT_SHELL_WRITES = [
-  /\bgit(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+(checkout|switch|stash|add|rm|mv|restore|reset|clean|init|clone|pull|worktree|apply|am|cherry-pick|revert|tag)\b/i,
-  /\bgit(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+branch\s+(?!--show-current\b|--list\b|-[alrv]+\b|--contains\b|$)\S/i,
+  /\bgit(?:\.exe)?(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+(checkout|switch|stash|add|rm|mv|restore|reset|clean|init|clone|pull|worktree|apply|am|cherry-pick|revert|tag)\b/i,
+  /\bgit(?:\.exe)?(?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+))?\s+branch\s+(?!--show-current\b|--list\b|-[alrv]+\b|--contains\b|$)\S/i,
   /\b(npm|pnpm|yarn)(?:\.cmd)?\s+(install|i|add|remove|uninstall|ci|update|upgrade|link)\b/i,
   /\b(Set-Content|Add-Content|Out-File|New-Item|Remove-Item|Move-Item|Copy-Item|Rename-Item|del|erase|rmdir|rm|mv|cp|touch|tee)\b[^|;&]*\bbrompton-(vsf|cornerstone|integrations)\b/i,
   />>?\s*["']?[^\s|;&]*brompton-(vsf|cornerstone|integrations)\b/i,
@@ -88,7 +88,7 @@ function assessBoundaries(command, mode) {
   const gitGlobalFlag = '(?:\\s+(?:-[Cc]\\s+(?:"[^"]*"|\'[^\']*\'|\\S+)|--[a-z][a-z-]*(?:=\\S+)?))*';
   const gitMutations =
     'commit|push|merge|rebase|cherry-pick|am|apply|tag\\s+-[a-z]*a|reset\\s+--hard|clean\\s+-[a-z]*f|checkout\\s+(?:--|-f\\b|--force\\b)|restore(?!\\s+--staged\\b)|stash\\s+(?:drop|clear)|branch\\s+-D\\b';
-  const gitRegex = new RegExp(`\\bgit${gitGlobalFlag}\\s+(${gitMutations})`, 'i');
+  const gitRegex = new RegExp(`\\bgit(?:\\.exe)?${gitGlobalFlag}\\s+(${gitMutations})`, 'i');
   if (gitRegex.test(command)) {
     return {
       decision: 'deny',
