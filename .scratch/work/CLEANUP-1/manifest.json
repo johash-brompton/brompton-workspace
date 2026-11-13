@@ -1,0 +1,49 @@
+{
+  "ticketId": "CLEANUP-1",
+  "parentEpicId": null,
+  "title": "Retire unused eCommerce Lambdas (product-indexing stack in UAT and Prod)",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-3892",
+  "ticketType": "SPIKE",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-integrations"
+  ],
+  "verifiedCommit": "brompton-integrations origin/dev @ 43eb1f1; brompton-vsf origin/dev @ 5c262cf7; brompton-cornerstone origin/dev @ 273d9693",
+  "requirementsSummary": {
+    "total": 4,
+    "green": 1,
+    "red": 3
+  },
+  "openPoQuestionsCount": 5,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "devops": {
+    "owned": true,
+    "handoff": true,
+    "paths": [
+      { "repo": "brompton-integrations", "path": "indexing/template.yaml", "rule": "*/template.yaml", "level": "shared" },
+      { "repo": "brompton-integrations", "path": "indexing/samconfig.toml", "rule": "*/samconfig.toml", "level": "owned" },
+      { "repo": "brompton-integrations", "path": ".github/workflows/product_indexing_on_merge.yaml", "rule": ".github/workflows/**", "level": "owned" },
+      { "repo": "brompton-integrations", "path": "terraform/dev/cloudwatch/cloudwatch.tf", "rule": "terraform/**", "level": "owned" }
+    ],
+    "reason": "Delete the product-indexing SAM stack in UAT and Prod (it feeds an Algolia index the website stopped reading in Nov 2025 and still runs on nodejs18.x), after a 30-day switch-off, then remove indexing/, its deploy workflow and its dev dashboard widgets.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  },
+  "lastUpdated": "2026-11-12",
+  "artifacts": {
+    "brief": ".scratch/work/CLEANUP-1/brief.md",
+    "poQuestions": ".scratch/work/CLEANUP-1/po-questions.md",
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "reviewFindings": null,
+    "devopsHandoff": ".scratch/work/CLEANUP-1/devops-handoff.md",
+    "postmanCollection": null
+  }
+}
