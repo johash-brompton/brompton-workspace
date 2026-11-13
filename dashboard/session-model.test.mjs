@@ -637,3 +637,53 @@ test('Claude Code hook events and tool names drive the same session as Cursor on
   assert.equal(sub.subagentId, 'a1');
   assert.equal(summariseHookPayload({ ...base, hook_event_name: 'Stop' }).eventName, 'stop');
 });
+
+// DASH-1 Phase 6: the Office rooms are the zones, made visible.
+test('implement, review, workflow and security skills each get their own zone', async () => {
+  const { SKILL_AGENT_PROFILE, WATCH_ONLY_SKILL_PROFILE, skillProfile } = await import('./session-model.mjs');
+  assert.equal(SKILL_AGENT_PROFILE['implement-ticket'].zone, 'workshop');
+  assert.equal(SKILL_AGENT_PROFILE['senior-review'].zone, 'review-room');
+  assert.equal(SKILL_AGENT_PROFILE['evolve-workflow'].zone, 'workflow-lab');
+  assert.equal(skillProfile('security-scan').zone, 'security-lab');
+  assert.equal(skillProfile('ship-workspace').zone, 'workflow-lab');
+  assert.equal(skillProfile('nope'), null);
+  // IDE-only skills are recognised but never become bot-launchable.
+  for (const id of Object.keys(WATCH_ONLY_SKILL_PROFILE)) assert.equal(SKILL_AGENT_PROFILE[id], undefined, id);
+  const zones = new Set([...Object.values(SKILL_AGENT_PROFILE), ...Object.values(WATCH_ONLY_SKILL_PROFILE)].map((p) => p.zone));
+  assert.equal(zones.has('test-arena'), false);
+});
+
+test('a watch-only skill in an IDE prompt sets the zone and role', () => {
+  const state = createLiveState();
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'c-sec', prompt: '/security-scan brompton-vsf' }), 1_000);
+  assert.equal(state.sessions[0].skillId, 'security-scan');
+  assert.equal(state.sessions[0].zone, 'security-lab');
+  assert.equal(state.sessions[0].role, 'codebase-navigator');
+});
+
+test('the current file path is public while a tool runs and clears on the next prompt', () => {
+  const state = createLiveState();
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'c-p', prompt: '/refine-story BS-3800' }), 1_000);
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'preToolUse', conversation_id: 'c-p', tool_name: 'Read', tool_input: { file_path: 'C:/ws/.wiki/INDEX.md' } }), 2_000);
+  assert.equal(projectAgents(state).find((a) => a.id === state.sessions[0].id).filePath, '.wiki/INDEX.md');
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'preToolUse', conversation_id: 'c-p', tool_name: 'Bash', tool_input: { command: 'git status' } }), 3_000);
+  assert.equal(state.sessions[0].filePath, '');
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'preToolUse', conversation_id: 'c-p', tool_name: 'Read', tool_input: { file_path: 'C:/ws/.wiki/LOG.md' } }), 4_000);
+  ingestHook(state, summariseHookPayload({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 'c-p', prompt: 'thanks' }), 5_000);
+  assert.equal(state.sessions[0].filePath, '');
+});
+
+test('a review or implement manifest stage lands in its own room', () => {
+  assert.equal(activityFromRelativePath('.scratch/work/BS-1/manifest.json', 'IN_REVIEW').zone, 'review-room');
+  assert.equal(activityFromRelativePath('.scratch/work/BS-1/manifest.json', 'READY_TO_IMPLEMENT').zone, 'workshop');
+  assert.equal(activityFromRelativePath('.scratch/work/BS-1/pr-and-qa-handover.md').zone, 'review-room');
+});
+
+test('a saved test-arena session restores into the Workshop or Review Room', () => {
+  const saved = { version: 2, sessions: [
+    { id: 'b1', source: 'bot', runStatus: 'done', zone: 'test-arena', activityState: 'reviewing' },
+    { id: 'b2', source: 'bot', runStatus: 'done', zone: 'test-arena', activityState: 'coding' },
+  ] };
+  const state = hydrateState(saved, 10_000);
+  assert.deepEqual(state.sessions.map((s) => s.zone), ['review-room', 'workshop']);
+});

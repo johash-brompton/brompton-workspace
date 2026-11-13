@@ -23,19 +23,37 @@ export const SKILL_AGENT_PROFILE = {
   'teach-me': { zone: 'codebase-vault', state: 'scanning', role: 'colleague-teacher', needsTicket: true },
   'extract-architecture': { zone: 'codebase-vault', state: 'scanning', role: 'codebase-navigator', needsTicket: false },
   'technical-analysis': { zone: 'spec-forge', state: 'coding', role: 'lead-liaison', needsTicket: true },
-  'implement-ticket': { zone: 'test-arena', state: 'coding', role: 'blast-radius-auditor', needsTicket: true },
-  'senior-review': { zone: 'test-arena', state: 'reviewing', role: 'blast-radius-auditor', needsTicket: true },
+  'implement-ticket': { zone: 'workshop', state: 'coding', role: 'blast-radius-auditor', needsTicket: true },
+  'senior-review': { zone: 'review-room', state: 'reviewing', role: 'blast-radius-auditor', needsTicket: true },
   'stow-knowledge': { zone: 'wiki-library', state: 'stowing', role: 'wiki-cartographer', needsTicket: true },
   'wiki-lint': { zone: 'wiki-library', state: 'stowing', role: 'wiki-cartographer', needsTicket: false },
   bearings: { zone: 'codebase-vault', state: 'scanning', role: 'lead-liaison', needsTicket: false },
-  'evolve-workflow': { zone: 'spec-forge', state: 'reviewing', role: 'lead-liaison', needsTicket: false },
+  'evolve-workflow': { zone: 'workflow-lab', state: 'reviewing', role: 'lead-liaison', needsTicket: false },
 };
+
+// Skills the dashboard recognises in a chat but never launches as a bot run: they run from an IDE chat
+// only (AGENTS.md), so they stay out of SKILL_AGENT_PROFILE, which is also the POST /api/runs allowlist.
+export const WATCH_ONLY_SKILL_PROFILE = {
+  'grill-ticket': { zone: 'refinement-studio', state: 'refining', role: 'ba-refinement-analyst', needsTicket: true },
+  'security-scan': { zone: 'security-lab', state: 'scanning', role: 'codebase-navigator', needsTicket: false },
+  'ship-workspace': { zone: 'workflow-lab', state: 'coding', role: 'lead-liaison', needsTicket: false },
+  capture: { zone: 'wiki-library', state: 'stowing', role: 'wiki-cartographer', needsTicket: false },
+  'daily-update': { zone: 'idle-lounge', state: 'scanning', role: 'lead-liaison', needsTicket: false },
+};
+
+/** The profile for any skill the dashboard recognises, launchable or not. */
+export function skillProfile(skillId) {
+  return (skillId && (SKILL_AGENT_PROFILE[skillId] || WATCH_ONLY_SKILL_PROFILE[skillId])) || null;
+}
 
 const ZONE_ROLE = {
   'refinement-studio': 'ba-refinement-analyst',
   'codebase-vault': 'codebase-navigator',
   'spec-forge': 'lead-liaison',
-  'test-arena': 'blast-radius-auditor',
+  workshop: 'blast-radius-auditor',
+  'review-room': 'blast-radius-auditor',
+  'security-lab': 'codebase-navigator',
+  'workflow-lab': 'lead-liaison',
   'wiki-library': 'wiki-cartographer',
   'idle-lounge': 'lead-liaison',
 };
@@ -80,11 +98,11 @@ const ARTIFACT_ACTIVITY = {
   'jira-tech-analysis.md': { zone: 'spec-forge', activityState: 'coding' },
   'agent-tech-spec.md': { zone: 'spec-forge', activityState: 'coding' },
   'implementation-plan.json': { zone: 'spec-forge', activityState: 'coding' },
-  'pr-and-qa-handover.md': { zone: 'test-arena', activityState: 'reviewing' },
+  'pr-and-qa-handover.md': { zone: 'review-room', activityState: 'reviewing' },
 };
 
 const SKILL_PATTERN =
-  /\/(sync-ticket|refine-story|triage-bug|teach-me|technical-analysis|implement-ticket|senior-review|stow-knowledge|extract-architecture|wiki-lint|evolve-workflow|bearings)\b/;
+  /\/(sync-ticket|refine-story|triage-bug|teach-me|technical-analysis|implement-ticket|senior-review|stow-knowledge|extract-architecture|wiki-lint|evolve-workflow|ship-workspace|security-scan|capture|daily-update|grill-ticket|bearings)\b/;
 
 export const SUBAGENT_HOLD_MS = 10_000;
 export const SUBAGENT_SLOT_MS = 30 * 60 * 1000;
@@ -288,7 +306,7 @@ export function activityFromRelativePath(rel, stage = '') {
       if (stage === 'BLOCKED_ON_PO') return { zone: 'refinement-studio', activityState: 'blocked', ticketId, detail };
       if (stage === 'READY_TO_IMPLEMENT' || stage === 'IN_REVIEW') {
         return {
-          zone: 'test-arena',
+          zone: stage === 'IN_REVIEW' ? 'review-room' : 'workshop',
           activityState: stage === 'IN_REVIEW' ? 'reviewing' : 'coding',
           ticketId,
           detail,
@@ -343,7 +361,7 @@ function pushTimeline(session, label, now) {
 }
 
 function refreshIdentity(session) {
-  const profile = session.skillId ? SKILL_AGENT_PROFILE[session.skillId] : null;
+  const profile = skillProfile(session.skillId);
   if (profile) {
     session.zone = profile.zone;
     session.role = profile.role;
@@ -374,6 +392,7 @@ function blankSession(id, source, now) {
     activityState: 'scanning',
     action: null,
     actionLabel: '',
+    filePath: '',
     toolsInFlight: 0,
     message: 'Session started',
     timeline: [],
@@ -420,10 +439,10 @@ function learnTicket(session, event) {
 }
 
 function learnSkill(session, event) {
-  if (event.skillId && SKILL_AGENT_PROFILE[event.skillId]) session.skillId = event.skillId;
+  if (skillProfile(event.skillId)) session.skillId = event.skillId;
   learnTicket(session, event);
   if (session.skillId) {
-    const profile = SKILL_AGENT_PROFILE[session.skillId];
+    const profile = skillProfile(session.skillId);
     const ticket = session.ticketId || '';
     session.slashCommand = `/${session.skillId}${profile.needsTicket && ticket ? ` ${ticket}` : ''}`.trim();
   }
@@ -512,11 +531,11 @@ function applyEventToSession(session, event, now) {
   let timelineLabel = '';
 
   if (name === 'sessionStart') {
-    activity = session.skillId ? SKILL_AGENT_PROFILE[session.skillId].state : 'scanning';
+    activity = skillProfile(session.skillId)?.state || 'scanning';
     detail = 'session started';
     session.runStatus = 'running';
   } else if (name === 'beforeSubmitPrompt') {
-    activity = session.skillId ? SKILL_AGENT_PROFILE[session.skillId].state : 'scanning';
+    activity = skillProfile(session.skillId)?.state || 'scanning';
     detail = session.slashCommand ? `starting ${session.slashCommand}` : 'prompt received';
     session.runStatus = 'running';
     session.parkedAt = null;
@@ -583,6 +602,10 @@ function applyEventToSession(session, event, now) {
   session.message = describe(activity, session.ticketId, detail);
   // The afterAgentThought hook is not registered: a late reply races the CLI
   // stream close. Thinking is the gap after a prompt, or after the last tool.
+  // The file the current tool works on (repo-relative, from shortPath), so the Office can send a
+  // `.wiki/` read to the Library. A tool without a path, a new prompt, or the end of a turn clears it.
+  if (name === 'preToolUse') session.filePath = event.filePath || '';
+  else if (name === 'beforeSubmitPrompt' || name === 'stop' || name === 'sessionEnd') session.filePath = '';
   if (name === 'preToolUse') session.toolsInFlight = (session.toolsInFlight || 0) + 1;
   else if (name === 'postToolUse' || name === 'postToolUseFailure') {
     session.toolsInFlight = Math.max(0, (session.toolsInFlight || 0) - 1);
@@ -931,7 +954,7 @@ export function beginFollowUp(state, sessionId, text, now = Date.now()) {
   session.runStatus = 'running';
   session.parkedAt = null;
   session.reconnecting = false;
-  const profile = session.skillId ? SKILL_AGENT_PROFILE[session.skillId] : null;
+  const profile = skillProfile(session.skillId);
   session.activityState = profile?.state || 'scanning';
   refreshIdentity(session);
   session.messages.push({ role: 'user', text, at: new Date(now).toISOString(), streaming: false });
@@ -1361,6 +1384,7 @@ function toPublicAgent(session) {
     activityState: session.activityState,
     action: session.action || null,
     actionLabel: session.actionLabel || '',
+    filePath: session.filePath || '',
     message: session.message,
     timeline: (session.timeline || []).slice(-TIMELINE_LIMIT),
     runStatus: session.runStatus,
@@ -1446,7 +1470,9 @@ export function serializeState(state) {
 export function hydrateState(parsed, now = Date.now()) {
   const state = createLiveState();
   if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.sessions)) return state;
-  state.sessions = parsed.sessions.map((session) => {
+  // `test-arena` split into `workshop` and `review-room` (DASH-1 Phase 6); a saved session keeps working.
+  const legacyZone = (session) => (session.zone === 'test-arena' ? { ...session, zone: session.activityState === 'reviewing' ? 'review-room' : 'workshop' } : session);
+  state.sessions = parsed.sessions.map(legacyZone).map((session) => {
     if (session.source !== 'bot') {
       const live = session.runStatus === 'running' || session.runStatus === 'waiting';
       if (!live && session.parkedAt) return session;

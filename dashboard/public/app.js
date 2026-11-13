@@ -1203,6 +1203,8 @@ function renderMarkdown(md = '') {
 
 function applyHookHint(agentState) {
   robotPod?.setHooksSilent(!agentState?.lastHookEventAt);
+  // The Office tab (office-view.js) walks one Brommie per live session from the same agent state.
+  if (agentState) window.dispatchEvent(new CustomEvent('agent-state-updated', { detail: agentState }));
 }
 
 async function fetchOverview() {
@@ -5191,6 +5193,8 @@ function connectSseLiveReload() {
     renderNotifications();
     syncViewSwitcher();
   });
+  // A click on a Brommie in the Office opens that agent's robot menu, the same one its pod opens.
+  window.addEventListener('workspace-open-agent', (e) => robotPod?.openAgent(e.detail?.agentId));
   // The PRs tab (prs-view.js) asks for a ticket through this event, so it needs no app.js import.
   window.addEventListener('workspace-open-ticket', (e) => {
     const ticketId = e.detail?.ticketId;

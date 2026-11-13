@@ -13,18 +13,19 @@ export const ROLES = {
   navigator: { accent: '#06b6d4', prop: 'scanner-loupe' },
   auditor: { accent: '#10b981', prop: 'hex-shield' },
   cartographer: { accent: '#a855f7', prop: 'knowledge-tome' },
+  teacher: { accent: '#14b8a6', prop: 'holo-pointer' },
 };
 
 // spot: where Brommie works. face: what it looks at while working (may sit on a wall).
 const ROOM_DEFS = [
-  { id: 'library', name: 'Wiki Library', short: 'Library', skills: '/stow-knowledge · /wiki-lint · /capture', role: 'cartographer', x0: 0, x1: 6, z0: 0, z1: 6, door: 'back', spot: [2.2, 1.55], face: [2.2, 0] },
+  { id: 'library', name: 'Wiki Library', short: 'Library', skills: '/stow-knowledge · /wiki-lint · /capture · /teach-me · /extract-architecture · /bearings', role: 'cartographer', x0: 0, x1: 6, z0: 0, z1: 6, door: 'back', spot: [2.2, 1.55], face: [2.2, 0] },
   { id: 'refine', name: 'Refinement Studio', short: 'Refine', skills: '/refine-story · /triage-bug · /grill-ticket', role: 'analyst', x0: 6, x1: 12, z0: 0, z1: 6, door: 'back', spot: [9.4, 1.65], face: [9.4, 0] },
   { id: 'spec', name: 'Spec Forge', short: 'Spec', skills: '/technical-analysis', role: 'liaison', x0: 12, x1: 18, z0: 0, z1: 6, door: 'back', spot: [14.2, 1.75], face: [14.6, 0] },
   { id: 'workflow', name: 'Workflow Lab', short: 'Workflow', skills: '/evolve-workflow · /ship-workspace', role: 'liaison', x0: 18, x1: 24, z0: 0, z1: 6, door: 'back', spot: [21, 4.15], face: [21, 2.6] },
   { id: 'security', name: 'Security Lab', short: 'Security', skills: '/security-scan', role: 'navigator', x0: 0, x1: 6, z0: 9.5, z1: 16, door: 'front', doorX: 3.6, spot: [2.5, 12.5], face: [1, 12.5] },
   { id: 'workshop', name: 'Workshop', short: 'Workshop', skills: '/implement-ticket', role: 'auditor', x0: 6, x1: 13, z0: 9.5, z1: 16, door: 'front', doorX: 9.8, spot: [8.6, 14.4], face: [7.0, 14.4] },
   { id: 'review', name: 'Review Room', short: 'Review', skills: '/senior-review', role: 'auditor', x0: 13, x1: 19, z0: 9.5, z1: 16, door: 'front', doorX: 17.6, spot: [15.2, 12.1], face: [15.2, 10.4] },
-  { id: 'lounge', name: 'Lounge', short: 'Lounge', skills: '/bearings · /daily-update', role: 'liaison', x0: 19, x1: 24, z0: 9.5, z1: 16, door: 'front', doorX: 22.9, spot: [21.3, 14.15], face: null, glassSpot: [23.2, 15.2] },
+  { id: 'lounge', name: 'Lounge', short: 'Lounge', skills: '/daily-update', role: 'liaison', x0: 19, x1: 24, z0: 9.5, z1: 16, door: 'front', doorX: 22.9, spot: [21.3, 14.15], face: null, glassSpot: [23.2, 15.2] },
 ];
 
 const pt = (a) => (a ? { x: a[0], z: a[1] } : null);

@@ -1342,7 +1342,10 @@ const WORLD_ZONES = [
   { id: 'refinement-studio', label: 'Refinement Studio', defaultRole: 'ba-refinement-analyst', description: 'Refining stories and triaging bugs (brief.md, po-questions.md).' },
   { id: 'codebase-vault', label: 'Codebase Vault', defaultRole: 'codebase-navigator', description: 'Reading the repositories and walking through code.' },
   { id: 'spec-forge', label: 'Spec Forge', defaultRole: 'lead-liaison', description: 'Writing Technical Analysis, agent specs, and Implementation Blueprints.' },
-  { id: 'test-arena', label: 'Test & Review Arena', defaultRole: 'blast-radius-auditor', description: 'Implementing, testing, and reviewing changes.' },
+  { id: 'workshop', label: 'Workshop', defaultRole: 'blast-radius-auditor', description: 'Implementing and testing changes.' },
+  { id: 'review-room', label: 'Review Room', defaultRole: 'blast-radius-auditor', description: 'Reviewing a diff against its spec.' },
+  { id: 'security-lab', label: 'Security Lab', defaultRole: 'codebase-navigator', description: 'Running a security scan on a product repository.' },
+  { id: 'workflow-lab', label: 'Workflow Lab', defaultRole: 'lead-liaison', description: 'Changing the workflow itself and shipping workspace changes.' },
   { id: 'wiki-library', label: 'Wiki Library', defaultRole: 'wiki-cartographer', description: 'Saving knowledge into .wiki/ and linting it.' },
   { id: 'idle-lounge', label: 'Standby Dock', defaultRole: 'lead-liaison', description: 'Waiting for the next task.' },
 ];

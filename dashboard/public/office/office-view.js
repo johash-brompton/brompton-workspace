@@ -1,9 +1,11 @@
 // Office tab (DASH-1): an isometric office of task rooms with the real Brommie.
 // The scene is built the first time the tab opens, renders only while the tab is visible, and follows the
-// dashboard's data-theme. Brommie rests in the Lounge; `?officeDemo=1` plays the scripted run from the
-// approved mockup until live sessions drive it.
+// dashboard's data-theme. Each live chat or bot run is a Brommie that walks to its skill's room, and each
+// subagent a small helper (Phase 6, office-agents.js). With no live session one Brommie rests in the Lounge.
+// `?officeDemo=1` plays the scripted run from the approved mockup instead, for screenshots and tests.
 
 import { ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
+import { castAgents, castChanged, standPoint, regionAt, laneFor, separation, agentCard } from './office-agents.js';
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 import { createRoomHolograms } from './office-hologram.js';
 
@@ -39,9 +41,10 @@ function shell() {
     <div class="office-about hidden" id="officeAbout">
       <p><b>Rooms are tasks.</b> Each room is one kind of skill run, named on its floor. Click a room or press 1–8 to look closer; Esc goes back. Drag to pan, scroll to zoom, Q and E turn the view. Press <b>?</b> for every shortcut.</p>
       <p><b>The boards are real.</b> They show the workspace as of <span id="officeDataAt"></span>: tickets by stage and open PO questions from the manifests, wiki page status, rule budgets, security scan tiers and recent upgrades.</p>
-      <p>${DEMO ? "Brommie's run is scripted." : 'Brommie rests in the Lounge until live sessions drive it. Add <code>?officeDemo=1</code> to the address to watch a scripted run.'}</p>
+      <p>${DEMO ? "Brommie's run is scripted." : 'Every live chat and bot run is a Brommie in the room of its skill; subagents are small helpers. A Brommie waiting for you stands at the front glass. Hover one for its session, click it to follow it and open its robot menu. Add <code>?officeDemo=1</code> to the address to watch a scripted run.'}</p>
     </div>
     ${BENCH ? '<pre class="office-bench" id="officeBench"></pre>' : ''}
+    <div class="office-agent-card hidden" id="officeAgentCard" role="tooltip"></div>
     <div class="office-caption" aria-live="polite">
       <div class="office-caption-row"><span class="office-chip" id="officeSkill">idle</span><span class="office-state" id="officeState">Resting in the Lounge</span></div>
       <div class="office-path" id="officePath"></div>
@@ -138,10 +141,12 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     rm.group.traverse((m) => { if (m.isMesh) m.castShadow = OFFICE_RENDER.botShadows; });
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: displays.radial, color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02 / scale;
+    shadow.userData.noPick = true;
     holder.add(shadow);
     scene.add(holder);
     ctx.tuneLights(holder);
-    const bot = { rm, holder, role, path: [], speed: 2.4, yaw: 0, goalYaw: 0 };
+    const bot = { rm, holder, shadow, role, path: [], speed: 2.4, yaw: 0, goalYaw: 0 };
+    holder.userData.bot = bot;
     robots.push(bot);
     return bot;
   }
@@ -288,6 +293,166 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     helpers = [];
   }
 
+  // ---------- Live agents (Phase 6): one Brommie per session, one helper per subagent ----------
+  const LIVE = !DEMO;
+  const crew = new Map(); // agent id -> bot
+  const leaving = new Set(); // bots walking back to the Lounge after their session left the list
+  let pool = []; // resting Brommies with no session, handed to the next new lead so the one on the pad wakes up
+  let followed = null, laneSeq = 0, liveAgents = [];
+  const roomOf = (p) => { const id = regionAt(rooms, p); return id && id !== 'corridor' ? rooms[id] : null; };
+  const ROUTE_ROOM = (pose) => rooms[pose.room] || rooms.lounge;
+  function setBotRole(bot, role) {
+    if (bot.role === role || !ROLES[role]) return;
+    bot.role = role;
+    bot.rm.setRole(ROLES[role]);
+    ctx.tuneLights(bot.holder); // a new role can build a new prop with new materials
+  }
+  function disposeBot(bot) {
+    scene.remove(bot.holder);
+    bot.rm.dispose?.();
+    bot.shadow.geometry.dispose(); bot.shadow.material.dispose();
+    const i = robots.indexOf(bot); if (i >= 0) robots.splice(i, 1);
+    leaving.delete(bot);
+    if (followed === bot) followed = null;
+  }
+  /** Walks a bot to `end` in `toRoom`: straight there inside one room, otherwise by door and corridor lane. */
+  function sendTo(bot, end, toRoom) {
+    const p = bot.holder.position;
+    const from = roomOf(p);
+    if (from && from === toRoom) bot.path = [V(end)];
+    else bot.path = routePoints(from, toRoom, end, laneFor(laneSeq++ % 8)).map(V);
+  }
+  function retarget(bot, entry) {
+    const prev = bot.entry;
+    bot.entry = entry;
+    const pose = entry.pose, room = ROUTE_ROOM(pose);
+    const end = standPoint(rooms, pose, entry.slot);
+    setBotRole(bot, pose.role);
+    bot.rm.setStatus(pose.status);
+    // Same destination: a walker keeps its route (it takes up the new action on arrival); a worker only
+    // changes what it is doing. Each tool call sends an update, so this is the common case.
+    const samePlace = prev && prev.pose.room === pose.room && prev.pose.at === pose.at && prev.slot === entry.slot;
+    if (samePlace && bot.phase === 'walk') return;
+    if (samePlace && bot.phase !== 'leave') { arriveBot(bot, prev); return; }
+    const p = bot.holder.position;
+    // Same room and close by: keep working and glide over, so a new action never flickers through a walk pose.
+    const near = Math.hypot(p.x - end.x, p.z - end.z) < 1.2 && roomOf(p) === room && bot.phase !== 'walk';
+    if (near) { bot.path = [V(end)]; arriveBot(bot, prev); return; }
+    sendTo(bot, end, room);
+    bot.phase = 'walk'; bot.restT = 0;
+    bot.rm.setFold(0);
+    bot.rm.setAction(null);
+    bot.rm.setState(pose.state === 'celebrating' ? 'idle' : pose.state);
+  }
+  function arriveBot(bot, prev = null) {
+    const pose = bot.entry.pose, room = ROUTE_ROOM(pose);
+    bot.phase = pose.at === 'rest' ? 'rest' : 'act';
+    if (bot.phase !== 'rest') bot.restT = 0;
+    bot.rm.setFold(0);
+    bot.rm.setState(pose.state);
+    bot.rm.setAction(pose.action, pose.label);
+    bot.rm.setStatus(pose.status);
+    const f = pose.at === 'spot' ? room.face : null;
+    const p = bot.holder.position;
+    bot.goalYaw = f ? Math.atan2(f.x - p.x, f.z - p.z) : view.yaw;
+    if (pose.at === 'glass' && prev?.pose.at !== 'glass') bot.rm.wave();
+    if (pose.at === 'spot' && ['reading', 'editing', 'testing'].includes(pose.action) && prev?.pose.room !== pose.room) room.visits++;
+  }
+  function spawnBot(entry) {
+    if (!entry.helper && pool.length) return pool.shift();
+    const bot = makeBrommie(entry.pose.role, entry.helper ? 0.38 : 0.78, entry.helper ? 'simple' : 'full');
+    const parent = entry.parentId ? crew.get(entry.parentId) : null;
+    if (parent) {
+      bot.holder.position.copy(parent.holder.position).add(new THREE.Vector3(0.6, 0, 0.5));
+      bot.speed = 3.2;
+    } else {
+      bot.holder.position.copy(V(rooms.lounge.spot));
+    }
+    bot.yaw = bot.goalYaw = view.yaw; bot.holder.rotation.y = view.yaw;
+    bot.phase = 'rest'; bot.restT = 0;
+    return bot;
+  }
+  function leave(bot) {
+    const parent = bot.entry?.parentId ? crew.get(bot.entry.parentId) : null;
+    const resting = roomOf(bot.holder.position) === rooms.lounge && bot.phase === 'rest';
+    if (!bot.entry?.helper && resting) { pool.push(bot); return; }
+    if (bot.entry?.helper && !parent) { disposeBot(bot); return; }
+    // A helper walks back to its lead; a lead walks back to the Lounge pad, then leaves.
+    const end = parent ? { x: parent.holder.position.x + 0.6, z: parent.holder.position.z + 0.5 } : rooms.lounge.spot;
+    sendTo(bot, end, parent ? roomOf(parent.holder.position) || rooms.lounge : rooms.lounge);
+    bot.phase = 'leave';
+    bot.rm.setAction(null); bot.rm.setStatus(''); bot.rm.setState('idle');
+    leaving.add(bot);
+  }
+  function applyAgents(agentState) {
+    if (!LIVE || !agentState) return;
+    liveAgents = Array.isArray(agentState.agents) ? agentState.agents : [];
+    const entries = castAgents(liveAgents, agentState.maxAgents || 8);
+    const ids = new Set(entries.map((e) => e.id));
+    for (const [id, bot] of crew) if (!ids.has(id)) { crew.delete(id); leave(bot); }
+    for (const e of entries) {
+      let bot = crew.get(e.id);
+      if (!bot) { bot = spawnBot(e); bot.entry = null; crew.set(e.id, bot); }
+      bot.id = e.id;
+      bot.agent = e.agent;
+      if (castChanged(bot.entry, e)) retarget(bot, e);
+      else bot.entry = e;
+    }
+    for (const bot of pool) disposeBot(bot); // nobody took them: the session they stood for is over
+    pool = [];
+    if (followed && !crew.has(followed.id)) {
+      followed = null;
+      if (controls.following) controls.setFollow(true); // the camera moves to the first lead; rename the chip
+    }
+    if (cardBot && !crew.has(cardBot.id)) { $('officeAgentCard').classList.add('hidden'); cardBot = null; }
+    paintCaption();
+  }
+  const leadBot = () => followed || [...crew.values()].find((b) => !b.entry?.helper) || brommie;
+  function paintCaption() {
+    if (!LIVE) return;
+    const a = leadBot()?.agent;
+    const live = liveAgents.filter((x) => !x.parentId && !x.primary && (x.runStatus === 'running' || x.runStatus === 'waiting')).length;
+    ui.skill.textContent = a?.slashCommand || (live ? `${live} live` : 'idle');
+    ui.state.textContent = a ? a.message || a.name || 'Working' : 'Resting in the Lounge';
+    ui.path.textContent = a?.filePath || '';
+  }
+  function updateLive(dt) {
+    const bots = [...crew.values(), ...leaving];
+    for (const bot of bots) {
+      if (bot.path.length && stepBot(bot, dt)) {
+        if (bot.phase === 'walk') arriveBot(bot);
+        else if (bot.phase === 'leave') { disposeBot(bot); continue; }
+      }
+      // Standing Brommies step apart; walkers keep their lanes. The push never crosses a wall.
+      if (!bot.path.length) {
+        const p = bot.holder.position;
+        const r = bot.entry?.helper ? 0.55 : 0.9;
+        const push = separation(p, bots.filter((o) => o !== bot).map((o) => o.holder.position), r);
+        if (push.x || push.z) {
+          const next = { x: p.x + push.x * dt, z: p.z + push.z * dt };
+          if (regionAt(rooms, next) === regionAt(rooms, p)) { p.x = next.x; p.z = next.z; }
+        }
+      }
+      if (bot.phase === 'rest') {
+        bot.restT += dt;
+        if (bot.restT > 3 && bot.rm.fold < 0.5) bot.rm.setFold(0.85);
+      }
+      turnBot(bot, dt);
+    }
+  }
+  const activeRooms = () => {
+    const set = new Set();
+    for (const b of crew.values()) if (b.phase === 'act') set.add(ROUTE_ROOM(b.entry.pose));
+    return set;
+  };
+  // The Brommie under the pointer: the nearest robot mesh hit, ignoring the soft ground shadow.
+  function pickBot(ev) {
+    const holders = LIVE ? [...crew.values()].map((b) => b.holder) : [brommie.holder];
+    const hit = cast(ev).intersectObjects(holders, true).find((h) => !h.object.userData.noPick && shown(h.object));
+    for (let o = hit?.object; o; o = o.parent) if (o.userData.bot) return o.userData.bot;
+    return null;
+  }
+
   function update(dt) {
     simT += dt;
     if (DEMO) {
@@ -306,10 +471,12 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
         if (e?.rest && actT > 3 && brommie.rm.fold < 0.5) brommie.rm.setFold(0.85);
       }
     }
-    turnBot(brommie, dt);
+    if (LIVE) updateLive(dt);
+    else turnBot(brommie, dt);
     updateHelpers(dt);
+    const busy = LIVE ? activeRooms() : null;
     for (const r of R) {
-      const on = currentRoom === r && phase === 'act';
+      const on = LIVE ? busy.has(r) : currentRoom === r && phase === 'act';
       r.active += ((on ? 1 : 0) - r.active) * Math.min(1, dt * 3);
       r.strip.material.emissiveIntensity = 0.35 + r.active * 2.4 + (controls.hovered === r ? 0.8 : 0);
       r.heat.material.opacity = Math.min(0.32, r.visits * 0.06) + r.active * 0.12;
@@ -360,12 +527,47 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   const controls = createOfficeControls({
     ctx, rooms, panel, visible,
     pickRoom: (ev) => cast(ev).intersectObjects(ctx.roomFloors, false)[0]?.object.userData.room || null,
-    pickBrommie: (ev) => cast(ev).intersectObject(brommie.holder, true).length > 0,
-    followTarget: () => brommie.holder.position,
+    pickBot,
+    followTarget: () => (LIVE ? leadBot() : brommie)?.holder.position,
+    followName: () => (LIVE && leadBot()?.agent?.name) || 'Brommie',
+    // Every other Brommie for the mini map; the followed (or first) one is the map's main dot.
+    mapBots: () => {
+      if (!LIVE) return [];
+      const lead = leadBot();
+      return [...crew.values()].filter((b) => b !== lead).map((b) => ({ x: b.holder.position.x, z: b.holder.position.z, accent: ROLES[b.role]?.accent || '#3b82f6', helper: Boolean(b.entry?.helper) }));
+    },
+    // A click on a live Brommie follows it and opens the same robot menu as its pod (app.js, robot-pod.js).
+    onBot: LIVE ? (bot) => {
+      followed = bot;
+      controls.setFollow(true);
+      paintCaption();
+      if (bot.id) window.dispatchEvent(new CustomEvent('workspace-open-agent', { detail: { agentId: bot.id } }));
+    } : null,
     boardLink,
     openLink,
   });
   $('officeOverview').onclick = () => controls.overview();
+
+  // Hover card: who this Brommie is, what it is doing, and on which file. Structural summaries only.
+  const card = $('officeAgentCard');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let cardBot = null;
+  renderer.domElement.addEventListener('pointermove', (ev) => {
+    const bot = LIVE && !ev.buttons ? pickBot(ev) : null;
+    if (!bot?.agent) { if (cardBot) { card.classList.add('hidden'); cardBot = null; } return; }
+    if (bot !== cardBot || card.dataset.sig !== bot.agent.updatedAt) {
+      const c = agentCard(bot.agent);
+      card.dataset.sig = bot.agent.updatedAt || '';
+      card.style.setProperty('--card-accent', ROLES[bot.role]?.accent || '');
+      card.innerHTML = `<b>${esc(c.title)}</b><div class="meta">${esc(c.meta)}</div><div class="status">${esc(c.status)}</div><div>${esc(c.message)}</div><div class="file">${esc(c.file)}</div><div class="hint">Click to follow and open its menu</div>`;
+      cardBot = bot;
+    }
+    const rect = panel.getBoundingClientRect();
+    const x = Math.min(ev.clientX - rect.left + 16, rect.width - 310), y = Math.max(8, ev.clientY - rect.top - 12);
+    card.style.left = `${Math.max(8, x)}px`; card.style.top = `${y}px`;
+    card.classList.remove('hidden');
+  });
+  renderer.domElement.addEventListener('pointerleave', () => { card.classList.add('hidden'); cardBot = null; });
 
   // ---------- Controls ----------
   $('officeApprove').onclick = () => { waiting = false; $('officeApproveBox').classList.add('hidden'); brommie.rm.setStatus(''); next(); };
@@ -411,7 +613,15 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
 
   // ---------- Loop ----------
   ctx.placeCamera();
-  if (DEMO) restart(); else rest();
+  if (DEMO) restart();
+  else {
+    rest();
+    // The resting Brommie waits in the pool: the first agent list hands it to the first session (or to
+    // the standby Brommie), so it unfolds and walks rather than a second robot appearing.
+    Object.assign(brommie, { role: 'liaison', phase: 'rest', restT: 10 });
+    pool.push(brommie);
+    paintCaption();
+  }
   let raf = 0, last = performance.now(), fresh = true, benchPaint = 0, mapsStarted = false, alive = true;
   renderer.shadowMap.autoUpdate = false;
   let shadowSig = '';
@@ -489,7 +699,11 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     get step() { return step; },
     get phase() { return phase; },
     get running() { return Boolean(raf); },
-    get bots() { return robots.map((b) => [b.role, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1), b.stage || '']); },
+    get bots() { return robots.map((b) => [b.role, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1), b.stage || b.phase || '']); },
+    // Live cast: [agent id, room, at, phase, x, z] per Brommie, and a way to feed a made-up agent list.
+    get crew() { return [...crew.values()].map((b) => [b.id, b.entry?.pose.room, b.entry?.pose.at, b.phase, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1)]); },
+    applyAgents,
+    get camera() { return camera; },
     approve: () => $('officeApprove').click(),
     focus: (id) => { controls.focusRoom(rooms[id]); controls.update(10); },
     overview: () => { controls.overview(); controls.update(10); },
@@ -503,7 +717,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     get scene() { return scene; },
   };
 
-  return { setActive, applyData: anim.applyData, stop() { alive = false; setActive(false); } };
+  return { setActive, applyData: anim.applyData, applyAgents, stop() { alive = false; setActive(false); } };
 }
 
 function showError(err) {
@@ -512,9 +726,25 @@ function showError(err) {
   if (el) el.textContent = `The office could not start: ${err?.message || err}`;
 }
 
+// Live agents: app.js re-sends each SSE `agent-state-updated` (and the agent state inside /api/overview) as a
+// window event. The latest list is kept while the tab is closed, so the office opens on the current cast.
+let agentState = null;
+window.addEventListener('agent-state-updated', (e) => {
+  agentState = e.detail || agentState;
+  office?.applyAgents(agentState);
+});
+async function loadAgents() {
+  if (agentState) return agentState;
+  try {
+    const res = await fetch('/api/agents', { cache: 'no-store' });
+    if (res.ok) agentState = await res.json();
+  } catch { /* the SSE stream fills it in */ }
+  return agentState;
+}
+
 function sync() {
   if (tabActive && !booting) {
-    booting = boot().then((o) => { office = o; }).catch(showError).finally(sync);
+    booting = boot().then(async (o) => { office = o; o.applyAgents(await loadAgents()); }).catch(showError).finally(sync);
     return;
   }
   office?.setActive(visible());

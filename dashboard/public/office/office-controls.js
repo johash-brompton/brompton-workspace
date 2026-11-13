@@ -29,7 +29,12 @@ export function linkTitle(link) {
 
 const editable = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
-export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pickBrommie, followTarget, boardLink = () => null, openLink = () => {} }) {
+// pickBot(ev) returns the Brommie under the pointer (or null); onBot(bot) runs on a click on one. followName()
+// names the followed Brommie for the crumb and chip; mapBots() lists the other Brommies for the mini map.
+export function createOfficeControls({
+  ctx, rooms, panel, visible, pickRoom, pickBot, followTarget, boardLink = () => null, openLink = () => {},
+  onBot = null, followName = () => 'Brommie', mapBots = () => [],
+}) {
   const { view, renderer, CENTER } = ctx;
   const canvas = renderer.domElement;
   const $ = (id) => panel.querySelector(`#${id}`);
@@ -108,17 +113,19 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
   });
   const mapView = el('polygon', { class: 'office-map-view', points: '' });
   const mapBot = el('circle', { r: 0.55, class: 'office-map-bot' });
+  const mapOthers = [];
 
   // ---------- Camera goals ----------
   const setGoalTarget = (t) => { const c = clampTarget(t, FLOOR); view.goalTarget.set(c.x, c.y, c.z); };
   const goalState = () => ({ target: view.goalTarget, zoom: view.goalZoom, yaw: view.goalYaw, pitch: view.goalPitch, width: view.width, height: view.height });
   const liveState = () => ({ target: view.target, zoom: view.zoom, yaw: view.yaw, pitch: view.pitch, width: view.width, height: view.height });
 
-  function setCrumb() { $('officeCrumb').textContent = focused ? focused.name : following ? 'Brommie' : atOverview ? 'Overview' : 'Free view'; }
+  function setCrumb() { $('officeCrumb').textContent = focused ? focused.name : following ? followName() : atOverview ? 'Overview' : 'Free view'; }
   function setFollow(on) {
     following = Boolean(on);
-    if (following) atOverview = false;
+    if (following) { atOverview = false; focused = null; }
     setCrumb();
+    if (chip?.firstChild) chip.firstChild.textContent = `Following ${followName()} `;
     chip?.classList.toggle('hidden', !following);
     $('officeFollowBtn').setAttribute('aria-pressed', String(following));
     $('officeFollowBtn').classList.toggle('on', following);
@@ -235,12 +242,14 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
     const wasDrag = drag?.moved;
     drag = null;
     if (wasDrag || ev.detail > 1) return;
+    const bot = onBot ? pickBot(ev) : null;
+    if (bot) { onBot(bot); return; } // a click on a live Brommie follows it and opens its robot menu
     const link = boardLink(ev);
     if (link) { openLink(link); return; } // a board's ticket chip or number opens the view that owns it
     const r = pickRoom(ev);
     if (r) focusRoom(r);
   });
-  canvas.addEventListener('dblclick', (ev) => { if (pickBrommie(ev)) setFollow(true); });
+  canvas.addEventListener('dblclick', (ev) => { if (pickBot(ev)) setFollow(true); });
   canvas.addEventListener('auxclick', (ev) => { if (ev.button === 1) ev.preventDefault(); });
 
   // Wheel: a mouse wheel and a pinch (ctrlKey) zoom; a trackpad's two-finger swipe pans.
@@ -347,10 +356,22 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
     mapView.setAttribute('points', pts.map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`).join(' '));
     const b = followTarget();
     if (b) { mapBot.setAttribute('cx', b.x.toFixed(2)); mapBot.setAttribute('cy', b.z.toFixed(2)); }
+    // One small dot per other Brommie, in its role colour; helpers are smaller.
+    const others = mapBots();
+    while (mapOthers.length < others.length) mapOthers.push(map.insertBefore(el('circle', { r: 0.42, class: 'office-map-other' }), mapBot));
+    mapOthers.forEach((c, i) => {
+      const o = others[i];
+      c.style.display = o ? '' : 'none';
+      if (!o) return;
+      c.setAttribute('cx', o.x.toFixed(2)); c.setAttribute('cy', o.z.toFixed(2));
+      c.setAttribute('r', o.helper ? '0.28' : '0.42');
+      c.setAttribute('fill', o.accent);
+    });
+    const inside = (p, r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
     for (const [id, g] of Object.entries(mapRooms)) {
       const r = rooms[id];
       g.classList.toggle('focused', focused === r);
-      g.classList.toggle('has-bot', Boolean(b) && b.x > r.x0 && b.x < r.x1 && b.z > r.z0 && b.z < r.z1);
+      g.classList.toggle('has-bot', (Boolean(b) && inside(b, r)) || others.some((o) => !o.helper && inside(o, r)));
     }
   }
 
