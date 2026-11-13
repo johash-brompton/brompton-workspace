@@ -202,9 +202,13 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY; parent.add(g);
     rbox(w + 0.08, h + 0.08, 0.06, frame, 0, -(h + 0.08) / 2, 0, 0.03, { parent: g });
     const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-    add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), 0, 0, 0.032, { parent: g, cast: false });
+    ctx.board(add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), 0, 0, 0.032, { parent: g, cast: false }), tex);
     return g;
   }
+
+  // Boards a click can open a view from (office-view.js). They stay out of the static merge.
+  ctx.boards = [];
+  ctx.board = (mesh, tex) => { mesh.userData.board = tex; ctx.boards.push(mesh); return mesh; };
 
   Object.assign(ctx, {
     renderer, scene, camera, view, CENTER, CAMERA_YAW: yaw0, key,

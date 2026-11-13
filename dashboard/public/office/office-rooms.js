@@ -1,23 +1,40 @@
 // Agent Office rooms (DASH-1): one builder per room. Each room's boards draw the workspace data.
 // Ported from the approved mockup (.scratch/work/DASH-1/mockup/agent-office.html).
+// Phase 5: every board reads the live data (`ctx.officeData`) when it paints and names the data slices it
+// reads, so `applyData` repaints only what changed. The books, rule slabs and rack LEDs follow the data too.
 
 import { ROLES } from './office-layout.js';
 import { UI, F, fit, roundRect, screenBg, ticketChip, badge } from './office-displays.js';
-import { ticketsInStage } from './office-data.js';
+import { ticketsInStage, changedSlices } from './office-data.js';
 
-/** Builds every room's furniture and boards. Returns the animated parts the view loop drives. */
+/**
+ * Builds every room's furniture and boards. Returns the animated parts the view loop drives, plus
+ * `applyData(next)`: it swaps in new board data, updates the books, slabs and LEDs, repaints the boards
+ * whose slices changed, and returns those slice names.
+ */
 export function buildRoomContents(ctx, data) {
+  ctx.officeData = data;
+  const D = () => ctx.officeData;
   const anim = { leds: [] };
   const props = makeProps(ctx);
-  const byStage = (s) => ticketsInStage(data, s);
-  library(ctx, props, data);
+  const byStage = (s) => ticketsInStage(D(), s);
+  const follow = {
+    wiki: library(ctx, props, D),
+    rules: workflow(ctx, props, D),
+    security: security(ctx, props, D, anim),
+  };
   refine(ctx, props, byStage);
   spec(ctx, props, byStage);
-  workflow(ctx, props, data);
-  security(ctx, props, data, anim);
   workshop(ctx, props, byStage);
   review(ctx, props, byStage);
-  lounge(ctx, props, data, byStage);
+  lounge(ctx, props, D, byStage);
+  anim.applyData = (next) => {
+    const changed = changedSlices(ctx.officeData, next);
+    ctx.officeData = next;
+    for (const k of changed) follow[k]?.();
+    ctx.displays.redrawSlices(changed);
+    return changed;
+  };
   return anim;
 }
 
@@ -66,42 +83,59 @@ function makeProps(ctx) {
 }
 
 // ---------- Wiki Library ----------
-function library(ctx, P, data) {
+function library(ctx, P, D) {
   const { THREE, M, add, rbox, cyl, world, screenMesh, displays } = ctx;
   // books: one per wiki page, coloured by trust status
   const statusOrder = ['current', 'reference', 'none', 'provisional', 'drifted'];
   const known = new Set(statusOrder);
-  const pages = statusOrder.flatMap((s) => Array(data.wiki.byStatus[s] || 0).fill(s));
-  for (const [s, n] of Object.entries(data.wiki.byStatus)) if (!known.has(s)) pages.push(...Array(n).fill('none'));
   const tone = { current: [0x6d7a8f, 0x7f8aa0, 0x5b6678, 0x8e97a8], reference: [0x5e80ff], none: [0x4b5462], provisional: [0xf0b429], drifted: [0xf05252] };
-  let n = 0;
-  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.6 }), Math.max(1, pages.length));
-  inst.count = pages.length;
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
-  const perShelf = Math.ceil(pages.length / 2);
+  const bookMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1), colour = new THREE.Color();
+  let inst = null;
+  // Shelves the books again from the wiki counts. The buffer holds twice the pages it was built for, so a
+  // new page rarely needs a new one; when it does, the mesh is swapped (same material, no new shader).
+  function shelveBooks() {
+    const byStatus = D().wiki.byStatus;
+    const pages = statusOrder.flatMap((s) => Array(byStatus[s] || 0).fill(s));
+    for (const [s, k] of Object.entries(byStatus)) if (!known.has(s)) pages.push(...Array(k).fill('none'));
+    if (!inst || inst.instanceMatrix.count < pages.length) {
+      if (inst) { world.remove(inst); inst.dispose(); }
+      inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bookMat, Math.max(64, pages.length * 2));
+      inst.castShadow = true; world.add(inst);
+    }
+    let n = 0;
+    const perShelf = Math.ceil(pages.length / 2);
+    for (const x0 of [0.5, 3.1]) {
+      const stop = Math.min(pages.length, n + perShelf);
+      for (let row = 0; row < 4 && n < stop; row++) {
+        let x = x0 + 0.12;
+        while (x < x0 + 2.2 && n < stop && n < (row + 1) * Math.ceil(perShelf / 4) + (stop - perShelf)) {
+          const w = 0.07 + ((n * 7) % 5) * 0.012, h = 0.4 + ((n * 3) % 4) * 0.04;
+          const lean = pages[n] === 'drifted' ? 0.18 : 0; // a drifted page leans: it needs re-shelving
+          q.setFromAxisAngle(zAxis, -lean);
+          m4.compose(new THREE.Vector3(x + w / 2 + lean * 0.2, 0.14 + row * 0.62 + h / 2, 0.36), q, new THREE.Vector3(w, h, 0.38));
+          inst.setMatrixAt(n, m4);
+          const list = tone[pages[n]];
+          inst.setColorAt(n, colour.setHex(list[n % list.length]));
+          x += w + 0.014 + lean * 0.12; n++;
+        }
+      }
+    }
+    inst.count = n; // books that don't fit the shelves stay off them rather than drawn at the origin
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    inst.computeBoundingSphere();
+  }
   for (const x0 of [0.5, 3.1]) {
-    const stop = Math.min(pages.length, n + perShelf);
     rbox(2.4, 2.6, 0.06, M.wood, x0 + 1.2, 0, 0.06, 0.02);
     for (const sx of [x0 + 0.03, x0 + 2.37]) rbox(0.06, 2.6, 0.55, M.wood, sx, 0, 0.32, 0.02);
     for (let row = 0; row < 4; row++) add(new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.04, 0.5), M.wood), x0 + 1.2, row * 0.62 + 0.12, 0.35);
     rbox(2.4, 0.06, 0.55, M.wood, x0 + 1.2, 2.56, 0.32, 0.02);
-    for (let row = 0; row < 4 && n < stop; row++) {
-      let x = x0 + 0.12;
-      while (x < x0 + 2.2 && n < stop && n < (row + 1) * Math.ceil(perShelf / 4) + (stop - perShelf)) {
-        const w = 0.07 + ((n * 7) % 5) * 0.012, h = 0.4 + ((n * 3) % 4) * 0.04;
-        const lean = pages[n] === 'drifted' ? 0.18 : 0; // a drifted page leans: it needs re-shelving
-        q.setFromAxisAngle(zAxis, -lean);
-        m4.compose(new THREE.Vector3(x + w / 2 + lean * 0.2, 0.14 + row * 0.62 + h / 2, 0.36), q, new THREE.Vector3(w, h, 0.38));
-        inst.setMatrixAt(n, m4);
-        const list = tone[pages[n]];
-        inst.setColorAt(n, new THREE.Color(list[n % list.length]));
-        x += w + 0.014 + lean * 0.12; n++;
-      }
-    }
   }
-  inst.castShadow = true; world.add(inst);
+  shelveBooks();
   // brass plaque above the shelves: the library's health in one line
   const plaque = displays.display(5.0, 0.42, 260, (g, w, h) => {
+    const data = D();
     g.fillStyle = '#1a1712'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#b8883a'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
     const s = data.wiki.byStatus;
@@ -112,7 +146,7 @@ function library(ctx, P, data) {
     while (total() > w * 0.94 && size > 8) { size -= 1; g.font = F(600, size); }
     let x = (w - total()) / 2;
     for (const [t, c] of parts) { g.fillStyle = c; g.fillText(t, x, h / 2); x += g.measureText(t).width + w * 0.035; }
-  });
+  }, ['wiki'], { wiki: '.wiki/INDEX.md' });
   screenMesh(5.0, 0.42, plaque, 3.0, 3.05, 0.04, 0, M.brass);
   // reading table with the open log book
   P.rug(3.0, 2.0, 3.0, 3.8);
@@ -122,15 +156,15 @@ function library(ctx, P, data) {
     g.fillStyle = '#d9cfbb'; g.fillRect(w / 2 - 2, 0, 4, h);
     g.font = F(700, h * 0.07); g.fillStyle = '#3b3229'; g.fillText('LOG.md', w * 0.05, h * 0.12);
     g.font = F(400, h * 0.05);
-    data.wiki.recent.forEach((l, i) => {
+    D().wiki.recent.forEach((l, i) => {
       const col = i < 3 ? 0 : 1, row = i < 3 ? i : i - 3;
       g.fillStyle = '#5c5145';
       g.fillText(fit(g, l.replace(/^\[([^\]]+)\]\s*/, '$1  '), w * 0.42), w * (0.05 + col * 0.5), h * (0.26 + row * 0.24));
       g.fillStyle = '#9b8f7d'; g.fillRect(w * (0.05 + col * 0.5), h * (0.3 + row * 0.24), w * 0.36, 2);
     });
-  });
+  }, ['wiki'], { wiki: '.wiki/LOG.md' });
   const book = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.66), new THREE.MeshStandardMaterial({ map: ledger, roughness: 0.9 }));
-  book.rotation.x = -Math.PI / 2; add(book, 2.8, 0.745, 3.75, { cast: false });
+  book.rotation.x = -Math.PI / 2; ctx.board(add(book, 2.8, 0.745, 3.75, { cast: false }), ledger);
   P.chair(2.4, 4.7, Math.PI, M.leather); P.chair(3.6, 4.7, Math.PI, M.leather);
   ctx.spill(0xffd08a, 3.2, 2.2, 3.0, 3.8, 0.7); // the reading table under its lamp
   // globe and reading lamp
@@ -138,14 +172,15 @@ function library(ctx, P, data) {
   add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 32, 20), new THREE.MeshStandardMaterial({ color: 0x5e80ff, roughness: 0.4 })), 5.2, 0.98, 4.9);
   const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 8, 40), M.brass), 5.2, 0.98, 4.9); ring.rotation.y = 0.6;
   P.floorLamp(0.6, 5.2);
+  return shelveBooks;
 }
 
 // ---------- Refinement Studio ----------
 function refine(ctx, P, byStage) {
   const { THREE, M, add, rbox, cyl, screenMesh, displays } = ctx;
-  const blocked = byStage('BLOCKED_ON_PO'), refining = byStage('REFINING');
-  const openQ = blocked.reduce((s, t) => s + t.po, 0);
-  const board = displays.display(4.2, 2.0, 300, (g, w, h) => {
+  const board = displays.display(4.2, 2.0, 300, (g, w, h, hit) => {
+    const blocked = byStage('BLOCKED_ON_PO'), refining = byStage('REFINING');
+    const openQ = blocked.reduce((s, t) => s + t.po, 0);
     g.fillStyle = '#f7f8fa'; g.fillRect(0, 0, w, h);
     const cols = [['REFINING', refining, '#cfe0ff'], ['BLOCKED ON PO', blocked, '#fde3a7']];
     const colW = [w * 0.3, w * 0.66];
@@ -157,6 +192,7 @@ function refine(ctx, P, byStage) {
       const per = ci === 0 ? 1 : 3, nw = (colW[ci] - w * 0.02 * per) / per, nh = h * 0.16;
       list.slice(0, ci === 0 ? 5 : 15).forEach((t, i) => {
         const cx = x0 + (i % per) * (nw + w * 0.02), cy = h * 0.14 + Math.floor(i / per) * (nh + h * 0.03);
+        hit(cx, cy, nw, nh, { ticket: t.id });
         g.save(); g.translate(cx + nw / 2, cy + nh / 2); g.rotate((((i * 37) % 7) - 3) * 0.006);
         g.shadowColor = 'rgba(0,0,0,.12)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
         g.fillStyle = t.devops ? '#e3dcff' : note; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.shadowColor = 'transparent';
@@ -169,7 +205,7 @@ function refine(ctx, P, byStage) {
       x0 += colW[ci] + w * 0.02;
       if (ci === 0) { g.fillStyle = '#d8dce3'; g.fillRect(x0 - w * 0.012, h * 0.04, 3, h * 0.92); }
     });
-  });
+  }, ['tickets'], { view: 'tickets' });
   screenMesh(4.2, 2.0, board, 9, 2.55, 0.08, 0, M.metal);
   ctx.spill(0xe8eeff, 4.6, 1.8, 9, 0.9, 0.6);
   // marker tray
@@ -187,20 +223,20 @@ function refine(ctx, P, byStage) {
 // ---------- Spec Forge ----------
 function spec(ctx, P, byStage) {
   const { THREE, M, add, rbox, cyl, world, screenMesh, displays } = ctx;
-  const queue = byStage('READY_FOR_TECH_SPEC');
-  const wall = displays.display(3.8, 1.9, 300, (g, w, h) => {
+  const wall = displays.display(3.8, 1.9, 300, (g, w, h, hit) => {
+    const queue = byStage('READY_FOR_TECH_SPEC');
     screenBg(g, w, h, 'READY FOR TECH SPEC', queue.length, ROLES.liaison.accent);
     g.strokeStyle = 'rgba(94,128,255,0.12)'; g.lineWidth = 1;
     for (let x = 0; x < w; x += 28) { g.beginPath(); g.moveTo(x, h * 0.2); g.lineTo(x, h); g.stroke(); }
     for (let y = h * 0.2; y < h; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    queue.slice(0, 4).forEach((t, i) => ticketChip(g, w * 0.045, h * (0.22 + i * 0.19), w * 0.55, h * 0.16, t, { accent: ROLES.liaison.accent }));
+    queue.slice(0, 4).forEach((t, i) => ticketChip(g, w * 0.045, h * (0.22 + i * 0.19), w * 0.55, h * 0.16, t, { accent: ROLES.liaison.accent, hit }));
     if (!queue.length) { g.font = F(400, h * 0.06); g.fillStyle = '#6e7681'; g.fillText('Nothing waiting', w * 0.045, h * 0.32); }
     // blueprint sketch on the right
     g.strokeStyle = '#8ea6ff'; g.lineWidth = 3; g.globalAlpha = 0.8;
     g.strokeRect(w * 0.66, h * 0.26, w * 0.14, h * 0.2); g.strokeRect(w * 0.78, h * 0.56, w * 0.17, h * 0.26);
     g.beginPath(); g.moveTo(w * 0.8, h * 0.36); g.lineTo(w * 0.86, h * 0.56); g.stroke(); g.globalAlpha = 1;
     g.font = F(400, h * 0.045, true); g.fillStyle = '#8b939f'; g.fillText('9-point agent spec · blueprint audit', w * 0.62, h * 0.94);
-  });
+  }, ['tickets'], { view: 'tickets' });
   screenMesh(3.8, 1.9, wall, 15, 2.5, 0.1);
   ctx.spill(ROLES.liaison.accent, 4.4, 1.8, 15, 0.9);
   const t = new THREE.Group(); t.position.set(15.6, 0, 3.8); world.add(t);
@@ -228,7 +264,7 @@ function spec(ctx, P, byStage) {
 }
 
 // ---------- Workflow Lab ----------
-function workflow(ctx, P, data) {
+function workflow(ctx, P, D) {
   const { THREE, M, add, rbox, cyl, world, glow, screenMesh, displays, rooms } = ctx;
   const r = rooms.workflow;
   cyl(0.75, 0.9, 0.7, M.furniture2, 21, 0, 2.6, 40);
@@ -236,8 +272,11 @@ function workflow(ctx, P, data) {
   r.ring.rotation.x = Math.PI / 2;
   ctx.spill(0x5e80ff, 3.2, 3.2, 21, 2.6, 1.2);
   // one glass slab per always-on rule file, showing its line budget against the 75-line cap
-  r.slabs = data.rules.map((rule, i) => {
+  r.slabs = [];
+  const slab = (i) => {
     const tex = displays.display(0.62, 0.82, 600, (g, w, h) => {
+      const rule = D().rules[i];
+      if (!rule) return; // a removed rule file: its slab is hidden
       g.fillStyle = 'rgba(14,17,22,0.92)'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#5e80ff'; g.fillRect(0, 0, w, 6);
       g.font = F(600, h * 0.075, true); g.fillStyle = '#b4bac4'; g.fillText(rule.name.split('-').slice(0, 2).join('-'), w * 0.08, h * 0.16);
@@ -247,35 +286,48 @@ function workflow(ctx, P, data) {
       roundRect(g, w * 0.08, h * 0.62, w * 0.84, h * 0.05, h * 0.025, 'rgba(255,255,255,.08)');
       roundRect(g, w * 0.08, h * 0.62, w * 0.84 * Math.min(1, pct), h * 0.05, h * 0.025, col);
       g.font = F(400, h * 0.06); g.fillStyle = '#8b939f'; g.fillText(`${75 - rule.lines} lines of headroom`, w * 0.08, h * 0.82);
-    });
+    }, ['rules']);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.82), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, side: THREE.DoubleSide }));
-    m.userData.i = i; m.userData.n = data.rules.length; world.add(m);
+    m.userData.i = i; world.add(m);
     return m;
-  });
+  };
+  // A new rule file gets a new slab (same material type, so no new shader); a removed one hides its slab.
+  function placeSlabs() {
+    const n = D().rules.length;
+    while (r.slabs.length < n) r.slabs.push(slab(r.slabs.length));
+    for (const m of r.slabs) { m.visible = m.userData.i < n; m.userData.n = n; }
+  }
+  placeSlabs();
   // workbench with the recent upgrades screen
   rbox(1.8, 0.75, 0.75, M.furniture, 22.6, 0, 4.9, 0.05);
   const log = displays.display(1.5, 0.85, 500, (g, w, h) => {
     screenBg(g, w, h, 'RECENT UPGRADES', undefined, '#5e80ff');
     g.font = F(400, h * 0.068);
-    data.evolve.slice(0, 4).forEach((t, i) => { g.fillStyle = i ? '#8b939f' : '#f2f4f7'; g.fillText('· ' + fit(g, t, w * 0.86), w * 0.05, h * (0.3 + i * 0.17)); });
-  });
+    D().evolve.slice(0, 4).forEach((t, i) => { g.fillStyle = i ? '#8b939f' : '#f2f4f7'; g.fillText('· ' + fit(g, t, w * 0.86), w * 0.05, h * (0.3 + i * 0.17)); });
+  }, ['evolve'], { wiki: '.wiki/LOG.md' });
   screenMesh(1.5, 0.85, log, 22.6, 1.65, 4.95, 0);
   P.laptop(22.1, 0.75, 5.0, 0, '#5e80ff');
   // cable channel to the pedestal
   rbox(0.12, 0.02, 2.0, M.metal, 21, 0.02, 4.1, 0.01, { cast: false });
   P.floorLamp(23.5, 0.6);
+  return placeSlabs;
 }
 
 // ---------- Security Lab ----------
-function security(ctx, P, data, anim) {
+function security(ctx, P, D, anim) {
   const { THREE, M, add, rbox, glow, displays, rooms } = ctx;
   const r = rooms.security;
-  data.security.slice(0, 3).forEach((s, i) => {
+  // One rack per repository sec-baseline knows (a fixed list), so the rack count never changes live.
+  const racks = [];
+  const ledColour = (k, p0) => (k < Math.min(3, p0) ? 0xf05252 : k % 3 === 0 ? 0xf0b429 : 0x06b6d4);
+  D().security.slice(0, 3).forEach((_, i) => {
     const z = 10.95 + i * 1.6;
     rbox(0.8, 2.2, 1.35, M.screen, 0.7, 0, z, 0.04);
     rbox(0.84, 0.04, 1.39, M.metal, 0.7, 2.2, z, 0.01);
-    const t = s.tiers;
     const tex = displays.display(1.25, 1.1, 500, (g, w, h) => {
+      const s = D().security[i];
+      if (!s) return;
+      const t = s.tiers;
       screenBg(g, w, h, s.repo.replace('brompton-', '').toUpperCase(), undefined, ROLES.navigator.accent);
       const rows = [['P0', t.P0 || 0, UI.red], ['P1', t.P1 || 0, UI.amber], ['P2', t.P2 || 0, '#6e7681'], ['P3', t.P3 || 0, '#4b5462']];
       const max = Math.max(1, ...rows.map((x) => x[1]));
@@ -287,16 +339,17 @@ function security(ctx, P, data, anim) {
       });
       g.font = F(400, h * 0.058); g.fillStyle = '#8b939f';
       g.fillText(`${s.units} fix units · ${s.scannedAt ? new Date(s.scannedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'not scanned'}`, w * 0.06, h * 0.9);
-    });
+    }, ['security'], { view: 'security' });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-    scr.rotation.y = Math.PI / 2; add(scr, 1.106, 1.5, z, { cast: false });
+    scr.rotation.y = Math.PI / 2; ctx.board(add(scr, 1.106, 1.5, z, { cast: false }), tex);
     ctx.spill(ROLES.navigator.accent, 1.6, 1.6, 1.8, z, 0.8);
+    const leds = [];
     for (let k = 0; k < 8; k++) {
-      const red = k < Math.min(3, t.P0 || 0);
-      const led = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.07), glow(red ? 0xf05252 : k % 3 === 0 ? 0xf0b429 : 0x06b6d4, 1.5)), 1.11, 0.2 + k * 0.08, z - 0.5 + (k % 2) * 0.12, { cast: false });
+      const led = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.07), glow(ledColour(k, D().security[i].tiers?.P0 || 0), 1.5)), 1.11, 0.2 + k * 0.08, z - 0.5 + (k % 2) * 0.12, { cast: false });
       led.userData.phase = (k * 2.39 + i * 1.7) % 6.28;
-      anim.leds.push(led);
+      anim.leds.push(led); leds.push(led);
     }
+    racks.push(leds);
   });
   const arch = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 16, 48, Math.PI), M.metal); arch.rotation.y = Math.PI / 2;
   add(arch, 3.9, 0, 13.0);
@@ -306,24 +359,29 @@ function security(ctx, P, data, anim) {
   P.table(1.3, 0.7, 4.6, 15.1);
   P.laptop(4.5, 0.74, 15.05, Math.PI, ROLES.navigator.accent);
   P.chair(4.6, 14.4, 0);
+  // The first LEDs on a rack turn red, one per P0 finding (up to three).
+  return () => racks.forEach((leds, i) => {
+    const p0 = D().security[i]?.tiers?.P0 || 0;
+    leds.forEach((led, k) => { const c = ledColour(k, p0); led.material.color.setHex(c); led.material.emissive.setHex(c); });
+  });
 }
 
 // ---------- Workshop ----------
 function workshop(ctx, P, byStage) {
   const { THREE, M, add, rbox, cyl, world, screenMesh, displays, rooms } = ctx;
   const r = rooms.workshop;
-  const ready = byStage('READY_TO_IMPLEMENT');
   // queue board standing against the left partition, facing the room
-  const board = displays.display(2.4, 1.45, 340, (g, w, h) => {
+  const board = displays.display(2.4, 1.45, 340, (g, w, h, hit) => {
+    const ready = byStage('READY_TO_IMPLEMENT');
     screenBg(g, w, h, 'READY TO IMPLEMENT', ready.length, ROLES.auditor.accent);
     const cols = 3, cw = (w * 0.91 - (cols - 1) * w * 0.02) / cols, ch = h * 0.115;
     ready.slice(0, 18).forEach((t, i) => {
       const x = w * 0.045 + (i % cols) * (cw + w * 0.02), y = h * 0.21 + Math.floor(i / cols) * (ch + h * 0.018);
-      ticketChip(g, x, y, cw, ch, t, { accent: t.devops ? UI.amber : ROLES.auditor.accent, sub: false });
+      ticketChip(g, x, y, cw, ch, t, { accent: t.devops ? UI.amber : ROLES.auditor.accent, sub: false, hit });
       if (t.devops) { g.font = F(600, ch * 0.3); g.fillStyle = UI.amber; g.textAlign = 'right'; g.fillText('DevOps', x + cw - ch * 0.2, y + ch * 0.62); g.textAlign = 'left'; }
       else if (t.sp) { g.font = F(400, ch * 0.3); g.fillStyle = '#8b939f'; g.textAlign = 'right'; g.fillText(`${t.sp} SP`, x + cw - ch * 0.2, y + ch * 0.62); g.textAlign = 'left'; }
     });
-  });
+  }, ['tickets'], { view: 'tickets' });
   const st = new THREE.Group(); st.position.set(7.55, 0, 9.66); world.add(st);
   for (const dx of [-1.15, 1.15]) add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.3, 0.06), M.metal), dx, 1.15, 0, { parent: st });
   screenMesh(2.4, 1.45, board, 0, 2.3, 0.04, 0, M.screen, st);
@@ -364,8 +422,8 @@ function workshop(ctx, P, byStage) {
 // ---------- Review Room ----------
 function review(ctx, P, byStage) {
   const { THREE, M, add, cyl, screenMesh, displays } = ctx;
-  const done = byStage('DONE'), closed = byStage('CLOSED');
-  const tex = displays.display(3.0, 1.6, 320, (g, w, h) => {
+  const tex = displays.display(3.0, 1.6, 320, (g, w, h, hit) => {
+    const done = byStage('DONE'), closed = byStage('CLOSED');
     screenBg(g, w, h, 'REVIEW', undefined, ROLES.auditor.accent);
     // left: a diff
     for (let i = 0; i < 11; i++) {
@@ -376,10 +434,10 @@ function review(ctx, P, byStage) {
     g.globalAlpha = 1;
     g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(w * 0.53, h * 0.2, 2, h * 0.72);
     g.letterSpacing = '2px'; g.font = F(600, h * 0.05); g.fillStyle = '#b4bac4'; g.fillText(`DONE · ${done.length}`, w * 0.57, h * 0.27); g.letterSpacing = '0px';
-    done.slice(0, 3).forEach((t, i) => ticketChip(g, w * 0.57, h * (0.32 + i * 0.16), w * 0.39, h * 0.13, t, { accent: UI.green }));
+    done.slice(0, 3).forEach((t, i) => ticketChip(g, w * 0.57, h * (0.32 + i * 0.16), w * 0.39, h * 0.13, t, { accent: UI.green, hit }));
     g.font = F(400, h * 0.048); g.fillStyle = '#6e7681';
     g.fillText(fit(g, `Closed in Jira: ${closed.map((t) => t.id).join(', ') || 'none'}`, w * 0.4), w * 0.57, h * 0.9);
-  });
+  }, ['tickets'], { view: 'tickets' });
   add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), M.metal), 14.4, 0.65, 10.4);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), M.metal), 16.0, 0.65, 10.4);
   screenMesh(3.0, 1.6, tex, 15.2, 2.2, 10.45);
@@ -393,13 +451,14 @@ function review(ctx, P, byStage) {
 }
 
 // ---------- Lounge ----------
-function lounge(ctx, P, data, byStage) {
+function lounge(ctx, P, D, byStage) {
   const { THREE, M, add, rbox, cyl, glow, screenMesh, displays, rooms } = ctx;
   const r = rooms.lounge;
   const stages = [['Refining', 'REFINING', ROLES.analyst.accent], ['Blocked on PO', 'BLOCKED_ON_PO', UI.amber], ['Tech spec', 'READY_FOR_TECH_SPEC', ROLES.liaison.accent], ['Ready to build', 'READY_TO_IMPLEMENT', ROLES.auditor.accent], ['Done', 'DONE', UI.green], ['Closed', 'CLOSED', '#6e7681']];
-  const counts = stages.map(([, s]) => byStage(s).length);
-  const stale = data.tickets.filter((t) => t.stale).length, devops = data.tickets.filter((t) => t.devops).length;
   const tv = displays.display(2.3, 1.3, 320, (g, w, h) => {
+    const data = D();
+    const counts = stages.map(([, s]) => byStage(s).length);
+    const stale = data.tickets.filter((t) => t.stale).length, devops = data.tickets.filter((t) => t.devops).length;
     screenBg(g, w, h, 'TICKET PIPELINE', data.tickets.length, '#5e80ff');
     const max = Math.max(...counts, 1);
     stages.forEach(([label, , c], i) => {
@@ -411,7 +470,7 @@ function lounge(ctx, P, data, byStage) {
     g.font = F(400, h * 0.05); g.fillStyle = stale ? UI.amber : '#6e7681';
     g.fillText(`Jira drift: ${stale}   ·   Waiting on DevOps: ${devops}`, w * 0.05, h * 0.87);
     g.font = F(400, h * 0.045, true); g.fillStyle = '#6e7681'; g.fillText(fit(g, data.wiki.recent[0] || '', w * 0.9), w * 0.05, h * 0.95);
-  });
+  }, ['tickets', 'wiki'], { view: 'tickets' });
   rbox(2.4, 0.5, 0.45, M.furniture2, 20.6, 0, 9.85, 0.05);
   screenMesh(2.3, 1.3, tv, 20.6, 1.95, 9.85);
   ctx.spill(0x5e80ff, 2.8, 1.6, 20.6, 10.6, 0.8);

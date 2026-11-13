@@ -5146,6 +5146,7 @@ function connectSseLiveReload() {
       } else if (payload.type === 'auto-sync') {
         setAutoSyncStatus(payload.status);
       } else if (payload.type === 'workspace-updated') {
+        window.dispatchEvent(new CustomEvent('workspace-updated', { detail: payload })); // the Office boards repaint themselves
         // Ticket files change while the sync runs; refresh its progress count.
         if (autoSyncIsRunning(notifState.autoSync)) fetchJiraStatus();
         // Never re-render underneath an open editor: the user's text lives in the textarea.
@@ -5202,6 +5203,11 @@ function connectSseLiveReload() {
     renderWikiView();
   });
   window.addEventListener('open-ticket', (e) => selectTicketById(e.detail?.ticketId));
+  // The Office tab's boards open the view that owns a number (a rack opens Security).
+  window.addEventListener('workspace-open-view', (e) => {
+    const view = String(e.detail?.view || '');
+    if (document.querySelector(`.nav-tab[data-view="${CSS.escape(view)}"]`) && confirmDiscardEdits()) switchView(view);
+  });
   // The Galaxy tab's "Open in Wiki" button: same path as an internal wiki link.
   window.addEventListener('open-wiki', (e) => {
     const rel = String(e.detail?.path || '');

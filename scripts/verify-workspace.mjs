@@ -552,6 +552,7 @@ async function runLiveBotChecks() {
     'dashboard/office-quality.test.mjs',
     'dashboard/office-merge.test.mjs',
     'dashboard/office-hologram.test.mjs',
+    'dashboard/office-boards.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
     'scripts/hooks/aws-policy.test.mjs',
@@ -865,6 +866,12 @@ async function runLiveBotChecks() {
             ticketId: 'BS-3799',
           }),
         });
+        // DASH-1 Phase 5: the Office boards' data endpoint answers with every slice the boards read.
+        const officeRes = await fetch('http://127.0.0.1:4398/api/office');
+        const office = officeRes.ok ? await officeRes.json() : {};
+        const officeShape = ['tickets', 'rules', 'security', 'evolve'].every((k) => Array.isArray(office[k])) && typeof office.wiki?.pages === 'number' && Boolean(office.generatedAt);
+        if (officeShape && office.tickets.length > 0) pass(`GET /api/office returns the board data (${office.tickets.length} tickets, ${office.wiki.pages} wiki pages)`);
+        else fail(`GET /api/office did not return the board data (status ${officeRes.status})`);
         const agents = await (await fetch('http://127.0.0.1:4398/api/agents')).json();
         const found = (agents.agents || []).some((agent) => agent.id === 'conv-verify');
         const denied = await fetch('http://127.0.0.1:4398/api/runs', {

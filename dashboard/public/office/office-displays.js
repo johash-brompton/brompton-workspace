@@ -41,7 +41,8 @@ export function screenBg(g, w, h, title, count, accent = UI.blue) {
   }
 }
 
-export function ticketChip(g, x, y, w, h, t, { accent = UI.blue, sub = true } = {}) {
+export function ticketChip(g, x, y, w, h, t, { accent = UI.blue, sub = true, hit } = {}) {
+  hit?.(x, y, w, h, { ticket: t.id });
   roundRect(g, x, y, w, h, h * 0.18, 'rgba(255,255,255,0.045)', 'rgba(255,255,255,0.08)');
   g.fillStyle = accent; g.fillRect(x, y + h * 0.18, 4, h * 0.64);
   g.font = F(600, h * 0.34, true); g.fillStyle = '#f2f4f7';
@@ -56,10 +57,15 @@ export function badge(g, x, y, text, color, size) {
   g.fillStyle = '#0b0d10'; g.fillText(text, x - w + size * 0.45, y);
 }
 
-/** Registry of canvas textures. `display()` returns a texture whose painter runs again on `redrawAll()`. */
+/**
+ * Registry of canvas textures. `display()` returns a texture whose painter runs again on `redrawAll()`
+ * (a theme change). `slices` names the board data the painter reads (office-data.js `SLICES`), so
+ * `redrawSlices()` repaints only the boards whose data changed.
+ */
 export function createDisplays(THREE, maxAniso = 1) {
   const list = [];
-  function display(w, h, pxPerUnit, paint) {
+  const byTex = new Map();
+  function display(w, h, pxPerUnit, paint, slices = [], link = null) {
     const c = document.createElement('canvas');
     c.width = Math.round(w * pxPerUnit);
     c.height = Math.round(h * pxPerUnit);
@@ -68,16 +74,22 @@ export function createDisplays(THREE, maxAniso = 1) {
     tex.anisotropy = maxAniso;
     const d = {
       tex,
+      slices,
+      link, // where a click on the board goes when it hits no region
+      regions: [],
       redraw() {
         const g = c.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, c.width, c.height);
-        paint(g, c.width, c.height);
+        d.regions = [];
+        // A painter calls hit(x, y, w, h, link) for anything clickable it draws, in canvas pixels.
+        paint(g, c.width, c.height, (x, y, rw, rh, to) => d.regions.push({ x, y, w: rw, h: rh, link: to }));
         tex.needsUpdate = true;
       },
     };
     d.redraw();
     list.push(d);
+    byTex.set(tex, d);
     return tex;
   }
   function radialTex() {
@@ -94,6 +106,28 @@ export function createDisplays(THREE, maxAniso = 1) {
     display,
     radial: radialTex(),
     redrawAll() { for (const d of list) d.redraw(); },
+    /** The link under texture coordinates (u, v) of a board, or the board's own link, or null. */
+    linkAt(tex, u, v) {
+      const d = byTex.get(tex);
+      if (!d) return null;
+      return regionAt(d.regions, u * tex.image.width, (1 - v) * tex.image.height) || d.link;
+    },
+    /** Repaints the boards that read any of `changed`; returns how many it repainted. */
+    redrawSlices(changed) {
+      const set = new Set(changed);
+      let n = 0;
+      for (const d of list) if (d.slices.some((k) => set.has(k))) { d.redraw(); n++; }
+      return n;
+    },
     dispose() { for (const d of list) d.tex.dispose(); list.length = 0; },
   };
+}
+
+/** The link of the last-drawn region containing canvas point (x, y), or null. Later regions sit on top. */
+export function regionAt(regions, x, y) {
+  for (let i = regions.length - 1; i >= 0; i--) {
+    const r = regions[i];
+    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r.link;
+  }
+  return null;
 }

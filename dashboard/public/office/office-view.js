@@ -4,7 +4,6 @@
 // approved mockup until live sessions drive it.
 
 import { ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
-import { buildOfficeData } from './office-data.js';
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 import { createRoomHolograms } from './office-hologram.js';
 
@@ -57,11 +56,17 @@ function shell() {
   };
 }
 
+// Board data from GET /api/office (office-data.js shapes it on the server). Throws on failure, so a boot
+// shows the error and a live refresh keeps the boards it has.
 async function loadData() {
-  const get = (url) => fetch(url, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  const [overview, security] = await Promise.all([get('/api/overview'), get('/api/security')]);
-  return buildOfficeData({ overview, security });
+  const res = await fetch('/api/office', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`GET /api/office answered ${res.status}`);
+  return res.json();
 }
+const stampData = (data) => {
+  const el = panel.querySelector('#officeDataAt');
+  if (el) el.textContent = new Date(data.generatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+};
 
 const bootTimes = {};
 async function boot() {
@@ -97,7 +102,7 @@ async function boot() {
   // Bake everything that never moves into one mesh per room and material. Keep apart what animates,
   // is picked, turns with the camera quarter, or hides with an outer wall.
   const keep = [
-    ...ctx.walls.flatMap((w) => [w.group, ...w.mounts]), ...ctx.roomFloors, ...anim.leds,
+    ...ctx.walls.flatMap((w) => [w.group, ...w.mounts]), ...ctx.roomFloors, ...anim.leds, ...ctx.boards,
     ...Object.values(rooms).flatMap((r) => [r.strip, r.heat, r.ring, r.beam, r.pad, ...(r.slabs || [])]),
   ];
   ctx.mergeStats = mergeStatic(THREE, mergeGeometries, ctx.world, rooms, keep);
@@ -105,7 +110,7 @@ async function boot() {
   ctx.updateHolograms = createRoomHolograms(THREE, { rooms, displays, parent: ctx.scene });
   ctx.tuneLights = createLightTuning(THREE);
   ctx.tuneLights(ctx.scene);
-  panel.querySelector('#officeDataAt').textContent = new Date(data.generatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  stampData(data);
   const o = startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentRobotMesh, createOfficeControls });
   // Compile every material's shader before the first frame, so the view never stutters on a new program.
   bootTimes.buildMs = Math.round(performance.now() - t0) - bootTimes.loadMs;
@@ -335,11 +340,30 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     raycaster.setFromCamera(pointer, camera);
     return raycaster;
   }
+  const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  // The link under the pointer on a board (a ticket chip, or the board itself), if a board is the
+  // nearest thing there. A floor in front of the board wins, so a click on a room still focuses it.
+  function boardLink(ev) {
+    const rc = cast(ev);
+    const hit = rc.intersectObjects(ctx.boards, false).find((h) => h.uv && shown(h.object));
+    if (!hit) return null;
+    const floor = rc.intersectObjects(ctx.roomFloors, false)[0];
+    if (floor && floor.distance < hit.distance) return null;
+    return displays.linkAt(hit.object.userData.board, hit.uv.x, hit.uv.y);
+  }
+  // Hands the link to app.js through the same window events the PRs and Galaxy tabs use.
+  function openLink(link) {
+    if (link.ticket) window.dispatchEvent(new CustomEvent('workspace-open-ticket', { detail: { ticketId: link.ticket } }));
+    else if (link.wiki) window.dispatchEvent(new CustomEvent('open-wiki', { detail: { path: link.wiki } }));
+    else if (link.view) window.dispatchEvent(new CustomEvent('workspace-open-view', { detail: { view: link.view } }));
+  }
   const controls = createOfficeControls({
     ctx, rooms, panel, visible,
     pickRoom: (ev) => cast(ev).intersectObjects(ctx.roomFloors, false)[0]?.object.userData.room || null,
     pickBrommie: (ev) => cast(ev).intersectObject(brommie.holder, true).length > 0,
     followTarget: () => brommie.holder.position,
+    boardLink,
+    openLink,
   });
   $('officeOverview').onclick = () => controls.overview();
 
@@ -479,7 +503,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     get scene() { return scene; },
   };
 
-  return { setActive, stop() { alive = false; setActive(false); } };
+  return { setActive, applyData: anim.applyData, stop() { alive = false; setActive(false); } };
 }
 
 function showError(err) {
@@ -494,7 +518,31 @@ function sync() {
     return;
   }
   office?.setActive(visible());
+  if (dataDirty && visible()) refreshData();
 }
+
+// Live boards: app.js re-sends the SSE `workspace-updated` event as a window event. Changes arrive in
+// bursts (a skill writes several files), so wait for a quiet moment, then refetch once and repaint only the
+// boards whose data changed. A change while the tab is hidden waits until the tab is shown.
+let dataDirty = false, refreshTimer = 0, refreshing = false;
+async function refreshData() {
+  if (!office || !visible() || refreshing) return;
+  refreshing = true; dataDirty = false;
+  try {
+    const data = await loadData();
+    stampData(data);
+    const changed = office.applyData(data);
+    if (changed.length) console.debug('[office] repainted', changed.join(', '));
+  } catch (err) {
+    dataDirty = true;
+    console.warn('[office] live refresh failed; the boards keep their last data', err);
+  } finally { refreshing = false; }
+}
+window.addEventListener('workspace-updated', () => {
+  dataDirty = true;
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refreshData, 600);
+});
 
 window.addEventListener('workspace-view', (e) => {
   tabActive = e.detail?.view === 'office';

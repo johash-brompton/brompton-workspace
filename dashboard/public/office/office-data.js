@@ -1,5 +1,7 @@
-// Agent Office board data (DASH-1). Pure: shapes GET /api/overview (tickets, wiki, layer3) and GET /api/security into what the
-// room boards draw. Phase 5 replaces this with GET /api/office and live repaints.
+// Agent Office board data (DASH-1). Pure, shared by the server and the browser: shapes the ticket
+// manifests, wiki health, Layer 3 rules and security runs into what the room boards draw. The server
+// serves it as GET /api/office; the Office view refetches it on `workspace-updated` and repaints only the
+// boards whose slice changed (`changedSlices`).
 
 const RULE_EXT = /\.mdc$/;
 
@@ -54,3 +56,12 @@ export function buildOfficeData({ overview = {}, security = {} } = {}) {
 }
 
 export const ticketsInStage = (data, stage) => data.tickets.filter((t) => t.stage === stage);
+
+/** The parts of the board data that boards depend on. A board names one or more of these. */
+export const SLICES = ['tickets', 'wiki', 'evolve', 'rules', 'security'];
+
+/** The slices that differ between two board data snapshots. A missing `prev` means everything changed. */
+export function changedSlices(prev, next) {
+  if (!prev) return [...SLICES];
+  return SLICES.filter((k) => JSON.stringify(prev[k] ?? null) !== JSON.stringify(next?.[k] ?? null));
+}
