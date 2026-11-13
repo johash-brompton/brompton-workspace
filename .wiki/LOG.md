@@ -1458,3 +1458,11 @@
   - `scripts/verify-workspace.mjs`: the test dashboard on port 4398 runs with `JIRA_AUTO_SYNC=off` and its token file is removed afterwards. A live check sends three traversal PUTs and restores the guard file if one gets through.
   - `scripts/hooks/guard-shell.test.mjs`: rows for `git.exe` and `--show-token`. Each new test was confirmed red with its fix reverted.
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)
+
+## [2026-11-13] evolve | Let parallel agent sessions commit in worktrees of the workspace repo
+- **Mode**: `feature`
+- **Why**: three parallel sessions (audit steps 5-7) worked in linked worktrees under `.claude/worktrees/`. The shell guard compared `git rev-parse --show-toplevel` with the main checkout only, so it treated those worktrees as product repos and denied every commit, leaving the developer to commit and resolve conflicts by hand.
+- **Layer 3 Files Updated**:
+  - `scripts/hooks/workflow-git.mjs`: `isWorkspaceRepo` also accepts a directory whose git common dir is the workspace's, which means a linked worktree of this repository. Product repos, including one nested in the workspace folder, have their own common dir and stay blocked. Main, detached HEAD, force-push and ship/scout run rules apply unchanged inside a worktree.
+  - `scripts/hooks/guard-shell.test.mjs`: adds a detached temporary worktree of the workspace (removed afterwards) and checks allow on a `workflow/` branch, deny on detached HEAD, main, force-push, a ship run, and the product repo. Confirmed red on the old guard.
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)

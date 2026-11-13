@@ -152,7 +152,28 @@ test('ship and scout runs get no workflow exemption', () => {
   assert.equal(inWorkspace('git add AGENTS.md', 'scout'), 'deny');
 });
 
-test.after(() => fs.rmSync(productRepo, { recursive: true, force: true }));
+// A linked worktree of the workspace (a parallel agent session) counts as the workspace.
+// It is added detached so the test creates no branch; commits name their branch with onBranch.
+const workspaceWorktree = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ws-worktree-')), 'wt');
+execFileSync('git', ['-C', WORKSPACE_ROOT, 'worktree', 'add', '-q', '--detach', workspaceWorktree], { stdio: 'ignore' });
+const inWorktree = (cmd, mode = 'ide') => assessCommand(cmd, mode, workspaceWorktree).decision;
+
+test('a linked worktree of the workspace gets the workspace rules, product repos do not', () => {
+  assert.equal(inWorktree(`${onBranch}git commit -m "x"`), 'allow');
+  assert.equal(inWorktree(`git -C "${workspaceWorktree}" switch -c workflow/test && git commit -m "x"`), 'allow');
+  assert.equal(inWorktree('git commit -m "x"'), 'deny', 'detached HEAD stays blocked');
+  assert.equal(inWorktree('git switch main && git commit -m "x"'), 'deny', 'main stays blocked');
+  assert.equal(inWorktree(`${onBranch}git push --force origin workflow/test`), 'deny');
+  assert.equal(inWorktree(`${onBranch}git commit -m "x"`, 'ship'), 'deny');
+  assert.equal(inWorktree(`git -C "${productRepo}" commit -m x`), 'deny');
+  assert.equal(inProduct(`${onBranch}git commit -m "x"`), 'deny');
+});
+
+test.after(() => {
+  fs.rmSync(productRepo, { recursive: true, force: true });
+  execFileSync('git', ['-C', WORKSPACE_ROOT, 'worktree', 'remove', '--force', workspaceWorktree], { stdio: 'ignore' });
+  fs.rmSync(path.dirname(workspaceWorktree), { recursive: true, force: true });
+});
 
 // gh is deny unless known. One block per policy decision.
 const VSF = 'Brompton-Bicycle/brompton-vsf';
