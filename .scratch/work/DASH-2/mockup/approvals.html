@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DASH-2 approvals mockup</title>
+<!--
+  DASH-2 Phase 4 mockup (2026-11-14): approvals and questions, in the panel and on the Brommie.
+  Static, no server; open the file directly. Tokens are copied from the approved Phase 3 mockup
+  (chat-panels.html). The bar at the top switches between the cases; it is not part of the design.
+-->
+<style>
+:root{--font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;--font-mono:"JetBrains Mono","Cascadia Code",Consolas,monospace;--radius-sm:6px;--radius:8px;--radius-lg:12px;--radius-xl:14px;--radius-pill:999px}
+:root,[data-theme="dark"]{--bg-app:#0b0d10;--bg-surface:#121418;--bg-elevated:#181b20;--bg-hover:#20242a;--bg-code:#0e1013;--border-color:#262a31;--border-subtle:#1b1f25;--border-strong:#343a43;--text-primary:#f2f4f7;--text-secondary:#b4bac4;--text-muted:#6e7681;--accent-primary:#002fa7;--accent-hover:#1f47bd;--accent-text:#8ea6ff;--accent-soft:rgba(0,47,167,.24);--accent-ring:rgba(94,128,255,.45);--green:#22c55e;--green-soft:rgba(34,197,94,.13);--red:#f05252;--red-soft:rgba(240,82,82,.14);--amber:#f0b429;--amber-soft:rgba(240,180,41,.14);--shadow-lg:0 16px 40px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.35);
+  --stage:radial-gradient(ellipse at 50% 45%,#14171c 0%,#0b0d10 70%);
+  --glass:rgba(18,20,24,.70);--glass-edge:rgba(255,255,255,.09);--glass-hi:rgba(255,255,255,.05);
+  --inner:rgba(24,27,32,.82);--inner-code:rgba(14,16,19,.88);--inner-line:rgba(255,255,255,.06)}
+[data-theme="light"]{--bg-app:#f5f6f8;--bg-surface:#fff;--bg-elevated:#f0f2f5;--bg-hover:#e8ebef;--bg-code:#f6f7f9;--border-color:#e3e6eb;--border-subtle:#eceef2;--border-strong:#cfd4dc;--text-primary:#12161c;--text-secondary:#4b5462;--text-muted:#7a8391;--accent-hover:#00248a;--accent-text:#002fa7;--accent-soft:rgba(0,47,167,.09);--accent-ring:rgba(0,47,167,.35);--green:#15803d;--green-soft:rgba(21,128,61,.1);--red:#c81e1e;--red-soft:rgba(200,30,30,.09);--amber:#b45309;--amber-soft:rgba(180,83,9,.1);--shadow-lg:0 16px 40px rgba(18,22,28,.16),0 2px 6px rgba(18,22,28,.06);
+  --stage:radial-gradient(ellipse at 50% 45%,#fff 0%,#eef0f3 75%);
+  --glass:rgba(255,255,255,.68);--glass-edge:rgba(18,22,28,.10);--glass-hi:rgba(255,255,255,.7);
+  --inner:rgba(240,242,245,.85);--inner-code:rgba(246,247,249,.92);--inner-line:rgba(18,22,28,.07)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg-app);color:var(--text-primary);font:13px/1.5 var(--font-sans)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent-ring);outline-offset:1px}
+.kbd{display:inline-block;min-width:16px;padding:0 4px;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:4px;font:10px/14px var(--font-mono);text-align:center;color:var(--text-secondary)}
+
+/* Mockup controls (not part of the design) */
+.mock-bar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px dashed var(--border-strong);border-radius:var(--radius);background:var(--bg-surface);font-size:11px;max-width:calc(100vw - 32px)}
+.mock-bar button{border:1px solid transparent;background:none;border-radius:6px;padding:2px 8px;cursor:pointer;color:var(--text-secondary)}
+.mock-bar button.on{border-color:var(--accent-primary);color:var(--accent-text)}
+.mock-bar span{color:var(--text-muted);padding:2px 4px}
+
+/* Stand-in for the Office */
+.stage{position:fixed;inset:0;background:var(--stage)}
+.floor{position:absolute;inset:70px 460px 80px 30px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:16px;transform:perspective(1200px) rotateX(28deg);transform-origin:50% 60%}
+.room{border:1px solid var(--border-color);border-radius:var(--radius-lg);position:relative;padding:8px 10px;font-size:11px;color:var(--text-secondary);background:linear-gradient(160deg,var(--c1),var(--c2))}
+[data-theme="dark"] .room{--c1:#1b2433;--c2:#11151b}
+[data-theme="light"] .room{--c1:#e7ecf6;--c2:#fbfbfc}
+.room.warm{--c1:#3a2a18;--c2:#15120e}[data-theme="light"] .room.warm{--c1:#f3e3cc;--c2:#fdf9f3}
+/* The Brommie and its bubble live outside the tilted floor so the bubble stays flat and legible. */
+.bot{position:absolute;width:24px;height:24px;border-radius:50%;background:#c9ced6;border:2px solid #5d6673;z-index:5}
+.bot.wait::after{content:"";position:absolute;top:-7px;right:-7px;width:10px;height:10px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber);animation:lamp 1.6s ease-in-out infinite}
+@keyframes lamp{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.bot.wait::after{animation:none}}
+
+/* Brommie bubble */
+.bubble{position:absolute;z-index:6;width:300px;transform:translate(-50%,calc(-100% - 18px));
+  background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);
+  border:1px solid var(--amber);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:9px 11px 10px;font-size:12px}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-7px;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);background:inherit;border-right:1px solid var(--amber);border-bottom:1px solid var(--amber)}
+.bubble .who{display:flex;gap:6px;align-items:center;color:var(--text-muted);font-size:11px}
+.bubble .who b{color:var(--text-secondary);font-weight:600}
+.bubble .act{margin:5px 0 2px;font-weight:600}
+.bubble .path{font:11.5px var(--font-mono);background:var(--inner-code);border:1px solid var(--inner-line);border-radius:var(--radius-sm);padding:4px 7px;word-break:break-all}
+.bubble .delta{font:11px var(--font-mono);margin-top:3px}
+.bubble .delta .add{color:var(--green)} .bubble .delta .del{color:var(--red)}
+.bubble .why{color:var(--text-secondary);margin-top:5px;font-size:11.5px}
+.bubble .row{display:flex;gap:6px;margin-top:8px;align-items:center}
+.bubble .path{max-height:120px;overflow:auto}
+.bubble .tag,.ask .tag{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:var(--radius-pill);background:var(--inner);border:1px solid var(--inner-line);color:var(--text-secondary)}
+.bubble .tag.shell,.ask .tag.shell{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
+.bubble .tag.out,.ask .tag.out{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)}
+.bubble{width:340px}
+
+.btn{border:1px solid var(--border-color);background:var(--inner);border-radius:var(--radius-sm);padding:4px 10px;cursor:pointer;font-size:12px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.btn:hover{border-color:var(--border-strong)}
+.btn.primary{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff;font-weight:600}
+.btn.primary .kbd{color:#dfe6ff;border-color:rgba(255,255,255,.35)}
+.btn.deny{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);background:transparent}
+.spacer{flex:1}
+
+/* Panel (same shell as Phase 3) */
+.win{position:absolute;top:56px;right:24px;width:420px;bottom:72px;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid var(--glass-edge);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg),inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--accent-ring)}
+.win.hidden{display:none}
+.head{display:flex;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--inner-line)}
+.head b{font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--amber)}
+.head .sub{color:var(--text-muted);font-size:11px}
+.transcript{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{background:var(--inner);border:1px solid var(--inner-line);border-radius:var(--radius);padding:8px 10px}
+.msg.user{align-self:flex-end;background:var(--accent-soft);max-width:85%}
+.tool{font:11.5px var(--font-mono);color:var(--text-secondary);padding:4px 8px;border-left:2px solid var(--border-strong)}
+
+/* Panel approval dialog */
+.ask{border:1px solid var(--amber);background:var(--amber-soft);border-radius:var(--radius);padding:10px 11px;display:flex;flex-direction:column;gap:7px}
+.ask:focus-within{box-shadow:0 0 0 2px var(--accent-ring)}
+.ask .title{display:flex;gap:7px;align-items:center;font-weight:600}
+.ask .tag{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:var(--radius-pill);background:var(--inner);border:1px solid var(--inner-line);color:var(--text-secondary)}
+.ask .tag.shell{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
+.ask .tag.out{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)}
+.ask pre{margin:0;font:11.5px/1.45 var(--font-mono);background:var(--inner-code);border:1px solid var(--inner-line);border-radius:var(--radius-sm);padding:7px 9px;white-space:pre-wrap;word-break:break-all}
+.ask pre .add{color:var(--green)} .ask pre .del{color:var(--red)}
+.ask .why{color:var(--text-secondary);font-size:12px}
+.ask .why b{color:var(--text-primary);font-weight:600}
+.ask .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ask .scope{color:var(--text-muted);font-size:11px}
+.ask .reason{display:none;gap:6px}
+.ask.denying .reason{display:flex}
+.ask .reason input{flex:1;min-width:0;background:var(--inner-code);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:4px 8px;color:var(--text-primary);font:12px var(--font-sans)}
+.ask .timer{color:var(--text-muted);font-size:11px}
+
+/* Question */
+.q{font-weight:600;margin-top:2px}
+.opts{display:flex;flex-direction:column;gap:5px}
+.opt{display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid var(--border-color);background:var(--inner);border-radius:var(--radius-sm);padding:6px 9px;cursor:pointer}
+.opt:hover{border-color:var(--border-strong)}
+.opt.on{border-color:var(--accent-text);background:var(--accent-soft)}
+.opt small{display:block;color:var(--text-secondary);font-size:11.5px}
+.opt .kbd{margin-top:1px}
+.other{display:flex;gap:6px}
+.other input{flex:1;min-width:0;background:var(--inner-code);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:4px 8px;color:var(--text-primary);font:12px var(--font-sans)}
+
+.composer{border-top:1px solid var(--inner-line);padding:9px 12px;color:var(--text-muted);font-size:12px}
+
+/* Tray */
+.tray{position:fixed;right:24px;bottom:16px;display:flex;gap:6px;align-items:center;padding:5px;border-radius:var(--radius-pill);background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--glass-edge);box-shadow:var(--shadow-lg)}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border-radius:var(--radius-pill);border:1px solid var(--border-color);background:var(--inner);font-size:12px;cursor:pointer}
+.chip.wait{border-color:var(--amber)}
+.chip .dot{width:7px;height:7px}
+.chip .n{font-size:10.5px;font-weight:700;color:var(--amber)}
+
+/* Notes */
+.notes{position:fixed;left:30px;bottom:16px;max-width:calc(100vw - 520px);font-size:11.5px;color:var(--text-secondary);background:var(--bg-surface);border:1px dashed var(--border-strong);border-radius:var(--radius);padding:7px 10px}
+.notes b{color:var(--text-primary)}
+@media (max-width:900px){.floor{inset:70px 16px 50% 16px}.win{left:16px;right:16px;width:auto;top:50%}.notes{display:none}.bubble{width:240px}}
+</style>
+</head>
+<body>
+<div class="stage" aria-hidden="true">
+  <div class="floor">
+    <div class="room">Refinement Studio</div>
+    <div class="room warm">Engine Room</div>
+    <div class="room">Library</div>
+    <div class="room">Lounge</div>
+    <div class="room warm">Review Bay</div>
+    <div class="room">General</div>
+  </div>
+</div>
+<div id="bot" class="bot wait" style="left:300px;top:340px" aria-hidden="true"></div>
+<div id="bubbleSlot"></div>
+
+<div class="mock-bar" role="toolbar" aria-label="Mockup cases">
+  <span>Case</span>
+  <button data-case="edit" class="on">Edit in workspace</button>
+  <button data-case="read">Read</button>
+  <button data-case="shell">Shell command</button>
+  <button data-case="outside">Path outside workspace</button>
+  <button data-case="guard">Guard asked</button>
+  <button data-case="question">Question</button>
+  <button data-case="hidden">Panel hidden</button>
+  <span>|</span>
+  <button id="theme">Light / dark</button>
+</div>
+
+<section id="win" class="win" aria-label="Chat: Phase 4 approvals">
+  <div class="head"><span class="dot"></span><b>Phase 4 approvals</b><span class="sub">Opus · default mode</span><span class="spacer"></span><button class="btn" title="Hide (the chat keeps running)">—</button></div>
+  <div class="transcript">
+    <div class="msg user">Rename the timeout constant and update its test.</div>
+    <div class="msg">I'll rename <code>DEFAULT_APPROVAL_TIMEOUT_MS</code> in the service first, then the test.</div>
+    <div class="tool">Read dashboard/chat-service.mjs · 563 lines</div>
+    <div id="askSlot"></div>
+  </div>
+  <div class="composer">Reply, or type / for skills and commands &nbsp;·&nbsp; <span class="kbd">Alt</span>+<span class="kbd">A</span> jumps to the next request</div>
+</section>
+
+<div class="tray">
+  <button class="chip">+ New chat</button>
+  <button class="chip">History</button>
+  <button id="chip" class="chip wait"><span class="dot"></span>Phase 4 approvals <span class="n">1</span></button>
+  <span class="chip" style="cursor:default">2 / 6 live</span>
+</div>
+
+<div class="notes" id="notes"></div>
+
+<script>
+const CASES = {
+  edit: {
+    bubble: { kind: 'safe', act: 'Edit a file', path: 'dashboard/chat-service.mjs', delta: '<span class="add">+1</span> <span class="del">−1</span> · line 19' },
+    tag: ['Edit', ''], title: 'Edit dashboard/chat-service.mjs',
+    pre: '<span class="del">- export const DEFAULT_APPROVAL_TIMEOUT_MS = 15 * 60 * 1000;</span>\n<span class="add">+ export const APPROVAL_TIMEOUT_MS = 15 * 60 * 1000;</span>',
+    session: 'Allow edits to files in this workspace for the rest of this chat',
+    note: '<b>Bubble allowed.</b> An edit inside the workspace, with no guard reason, shows on the Brommie with the exact file and line count. The panel shows the same request with the full diff.',
+  },
+  read: {
+    bubble: { kind: 'safe', act: 'Read a file', path: '.wiki/architecture/dashboard.md', delta: 'whole file' },
+    tag: ['Read', ''], title: 'Read .wiki/architecture/dashboard.md', pre: null,
+    session: 'Allow reads in this workspace for the rest of this chat',
+    note: '<b>Bubble allowed.</b> Reads, Glob and Grep inside the workspace. Most reads never ask in the default mode; this covers the ones that do.',
+  },
+  shell: {
+    bubble: { kind: 'risky', tag: ['Shell', 'shell'], act: 'Run a shell command', code: 'node --test dashboard/chat-service.test.mjs', why: 'Runs in the workspace root.' },
+    tag: ['Shell', 'shell'], title: 'Run a shell command', pre: 'node --test dashboard/chat-service.test.mjs',
+    session: 'Allow <code>node --test:*</code> for the rest of this chat', cwd: 'in the workspace root',
+    note: '<b>Bubble shows the whole command.</b> Shell requests carry an amber Shell tag and the full command text, wrapped, never cut. Allow once and Deny work from the bubble; Allow for this chat stays in the panel.',
+  },
+  outside: {
+    bubble: { kind: 'risky', tag: ['Outside workspace', 'out'], act: 'Edit a file outside the workspace', code: 'C:\\Users\\…\\brompton-vsf\\composables\\useStoreFinder\\helpers\\index.ts', delta: '<span class="add">+4</span> <span class="del">−2</span> · lines 59–64', why: 'A product repository. The guards still check this write.' },
+    tag: ['Edit', 'out'], title: 'Edit a file outside the workspace',
+    pre: 'C:\\Users\\…\\brompton-vsf\\composables\\useStoreFinder\\helpers\\index.ts',
+    why: '<b>Outside the workspace.</b> The product repositories are human-controlled; the guards will also check this.',
+    session: null,
+    note: '<b>Bubble shows the full path.</b> A red Outside workspace tag and the whole path, plus the line count. Allow once and Deny from the bubble; never Allow for this chat, anywhere.',
+  },
+  guard: {
+    bubble: { kind: 'risky', tag: ['Guard asked', 'shell'], act: 'Edit a file', code: 'scripts/devops-ownership.json', delta: '<span class="add">+1</span> · line 12', why: 'guard-scope: this path is shared with DevOps, so a write asks first.' },
+    tag: ['Edit', 'shell'], title: 'Edit scripts/devops-ownership.json', pre: '<span class="add">+   "confirmedBy": "…",</span>',
+    why: '<b>Why it asks:</b> guard-scope: this path is shared with DevOps, so a write asks first.',
+    session: null,
+    note: '<b>Bubble shows the guard reason word for word.</b> When a hook or rule asked, or the path is a workflow guard file (hooks, settings, the DevOps map), the reason sits under the path. Allow once and Deny from the bubble.',
+  },
+  question: {
+    bubble: { kind: 'question', act: 'Keep the old name as an alias so callers do not break?', options: ['Rename everywhere', 'Keep an alias'] },
+    question: true,
+    note: '<b>One question with options answers from the bubble</b>: number keys pick and send. Several questions, multi-select or an "Other" answer open the panel, which keeps the descriptions.',
+  },
+  hidden: {
+    hidden: true,
+    bubble: { kind: 'safe', act: 'Edit a file', path: 'dashboard/chat-service.mjs', delta: '<span class="add">+1</span> <span class="del">−1</span> · line 19' },
+    note: '<b>Panel hidden.</b> The chat keeps running and the request is parked. The Brommie waits at its desk with the amber lamp and the bubble, and the tray chip shows the count. Open chat brings the panel back on the request.',
+  },
+};
+
+const $ = (id) => document.getElementById(id);
+function bubbleHtml(b) {
+  const who = '<div class="who"><b>Brommie</b> · Phase 4 approvals · <span class="kbd">Alt</span>+<span class="kbd">A</span></div>';
+  if (b.kind === 'safe') {
+    return `<div class="bubble" role="alertdialog" aria-label="Approval request: ${b.act} ${b.path}" style="left:312px;top:340px">${who}
+      <div class="act">${b.act}</div><div class="path">${b.path}</div><div class="delta">${b.delta}</div>
+      <div class="row"><button class="btn primary">Allow once <span class="kbd">Y</span></button><button class="btn deny">Deny <span class="kbd">N</span></button><span class="spacer"></span><button class="btn">Open chat <span class="kbd">O</span></button></div></div>`;
+  }
+  if (b.kind === 'question') {
+    return `<div class="bubble" role="alertdialog" aria-label="Question: ${b.act}" style="left:312px;top:340px">${who}
+      <div class="act">${b.act}</div>
+      <div class="row" style="flex-wrap:wrap">${b.options.map((o, n) => `<button class="btn${n ? '' : ' primary'}">${o} <span class="kbd">${n + 1}</span></button>`).join('')}<span class="spacer"></span><button class="btn">Open chat <span class="kbd">O</span></button></div></div>`;
+  }
+  return `<div class="bubble risky" role="alertdialog" aria-label="Approval request: ${b.act} ${b.code}" style="left:312px;top:340px">${who}
+    <div class="act"><span class="tag ${b.tag[1]}">${b.tag[0]}</span> ${b.act}</div><div class="path">${b.code}</div>
+    ${b.delta ? `<div class="delta">${b.delta}</div>` : ''}<div class="why">${b.why}</div>
+    <div class="row"><button class="btn primary">Allow once <span class="kbd">Y</span></button><button class="btn deny">Deny <span class="kbd">N</span></button><span class="spacer"></span><button class="btn">Open chat <span class="kbd">O</span></button></div></div>`;
+}
+function askHtml(c) {
+  if (c.question) {
+    return `<div class="ask" tabindex="-1" role="group" aria-label="The agent is asking">
+      <div class="title">The agent is asking <span class="spacer"></span><span class="timer">denies in 14:32</span></div>
+      <div class="q">Keep the old name as an alias so callers do not break?</div>
+      <div class="opts">
+        <button class="opt on"><span class="kbd">1</span><span>Rename everywhere<small>Three callers, all in dashboard/. Cleanest.</small></span></button>
+        <button class="opt"><span class="kbd">2</span><span>Keep an alias<small>Export both names for one release.</small></span></button>
+      </div>
+      <div class="other"><input placeholder="Other: your own answer" aria-label="Other answer" /></div>
+      <div class="row"><button class="btn primary">Send <span class="kbd">Enter</span></button><button class="btn">Decline <span class="kbd">Esc</span></button></div></div>`;
+  }
+  const tag = `<span class="tag ${c.tag[1]}">${c.tag[0]}</span>`;
+  return `<div class="ask" tabindex="-1" role="group" aria-label="Approval request: ${c.title}">
+    <div class="title">${tag}${c.title}<span class="spacer"></span><span class="timer">denies in 14:32</span></div>
+    ${c.pre ? `<pre>${c.pre}</pre>` : ''}
+    ${c.cwd ? `<div class="scope">Runs ${c.cwd}</div>` : ''}
+    ${c.why ? `<div class="why">${c.why}</div>` : ''}
+    <div class="row">
+      <button class="btn primary">Allow once <span class="kbd">1</span></button>
+      ${c.session ? `<button class="btn" title="${c.session.replace(/<[^>]+>/g, '')}">Allow for this chat <span class="kbd">2</span></button>` : ''}
+      <button class="btn deny" data-deny>Deny… <span class="kbd">3</span></button>
+    </div>
+    ${c.session ? `<div class="scope">“Allow for this chat”: ${c.session}.</div>` : ''}
+    <div class="reason"><input placeholder="Tell the agent what to do instead (optional)" aria-label="Deny reason" /><button class="btn deny">Deny <span class="kbd">Enter</span></button></div>
+  </div>`;
+}
+function show(name) {
+  const c = CASES[name];
+  document.querySelectorAll('[data-case]').forEach((b) => b.classList.toggle('on', b.dataset.case === name));
+  $('win').classList.toggle('hidden', Boolean(c.hidden));
+  $('askSlot').innerHTML = c.hidden ? '' : askHtml(c);
+  $('bubbleSlot').innerHTML = bubbleHtml(c.bubble);
+  $('notes').innerHTML = c.note + ' <br><b>Keys:</b> Alt+A jumps to the oldest waiting request (bubble or panel) without stealing focus while you type. In the panel: 1 Allow once, 2 Allow for this chat, 3 Deny then Enter. On the bubble: Y, N, O.';
+  $('askSlot').querySelector('[data-deny]')?.addEventListener('click', (e) => e.target.closest('.ask').classList.add('denying'));
+}
+document.querySelectorAll('[data-case]').forEach((b) => b.addEventListener('click', () => show(b.dataset.case)));
+$('theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; };
+show('edit');
+</script>
+</body>
+</html>

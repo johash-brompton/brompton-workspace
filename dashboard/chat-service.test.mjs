@@ -128,6 +128,36 @@ test('an approval waits for an answer; allow returns the input, allow-session re
   assert.deepEqual(await third, { behavior: 'deny', message: 'no' });
 });
 
+test('an approval carries its risk, and allow-session is refused outside the workspace or after a guard asked (E3)', async () => {
+  const { service, engine, events } = makeService();
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  const suggestions = [{ type: 'addRules', rules: [{ toolName: 'Edit' }], behavior: 'allow', destination: 'session' }];
+  const cases = [
+    ['o1', 'Edit', { file_path: 'C:\\repos\\brompton-vsf\\a.ts', old_string: 'a', new_string: 'b' }, {}, 'outside'],
+    ['o2', 'Edit', { file_path: 'C:\\ws\\a.md' }, { blockedPath: 'C:\\other' }, 'outside'],
+    ['g1', 'Edit', { file_path: 'C:\\ws\\scripts\\hooks\\guard-shell.mjs' }, {}, 'guard'],
+    ['g2', 'Write', { file_path: 'notes.md', content: 'x' }, { decisionReason: 'guard-scope: shared with DevOps' }, 'guard'],
+  ];
+  const results = [];
+  for (const [requestId, tool, input, extra, tier] of cases) {
+    results.push(h.canUseTool(tool, input, { requestId, suggestions, ...extra }));
+    const asked = events.filter((e) => e.type === 'approval').at(-1);
+    assert.equal(asked.risk.tier, tier, requestId);
+    assert.equal(asked.canAllowForSession, false, requestId);
+    assert.equal(service.answer(chat.id, requestId, { decision: 'allow-session' }).status, 400, requestId);
+    service.answer(chat.id, requestId, { decision: 'deny', message: `no ${requestId}` });
+  }
+  for (const [n, r] of (await Promise.all(results)).entries()) assert.deepEqual(r, { behavior: 'deny', message: `no ${cases[n][0]}` });
+
+  const inside = h.canUseTool('Edit', { file_path: 'C:\\ws\\dashboard\\a.js', old_string: 'a', new_string: 'b' }, { requestId: 'p1', suggestions });
+  const asked = events.filter((e) => e.type === 'approval').at(-1);
+  assert.equal(asked.risk.tier, 'plain');
+  assert.equal(asked.risk.target, 'dashboard/a.js');
+  assert.equal(service.answer(chat.id, 'p1', { decision: 'allow-session' }).status, 200);
+  assert.deepEqual((await inside).updatedPermissions, suggestions);
+});
+
 test('a question is answered with the chosen labels', async () => {
   const { service, engine, events } = makeService();
   const { chat } = service.start();

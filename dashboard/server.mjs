@@ -1530,6 +1530,9 @@ loadSdkEngine().then((engine) => Object.assign(chatEngine, engine));
 const chatService = createChatService({
   engine: chatEngine,
   workspaceRoot: WORKSPACE_ROOT,
+  // Panel chats report telemetry to this dashboard, whatever port it runs on, so their Brommies and
+  // approval bubbles appear here (agent-telemetry.mjs defaults to 4321).
+  baseEnv: { ...process.env, BROMPTON_DASHBOARD_PORT: String(PORT) },
   softLimit: Number(process.env.DASHBOARD_CHAT_SOFT_LIMIT) || undefined,
   // E5: a session another window is still driving, as the telemetry sessions show it.
   liveElsewhere: (sessionId) =>

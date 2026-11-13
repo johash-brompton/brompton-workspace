@@ -5,6 +5,7 @@ import {
   createPanels, openPanel, closePanel, removePanel, focusPanel, movePanel, reorderPanel, renamePanel, clampRect, PANEL_MIN,
   createTranscript, applyEvent, viewItems, dotState, toolSummary, lineDiff, toolDiff, diffCounts,
   filterCommands, mergeCommands, groupHistory,
+  requestRisk, workspaceRelative, bubbleQuestion, bubbleRequest, countdown, approvalKey,
 } from './public/office/chat-model.js';
 
 const VP = { w: 1400, h: 900 };
@@ -262,4 +263,113 @@ test('the slash menu lists workspace skills from their frontmatter, skipping bad
   assert.deepEqual(readWorkspaceSkills(root), [{ name: 'bearings', description: 'Status digest' }]);
   assert.deepEqual(readWorkspaceSkills(path.join(root, 'missing')), []);
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+// ---------- Approvals: risk tiers and the bubble (Phase 4) ----------
+
+const ROOT = 'C:\\Users\\dev\\Brompton Workspace';
+
+test('workspaceRelative keeps paths inside the root and rejects ones that escape it', () => {
+  assert.equal(workspaceRelative('C:\\Users\\dev\\Brompton Workspace\\dashboard\\a.js', ROOT), 'dashboard/a.js');
+  assert.equal(workspaceRelative('c:/users/DEV/brompton workspace/.wiki/x.md', ROOT), '.wiki/x.md');
+  assert.equal(workspaceRelative('dashboard/a.js', ROOT), 'dashboard/a.js');
+  assert.equal(workspaceRelative('C:\\Users\\dev\\brompton-vsf\\a.ts', ROOT), null);
+  assert.equal(workspaceRelative('C:\\Users\\dev\\Brompton Workspace\\..\\brompton-vsf\\a.ts', ROOT), null);
+  assert.equal(workspaceRelative('C:\\Users\\dev\\Brompton Workspace2\\a.ts', ROOT), null);
+  assert.equal(workspaceRelative('../brompton-vsf/a.ts', ROOT), null);
+  assert.equal(workspaceRelative('/etc/passwd', ROOT), null);
+});
+
+test('requestRisk tiers: plain edit, shell, outside, guard path, guard reason, other tool', () => {
+  const edit = requestRisk('Edit', { file_path: `${ROOT}\\dashboard\\chat-service.mjs`, old_string: 'a\nb', new_string: 'a\nc' }, { root: ROOT, canAllowForSession: true });
+  assert.equal(edit.tier, 'plain');
+  assert.equal(edit.tag, null);
+  assert.equal(edit.act, 'Edit a file');
+  assert.equal(edit.target, 'dashboard/chat-service.mjs');
+  assert.equal(edit.delta.text, '+1 −1');
+  assert.equal(edit.canSession, true);
+
+  const cmd = 'node --test dashboard/chat-service.test.mjs && git status --short';
+  const shell = requestRisk('Bash', { command: cmd }, { root: ROOT, canAllowForSession: true });
+  assert.equal(shell.tier, 'shell');
+  assert.equal(shell.tag, 'Shell');
+  assert.equal(shell.target, cmd, 'the whole command, not the first line or a summary');
+  assert.equal(shell.canSession, true);
+  assert.equal(requestRisk('Bash', { command: 'echo a\necho b' }, { root: ROOT }).target, 'echo a\necho b');
+
+  const out = requestRisk('Edit', { file_path: 'C:\\Users\\dev\\brompton-vsf\\a.ts' }, { root: ROOT, canAllowForSession: true });
+  assert.equal(out.tier, 'outside');
+  assert.equal(out.tag, 'Outside workspace');
+  assert.equal(out.target, 'C:\\Users\\dev\\brompton-vsf\\a.ts');
+  assert.equal(out.canSession, false);
+  assert.equal(requestRisk('Read', { file_path: 'a.md' }, { root: ROOT, blockedPath: 'D:\\x' }).tier, 'outside');
+  const engineSaid = requestRisk('Write', { file_path: 'C:\\Users\\dev\\x.txt', content: 'a' }, { root: ROOT, decisionReason: 'Path is outside allowed working directories' });
+  assert.equal(engineSaid.tier, 'outside', 'outside wins over a reason');
+  assert.equal(engineSaid.why, 'Path is outside allowed working directories', 'the engine reason, word for word');
+
+  const hook = requestRisk('Write', { file_path: `${ROOT}\\scripts\\hooks\\guard-shell.mjs`, content: 'x' }, { root: ROOT, canAllowForSession: true });
+  assert.equal(hook.tier, 'guard');
+  assert.equal(hook.canSession, false);
+  assert.equal(requestRisk('Edit', { file_path: '.claude/settings.json' }, { root: ROOT }).tier, 'guard');
+  assert.equal(requestRisk('Edit', { file_path: 'scripts/devops-ownership.json' }, { root: ROOT }).tier, 'guard');
+
+  const asked = requestRisk('Bash', { command: 'ls' }, { root: ROOT, decisionReason: 'guard-shell: asks first', canAllowForSession: true });
+  assert.equal(asked.tier, 'guard');
+  assert.equal(asked.why, 'guard-shell: asks first');
+  assert.equal(asked.target, 'ls');
+  assert.equal(asked.canSession, false);
+
+  const fetchUrl = requestRisk('WebFetch', { url: 'https://example.com/a', prompt: 'p' }, { root: ROOT });
+  assert.equal(fetchUrl.tier, 'other');
+  assert.equal(fetchUrl.target, 'https://example.com/a');
+  const mcp = requestRisk('mcp__atlassian__getJiraIssue', { issueIdOrKey: 'BS-1' }, { root: ROOT });
+  assert.equal(mcp.act, 'Use getJiraIssue (atlassian)');
+  assert.match(mcp.target, /BS-1/);
+  assert.equal(requestRisk('Edit', {}, { root: ROOT }).canSession, false, 'no suggestions, no allow-session');
+});
+
+test('requestRisk deltas say how much changes', () => {
+  assert.equal(requestRisk('Write', { file_path: 'a', content: 'a\nb\nc' }, { root: ROOT }).delta.text, 'whole file, 3 lines');
+  assert.equal(requestRisk('Write', { file_path: 'a', content: 'first\n' }, { root: ROOT }).delta.text, 'whole file, 1 line');
+  assert.equal(requestRisk('Read', { file_path: 'a' }, { root: ROOT }).delta.text, 'whole file');
+  assert.equal(requestRisk('Read', { file_path: 'a', offset: 10, limit: 20 }, { root: ROOT }).delta.text, 'lines 10–29');
+  assert.equal(requestRisk('MultiEdit', { file_path: 'a', edits: [{ old_string: 'a', new_string: 'b' }, { old_string: 'c', new_string: 'd\ne' }] }, { root: ROOT }).delta.text, '+3 −2 in 2 places');
+  assert.equal(requestRisk('Bash', { command: 'ls' }, { root: ROOT }).delta, null);
+});
+
+test('a very long target is clipped with a note, never silently', () => {
+  const r = requestRisk('Bash', { command: 'x'.repeat(5000) }, { root: ROOT });
+  assert.ok(r.target.length < 5000);
+  assert.match(r.target, /1000 more characters in the panel/);
+});
+
+test('bubbleQuestion takes one single-choice question with up to four options', () => {
+  const q = (over = {}) => ({ questions: [{ question: 'Alias?', options: [{ label: 'Rename' }, { label: 'Keep' }], ...over }] });
+  assert.deepEqual(bubbleQuestion(q()), { question: 'Alias?', options: ['Rename', 'Keep'] });
+  assert.equal(bubbleQuestion(q({ multiSelect: true })), null);
+  assert.equal(bubbleQuestion(q({ options: [] })), null);
+  assert.equal(bubbleQuestion(q({ options: ['a', 'b', 'c', 'd', 'e'].map((label) => ({ label })) })), null);
+  assert.equal(bubbleQuestion({ questions: [q().questions[0], q().questions[0]] }), null);
+  assert.equal(bubbleQuestion({}), null);
+});
+
+test('bubbleRequest shows the oldest request and how many wait', () => {
+  assert.equal(bubbleRequest([]), null);
+  const r = bubbleRequest([{ requestId: 'b', expiresAt: '2026-11-14T10:05:00Z' }, { requestId: 'a', expiresAt: '2026-11-14T10:01:00Z' }]);
+  assert.equal(r.request.requestId, 'a');
+  assert.equal(r.waiting, 2);
+});
+
+test('countdown and approval keys', () => {
+  const now = Date.parse('2026-11-14T10:00:00Z');
+  assert.equal(countdown('2026-11-14T10:14:32Z', now), '14:32');
+  assert.equal(countdown('2026-11-14T09:59:00Z', now), '0:00');
+  assert.equal(approvalKey('1', 'panel'), 'allow');
+  assert.equal(approvalKey('2', 'panel'), 'allow-session');
+  assert.equal(approvalKey('3', 'panel'), 'deny');
+  assert.equal(approvalKey('y', 'panel'), null);
+  assert.equal(approvalKey('Y', 'bubble'), 'allow');
+  assert.equal(approvalKey('n', 'bubble'), 'deny');
+  assert.equal(approvalKey('o', 'bubble'), 'open');
+  assert.equal(approvalKey('1', 'bubble'), null);
 });

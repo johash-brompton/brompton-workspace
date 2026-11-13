@@ -8,6 +8,7 @@ import { ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
 import { castAgents, castChanged, standPoint, regionAt, laneFor, separation, agentCard } from './office-agents.js';
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 import { createRoomHolograms } from './office-hologram.js';
+import { setLocator } from './office-anchors.js';
 
 const panel = document.getElementById('view-office');
 const PARAMS = new URLSearchParams(window.location.search);
@@ -328,7 +329,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     const pose = entry.pose, room = ROUTE_ROOM(pose);
     const end = standPoint(rooms, pose, entry.slot);
     setBotRole(bot, pose.role);
-    bot.rm.setStatus(pose.status);
+    bot.rm.setStatus(statusOf(bot, pose));
     // Same destination: a walker keeps its route (it takes up the new action on arrival); a worker only
     // changes what it is doing. Each tool call sends an update, so this is the common case.
     const samePlace = prev && prev.pose.room === pose.room && prev.pose.at === pose.at && prev.slot === entry.slot;
@@ -351,7 +352,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     bot.rm.setFold(0);
     bot.rm.setState(pose.state);
     bot.rm.setAction(pose.action, pose.label);
-    bot.rm.setStatus(pose.status);
+    bot.rm.setStatus(statusOf(bot, pose));
     const f = pose.at === 'spot' ? room.face : null;
     const p = bot.holder.position;
     bot.goalYaw = f ? Math.atan2(f.x - p.x, f.z - p.z) : view.yaw;
@@ -407,6 +408,25 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (cardBot && !crew.has(cardBot.id)) { $('officeAgentCard').classList.add('hidden'); cardBot = null; }
     paintCaption();
   }
+  // A chat panel with a parked approval lights the amber lamp on its Brommie where it stands, even when
+  // the panel is hidden (DASH-2 Phase 4). Telemetry alone does not see a permission request.
+  const statusOf = (bot, pose) => (chatWaiting.has(bot.id) ? 'waiting' : pose.status);
+  function applyChatWaiting() {
+    for (const bot of crew.values()) if (bot.entry && bot.phase !== 'leave') bot.rm.setStatus(statusOf(bot, bot.entry.pose));
+  }
+  // The approval bubble asks where a Brommie's head is on screen (office-anchors.js).
+  const headAt = new THREE.Vector3();
+  setLocator((id) => {
+    const bot = LIVE ? crew.get(id) : null;
+    if (!bot || !alive) return null;
+    headAt.copy(bot.holder.position);
+    headAt.y += 1.45 * bot.holder.scale.y;
+    headAt.project(camera);
+    if (headAt.z > 1 || headAt.z < -1) return null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width) return null;
+    return { x: rect.left + ((headAt.x + 1) / 2) * rect.width, y: rect.top + ((1 - headAt.y) / 2) * rect.height };
+  });
   const leadBot = () => followed || [...crew.values()].find((b) => !b.entry?.helper) || brommie;
   function paintCaption() {
     if (!LIVE) return;
@@ -717,7 +737,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     get scene() { return scene; },
   };
 
-  return { setActive, applyData: anim.applyData, applyAgents, stop() { alive = false; setActive(false); } };
+  return { setActive, applyData: anim.applyData, applyAgents, applyChatWaiting, stop() { alive = false; setLocator(null); setActive(false); } };
 }
 
 function showError(err) {
@@ -725,6 +745,13 @@ function showError(err) {
   const el = panel.querySelector('#officeLoading');
   if (el) el.textContent = `The office could not start: ${err?.message || err}`;
 }
+
+// Chats with a parked approval (chat-panels.js), by session id: their Brommies show the amber lamp.
+let chatWaiting = new Set();
+window.addEventListener('chat-waiting', (e) => {
+  chatWaiting = new Set(e.detail?.sessionIds || []);
+  office?.applyChatWaiting();
+});
 
 // Live agents: app.js re-sends each SSE `agent-state-updated` (and the agent state inside /api/overview) as a
 // window event. The latest list is kept while the tab is closed, so the office opens on the current cast.
