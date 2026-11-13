@@ -37,8 +37,48 @@ const SCOUT_SHELL_WRITES = [
   />>?\s*["']?[^\s|;&]*brompton-(vsf|cornerstone|integrations)\b/i,
 ];
 
+// The dashboard token file signs hook events, and the dashboard API can edit the wiki and start
+// bot runs. Hooks read the token themselves; an agent's shell has no reason to (audit F-02, F-03).
+// Like every rule here, this stops honest mistakes: a script file or a glob such as dash* gets past it.
+// The file name must start a path segment, so a folder such as audit-dashboard-token-x does not match.
+const DASHBOARD_TOKEN_FILE = /(?:^|[\\/\s"'=(])dashboard-token-[\w*?[{$%]/i;
+
+function dashboardPorts() {
+  return new Set(['4321', String(process.env.BROMPTON_DASHBOARD_PORT || '4321')]);
+}
+
+function assessDashboardAccess(command, mode) {
+  if (DASHBOARD_TOKEN_FILE.test(command)) {
+    return {
+      decision: 'deny',
+      userMessage: 'Blocked by Brompton Safety Guard: agents never read the dashboard token file (.scratch/dashboard-token-<port>).',
+      agentMessage:
+        'DASHBOARD BOUNDARY: Do not read, print, or copy .scratch/dashboard-token-*. The telemetry hook reads it on its own. If you only need to search code that names it, search for "dashboard-token" without the trailing dash.',
+    };
+  }
+  const ports = dashboardPorts();
+  const urls = command.matchAll(/(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)(?!\d)/gi);
+  if (![...urls].some((m) => ports.has(m[1]))) return null;
+  const botRun = mode === 'scout' || mode === 'config' || mode === 'ship';
+  return {
+    decision: botRun ? 'deny' : 'ask',
+    userMessage: botRun
+      ? 'Blocked by Brompton Safety Guard: bot runs never call the local dashboard API from the shell.'
+      : 'This shell command calls the local dashboard API, which can edit the wiki and authorise ship runs. Allow it only if you asked for it.',
+    agentMessage:
+      'DASHBOARD BOUNDARY: Do not call the dashboard on 127.0.0.1/localhost from the shell. Read workspace files directly, and use the browser pane if the developer asked you to look at the dashboard.',
+  };
+}
+
 export function assessCommand(cmd, mode = process.env.BROMPTON_RUN_MODE || 'ide', cwd = process.cwd()) {
   const command = String(cmd || '');
+  const dashboard = assessDashboardAccess(command, mode);
+  if (dashboard?.decision === 'deny') return dashboard;
+  const verdict = assessGuards(command, mode, cwd);
+  return dashboard && verdict.decision === 'allow' ? dashboard : verdict;
+}
+
+function assessGuards(command, mode, cwd) {
   const gh = assessGhCommand(command, mode, cwd);
   if (gh) return gh;
   // AWS is read-only for agents in every mode (aws-policy.mjs). A sensitive read only

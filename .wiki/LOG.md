@@ -1482,4 +1482,18 @@
   - `AGENTS.md` §5: one sentence saying the guards fail closed and telemetry fails open.
 - **Open limitation (loud)**: the shell fallback only works when Claude Code runs hooks through Git Bash. If it falls back to PowerShell, the `||` fallback is not valid there and the guards still fail open. The headless dashboard runs are now refused in that case; interactive sessions on a machine without Git Bash are not covered.
 - **Unsettled**: whether `$CLAUDE_PROJECT_DIR` can be empty for PreToolUse. The three 6 Nov desktop sessions (v2.1.318) where it was empty for SessionStart and UserPromptSubmit made no tool calls, so the transcripts neither prove nor rule it out. The new commands block in either case.
+
+## [2026-11-13] evolve | Protect the dashboard token and the ship gate (audit step 7)
+- **Mode**: `feature`
+- **Source**: external read-only audit (`Brompton-Audit/audit-report.md`, outside this repo), plan step 7 (F-02, F-03, F-14, open question 4). F-03 was re-read before acting: `server.mjs` issued a ship grant to any token holder, and `agent-runner.mjs:198-210` adds `--force` to a Cursor run that already has `--sandbox disabled`.
+- **Layer 3 Files Updated**:
+  - `dashboard/server.mjs`: `GET /api/file` serves only `.wiki/`, `.cursor/rules|skills|agents/`, `AGENTS.md`, `README.md`, and `USAGE_GUIDE.md` (`readableWorkspaceFile`), and refuses any `.env*` or `dashboard-token-*` name with a 403. The page only reads `.wiki/` through it. `POST /api/runs/authorise` also needs a loopback Origin and a ship secret that the server makes at start, puts in `index.html`, and never writes to disk.
+  - `dashboard/request-guard.mjs`: `checkShipAuthorisation` and `SHIP_SECRET_HEADER`. `dashboard/public/api-token.js` sends the page secret on the authorise call only.
+  - `scripts/hooks/guard-shell.mjs`: denies, in every mode, a shell command that names `.scratch/dashboard-token-*` (as a path segment, so a folder such as `audit-dashboard-token-x` still passes). A shell call to the dashboard port on loopback is denied in bot runs and asks in an IDE chat; this answers open question 4, which had no such rule.
+  - `scripts/hooks/guard-scope.mjs`: Cursor file tools (Read, Grep, Glob, and edits) cannot name the token file. `.claude/settings.json`: `permissions.deny` gains `Read(/.scratch/dashboard-token-*)`, which Claude Code applies to its read tools.
+  - `scripts/hooks/agent-telemetry.mjs`: exits early, without importing `dashboard/session-model.mjs` or posting, when no token file exists for its port (F-14 quick fix).
+  - `scripts/verify-workspace.mjs`: live checks that `GET /api/file` refuses the token file, `.env`, `.claude/`, a `.wiki/../` escape, and a guard script while still serving `.wiki/INDEX.md`, and that the token alone gets a 403 from `/api/runs/authorise` while the page secret gets a 201. The checks only read or issue an in-memory grant on the throwaway port 4398 server, so a vulnerable build is left undamaged.
+  - Tests: `guard-shell.test.mjs`, `request-guard.test.mjs`, `agent-telemetry.test.mjs`. Each new test and live check was confirmed red before its fix. `USAGE_GUIDE.md` describes the new protection.
+- **Fail loud**: anything that can fetch `http://127.0.0.1:4321/` gets both secrets from the page. The shell guard blocks the plain routes (curl, Invoke-WebRequest, `node -e` naming the port), but a script file, an obfuscated URL, or another local process gets past it. These guards stop honest mistakes, not a hostile local process.
+- **Verified**: `npm test` passes. The dashboard on port 4398 loaded ticket views and `.wiki/LOG.md` in the browser pane, and the page's own authorise call returned 201.
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)

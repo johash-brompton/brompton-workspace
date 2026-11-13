@@ -892,6 +892,39 @@ async function runLiveBotChecks() {
         } else {
           fail(`PUT /api/file traversal returned ${escapeStatuses.join(', ')}`);
         }
+        // GET /api/file serves only what the UI reads; reads change nothing, so a vulnerable build leaves no damage.
+        const getStatus = async (relPath) => (await fetch(`http://127.0.0.1:4398/api/file?path=${encodeURIComponent(relPath)}`)).status;
+        const secretReads = ['.scratch/dashboard-token-4398', '.env', '.claude/settings.json', '.wiki/../.scratch/dashboard-token-4398', 'scripts/hooks/guard-shell.mjs'];
+        const secretStatuses = await Promise.all(secretReads.map(getStatus));
+        const wikiStatus = await getStatus('.wiki/INDEX.md');
+        if (secretStatuses.every((s) => s === 403 || s === 404) && wikiStatus === 200) {
+          pass('GET /api/file serves .wiki/ pages and refuses the token file, .env, and .claude/');
+        } else {
+          fail(`GET /api/file returned ${secretStatuses.join(', ')} for secrets and ${wikiStatus} for .wiki/INDEX.md`);
+        }
+        // The token file alone must not buy a ship grant. A grant issued by a vulnerable build lives only in
+        // this throwaway server's memory and dies with it.
+        const tokenOnly = await fetch('http://127.0.0.1:4398/api/runs/authorise', {
+          method: 'POST',
+          headers: signed,
+          body: JSON.stringify({ ticketId: 'BS-3799' }),
+        });
+        const page = await (await fetch('http://127.0.0.1:4398/')).text();
+        const shipSecret = (page.match(/name="brommie-ship-secret" content="([0-9a-f]+)"/) || [])[1] || '';
+        const fromPage = await fetch('http://127.0.0.1:4398/api/runs/authorise', {
+          method: 'POST',
+          headers: { ...signed, Origin: 'http://127.0.0.1:4398', 'X-Brommie-Ship-Secret': shipSecret },
+          body: JSON.stringify({ ticketId: 'BS-3799' }),
+        });
+        const shipSecretOnDisk = fs.readdirSync(path.join(WORKSPACE, '.scratch')).some((name) => {
+          const full = path.join(WORKSPACE, '.scratch', name);
+          return shipSecret && fs.statSync(full).isFile() && fs.statSync(full).size < 4096 && fs.readFileSync(full, 'utf8').includes(shipSecret);
+        });
+        if (tokenOnly.status === 403 && fromPage.status === 201 && !shipSecretOnDisk) {
+          pass('A ship grant needs the page-only secret, not just the token file');
+        } else {
+          fail(`/api/runs/authorise returned ${tokenOnly.status} with the token alone and ${fromPage.status} from the page`);
+        }
       } catch (err) {
         fail(`Dashboard API check failed: ${err.message}`);
       } finally {
