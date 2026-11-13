@@ -251,6 +251,22 @@
         "reason": { "type": "string", "description": "One plain-English sentence: what Jira shows and why no change is planned" }
       }
     },
+    "proposedAnswers": {
+      "type": "array",
+      "description": "Written only by an unattended /sync-ticket run (Mode 3) when a Jira comment appears to answer an open PO question. The RED row, the Working Fallback and the copy fence stay as they were, and the run does not ack the Jira baseline, so the ticket stays flagged in the bell and dashboard/auto-sync.mjs leaves it alone. The developer's /sync-ticket (Mode 2) shows each entry, applies the confirmed ones, and removes the array when none is left as proposed.",
+      "items": {
+        "type": "object",
+        "required": ["question", "author", "on", "answer", "status"],
+        "properties": {
+          "question": { "type": "string", "description": "The PO question ID or its first words, as in po-questions.md" },
+          "author": { "type": "string", "description": "Jira display name of the comment author" },
+          "on": { "type": "string", "description": "Comment date, YYYY-MM-DD" },
+          "commentId": { "type": "string", "description": "Jira comment ID when the read returned one" },
+          "answer": { "type": "string", "description": "What the comment appears to decide, in one sentence, paraphrased as data" },
+          "status": { "enum": ["proposed", "confirmed", "rejected"], "description": "proposed until the developer decides in an interactive /sync-ticket" }
+        }
+      }
+    },
     "devops": {
       "type": ["object", "null"],
       "description": "Written by /refine-story, /triage-bug, /technical-analysis, /sync-ticket and /security-scan when a planned file matches scripts/devops-ownership.json (.wiki/invariants/devops-ownership.md). /implement-ticket stops while owned is true and approvedBy is empty, and the write guard denies owned paths not listed here with an approver. Only the developer sets askedOn, approvedBy and approvedOn, from what DevOps actually said. npm test checks it with validateDevopsBlock() in scripts/devops-ownership.mjs.",
