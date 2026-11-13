@@ -149,7 +149,7 @@ Layer 3: AGENTS.md           (This schema defining how agents read, extract, fil
 
 ## 5. Hard Safety Guardrails (Jira, Git, Postman)
 
-Enforced both by instructions and by project hooks (`scripts/hooks/guard-shell.mjs`, `guard-scope.mjs` with `devops-scope.mjs`, `guard-mcp.mjs`, and `agent-telemetry.mjs`), wired into `.cursor/hooks.json` by `scripts/setup-workspace.ps1`. Claude Code runs the same four scripts from `.claude/settings.json`:
+Enforced both by instructions and by project hooks (`scripts/hooks/guard-shell.mjs`, `guard-scope.mjs` with `devops-scope.mjs`, `guard-mcp.mjs`, and `agent-telemetry.mjs`), wired into `.cursor/hooks.json` by `scripts/setup-workspace.ps1`. Claude Code runs the same four scripts from `.claude/settings.json`. The three guards fail closed: a guard that cannot start, or gets a payload it cannot read, blocks the tool call (exit 2 in Claude Code, `failClosed` in Cursor). Telemetry fails open:
 
 - **Jira is 100% Read-Only**:
   - You may read Jira issues, epics, comments, and field histories via MCP or read-only scripts.

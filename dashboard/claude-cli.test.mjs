@@ -9,6 +9,7 @@ import {
   atlassianServerConfig,
   buildClaudeReadArgs,
   claudeAtlassianIsReady,
+  hookShellError,
   resolveClaudeLaunch,
   writeAtlassianMcpConfig,
 } from './claude-cli.mjs';
@@ -31,6 +32,12 @@ test('the Claude read run has no built-in tools and only Atlassian read tools', 
   assert.deepEqual(valuesAfter(args, '--disallowedTools'), CLAUDE_DENIED_TOOLS);
   for (const tool of CLAUDE_READ_TOOLS) assert.doesNotMatch(tool, /write|destructive|edit|create|add|transition/i);
   assert.equal(args[args.indexOf('--model') + 1], 'haiku');
+});
+
+test('a headless run on Windows without Git Bash is refused, because the guard hooks could not load', () => {
+  assert.match(hookShellError('win32', null, 'Auto-sync lead'), /^Auto-sync lead was not started: Git Bash was not found/);
+  assert.equal(hookShellError('win32', 'C:\\Git\\bin\\bash.exe'), null);
+  assert.equal(hookShellError('linux', null), null);
 });
 
 test('an empty Claude model leaves --model off', () => {

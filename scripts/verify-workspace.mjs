@@ -569,7 +569,8 @@ async function runLiveBotChecks() {
   const installedOk = ['agent-telemetry.mjs', 'guard-scope.mjs', 'guard-mcp.mjs', 'guard-shell.mjs']
     .every((script) => installedCommands.includes(script))
     && installedHooks.hooks.beforeMCPExecution?.[0]?.failClosed === true
-    && installedHooks.hooks.beforeShellExecution?.[0]?.failClosed === true;
+    && installedHooks.hooks.beforeShellExecution?.[0]?.failClosed === true
+    && installedHooks.hooks.preToolUse?.find((h) => String(h.command).includes('guard-scope.mjs'))?.failClosed === true;
   if (installedOk) pass('Installed .cursor/hooks.json parses and names every guard');
   else fail('Installed .cursor/hooks.json is missing a guard or failClosed');
   if (hooksTemplate.includes('afterAgentThought') || installedCommands.includes('afterAgentThought')) {
@@ -682,6 +683,66 @@ async function runLiveBotChecks() {
   ]) {
     if (claudeWired(matcher, script)) pass(`.claude/settings.json runs ${script} on PreToolUse "${matcher || '*'}" via $CLAUDE_PROJECT_DIR`);
     else fail(`.claude/settings.json does not run ${script} on PreToolUse "${matcher || '*'}" via $CLAUDE_PROJECT_DIR`);
+  }
+
+  // F-01: Claude Code treats any exit other than 2 as a non-blocking error and runs the tool,
+  // so a guard command whose script cannot start must exit 2 itself.
+  const { findGitBash } = await import(pathToFileURL(path.join(WORKSPACE, 'dashboard', 'claude-cli.mjs')).href);
+  const hookShell = process.platform === 'win32' ? findGitBash() : '/bin/sh';
+  const shellProbe = JSON.stringify({ hook_event_name: 'PreToolUse', cwd: WORKSPACE, tool_name: 'Bash', tool_input: { command: 'git status' } });
+  if (!hookShell) {
+    fail('Git Bash was not found, so the fail-closed guard commands in .claude/settings.json could not be tested');
+  } else {
+    for (const [matcher, script] of [
+      ['Bash|PowerShell', 'guard-shell.mjs'],
+      ['Write|Edit|MultiEdit|NotebookEdit', 'guard-scope.mjs'],
+      ['mcp__.*', 'guard-mcp.mjs'],
+    ]) {
+      const command = claudePre
+        .find((entry) => (entry.matcher || '') === matcher)
+        ?.hooks?.find((h) => h.command?.includes(script))?.command;
+      if (!command) continue;
+      const runGuardCommand = (dir) =>
+        spawnSync(hookShell, ['-c', command], {
+          input: shellProbe,
+          encoding: 'utf8',
+          env: { ...process.env, BROMPTON_DASHBOARD_PORT: '9', CLAUDE_PROJECT_DIR: dir },
+        });
+      for (const [label, dir] of [
+        ['the script path is missing', path.join(WORKSPACE, '.scratch', 'no-such-project-dir')],
+        ['$CLAUDE_PROJECT_DIR is empty', ''],
+      ]) {
+        const result = runGuardCommand(dir);
+        if (result.status === 2 && /blocked/i.test(result.stderr)) pass(`${script} hook command blocks (exit 2) when ${label}`);
+        else fail(`${script} hook command should exit 2 when ${label}, got exit ${result.status}: ${result.stderr}`);
+      }
+      const working = runGuardCommand(WORKSPACE);
+      if (working.status === 0) pass(`${script} hook command still runs normally from the project folder`);
+      else fail(`${script} hook command failed from the project folder (exit ${working.status}): ${working.stderr}`);
+    }
+  }
+
+  // A guard that gets no payload, or one it cannot parse, cannot tell which host asked, so it
+  // exits 2 (a block in Claude Code, and in Cursor under failClosed) instead of allowing.
+  for (const script of ['guard-shell.mjs', 'guard-scope.mjs', 'guard-mcp.mjs']) {
+    for (const [label, input] of [['empty stdin', ''], ['unparseable stdin', '{not json']]) {
+      const result = spawnSync(process.execPath, [path.join(WORKSPACE, 'scripts', 'hooks', script)], {
+        input,
+        encoding: 'utf8',
+        env: { ...process.env, BROMPTON_DASHBOARD_PORT: '9' },
+      });
+      if (result.status === 2 && /blocked/i.test(result.stderr)) pass(`${script} blocks on ${label}`);
+      else fail(`${script} should exit 2 on ${label}, got exit ${result.status}: ${result.stdout}${result.stderr}`);
+    }
+  }
+  const { scopeErrorDecision } = await import(pathToFileURL(path.join(WORKSPACE, 'scripts', 'hooks', 'guard-scope.mjs')).href);
+  if (typeof scopeErrorDecision !== 'function') {
+    fail('guard-scope.mjs does not export scopeErrorDecision');
+  } else {
+    const ideError = scopeErrorDecision('ide').permission;
+    const scoutError = scopeErrorDecision('scout').permission;
+    if (ideError === 'ask' && scoutError === 'deny') pass('guard-scope asks in an IDE chat and denies in a scout run when it hits an error');
+    else fail(`guard-scope error decisions should be ask (ide) and deny (scout), got ${ideError} and ${scoutError}`);
   }
 
   const telemetry = runHook('agent-telemetry.mjs', {
