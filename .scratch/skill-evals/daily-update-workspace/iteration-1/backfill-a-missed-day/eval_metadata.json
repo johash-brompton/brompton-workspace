@@ -1,0 +1,11 @@
+{
+  "eval_name": "backfill-a-missed-day",
+  "prompt": "I forgot to do my standup note for thursday the 12th. can you write that one? vault is ./vault (test copy)",
+  "assertions": [
+    "Stand-ups/2026-11-12.md exists and no Stand-ups/2026-11-13.md was created",
+    "The Yesterday section covers 10 Nov to 11 Nov",
+    "The Today section describes work from 12 Nov, such as the CLEANUP-1 idle Lambda analysis, the AWS read-only guard, or the BS-1461 translation check",
+    "The note does not mention building the daily-update or stand-up skill, which happened on 13 Nov",
+    "The note has the headings Yesterday, Today, Blockers and Questions in that order"
+  ]
+}

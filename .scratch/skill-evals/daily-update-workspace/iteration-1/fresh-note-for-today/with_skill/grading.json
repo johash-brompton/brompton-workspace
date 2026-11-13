@@ -1,0 +1,45 @@
+{
+  "expectations": [
+    {
+      "text": "Stand-ups/2026-11-13.md exists and has the headings Yesterday, Today, Blockers and Questions in that order",
+      "passed": true,
+      "evidence": "headings checked"
+    },
+    {
+      "text": "The Yesterday heading or its content covers 10 Nov to 12 Nov, the days since the 2026-11-09 note, not only 12 Nov",
+      "passed": true,
+      "evidence": "Heading reads 'Yesterday (Tue 10 Nov to Thu 12 Nov)'"
+    },
+    {
+      "text": "The Yesterday section has 8 or fewer bullets, and each one names a ticket ID (BS-, SEC- or CLEANUP-) or is a single combined workflow/tooling line",
+      "passed": false,
+      "evidence": "8 bullets, 2 without ticket id"
+    },
+    {
+      "text": "No bullet in the note contains a file path, a git commit SHA, or an em dash",
+      "passed": true,
+      "evidence": "clean"
+    },
+    {
+      "text": "Every Blockers bullet names who must clear it (PO, DevOps, tech lead, QA, or a named person), or the section says there are none",
+      "passed": true,
+      "evidence": "Blockers name David, the PO, DevOps plus Chris and Asitha, and PO/DevOps for the roll-up line"
+    },
+    {
+      "text": "Every Questions bullet is an unticked checkbox addressed to a named person or role",
+      "passed": true,
+      "evidence": "- [ ] Tech lead: should SEC-1 ship alone, or bundled with SEC-2's axios upgrade in the same lockfile? ^q-sec-1-bundle | - [ ] Anyone with access: does our npm mirror have form-data 4.0.6 yet? SEC-1 waits on it. ^q-sec-1-mirror | - [ ] PO: should the sticky test ride bar show on page load, as BS-3808 says, or at 80% scroll, as BS-3810 says? ^q-bs-3808-3810"
+    },
+    {
+      "text": "Stand-ups/2026-11-09.md is byte-for-byte unchanged",
+      "passed": true,
+      "evidence": "compared with fixture"
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 1,
+    "total": 7,
+    "pass_rate": 0.8571428571428571
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "eval_name": "fresh-note-for-today",
+  "prompt": "standup in 10 mins and I honestly can't remember what I did since Monday, I was bouncing between like 5 chats. can you write up my daily update in obsidian? use the test vault in ./vault, not my real one.",
+  "assertions": [
+    "Stand-ups/2026-11-13.md exists and has the headings Yesterday, Today, Blockers and Questions in that order",
+    "The Yesterday heading or its content covers 10 Nov to 12 Nov, the days since the 2026-11-09 note, not only 12 Nov",
+    "The Yesterday section has 8 or fewer bullets, and each one names a ticket ID (BS-, SEC- or CLEANUP-) or is a single combined workflow/tooling line",
+    "No bullet in the note contains a file path, a git commit SHA, or an em dash",
+    "Every Blockers bullet names who must clear it (PO, DevOps, tech lead, QA, or a named person), or the section says there are none",
+    "Every Questions bullet is an unticked checkbox addressed to a named person or role",
+    "Stand-ups/2026-11-09.md is byte-for-byte unchanged"
+  ]
+}

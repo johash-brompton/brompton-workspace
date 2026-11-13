@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-13",
+  "yesterdayLabel": "Tue 10 Nov to Thu 12 Nov",
+  "sections": {
+    "yesterday": [
+      { "id": "y-bs-1461", "text": "[BS-1461](https://brompton.atlassian.net/browse/BS-1461): passed my dev checks, then QA raised a defect. I diagnosed it, checked the translation sheet cell by cell, and re-refined it." },
+      { "id": "y-bs-1400", "text": "[BS-1400](https://brompton.atlassian.net/browse/BS-1400): refined and finished the technical analysis. It is ready to build at 1.5 SP." },
+      { "id": "y-bs-3801", "text": "[BS-3801](https://brompton.atlassian.net/browse/BS-3801): refreshed the technical analysis at 3.0 SP, sharing BS-3812's settings. Synced BS-3802, BS-3803 and BS-3804, and re-verified BS-3901." },
+      { "id": "y-bs-3806", "text": "[BS-3806](https://brompton.atlassian.net/browse/BS-3806): found Bloomreach already sends a confirmation email, so I put the plan on hold behind a PO question." },
+      { "id": "y-cleanup-1", "text": "CLEANUP-1: worked through which unused eCommerce Lambdas can go, read-only in AWS, and wrote a brief for the DevOps lead." },
+      { "id": "y-security", "text": "Security: grouped the integrations scan into 18 fix batches, prepared the Node.js CVE review meeting, and matched Alokai release notes against our repos." },
+      { "id": "y-bs-1189", "text": "[BS-1189](https://brompton.atlassian.net/browse/BS-1189): shipped to dev and now Dev Completed in Jira." },
+      { "id": "y-workflow", "text": "Workflow: added a read-only AWS guard, a workspace shipping skill, a Jira sync retry fix, and ran the daily wiki checks." }
+    ],
+    "today": [
+      { "id": "t-workflow", "text": "Workflow: started a skill that writes this stand-up note for me." },
+      { "id": "t-next-bs-1461", "text": "Next: [BS-1461](https://brompton.atlassian.net/browse/BS-1461): revert the language file changes Kamil asked for and add the store type translations, once David confirms the wording." },
+      { "id": "t-next-bs-1400", "text": "Next: [BS-1400](https://brompton.atlassian.net/browse/BS-1400): start building it, after checking a real UK and Japanese shop address from Randem." },
+      { "id": "t-next-cleanup-1", "text": "Next: CLEANUP-1: move it to its new Jira ticket and refine it once DevOps replies." },
+      { "id": "t-next-bs-3799", "text": "Next: [BS-3799](https://brompton.atlassian.net/browse/BS-3799): add a Jira comment about the blocker and the approach." },
+      { "id": "t-next-alokai", "text": "Next: write up the report on the Alokai Node upgrade." }
+    ],
+    "blockers": [
+      { "id": "b-bs-1461-po", "text": "[BS-1461](https://brompton.atlassian.net/browse/BS-1461): waiting on David to confirm the translation wording before I fix the defect." },
+      { "id": "b-bs-3806-po", "text": "[BS-3806](https://brompton.atlassian.net/browse/BS-3806): waiting on the PO to decide whether we keep the existing Bloomreach confirmation email or replace it." },
+      { "id": "b-cleanup-1-devops", "text": "CLEANUP-1: waiting on DevOps sign-off, plus answers from Chris and Asitha, before any Lambda is switched off." },
+      { "id": "b-still-waiting", "text": "Still waiting on PO: BS-3622, BS-3795, BS-3798, BS-3808, BS-3810. Still waiting on DevOps sign-off: SEC-1 to SEC-4." }
+    ],
+    "questions": [
+      { "id": "q-sec-1-bundle", "text": "Tech lead: should SEC-1 ship alone, or bundled with SEC-2's axios upgrade in the same lockfile?" },
+      { "id": "q-sec-1-mirror", "text": "Anyone with access: does our npm mirror have form-data 4.0.6 yet? SEC-1 waits on it." },
+      { "id": "q-bs-3808-3810", "text": "PO: should the sticky test ride bar show on page load, as BS-3808 says, or at 80% scroll, as BS-3810 says?" },
+      { "id": "q-bs-3800-pr", "text": "Tech lead: is PR #1821 the delivery for [BS-3800](https://brompton.atlassian.net/browse/BS-3800)?" },
+      { "id": "q-trivy", "text": "DevOps: the standalone Trivy PR check still fails on vsf and cornerstone. Is that expected now the deploy gate is report-only?" }
+    ]
+  },
+  "resolved": []
+}
