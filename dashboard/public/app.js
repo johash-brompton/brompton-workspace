@@ -4137,7 +4137,7 @@ function handleGlobalShortcuts(e) {
   }
   if (e.altKey || anyModalOpen()) return;
 
-  if (e.key === '?') {
+  if (e.key === '?' && state.activeView !== 'office') { // the Office view opens its own shortcut sheet
     toggleDrawer(true);
     return;
   }

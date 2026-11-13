@@ -3,6 +3,7 @@
 
 import { FLOOR, CORRIDOR, DOOR_HALF, ROLES } from './office-layout.js';
 import { F, fit } from './office-displays.js';
+import { PITCH_DEFAULT, TARGET_Y, frustumHalf, viewDir, yawForQuarter, wallStands, platePose } from './office-camera.js';
 
 export const PAL = {
   dark: {
@@ -37,20 +38,25 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  const CENTER = new THREE.Vector3(FLOOR.w / 2, 1.8, FLOOR.d / 2);
+  // The camera orbits `view.target` at `view.yaw` / `view.pitch`; office-controls.js moves the goals and eases.
+  const CENTER = new THREE.Vector3(FLOOR.w / 2, TARGET_Y, FLOOR.d / 2);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-  const ISO = new THREE.Vector3(1, 0.92, 1).normalize();
-  const view = { target: CENTER.clone(), zoom: 1, goalTarget: CENTER.clone(), goalZoom: 1 };
+  const yaw0 = yawForQuarter(0);
+  const view = {
+    target: CENTER.clone(), zoom: 1, yaw: yaw0, pitch: PITCH_DEFAULT, quarter: 0,
+    goalTarget: CENTER.clone(), goalZoom: 1, goalYaw: yaw0, goalPitch: PITCH_DEFAULT,
+    width: 1, height: 1,
+  };
   let lastW = 0, lastH = 0;
   function placeCamera() {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
     if (w !== lastW || h !== lastH) { renderer.setSize(w, h); lastW = w; lastH = h; }
-    const fitW = 17.5, aspect = w / h;
-    let halfW = fitW, halfH = fitW / aspect;
-    if (halfH < 10.5) { halfH = 10.5; halfW = halfH * aspect; }
+    view.width = w; view.height = h;
+    const { halfW, halfH } = frustumHalf(w, h);
     camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH;
     camera.zoom = view.zoom;
-    camera.position.copy(view.target).addScaledVector(ISO, 60);
+    const d = viewDir(view.yaw, view.pitch);
+    camera.position.set(view.target.x + d.x * 60, view.target.y + d.y * 60, view.target.z + d.z * 60);
     camera.lookAt(view.target);
     camera.updateProjectionMatrix();
   }
@@ -113,9 +119,36 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
   }
 
   Object.assign(ctx, {
-    renderer, scene, camera, view, CENTER, ISO, CAMERA_YAW: Math.atan2(ISO.x, ISO.z),
+    renderer, scene, camera, view, CENTER, CAMERA_YAW: yaw0,
     M, glow, world, add, rbox, cyl, screenMesh, placeCamera,
     setTheme(t) { ctx.theme = t === 'light' ? 'light' : 'dark'; applyTheme(); displays.redrawAll(); },
+    // Turn the floor name plates so they read upright from this quarter.
+    setQuarter(q) {
+      for (const r of Object.values(rooms)) {
+        if (!r.plate) continue;
+        const p = platePose(r, r.plate.base, r.plate.W, r.plate.H, q);
+        r.plate.pivot.position.set(p.x, 0.026, p.z);
+        r.plate.pivot.rotation.y = p.rotY;
+      }
+    },
+    // Lower the outer walls that face the camera (and anything hung on them), raise the others.
+    updateWalls(dt, reduced = false) {
+      for (const wall of ctx.walls) {
+        const goal = wallStands(wall.normal, view.yaw) ? 1 : 0;
+        wall.lift = reduced ? goal : wall.lift + (goal - wall.lift) * (1 - Math.exp(-8 * dt));
+        wall.group.scale.y = 0.05 + 0.95 * wall.lift;
+        const shown = wall.lift > 0.4;
+        for (const m of wall.windows) m.visible = shown;
+        for (const m of wall.mounts) m.visible = shown;
+      }
+    },
+    // After the rooms are built: anything hung high on an outer wall hides with that wall.
+    collectWallMounts() {
+      for (const obj of world.children) {
+        if (obj.position.y < 1.4 || ctx.walls.some((w) => w.group === obj)) continue;
+        for (const wall of ctx.walls) if (wall.near(obj.position)) { wall.mounts.push(obj); break; }
+      }
+    },
   });
 
   buildShell(ctx);
@@ -160,21 +193,45 @@ function buildShell(ctx) {
     });
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
     plate.rotation.x = -Math.PI / 2;
+    const pivot = new THREE.Group();
+    pivot.add(plate);
     let z = r.door === 'back' ? r.z1 - 0.62 : r.z0 + 0.62;
     let x = Math.min(r.x1 - W / 2 - 0.15, Math.max(r.x0 + W / 2 + 0.15, r.door === 'back' ? r.cx : r.x0 + W / 2 + 0.25));
     if (r.id === 'lounge') { x = 21.9; z = r.z1 - 0.5; } // the lounge's corridor side holds the TV, so its name sits by the front glass
-    add(plate, x, 0.026, z, { cast: false, receive: false });
+    pivot.position.set(x, 0.026, z);
+    world.add(pivot);
+    r.plate = { pivot, base: { x, z }, W, H };
   }
 
-  // Outer walls with windows
+  // Four outer walls with windows. Each sits in its own group so it can lower when it faces the camera
+  // (ctx.updateWalls); from the approved quarter only the back and left walls stand, as in the mockup.
   const WH = 3.4, T = 0.3;
-  rbox(FW + 0.3, WH, T, M.wall, FW / 2 - 0.15, 0, -T / 2, 0.03);
-  for (let x = 1.2; x < FW - 1; x += 3) add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), M.window), x + 1.1, 2.35, 0.005, { cast: false });
-  rbox(T, WH, FD + 0.3, M.wall, -T / 2, 0, FD / 2 - 0.15, 0.03);
-  for (let z = 1.2; z < FD - 1; z += 3) {
-    const w = add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), M.window), 0.005, 2.35, z + 1.1, { cast: false });
-    w.rotation.y = Math.PI / 2;
+  ctx.walls = [];
+  function outerWall(normal, near) {
+    const group = new THREE.Group();
+    world.add(group);
+    const wall = { group, normal, lift: 1, windows: [], mounts: [], near };
+    ctx.walls.push(wall);
+    return wall;
   }
+  const win = (wall, x, z, rotY) => {
+    const w = add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), M.window), x, 2.35, z, { cast: false, parent: wall.group });
+    w.rotation.y = rotY;
+    wall.windows.push(w);
+  };
+  const wallBack = outerWall({ x: 0, z: -1 }, (p) => p.z < 0.45);
+  rbox(FW + 0.6, WH, T, M.wall, FW / 2, 0, -T / 2, 0.03, { parent: wallBack.group });
+  for (let x = 1.2; x < FW - 1; x += 3) win(wallBack, x + 1.1, 0.005, 0);
+  const wallLeft = outerWall({ x: -1, z: 0 }, (p) => p.x < 0.45);
+  rbox(T, WH, FD + 0.6, M.wall, -T / 2, 0, FD / 2, 0.03, { parent: wallLeft.group });
+  for (let z = 1.2; z < FD - 1; z += 3) win(wallLeft, 0.005, z + 1.1, Math.PI / 2);
+  const wallFront = outerWall({ x: 0, z: 1 }, (p) => p.z > FD - 0.45);
+  rbox(FW + 0.3, WH, T, M.wall, FW / 2 + 0.15, 0, FD + T / 2, 0.03, { parent: wallFront.group });
+  for (let x = 1.2; x < FW - 1; x += 3) win(wallFront, x + 1.1, FD - 0.005, Math.PI);
+  const wallRight = outerWall({ x: 1, z: 0 }, (p) => p.x > FW - 0.45);
+  rbox(T, WH, FD + 0.3, M.wall, FW + T / 2, 0, FD / 2 + 0.15, 0.03, { parent: wallRight.group });
+  for (let z = 1.2; z < FD - 1; z += 3) win(wallRight, FW - 0.005, z + 1.1, -Math.PI / 2);
+  ctx.updateWalls(1, true);
 
   function partition(x0, z0, x1, z1, door = null, h = 1.35) {
     const alongX = z0 === z1;

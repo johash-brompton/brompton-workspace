@@ -60,3 +60,67 @@
 #view-office .office-bar { height: 3px; border-radius: 2px; background: var(--bg-hover); margin-top: 10px; overflow: hidden; }
 #view-office .office-bar i { display: block; height: 100%; width: 0; background: var(--accent-primary); transition: width 0.5s; }
 [data-theme="dark"] #view-office .office-bar i { background: var(--accent-text); }
+
+/* Phase 2: camera controls. The room switcher sits bottom-left, clear of the robot pod (top-left) and the caption. */
+#view-office { container-type: inline-size; }
+#view-office .office-stage canvas.office-dragging { cursor: grabbing; }
+
+#view-office .office-follow {
+  font: 11px var(--font-mono); padding: 3px 9px; border-radius: var(--radius-pill); cursor: pointer;
+  border: 1px solid var(--accent-primary); color: var(--accent-text); background: var(--accent-subtle, var(--bg-elevated));
+}
+#view-office .office-follow:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+
+#view-office .office-nav {
+  position: absolute; left: 16px; bottom: 16px; z-index: 2; width: 252px;
+  background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg); padding: 8px;
+}
+#view-office .office-map { display: block; width: 100%; height: auto; }
+#view-office .office-map-floor { fill: var(--bg-elevated); stroke: var(--border-color); stroke-width: 0.12; }
+#view-office .office-map-corridor { fill: var(--bg-app); }
+#view-office .office-map-room { cursor: pointer; outline: none; }
+#view-office .office-map-room rect:first-of-type { fill: var(--bg-surface); stroke: var(--border-color); stroke-width: 0.1; transition: fill 0.15s, stroke 0.15s; }
+#view-office .office-map-room:hover rect:first-of-type { fill: var(--bg-hover); }
+#view-office .office-map-room:focus-visible rect:first-of-type { stroke: var(--accent-ring); stroke-width: 0.3; }
+#view-office .office-map-room.focused rect:first-of-type { stroke: var(--accent-primary); stroke-width: 0.25; }
+[data-theme="dark"] #view-office .office-map-room.focused rect:first-of-type { stroke: var(--accent-text); }
+#view-office .office-map-room.has-bot rect:first-of-type { fill: var(--bg-hover); }
+#view-office .office-map-door { opacity: 0.9; }
+#view-office .office-map-room text { font: 600 1.25px var(--font-sans, system-ui); fill: var(--text-secondary); pointer-events: none; }
+#view-office .office-map-room .office-map-num { font: 1px var(--font-mono); fill: var(--text-muted); }
+#view-office .office-map-view { fill: var(--accent-primary); fill-opacity: 0.08; stroke: var(--accent-primary); stroke-width: 0.12; stroke-opacity: 0.6; pointer-events: none; }
+[data-theme="dark"] #view-office .office-map-view { fill: var(--accent-text); stroke: var(--accent-text); }
+#view-office .office-map-bot { fill: var(--accent-primary); stroke: var(--bg-surface); stroke-width: 0.2; pointer-events: none; }
+[data-theme="dark"] #view-office .office-map-bot { fill: var(--accent-text); }
+
+#view-office .office-tools { display: flex; align-items: center; gap: 2px; margin-top: 6px; }
+#view-office .office-tool-sep { width: 1px; height: 16px; background: var(--border-color); margin: 0 3px; }
+#view-office .office-icon {
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0;
+  font: 14px/1 var(--font-sans, system-ui); color: var(--text-secondary); background: transparent;
+  border: 1px solid transparent; border-radius: var(--radius); cursor: pointer;
+}
+#view-office .office-icon:hover { background: var(--bg-hover); color: var(--text-primary); }
+#view-office .office-icon:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+#view-office .office-icon.on { color: var(--accent-text); border-color: var(--accent-primary); }
+#view-office .office-zoom { flex: 1; min-width: 0; accent-color: var(--accent-primary); }
+
+#view-office .office-help {
+  position: absolute; left: 16px; bottom: 16px; z-index: 4; width: min(320px, calc(100% - 32px));
+  background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg); padding: 10px 14px 12px; font-size: 12px; color: var(--text-secondary);
+}
+#view-office .office-help-head { display: flex; align-items: center; justify-content: space-between; color: var(--text-primary); margin-bottom: 6px; }
+#view-office .office-help dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 0; }
+#view-office .office-help dt { font: 11px var(--font-mono); color: var(--text-primary); }
+#view-office .office-help dd { margin: 0; }
+
+/* Narrow panels: the switcher moves under the top bar so the caption keeps the bottom. */
+@container (max-width: 1180px) {
+  #view-office .office-nav { bottom: auto; top: 52px; left: auto; right: 16px; }
+  #view-office .office-help { bottom: auto; top: 52px; left: auto; right: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #view-office .office-map-room rect:first-of-type { transition: none; }
+}

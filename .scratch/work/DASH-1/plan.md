@@ -1,6 +1,6 @@
 # DASH-1 plan: Agent Office view in the dashboard
 
-> **Status**: Phase 1 done (Office tab live, 2026-11-13). Next: Phase 2.
+> **Status**: Phase 2 done (camera and navigation controls, 2026-11-13). Next: Phase 3 (mockup first) or Phase 5.
 > **Where the work happens**: the workspace repo (`dashboard/`), in IDE chats on a `workflow/dash-1-<phase>` branch cut from an up-to-date `main`, one PR per phase, `npm test` green before merge (AGENTS.md §5, workspace-repo rules). This is not `/implement-ticket` work: that skill is for the product repositories.
 > **Reference mockup**: `mockup/agent-office.html` in this folder. `mockup/README.md` says how to run it.
 > **Verified Codebase**: `brompton-workspace` `main` @ `c89e383` (2026-11-13)
@@ -41,18 +41,18 @@ Goal: the approved mockup runs inside the dashboard as an **Office** view, on th
 - [x] Board data for now: `office-data.js` shapes `/api/overview` and `/api/security` in the browser; `server.mjs` adds `status` and `openClaims` to each wiki file so the library can count trust states. `dashboard/office-data.test.mjs` covers it. Phase 5 still owns `GET /api/office` and live repaints.
 - **Done when**: the Office tab shows all eight rooms and Brommie in dark and light, the demo run plays end to end, other views are unaffected, and `npm test` passes.
 
-### Phase 2: Camera and navigation controls (status: `todo`)
+### Phase 2: Camera and navigation controls (status: `done`)
 Goal: move around the office as freely as a strategy-game map, without losing the iso look.
-- [ ] **Pan**: drag with the left mouse button or the middle button, arrow keys and WASD, and two-finger drag on a trackpad. Clamp the target to the floor plate plus a small margin.
-- [ ] **Zoom**: the wheel zooms toward the cursor, as do pinch, `+`/`-` and a zoom slider. Limits run from about 0.7× (whole office with margin) to about 5× (a single desk). Ease the zoom.
-- [ ] **Rotate**: Q/E or buttons snap the view by 90°. When the view turns, fade out the two outer walls that face the camera, so the cutaway keeps working from every side. Optionally, holding Alt and dragging tilts the elevation between about 25° and 50°, then springs back.
-- [ ] **Focus**: click a room to frame it. Number keys 1–8 jump to rooms, Esc or Home returns to the overview, and double-clicking Brommie follows it.
-- [ ] **Follow mode**: the camera tracks the active Brommie at the current zoom. Any manual pan turns follow off, and a "Following" chip shows it.
-- [ ] **Room switcher**: a compact control with the eight room names and a mini floor plan that marks Brommie's room. It replaces the floating labels for navigation, so the view stays clean.
-- [ ] **Saved view**: remember the last camera position, zoom and rotation in `localStorage`, wrapped in try/catch.
-- [ ] **Help**: `?` opens a small sheet of shortcuts.
-- [ ] **Reduced motion**: if the reduced-motion preference is set, every move snaps instead of easing.
-- [ ] Tests: the pure camera maths in `office-camera.js` (clamping, zoom-to-cursor, snap angles, room framing) with unit tests.
+- [x] **Pan**: drag with the left or middle button, arrow keys and WASD, two-finger swipe on a trackpad, one-finger drag on touch. The target is clamped to the floor plate plus 2 m.
+- [x] **Zoom**: wheel, pinch (trackpad `ctrlKey` wheel or two touch points), `+`/`-` and a log-scale slider, all toward the cursor where there is one. Limits 0.7× to 5×, eased.
+- [x] **Rotate**: Q/E and two buttons snap by 90°. The scene now has four outer walls; the two whose outward normal faces the camera lower to a curb, and windows plus anything hung high on that wall (the Spec Forge wall screen) hide with it. Alt-drag tilts between 25° and 50° and springs back to 33° on release. Floor name plates turn so they read upright from every quarter.
+- [x] **Focus**: click a room (a press that moved under 4 px), number keys 1–8, Esc or Home for the overview, double-click Brommie to follow. `frameRoom` fits the whole room from any quarter.
+- [x] **Follow mode**: the camera tracks Brommie; any manual pan or zoom-at-cursor turns it off. A "Following Brommie ×" chip sits in the top bar and the crumb reads "Brommie".
+- [x] **Room switcher**: `office-controls.js` adds a mini floor plan (short room names, numbers, door colours, Brommie's dot, the visible-floor outline) with the camera toolbar under it. Bottom-left on wide panels; under the top bar at the right when the panel is 1180 px or narrower, so the caption keeps the bottom and the robot pod keeps the top-left.
+- [x] **Saved view**: `localStorage` key `brompton.office.view.v1` (target, zoom, quarter), validated and clamped by `parseSavedView`, every read and write in try/catch.
+- [x] **Help**: `?` opens the shortcut sheet. The dashboard's global `?` (Commands drawer) now skips the Office view (`app.js` `handleGlobalShortcuts`).
+- [x] **Reduced motion**: camera, turn and wall moves snap.
+- [x] Tests: `dashboard/office-camera.test.mjs` (18 tests: quarter angles, orthonormal axes, clamps, pan follows the pointer and zoom keeps the cursor point fixed from all four quarters, room framing fits every room from every quarter, wall drop per quarter, plate poses, number keys, saved-view parsing). Added to `npm test`.
 - **Done when**: every control works by mouse, keyboard and trackpad, the camera can't leave the office, and rotating keeps every room readable.
 
 ### Phase 3: Game-engine visual pass: materials, light, post-processing (status: `todo`, mockup first)
@@ -173,7 +173,7 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 | D2 | Implementation and review both use the auditor green on the dashboard. Give review its own colour? | Keep the dashboard's role colours for Brommie. Give the Review Room its own room accent (teal, the teacher colour is taken, so a muted green-teal) only on the door light and floor plate. | open |
 | D3 | Textures: procedural (drawn in code) or image assets checked into the repo? | Procedural. No downloads, no licences, theme-friendly, and small. Revisit only if a material can't look right procedurally. | open |
 | D4 | Bloom and tilt-shift by default? | Bloom on at Medium and High, limited to emissive objects. Tilt-shift off by default, as a toggle. | open |
-| D5 | Rotation: 90° snaps only, or free orbit? | Snaps, plus a temporary Alt-drag tilt. Free orbit breaks the cutaway walls and the "learn the map" goal. | open |
+| D5 | Rotation: 90° snaps only, or free orbit? | Snaps, plus a temporary Alt-drag tilt. Free orbit breaks the cutaway walls and the "learn the map" goal. | built as recommended in Phase 2; developer to confirm |
 | D6 | Do the floating robot pods on other views stay once the Office shows live sessions? | Keep them. The Office is a view; the pods follow you everywhere. Revisit after Phase 6. | open |
 
 ## Risks
@@ -193,3 +193,4 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-11-13 | 0 | Concept reviewed; three mockups (`city.html` rejected as too dense, `agent-room.html` single room, `agent-office.html` approved). Rooms named on the floor, boards fed by real workspace data. Ticket and plan created. | none | Start Phase 1. The approved mockup is in `mockup/`. The developer wants more pan/zoom controls (Phase 2) and a game-engine look with surface textures (Phase 3). |
 | 2026-11-13 | 1 | Mockup ported to `dashboard/public/office/` (layout, data, displays, scene, rooms, view, css) as an **Office** tab next to Galaxy. Real Brommie, dashboard theme, lazy start, loop stops on other views and hidden tabs. Demo run checked end to end in the browser (17 steps, approval, two helpers); dark and light screenshots taken. Layout and data tests added to `npm test`; suite green. | #63 | Start Phase 2. Overview renders about 877 draw calls and 176k triangles with one Brommie, far over the budget, because nothing is merged or instanced yet: Phase 3 must merge static geometry per room. The floating robot pod sits over the Office title top-left (D6); Phase 2's room switcher should avoid that corner. The Lounge TV footer shows the latest `LOG.md` entry, since the browser has no git log. |
+| 2026-11-13 | 2 | `office-camera.js` (pure camera maths) and `office-controls.js` (input, room switcher, help, saved view) added; the scene camera now orbits by yaw and pitch, four outer walls lower when they face the camera, plates turn per quarter. Checked in the browser: wheel zoom to cursor, drag pan, Q/E all four quarters, Alt tilt and spring-back, map click focus, double-click follow, saved view restored after reload, `?` sheet, light and dark, demo run with follow from quarter 3. `npm test` green. | see PR | Seen from quarters 1–3, the boards and TVs show their backs, because they face the quarter-0 camera. Phase 4 can decide whether some boards turn or get a second face. The `+` key in the browser tool's key action didn't register, but a dispatched `+` did. The overview now looks at desk height (0.9 m, was 1.8 m), so the office sits slightly lower in frame. Start Phase 3 with the mockup, or Phase 5. |
