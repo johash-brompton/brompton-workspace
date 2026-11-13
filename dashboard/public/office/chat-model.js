@@ -302,6 +302,166 @@ export const diffCounts = (rows) => ({
   del: (rows || []).filter((r) => r.op === '-').length,
 });
 
+// ---------- Approvals: risk tiers and the bubble (Phase 4, plan decision E3) ----------
+//
+// Every request can be answered from the panel or the Brommie bubble, and both show the exact
+// action. The tier only picks the tag and whether "Allow for this chat" is offered: never for a
+// path outside the workspace or a request a guard questioned. The server computes this too and
+// refuses allow-session when `canSession` is false, so the page cannot widen it.
+
+/** Workspace files that hold the guards themselves; a write to them is tagged "Guard asked". */
+export const GUARD_PATHS = Object.freeze([
+  /^scripts\/hooks\//i,
+  /^\.claude\/settings(\.local)?\.json$/i,
+  /^\.cursor\/hooks\.json$/i,
+  /^scripts\/devops-ownership\.json$/i,
+]);
+
+const FILE_TOOLS = new Set(['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep']);
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
+const ACT = {
+  Read: 'Read a file', Write: 'Write a file', Edit: 'Edit a file', MultiEdit: 'Edit a file', NotebookEdit: 'Edit a notebook',
+  Glob: 'Find files', Grep: 'Search files', Bash: 'Run a shell command', PowerShell: 'Run a PowerShell command',
+  WebFetch: 'Fetch a web page', WebSearch: 'Search the web', Agent: 'Start a subagent', Task: 'Start a subagent',
+  Skill: 'Run a skill', ExitPlanMode: 'Leave plan mode and start the plan', TodoWrite: 'Update the task list',
+};
+const TARGET_LIMIT = 4000;
+
+/** Splits a path into clean segments, resolving `.` and `..`. */
+function segments(p) {
+  const out = [];
+  for (const part of String(p || '').replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') out.pop();
+    else out.push(part);
+  }
+  return out;
+}
+const isAbsolute = (p) => /^([a-z]:)?[\\/]/i.test(String(p || '')) || /^[a-z]:$/i.test(String(p || ''));
+
+/**
+ * The path relative to the workspace root, or null when it lies outside. A relative path is taken
+ * from the root. Case-insensitive, because the workspace lives on Windows.
+ */
+export function workspaceRelative(p, root) {
+  if (!p) return '';
+  const rootSegs = segments(root).map((s) => s.toLowerCase());
+  if (!isAbsolute(p)) {
+    const rel = segments(p);
+    const raw = String(p).replace(/\\/g, '/').split('/').filter((s) => s && s !== '.');
+    let depth = 0;
+    for (const s of raw) { depth += s === '..' ? -1 : 1; if (depth < 0) return null; }
+    return rel.join('/');
+  }
+  if (!rootSegs.length) return null;
+  const segs = segments(p);
+  const head = segs.slice(0, rootSegs.length).map((s) => s.toLowerCase());
+  if (head.length < rootSegs.length || head.some((s, i) => s !== rootSegs[i])) return null;
+  return segs.slice(rootSegs.length).join('/');
+}
+
+const clipTarget = (s) => (s.length > TARGET_LIMIT ? `${s.slice(0, TARGET_LIMIT)}… (${s.length - TARGET_LIMIT} more characters in the panel)` : s);
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The size of the change, in words for the bubble ("+3 −1", "new content, 40 lines", "lines 10–29"). */
+function deltaFor(name, input) {
+  const i = input || {};
+  if (name === 'Edit' || name === 'MultiEdit') {
+    const c = diffCounts(toolDiff(name, i));
+    return { add: c.add, del: c.del, text: `+${c.add} −${c.del}${name === 'MultiEdit' && Array.isArray(i.edits) ? ` in ${plural(i.edits.length, 'place')}` : ''}` };
+  }
+  if (name === 'Write') {
+    const n = String(i.content ?? '').replace(/\n$/, '').split('\n').length; // a final newline ends a line, it does not add one
+    return { add: n, del: 0, text: `whole file, ${plural(n, 'line')}` };
+  }
+  if (name === 'Read') {
+    if (i.offset || i.limit) {
+      const from = Number(i.offset) || 1;
+      return { text: i.limit ? `lines ${from}–${from + Number(i.limit) - 1}` : `from line ${from}` };
+    }
+    return { text: 'whole file' };
+  }
+  return null;
+}
+
+/**
+ * Risk for one approval request. Returns
+ * { tier: 'plain' | 'shell' | 'outside' | 'guard' | 'other', tag, act, target, delta, why, canSession }.
+ * `target` is the full action text (command, path, URL), never shortened below TARGET_LIMIT.
+ */
+export function requestRisk(name, input = {}, { root = '', blockedPath = null, decisionReason = null, canAllowForSession = false } = {}) {
+  const i = input || {};
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(String(name || ''));
+  const act = ACT[name] || (mcp ? `Use ${mcp[2]} (${mcp[1]})` : `Use ${name || 'a tool'}`);
+  let tier = 'other', target = '', rel = '';
+  if (FILE_TOOLS.has(name)) {
+    const p = i.file_path || i.notebook_path || i.path || '';
+    rel = p ? workspaceRelative(p, root) : '';
+    tier = rel === null ? 'outside' : 'plain';
+    const where = rel === null ? String(p).replace(/\//g, '\\') : rel;
+    target = name === 'Grep' || name === 'Glob' ? [i.pattern, where ? `in ${where}` : (i.glob || '')].filter(Boolean).join(' ') : where;
+  } else if (SHELL_TOOLS.has(name)) {
+    tier = 'shell';
+    target = String(i.command || '');
+  } else {
+    target = toolSummary(name, i);
+    if (!ACT[name] || !target) {
+      try { target = JSON.stringify(i); } catch { target = ''; }
+    }
+  }
+  if (blockedPath) {
+    tier = 'outside';
+    if (!target) target = String(blockedPath);
+  }
+  const reason = decisionReason ? String(decisionReason).trim() : '';
+  if (tier !== 'outside' && (reason || (rel && GUARD_PATHS.some((re) => re.test(rel))))) tier = 'guard';
+  const tag = { shell: name === 'PowerShell' ? 'PowerShell' : 'Shell', outside: 'Outside workspace', guard: 'Guard asked' }[tier] || null;
+  let why = null;
+  if (tier === 'outside') why = reason || (blockedPath ? `Blocked path: ${blockedPath}` : 'Outside the workspace. The guards still check this.');
+  else if (tier === 'guard') why = reason || 'This file holds a guard or its settings.';
+  else if (tier === 'shell') why = i.description ? String(i.description) : 'Runs in the workspace root.';
+  return {
+    tier, tag, act,
+    target: clipTarget(target),
+    delta: deltaFor(name, i),
+    why,
+    canSession: Boolean(canAllowForSession) && tier !== 'outside' && tier !== 'guard',
+  };
+}
+
+/**
+ * A question the bubble can answer: exactly one, single choice, one to four options. Anything
+ * larger returns null and the bubble offers Open chat for it.
+ */
+export function bubbleQuestion(input = {}) {
+  const qs = Array.isArray(input?.questions) ? input.questions : [];
+  if (qs.length !== 1) return null;
+  const q = qs[0] || {};
+  const options = Array.isArray(q.options) ? q.options.map((o) => String(o?.label ?? o ?? '')).filter(Boolean) : [];
+  if (q.multiSelect || !options.length || options.length > 4 || !q.question) return null;
+  return { question: String(q.question), options };
+}
+
+/** The bubble's request for a chat: the oldest pending one, with how many wait behind it. */
+export function bubbleRequest(pending = []) {
+  if (!pending.length) return null;
+  const sorted = pending.slice().sort((a, b) => String(a.expiresAt || '').localeCompare(String(b.expiresAt || '')));
+  return { request: sorted[0], waiting: sorted.length };
+}
+
+/** "14:32" until the timeout denies, or "0:00". */
+export function countdown(expiresAt, now = Date.now()) {
+  const left = Math.max(0, Math.round((Date.parse(expiresAt) - now) / 1000));
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+
+/** Keys that answer a focused approval. `place`: 'panel' | 'bubble'. Returns a decision or null. */
+export function approvalKey(key, place) {
+  const k = String(key || '').toLowerCase();
+  if (place === 'bubble') return { y: 'allow', n: 'deny', o: 'open' }[k] || null;
+  return { 1: 'allow', 2: 'allow-session', 3: 'deny' }[k] || null;
+}
+
 // ---------- Slash menu ----------
 
 /** Built-in commands that make sense in a panel. Workspace skills come from the server. */

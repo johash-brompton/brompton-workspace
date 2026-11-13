@@ -5,6 +5,10 @@
 // (plan decision E2); Stop is a separate button. Panels talk to chat-routes.mjs: one server-sent
 // event stream for every chat, and JSON POSTs that api-token.js signs.
 //
+// Approvals (Phase 4): each parked request shows as a dialog in its panel and as a bubble on its
+// Brommie (chat-bubbles.js), both with the exact action. Alt+A moves focus to the oldest request
+// without ever taking it while you type.
+//
 // Safety: model text only reaches the page through chat-markdown.js (escaped first) or textContent.
 // Frame budget: panels never touch the 3D canvas; transcript updates are batched to one per frame,
 // and a closed panel has no DOM.
@@ -15,7 +19,9 @@ import {
   createPanels, openPanel, closePanel, removePanel, focusPanel, movePanel, reorderPanel, renamePanel,
   createTranscript, applyEvent, viewItems, dotState, toolSummary, toolDiff, diffCounts,
   filterCommands, mergeCommands, groupHistory, PANEL_DEFAULT,
+  requestRisk, countdown, approvalKey, bubbleRequest,
 } from './chat-model.js';
+import { createBubbles } from './chat-bubbles.js';
 
 const host = document.getElementById('view-office');
 const HISTORY_ID = 'history';
@@ -85,6 +91,15 @@ tray.append(
 );
 layer.append(tray);
 
+const chipEls = new Map(); // chatId -> tray chip, the bubble's anchor when the Office has no Brommie for the chat
+const bubbles = createBubbles({
+  h, host: layer, root: () => workspaceRoot,
+  answer: (chatId, requestId, body) => answerRequest(chatId, requestId, body),
+  open: (chatId, requestId) => openOnRequest(chatId, requestId),
+  chipFor: (chatId) => chipEls.get(chatId),
+});
+layer.prepend(bubbles.el); // under the panels, so a panel dragged over a bubble covers it
+
 function toggleSolid() {
   solid = !solid;
   layer.classList.toggle('chat-solid', solid);
@@ -104,6 +119,7 @@ function liveCount() {
 
 function renderTray() {
   trayChips.replaceChildren();
+  chipEls.clear();
   for (const id of panels.order) {
     if (id === HISTORY_ID) continue;
     const p = panels.panels[id];
@@ -122,7 +138,10 @@ function renderTray() {
         const from = ev.dataTransfer.getData('text/chat-id');
         if (from && from !== id) { panels = reorderPanel(panels, from, panels.order.indexOf(id)); renderTray(); }
       },
-    }, h('span', { class: `chat-dot ${dot}` }), h('span', { class: 'chat-chip-title', text: c.title || 'New chat' }));
+    }, h('span', { class: `chat-dot ${dot}` }), h('span', { class: 'chat-chip-title', text: c.title || 'New chat' }),
+    c.t.pending.length ? h('span', { class: 'chat-chip-wait', title: 'Waiting for you', text: String(c.t.pending.length) }) : null);
+    chip.classList.toggle('wait', c.t.pending.length > 0);
+    chipEls.set(id, chip);
     trayChips.append(chip);
   }
   const live = liveCount();
@@ -207,7 +226,81 @@ function flush() {
   for (const id of dirty) views.get(id)?.render();
   dirty.clear();
   renderTray();
+  renderApprovals();
 }
+
+// ---------- Approvals: bubbles, lamp, answers and Alt+A ----------
+
+let waitingKey = '';
+function renderApprovals() {
+  const list = [];
+  for (const [chatId, c] of chats) {
+    if (c.draft || chatId === HISTORY_ID || !c.t.pending.length) continue;
+    list.push({ chatId, title: c.title, sessionId: c.t.sessionId, pending: c.t.pending });
+  }
+  if (list.length) ensureMounted();
+  bubbles.update(list);
+  // The Office lights the amber lamp on these Brommies (office-view.js), hidden panels included.
+  const ids = list.map((x) => x.sessionId).filter(Boolean).sort();
+  const key = ids.join(',');
+  if (key !== waitingKey) {
+    waitingKey = key;
+    window.dispatchEvent(new CustomEvent('chat-waiting', { detail: { sessionIds: ids } }));
+  }
+}
+
+async function answerRequest(chatId, requestId, body) {
+  try {
+    await api(`/api/chats/${chatId}/approvals/${encodeURIComponent(requestId)}`, { method: 'POST', body });
+  } catch (err) {
+    alertIn(chatId, err.message);
+  }
+}
+
+function openOnRequest(chatId, requestId) {
+  show(chatId);
+  requestAnimationFrame(() => {
+    const card = views.get(chatId)?.el.querySelector(`.chat-ask[data-request="${CSS.escape(requestId)}"]`);
+    if (card) { card.scrollIntoView({ block: 'nearest' }); card.focus(); }
+  });
+}
+
+// Alt+A: focus the oldest waiting request, then the next one on each press. An open panel's dialog
+// is preferred to its bubble because it shows more. Nothing is focused unless asked.
+function approvalTargets() {
+  const all = [];
+  for (const [chatId, c] of chats) {
+    const pick = bubbleRequest(c.t.pending);
+    if (!pick || c.draft) continue;
+    for (const p of c.t.pending) all.push({ chatId, p });
+  }
+  all.sort((a, b) => String(a.p.expiresAt || '').localeCompare(String(b.p.expiresAt || '')));
+  const out = [];
+  for (const { chatId, p } of all) {
+    const card = panels.panels[chatId]?.open ? views.get(chatId)?.el.querySelector(`.chat-ask[data-request="${CSS.escape(p.requestId)}"]`) : null;
+    const bubble = bubbles.elements().find((b) => b.chatId === chatId && b.el.dataset.request === p.requestId)?.el;
+    const el = card || bubble;
+    if (el && !out.includes(el)) out.push(el);
+  }
+  return out;
+}
+window.addEventListener('keydown', (ev) => {
+  if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.key.toLowerCase() !== 'a' || !host?.offsetParent) return;
+  const targets = approvalTargets();
+  if (!targets.length) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const at = targets.findIndex((el) => el.contains(document.activeElement));
+  const next = targets[(at + 1) % targets.length];
+  next.scrollIntoView?.({ block: 'nearest' });
+  next.focus();
+}, true);
+
+// The countdowns tick once a second while any request waits.
+setInterval(() => {
+  const now = Date.now();
+  for (const el of layer.querySelectorAll('[data-expires]')) el.textContent = `denies in ${countdown(el.dataset.expires, now)}`;
+}, 1000);
 
 function onEvent(ev) {
   if (ev.type === 'connected') {
@@ -406,15 +499,7 @@ function toolCard(tool, { compact = false } = {}) {
   const isShell = tool.name === 'Bash' || tool.name === 'PowerShell';
   const openByDefault = !compact && (diff || (isShell && tool.result) || tool.status === 'denied' || tool.status === 'error');
   const build = () => {
-    if (diff && tool.status !== 'denied') {
-      const html = diff.map((r) => {
-        const cls = r.op === '+' ? 'a' : r.op === '-' ? 'd' : r.op === '…' ? 'h' : '';
-        return `<div class="${cls}"><span class="s">${r.op === '…' ? '⋯' : escapeHtml(r.op)}</span> ${escapeHtml(r.text)}</div>`;
-      }).join('');
-      const el = h('div', { class: 'chat-diff' });
-      el.innerHTML = html;
-      return h('div', { class: 'chat-tool-body' }, el);
-    }
+    if (diff && tool.status !== 'denied') return h('div', { class: 'chat-tool-body' }, diffNode(diff));
     const text = String(tool.result || '').replace(/\s+$/, '');
     if (!text) return null;
     const lines = text.split('\n');
@@ -437,53 +522,129 @@ function toolCard(tool, { compact = false } = {}) {
   return card;
 }
 
-// Minimal approvals so a chat never stalls in this phase. Phase 4 adds allow-for-session, the
-// Brommie bubble, risk tiers and keyboard answers.
+// Approval dialogs in the panel (Phase 4). One card per parked request, oldest first. Keys work when
+// the card has focus (Alt+A, Tab or a click): 1 Allow once, 2 Allow for this chat, 3 Deny (then
+// Enter, with an optional note); for a question, number keys pick, Enter sends, Esc declines.
 function renderPending(id, box, pending) {
   const key = pending.map((p) => p.requestId).join(',');
   if (box.dataset.key === key) return;
+  const focused = box.contains(document.activeElement) ? document.activeElement.closest('.chat-ask')?.dataset.request : null;
   box.dataset.key = key;
   box.replaceChildren();
-  for (const p of pending) {
-    const answer = (decision, extra = {}) => api(`/api/chats/${id}/approvals/${encodeURIComponent(p.requestId)}`, { method: 'POST', body: { decision, ...extra } })
-      .catch((err) => box.prepend(h('div', { class: 'chat-note error', text: err.message })));
-    if (p.type === 'question') {
-      const qs = Array.isArray(p.input?.questions) ? p.input.questions : [];
-      const picked = {};
-      const submit = h('button', { type: 'button', class: 'chat-btn primary', disabled: true, text: 'Send answers', onclick: () => answer('allow', { answers: picked }) });
-      const card = h('div', { class: 'chat-waiting' }, h('b', { text: 'The agent is asking' }));
-      for (const q of qs) {
-        const opts = h('div', { class: 'chat-options' });
-        for (const o of q.options || []) {
-          const b = h('button', { type: 'button', class: 'chat-option', text: o.label, title: o.description || '' });
-          b.onclick = () => {
-            if (q.multiSelect) {
-              b.classList.toggle('on');
-              picked[q.question] = [...opts.querySelectorAll('.on')].map((x) => x.textContent);
-            } else {
-              opts.querySelectorAll('.on').forEach((x) => x.classList.remove('on'));
-              b.classList.add('on');
-              picked[q.question] = o.label;
-            }
-            submit.disabled = !qs.every((qq) => picked[qq.question]?.length);
-          };
-          opts.append(b);
-        }
-        card.append(h('div', { class: 'chat-question', text: q.question }), opts);
+  const sorted = pending.slice().sort((a, b) => String(a.expiresAt || '').localeCompare(String(b.expiresAt || '')));
+  for (const p of sorted) box.append(p.type === 'question' ? questionCard(id, p) : approvalCard(id, p));
+  const again = focused && box.querySelector(`.chat-ask[data-request="${CSS.escape(focused)}"]`);
+  if (again) again.focus();
+  else if (focused) views.get(id)?.focusInput?.();
+}
+
+const timerNode = (p) => (p.expiresAt ? h('span', { class: 'chat-ask-timer', 'data-expires': p.expiresAt, text: `denies in ${countdown(p.expiresAt)}` }) : null);
+const kbd = (k) => h('span', { class: 'chat-kbd', text: k });
+
+function diffNode(rows) {
+  const el = h('div', { class: 'chat-diff' });
+  el.innerHTML = rows.map((r) => {
+    const cls = r.op === '+' ? 'a' : r.op === '-' ? 'd' : r.op === '…' ? 'h' : '';
+    return `<div class="${cls}"><span class="s">${r.op === '…' ? '⋯' : escapeHtml(r.op)}</span> ${escapeHtml(r.text)}</div>`;
+  }).join('');
+  return el;
+}
+
+function approvalCard(id, p) {
+  const r = p.risk || requestRisk(p.toolName, p.input, { root: workspaceRoot, blockedPath: p.blockedPath, decisionReason: p.decisionReason });
+  const send = (body) => answerRequest(id, p.requestId, body);
+  const card = h('div', { class: `chat-ask tier-${r.tier}`, tabindex: '-1', role: 'group', 'data-request': p.requestId, 'aria-label': `Approval request: ${r.act}: ${r.target}` });
+  const title = h('div', { class: 'chat-ask-title' });
+  if (r.tag) title.append(h('span', { class: `chat-tag ${r.tier}`, text: r.tag }));
+  title.append(h('span', { text: r.act }), h('span', { class: 'chat-spacer' }), timerNode(p));
+  card.append(title);
+  if (r.target) card.append(h('pre', { class: 'chat-ask-target', text: r.target }));
+  const rows = toolDiff(p.toolName, p.input || {});
+  if (rows && rows.length) card.append(diffNode(rows));
+  else if (r.delta) card.append(h('div', { class: 'chat-ask-scope', text: r.delta.text }));
+  if (r.why) card.append(h('div', { class: 'chat-ask-why', text: r.why }));
+
+  const reason = h('input', { type: 'text', placeholder: 'Tell the agent what to do instead (optional)', 'aria-label': 'Reason for denying', maxlength: '500' });
+  const denyRow = h('div', { class: 'chat-ask-deny hidden' }, reason,
+    h('button', { type: 'button', class: 'chat-btn chat-deny', onclick: () => send({ decision: 'deny', message: reason.value.trim() }) }, 'Deny ', kbd('Enter')));
+  const startDeny = () => { denyRow.classList.remove('hidden'); reason.focus(); };
+  reason.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); send({ decision: 'deny', message: reason.value.trim() }); }
+    if (ev.key === 'Escape') { ev.preventDefault(); denyRow.classList.add('hidden'); card.focus(); }
+  });
+  const row = h('div', { class: 'chat-row' },
+    h('button', { type: 'button', class: 'chat-btn primary', onclick: () => send({ decision: 'allow' }) }, 'Allow once ', kbd('1')),
+    r.canSession ? h('button', { type: 'button', class: 'chat-btn', title: 'Stop asking about matching requests until this chat ends', onclick: () => send({ decision: 'allow-session' }) }, 'Allow for this chat ', kbd('2')) : null,
+    h('button', { type: 'button', class: 'chat-btn chat-deny', onclick: startDeny }, 'Deny… ', kbd('3')));
+  card.append(row, denyRow);
+  if (r.canSession) card.append(h('div', { class: 'chat-ask-scope', text: '“Allow for this chat” stops asking about matching requests until this chat ends.' }));
+  card.addEventListener('keydown', (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.target.closest('input, textarea')) return;
+    const d = approvalKey(ev.key, 'panel');
+    if (!d || (d === 'allow-session' && !r.canSession)) return;
+    ev.preventDefault();
+    if (d === 'deny') startDeny();
+    else send({ decision: d });
+  });
+  return card;
+}
+
+function questionCard(id, p) {
+  const qs = Array.isArray(p.input?.questions) ? p.input.questions : [];
+  const picked = {};
+  const card = h('div', { class: 'chat-ask', tabindex: '-1', role: 'group', 'data-request': p.requestId, 'aria-label': 'The agent is asking' });
+  card.append(h('div', { class: 'chat-ask-title' }, h('span', { text: qs.length > 1 ? `The agent has ${qs.length} questions` : 'The agent is asking' }), h('span', { class: 'chat-spacer' }), timerNode(p)));
+  const submit = h('button', { type: 'button', class: 'chat-btn primary', disabled: true, onclick: () => send() }, 'Send ', kbd('Enter'));
+  const complete = () => qs.every((q) => (Array.isArray(picked[q.question]) ? picked[q.question].length : picked[q.question]));
+  const refresh = () => { submit.disabled = !complete(); };
+  const send = () => { if (complete()) answerRequest(id, p.requestId, { decision: 'allow', answers: picked }); };
+  const pickers = []; // per question: (n) => void
+  qs.forEach((q, qi) => {
+    const opts = h('div', { class: 'chat-ask-opts', role: q.multiSelect ? 'group' : 'radiogroup', 'aria-label': q.question });
+    const other = h('input', { type: 'text', placeholder: 'Other: your own answer', 'aria-label': `Other answer to: ${q.question}`, maxlength: '500' });
+    const buttons = (q.options || []).map((o, n) => {
+      const b = h('button', { type: 'button', class: 'chat-ask-opt', role: q.multiSelect ? 'checkbox' : 'radio', 'aria-checked': 'false' },
+        qs.length === 1 && n < 9 ? kbd(String(n + 1)) : null,
+        h('span', {}, h('span', { class: 'chat-ask-opt-label', text: o.label }), o.description ? h('small', { text: o.description }) : null));
+      b.onclick = () => choose(n);
+      opts.append(b);
+      return b;
+    });
+    function choose(n) {
+      const label = q.options[n]?.label;
+      if (label == null) return;
+      other.value = '';
+      if (q.multiSelect) {
+        buttons[n].classList.toggle('on');
+        picked[q.question] = buttons.filter((b) => b.classList.contains('on')).map((b) => b.querySelector('.chat-ask-opt-label').textContent);
+      } else {
+        buttons.forEach((b) => b.classList.remove('on'));
+        buttons[n].classList.add('on');
+        picked[q.question] = label;
       }
-      card.append(h('div', { class: 'chat-row' }, submit, h('button', { type: 'button', class: 'chat-btn', text: 'Decline', onclick: () => answer('deny') })));
-      box.append(card);
-    } else {
-      const action = `${p.toolName} ${toolSummary(p.toolName, p.input, { root: workspaceRoot })}`.trim();
-      box.append(h('div', { class: 'chat-waiting' },
-        h('b', { text: 'Waiting for you' }),
-        h('div', { class: 'chat-waiting-act', text: action }),
-        p.decisionReason ? h('div', { class: 'chat-waiting-why', text: p.decisionReason }) : null,
-        h('div', { class: 'chat-row' },
-          h('button', { type: 'button', class: 'chat-btn primary', text: 'Allow once', onclick: () => answer('allow') }),
-          h('button', { type: 'button', class: 'chat-btn', text: 'Deny', onclick: () => answer('deny') }))));
+      buttons.forEach((b) => b.setAttribute('aria-checked', String(b.classList.contains('on'))));
+      refresh();
     }
-  }
+    pickers[qi] = choose;
+    other.addEventListener('input', () => {
+      const text = other.value.trim();
+      buttons.forEach((b) => { b.classList.remove('on'); b.setAttribute('aria-checked', 'false'); });
+      if (text) picked[q.question] = q.multiSelect ? [text] : text;
+      else delete picked[q.question];
+      refresh();
+    });
+    other.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); send(); } });
+    card.append(h('div', { class: 'chat-question', text: q.question }), opts, h('div', { class: 'chat-ask-other' }, other));
+  });
+  card.append(h('div', { class: 'chat-row' }, submit,
+    h('button', { type: 'button', class: 'chat-btn', onclick: () => answerRequest(id, p.requestId, { decision: 'deny' }) }, 'Decline ', kbd('Esc'))));
+  card.addEventListener('keydown', (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.target.closest('input, textarea')) return;
+    if (ev.key === 'Enter' && !ev.target.closest('button')) { ev.preventDefault(); send(); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); answerRequest(id, p.requestId, { decision: 'deny' }); return; }
+    if (qs.length === 1 && /^[1-9]$/.test(ev.key)) { ev.preventDefault(); pickers[0](Number(ev.key) - 1); }
+  });
+  return card;
 }
 
 // ---------- Composer and slash menu ----------

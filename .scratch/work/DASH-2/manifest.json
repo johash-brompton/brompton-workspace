@@ -18,7 +18,7 @@
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phase 2 done 2026-11-14: chat service on the Agent SDK from the opt-in dashboard/chat-engine package (E10); next is Phase 3, panels, mockup first",
+  "implementationPhase": "Phase 4 built 2026-11-14 on workflow/dash-2-approvals: approvals and questions in panels and on the Brommie bubble (E3 decided); PR awaiting the developer. Next is Phase 5, Office link",
   "lastUpdated": "2026-11-14",
   "artifacts": {
     "brief": ".scratch/work/DASH-2/brief.md",

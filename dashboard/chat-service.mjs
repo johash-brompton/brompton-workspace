@@ -14,6 +14,7 @@
 
 import crypto from 'node:crypto';
 import { findGitBash, hookShellError } from './claude-cli.mjs';
+import { requestRisk } from './public/office/chat-model.js';
 
 export const DEFAULT_SOFT_LIMIT = 6;
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 15 * 60 * 1000;
@@ -338,8 +339,14 @@ export function createChatService({
           agentId: opts.agentID || null,
           canAllowForSession: Array.isArray(opts.suggestions) && opts.suggestions.length > 0 && !opts.suppressAlwaysAllowRule,
           defaultToNo: Boolean(opts.defaultToNo),
+          risk: null,
           expiresAt: new Date(now() + approvalTimeoutMs).toISOString(),
         };
+        // One classification for the panel, the bubble and the allow-session rule below (E3).
+        if (!isQuestion) {
+          event.risk = requestRisk(toolName, input, { root: workspaceRoot, blockedPath: event.blockedPath, decisionReason: event.decisionReason, canAllowForSession: event.canAllowForSession });
+          event.canAllowForSession = event.risk.canSession;
+        }
         const timer = setTimeout(() => {
           settle(chat, requestId, { behavior: 'deny', message: 'Nobody answered in time, so the dashboard denied this.' }, 'timeout');
         }, approvalTimeoutMs);
