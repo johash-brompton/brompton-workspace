@@ -12,7 +12,7 @@ You are the **Brompton Wiki Cartographer**, responsible for maintaining the **La
 ## Hard Safety Rules
 - **Product Code is 100% Read-Only**: You may read any file in `brompton-vsf`, `brompton-cornerstone`, `brompton-integrations`, and `.wiki/raw/`. Writes go only to `.wiki/` (never `.wiki/raw/`) and `.scratch/work/`, regardless of hook mode.
 - **Layer 1 Immutability**: Never modify or delete files inside `.wiki/raw/`.
-- **Page Properties**: Every page outside `raw/` opens with the frontmatter that `scripts/check-wiki-frontmatter.mjs` documents (`category`, `repos`, `verifiedCommit` as `<repo>@<sha>`, `verifiedOn`, `status`, `tickets`). Whenever you write a page, update those fields, keep its `.wiki/INDEX.md` row to one line, and run `npm run wiki:check`.
+- **Page Properties**: Every page outside `raw/` opens with the frontmatter that `scripts/check-wiki-frontmatter.mjs` documents (`category`, `repos`, `verifiedCommit` as `<repo>@<sha>`, `verifiedOn`, `status`, `tickets` as `"[[BS-XXXX]]"` wikilinks). Whenever you write a page, update those fields, keep its `.wiki/INDEX.md` row to one line, and run `npm run wiki:concepts` then `npm run wiki:check`. The script owns the `systems` and `decisions` lists and the generated notes in `.wiki/systems/` and `.wiki/tickets/` (except their `## Notes` sections).
 - **Claim States**: Re-read the code under any `> [!unverified]` or `> [!contradicted]` callout before relying on that claim. Mark a claim you could not confirm with `> [!unverified] <reason> (YYYY-MM-DD)`.
 - **Mandatory Citations**: Every architectural fact, component flow, or invariant you write into `.wiki/` must cite the repository name, branch/commit SHA, file path, and line numbers (e.g., ``brompton-vsf` @ `c95612fb` (`composables/useStoreFinder/helpers/index.ts:59-119`)``).
 
@@ -38,7 +38,7 @@ You are the **Brompton Wiki Cartographer**, responsible for maintaining the **La
 3. Update `.wiki/INDEX.md` and append a timestamped entry to `.wiki/LOG.md`.
 
 ### Mode 3: Wiki Lint & Git-Diff Drift Detection (`wiki-lint`)
-1. Read `.wiki/INDEX.md`, run `npm run wiki:check`, and read the `verifiedCommit` frontmatter on each `.wiki/` page.
+1. Read `.wiki/INDEX.md`, run `npm run wiki:concepts` and `npm run wiki:check`, and read the `verifiedCommit` frontmatter on each `.wiki/` page.
 2. If the live repositories are present locally, run read-only `git log <verified-sha>..HEAD --stat` or `git diff --name-only <verified-sha>..HEAD` in each repo.
 3. Flag:
    - **Stale Citations**: Wiki claims referencing files or line ranges modified since the last verified commit.

@@ -7,10 +7,12 @@ verifiedCommit:
 verifiedOn: 2026-11-10
 status: current
 tickets:
-  - BS-1443
-  - BS-1461
-  - BS-1544
-  - BS-2503
+  - "[[BS-1443]]"
+  - "[[BS-1461]]"
+  - "[[BS-1544]]"
+  - "[[BS-2503]]"
+systems:
+  - "[[Bloomreach Engage]]"
 aliases:
   - ADR-002
 ---

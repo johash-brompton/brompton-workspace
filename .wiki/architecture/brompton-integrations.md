@@ -7,8 +7,16 @@ verifiedCommit:
 verifiedOn: 2026-11-12
 status: current
 tickets:
-  - BS-3892
-  - BS-3994
+  - "[[BS-3892]]"
+  - "[[BS-3994]]"
+systems:
+  - "[[Algolia]]"
+  - "[[BigCommerce]]"
+  - "[[Bloomreach Engage]]"
+  - "[[Northbeam]]"
+  - "[[Onfido]]"
+  - "[[Randem Retail]]"
+  - "[[Salesforce Knowledge]]"
 ---
 # Architecture Map — `brompton-integrations` (AWS Lambda, SAM, and Terraform)
 

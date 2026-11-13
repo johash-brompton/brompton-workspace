@@ -7,9 +7,16 @@ verifiedCommit:
 verifiedOn: 2026-11-10
 status: drifted
 tickets:
-  - BS-268
-  - BS-1189
-  - BS-3795
+  - "[[BS-268]]"
+  - "[[BS-1189]]"
+  - "[[BS-3795]]"
+systems:
+  - "[[Adyen]]"
+  - "[[BigCommerce]]"
+  - "[[CycleScheme]]"
+  - "[[JobRad]]"
+  - "[[Onfido]]"
+  - "[[Randem Retail]]"
 ---
 # Architecture Map — `brompton-cornerstone` (BigCommerce Stencil checkout)
 

@@ -7,10 +7,12 @@ verifiedCommit:
 verifiedOn: 2026-11-11
 status: current
 tickets:
-  - BS-3798
-  - BS-3799
-  - BS-3800
-  - BS-3803
+  - "[[BS-3798]]"
+  - "[[BS-3799]]"
+  - "[[BS-3800]]"
+  - "[[BS-3803]]"
+systems:
+  - "[[Randem Retail]]"
 aliases:
   - ADR-001
 ---

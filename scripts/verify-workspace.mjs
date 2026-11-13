@@ -12,7 +12,10 @@
 //   4b. Product Owner fences: a closed fence stays plain prose of one or two sentences.
 //   4c. Prose tells: brief.md sections 1, 2, 4 and the Product Owner fence (errors fail, warnings print).
 //   4d. Cross-story contracts: tables parse and consumes references resolve (sibling changes print).
-//   4e. Wiki page properties: every .wiki page has valid frontmatter and an INDEX.md row (marked claims print).
+//   4e. Wiki page properties: every .wiki page has valid frontmatter and an INDEX.md row, and every
+//       [[wikilink]] resolves (marked claims print).
+//   4f. Wiki concept notes: scripts/wiki-concepts.mjs runs without writing; notes out of date only print,
+//       because auto-sync edits manifests unattended.
 //   5. Jira MCP sync: parseAgentMcpPayload, baseline + stale diff via BROMPTON_TEST_MCP_JSON fixture.
 
 import fs from 'node:fs';
@@ -394,7 +397,20 @@ const wikiCheck = checkWiki(path.join(WORKSPACE, '.wiki'));
 for (const error of wikiCheck.errors) fail(`.wiki/${error.page}: ${error.message}`);
 for (const warning of wikiCheck.warnings) console.log(`  [WARN] .wiki/${warning.page}: ${warning.message}`);
 if (!wikiCheck.errors.length) {
-  pass(`${wikiCheck.pages.length} wiki page(s) have valid properties and an INDEX.md row; ${wikiCheck.claims.length} claim(s) marked unverified or contradicted`);
+  pass(`${wikiCheck.pages.length} wiki page(s) have valid properties, an INDEX.md row (one per folder for generated notes) and links that resolve; ${wikiCheck.claims.length} claim(s) marked unverified or contradicted`);
+}
+
+// 4f. Wiki concept notes: the generator runs; a stale note prints a hint and never fails ---------
+console.log('\n== 4f. Checking .wiki/ concept notes (scripts/wiki-concepts.mjs --check)');
+try {
+  const { runConcepts } = await import(pathToFileURL(path.join(WORKSPACE, 'scripts', 'wiki-concepts.mjs')).href);
+  const concepts = runConcepts({ workspace: WORKSPACE, write: false });
+  pass(
+    `${concepts.systems} system note(s) and ${concepts.tickets} ticket note(s) planned` +
+      (concepts.changes.length ? `; ${concepts.changes.length} file(s) out of date, run npm run wiki:concepts` : '; all up to date')
+  );
+} catch (err) {
+  fail(`scripts/wiki-concepts.mjs failed to run: ${err.message}`);
 }
 
 // 5. Jira MCP drift detector (fixture-backed) ---------------------------------------------
@@ -506,6 +522,7 @@ async function runLiveBotChecks() {
     'scripts/check-contracts.test.mjs',
     'scripts/check-wiki-frontmatter.test.mjs',
     'scripts/wiki-log-fold.test.mjs',
+    'scripts/wiki-concepts.test.mjs',
     'scripts/galaxy-build.test.mjs',
     'scripts/workflow-galaxy-build.test.mjs',
     'scripts/galaxy-staleness.test.mjs',

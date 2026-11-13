@@ -13,6 +13,8 @@ rather than a Product confirmation. Provisional decisions say: PROVISIONAL (Pend
 Optional sections (Considered Options, Evidence) appear only when they add something the other sections do not.
 Delete this comment block when filling the template, so the frontmatter below becomes the first lines of the file
 (scripts/check-wiki-frontmatter.mjs checks it; status there is the wiki freshness state, not the decision status).
+Write each ticket as a quoted wikilink, then run npm run wiki:concepts: it adds the systems and decisions lists
+and the ticket notes the links point to.
 -->
 ---
 category: decision
@@ -23,7 +25,7 @@ verifiedCommit:
 verifiedOn: <YYYY-MM-DD>
 status: <current | provisional>
 tickets:
-  - <TICKET-ID>
+  - "[[<TICKET-ID>]]"
 aliases:
   - ADR-NNN
 ---

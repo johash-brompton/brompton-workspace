@@ -1,8 +1,8 @@
 # Brompton 3-Layer LLM Wiki — Master Index (`INDEX.md`)
 
-> **Maintenance Rule (`AGENTS.md` §4)**: Always read this index before scanning live repositories. Every page in `.wiki/` has one row here: the page, its category, when it was last verified, and a one-sentence summary. The page's own frontmatter holds the details (`repos`, `verifiedCommit`, `verifiedOn`, `status`, `tickets`), and `node scripts/check-wiki-frontmatter.mjs` checks them. Keep each row to one line; a fact that matters goes in the page body, never only in this row.
+> **Maintenance Rule (`AGENTS.md` §4)**: Always read this index before scanning live repositories. Every hand-written page in `.wiki/` has one row here: the page, its category, when it was last verified, and a one-sentence summary. The page's own frontmatter holds the details (`repos`, `verifiedCommit`, `verifiedOn`, `status`, `tickets`), and `node scripts/check-wiki-frontmatter.mjs` checks them. Keep each row to one line; a fact that matters goes in the page body, never only in this row. The generated concept notes under `systems/` and `tickets/` share one row per folder (Layer 2E).
 
-- **Last Wiki Update**: `2026-11-13` (Obsidian migration: frontmatter on every page, rows slimmed to one line, `[!unverified]` callouts on two claims). Earlier updates are in [LOG.md](LOG.md) and, once folded, its monthly archives under `log/`.
+- **Last Wiki Update**: `2026-11-13` (concept notes: `systems/` and `tickets/` generated, pages link to them through properties). Earlier updates are in [LOG.md](LOG.md) and, once folded, its monthly archives under `log/`.
 - **Primary Verified Commit (`brompton-vsf`)**: `dev` @ `0a068e28`
 - **Status at a glance**: `node scripts/check-wiki-frontmatter.mjs` lists drifted pages and marked claims. In Obsidian, open [wiki.base](wiki.base).
 
@@ -26,10 +26,10 @@
 | [brompton-cornerstone.md](architecture/brompton-cornerstone.md) | architecture | `2026-11-10` (cornerstone `25dff781`, **drifted**) | BigCommerce Stencil checkout: CycleScheme, JobRad, shipping-country allow-list, subscription address fill, GTM, and the BS-1189 logo boundary. |
 | [brompton-integrations.md](architecture/brompton-integrations.md) | architecture | `2026-11-12` (integrations `edfdf56`) | SAM/Lambda domains, the enquiry counter, Terraform, and the Onfido address metafield. |
 | [dashboard-robot.md](architecture/dashboard-robot.md) | architecture | `2026-10-29` (workspace) | Brommie render tiers, the local Three.js vendor route, materials, fold transitions, and the draw-call budget. |
-| [systems.json](systems.json) | system map | `2026-11-06` (vsf `81ca1423`, cornerstone `8f8f586d`, integrations `a09f3b2`) | Hand-checked systems, cited data flows (some `verified: false`) and domains for the Galaxy view; build with `npm run galaxy`. |
-| [tours/](tours/) | tours | `2026-11-06` (same commits as `systems.json`) | Guided Galaxy tours (Find a store, Book a test ride, Checkout hand-off), validated by `npm run galaxy`. |
-| [workflow.json](workflow.json) | workflow map | Live from the working tree | Hand-written layer of the Workflow map (stages, lanes, guardrails, cited edges); a cite whose text is gone fails `npm test`. |
-| [tours/workflow/](tours/workflow/) | tours | Live from the working tree | Guided Workflow-map tours whose stops cite text, not line numbers. |
+| `systems.json` | system map | `2026-11-06` (vsf `81ca1423`, cornerstone `8f8f586d`, integrations `a09f3b2`) | Hand-checked systems, cited data flows (some `verified: false`) and domains for the Galaxy view; build with `npm run galaxy`. |
+| `tours/` | tours | `2026-11-06` (same commits as `systems.json`) | Guided Galaxy tours (Find a store, Book a test ride, Checkout hand-off), validated by `npm run galaxy`. |
+| `workflow.json` | workflow map | Live from the working tree | Hand-written layer of the Workflow map (stages, lanes, guardrails, cited edges); a cite whose text is gone fails `npm test`. |
+| `tours/workflow/` | tours | Live from the working tree | Guided Workflow-map tours whose stops cite text, not line numbers. |
 
 ---
 
@@ -59,9 +59,19 @@
 ---
 
 ## Layer 2D: Architecture & Product Decision Records (`.wiki/decisions/`)
-*Lightweight ADRs capturing settled architectural and refinement decisions. New ADRs use [`adr.template.md`](../.scratch/work/_templates/adr.template.md) and must pass its three-part admission test.*
+*Lightweight ADRs capturing settled architectural and refinement decisions. New ADRs use `.scratch/work/_templates/adr.template.md` and must pass its three-part admission test.*
 
 | ADR | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
 | [ADR-001-nearest-store-order.md](decisions/ADR-001-nearest-store-order.md) | decision | `2026-11-11` (accepted by Product, partly on `origin/dev`) | BS-3800: sort by distance then shop name, no Junction pinning, Junction cards labelled Brompton Junction Store. |
 | [ADR-002-find-a-store-sheet-phrases.md](decisions/ADR-002-find-a-store-sheet-phrases.md) | decision | `2026-11-10` (developer scope, merged in `524ef2c5`) | BS-1461: sheet phrases on six shops, with English filter ids and booking values. |
+
+---
+
+## Layer 2E: Concept Notes (`.wiki/systems/`, `.wiki/tickets/`)
+*Generated by `npm run wiki:concepts` (`scripts/wiki-concepts.mjs`), so the Obsidian graph shows tickets and systems as nodes. Pages link to them through their `tickets`, `systems`, and `decisions` properties. Each note's generated block is rebuilt on every run; write under its `## Notes` heading instead.*
+
+| Folder | Category | Verified | Summary |
+| :--- | :--- | :--- | :--- |
+| `systems/` | system | From `systems.json` | One note per system in `systems.json`, named with the GLOSSARY preferred name: what it is, its cited data flows to other systems, and its domains. |
+| `tickets/` | ticket | Live from `.scratch/work/` | One note per workspace ticket folder (stage, open PO questions, DevOps state, epic, dependencies, contracts, ADRs), plus a reference note for each ticket a page or manifest names without a folder. |

@@ -107,6 +107,8 @@ const WIKI_CATEGORY_LABELS = {
   invariants: 'Invariants',
   domain: 'Domain Guide',
   decisions: 'Decision (ADR)',
+  systems: 'System',
+  tickets: 'Ticket note',
   raw: 'Reference',
   root: 'Guide',
 };
@@ -3636,7 +3638,13 @@ function wikiBreadcrumbHtml(relPath, file) {
 }
 
 // Wiki pages open with YAML properties (scripts/check-wiki-frontmatter.mjs). The reader shows the
-// body and puts the properties in the rail, so the block never renders as text.
+// body and puts the properties in the rail, so the block never renders as text. Link properties hold
+// Obsidian wikilinks ("[[BS-3800]]"), which the rail shows as plain names (BS-3800).
+const WIKILINK_RE = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g;
+function wikiPropValue(v) {
+  const t = String(v).trim().replace(/^(["'])(.*)\1$/, '$2');
+  return t.replace(WIKILINK_RE, (_m, target, label) => (label || target).trim());
+}
 function splitWikiFrontmatter(md = '') {
   const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(md);
   if (!m) return { props: null, body: md };
@@ -3644,13 +3652,26 @@ function splitWikiFrontmatter(md = '') {
   let listKey = null;
   for (const line of m[1].split(/\r?\n/)) {
     const item = /^\s+-\s*(.*)$/.exec(line);
-    if (item && listKey) { props[listKey].push(item[1].trim()); continue; }
+    if (item && listKey) { props[listKey].push(wikiPropValue(item[1])); continue; }
     const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
     if (!kv) continue;
     listKey = kv[2] ? null : kv[1];
-    props[kv[1]] = kv[2] ? kv[2].replace(/^\[(.*)\]$/, '$1').trim() : [];
+    const flow = /^\[(?!\[)(.*)\]$/.exec(kv[2].trim());
+    if (!kv[2]) props[kv[1]] = [];
+    else if (flow) props[kv[1]] = flow[1].split(',').map(wikiPropValue).filter(Boolean);
+    else props[kv[1]] = wikiPropValue(kv[2]);
   }
   return { props, body: md.slice(m[0].length) };
+}
+
+// Generated concept notes (scripts/wiki-concepts.mjs) wrap their block in Obsidian %% comment lines
+// and link with [[wikilinks]]; the reader hides the comments and shows each link as its name.
+function wikiBodyForReader(body = '') {
+  return body
+    .split(/\r?\n/)
+    .filter((l) => !/^%%.*%%\s*$/.test(l))
+    .join('\n')
+    .replace(WIKILINK_RE, (_m, target, label) => (label || target).trim());
 }
 
 function wikiPropRows(props) {
@@ -3658,9 +3679,14 @@ function wikiPropRows(props) {
   const text = (v) => escapeHtml(Array.isArray(v) ? v.join(', ') : String(v ?? ''));
   return [
     ['Status', props.status],
+    ['Stage', props.stage],
     ['Verified on', props.verifiedOn],
     ['Verified commit', props.verifiedCommit],
     ['Tickets', props.tickets],
+    ['Systems', props.systems],
+    ['Decisions', props.decisions],
+    ['Uses contracts from', props.providers],
+    ['Contracts used by', props.consumers],
   ]
     .filter(([, v]) => v && (!Array.isArray(v) || v.length))
     .map(([label, v]) => railRow(label, text(v)))
@@ -3845,7 +3871,7 @@ function renderWikiViewInner() {
     </div>
     <div class="doc-surface">
       <div class="doc-reader-content">
-        ${renderMarkdown(splitWikiFrontmatter(state.activeWikiContent).body)}
+        ${renderMarkdown(wikiBodyForReader(splitWikiFrontmatter(state.activeWikiContent).body))}
       </div>
     </div>
   `;

@@ -7,8 +7,16 @@ verifiedCommit:
 verifiedOn: 2026-10-27
 status: current
 tickets:
-  - BS-1461
-  - BS-3811
+  - "[[BS-1461]]"
+  - "[[BS-3811]]"
+systems:
+  - "[[Algolia]]"
+  - "[[BigCommerce]]"
+  - "[[Bloomreach CMS]]"
+  - "[[Bloomreach Engage]]"
+  - "[[CycleScheme]]"
+  - "[[JobRad]]"
+  - "[[Salesforce Knowledge]]"
 ---
 # Home, PLP, and article surfaces
 
