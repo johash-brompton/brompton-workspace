@@ -1,0 +1,34 @@
+{
+  "ticketId": "DASH-1",
+  "parentEpicId": null,
+  "title": "Agent Office: isometric office view in the dashboard, with Brommie and live room boards",
+  "jiraUrl": null,
+  "ticketType": "TASK",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [],
+  "verifiedCommit": "brompton-workspace main @ c89e383",
+  "requirementsSummary": {
+    "total": 9,
+    "green": 7,
+    "red": 2
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationPhase": "Phase 1 of 7 next (see plan.md)",
+  "lastUpdated": "2026-11-13",
+  "artifacts": {
+    "brief": ".scratch/work/DASH-1/brief.md",
+    "poQuestions": null,
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "reviewFindings": null,
+    "devopsHandoff": null,
+    "postmanCollection": null
+  }
+}
