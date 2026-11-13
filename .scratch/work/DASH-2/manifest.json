@@ -18,7 +18,7 @@
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phase 6 built 2026-11-14 on workflow/dash-2-should-have (profiles, switcher and plan mode, task strip, @ mentions, pasted images, nested subagents); PR waiting for approval; next is Phase 7",
+  "implementationPhase": "Phase 6 done 2026-11-14 (PR #80 merged): profiles, switcher and plan mode, task strip, @ mentions, pasted images, nested subagents; next is Phase 7, hardening, review and docs",
   "lastUpdated": "2026-11-14",
   "artifacts": {
     "brief": ".scratch/work/DASH-2/brief.md",
