@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DASH-2 chat panels mockup</title>
+<!--
+  DASH-2 Phase 3 mockup, version 2 (2026-11-14): floating glass panels over the Office.
+  Version 1 (a docked column) was not approved. Static, no server; open the file directly.
+  Tokens are copied from dashboard/public/styles.css. Drag a panel by its header, resize from
+  its bottom-right corner, click a panel to bring it to the front.
+-->
+<style>
+:root{--font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;--font-mono:"JetBrains Mono","Cascadia Code",Consolas,monospace;--radius-sm:6px;--radius:8px;--radius-lg:12px;--radius-xl:14px;--radius-pill:999px}
+:root,[data-theme="dark"]{--bg-app:#0b0d10;--bg-surface:#121418;--bg-elevated:#181b20;--bg-hover:#20242a;--bg-code:#0e1013;--border-color:#262a31;--border-subtle:#1b1f25;--border-strong:#343a43;--text-primary:#f2f4f7;--text-secondary:#b4bac4;--text-muted:#6e7681;--accent-primary:#002fa7;--accent-hover:#1f47bd;--accent-text:#8ea6ff;--accent-soft:rgba(0,47,167,.24);--accent-ring:rgba(94,128,255,.45);--green:#22c55e;--green-soft:rgba(34,197,94,.13);--red:#f05252;--red-soft:rgba(240,82,82,.14);--amber:#f0b429;--amber-soft:rgba(240,180,41,.14);--shadow-lg:0 16px 40px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.35);
+  --stage:radial-gradient(ellipse at 50% 45%,#14171c 0%,#0b0d10 70%);
+  /* Glass: the panel shell is see-through; text surfaces inside stay nearly opaque. */
+  --glass:rgba(18,20,24,.70);--glass-dim:rgba(18,20,24,.62);--glass-edge:rgba(255,255,255,.09);--glass-hi:rgba(255,255,255,.05);
+  --inner:rgba(24,27,32,.82);--inner-code:rgba(14,16,19,.88);--inner-line:rgba(255,255,255,.06)}
+[data-theme="light"]{--bg-app:#f5f6f8;--bg-surface:#fff;--bg-elevated:#f0f2f5;--bg-hover:#e8ebef;--bg-code:#f6f7f9;--border-color:#e3e6eb;--border-subtle:#eceef2;--border-strong:#cfd4dc;--text-primary:#12161c;--text-secondary:#4b5462;--text-muted:#7a8391;--accent-hover:#00248a;--accent-text:#002fa7;--accent-soft:rgba(0,47,167,.09);--accent-ring:rgba(0,47,167,.35);--green:#15803d;--green-soft:rgba(21,128,61,.1);--red:#c81e1e;--red-soft:rgba(200,30,30,.09);--amber:#b45309;--amber-soft:rgba(180,83,9,.1);--shadow-lg:0 16px 40px rgba(18,22,28,.16),0 2px 6px rgba(18,22,28,.06);
+  --stage:radial-gradient(ellipse at 50% 45%,#fff 0%,#eef0f3 75%);
+  --glass:rgba(255,255,255,.68);--glass-dim:rgba(255,255,255,.58);--glass-edge:rgba(18,22,28,.10);--glass-hi:rgba(255,255,255,.7);
+  --inner:rgba(240,242,245,.85);--inner-code:rgba(246,247,249,.92);--inner-line:rgba(18,22,28,.07)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg-app);color:var(--text-primary);font:13px/1.5 var(--font-sans)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent-ring);outline-offset:1px}
+
+/* Mockup controls (not part of the design) */
+.mock-bar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px dashed var(--border-strong);border-radius:var(--radius);background:var(--bg-surface);font-size:11px}
+.mock-bar button{border:1px solid transparent;background:none;border-radius:6px;padding:2px 8px;cursor:pointer;color:var(--text-secondary)}
+.mock-bar button.on{border-color:var(--accent-primary);color:var(--accent-text)}
+.mock-bar span{color:var(--text-muted);padding:2px 4px}
+
+/* Stand-in for the Office (the real 3D scene is unchanged). Colour here only shows the glass. */
+.stage{position:fixed;inset:0;background:var(--stage)}
+.stage-top{position:absolute;top:12px;left:16px;display:flex;gap:10px;align-items:center}
+.stage-title{font-weight:600;font-size:14px}
+.crumb{color:var(--text-secondary);font-size:12px;padding-left:10px;border-left:1px solid var(--border-color)}
+.floor{position:absolute;inset:60px 30px 80px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:16px;transform:perspective(1200px) rotateX(28deg);transform-origin:50% 60%}
+.room{border:1px solid var(--border-color);border-radius:var(--radius-lg);position:relative;padding:8px 10px;font-size:11px;color:var(--text-secondary);background:linear-gradient(160deg,var(--c1),var(--c2))}
+[data-theme="dark"] .room{--c1:#1b2433;--c2:#11151b}
+[data-theme="light"] .room{--c1:#e7ecf6;--c2:#fbfbfc}
+.room.warm{--c1:#3a2a18;--c2:#15120e}[data-theme="light"] .room.warm{--c1:#f3e3cc;--c2:#fdf9f3}
+.room.green{--c1:#163222;--c2:#0f1512}[data-theme="light"] .room.green{--c1:#d9efe1;--c2:#f8fcf9}
+.room::after{content:"";position:absolute;left:18%;right:18%;top:30%;height:14px;border-radius:4px;background:var(--accent-primary);opacity:.55;box-shadow:0 0 22px var(--accent-primary)}
+.bot{position:absolute;width:22px;height:22px;border-radius:50%;background:#c9ced6;border:2px solid #5d6673}
+.bot.helper{width:16px;height:16px}
+.bot.hl{border-color:var(--accent-text);box-shadow:0 0 0 5px var(--accent-soft),0 0 16px var(--accent-ring)}
+.bot.wait::after{content:"";position:absolute;top:-6px;right:-6px;width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber)}
+
+/* Floating panel: glass shell */
+.win{position:absolute;display:flex;flex-direction:column;min-width:320px;min-height:200px;overflow:hidden;resize:both;
+  background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid var(--glass-edge);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg),inset 0 1px 0 var(--glass-hi);
+  transition:box-shadow .15s,background .15s}
+.win.focused{box-shadow:var(--shadow-lg),inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--accent-ring)}
+.win:not(.focused){background:var(--glass-dim)}
+.win:not(.focused) .transcript,.win:not(.focused) .composer{opacity:.82}
+body.opaque .win{background:var(--bg-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+.win-head{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-bottom:1px solid var(--inner-line);cursor:grab;user-select:none}
+.win-head:active{cursor:grabbing}
+.win-title{font-weight:600;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font:11px var(--font-mono);padding:0 7px;border-radius:var(--radius-pill);border:1px solid var(--inner-line);color:var(--text-secondary);background:var(--inner);white-space:nowrap}
+.spacer{flex:1}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--text-muted)}
+.dot.run{background:var(--accent-text);animation:pulse 1.4s ease-in-out infinite}
+.dot.wait{background:var(--amber)}
+.dot.idle{background:var(--green)}
+@keyframes pulse{50%{opacity:.35}}
+.icon{width:26px;height:26px;display:grid;place-items:center;border:1px solid transparent;border-radius:var(--radius);background:none;cursor:pointer;color:var(--text-secondary)}
+.icon:hover{background:var(--bg-hover);color:var(--text-primary)}
+.btn{font-size:12px;border:1px solid var(--inner-line);background:var(--inner);border-radius:var(--radius);padding:3px 10px;cursor:pointer;color:var(--text-primary)}
+.btn:hover{border-color:var(--border-strong)}
+.btn.primary{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff;font-weight:600}
+.btn.stop{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);background:transparent}
+.btn.stop:hover{background:var(--red-soft)}
+
+.transcript{flex:1;overflow-y:auto;padding:12px 14px 8px;display:flex;flex-direction:column;gap:11px;min-height:0}
+.msg-user{align-self:flex-end;max-width:85%;background:var(--accent-soft);border:1px solid var(--accent-ring);border-radius:var(--radius-lg) var(--radius-lg) 4px var(--radius-lg);padding:6px 11px}
+.msg-ai p{margin:0 0 7px}
+.msg-ai code,.msg-user code{font:12px var(--font-mono);background:var(--inner-code);border-radius:4px;padding:0 4px}
+.msg-ai ul{margin:0 0 7px;padding-left:20px}
+.transcript>*{flex:none}
+.cursor{display:inline-block;width:7px;height:14px;vertical-align:-2px;background:var(--accent-text);animation:pulse 1s steps(2) infinite}
+
+.tool{border:1px solid var(--inner-line);border-radius:var(--radius);background:var(--inner);font-size:12px;overflow:hidden}
+.tool-row{display:flex;align-items:center;gap:8px;padding:4px 10px;cursor:pointer}
+.tool-row:hover{background:var(--bg-hover)}
+.tool-name{font:600 11px var(--font-mono);color:var(--text-secondary);min-width:38px}
+.tool-arg{font:12px var(--font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tool-meta{margin-left:auto;font:11px var(--font-mono);color:var(--text-muted);white-space:nowrap}
+.add,.ok{color:var(--green)} .del,.no{color:var(--red)}
+.tool-body{border-top:1px solid var(--inner-line);background:var(--inner-code)}
+.diff{font:12px/1.55 var(--font-mono);padding:4px 0;overflow-x:auto}
+.diff div{padding:0 10px;white-space:pre}
+.diff .ln{color:var(--text-muted);display:inline-block;width:28px;user-select:none}
+.diff .a{background:var(--green-soft)} .diff .a .s{color:var(--green)}
+.diff .d{background:var(--red-soft)} .diff .d .s{color:var(--red)}
+.diff .h{color:var(--text-muted)}
+.out{margin:0;padding:6px 10px;font:12px/1.5 var(--font-mono);color:var(--text-secondary);white-space:pre}
+.more{display:block;padding:2px 10px 6px;font-size:11px;color:var(--accent-text);background:none;border:0;cursor:pointer}
+.tool.denied{border-color:color-mix(in srgb,var(--red) 40%,transparent)}
+.tool-group .tool{border-radius:0;border-top-width:0}
+.tool-group .tool:first-child{border-top-width:1px;border-radius:var(--radius) var(--radius) 0 0}
+.tool-group .tool:last-child{border-radius:0 0 var(--radius) var(--radius)}
+.waiting{border:1px solid var(--amber);background:var(--amber-soft);border-radius:var(--radius);padding:7px 10px;font-size:12px}
+.waiting .act{font:12px var(--font-mono)}
+
+.composer{position:relative;margin:6px 10px 10px;border:1px solid var(--inner-line);border-radius:var(--radius-lg);background:var(--inner)}
+.composer:focus-within{border-color:var(--accent-ring)}
+.composer textarea{display:block;width:100%;min-height:40px;resize:none;border:0;background:none;color:var(--text-primary);font:13px/1.5 var(--font-sans);padding:8px 12px 0;outline:none}
+.composer-foot{display:flex;align-items:center;gap:6px;padding:4px 7px 6px 10px}
+.hint{font-size:11px;color:var(--text-muted)}
+.kbd{font:10px var(--font-mono);border:1px solid var(--inner-line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--text-secondary)}
+.send{width:28px;height:28px;border-radius:var(--radius);border:0;background:var(--accent-primary);color:#fff;cursor:pointer;display:grid;place-items:center}
+.send.interrupt{background:var(--bg-hover);color:var(--text-primary);border:1px solid var(--border-strong)}
+.slash{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--glass-edge);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:4px}
+body.opaque .slash{background:var(--bg-surface);backdrop-filter:none}
+.slash-sec{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);padding:6px 8px 2px}
+.slash-item{display:flex;gap:10px;align-items:baseline;padding:4px 8px;border-radius:var(--radius-sm);cursor:pointer}
+.slash-item.on,.slash-item:hover{background:var(--bg-hover)}
+.slash-item b{font:600 12px var(--font-mono);white-space:nowrap}
+.slash-item.on b{color:var(--accent-text)}
+.slash-item span{font-size:12px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.list-view{flex:1;overflow:auto;padding:10px 12px 14px}
+.search{display:flex;gap:8px;border:1px solid var(--inner-line);border-radius:var(--radius);padding:5px 10px;background:var(--inner);margin-bottom:6px}
+.search input{flex:1;border:0;background:none;color:var(--text-primary);font:inherit;outline:none}
+.h-group{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);margin:10px 4px 3px}
+.h-item{display:grid;grid-template-columns:1fr auto;gap:1px 10px;padding:6px 10px;border-radius:var(--radius);cursor:pointer}
+.h-item:hover{background:var(--bg-hover)}
+.h-item .ttl{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h-item .when{font-size:11px;color:var(--text-muted)}
+.h-item .snip{grid-column:1/-1;font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h-item mark{background:var(--accent-soft);color:var(--text-primary);border-radius:3px;padding:0 2px}
+.badge{font:10px var(--font-mono);padding:0 6px;border-radius:var(--radius-pill);border:1px solid}
+.badge.live{color:var(--accent-text);border-color:var(--accent-ring)}
+.badge.desk{color:var(--amber);border-color:var(--amber)}
+.new-wrap{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
+.new-hero{padding:0 18px 10px;color:var(--text-secondary)}
+.new-hero h2{font-size:15px;color:var(--text-primary);margin:0 0 3px}
+.starters{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 4px}
+.starter{border:1px solid var(--inner-line);background:var(--inner);border-radius:var(--radius-pill);padding:2px 10px;font-size:12px;cursor:pointer;color:var(--text-secondary)}
+
+/* Tray: the one fixed control. New chat, history, live count, and closed chats that still run. */
+.tray{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:4px;padding:4px 6px;
+  background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid var(--glass-edge);border-radius:var(--radius-pill);box-shadow:var(--shadow-lg),inset 0 1px 0 var(--glass-hi)}
+body.opaque .tray{background:var(--bg-surface);backdrop-filter:none}
+.tray .sep{width:1px;height:18px;background:var(--inner-line);margin:0 4px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:var(--radius-pill);padding:3px 10px;background:none;cursor:pointer;font-size:12px;color:var(--text-secondary);white-space:nowrap}
+.pill:hover{background:var(--bg-hover);color:var(--text-primary)}
+.pill.open{color:var(--text-primary)}
+.pill.open.front{border-color:var(--accent-ring)}
+.pill.closed{opacity:.75;border-style:dashed;border-color:var(--inner-line)}
+.count{font:11px var(--font-mono);color:var(--text-muted);white-space:nowrap;padding:0 6px}
+.hide{display:none!important}
+.annot{position:fixed;left:14px;bottom:70px;width:300px;font-size:11px;color:var(--text-muted);background:var(--bg-surface);border:1px dashed var(--border-strong);border-radius:var(--radius);padding:8px 10px;z-index:80}
+.annot b{color:var(--text-secondary)}
+</style>
+</head>
+<body>
+<div class="mock-bar" role="toolbar" aria-label="Mockup states">
+  <button data-state="chat" class="on">Chat</button><button data-state="slash">Slash</button><button data-state="history">History</button><button data-state="new">New chat</button>
+  <span>·</span><button id="theme">Light</button><button id="glass">Opaque (Low tier)</button><button id="notes">Hide notes</button>
+</div>
+
+<div class="stage" aria-label="Agent Office (stand-in)">
+  <div class="stage-top"><span class="stage-title">Agent Office</span><span class="crumb">Overview</span></div>
+  <div class="floor">
+    <div class="room">Refinement</div>
+    <div class="room warm">Tech spec<span class="bot hl" style="left:44%;top:55%"></span><span class="bot helper hl" style="left:70%;top:68%"></span><span class="bot helper hl" style="left:22%;top:70%"></span></div>
+    <div class="room">Implementation</div>
+    <div class="room">Review</div>
+    <div class="room warm">Wiki library<span class="bot wait" style="left:50%;top:58%"></span></div>
+    <div class="room">Security</div>
+    <div class="room green">General<span class="bot" style="left:30%;top:60%"></span></div>
+    <div class="room">Bearings</div>
+  </div>
+</div>
+
+<!-- Back panel: unfocused, waiting for approval -->
+<section class="win" id="w2" style="left:26%;top:120px;width:360px;height:300px;z-index:11" aria-label="Chat: Fix wiki links">
+  <header class="win-head"><span class="dot wait"></span><span class="win-title">Fix wiki links</span><span class="spacer"></span><button class="btn stop">Stop</button><button class="icon" aria-label="Close panel (the chat keeps running)" title="Close. The chat keeps running.">✕</button></header>
+  <div class="transcript">
+    <div class="msg-user">Fix the three broken links /wiki-lint found.</div>
+    <div class="tool"><div class="tool-row"><span class="tool-name">Read</span><span class="tool-arg">.wiki/domain/store-finder.md</span><span class="tool-meta"><span class="ok">✓</span></span></div></div>
+    <div class="waiting"><b>Waiting for you</b><div class="act">Edit .wiki/domain/store-finder.md (+1 −1)</div></div>
+  </div>
+  <div class="composer"><textarea aria-label="Message" placeholder="Reply…"></textarea></div>
+</section>
+
+<!-- Front panel: focused -->
+<section class="win focused" id="w1" style="right:24px;top:52px;width:440px;height:calc(100vh - 128px);z-index:12" aria-label="Chat: BS-3800 tech spec">
+  <header class="win-head"><span class="dot run"></span><span class="win-title" id="w1title">BS-3800 tech spec</span><span class="chip">opus</span><span class="spacer"></span><button class="btn stop" title="End this chat. Closing the panel does not.">Stop</button><button class="icon" aria-label="Close panel (the chat keeps running)" title="Close. The chat keeps running.">✕</button></header>
+
+  <div class="view" data-view="chat slash" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="transcript" aria-live="polite">
+      <div class="msg-user">Check whether <code>getFilteredStores</code> already filters by country before we write the spec.</div>
+      <div class="msg-ai"><p>I'll start with the wiki page for the store finder, then open the helper at <code>origin/dev</code>.</p></div>
+      <div class="tool-group">
+        <div class="tool"><div class="tool-row"><span class="tool-name">Read</span><span class="tool-arg">.wiki/domain/store-finder.md</span><span class="tool-meta"><span class="ok">✓</span> 142 lines</span></div></div>
+        <div class="tool"><div class="tool-row"><span class="tool-name">Grep</span><span class="tool-arg">getFilteredStores · brompton-vsf</span><span class="tool-meta"><span class="ok">✓</span> 6 files</span></div></div>
+        <div class="tool"><div class="tool-row"><span class="tool-name">Bash</span><span class="tool-arg">git -C ../brompton-vsf fetch --all --prune</span><span class="tool-meta"><span class="ok">✓</span> 1.8 s</span></div></div>
+      </div>
+      <div class="msg-ai"><p>It filters by radius only. Here is the smallest change to the draft spec's example:</p></div>
+      <div class="tool">
+        <div class="tool-row"><span class="tool-name">Edit</span><span class="tool-arg">.scratch/work/BS-3800/agent-tech-spec.md</span><span class="tool-meta"><span class="add">+3</span> <span class="del">−1</span> <span class="ok">✓</span></span></div>
+        <div class="tool-body"><div class="diff">
+<div class="h">@@ -59,4 +59,6 @@</div>
+<div><span class="ln">59</span><span class="s"> </span> export function getFilteredStores(stores, origin) {</div>
+<div class="d"><span class="ln">60</span><span class="s">-</span>   return stores.filter(inRadius(origin));</div>
+<div class="a"><span class="ln">60</span><span class="s">+</span>   return stores</div>
+<div class="a"><span class="ln">61</span><span class="s">+</span>     .filter(inRadius(origin))</div>
+<div class="a"><span class="ln">62</span><span class="s">+</span>     .filter(sameCountry(origin.country));</div>
+<div><span class="ln">63</span><span class="s"> </span> }</div>
+        </div></div>
+      </div>
+      <div class="tool">
+        <div class="tool-row"><span class="tool-name">Bash</span><span class="tool-arg">npx jest composables/useStoreFinder</span><span class="tool-meta"><span class="ok">✓</span> 4.2 s</span></div>
+        <div class="tool-body"><pre class="out">PASS helpers/index.spec.ts
+  ✓ keeps stores inside the radius
+  ✓ drops stores in another country</pre><button class="more">Show all 14 lines</button></div>
+      </div>
+      <div class="tool denied"><div class="tool-row"><span class="tool-name">Write</span><span class="tool-arg">../brompton-vsf/composables/useStoreFinder/helpers/index.ts</span><span class="tool-meta"><span class="no">✕ denied by guard-scope</span></span></div></div>
+      <div class="msg-ai"><p>The guard blocked the product edit, as it should in a scout chat. So far:</p>
+        <ul><li><code>getFilteredStores</code> filters by radius only (<code>helpers/index.ts:59-119</code>).</li><li>A country filter belongs in the helper, guarded so <code>/find-a-store</code> keeps its<span class="cursor" aria-hidden="true"></span></li></ul></div>
+    </div>
+    <div class="composer">
+      <div class="slash" id="slash">
+        <div class="slash-sec">Workspace skills</div>
+        <div class="slash-item on"><b>/technical-analysis</b><span>Jira Technical Analysis, agent spec and blueprint</span></div>
+        <div class="slash-item"><b>/teach-me</b><span>Explain a code flow in plain English</span></div>
+        <div class="slash-item"><b>/triage-bug</b><span>Root-cause a Jira bug in Scout Mode</span></div>
+        <div class="slash-sec">Commands</div>
+        <div class="slash-item"><b>/compact</b><span>Summarise the conversation to free context</span></div>
+      </div>
+      <textarea aria-label="Message" placeholder="Reply, or type / for skills and commands" id="ta"></textarea>
+      <div class="composer-foot"><span class="hint"><span class="kbd">Enter</span> send · <span class="kbd">Esc</span> interrupt</span><span class="spacer"></span><button class="send interrupt" title="Interrupt this turn (Esc)" aria-label="Interrupt">■</button></div>
+    </div>
+  </div>
+
+  <div class="view hide" data-view="history" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="list-view">
+      <label class="search"><span aria-hidden="true">⌕</span><input value="store" aria-label="Search past chats" /></label>
+      <div class="h-group">Live now</div>
+      <div class="h-item"><span class="ttl">Fix wiki links</span><span class="badge live">open</span><span class="snip">The <mark>store</mark>-finder page links to a moved file…</span></div>
+      <div class="h-group">Today</div>
+      <div class="h-item"><span class="ttl">/refine-story BS-3799</span><span class="badge desk">live in Claude Desktop</span><span class="snip">Test ride availability at the selected <mark>store</mark>…</span></div>
+      <div class="h-item"><span class="ttl">Find-a-store map pins</span><span class="when">09:12</span><span class="snip">The <mark>store</mark> pins come from Randem; markers cluster above zoom 9…</span></div>
+      <div class="h-group">Earlier this week</div>
+      <div class="h-item"><span class="ttl">/teach-me useStoreFinder</span><span class="when">Tue</span><span class="snip">useStoreFinder wraps the Randem <mark>store</mark> call in useAsync…</span></div>
+    </div>
+  </div>
+
+  <div class="view hide" data-view="new" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="new-wrap">
+      <div class="new-hero"><h2>What are we working on?</h2>Runs in the workspace as an ordinary IDE chat, under the same guards as Claude Desktop.</div>
+      <div class="starters"><button class="starter">/bearings</button><button class="starter">/refine-story</button><button class="starter">/teach-me</button><button class="starter">/wiki-lint</button></div>
+      <div style="padding:2px 10px 0"><div class="h-group">Resume a recent chat</div>
+        <div class="h-item"><span class="ttl">Find-a-store map pins</span><span class="when">09:12</span></div>
+        <div class="h-item"><span class="ttl">/teach-me useStoreFinder</span><span class="when">Tue</span></div></div>
+      <div class="composer"><textarea aria-label="Message" placeholder="Ask anything, or type / for skills"></textarea>
+        <div class="composer-foot"><span class="hint"><span class="kbd">Enter</span> send</span><span class="spacer"></span><button class="send" aria-label="Send">↑</button></div></div>
+    </div>
+  </div>
+</section>
+
+<nav class="tray" aria-label="Chats">
+  <button class="pill" title="New chat (Ctrl+Shift+N)">＋ New chat</button>
+  <button class="pill" title="History">⟲ History</button>
+  <span class="sep"></span>
+  <button class="pill open front"><span class="dot run"></span>BS-3800 tech spec</button>
+  <button class="pill open"><span class="dot wait"></span>Fix wiki links</button>
+  <button class="pill closed" title="Closed panel. The chat is still running; click to reopen."><span class="dot run"></span>DASH-1 office lamp</button>
+  <span class="sep"></span>
+  <span class="count" title="Live chats against the soft limit">3 / 6</span>
+</nav>
+
+<div class="annot" id="annot"><b>Notes.</b> Panels float over the Office as frosted glass: the scene shows through the frame and the gaps, while text sits on near-opaque cards so it stays readable. Drag by the header, resize from the corner, click to bring to front; the front panel gets a thin blue edge and the others dim slightly. ✕ closes a panel and the chat keeps running: it stays in the tray with a dashed outline. Stop ends the chat. The tray is the only fixed control. The Low quality tier swaps glass for solid panels to keep 60 fps.</div>
+
+<script>
+function setState(s){
+  document.querySelectorAll('[data-state]').forEach(b=>b.classList.toggle('on',b.dataset.state===s));
+  document.querySelectorAll('#w1 .view').forEach(v=>v.classList.toggle('hide',!v.dataset.view.split(' ').includes(s)));
+  document.getElementById('slash').classList.toggle('hide',s!=='slash');
+  document.getElementById('ta').value = s==='slash'?'/te':'';
+  document.getElementById('w1title').textContent = s==='history'?'History':s==='new'?'New chat':'BS-3800 tech spec';
+}
+document.querySelectorAll('[data-state]').forEach(b=>b.onclick=()=>setState(b.dataset.state));
+document.getElementById('theme').onclick=e=>{const l=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=l?'light':'dark';e.target.textContent=l?'Dark':'Light';};
+document.getElementById('glass').onclick=e=>{const o=document.body.classList.toggle('opaque');e.target.textContent=o?'Glass':'Opaque (Low tier)';};
+document.getElementById('notes').onclick=e=>{const h=document.getElementById('annot').classList.toggle('hide');e.target.textContent=h?'Show notes':'Hide notes';};
+// Focus and drag
+let z=20;
+document.querySelectorAll('.win').forEach(w=>{
+  w.addEventListener('pointerdown',()=>{document.querySelectorAll('.win').forEach(o=>o.classList.toggle('focused',o===w));w.style.zIndex=++z;});
+  const h=w.querySelector('.win-head');
+  h.addEventListener('pointerdown',ev=>{
+    if(ev.target.closest('button'))return;
+    const r=w.getBoundingClientRect(),dx=ev.clientX-r.left,dy=ev.clientY-r.top;
+    w.style.right='auto';h.setPointerCapture(ev.pointerId);
+    const move=m=>{w.style.left=Math.max(0,Math.min(innerWidth-120,m.clientX-dx))+'px';w.style.top=Math.max(0,Math.min(innerHeight-40,m.clientY-dy))+'px';};
+    h.addEventListener('pointermove',move);h.addEventListener('pointerup',()=>h.removeEventListener('pointermove',move),{once:true});
+  });
+});
+setState('chat');
+</script>
+</body>
+</html>

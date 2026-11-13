@@ -1,0 +1,712 @@
+// Chat panels for the Agent Office (DASH-2 Phase 3).
+//
+// Floating glass panels over the Office, one per chat, plus a tray (bottom right) with New chat,
+// History, a chip per chat and the live count. Closing a panel hides it and the chat keeps running
+// (plan decision E2); Stop is a separate button. Panels talk to chat-routes.mjs: one server-sent
+// event stream for every chat, and JSON POSTs that api-token.js signs.
+//
+// Safety: model text only reaches the page through chat-markdown.js (escaped first) or textContent.
+// Frame budget: panels never touch the 3D canvas; transcript updates are batched to one per frame,
+// and a closed panel has no DOM.
+
+import '/api-token.js'; // signs every POST, whatever order the page loads modules in
+import { renderMarkdown, escapeHtml } from './chat-markdown.js';
+import {
+  createPanels, openPanel, closePanel, removePanel, focusPanel, movePanel, reorderPanel, renamePanel,
+  createTranscript, applyEvent, viewItems, dotState, toolSummary, toolDiff, diffCounts,
+  filterCommands, mergeCommands, groupHistory, PANEL_DEFAULT,
+} from './chat-model.js';
+
+const host = document.getElementById('view-office');
+const HISTORY_ID = 'history';
+const SOLID_KEY = 'office-chat-solid';
+const STARTERS = ['bearings', 'refine-story', 'teach-me', 'wiki-lint'];
+
+let panels = createPanels();
+const chats = new Map(); // id -> { t: transcript, title, draft, error, history: [] }
+const views = new Map(); // id -> panel DOM refs (open panels only)
+let status = { ready: false, blocker: null, live: 0, softLimit: 6 };
+let skills = [];
+let workspaceRoot = '';
+let draftSeq = 0;
+let connectedOnce = false;
+
+// ---------- Small DOM helpers ----------
+
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of children.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return el;
+}
+
+const viewport = () => ({ w: host.clientWidth || window.innerWidth, h: host.clientHeight || window.innerHeight });
+
+async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch(path, method === 'GET' ? { cache: 'no-store' } : { method, body: JSON.stringify(body || {}) });
+  let data = {};
+  try { data = await res.json(); } catch { /* empty body */ }
+  if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+  return data;
+}
+
+const when = (ms) => {
+  if (!ms) return '';
+  const d = new Date(ms);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  if (ms >= today.getTime()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (ms >= today.getTime() - 6 * 864e5) return d.toLocaleDateString([], { weekday: 'short' });
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+};
+
+// ---------- Layer and tray ----------
+
+const layer = h('div', { class: 'chat-layer', 'aria-label': 'Chats' });
+let solid = false;
+try { solid = localStorage.getItem(SOLID_KEY) === '1'; } catch { /* storage blocked */ }
+layer.classList.toggle('chat-solid', solid);
+// Keys typed in a panel belong to the panel, not the Office camera.
+layer.addEventListener('keydown', (ev) => ev.stopPropagation());
+
+const tray = h('nav', { class: 'chat-tray', 'aria-label': 'Chats' });
+const trayChips = h('div', { class: 'chat-tray-chips' });
+const trayCount = h('span', { class: 'chat-count', title: 'Live chats against the soft limit' });
+const solidBtn = h('button', { type: 'button', class: 'chat-pill chat-icon-pill', 'aria-pressed': String(solid), title: 'Solid panels (no glass)', onclick: toggleSolid }, '◐');
+tray.append(
+  h('button', { type: 'button', class: 'chat-pill', title: 'New chat', onclick: () => newChat() }, '＋ New chat'),
+  h('button', { type: 'button', class: 'chat-pill', title: 'Past chats in this workspace', onclick: () => openHistory() }, '⟲ History'),
+  trayChips, trayCount, solidBtn,
+);
+layer.append(tray);
+
+function toggleSolid() {
+  solid = !solid;
+  layer.classList.toggle('chat-solid', solid);
+  solidBtn.setAttribute('aria-pressed', String(solid));
+  try { localStorage.setItem(SOLID_KEY, solid ? '1' : '0'); } catch { /* storage blocked */ }
+}
+
+function ensureMounted() {
+  if (host && !layer.isConnected) host.append(layer);
+}
+
+function liveCount() {
+  let n = 0;
+  for (const [id, c] of chats) if (!c.draft && id !== HISTORY_ID && c.t.state !== 'stopped') n += 1;
+  return n;
+}
+
+function renderTray() {
+  trayChips.replaceChildren();
+  for (const id of panels.order) {
+    if (id === HISTORY_ID) continue;
+    const p = panels.panels[id];
+    const c = chats.get(id);
+    if (!p || !c) continue;
+    const dot = c.draft ? 'off' : dotState(c.t);
+    const chip = h('button', {
+      type: 'button', draggable: 'true',
+      class: `chat-pill chat-chip${p.open ? ' open' : ' closed'}${panels.front === id && p.open ? ' front' : ''}`,
+      title: p.open ? c.title || 'New chat' : `${c.title || 'Chat'}: closed, ${c.t.state === 'stopped' ? 'stopped' : 'still running'}. Click to reopen.`,
+      onclick: () => show(id),
+      ondragstart: (ev) => ev.dataTransfer.setData('text/chat-id', id),
+      ondragover: (ev) => ev.preventDefault(),
+      ondrop: (ev) => {
+        ev.preventDefault();
+        const from = ev.dataTransfer.getData('text/chat-id');
+        if (from && from !== id) { panels = reorderPanel(panels, from, panels.order.indexOf(id)); renderTray(); }
+      },
+    }, h('span', { class: `chat-dot ${dot}` }), h('span', { class: 'chat-chip-title', text: c.title || 'New chat' }));
+    trayChips.append(chip);
+  }
+  const live = liveCount();
+  trayCount.textContent = `${live} / ${status.softLimit}`;
+  trayCount.classList.toggle('over', live > status.softLimit);
+}
+
+// ---------- Panel lifecycle ----------
+
+function setPanels(next) {
+  panels = next;
+  for (const [id, p] of Object.entries(panels.panels)) {
+    if (p.open && !views.has(id)) buildPanel(id);
+    if (!p.open && views.has(id)) { views.get(id).el.remove(); views.delete(id); }
+  }
+  for (const id of [...views.keys()]) if (!panels.panels[id]) { views.get(id).el.remove(); views.delete(id); }
+  for (const [id, v] of views) {
+    const p = panels.panels[id];
+    Object.assign(v.el.style, { left: `${p.rect.x}px`, top: `${p.rect.y}px`, width: `${p.rect.w}px`, height: `${p.rect.h}px`, zIndex: String(10 + p.z) });
+    v.el.classList.toggle('focused', panels.front === id);
+  }
+  renderTray();
+}
+
+function show(id) {
+  ensureMounted();
+  const c = chats.get(id);
+  if (!c) return;
+  const wasOpen = panels.panels[id]?.open;
+  setPanels(openPanel(panels, id, { title: c.title, viewport: viewport() }));
+  if (!wasOpen && !c.draft && id !== HISTORY_ID) api(`/api/chats/${id}/show`, { method: 'POST' }).catch(() => {});
+  views.get(id)?.focusInput?.();
+}
+
+function hide(id) {
+  const c = chats.get(id);
+  if (!c) return;
+  if (c.draft || id === HISTORY_ID || c.t.state === 'stopped') {
+    chats.delete(id);
+    setPanels(removePanel(panels, id));
+    return;
+  }
+  setPanels(closePanel(panels, id));
+  api(`/api/chats/${id}/hide`, { method: 'POST' }).catch(() => {});
+}
+
+function newChat() {
+  const id = `draft-${++draftSeq}`;
+  chats.set(id, { t: createTranscript(), title: '', draft: true, error: null, history: [] });
+  show(id);
+}
+
+function openHistory() {
+  if (!chats.has(HISTORY_ID)) chats.set(HISTORY_ID, { t: createTranscript(), title: 'History', draft: false, error: null, history: [] });
+  show(HISTORY_ID);
+}
+
+function trackChat(summary, { open = false } = {}) {
+  let c = chats.get(summary.id);
+  if (!c) {
+    c = { t: { ...createTranscript(), state: summary.state }, title: summary.title || '', draft: false, error: null, history: [] };
+    chats.set(summary.id, c);
+  }
+  if (summary.title && !c.title) c.title = summary.title;
+  if (!panels.panels[summary.id]) {
+    panels = openPanel(panels, summary.id, { title: c.title, viewport: viewport() });
+    if (!open) panels = closePanel(panels, summary.id);
+  }
+  return c;
+}
+
+// ---------- Event stream ----------
+
+const dirty = new Set();
+let frame = 0;
+function schedule(id) {
+  dirty.add(id);
+  if (!frame) frame = requestAnimationFrame(flush);
+}
+function flush() {
+  frame = 0;
+  for (const id of dirty) views.get(id)?.render();
+  dirty.clear();
+  renderTray();
+}
+
+function onEvent(ev) {
+  if (ev.type === 'connected') {
+    status = { ...status, ...(ev.status || {}) };
+    if (connectedOnce) catchUp();
+    connectedOnce = true;
+    renderTray();
+    return;
+  }
+  const id = ev.chatId;
+  if (!id) return;
+  let c = chats.get(id);
+  if (!c) c = trackChat({ id, state: 'starting', title: '' }, { open: false });
+  c.t = applyEvent(c.t, ev);
+  if (!c.title && ev.type === 'user') c.title = String(ev.text || '').slice(0, 80);
+  if (ev.type === 'focus') show(id);
+  schedule(id);
+}
+
+async function catchUp() {
+  for (const [id, c] of chats) {
+    if (c.draft || id === HISTORY_ID) continue;
+    try {
+      const { events } = await api(`/api/chats/${id}/events?after=${c.t.lastSeq}`);
+      for (const ev of events) c.t = applyEvent(c.t, ev);
+      schedule(id);
+    } catch { /* the chat is gone after a server restart */ }
+  }
+}
+
+function connect() {
+  const es = new EventSource('/api/chats/stream');
+  es.onmessage = (msg) => {
+    try { onEvent(JSON.parse(msg.data)); } catch (err) { console.warn('[chat] bad event', err); }
+  };
+  // EventSource reconnects by itself; `connected` on the new stream triggers the catch-up.
+}
+
+async function boot() {
+  try {
+    const data = await api('/api/chats');
+    status = { ...status, ...(data.status || {}) };
+    for (const summary of data.chats || []) {
+      if (summary.state === 'stopped') continue;
+      const c = trackChat(summary, { open: !summary.hidden });
+      const { events } = await api(`/api/chats/${summary.id}/events`);
+      for (const ev of events) c.t = applyEvent(c.t, ev);
+    }
+    setPanels(panels);
+  } catch (err) {
+    console.warn('[chat] could not list chats', err);
+  }
+  api('/api/chats/commands').then((d) => { skills = d.skills || []; workspaceRoot = d.workspaceRoot || ''; }).catch(() => {});
+  connect();
+}
+
+// ---------- Panel DOM ----------
+
+function buildPanel(id) {
+  const c = chats.get(id);
+  const el = h('section', { class: 'chat-win', role: 'dialog', 'aria-modal': 'false', 'aria-label': c.title || 'Chat' });
+  const dot = h('span', { class: 'chat-dot' });
+  const title = h('span', { class: 'chat-win-title' });
+  const modelChip = h('span', { class: 'chat-chip-mono hidden' });
+  const stopBtn = h('button', { type: 'button', class: 'chat-btn chat-stop', title: 'End this chat. Closing the panel does not.', onclick: () => stop(id) }, 'Stop');
+  const closeBtn = h('button', { type: 'button', class: 'chat-icon', 'aria-label': 'Close panel. The chat keeps running.', title: 'Close. The chat keeps running.', onclick: () => hide(id) }, '✕');
+  const head = h('header', { class: 'chat-win-head' }, dot, title, modelChip, h('span', { class: 'chat-spacer' }), stopBtn, closeBtn);
+  const body = h('div', { class: 'chat-win-body' });
+  const grip = h('div', { class: 'chat-resize', 'aria-hidden': 'true' });
+  el.append(head, body, grip);
+  el.addEventListener('pointerdown', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); }, true);
+  dragHandle(id, head, 'move');
+  dragHandle(id, grip, 'size');
+  layer.append(el);
+
+  const v = { el, render: () => {}, focusInput: () => {} };
+  views.set(id, v);
+  const header = () => {
+    const cc = chats.get(id);
+    title.textContent = id === HISTORY_ID ? 'History' : cc.title || 'New chat';
+    el.setAttribute('aria-label', title.textContent);
+    dot.className = `chat-dot ${cc.draft || id === HISTORY_ID ? 'hidden' : dotState(cc.t)}`;
+    modelChip.textContent = cc.t.model || '';
+    modelChip.classList.toggle('hidden', !cc.t.model);
+    stopBtn.classList.toggle('hidden', cc.draft || id === HISTORY_ID || cc.t.state === 'stopped');
+  };
+  if (id === HISTORY_ID) Object.assign(v, historyBody(body));
+  else if (c.draft) Object.assign(v, draftBody(id, body));
+  else Object.assign(v, chatBody(id, body));
+  const inner = v.render;
+  v.render = () => { header(); inner(); };
+  v.render();
+}
+
+function dragHandle(id, handle, mode) {
+  handle.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0 || ev.target.closest('button')) return;
+    ev.preventDefault();
+    const start = { x: ev.clientX, y: ev.clientY, rect: { ...panels.panels[id].rect } };
+    handle.setPointerCapture(ev.pointerId);
+    handle.classList.add('dragging');
+    const move = (m) => {
+      const dx = m.clientX - start.x, dy = m.clientY - start.y;
+      const rect = mode === 'move' ? { x: start.rect.x + dx, y: start.rect.y + dy } : { w: start.rect.w + dx, h: start.rect.h + dy };
+      setPanels(movePanel(panels, id, rect, viewport()));
+    };
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.classList.remove('dragging');
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up, { once: true });
+    handle.addEventListener('pointercancel', up, { once: true });
+  });
+}
+
+// ---------- Chat body ----------
+
+function chatBody(id, body) {
+  const list = h('div', { class: 'chat-transcript', 'aria-live': 'polite', 'aria-relevant': 'additions' });
+  const pendingBox = h('div', { class: 'chat-pending' });
+  const composer = makeComposer(id, { onSend: (text) => send(id, text) });
+  body.append(list, pendingBox, composer.el);
+  const nodes = []; // [{ sig, el }]
+  let earlier = null;
+
+  function render() {
+    const c = chats.get(id);
+    if (!c) return;
+    const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+    if (c.history.length && !earlier) {
+      earlier = h('div', { class: 'chat-earlier' });
+      for (const item of viewItems(c.history.reduce(applyEvent, createTranscript()))) earlier.append(itemNode(item));
+      earlier.append(h('div', { class: 'chat-note muted', text: 'Resumed here. Earlier messages are above.' }));
+      list.prepend(earlier);
+    }
+    const items = viewItems(c.t);
+    if (c.t.result && !c.t.streaming && c.t.state !== 'running') items.push({ kind: 'result', ...c.t.result });
+    if (c.t.state === 'stopped') items.push({ kind: 'note', tone: 'muted', text: 'This chat has stopped. Resume it from History to carry on.' });
+    for (let i = 0; i < items.length; i += 1) {
+      const sig = signature(items[i]);
+      if (nodes[i]?.sig === sig) continue;
+      const el = itemNode(items[i]);
+      if (nodes[i]) nodes[i].el.replaceWith(el);
+      else list.append(el);
+      nodes[i] = { sig, el };
+    }
+    while (nodes.length > items.length) nodes.pop().el.remove();
+    renderPending(id, pendingBox, c.t.pending);
+    composer.update(c.t);
+    if (nearBottom) list.scrollTop = list.scrollHeight;
+  }
+  return { render, focusInput: composer.focus };
+}
+
+function signature(item) {
+  if (item.kind === 'group') return `g:${item.tools.map((t) => `${t.id}:${t.status}`).join(',')}`;
+  if (item.kind === 'tool') return `t:${item.id}:${item.status}`;
+  if (item.kind === 'result') return `r:${item.durationMs}:${item.isError}`;
+  return `${item.kind}:${item.live ? 1 : 0}:${item.text?.length}:${item.text?.slice(-16)}`;
+}
+
+function itemNode(item) {
+  if (item.kind === 'user') return h('div', { class: 'chat-msg-user', text: item.text });
+  if (item.kind === 'assistant') {
+    const el = h('div', { class: 'chat-msg-ai' });
+    el.innerHTML = renderMarkdown(item.text, { streaming: item.live }) + (item.live ? '<span class="chat-cursor" aria-hidden="true"></span>' : '');
+    return el;
+  }
+  if (item.kind === 'group') return h('div', { class: 'chat-tool-group' }, item.tools.map((t) => toolCard(t, { compact: true })));
+  if (item.kind === 'tool') return toolCard(item);
+  if (item.kind === 'result') {
+    const parts = [item.isError ? 'Ended with an error' : 'Done'];
+    if (item.durationMs != null) parts.push(`${(item.durationMs / 1000).toFixed(1)} s`);
+    if (item.costUsd != null) parts.push(`$${item.costUsd.toFixed(2)}`);
+    return h('div', { class: `chat-result${item.isError ? ' error' : ''}`, text: parts.join(' · ') });
+  }
+  return h('div', { class: `chat-note ${item.tone || ''}`, text: item.text });
+}
+
+function toolCard(tool, { compact = false } = {}) {
+  const diff = toolDiff(tool.name, tool.input);
+  const counts = diff ? diffCounts(diff) : null;
+  const meta = h('span', { class: 'chat-tool-meta' });
+  if (counts && (counts.add || counts.del)) meta.append(h('span', { class: 'add', text: `+${counts.add}` }), ' ', h('span', { class: 'del', text: `−${counts.del}` }), ' ');
+  if (tool.status === 'running') meta.append(h('span', { class: 'chat-spin', 'aria-label': 'running' }));
+  else if (tool.status === 'done') meta.append(h('span', { class: 'ok', text: '✓' }));
+  else if (tool.status === 'denied') meta.append(h('span', { class: 'no', text: '✕ denied' }));
+  else meta.append(h('span', { class: 'no', text: '✕ error' }));
+  const row = h('button', { type: 'button', class: 'chat-tool-row', 'aria-expanded': 'false' },
+    h('span', { class: 'chat-tool-name', text: tool.name }),
+    h('span', { class: 'chat-tool-arg', text: toolSummary(tool.name, tool.input, { root: workspaceRoot }) }),
+    meta);
+  const card = h('div', { class: `chat-tool${tool.status === 'denied' || tool.status === 'error' ? ' denied' : ''}` }, row);
+  let bodyEl = null;
+  const isShell = tool.name === 'Bash' || tool.name === 'PowerShell';
+  const openByDefault = !compact && (diff || (isShell && tool.result) || tool.status === 'denied' || tool.status === 'error');
+  const build = () => {
+    if (diff && tool.status !== 'denied') {
+      const html = diff.map((r) => {
+        const cls = r.op === '+' ? 'a' : r.op === '-' ? 'd' : r.op === '…' ? 'h' : '';
+        return `<div class="${cls}"><span class="s">${r.op === '…' ? '⋯' : escapeHtml(r.op)}</span> ${escapeHtml(r.text)}</div>`;
+      }).join('');
+      const el = h('div', { class: 'chat-diff' });
+      el.innerHTML = html;
+      return h('div', { class: 'chat-tool-body' }, el);
+    }
+    const text = String(tool.result || '').replace(/\s+$/, '');
+    if (!text) return null;
+    const lines = text.split('\n');
+    const pre = h('pre', { class: 'chat-out', text: lines.slice(0, isShell ? 6 : 40).join('\n') });
+    const wrap = h('div', { class: 'chat-tool-body' }, pre);
+    if (lines.length > (isShell ? 6 : 40)) {
+      const more = h('button', { type: 'button', class: 'chat-more', text: `Show all ${lines.length} lines` });
+      more.onclick = () => { pre.textContent = text.slice(0, 20000); pre.classList.add('full'); more.remove(); };
+      wrap.append(more);
+    }
+    return wrap;
+  };
+  const toggle = (open) => {
+    if (open && !bodyEl) { bodyEl = build(); if (bodyEl) card.append(bodyEl); }
+    else if (!open && bodyEl) { bodyEl.remove(); bodyEl = null; }
+    row.setAttribute('aria-expanded', String(Boolean(bodyEl)));
+  };
+  row.onclick = () => toggle(!bodyEl);
+  if (openByDefault) toggle(true);
+  return card;
+}
+
+// Minimal approvals so a chat never stalls in this phase. Phase 4 adds allow-for-session, the
+// Brommie bubble, risk tiers and keyboard answers.
+function renderPending(id, box, pending) {
+  const key = pending.map((p) => p.requestId).join(',');
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.replaceChildren();
+  for (const p of pending) {
+    const answer = (decision, extra = {}) => api(`/api/chats/${id}/approvals/${encodeURIComponent(p.requestId)}`, { method: 'POST', body: { decision, ...extra } })
+      .catch((err) => box.prepend(h('div', { class: 'chat-note error', text: err.message })));
+    if (p.type === 'question') {
+      const qs = Array.isArray(p.input?.questions) ? p.input.questions : [];
+      const picked = {};
+      const submit = h('button', { type: 'button', class: 'chat-btn primary', disabled: true, text: 'Send answers', onclick: () => answer('allow', { answers: picked }) });
+      const card = h('div', { class: 'chat-waiting' }, h('b', { text: 'The agent is asking' }));
+      for (const q of qs) {
+        const opts = h('div', { class: 'chat-options' });
+        for (const o of q.options || []) {
+          const b = h('button', { type: 'button', class: 'chat-option', text: o.label, title: o.description || '' });
+          b.onclick = () => {
+            if (q.multiSelect) {
+              b.classList.toggle('on');
+              picked[q.question] = [...opts.querySelectorAll('.on')].map((x) => x.textContent);
+            } else {
+              opts.querySelectorAll('.on').forEach((x) => x.classList.remove('on'));
+              b.classList.add('on');
+              picked[q.question] = o.label;
+            }
+            submit.disabled = !qs.every((qq) => picked[qq.question]?.length);
+          };
+          opts.append(b);
+        }
+        card.append(h('div', { class: 'chat-question', text: q.question }), opts);
+      }
+      card.append(h('div', { class: 'chat-row' }, submit, h('button', { type: 'button', class: 'chat-btn', text: 'Decline', onclick: () => answer('deny') })));
+      box.append(card);
+    } else {
+      const action = `${p.toolName} ${toolSummary(p.toolName, p.input, { root: workspaceRoot })}`.trim();
+      box.append(h('div', { class: 'chat-waiting' },
+        h('b', { text: 'Waiting for you' }),
+        h('div', { class: 'chat-waiting-act', text: action }),
+        p.decisionReason ? h('div', { class: 'chat-waiting-why', text: p.decisionReason }) : null,
+        h('div', { class: 'chat-row' },
+          h('button', { type: 'button', class: 'chat-btn primary', text: 'Allow once', onclick: () => answer('allow') }),
+          h('button', { type: 'button', class: 'chat-btn', text: 'Deny', onclick: () => answer('deny') }))));
+    }
+  }
+}
+
+// ---------- Composer and slash menu ----------
+
+function makeComposer(id, { onSend, placeholder = 'Reply, or type / for skills and commands' }) {
+  const ta = h('textarea', { rows: '1', 'aria-label': 'Message', placeholder });
+  const menu = h('div', { class: 'chat-slash hidden', role: 'listbox', 'aria-label': 'Skills and commands' });
+  const hint = h('span', { class: 'chat-hint' });
+  hint.innerHTML = '<span class="chat-kbd">Enter</span> send · <span class="chat-kbd">Shift</span>+<span class="chat-kbd">Enter</span> new line';
+  const action = h('button', { type: 'button', class: 'chat-send', 'aria-label': 'Send' }, '↑');
+  const el = h('div', { class: 'chat-composer' }, menu, ta, h('div', { class: 'chat-composer-foot' }, hint, h('span', { class: 'chat-spacer' }), action));
+  let running = false;
+  let matches = [];
+  let active = 0;
+
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(180, ta.scrollHeight)}px`; };
+  const commands = () => mergeCommands(skills, chats.get(id)?.t.commands || []);
+  const refreshMenu = () => {
+    const m = ta.value.match(/^\/([\w:-]*)$/);
+    matches = m ? filterCommands(commands(), m[1]) : [];
+    active = Math.min(active, Math.max(0, matches.length - 1));
+    menu.classList.toggle('hidden', !matches.length);
+    menu.replaceChildren();
+    let section = '';
+    matches.forEach((c, n) => {
+      const sec = c.kind === 'skill' ? 'Workspace skills' : 'Commands';
+      if (sec !== section) { section = sec; menu.append(h('div', { class: 'chat-slash-sec', text: sec })); }
+      menu.append(h('div', {
+        class: `chat-slash-item${n === active ? ' on' : ''}`, role: 'option', 'aria-selected': String(n === active),
+        onmousedown: (ev) => { ev.preventDefault(); pick(n); },
+      }, h('b', { text: `/${c.name}` }), h('span', { text: c.description || '' })));
+    });
+  };
+  const pick = (n) => {
+    if (!matches[n]) return;
+    ta.value = `/${matches[n].name} `;
+    refreshMenu();
+    ta.focus();
+  };
+  const submit = () => {
+    const text = ta.value.trim();
+    if (!text || ta.disabled) return;
+    ta.value = '';
+    grow();
+    refreshMenu();
+    onSend(text);
+  };
+  ta.addEventListener('input', () => { active = 0; grow(); refreshMenu(); });
+  ta.addEventListener('blur', () => setTimeout(() => menu.classList.add('hidden'), 120));
+  ta.addEventListener('focus', refreshMenu);
+  ta.addEventListener('keydown', (ev) => {
+    if (matches.length && !menu.classList.contains('hidden')) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        active = (active + (ev.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+        refreshMenu();
+        return;
+      }
+      if (ev.key === 'Tab' || (ev.key === 'Enter' && !ev.shiftKey && !/\s/.test(ta.value))) { ev.preventDefault(); pick(active); return; }
+      if (ev.key === 'Escape') { ev.preventDefault(); menu.classList.add('hidden'); return; }
+    }
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); submit(); }
+    else if (ev.key === 'Escape' && running) { ev.preventDefault(); interrupt(id); }
+  });
+  action.addEventListener('click', () => (running && !ta.value.trim() ? interrupt(id) : submit()));
+
+  return {
+    el,
+    focus: () => ta.focus(),
+    update(t) {
+      running = t.state === 'running' || t.state === 'waiting';
+      const stopped = t.state === 'stopped';
+      ta.disabled = stopped;
+      ta.placeholder = stopped ? 'This chat has stopped.' : placeholder;
+      action.classList.toggle('interrupt', running);
+      action.textContent = running ? '■' : '↑';
+      action.setAttribute('aria-label', running ? 'Interrupt this turn (Esc)' : 'Send');
+      action.title = running ? 'Interrupt this turn (Esc). The chat stays open.' : 'Send (Enter)';
+      hint.innerHTML = running
+        ? '<span class="chat-kbd">Enter</span> send · <span class="chat-kbd">Esc</span> interrupt'
+        : '<span class="chat-kbd">Enter</span> send · <span class="chat-kbd">Shift</span>+<span class="chat-kbd">Enter</span> new line';
+    },
+  };
+}
+
+// ---------- New chat and history ----------
+
+function draftBody(id, body) {
+  const err = h('div', { class: 'chat-note error hidden' });
+  const recent = h('div', { class: 'chat-recent' });
+  const starters = h('div', { class: 'chat-starters' }, STARTERS.map((name) =>
+    h('button', { type: 'button', class: 'chat-starter', text: `/${name}`, onclick: () => { composer.el.querySelector('textarea').value = `/${name} `; composer.focus(); } })));
+  const composer = makeComposer(id, { onSend: (text) => startChat(id, text, err), placeholder: 'Ask anything, or type / for skills' });
+  body.append(h('div', { class: 'chat-new' },
+    h('div', { class: 'chat-new-hero' }, h('h2', { text: 'What are we working on?' }),
+      h('p', { text: 'Runs in the workspace as an ordinary IDE chat, under the same guards as Claude Desktop.' })),
+    starters, recent, err, composer.el));
+  api('/api/chats/history?limit=4').then(({ sessions }) => {
+    if (!sessions?.length) return;
+    recent.append(h('div', { class: 'chat-h-group', text: 'Resume a recent chat' }), ...sessions.map((s) => historyRow(s)));
+  }).catch(() => {});
+  return {
+    render() {
+      composer.update({ state: 'idle' });
+      const blocked = status.blocker;
+      err.classList.toggle('hidden', !blocked && !chats.get(id)?.error);
+      err.textContent = blocked || chats.get(id)?.error || '';
+    },
+    focusInput: composer.focus,
+  };
+}
+
+function historyBody(body) {
+  const input = h('input', { type: 'search', placeholder: 'Search past chats', 'aria-label': 'Search past chats' });
+  const listEl = h('div', { class: 'chat-history-list' });
+  body.append(h('div', { class: 'chat-list-view' }, h('label', { class: 'chat-search' }, h('span', { 'aria-hidden': 'true', text: '⌕' }), input), listEl));
+  let timer = 0;
+  let seq = 0;
+  const load = async () => {
+    const mine = ++seq;
+    listEl.replaceChildren(h('div', { class: 'chat-note muted', text: 'Loading…' }));
+    try {
+      const { sessions } = await api(`/api/chats/history?limit=60&q=${encodeURIComponent(input.value.trim())}`);
+      if (mine !== seq) return;
+      listEl.replaceChildren();
+      const groups = groupHistory(sessions);
+      if (!groups.length) listEl.append(h('div', { class: 'chat-note muted', text: 'No chats match.' }));
+      for (const g of groups) listEl.append(h('div', { class: 'chat-h-group', text: g.label }), ...g.rows.map((s) => historyRow(s, input.value.trim())));
+    } catch (err) {
+      if (mine === seq) listEl.replaceChildren(h('div', { class: 'chat-note error', text: err.message }));
+    }
+  };
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+  load();
+  return { render() {}, focusInput: () => input.focus() };
+}
+
+function historyRow(s, query = '') {
+  const badge = s.openChatId ? h('span', { class: 'chat-badge live', text: 'open' })
+    : s.liveElsewhere ? h('span', { class: 'chat-badge desk', text: 'live in another window' })
+    : h('span', { class: 'chat-when', text: when(s.lastModified) });
+  const snippet = h('span', { class: 'chat-snip' });
+  const text = s.firstPrompt && s.firstPrompt !== s.title ? s.firstPrompt : s.gitBranch ? `branch ${s.gitBranch}` : '';
+  if (query && text) {
+    const at = text.toLowerCase().indexOf(query.toLowerCase().split(/\s+/)[0]);
+    const from = Math.max(0, at - 30);
+    const clip = (from ? '…' : '') + text.slice(from, from + 160);
+    snippet.innerHTML = escapeHtml(clip).replace(new RegExp(escapeHtml(query.split(/\s+/)[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), (m) => `<mark>${m}</mark>`);
+  } else snippet.textContent = text.slice(0, 160);
+  return h('button', {
+    type: 'button', class: 'chat-h-item', disabled: s.liveElsewhere ? true : null,
+    title: s.liveElsewhere ? 'This session is live in another window. Close it there first.' : 'Open',
+    onclick: () => resume(s),
+  }, h('span', { class: 'chat-ttl', text: s.title || s.sessionId }), badge, snippet);
+}
+
+// ---------- Commands ----------
+
+async function startChat(draftId, text, errEl) {
+  const c = chats.get(draftId);
+  c.error = null;
+  try {
+    const res = await api('/api/chats', { method: 'POST', body: { prompt: text, title: text.slice(0, 80) } });
+    const summary = res.chat || res.focus;
+    const live = { t: { ...createTranscript(), state: summary.state }, title: summary.title || text.slice(0, 80), draft: false, error: null, history: [] };
+    // Events may already have arrived on the stream before this reply; keep them.
+    const early = chats.get(summary.id);
+    if (early) live.t = early.t;
+    chats.delete(draftId);
+    chats.set(summary.id, live);
+    views.get(draftId)?.el.remove();
+    views.delete(draftId);
+    if (early && panels.panels[summary.id]) panels = removePanel(panels, summary.id);
+    setPanels(renamePanel(panels, draftId, summary.id));
+  } catch (err) {
+    c.error = err.message;
+    if (errEl) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+  }
+}
+
+async function resume(s) {
+  if (s.openChatId && chats.has(s.openChatId)) { show(s.openChatId); return; }
+  try {
+    const res = await api('/api/chats', { method: 'POST', body: { resume: s.sessionId, title: String(s.title || '').slice(0, 120) } });
+    const summary = res.chat || res.focus;
+    const c = trackChat({ ...summary, title: summary.title || s.title }, { open: true });
+    if (res.chat) {
+      try { c.history = (await api(`/api/chats/history/${s.sessionId}`)).events || []; } catch { c.history = []; }
+    }
+    if (views.has(summary.id)) { views.get(summary.id).el.remove(); views.delete(summary.id); }
+    show(summary.id);
+  } catch (err) {
+    alertIn(HISTORY_ID, err.message);
+  }
+}
+
+function alertIn(id, message) {
+  const v = views.get(id);
+  if (v) v.el.querySelector('.chat-win-body')?.prepend(h('div', { class: 'chat-note error', text: message }));
+}
+
+async function send(id, text) {
+  try { await api(`/api/chats/${id}/message`, { method: 'POST', body: { text } }); } catch (err) { alertIn(id, err.message); }
+}
+async function interrupt(id) {
+  try { await api(`/api/chats/${id}/interrupt`, { method: 'POST' }); } catch (err) { alertIn(id, err.message); }
+}
+async function stop(id) {
+  try { await api(`/api/chats/${id}/stop`, { method: 'POST' }); } catch (err) { alertIn(id, err.message); }
+}
+
+// Keep panels on screen when the window shrinks.
+window.addEventListener('resize', () => {
+  let next = panels;
+  for (const id of Object.keys(panels.panels)) next = movePanel(next, id, {}, viewport());
+  setPanels(next);
+});
+
+// The Office shell is written when the tab first opens, so mount after it.
+window.addEventListener('workspace-view', (e) => {
+  if (e.detail?.view === 'office') setTimeout(ensureMounted, 0);
+});
+ensureMounted();
+boot();
+
+export const __chatPanels = { get panels() { return panels; }, chats, PANEL_DEFAULT };

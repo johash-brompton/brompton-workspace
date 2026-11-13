@@ -8,10 +8,42 @@
 // The API takes a profile by id only. A caller cannot hand the service a profile object, so the
 // profile rules in chat-service.mjs are the only way a chat's options are set.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { CHAT_PROFILES } from './chat-service.mjs';
 
 const CHAT_ID = '(chat-[a-f0-9]{6,32})';
 const KEEPALIVE_MS = 25_000;
+
+/**
+ * The workspace skills for the panel's slash menu: name and description from each
+ * `.claude/skills/<name>/SKILL.md` frontmatter. Read-only; a skill without frontmatter is skipped.
+ */
+export function readWorkspaceSkills(workspaceRoot) {
+  const dir = path.join(workspaceRoot, '.claude', 'skills');
+  let names = [];
+  try {
+    names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch {
+    return [];
+  }
+  const skills = [];
+  for (const folder of names) {
+    let text = '';
+    try {
+      text = fs.readFileSync(path.join(dir, folder, 'SKILL.md'), 'utf8');
+    } catch {
+      continue;
+    }
+    const front = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!front) continue;
+    const field = (key) => (front[1].match(new RegExp(`^${key}:[ \\t]*(.*)$`, 'm'))?.[1] || '').trim().replace(/^["']|["']$/g, '');
+    const name = field('name') || folder;
+    if (!/^[a-z0-9][a-z0-9:_-]{0,63}$/i.test(name)) continue;
+    skills.push({ name, description: field('description').slice(0, 200) });
+  }
+  return skills.sort((a, b) => a.name.localeCompare(b.name));
+}
 
 function reply(sendJson, res, result) {
   const { status = 200, error, ...rest } = result || {};
@@ -19,13 +51,18 @@ function reply(sendJson, res, result) {
 }
 
 /** Returns true when the request was a chat route and has been answered. */
-export async function handleChatApi(req, res, { service, url, sendJson, readJsonBody }) {
+export async function handleChatApi(req, res, { service, url, sendJson, readJsonBody, workspaceRoot = null }) {
   const pathname = url.pathname;
   if (!pathname.startsWith('/api/chats')) return false;
   const method = req.method;
 
   if (method === 'GET' && pathname === '/api/chats') {
     sendJson(res, 200, { status: service.status(), chats: service.list(), profiles: Object.values(CHAT_PROFILES) });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/chats/commands') {
+    sendJson(res, 200, { skills: workspaceRoot ? readWorkspaceSkills(workspaceRoot) : [], workspaceRoot: workspaceRoot || '' });
     return true;
   }
 

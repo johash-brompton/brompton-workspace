@@ -300,7 +300,17 @@ test('history lists this workspace, searches text, and marks open and live sessi
     { sessionId: 'bbbbbbbb-0000-0000-0000-000000000000', firstPrompt: '/bearings', lastModified: 3 },
     { sessionId: 'cccccccc-0000-0000-0000-000000000000', customTitle: 'Office lighting', lastModified: 1 },
   ];
-  const engine = fakeEngine({ sessions, messages: [{ type: 'assistant', message: { content: [{ type: 'text', text: 'old reply' }] } }] });
+  const engine = fakeEngine({
+    sessions,
+    messages: [
+      { type: 'user', message: { content: 'check the store finder' } },
+      { type: 'user', isMeta: true, message: { content: 'meta caveat' } },
+      { type: 'user', message: { content: '<command-name>/bearings</command-name><command-args></command-args>' } },
+      { type: 'user', message: { content: '<local-command-stdout>out</local-command-stdout>' } },
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'old reply' }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } },
+    ],
+  });
   const { service } = makeService({ engine, liveElsewhere: (id) => id.startsWith('cccc') });
   const open = service.start({ resume: SESSION });
   const all = await service.history();
@@ -310,7 +320,12 @@ test('history lists this workspace, searches text, and marks open and live sessi
   assert.equal(all[2].title, 'Office lighting');
   assert.deepEqual((await service.history({ query: 'store bs-3800' })).map((s) => s.sessionId), [SESSION]);
   const read = await service.readHistory(SESSION);
-  assert.deepEqual(read.events, [{ type: 'assistant-text', text: 'old reply', parentToolUseId: null }]);
+  assert.deepEqual(read.events, [
+    { type: 'user', text: 'check the store finder' },
+    { type: 'user', text: '/bearings' },
+    { type: 'assistant-text', text: 'old reply', parentToolUseId: null },
+    { type: 'tool-result', toolUseId: 't1', isError: false, text: 'ok', parentToolUseId: null },
+  ]);
   assert.equal((await service.readHistory('nope')).status, 400);
 });
 

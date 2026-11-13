@@ -532,6 +532,7 @@ async function runLiveBotChecks() {
     'dashboard/agent-runner.test.mjs',
     'dashboard/request-guard.test.mjs',
     'dashboard/chat-service.test.mjs',
+    'dashboard/chat-panels.test.mjs',
     'dashboard/robot-render-policy.test.mjs',
     'dashboard/robot-companion.test.mjs',
     'dashboard/three-vendor.test.mjs',

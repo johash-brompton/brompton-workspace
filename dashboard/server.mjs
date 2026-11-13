@@ -1821,7 +1821,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Chat panels (DASH-2): /api/chats/*
-    if (await handleChatApi(req, res, { service: chatService, url: parsedUrl, sendJson, readJsonBody })) return;
+    if (await handleChatApi(req, res, { service: chatService, url: parsedUrl, sendJson, readJsonBody, workspaceRoot: WORKSPACE_ROOT })) return;
 
     // Personal to-do API. Runs before any ticket route.
     if (pathname === '/api/todos' || pathname.startsWith('/api/todos/')) {
