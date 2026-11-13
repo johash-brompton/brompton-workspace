@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Agent Office mockup</title>
 <script type="importmap">
-{ "imports": { "three": "./vendor/three/three.module.js" } }
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/jsm/" } }
 </script>
 <style>
   /* Tokens copied from dashboard/public/styles.css so the page matches the dashboard. */
@@ -69,6 +69,11 @@
   .tag { display: inline-block; font-size: 10px; font-weight: 600; padding: 0 6px; border-radius: 6px; margin-right: 4px; }
   .t-real { background: rgba(34,197,94,.14); color: var(--green); } .t-unv { background: rgba(240,180,41,.14); color: var(--amber); } .t-no { background: rgba(240,82,82,.14); color: var(--red); }
   .loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--text-muted); z-index: 20; pointer-events: none; }
+  select { font: inherit; color: var(--text-primary); background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 5px 8px; }
+  button.on { border-color: var(--accent-text); color: var(--accent-text); }
+  .bench { position: fixed; top: 62px; left: 18px; z-index: 11; font: 11px/1.5 var(--font-mono); color: var(--text-secondary); background: var(--bg-surface);
+    border: 1px solid var(--border-color); border-radius: var(--radius); padding: 8px 10px; box-shadow: var(--shadow-lg); white-space: pre; display: none; }
+  .bench.show { display: block; }
 </style>
 </head>
 <body>
@@ -78,6 +83,9 @@
   <div class="brand"><i></i>Agent Office <small>mockup · scripted run · real Brommie · real workspace data</small></div>
   <span class="crumb" id="crumb">Overview</span>
   <div class="spacer"></div>
+  <button id="look" class="on" title="Compare with the Phase 1 look">Phase 3 look</button>
+  <select id="quality" title="Render quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+  <button id="tilt" title="Tilt-shift depth of field">Tilt-shift</button>
   <button id="overview">Overview</button>
   <button id="play">Pause</button>
   <button id="restart">Restart</button>
@@ -93,6 +101,7 @@
   <p><span class="tag t-no">not shown</span>Context load and confidence. Nothing records them yet.</p>
   <p>Brommie's run is scripted.</p>
 </div>
+<div class="bench" id="bench"></div>
 <div class="caption">
   <div class="row"><span class="chip" id="skill">/refine-story BS-3800</span><span class="state" id="state">Starting</span></div>
   <div class="path" id="path"></div>
@@ -106,6 +115,16 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from './vendor/three/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/three/RoomEnvironment.js';
 import { createAgentRobotMesh } from './vendor/brommie/robot-companion.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { createMaterialLibrary, frostedBandTexture } from './office-materials.js';
+import { createOfficePost, OFFICE_TIERS, TIER_ORDER, AUTO, autoStep, percentile } from './office-post.js?v=3';
+
+const PARAMS = new URLSearchParams(location.search);
+let look = PARAMS.get('look') !== 'before'; // true = Phase 3 look
+let qualityChoice = OFFICE_TIERS[PARAMS.get('tier')] ? PARAMS.get('tier') : 'auto';
+let tier = qualityChoice === 'auto' ? AUTO.startTier : qualityChoice;
+const BENCH = PARAMS.has('officeBench');
+const EXTRA_BOTS = Math.max(0, Math.min(7, Number(PARAMS.get('bots') || 1) - 1));
 
 const DATA = window.OFFICE;
 document.getElementById('dataAt').textContent = new Date(DATA.generatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -128,12 +147,17 @@ const PAL = {
     metal: 0x59616e, glass: 0xb4c4ff, glassOpacity: 0.035, furniture: 0x2c3139, furniture2: 0x353b44, top: 0x3d434d,
     fabric: 0x353c4a, screen: 0x0d1014, paper: 0xdfe3ea, wood: 0x4a3f34, exposure: 1.3, env: 0.45, hemi: 0.8, key: 1.9,
     plateText: 'rgba(242,244,247,0.82)', plateMuted: 'rgba(180,186,196,0.55)',
+    anodised: 0x2b3038, rubber: 0x1a1d22, leather: 0x4a3328, bg: 0x0f1216,
+    // Phase 3 overrides: textured surfaces read darker than flat ones, so a few bases lift.
+    pbr: { floor: 0x1e2127, corridor: 0x17191e, slab: 0x111317, top: 0x5d4b3a, wood: 0x5a4636, metal: 0x8a929e, exposure: 1.2, env: 0.45, hemi: 0.5, key: 2.0, panel: 2.4, panelActive: 6 },
   },
   light: {
     slab: 0xe4e7ec, slabSide: 0xcfd4dc, floor: 0xf7f8fa, rug: 0xeceff3, corridor: 0xeef0f3, wall: 0xf2f3f6, wallTop: 0xdfe3e9,
     metal: 0xb7bdc7, glass: 0x8ea6ff, glassOpacity: 0.04, furniture: 0xe9ecf0, furniture2: 0xdde1e7, top: 0xffffff,
     fabric: 0xd6dbe3, screen: 0x12161c, paper: 0xffffff, wood: 0xd9c4a5, exposure: 1.0, env: 0.55, hemi: 0.9, key: 1.25,
     plateText: 'rgba(18,22,28,0.78)', plateMuted: 'rgba(75,84,98,0.6)',
+    anodised: 0x454c57, rubber: 0x2a2e35, leather: 0x8c6a52, bg: 0xeef0f3,
+    pbr: { floor: 0xe2e4e8, corridor: 0xd8dbe0, wall: 0xe9ebef, top: 0xd9c6aa, wood: 0xc4a47c, metal: 0xc0c6cf, exposure: 0.82, env: 0.45, hemi: 0.55, key: 1.5, panel: 0.9, panelActive: 2.6 },
   },
 };
 let theme = 'dark';
@@ -147,8 +171,13 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setClearColor(0x000000, 0);
+renderer.info.autoReset = false; // the composer renders several times a frame; the bench counts them all
 host.appendChild(renderer.domElement);
 const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+RectAreaLightUniformsLib.init();
+const lib = createMaterialLibrary({ size: 512, anisotropy: Math.min(8, MAX_ANISO) });
+const FROSTED = frostedBandTexture();
+let post = null; // created once the scene is built
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -171,6 +200,9 @@ function placeCamera() {
   camera.position.copy(view.target).addScaledVector(ISO, 60);
   camera.lookAt(view.target);
   camera.updateProjectionMatrix();
+  if (post && (post.w !== w || post.h !== h || post.dpr !== renderer.getPixelRatio())) {
+    post.w = w; post.h = h; post.dpr = renderer.getPixelRatio(); post.setSize(w, h);
+  }
 }
 window.addEventListener('resize', placeCamera);
 const CAMERA_YAW = Math.atan2(ISO.x, ISO.z);
@@ -192,24 +224,37 @@ scene.add(hemi, key, key.target, rim);
 const M = {};
 function makeMaterials() {
   const p = PAL[theme];
+  const q = look ? p.pbr : {};
   const std = (name, color, rough = 0.7, metal = 0) => {
-    if (!M[name]) M[name] = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal });
-    M[name].color.setHex(color);
+    if (!M[name]) { M[name] = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal }); M[name].userData.base = { rough, metal }; }
+    M[name].color.setHex(q[name] ?? color);
+    if (lib.kinds[name]) M[name].userData.pbrKind = name; // worldUV() projects these meshes either way
     return M[name];
   };
   std('slab', p.slab, 0.85); std('slabSide', p.slabSide, 0.9); std('floor', p.floor, 0.62); std('rug', p.rug, 0.95); std('corridor', p.corridor, 0.7);
   std('wall', p.wall, 0.9); std('wallTop', p.wallTop, 0.8); std('metal', p.metal, 0.35, 0.6);
   std('furniture', p.furniture, 0.55); std('furniture2', p.furniture2, 0.6); std('top', p.top, 0.4); std('fabric', p.fabric, 0.95);
   std('wood', p.wood, 0.6); std('paper', p.paper, 0.8); std('screen', p.screen, 0.3, 0.2);
+  std('anodised', look ? p.anodised : p.metal, 0.4, 0.6); std('rubber', look ? p.rubber : p.metal, 0.35, 0.6); std('leather', look ? p.leather : p.fabric, 0.95);
   std('brass', 0xb8883a, 0.35, 0.8); std('leaf', 0x3f8f63, 0.7); std('ceramic', theme === 'dark' ? 0xe9ecf1 : 0xffffff, 0.3);
+  for (const kind of Object.keys(lib.kinds)) {
+    const m = M[kind];
+    if (!m) continue;
+    if (look) { if (!m.map) lib.apply(m, kind); }
+    else if (m.map) { lib.strip(m); m.roughness = m.userData.base.rough; m.metalness = m.userData.base.metal; }
+  }
   if (!M.glass) M.glass = new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.15, metalness: 0, envMapIntensity: 0.15, depthWrite: false, side: THREE.DoubleSide });
-  M.glass.color.setHex(p.glass); M.glass.opacity = p.glassOpacity;
+  M.glass.color.setHex(p.glass); M.glass.opacity = look ? (theme === 'dark' ? 0.22 : 0.28) : p.glassOpacity;
+  M.glass.alphaMap = look ? FROSTED : null; M.glass.roughness = look ? 0.4 : 0.15; M.glass.needsUpdate = true;
   if (!M.window) M.window = new THREE.MeshPhysicalMaterial({ transparent: true, roughness: 0.1, clearcoat: 1, depthWrite: false });
   M.window.color.setHex(theme === 'dark' ? 0x2a3a5c : 0xcfdcf0); M.window.opacity = theme === 'dark' ? 0.55 : 0.85;
-  renderer.toneMappingExposure = p.exposure;
-  scene.environmentIntensity = p.env;
-  hemi.intensity = p.hemi; key.intensity = p.key;
+  if (look) M.window.emissive.setHex(theme === 'dark' ? 0x24324f : 0x9fb6dc); else M.window.emissive.setHex(0);
+  M.window.emissiveIntensity = 0.25; // daylight in the panes; below the bloom gate on purpose
+  renderer.toneMappingExposure = q.exposure ?? p.exposure;
+  scene.environmentIntensity = q.env ?? p.env;
+  hemi.intensity = q.hemi ?? p.hemi; key.intensity = q.key ?? p.key;
   hemi.groundColor.setHex(theme === 'dark' ? 0x1b2330 : 0xcfd4dc);
+  scene.background = look ? new THREE.Color(p.bg) : null;
 }
 makeMaterials();
 const glow = (hex, intensity = 1.4) => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: intensity, roughness: 0.4 });
@@ -219,9 +264,13 @@ scene.add(world);
 function add(mesh, x, y, z, { cast = true, receive = true, parent = world } = {}) {
   mesh.position.set(x, y, z); mesh.castShadow = cast; mesh.receiveShadow = receive; parent.add(mesh); return mesh;
 }
+let contactsReady = false; // contact() is defined after the floor plan; rbox calls before that (slab, walls) need none
 function rbox(w, h, d, mat, x, y, z, r = 0.04, opts) {
   const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
-  return add(new THREE.Mesh(g, mat), x, y + h / 2, z, opts);
+  const m = add(new THREE.Mesh(g, mat), x, y + h / 2, z, opts);
+  // anything standing on the floor gets a soft contact shadow, except the long walls and rugs
+  if (contactsReady && y === 0 && h > 0.05 && w < 3 && d < 3 && opts?.cast !== false) contact(w, d, x, z, opts?.parent || world);
+  return m;
 }
 const cyl = (rt, rb, h, mat, x, y, z, seg = 24, opts) => add(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat), x, y + h / 2, z, opts);
 
@@ -319,7 +368,38 @@ for (const r of Object.values(ROOMS)) {
   r.heat.rotation.x = -Math.PI / 2; add(r.heat, r.cx, 0.03, r.cz, { cast: false, receive: false });
   r.lamp = new THREE.PointLight(0xfff1dc, 5, 9, 1.6);
   r.lamp.position.set(r.cx, 3.2, r.cz); world.add(r.lamp);
+  // Phase 3: a ceiling light panel over each room instead of a bare point light.
+  r.panel = new THREE.RectAreaLight(0xfff3e4, 3, (r.x1 - r.x0) * 0.55, (r.z1 - r.z0) * 0.55);
+  r.panel.position.set(r.cx, 3.35, r.cz); r.panel.lookAt(r.cx, 0, r.cz); world.add(r.panel);
 }
+
+// ---------- Phase 3 floor decals: contact shadows, window light, screen spill ----------
+const decals = { contact: [], pool: [], spill: [] };
+function softRectTex(inner = 0.55) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const img = g.createImageData(128, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+    const dx = Math.max(0, Math.abs(x - 63.5) / 63.5 - inner) / (1 - inner), dy = Math.max(0, Math.abs(y - 63.5) / 63.5 - inner) / (1 - inner);
+    const d = Math.min(1, Math.hypot(dx, dy)); const a = (1 - d) * (1 - d);
+    const i = (y * 128 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = a * 255;
+  }
+  g.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(c);
+}
+const SOFT_RECT = softRectTex(0.45), SOFT_WIDE = softRectTex(0.2), SOFT_WINDOW = softRectTex(0.72);
+const contactMat = new THREE.MeshBasicMaterial({ map: SOFT_RECT, color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
+function contact(w, d, x, z, parent = world, y = 0.036) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.28, d + 0.28), contactMat);
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; m.visible = look; parent.add(m);
+  decals.contact.push(m); return m;
+}
+function spill(color, w, d, x, z, strength = 1) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: RADIAL, color, transparent: true, opacity: 0.2 * strength, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.038, z); m.visible = look; m.userData.strength = strength; world.add(m);
+  decals.spill.push(m); return m;
+}
+contactsReady = true;
 add(new THREE.Mesh(new THREE.BoxGeometry(FW - 1, 0.012, 0.04), glow(0x2f5bd8, 0.5)), FW / 2, 0.02, CORRIDOR_Z, { cast: false });
 const rug = (w, d, x, z) => rbox(w, 0.012, d, M.rug, x, 0.02, z, 0.006, { cast: false });
 
@@ -347,12 +427,33 @@ for (const r of Object.values(ROOMS)) {
 }
 
 // Outer walls with windows
+// The Phase 3 sun comes in low through the back-left windows, so shadows run long toward the viewer.
+const SUN_POS = new THREE.Vector3(-4, 20, -6), SUN_TARGET = new THREE.Vector3(12, 0, 8);
+const SUN_DIR = SUN_TARGET.clone().sub(SUN_POS);
+const outerWalls = [];
+// A window's light on the floor: its four corners projected along the sun direction.
+function windowPool(corners) {
+  const pts = corners.map((p) => { const t = (p.y - 0.034) / -SUN_DIR.y; return new THREE.Vector3(p.x + SUN_DIR.x * t, 0.034, p.z + SUN_DIR.z * t); });
+  if (pts.some((p) => p.x > FW - 0.2 || p.z > FD - 0.2)) return; // light that would land outside the floor plate
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap((p) => [p.x, p.y, p.z]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  g.setIndex([0, 2, 1, 0, 3, 2]);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: SOFT_WINDOW, color: 0xfff0d8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  m.visible = look; world.add(m); decals.pool.push(m);
+}
 (function walls() {
   const H = 3.4, T = 0.3;
-  rbox(FW + 0.3, H, T, M.wall, FW / 2 - 0.15, 0, -T / 2, 0.03);
-  for (let x = 1.2; x < FW - 1; x += 3) add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), M.window), x + 1.1, 2.35, 0.005, { cast: false });
-  rbox(T, H, FD + 0.3, M.wall, -T / 2, 0, FD / 2 - 0.15, 0.03);
-  for (let z = 1.2; z < FD - 1; z += 3) { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), M.window), 0.005, 2.35, z + 1.1, { cast: false }); w.rotation.y = Math.PI / 2; }
+  outerWalls.push(rbox(FW + 0.3, H, T, M.wall, FW / 2 - 0.15, 0, -T / 2, 0.03));
+  for (let x = 1.2; x < FW - 1; x += 3) {
+    add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), M.window), x + 1.1, 2.35, 0.005, { cast: false });
+    windowPool([new THREE.Vector3(x, 1.75, 0), new THREE.Vector3(x + 2.2, 1.75, 0), new THREE.Vector3(x + 2.2, 2.95, 0), new THREE.Vector3(x, 2.95, 0)]);
+  }
+  outerWalls.push(rbox(T, H, FD + 0.3, M.wall, -T / 2, 0, FD / 2 - 0.15, 0.03));
+  for (let z = 1.2; z < FD - 1; z += 3) {
+    const w = add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), M.window), 0.005, 2.35, z + 1.1, { cast: false }); w.rotation.y = Math.PI / 2;
+    windowPool([new THREE.Vector3(0, 1.75, z), new THREE.Vector3(0, 1.75, z + 2.2), new THREE.Vector3(0, 2.95, z + 2.2), new THREE.Vector3(0, 2.95, z)]);
+  }
 })();
 
 function partition(x0, z0, x1, z1, door = null, h = 1.35) {
@@ -364,7 +465,7 @@ function partition(x0, z0, x1, z1, door = null, h = 1.35) {
     const L = b - a, mid = a + L / 2;
     const px = alongX ? x0 + mid : x0, pz = alongX ? z0 : z0 + mid;
     const sx = alongX ? L : 0.06, sz = alongX ? 0.06 : L;
-    add(new THREE.Mesh(new THREE.BoxGeometry(sx, 0.1, sz), M.metal), px, 0.05, pz);
+    add(new THREE.Mesh(new THREE.BoxGeometry(sx, 0.1, sz), M.rubber), px, 0.05, pz); // rubber kick rail
     const g = add(new THREE.Mesh(new THREE.BoxGeometry(sx * (alongX ? 1 : 0.4), h - 0.14, sz * (alongX ? 0.4 : 1)), M.glass), px, 0.1 + (h - 0.14) / 2, pz, { cast: false, receive: false });
     g.renderOrder = 2;
     add(new THREE.Mesh(new THREE.BoxGeometry(sx, 0.035, sz), M.metal), px, h, pz, { cast: false });
@@ -384,13 +485,16 @@ function chair(x, z, rot = 0, mat = M.fabric) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
   rbox(0.5, 0.08, 0.5, mat, 0, 0.42, 0, 0.04, { parent: g });
   rbox(0.5, 0.5, 0.08, mat, 0, 0.5, -0.21, 0.04, { parent: g });
-  cyl(0.03, 0.03, 0.42, M.metal, 0, 0, 0, 8, { parent: g });
-  cyl(0.22, 0.22, 0.03, M.metal, 0, 0, 0, 20, { parent: g });
+  cyl(0.03, 0.03, 0.42, M.anodised, 0, 0, 0, 8, { parent: g });
+  cyl(0.22, 0.22, 0.03, M.anodised, 0, 0, 0, 20, { parent: g });
+  contact(0.42, 0.42, 0, 0, g);
 }
 function table(w, d, x, z, h = 0.74) {
   rbox(w, 0.05, d, M.top, x, h - 0.05, z, 0.025);
-  for (const [dx, dz] of [[-w / 2 + 0.08, -d / 2 + 0.08], [w / 2 - 0.08, -d / 2 + 0.08], [-w / 2 + 0.08, d / 2 - 0.08], [w / 2 - 0.08, d / 2 - 0.08]]) add(new THREE.Mesh(new THREE.BoxGeometry(0.04, h - 0.05, 0.04), M.metal), x + dx, (h - 0.05) / 2, z + dz);
+  for (const [dx, dz] of [[-w / 2 + 0.08, -d / 2 + 0.08], [w / 2 - 0.08, -d / 2 + 0.08], [-w / 2 + 0.08, d / 2 - 0.08], [w / 2 - 0.08, d / 2 - 0.08]]) add(new THREE.Mesh(new THREE.BoxGeometry(0.04, h - 0.05, 0.04), M.anodised), x + dx, (h - 0.05) / 2, z + dz);
+  contact(w * 0.9, d * 0.9, x, z).material = contactSoft; // a table top shades a wide, faint patch
 }
+const contactSoft = new THREE.MeshBasicMaterial({ map: SOFT_WIDE, color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
 function laptop(x, y, z, rot = 0, accent = UI.blue) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
   rbox(0.4, 0.018, 0.28, M.metal, 0, 0, 0, 0.008, { parent: g });
@@ -401,13 +505,15 @@ function laptop(x, y, z, rot = 0, accent = UI.blue) {
 function mug(x, y, z) { cyl(0.045, 0.04, 0.1, M.ceramic, x, y, z, 16); }
 function plant(x, z, s = 1, pot = M.top) {
   cyl(0.24 * s, 0.19 * s, 0.48 * s, pot, x, 0, z);
+  contact(0.4 * s, 0.4 * s, x, z);
   for (let i = 0; i < 8; i++) {
     const m = add(new THREE.Mesh(new THREE.SphereGeometry(0.24 * s, 14, 10), M.leaf), x + Math.cos(i * 2.4) * 0.2 * s, 0.75 * s + (i % 3) * 0.2 * s, z + Math.sin(i * 2.4) * 0.2 * s);
     m.scale.set(1, 1.4, 0.6); m.rotation.y = i;
   }
 }
 function floorLamp(x, z) {
-  cyl(0.16, 0.18, 0.03, M.metal, x, 0, z); cyl(0.015, 0.015, 1.55, M.metal, x, 0.03, z, 8);
+  cyl(0.16, 0.18, 0.03, M.anodised, x, 0, z); cyl(0.015, 0.015, 1.55, M.metal, x, 0.03, z, 8);
+  contact(0.3, 0.3, x, z);
   cyl(0.12, 0.2, 0.22, M.ceramic, x, 1.5, z, 24);
   const l = new THREE.PointLight(0xffe2b8, 1.6, 3.5, 2); l.position.set(x, 1.45, z); world.add(l);
 }
@@ -475,7 +581,8 @@ function floorLamp(x, z) {
   });
   const book = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.66), new THREE.MeshStandardMaterial({ map: ledger, roughness: 0.9 }));
   book.rotation.x = -Math.PI / 2; add(book, 2.8, 0.745, 3.75, { cast: false });
-  chair(2.4, 4.7, Math.PI); chair(3.6, 4.7, Math.PI);
+  chair(2.4, 4.7, Math.PI, M.leather); chair(3.6, 4.7, Math.PI, M.leather);
+  spill(0xffd08a, 3.2, 2.2, 3.0, 3.8, 0.7); // the reading table under its lamp
   // globe and reading lamp
   cyl(0.12, 0.16, 0.7, M.wood, 5.2, 0, 4.9);
   add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 32, 20), new THREE.MeshStandardMaterial({ color: 0x5e80ff, roughness: 0.4 })), 5.2, 0.98, 4.9);
@@ -515,6 +622,7 @@ function floorLamp(x, z) {
     });
   });
   screenMesh(4.2, 2.0, board, 9, 2.55, 0.08, 0, M.metal);
+  spill(0xe8eeff, 4.6, 1.8, 9, 0.9, 0.6);
   // marker tray
   rbox(1.2, 0.04, 0.12, M.metal, 9, 0.5, 0.18, 0.01);
   [UI.red, UI.blue, '#12161c'].forEach((c, i) => cyl(0.015, 0.015, 0.12, new THREE.MeshStandardMaterial({ color: c }), 8.7 + i * 0.12, 0.54, 0.18, 8));
@@ -546,6 +654,7 @@ function floorLamp(x, z) {
     g.font = F(400, h * 0.045, true); g.fillStyle = '#8b939f'; g.fillText('9-point agent spec · blueprint audit', w * 0.62, h * 0.94);
   });
   screenMesh(3.8, 1.9, wall, 15, 2.5, 0.1);
+  spill(0x3b82f6, 4.4, 1.8, 15, 0.9);
   const t = new THREE.Group(); t.position.set(15.6, 0, 3.8); world.add(t);
   cyl(0.05, 0.05, 0.9, M.metal, -0.8, 0, 0, 12, { parent: t }); cyl(0.05, 0.05, 0.9, M.metal, 0.8, 0, 0, 12, { parent: t });
   const top = new THREE.Group(); top.position.set(0, 0.95, 0); top.rotation.x = -0.35; t.add(top);
@@ -572,6 +681,7 @@ function floorLamp(x, z) {
   cyl(0.75, 0.9, 0.7, M.furniture2, 21, 0, 2.6, 40);
   r.ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 12, 64), glow(0x5e80ff, 1.2)), 21, 0.72, 2.6, { cast: false });
   r.ring.rotation.x = Math.PI / 2;
+  spill(0x5e80ff, 3.2, 3.2, 21, 2.6, 1.2);
   // one glass slab per always-on rule file, showing its line budget against the 75-line cap
   r.slabs = DATA.rules.map((rule, i) => {
     const tex = display(0.62, 0.82, 600, (g, w, h) => {
@@ -627,6 +737,7 @@ const leds = [];
     });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     scr.rotation.y = Math.PI / 2; add(scr, 1.106, 1.5, z, { cast: false });
+    spill(0x06b6d4, 1.6, 1.6, 1.8, z, 0.8);
     for (let k = 0; k < 8; k++) {
       const red = k < Math.min(3, t.P0 || 0);
       const led = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.07), glow(red ? 0xf05252 : k % 3 === 0 ? 0xf0b429 : 0x06b6d4, 1.5)), 1.11, 0.2 + k * 0.08, z - 0.5 + (k % 2) * 0.12, { cast: false });
@@ -662,6 +773,7 @@ const leds = [];
   const st = new THREE.Group(); st.position.set(7.55, 0, 9.66); world.add(st);
   for (const dx of [-1.15, 1.15]) add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.3, 0.06), M.metal), dx, 1.15, 0, { parent: st });
   screenMesh(2.4, 1.45, board, 0, 2.3, 0.04, 0, M.screen, st);
+  spill(0x10b981, 2.8, 1.6, 7.55, 10.5, 0.8);
   // workbench with dual monitors
   rug(2.6, 2.6, 8.0, 14.4);
   rbox(1.4, 0.06, 2.0, M.top, 7.4, 0.72, 14.4, 0.03);
@@ -715,6 +827,7 @@ const leds = [];
   add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), M.metal), 14.4, 0.65, 10.4);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), M.metal), 16.0, 0.65, 10.4);
   screenMesh(3.0, 1.6, tex, 15.2, 2.2, 10.45);
+  spill(0x10b981, 3.4, 1.6, 15.2, 11.2, 0.8);
   rug(3.6, 2.0, 15.6, 13.4);
   table(3.0, 1.0, 15.6, 13.4);
   laptop(15.0, 0.74, 13.25, Math.PI, ROLES.auditor.accent); laptop(16.3, 0.74, 13.25, Math.PI, ROLES.liaison.accent);
@@ -745,6 +858,7 @@ const leds = [];
   });
   rbox(2.4, 0.5, 0.45, M.furniture2, 20.6, 0, 9.85, 0.05);
   screenMesh(2.3, 1.3, tv, 20.6, 1.95, 9.85);
+  spill(0x5e80ff, 2.8, 1.6, 20.6, 10.6, 0.8);
   rug(3.4, 2.4, 20.9, 11.8);
   rbox(2.4, 0.42, 0.9, M.fabric, 20.6, 0, 12.5, 0.15);
   rbox(2.4, 0.55, 0.22, M.fabric, 20.6, 0.3, 12.95, 0.1);
@@ -759,6 +873,7 @@ const leds = [];
   cyl(0.8, 0.85, 0.06, M.furniture2, 21.3, 0, 14.15, 48);
   r.pad = add(new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.035, 10, 64), glow(0x2f5bd8, 0.9)), 21.3, 0.07, 14.15, { cast: false });
   r.pad.rotation.x = Math.PI / 2;
+  spill(0x2f5bd8, 2.2, 2.2, 21.3, 14.15, 1.0);
   r.spot = new THREE.Vector3(21.3, 0, 14.15); r.face = new THREE.Vector3(30, 0, 30);
   r.glassSpot = new THREE.Vector3(23.2, 0, 15.2);
 })();
@@ -780,7 +895,59 @@ async function makeBrommie(role, scale, detail = 'full') {
   return bot;
 }
 const brommie = await makeBrommie('analyst', 0.78);
+// ?bots=3 parks extra full-detail Brommies in the Lounge, for the "3 Brommies at overview" frame budget check.
+for (let i = 0; i < EXTRA_BOTS; i++) {
+  const b = await makeBrommie(['liaison', 'auditor', 'navigator', 'cartographer'][i % 4], 0.78);
+  b.holder.position.set(19.8 + (i % 3) * 1.3, 0, 11.0 + Math.floor(i / 3) * 1.4);
+  b.yaw = b.goalYaw = CAMERA_YAW; b.holder.rotation.y = CAMERA_YAW; b.parked = true;
+}
 document.getElementById('loading').remove();
+
+// ---------- Phase 3: look, tiers, post-processing ----------
+lib.worldUV(world);
+post = createOfficePost(renderer, scene, camera);
+function applyLook() {
+  makeMaterials();
+  for (const list of Object.values(decals)) for (const m of list) m.visible = look;
+  for (const m of decals.spill) m.material.opacity = (theme === 'dark' ? 0.22 : 0.1) * m.userData.strength;
+  for (const m of decals.pool) m.material.opacity = theme === 'dark' ? 0.16 : 0.28;
+  contactMat.opacity = theme === 'dark' ? 0.5 : 0.3; contactSoft.opacity = theme === 'dark' ? 0.28 : 0.16;
+  for (const r of Object.values(ROOMS)) { r.lamp.visible = !look; r.panel.visible = look; }
+  for (const w of outerWalls) w.castShadow = !look; // the sun comes in through the windows
+  key.position.copy(look ? SUN_POS : new THREE.Vector3(CENTER.x + 14, 26, CENTER.z - 6));
+  key.target.position.copy(look ? SUN_TARGET : new THREE.Vector3(FW / 2, 0, FD / 2));
+  rim.intensity = look ? 0.15 : 0.35;
+  post.passes.vignette.uniforms.darkness.value = theme === 'dark' ? 0.9 : 0.45;
+  document.getElementById('look').classList.toggle('on', look);
+  document.getElementById('look').textContent = look ? 'Phase 3 look' : 'Phase 1 look';
+  applyTier(tier);
+}
+const SHADOW_TYPES = { pcf: THREE.PCFShadowMap, pcfsoft: THREE.PCFSoftShadowMap, vsm: THREE.VSMShadowMap };
+function applyTier(next) {
+  tier = next;
+  const t = OFFICE_TIERS[tier];
+  renderer.setPixelRatio(Math.min(t.dprCap, window.devicePixelRatio || 1));
+  const type = look ? SHADOW_TYPES[t.shadow] : THREE.PCFSoftShadowMap;
+  const size = look ? t.shadowSize : 2048;
+  if (renderer.shadowMap.type !== type || key.shadow.mapSize.x !== size) {
+    renderer.shadowMap.type = type;
+    key.shadow.mapSize.set(size, size);
+    key.shadow.map?.dispose(); key.shadow.map = null;
+    if (type === THREE.VSMShadowMap) { key.shadow.radius = 8; key.shadow.blurSamples = 16; key.shadow.bias = -0.0006; }
+    else { key.shadow.radius = 4; key.shadow.bias = -0.0004; }
+  }
+  post.configure(tier);
+  placeCamera();
+  updateQualityLabel();
+}
+function updateQualityLabel() {
+  const sel = document.getElementById('quality');
+  sel.value = qualityChoice;
+  sel.options[0].textContent = qualityChoice === 'auto' ? `Auto (${tier})` : 'Auto';
+}
+let autoState = { frames: [], overSince: null, p95: 0 };
+const benchFrames = [];
+
 
 // ---------- Movement ----------
 function routeTo(bot, fromRoom, toRoom, endPoint, lane = 0) {
@@ -942,6 +1109,8 @@ function update(dt) {
     r.strip.material.emissiveIntensity = 0.35 + r.active * 2.4 + (hovered === r ? 0.8 : 0);
     r.heat.material.opacity = Math.min(0.32, r.visits * 0.06) + r.active * 0.12;
     r.lamp.intensity = (theme === 'dark' ? 5 : 2.5) + r.active * 6;
+    const pb = PAL[theme].pbr;
+    r.panel.intensity = pb.panel + r.active * (pb.panelActive - pb.panel);
   }
   const w = ROOMS.workshop, da = simT - denyT;
   w.doorMat.opacity = da < 3.6 ? Math.min(1, da * 4) * Math.min(1, (3.6 - da) * 2) * (0.35 + 0.15 * Math.sin(simT * 10)) : 0;
@@ -957,6 +1126,7 @@ function update(dt) {
   ROOMS.lounge.pad.material.emissiveIntensity = 0.6 + 0.4 * Math.sin(simT * 1.5);
   for (const t of trail) t.m.material.opacity = Math.max(0, 0.6 * (1 - (simT - t.t) / 30));
   brommie.rm.update(simT, dt);
+  for (const b of robots) if (b.parked) b.rm.update(simT, dt);
 }
 
 // ---------- Picking: click a room to look closer ----------
@@ -992,11 +1162,31 @@ document.getElementById('theme').onclick = (ev) => {
   theme = theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = theme;
   ev.target.textContent = theme === 'dark' ? 'Light' : 'Dark';
-  makeMaterials();
+  applyLook();
   for (const d of displays) d.redraw();
   for (const b of robots) b.rm.setTheme(theme);
 };
 document.getElementById('restart').onclick = restart;
+document.getElementById('look').onclick = () => { look = !look; applyLook(); };
+document.getElementById('quality').onchange = (ev) => {
+  qualityChoice = ev.target.value;
+  autoState = { frames: [], overSince: null, p95: 0 };
+  applyTier(qualityChoice === 'auto' ? AUTO.startTier : qualityChoice);
+};
+document.getElementById('tilt').onclick = (ev) => {
+  post.configure(tier, { tilt: !post.state.tilt });
+  ev.target.classList.toggle('on', post.state.tilt);
+};
+if (BENCH) document.getElementById('bench').classList.add('show');
+function benchStats() {
+  const info = renderer.info;
+  return {
+    look: look ? 'phase3' : 'phase1', tier, choice: qualityChoice, dpr: renderer.getPixelRatio(),
+    p95ms: +percentile(benchFrames, 0.95).toFixed(1), medianMs: +percentile(benchFrames, 0.5).toFixed(1),
+    drawCalls: info.render.calls, triangles: info.render.triangles, programs: info.programs?.length ?? 0,
+    textures: info.memory.textures, geometries: info.memory.geometries, bots: robots.length, mapsBuiltMs: Math.round(lib.buildMs),
+  };
+}
 
 function restart() {
   clearHelpers();
@@ -1017,15 +1207,30 @@ function restart() {
 
 // ---------- Loop ----------
 placeCamera();
+applyLook();
 restart();
-let last = performance.now();
+let last = performance.now(), benchPaint = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const interval = now - last;
+  const dt = Math.min(0.05, interval / 1000); last = now;
   if (playing && !document.hidden) update(dt * speed);
   view.target.lerp(view.goalTarget, Math.min(1, dt * 4));
   view.zoom += (view.goalZoom - view.zoom) * Math.min(1, dt * 4);
   placeCamera();
-  renderer.render(scene, camera);
+  renderer.info.reset();
+  if (look && OFFICE_TIERS[tier].post) post.render(dt); else renderer.render(scene, camera);
+  if (!document.hidden) {
+    benchFrames.push(interval); if (benchFrames.length > 240) benchFrames.shift();
+    if (qualityChoice === 'auto' && look) {
+      autoState = autoStep(autoState, interval, now / 1000);
+      if (autoState.drop && tier !== 'low') applyTier(TIER_ORDER[TIER_ORDER.indexOf(tier) - 1]);
+    }
+  }
+  if (BENCH && now - benchPaint > 500) {
+    benchPaint = now;
+    const s = benchStats();
+    document.getElementById('bench').textContent = Object.entries(s).map(([k, v]) => `${k.padEnd(11)} ${v}`).join('\n');
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -1039,7 +1244,63 @@ window.__office = {
   approve: () => document.getElementById('approve').click(),
   focus: (id) => { focusRoom(ROOMS[id]); view.target.copy(view.goalTarget); view.zoom = view.goalZoom; },
   overview: () => { overview(); view.target.copy(CENTER); view.zoom = 1; },
+  bench: benchStats,
+  // Resource cost per tier at a fixed 1600x900 CSS viewport. Each frame ends with a 1-pixel
+  // readPixels, which blocks until the GPU has finished, so the time is real GPU work, not rAF pacing.
+  measure(frames = 60) {
+    const gl = renderer.getContext(), px = new Uint8Array(4);
+    const saved = { look, tier, choice: qualityChoice, style: host.getAttribute('style') };
+    host.setAttribute('style', 'width:1600px;height:900px;right:auto;bottom:auto');
+    const bytesPer = (t) => {
+      const ch = t.texture?.format === THREE.RGFormat ? 2 : t.texture?.format === THREE.RedFormat ? 1 : 4;
+      const b = t.texture?.type === THREE.HalfFloatType ? 2 : t.texture?.type === THREE.FloatType ? 4 : 1;
+      return ch * b + (t.depthBuffer || t.depthTexture ? 4 : 0);
+    };
+    const rtBytes = (list) => list.filter(Boolean).reduce((s, t) => s + t.width * t.height * bytesPer(t), 0);
+    const scanTargets = (o) => Object.values(o || {}).flatMap((v) => (v?.isWebGLRenderTarget ? [v] : Array.isArray(v) ? v.filter((x) => x?.isWebGLRenderTarget) : []));
+    const texBytes = () => {
+      const seen = new Set(); let s = 0;
+      scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap']) {
+        const img = m[k]?.source?.data; if (!img || seen.has(img)) continue; seen.add(img); s += (img.width || 0) * (img.height || 0) * 4 * 1.33;
+      } });
+      return s;
+    };
+    const run = (lk, t) => {
+      look = lk; qualityChoice = t; applyLook(); applyTier(t);
+      placeCamera();
+      const draw = () => { renderer.info.reset(); if (look && OFFICE_TIERS[tier].post) post.render(1 / 60); else renderer.render(scene, camera); };
+      for (let i = 0; i < 15; i++) { draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } // warm-up: shader compile, uploads
+      const cpu = [], total = [];
+      for (let i = 0; i < frames; i++) {
+        const t0 = performance.now(); draw(); const t1 = performance.now();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        cpu.push(t1 - t0); total.push(performance.now() - t0);
+      }
+      const W = renderer.domElement.width, H = renderer.domElement.height;
+      const usePost = look && OFFICE_TIERS[tier].post;
+      const postTargets = usePost ? [...scanTargets(post.composer), ...(OFFICE_TIERS[tier].bloom ? [...scanTargets(post.bloomComposer), ...scanTargets(post.passes.bloom)] : []),
+        ...(OFFICE_TIERS[tier].ao ? scanTargets(post.passes.gtao) : []), ...(OFFICE_TIERS[tier].smaa ? scanTargets(post.passes.smaa) : [])] : [];
+      const MB = (b) => +(b / 1048576).toFixed(0);
+      return {
+        look: lk ? 'phase3' : 'phase1', tier: t, buffer: `${W}x${H}`, dpr: renderer.getPixelRatio(),
+        medianMs: +percentile(total, 0.5).toFixed(1), p95Ms: +percentile(total, 0.95).toFixed(1), cpuSubmitMs: +percentile(cpu, 0.5).toFixed(1),
+        drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs.length,
+        canvasMB: MB(W * H * (4 * 4 + 4 * 4 + 4)), // 4x MSAA colour + depth, plus the resolved colour buffer
+        postMB: MB(rtBytes(postTargets)), shadowMB: MB(rtBytes([key.shadow.map, key.shadow.mapPass])), textureMB: MB(texBytes()),
+      };
+    };
+    const rows = [run(false, 'high'), run(true, 'low'), run(true, 'medium'), run(true, 'high')];
+    for (const r of rows) r.totalGpuMB = r.canvasMB + r.postMB + r.shadowMB + r.textureMB;
+    look = saved.look; qualityChoice = saved.choice; host.setAttribute('style', saved.style || ''); applyLook(); applyTier(saved.tier);
+    return rows;
+  },
+  setLook: (on) => { look = on; applyLook(); },
+  setTier: (t) => { qualityChoice = t; applyTier(t === 'auto' ? AUTO.startTier : t); },
 };
+// Screenshot switches: ?theme=light, ?focus=<room>, ?zoom=<n>, ?tilt=1
+if (PARAMS.get('theme') === 'light') document.getElementById('theme').click();
+if (PARAMS.get('tilt') === '1') document.getElementById('tilt').click();
+if (ROOMS[PARAMS.get('focus')]) { window.__office.focus(PARAMS.get('focus')); if (PARAMS.get('zoom')) { view.goalZoom = view.zoom = Number(PARAMS.get('zoom')); } }
 </script>
 </body>
 </html>

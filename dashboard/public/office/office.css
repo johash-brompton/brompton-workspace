@@ -116,6 +116,22 @@
 #view-office .office-help dt { font: 11px var(--font-mono); color: var(--text-primary); }
 #view-office .office-help dd { margin: 0; }
 
+/* Phase 3: quality menu, tilt-shift toggle and the ?officeBench=1 overlay. */
+#view-office .office-quality { display: inline-flex; }
+#view-office .office-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#view-office .office-select {
+  font: inherit; font-size: 12px; color: var(--text-primary); background: var(--bg-elevated);
+  border: 1px solid var(--border-color); border-radius: var(--radius); padding: 4px 8px; cursor: pointer;
+}
+#view-office .office-select:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+#view-office .office-btn.on { border-color: var(--accent-primary); color: var(--accent-text); }
+#view-office .office-btn:disabled { opacity: 0.5; cursor: default; }
+#view-office .office-bench {
+  position: absolute; top: 52px; right: 16px; z-index: 3; margin: 0; pointer-events: none;
+  font: 11px/1.5 var(--font-mono); color: var(--text-secondary); background: var(--bg-surface);
+  border: 1px solid var(--border-color); border-radius: var(--radius); padding: 8px 10px; box-shadow: var(--shadow-lg);
+}
+
 /* Narrow panels: the switcher moves under the top bar so the caption keeps the bottom. */
 @container (max-width: 1180px) {
   #view-office .office-nav { bottom: auto; top: 52px; left: auto; right: 16px; }

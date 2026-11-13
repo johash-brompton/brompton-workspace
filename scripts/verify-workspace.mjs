@@ -549,6 +549,8 @@ async function runLiveBotChecks() {
     'dashboard/office-layout.test.mjs',
     'dashboard/office-data.test.mjs',
     'dashboard/office-camera.test.mjs',
+    'dashboard/office-quality.test.mjs',
+    'dashboard/office-merge.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
     'scripts/hooks/aws-policy.test.mjs',
