@@ -22,6 +22,7 @@ function shell() {
     <div class="office-topbar">
       <span class="office-title">Agent Office</span>
       <span class="office-crumb" id="officeCrumb">Overview</span>
+      <button type="button" class="office-follow hidden" id="officeFollowChip" title="Stop following">Following Brommie <span aria-hidden="true">×</span></button>
       <span class="office-spacer"></span>
       <button type="button" class="office-btn" id="officeOverview">Overview</button>
       ${DEMO ? `
@@ -31,7 +32,7 @@ function shell() {
       <button type="button" class="office-btn" id="officeAboutBtn" aria-expanded="false" aria-controls="officeAbout">About</button>
     </div>
     <div class="office-about hidden" id="officeAbout">
-      <p><b>Rooms are tasks.</b> Each room is one kind of skill run, named on its floor. Click a room to look closer; Esc goes back.</p>
+      <p><b>Rooms are tasks.</b> Each room is one kind of skill run, named on its floor. Click a room or press 1–8 to look closer; Esc goes back. Drag to pan, scroll to zoom, Q and E turn the view. Press <b>?</b> for every shortcut.</p>
       <p><b>The boards are real.</b> They show the workspace as of <span id="officeDataAt"></span>: tickets by stage and open PO questions from the manifests, wiki page status, rule budgets, security scan tiers and recent upgrades.</p>
       <p>${DEMO ? "Brommie's run is scripted." : 'Brommie rests in the Lounge until live sessions drive it. Add <code>?officeDemo=1</code> to the address to watch a scripted run.'}</p>
     </div>
@@ -57,7 +58,7 @@ async function loadData() {
 
 async function boot() {
   shell();
-  const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { createAgentRobotMesh }, { createDisplays }, { createOfficeScene }, { buildRoomContents }, data] = await Promise.all([
+  const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { createAgentRobotMesh }, { createDisplays }, { createOfficeScene }, { buildRoomContents }, { createOfficeControls }, data] = await Promise.all([
     import('three'),
     import('three/addons/geometries/RoundedBoxGeometry.js'),
     import('three/addons/environments/RoomEnvironment.js'),
@@ -65,6 +66,7 @@ async function boot() {
     import('./office-displays.js'),
     import('./office-scene.js'),
     import('./office-rooms.js'),
+    import('./office-controls.js'),
     loadData(),
   ]);
   const host = panel.querySelector('#officeStage');
@@ -73,14 +75,15 @@ async function boot() {
   const ctx = createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, host, rooms, displays, theme: currentTheme() });
   ctx.displays = displays;
   const anim = buildRoomContents(ctx, data);
+  ctx.collectWallMounts();
   panel.querySelector('#officeDataAt').textContent = new Date(data.generatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const o = startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh });
+  const o = startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, createOfficeControls });
   panel.querySelector('#officeLoading')?.remove();
   return o;
 }
 
-function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }) {
-  const { scene, camera, renderer, view, CENTER, CAMERA_YAW } = ctx;
+function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh, createOfficeControls }) {
+  const { scene, camera, renderer, view } = ctx;
   const $ = (id) => panel.querySelector(`#${id}`);
   const V = (p) => new THREE.Vector3(p.x, 0, p.z);
   const R = Object.values(rooms);
@@ -154,7 +157,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
   ];
 
   let step = -1, simT = 0, speed = 1, playing = true, phase = 'idle', actT = 0, waiting = false;
-  let currentRoom = null, helpers = [], denyT = -99, currentRole = 'analyst', focused = null, hovered = null;
+  let currentRoom = null, helpers = [], denyT = -99, currentRole = 'analyst';
   const ui = { skill: $('officeSkill'), state: $('officeState'), path: $('officePath'), bar: $('officeProgress') };
 
   function setCaption(text, e) {
@@ -197,7 +200,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
     brommie.rm.setAction(e.action, e.label);
     brommie.rm.setStatus(e.deny ? 'error' : e.approve ? 'waiting' : e.state === 'celebrating' ? 'done' : '');
     const f = e.at === 'glass' || e.rest ? null : e.at === 'door' ? { x: room.doorX, z: room.doorZ + 1 } : room.face;
-    brommie.goalYaw = f ? Math.atan2(f.x - brommie.holder.position.x, f.z - brommie.holder.position.z) : CAMERA_YAW;
+    brommie.goalYaw = f ? Math.atan2(f.x - brommie.holder.position.x, f.z - brommie.holder.position.z) : view.yaw;
     if (e.deny) denyT = simT;
     if (e.light !== undefined) setStack(e.light);
     if (e.helpers) spawnHelpers(e.helpers);
@@ -261,7 +264,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
     for (const r of R) {
       const on = currentRoom === r && phase === 'act';
       r.active += ((on ? 1 : 0) - r.active) * Math.min(1, dt * 3);
-      r.strip.material.emissiveIntensity = 0.35 + r.active * 2.4 + (hovered === r ? 0.8 : 0);
+      r.strip.material.emissiveIntensity = 0.35 + r.active * 2.4 + (controls.hovered === r ? 0.8 : 0);
       r.heat.material.opacity = Math.min(0.32, r.visits * 0.06) + r.active * 0.12;
       r.lamp.intensity = (ctx.theme === 'dark' ? 5 : 2.5) + r.active * 6;
     }
@@ -272,7 +275,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
     rooms.workflow.ring.rotation.z += dt * 0.5;
     for (const s of rooms.workflow.slabs) {
       const { n, i } = s.userData;
-      const a = CAMERA_YAW + (i - (n - 1) / 2) * 0.85; // a shallow arc facing the viewer, so the numbers stay readable
+      const a = view.yaw + (i - (n - 1) / 2) * 0.85; // a shallow arc facing the viewer, so the numbers stay readable
       s.position.set(21 + Math.sin(a) * 0.95, 1.25 + Math.sin(simT * 1.1 + i) * 0.04, 2.6 + Math.cos(a) * 0.95);
       s.rotation.y = a;
     }
@@ -281,28 +284,21 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
     for (const b of robots) if (!helpers.includes(b)) b.rm.update(simT, dt);
   }
 
-  // ---------- Picking: click a room to look closer ----------
+  // ---------- Camera and navigation (office-controls.js) ----------
   const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
-  function pick(ev) {
+  function cast(ev) {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(ctx.roomFloors, false)[0];
-    return hit ? hit.object.userData.room : null;
+    return raycaster;
   }
-  const stage = $('officeStage');
-  renderer.domElement.addEventListener('pointermove', (ev) => { hovered = pick(ev); stage.classList.toggle('hover', Boolean(hovered) && hovered !== focused); });
-  renderer.domElement.addEventListener('pointerleave', () => { hovered = null; stage.classList.remove('hover'); });
-  renderer.domElement.addEventListener('click', (ev) => { const r = pick(ev); if (r) focusRoom(r); });
-  window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && visible()) overview(); });
-  function focusRoom(r) {
-    focused = r;
-    view.goalTarget.set(r.cx, 0.9, r.cz);
-    view.goalZoom = 2.6;
-    $('officeCrumb').textContent = r.name;
-  }
-  function overview() { focused = null; view.goalTarget.copy(CENTER); view.goalZoom = 1; $('officeCrumb').textContent = 'Overview'; }
-  $('officeOverview').onclick = overview;
+  const controls = createOfficeControls({
+    ctx, rooms, panel, visible,
+    pickRoom: (ev) => cast(ev).intersectObjects(ctx.roomFloors, false)[0]?.object.userData.room || null,
+    pickBrommie: (ev) => cast(ev).intersectObject(brommie.holder, true).length > 0,
+    followTarget: () => brommie.holder.position,
+  });
+  $('officeOverview').onclick = () => controls.overview();
 
   // ---------- Controls ----------
   $('officeApprove').onclick = () => { waiting = false; $('officeApproveBox').classList.add('hidden'); brommie.rm.setStatus(''); next(); };
@@ -323,7 +319,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
   function rest() {
     currentRoom = rooms.lounge;
     brommie.holder.position.copy(V(rooms.lounge.spot));
-    brommie.yaw = brommie.goalYaw = CAMERA_YAW;
+    brommie.yaw = brommie.goalYaw = view.yaw;
     setRole('liaison');
     brommie.rm.setState('idle'); brommie.rm.setAction(null); brommie.rm.setStatus(''); brommie.rm.setFold(0.85);
     phase = 'idle';
@@ -338,7 +334,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
     $('officeApproveBox').classList.add('hidden');
     currentRoom = rooms.lounge;
     brommie.holder.position.copy(V(rooms.lounge.spot));
-    brommie.yaw = brommie.goalYaw = CAMERA_YAW;
+    brommie.yaw = brommie.goalYaw = view.yaw;
     setRole('analyst');
     brommie.rm.setStatus(''); brommie.rm.setFold(0);
     ui.skill.textContent = RUN[0].skill;
@@ -354,8 +350,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
     raf = 0;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (playing) update(dt * speed);
-    view.target.lerp(view.goalTarget, Math.min(1, dt * 4));
-    view.zoom += (view.goalZoom - view.zoom) * Math.min(1, dt * 4);
+    controls.update(dt);
     ctx.placeCamera();
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
@@ -375,8 +370,11 @@ function startOffice({ THREE, ctx, rooms, anim, displays, createAgentRobotMesh }
     get running() { return Boolean(raf); },
     get bots() { return robots.map((b) => [b.role, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1), b.stage || '']); },
     approve: () => $('officeApprove').click(),
-    focus: (id) => { focusRoom(rooms[id]); view.target.copy(view.goalTarget); view.zoom = view.goalZoom; },
-    overview: () => { overview(); view.target.copy(CENTER); view.zoom = 1; },
+    focus: (id) => { controls.focusRoom(rooms[id]); controls.update(10); },
+    overview: () => { controls.overview(); controls.update(10); },
+    turn: (n = 1) => { controls.turn(n); controls.update(10); },
+    get view() { return { x: +view.target.x.toFixed(2), z: +view.target.z.toFixed(2), zoom: +view.zoom.toFixed(2), quarter: view.quarter, pitch: +view.pitch.toFixed(3), following: controls.following }; },
+    walls: () => ctx.walls.map((w) => +w.lift.toFixed(2)),
     info: () => renderer.info.render,
   };
 
