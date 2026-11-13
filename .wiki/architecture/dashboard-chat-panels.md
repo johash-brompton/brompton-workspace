@@ -44,7 +44,7 @@ A panel chat is an ordinary IDE chat. Nothing in this feature loosens a guard.
 - **Request checks**: `dashboard/request-guard.mjs` requires a loopback Host on every request. Each POST also needs a loopback Origin when one is sent, a JSON body and the per-launch token. Since Phase 7, `/api/chats*` also requires a loopback peer address (`isLoopbackPeer()`, line 23, applied at line 45), because a dashboard bound to a LAN address with `HOST` would otherwise let another machine forge the Host header, read the token from `/` and run chats. `public/api-token.js` compares parsed origins before it signs a request, so a URL such as `http://127.0.0.1:4321.evil.example/` does not get the token.
 - **Page text is never markup**: `renderMarkdown()` (`public/office/chat-markdown.js:46`) escapes first and allows only http, https, mailto and relative links (`safeHref()`, line 12). Every other model text reaches the page through `textContent` or `escapeHtml`.
 
-> [!unverified] Allow-for-session is offered on plain shell requests even when the command reaches outside the workspace, because only the SDK's `blockedPath` moves a request to the outside tier. The hooks still check each command. Whether to stop offering it for shell is a decision for the developer (2026-11-14)
+Allow-for-session is still offered on plain shell requests, even when the command reaches outside the workspace, because only the SDK's `blockedPath` moves a request to the outside tier. The developer chose on 2026-11-14 to keep it that way (decision E14 in the DASH-2 plan). The hooks still check every command, and the rule lasts only for that chat.
 
 ## The page
 
