@@ -1519,3 +1519,9 @@
 
 ## [2026-11-13] sync | Auto-sync run: BS-1400
 - BS-1400 was flagged by a Jira status change (30 to 40, In Dev) and a Developer-field change. The acceptance criteria and Story Notes text match the versions `brief.md` already covers, so the new hashes look like a rendering difference. No ticket documents changed and the Jira baseline was reset with `ack-local`. No sibling was edited, no PO question or proposed answer arose, and no wiki pages were filed.
+
+## [2026-11-14] extract | Dashboard chat panels page (DASH-2 Phase 7)
+- **Actor**: IDE chat on `workflow/dash-2-hardening`.
+- **Pages created**: `.wiki/architecture/dashboard-chat-panels.md` (engine, service, routes, safety model, page, keyboard and screen reader support, performance, known limits), with an `INDEX.md` row.
+- **Code changed in the same branch**: accessibility (F6 between panels, keyboard move and resize, focus to the tray chip on close, a status line per panel, combobox wiring on the slash and `@` menus), transcript windowing (200 items drawn), and three fixes from the security review: allow-for-session is pinned to the session (`sessionRules()`), `/api/chats*` answers loopback peers only (`isLoopbackPeer()`), and `api-token.js` compares parsed origins. Also fixed: a reply streamed as a transcript's first item never ended (`endStream` treated index 0 as no stream).
+- **Fail loud**: allow-for-session is still offered on shell requests that reach outside the workspace (left as a developer decision, marked `[!unverified]` on the page). Stopped chats and uncapped tool inputs stay in the service's memory until a restart.
