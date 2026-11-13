@@ -12,7 +12,7 @@
       { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
     ],
     "preToolUse": [
-      { "command": "node scripts/hooks/guard-scope.mjs" },
+      { "command": "node scripts/hooks/guard-scope.mjs", "failClosed": true },
       { "command": "node scripts/hooks/agent-telemetry.mjs", "timeout": 5 }
     ],
     "postToolUse": [

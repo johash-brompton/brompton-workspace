@@ -1466,3 +1466,20 @@
   - `scripts/hooks/workflow-git.mjs`: `isWorkspaceRepo` also accepts a directory whose git common dir is the workspace's, which means a linked worktree of this repository. Product repos, including one nested in the workspace folder, have their own common dir and stay blocked. Main, detached HEAD, force-push and ship/scout run rules apply unchanged inside a worktree.
   - `scripts/hooks/guard-shell.test.mjs`: adds a detached temporary worktree of the workspace (removed afterwards) and checks allow on a `workflow/` branch, deny on detached HEAD, main, force-push, a ship run, and the product repo. Confirmed red on the old guard.
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)
+
+## [2026-11-13] evolve | Make the PreToolUse guards fail closed when they cannot load
+- **Mode**: `feature`
+- **Source**: external read-only audit (`Brompton-Audit/audit-report.md`, outside this repo), plan step 5 (F-01, F-17, F-20). Claude Code treats any hook exit other than 2 as a non-blocking error and runs the tool, so 42 Bash calls ran unguarded between 29 Oct and 5 Nov when the old relative command could not find `guard-shell.mjs`.
+- **Layer 3 Files Updated**:
+  - `.claude/settings.json`: the `guard-shell`, `guard-scope` and `guard-mcp` commands end in `|| { echo ... >&2; exit 2; }`, so a missing script, an empty `$CLAUDE_PROJECT_DIR`, a missing `node`, or a crash while loading a sibling module blocks the call with a message naming the guard and the folder. Telemetry and the hot-cache hook stay fail-open.
+  - `scripts/hooks/hook-output.mjs`: new `blockUnreadablePayload()` writes the reason to stderr and exits 2. A guard that has no payload cannot tell which host asked, and a JSON answer in the wrong schema is ignored by Claude Code.
+  - `scripts/hooks/guard-shell.mjs`: empty stdin used to allow and unparseable stdin answered `ask` in the Cursor schema (which Claude Code ignores); both now exit 2. An error after the payload parses still asks in the right schema.
+  - `scripts/hooks/guard-scope.mjs`: empty or unparseable stdin exits 2. An error after parsing now asks in an IDE chat instead of allowing (new `scopeErrorDecision`), and still denies in a scout or config run, so the DevOps ownership check no longer fails open in IDE chats.
+  - `scripts/hooks/guard-mcp.mjs`: empty stdin used to reach `assessMcpCall` with no tool name; empty or unparseable stdin now exits 2.
+  - `scripts/hooks/hooks.json`: Cursor's `preToolUse` `guard-scope` entry has `failClosed: true`, matching the shell and MCP guards (F-17). `.cursor/hooks.json` is regenerated from it by `setup-workspace`.
+  - `dashboard/claude-cli.mjs`: `runClaude` refuses to start on Windows when Git Bash is not found (`hookShellError`), and `findGitBash` ignores a `CLAUDE_CODE_GIT_BASH_PATH` that does not exist (F-20). Test in `dashboard/claude-cli.test.mjs`.
+  - `scripts/verify-workspace.mjs`: runs each guard command from `.claude/settings.json` through Git Bash with a missing project folder and with an empty `$CLAUDE_PROJECT_DIR` (expects exit 2) and from the real folder (expects exit 0); feeds each guard empty and unparseable stdin (expects exit 2); checks `scopeErrorDecision` and the installed Cursor `preToolUse` `failClosed`. All of these were confirmed red before the fix.
+  - `AGENTS.md` §5: one sentence saying the guards fail closed and telemetry fails open.
+- **Open limitation (loud)**: the shell fallback only works when Claude Code runs hooks through Git Bash. If it falls back to PowerShell, the `||` fallback is not valid there and the guards still fail open. The headless dashboard runs are now refused in that case; interactive sessions on a machine without Git Bash are not covered.
+- **Unsettled**: whether `$CLAUDE_PROJECT_DIR` can be empty for PreToolUse. The three 6 Nov desktop sessions (v2.1.318) where it was empty for SessionStart and UserPromptSubmit made no tool calls, so the transcripts neither prove nor rule it out. The new commands block in either case.
+- **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)

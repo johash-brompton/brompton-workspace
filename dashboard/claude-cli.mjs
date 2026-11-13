@@ -147,8 +147,10 @@ export function resolveClaudeLaunch(bin, args) {
  * Points the CLI at Git Bash (see findGitBash) so the project hooks run.
  */
 export function runClaude(bin, args, { cwd, input = '', timeoutMs, label = 'Claude CLI', env = {} }) {
-  const launch = resolveClaudeLaunch(bin, args);
   const gitBash = findGitBash();
+  const shellError = hookShellError(process.platform, gitBash, label);
+  if (shellError) return Promise.reject(new Error(shellError));
+  const launch = resolveClaudeLaunch(bin, args);
   return new Promise((resolve, reject) => {
     const child = spawn(launch.command, launch.args, {
       cwd,
@@ -198,7 +200,8 @@ export function runClaude(bin, args, { cwd, input = '', timeoutMs, label = 'Clau
  */
 export function findGitBash() {
   if (process.platform !== 'win32') return null;
-  if (process.env.CLAUDE_CODE_GIT_BASH_PATH) return process.env.CLAUDE_CODE_GIT_BASH_PATH;
+  const configured = process.env.CLAUDE_CODE_GIT_BASH_PATH;
+  if (configured && fs.existsSync(configured)) return configured;
   try {
     const out = execSync('where git', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     for (const line of out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
@@ -214,6 +217,15 @@ export function findGitBash() {
     // git not on PATH
   }
   return null;
+}
+
+/**
+ * A headless run on Windows without Git Bash would run the guard hooks under PowerShell,
+ * where they cannot load, so it is refused before it starts (audit F-20, F-01).
+ */
+export function hookShellError(platform, gitBash, label = 'Claude CLI') {
+  if (platform !== 'win32' || gitBash) return null;
+  return `${label} was not started: Git Bash was not found, so Claude Code would run the workspace safety hooks under PowerShell, where $CLAUDE_PROJECT_DIR is empty and the guards cannot load. Install Git for Windows, or set CLAUDE_CODE_GIT_BASH_PATH to its bin\\bash.exe.`;
 }
 
 /** Writes a one-server MCP config for --strict-mcp-config and returns its path and a cleanup. */

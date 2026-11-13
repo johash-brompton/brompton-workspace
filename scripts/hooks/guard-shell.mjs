@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { decodeHookStdin } from './hook-stdin.mjs';
+import { blockUnreadablePayload } from './hook-output.mjs';
 import { WORKFLOW_GIT_MODES, assessWorkflowGit } from './workflow-git.mjs';
 import { assessGhCommand } from './gh-policy.mjs';
 import { assessAwsCommand } from './aws-policy.mjs';
@@ -169,6 +170,7 @@ function isDirectRun() {
 }
 
 if (isDirectRun()) {
+let parsedPayload = false;
 try {
   let rawInput = '';
   try {
@@ -177,12 +179,11 @@ try {
     rawInput = '';
   }
 
-  if (!rawInput || !rawInput.trim()) {
-    writeGuardDecision('allow');
-    process.exit(0);
-  }
+  // Both hosts always send a payload; without one there is no command to judge.
+  if (!rawInput || !rawInput.trim()) blockUnreadablePayload('guard-shell.mjs');
 
   const payload = JSON.parse(rawInput);
+  parsedPayload = true;
   usesToolInputSchema = wantsClaudeDecision(payload);
   const cmd = commandFrom(payload);
 
@@ -190,6 +191,8 @@ try {
   writeGuardDecision(assessed.decision, assessed.userMessage, assessed.agentMessage);
   process.exit(0);
 } catch {
+  // Before the payload parses, the answer schema is unknown (see blockUnreadablePayload).
+  if (!parsedPayload) blockUnreadablePayload('guard-shell.mjs');
   writeGuardDecision(
     'ask',
     'Brompton Safety Guard could not parse command payload. Please review command manually.',

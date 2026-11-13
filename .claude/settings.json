@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-shell.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-shell.mjs\" || { echo \"Brompton guard-shell.mjs did not run (exit $?, CLAUDE_PROJECT_DIR='$CLAUDE_PROJECT_DIR'), so this tool call was blocked. Open the session from the Brompton Workspace folder, then run npm test.\" >&2; exit 2; }"
           }
         ]
       },
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-scope.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-scope.mjs\" || { echo \"Brompton guard-scope.mjs did not run (exit $?, CLAUDE_PROJECT_DIR='$CLAUDE_PROJECT_DIR'), so this tool call was blocked. Open the session from the Brompton Workspace folder, then run npm test.\" >&2; exit 2; }"
           }
         ]
       },
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-mcp.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-mcp.mjs\" || { echo \"Brompton guard-mcp.mjs did not run (exit $?, CLAUDE_PROJECT_DIR='$CLAUDE_PROJECT_DIR'), so this tool call was blocked. Open the session from the Brompton Workspace folder, then run npm test.\" >&2; exit 2; }"
           }
         ]
       },
