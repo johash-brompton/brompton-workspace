@@ -11,6 +11,7 @@ import { devopsAction, devopsStatus, isProvisional, loadOwnershipMap } from '../
 import { createAgentRunner } from './agent-runner.mjs';
 import { TOKEN_HEADER, checkRequest, checkShipAuthorisation, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
+import { createWorkspaceChangeFilter } from './workspace-watch.mjs';
 import { loadGalaxy, loadWorkflowGalaxy } from './galaxy-route.mjs';
 import { listOverlayTickets, loadTicketOverlay } from './galaxy-ticket.mjs';
 import { listWorkflowComets } from './workflow-comets.mjs';
@@ -1360,7 +1361,6 @@ let agentSaveTimer = null;
 let agentBroadcastTimer = null;
 let jiraSyncDepth = 0;
 let suppressAgentActivityUntil = 0;
-const fileMtimeCache = new Map();
 const RECENT_WRITE_WINDOW_MS = 5_000;
 
 async function withJiraSyncGuard(fn) {
@@ -1373,21 +1373,11 @@ async function withJiraSyncGuard(fn) {
   }
 }
 
-async function isRealWorkspaceWrite(rel) {
-  const fullPath = isSafeWorkspaceFile(rel);
-  if (!fullPath) return false;
-  try {
-    const stat = await fsp.stat(fullPath);
-    if (!stat.isFile()) return false;
-    const prevMtime = fileMtimeCache.get(rel);
-    fileMtimeCache.set(rel, stat.mtimeMs);
-    if (prevMtime !== undefined && stat.mtimeMs === prevMtime) return false;
-    if (Date.now() - stat.mtimeMs > RECENT_WRITE_WINDOW_MS) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
+// Real writes and deletions pass; spurious fs.watch events (unchanged mtime, old files) do not.
+const workspaceChangeFilter = createWorkspaceChangeFilter({
+  resolve: (rel) => isSafeWorkspaceFile(rel),
+  recentWindowMs: RECENT_WRITE_WINDOW_MS,
+});
 
 function loadAgentState() {
   try {
@@ -1560,11 +1550,11 @@ function setupWatchers() {
       fs.watch(dir, { recursive: true }, (_eventType, filename) => {
         if (!filename) return;
         const rel = prefix + String(filename).replace(/\\/g, '/');
-        isRealWorkspaceWrite(rel)
-          .then((isWrite) => {
-            if (!isWrite) return;
+        workspaceChangeFilter.check(rel)
+          .then((change) => {
+            if (!change) return;
             broadcastChange(rel);
-            return classifyWorkspaceActivity(rel);
+            if (change === 'write') return classifyWorkspaceActivity(rel);
           })
           .catch(() => {});
       });
