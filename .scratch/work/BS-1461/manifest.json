@@ -40,19 +40,19 @@
       "epicFeatureDescriptions": "a019e5b9058b"
     },
     "lastSyncedAt": "2026-11-12T10:42:05.924Z",
-    "lastCheckedAt": "2026-11-12T10:42:05.924Z",
+    "lastCheckedAt": "2026-11-13T07:14:46.921Z",
     "stale": false,
     "pendingChanges": []
   },
-  "lastUpdated": "2026-11-12",
+  "lastUpdated": "2026-11-13",
   "devStoryPoints": {
-    "total": 1.5,
-    "tier": "S",
-    "baseScopeSp": 1.5,
+    "total": 2,
+    "tier": "M",
+    "baseScopeSp": 2,
     "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "Working Fallback approved by the developer on 26 October 2026. The acceptance criteria still say the copy is entirely in the local language. Six dictionary files, two display lookups, and unit tests. The leftover list is in agent-tech-spec.md section 5.",
+    "rationale": "Working Fallback of 26 October 2026, amended after the 12 November 2026 QA defect. Six dictionary files, three display-only lookups (bike type, booking bike list, Store Type dropdown), and component tests. The store-type keys wait for David Tidy's reviewed wording. The leftover list is in agent-tech-spec.md section 5.",
     "referenceTickets": [
       "BS-3430 (1.0 SP — grid position for a list-page component)",
       "BS-3431 (2.0 SP — logic for list page component display)"
