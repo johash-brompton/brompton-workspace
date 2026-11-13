@@ -16,12 +16,38 @@ verifiedCommit:
 verifiedOn: 2026-11-11
 status: current
 tickets:
-  - BS-1461
+  - "[[BS-1461]]"
 aliases: [Store finder]
 ---
 # Find a Store
 
 Body text.
+`;
+
+const TICKET = `---
+category: ticket
+title: "Find a Store translations"
+stage: BLOCKED_ON_PO
+status: current
+jira: https://brompton.atlassian.net/browse/BS-1461
+tickets: []
+---
+# BS-1461
+`;
+
+const SYSTEM = `---
+category: system
+kind: external
+repos:
+  - brompton-vsf
+verifiedCommit:
+  - brompton-vsf@81ca1423
+verifiedOn: 2026-11-06
+status: current
+aliases:
+  - Randem
+---
+# Randem Retail
 `;
 
 function scratch(t) {
@@ -40,6 +66,7 @@ test('block and flow lists both parse, and the body starts after the closing fen
   const { data, body, errors } = parseFrontmatter(GOOD);
   assert.deepEqual(errors, []);
   assert.deepEqual(data.repos, ['brompton-vsf', 'external']);
+  assert.deepEqual(data.tickets, ['[[BS-1461]]']);
   assert.deepEqual(data.aliases, ['Store finder']);
   assert.equal(data.verifiedOn, '2026-11-11');
   assert.ok(body.startsWith('# Find a Store'));
@@ -67,13 +94,13 @@ test('bad values fail: category vs folder, status, date, commit, ticket', () => 
     .replace('status: current', 'status: fresh')
     .replace('verifiedOn: 2026-11-11', 'verifiedOn: 2026-02-30')
     .replace('brompton-vsf@0a068e28', 'brompton-vsf 0a068e28')
-    .replace('- BS-1461', '- 1461');
+    .replace('- "[[BS-1461]]"', '- BS-1461');
   const errors = validatePage('domain/x.md', bad).errors.join('\n');
   assert.match(errors, /does not match folder domain/);
   assert.match(errors, /status "fresh"/);
   assert.match(errors, /verifiedOn "2026-02-30"/);
   assert.match(errors, /is not <repo>@<sha>/);
-  assert.match(errors, /ticket "1461"/);
+  assert.match(errors, /tickets value "BS-1461" is not a wikilink/);
 });
 
 test('every product repo in repos needs exactly one verifiedCommit entry', () => {
@@ -106,16 +133,63 @@ test('claim callouts are listed with reason and date, and a missing date fails',
 
 test('checkWiki skips raw, log archives, INDEX and LOG, and flags orphans and broken links', (t) => {
   const root = scratch(t);
-  put(root, 'INDEX.md', '| [find-a-store.md](domain/find-a-store.md) |\n');
+  put(root, 'INDEX.md', '| [find-a-store.md](domain/find-a-store.md) |\n| `tickets/` |\n');
   put(root, 'LOG.md', '# Log\n');
   put(root, 'raw/source.md', '# raw, no frontmatter\n');
   put(root, 'log/2026-10.md', '# archive, no frontmatter\n');
+  put(root, 'tickets/BS-1461.md', TICKET);
   put(root, 'domain/find-a-store.md', `${GOOD}\nSee [missing](../nowhere.md) and [index](../INDEX.md).\n`);
   put(root, 'domain/orphan.md', GOOD);
   const r = checkWiki(root);
-  assert.deepEqual(r.pages.map((p) => p.page).sort(), ['domain/find-a-store.md', 'domain/orphan.md']);
+  assert.deepEqual(r.pages.map((p) => p.page).sort(), ['domain/find-a-store.md', 'domain/orphan.md', 'tickets/BS-1461.md']);
   const messages = r.errors.map((e) => `${e.page}: ${e.message}`);
   assert.deepEqual(messages.sort(), ['domain/find-a-store.md: broken link ../nowhere.md', 'domain/orphan.md: has no row in INDEX.md']);
+});
+
+test('generated system and ticket notes have their own required keys and statuses', () => {
+  assert.deepEqual(validatePage('tickets/BS-1461.md', TICKET).errors, []);
+  assert.deepEqual(validatePage('systems/Randem Retail.md', SYSTEM).errors, []);
+  assert.deepEqual(validatePage('tickets/BS-1461.md', TICKET.replace('status: current', 'status: reference')).errors, []);
+  const bad = validatePage('tickets/BS-1461.md', TICKET.replace('stage: BLOCKED_ON_PO\n', '').replace('status: current', 'status: drifted')).errors.join('\n');
+  assert.match(bad, /missing property "stage"/);
+  assert.match(bad, /status "drifted" is not one of current, reference, archived/);
+  assert.match(validatePage('systems/x.md', SYSTEM.replace('kind: external', 'kind: saas')).errors.join('\n'), /kind "saas"/);
+  assert.match(validatePage('tickets/x.md', TICKET.replace('tickets: []', 'tickets:\n  - "[[Randem Retail]]"')).errors.join('\n'), /does not name a ticket id/);
+});
+
+test('property and body wikilinks must resolve, and file names must be unique', (t) => {
+  const root = scratch(t);
+  put(root, 'INDEX.md', '| [find-a-store.md](domain/find-a-store.md) |\n| `tickets/` |\n| `systems/` |\n');
+  put(root, 'tickets/BS-1461.md', TICKET);
+  put(root, 'systems/Randem Retail.md', `${SYSTEM}\nCalled by [[brompton-vsf]] and [[BS-1461|the ticket]].\n\`[[not-a-link]]\`\n`);
+  put(root, 'domain/find-a-store.md', GOOD.replace('aliases:', 'systems:\n  - "[[Randem Retail]]"\n  - "[[Salesforce Knowledge]]"\ndecisions: []\naliases:'));
+  const messages = checkWiki(root).errors.map((e) => `${e.page}: ${e.message}`).sort();
+  assert.deepEqual(messages, [
+    'domain/find-a-store.md: systems link [[Salesforce Knowledge]] does not resolve to a note; run npm run wiki:concepts',
+    'systems/Randem Retail.md: wikilink [[brompton-vsf]] does not resolve to a note',
+  ]);
+  put(root, 'architecture/BS-1461.md', GOOD.replace('category: domain', 'category: architecture'));
+  assert.ok(checkWiki(root).errors.some((e) => /same file name as architecture\/BS-1461\.md/.test(e.message)));
+});
+
+test('INDEX needs one row per generated folder, not one per generated note', (t) => {
+  const root = scratch(t);
+  put(root, 'INDEX.md', '# Index\n');
+  put(root, 'tickets/BS-1461.md', TICKET);
+  assert.deepEqual(checkWiki(root).errors.map((e) => e.message), ['INDEX.md needs one row that names the folder as `tickets/`']);
+});
+
+test('links Obsidian would draw as phantom notes fail: folders, non-note files, and paths outside the vault', (t) => {
+  const root = scratch(t);
+  const wiki = path.join(root, '.wiki');
+  put(wiki, 'INDEX.md', '[map](systems.json) [tours](tours/) [base](wiki.base) [tpl](../outside.md) [ok](domain/x.md) `[code](tours/)`\n');
+  put(wiki, 'systems.json', '{}');
+  put(wiki, 'tours/a.json', '{}');
+  put(wiki, 'wiki.base', 'views: []');
+  put(wiki, 'domain/x.md', '# x');
+  put(root, 'outside.md', '# outside');
+  const messages = checkWiki(wiki).errors.filter((e) => e.page === 'INDEX.md').map((e) => e.message.split(' (')[0]).sort();
+  assert.deepEqual(messages, ['phantom link ../outside.md', 'phantom link systems.json', 'phantom link tours/']);
 });
 
 test('the checked-in .wiki pages pass', () => {

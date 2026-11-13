@@ -12,11 +12,13 @@ verifiedCommit:
 verifiedOn: 2026-11-11
 status: provisional
 tickets:
-  - BS-3994
-  - SEC-1
-  - SEC-2
-  - SEC-3
-  - SEC-4
+  - "[[BS-3994]]"
+  - "[[SEC-1]]"
+  - "[[SEC-2]]"
+  - "[[SEC-3]]"
+  - "[[SEC-4]]"
+systems:
+  - "[[BigCommerce]]"
 ---
 # DevOps Ownership Boundary (`devops-ownership.md`)
 

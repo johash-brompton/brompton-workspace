@@ -7,7 +7,11 @@ verifiedCommit:
 verifiedOn: 2026-11-09
 status: current
 tickets:
-  - SEC-1
+  - "[[SEC-1]]"
+systems:
+  - "[[BigCommerce]]"
+  - "[[Bloomreach Engage]]"
+  - "[[Randem Retail]]"
 ---
 # Back in Stock (brompton-integrations `backinstock`)
 

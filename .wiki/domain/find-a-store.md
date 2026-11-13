@@ -7,13 +7,21 @@ verifiedCommit:
 verifiedOn: 2026-11-11
 status: current
 tickets:
-  - BS-1400
-  - BS-1461
-  - BS-1516
-  - BS-3799
-  - BS-3800
-  - BS-3801
-  - BS-3803
+  - "[[BS-1400]]"
+  - "[[BS-1461]]"
+  - "[[BS-1516]]"
+  - "[[BS-3799]]"
+  - "[[BS-3800]]"
+  - "[[BS-3801]]"
+  - "[[BS-3803]]"
+systems:
+  - "[[BigCommerce]]"
+  - "[[Bloomreach CMS]]"
+  - "[[Bloomreach Engage]]"
+  - "[[Randem Retail]]"
+decisions:
+  - "[[ADR-001-nearest-store-order]]"
+  - "[[ADR-002-find-a-store-sheet-phrases]]"
 ---
 # Find a Store (store locator)
 

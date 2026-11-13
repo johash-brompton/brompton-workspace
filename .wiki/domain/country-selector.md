@@ -7,7 +7,7 @@ verifiedCommit:
 verifiedOn: 2026-11-10
 status: current
 tickets:
-  - BS-3622
+  - "[[BS-3622]]"
 ---
 # Header Country (Storefront) Selector
 

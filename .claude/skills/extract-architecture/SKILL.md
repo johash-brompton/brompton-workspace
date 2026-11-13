@@ -56,7 +56,7 @@ Track this checklist with the todo tool; do not print it in the reply:
 - [ ] Step 2: Use Graphify `explain` / `path` for the slice, then trace UI entrypoints -> composables/state -> middleware/APIs -> locking tests. Grep Vue templates, Stencil HTML, and runtime string keys that the graph cannot see.
 - [ ] Step 3: Identify Cross-System Invariants & Multi-Market (11 Storefronts) behavior
 - [ ] Step 4: Write/Update `.wiki/domain/<slug>.md` and `.wiki/invariants/cross-system-contracts.md`
-- [ ] Step 5: Update `.wiki/INDEX.md` (one line per page) and the page frontmatter (`category`, `repos`, `verifiedCommit`, `verifiedOn`, `status`, `tickets`), run `npm run wiki:check`, and append audit entry to `.wiki/LOG.md`
+- [ ] Step 5: Update `.wiki/INDEX.md` (one line per page) and the page frontmatter (`category`, `repos`, `verifiedCommit`, `verifiedOn`, `status`, `tickets` as `"[[BS-XXXX]]"` wikilinks), run `npm run wiki:concepts` (after any change to a page or `.wiki/systems.json`) and `npm run wiki:check`, and append audit entry to `.wiki/LOG.md`
 ```
 
 ### Mandatory 6-Section Structure for `.wiki/domain/<slug>.md`:

@@ -8,10 +8,18 @@ verifiedCommit:
 verifiedOn: 2026-11-11
 status: current
 tickets:
-  - BS-1461
-  - BS-3799
-  - BS-3801
-  - BS-3813
+  - "[[BS-1461]]"
+  - "[[BS-3799]]"
+  - "[[BS-3801]]"
+  - "[[BS-3813]]"
+systems:
+  - "[[BigCommerce]]"
+  - "[[Bloomreach CMS]]"
+  - "[[Bloomreach Engage]]"
+  - "[[Randem Retail]]"
+decisions:
+  - "[[ADR-001-nearest-store-order]]"
+  - "[[ADR-002-find-a-store-sheet-phrases]]"
 ---
 # System Invariants & Cross-System Contracts (`cross-system-contracts.md`)
 

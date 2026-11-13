@@ -9,21 +9,30 @@ verifiedCommit:
 verifiedOn: 2026-11-10
 status: current
 tickets:
-  - BS-1461
-  - BS-3798
-  - BS-3799
-  - BS-3800
-  - BS-3801
-  - BS-3802
-  - BS-3803
-  - BS-3804
-  - BS-3805
-  - BS-3806
-  - BS-3807
-  - BS-3808
-  - BS-3811
-  - BS-3812
-  - BS-3813
+  - "[[BS-1461]]"
+  - "[[BS-3798]]"
+  - "[[BS-3799]]"
+  - "[[BS-3800]]"
+  - "[[BS-3801]]"
+  - "[[BS-3802]]"
+  - "[[BS-3803]]"
+  - "[[BS-3804]]"
+  - "[[BS-3805]]"
+  - "[[BS-3806]]"
+  - "[[BS-3807]]"
+  - "[[BS-3808]]"
+  - "[[BS-3811]]"
+  - "[[BS-3812]]"
+  - "[[BS-3813]]"
+systems:
+  - "[[BigCommerce]]"
+  - "[[Bloomreach CMS]]"
+  - "[[Bloomreach Engage]]"
+  - "[[Northbeam]]"
+  - "[[Randem Retail]]"
+decisions:
+  - "[[ADR-001-nearest-store-order]]"
+  - "[[ADR-002-find-a-store-sheet-phrases]]"
 ---
 # Domain — Book a Test Ride (shop product page → store details form)
 

@@ -9,8 +9,17 @@ verifiedCommit:
 verifiedOn: 2026-11-10
 status: provisional
 tickets:
-  - BS-3799
-  - BS-3813
+  - "[[BS-3799]]"
+  - "[[BS-3813]]"
+systems:
+  - "[[BigCommerce]]"
+  - "[[Bloomreach CMS]]"
+  - "[[Bloomreach Engage]]"
+  - "[[CycleScheme]]"
+  - "[[JobRad]]"
+  - "[[Randem Retail]]"
+decisions:
+  - "[[ADR-001-nearest-store-order]]"
 aliases:
   - Glossary
 ---

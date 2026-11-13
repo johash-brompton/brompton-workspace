@@ -7,8 +7,21 @@ verifiedCommit:
 verifiedOn: 2026-11-11
 status: current
 tickets:
-  - BS-1461
-  - BS-3800
+  - "[[BS-1461]]"
+  - "[[BS-3800]]"
+systems:
+  - "[[Adyen]]"
+  - "[[BigCommerce]]"
+  - "[[Bloomreach CMS]]"
+  - "[[Bloomreach Engage]]"
+  - "[[CycleScheme]]"
+  - "[[JobRad]]"
+  - "[[Northbeam]]"
+  - "[[Randem Retail]]"
+  - "[[Salesforce Knowledge]]"
+decisions:
+  - "[[ADR-001-nearest-store-order]]"
+  - "[[ADR-002-find-a-store-sheet-phrases]]"
 aliases:
   - VSF
 ---

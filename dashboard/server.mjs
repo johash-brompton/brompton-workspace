@@ -1078,11 +1078,13 @@ async function loadWikiAndLayer3Health() {
       title: f.title,
       lineCount: f.lineCount,
       lastModified: f.lastModified,
-      // Skip the YAML properties block at the top of a wiki page (scripts/check-wiki-frontmatter.mjs).
+      // Skip the YAML properties block at the top of a wiki page (scripts/check-wiki-frontmatter.mjs),
+      // the %% marker lines of a generated concept note (scripts/wiki-concepts.mjs), and wikilink brackets.
       preview: f.content
         .replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
+        .replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_m, target, label) => (label || target).trim())
         .split(/\r?\n/)
-        .filter((l) => l.trim() && !l.startsWith('#') && !l.startsWith('>'))
+        .filter((l) => l.trim() && !l.startsWith('#') && !l.startsWith('>') && !l.startsWith('%%'))
         .slice(0, 2)
         .join(' ')
         .slice(0, 200),

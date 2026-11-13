@@ -237,6 +237,8 @@ test('writeHubs creates one hub per mentioned ticket and leaves unchanged hubs u
   assert.deepEqual(first.created, ['BS-1461', 'SEC-1']);
   const hub = fs.readFileSync(path.join(ticketsDir, 'BS-1461.md'), 'utf8');
   assert.ok(hub.includes('[brief](file://') && !hub.includes('[PO questions]'));
+  assert.ok(hub.includes('- Wiki: [BS-1461 in the wiki vault](obsidian://open?vault=.wiki&file=tickets%2FBS-1461)'), 'the hub opens the wiki ticket note in the .wiki vault');
+  assert.ok(!fs.readFileSync(path.join(ticketsDir, 'SEC-1.md'), 'utf8').includes('obsidian://'), 'no wiki link without a workspace folder, because the wiki has no note for it');
   const dry = writeHubs(note.replace(' ^q-sec-1', ' and CLEANUP-1 ^q-sec-1'), { ticketsDir, workspace: ws, stamp: 'later', re, dry: true });
   assert.deepEqual(dry.created, ['CLEANUP-1']);
   assert.ok(!fs.existsSync(path.join(ticketsDir, 'CLEANUP-1.md')), 'a dry run writes nothing');

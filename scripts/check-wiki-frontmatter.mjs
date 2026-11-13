@@ -5,14 +5,24 @@
 // Scope: every .wiki/**/*.md except raw/ (Layer 1), INDEX.md, LOG.md, the log/ archives,
 // and the Obsidian settings folder .obsidian/.
 //
-// Required properties (block lists, as Obsidian writes them, or flow lists [a, b]):
+// Required properties on hand-written pages (block lists, as Obsidian writes them, or flow lists [a, b]):
 //   category:        architecture | invariant | domain | decision (must match the folder)
 //   repos:           non-empty list of brompton-vsf | brompton-cornerstone | brompton-integrations | workspace | external
 //   verifiedCommit:  list of "<repo>@<sha>", one per product repo in repos (empty when repos has none)
 //   verifiedOn:      YYYY-MM-DD, the last day the page was checked against the live code
 //   status:          current | drifted | provisional
-//   tickets:         list of BS-<n> or SEC-<id> (may be empty)
-// Optional: aliases (list of strings). Other keys print a warning, so Obsidian's own keys still pass.
+//   tickets:         list of ticket wikilinks, "[[BS-3800]]" (may be empty)
+// Optional: aliases (list of strings), systems and decisions (lists of wikilinks, written by
+// scripts/wiki-concepts.mjs). Other keys print a warning, so Obsidian's own keys still pass.
+//
+// Generated notes (scripts/wiki-concepts.mjs) live in systems/ (category: system) and tickets/
+// (category: ticket) and have their own required keys (REQUIRED_BY_CATEGORY). They need no
+// INDEX.md row each; INDEX.md names each folder once, as `systems/` and `tickets/`.
+//
+// Links: every [[wikilink]] in a property or a body must resolve to a note in the vault, two notes
+// may not share a file name (a [[name]] link would be ambiguous), and a Markdown link may not point
+// at a folder, a file outside the vault, or a file Obsidian does not open as a note (systems.json),
+// because Obsidian draws each of those as an empty phantom note and creates it on click.
 //
 // Claim states: a callout line `> [!unverified] <reason> (YYYY-MM-DD)` or
 // `> [!contradicted] <reason> (YYYY-MM-DD)` marks one claim. The date is required.
@@ -37,13 +47,35 @@ export const CATEGORY_BY_FOLDER = {
   invariants: 'invariant',
   domain: 'domain',
   decisions: 'decision',
+  systems: 'system',
+  tickets: 'ticket',
 };
+export const GENERATED_FOLDERS = ['systems', 'tickets'];
 export const PRODUCT_REPOS = ['brompton-vsf', 'brompton-cornerstone', 'brompton-integrations'];
 export const REPOS = [...PRODUCT_REPOS, 'workspace', 'external'];
 export const STATUSES = ['current', 'drifted', 'provisional'];
 export const REQUIRED = ['category', 'repos', 'verifiedCommit', 'verifiedOn', 'status', 'tickets'];
-const OPTIONAL = ['aliases'];
-const LIST_KEYS = new Set(['repos', 'verifiedCommit', 'tickets', 'aliases']);
+const OPTIONAL = ['aliases', 'systems', 'decisions'];
+export const REQUIRED_BY_CATEGORY = {
+  system: ['category', 'kind', 'repos', 'verifiedCommit', 'verifiedOn', 'status'],
+  ticket: ['category', 'stage', 'status', 'tickets'],
+};
+const OPTIONAL_BY_CATEGORY = {
+  system: ['aliases'],
+  ticket: ['title', 'jira', 'repos', 'providers', 'consumers', 'decisions', 'aliases'],
+};
+const STATUSES_BY_CATEGORY = {
+  system: ['current', 'archived'],
+  ticket: ['current', 'reference', 'archived'],
+};
+const SYSTEM_KINDS = ['client', 'repo', 'external'];
+const LIST_KEYS = new Set(['repos', 'verifiedCommit', 'tickets', 'aliases', 'systems', 'decisions', 'providers', 'consumers']);
+/** Properties whose values are wikilinks; each one must resolve to a note. */
+export const LINK_KEYS = ['tickets', 'systems', 'decisions', 'providers', 'consumers'];
+const WIKILINK_RE = /^\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]$/;
+const TICKET_ID_RE = /^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$/;
+// File types Obsidian opens itself; a Markdown link to anything else becomes a phantom note.
+const NOTE_EXTENSIONS = new Set(['.md', '.base', '.canvas', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.pdf']);
 const CLAIM_RE = /^>\s*\[!(unverified|contradicted)\][+-]?\s*(.*)$/i;
 
 function unquote(s) {
@@ -120,20 +152,26 @@ export function validatePage(rel, text) {
   if (!data) return { errors: ['has no frontmatter block (--- at line 1)'], warnings, data: null };
   errors.push(...parseErrors);
 
-  for (const key of REQUIRED) if (!(key in data)) errors.push(`missing property "${key}"`);
-  for (const key of Object.keys(data)) {
-    if (!REQUIRED.includes(key) && !OPTIONAL.includes(key)) warnings.push(`unknown property "${key}"`);
-    if (LIST_KEYS.has(key) && !Array.isArray(data[key])) errors.push(`"${key}" must be a list`);
-    if (!LIST_KEYS.has(key) && Array.isArray(data[key]) && (REQUIRED.includes(key) || OPTIONAL.includes(key))) errors.push(`"${key}" must be a single value`);
-  }
-
   const folder = rel.split('/')[0];
   const expected = CATEGORY_BY_FOLDER[folder];
+  const generated = REQUIRED_BY_CATEGORY[expected] ? expected : null;
+  const required = generated ? REQUIRED_BY_CATEGORY[generated] : REQUIRED;
+  const optional = generated ? OPTIONAL_BY_CATEGORY[generated] : OPTIONAL;
+  const statuses = generated ? STATUSES_BY_CATEGORY[generated] : STATUSES;
+
+  for (const key of required) if (!(key in data)) errors.push(`missing property "${key}"`);
+  for (const key of Object.keys(data)) {
+    if (!required.includes(key) && !optional.includes(key)) warnings.push(`unknown property "${key}"`);
+    if (LIST_KEYS.has(key) && !Array.isArray(data[key])) errors.push(`"${key}" must be a list`);
+    if (!LIST_KEYS.has(key) && Array.isArray(data[key]) && (required.includes(key) || optional.includes(key))) errors.push(`"${key}" must be a single value`);
+  }
+
   if ('category' in data && !Array.isArray(data.category)) {
     if (!Object.values(CATEGORY_BY_FOLDER).includes(data.category)) errors.push(`category "${data.category}" is not one of ${Object.values(CATEGORY_BY_FOLDER).join(', ')}`);
     else if (expected && data.category !== expected) errors.push(`category "${data.category}" does not match folder ${folder}/ (expected "${expected}")`);
   }
-  if ('status' in data && !Array.isArray(data.status) && !STATUSES.includes(data.status)) errors.push(`status "${data.status}" is not one of ${STATUSES.join(', ')}`);
+  if ('status' in data && !Array.isArray(data.status) && !statuses.includes(data.status)) errors.push(`status "${data.status}" is not one of ${statuses.join(', ')}`);
+  if (generated === 'system' && 'kind' in data && !SYSTEM_KINDS.includes(data.kind)) errors.push(`kind "${data.kind}" is not one of ${SYSTEM_KINDS.join(', ')}`);
   if ('verifiedOn' in data && !Array.isArray(data.verifiedOn) && !isRealDate(data.verifiedOn)) errors.push(`verifiedOn "${data.verifiedOn}" is not a YYYY-MM-DD date`);
 
   const repos = Array.isArray(data.repos) ? data.repos : [];
@@ -153,8 +191,16 @@ export function validatePage(rel, text) {
     }
     for (const r of repos) if (PRODUCT_REPOS.includes(r) && !seen.has(r)) errors.push(`verifiedCommit has no entry for ${r}`);
   }
-  if (Array.isArray(data.tickets)) {
-    for (const t of data.tickets) if (!/^(BS|SEC)-[A-Z0-9-]+$/.test(t)) errors.push(`ticket "${t}" is not BS-<n> or SEC-<id>`);
+  for (const key of LINK_KEYS) {
+    if (!Array.isArray(data[key])) continue;
+    for (const v of data[key]) {
+      const m = WIKILINK_RE.exec(v);
+      if (!m) {
+        errors.push(`${key} value "${v}" is not a wikilink such as "[[${key === 'systems' ? 'Randem Retail' : 'BS-3800'}]]"; run npm run wiki:concepts`);
+        continue;
+      }
+      if (['tickets', 'providers', 'consumers'].includes(key) && !TICKET_ID_RE.test(m[1])) errors.push(`${key} value "${v}" does not name a ticket id`);
+    }
   }
 
   for (const c of listClaims(text)) {
@@ -164,13 +210,14 @@ export function validatePage(rel, text) {
   return { errors, warnings, data };
 }
 
-function walk(dir, root) {
+function walk(dir, root, allFiles = false) {
   if (!fs.existsSync(dir)) return [];
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === '.obsidian') continue;
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...walk(full, root));
-    else if (e.isFile() && e.name.endsWith('.md')) out.push(path.relative(root, full).replace(/\\/g, '/'));
+    if (e.isDirectory()) out.push(...walk(full, root, allFiles));
+    else if (e.isFile() && (allFiles || e.name.endsWith('.md'))) out.push(path.relative(root, full).replace(/\\/g, '/'));
   }
   return out.sort();
 }
@@ -182,19 +229,48 @@ export function inScope(rel) {
   return !['raw', 'log', '.obsidian'].includes(top) && rel.includes('/');
 }
 
-/** Relative Markdown links in text whose target does not exist. Code blocks are skipped. */
-export function brokenLinks(file, text) {
+function stripCode(text) {
+  return String(text).replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+}
+
+/**
+ * Relative Markdown links in text whose target does not exist, or that Obsidian would draw as a
+ * phantom note: a folder, a file outside the vault, or a file type it does not open. Code is skipped.
+ * Returns the href for a missing target, and "<href> (<reason>)" for a phantom (only with wikiDir).
+ */
+export function brokenLinks(file, text, wikiDir = null) {
   const out = [];
-  const stripped = String(text).replace(/```[\s\S]*?```/g, '');
-  for (const m of stripped.matchAll(/\]\(([^)\s]+)\)/g)) {
+  for (const m of stripCode(text).matchAll(/\]\(([^)\s]+)\)/g)) {
     const href = m[1];
-    if (/^(https?:|mailto:|#)/.test(href)) continue;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#')) continue;
     let target;
     try { target = decodeURI(href.split('#')[0]); } catch { target = href.split('#')[0]; }
     if (!target) continue;
-    if (!fs.existsSync(path.resolve(path.dirname(file), target))) out.push(href);
+    const full = path.resolve(path.dirname(file), target);
+    if (!fs.existsSync(full)) { out.push(href); continue; }
+    if (!wikiDir) continue;
+    const inside = path.relative(wikiDir, full);
+    if (inside.startsWith('..') || path.isAbsolute(inside)) out.push(`${href} (outside the vault; write the path as inline code)`);
+    else if (fs.statSync(full).isDirectory()) out.push(`${href} (a folder; write it as inline code)`);
+    else if (!NOTE_EXTENSIONS.has(path.extname(full).toLowerCase())) out.push(`${href} (Obsidian does not open ${path.extname(full) || 'this kind of'} file as a note; write it as inline code)`);
   }
   return out;
+}
+
+/** [[wikilink]] targets written in text, outside code. */
+export function bodyWikilinks(text) {
+  return [...stripCode(text).matchAll(/\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]/g)].map((m) => m[1].trim());
+}
+
+/** Lower-case names a [[link]] can use: each file's vault path and file name, with .md dropped. */
+function noteNames(wikiDir) {
+  const names = new Set();
+  for (const rel of walk(wikiDir, wikiDir, true)) {
+    const noExt = rel.endsWith('.md') ? rel.slice(0, -3) : rel;
+    names.add(noExt.toLowerCase());
+    names.add(path.posix.basename(noExt).toLowerCase());
+  }
+  return names;
 }
 
 /** Checks every in-scope page under wikiDir. */
@@ -205,20 +281,46 @@ export function checkWiki(wikiDir = path.join(WORKSPACE, '.wiki')) {
   const pages = [];
   const indexPath = path.join(wikiDir, 'INDEX.md');
   const index = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, 'utf8') : '';
-  for (const rel of walk(wikiDir, wikiDir)) {
+  const names = noteNames(wikiDir);
+  const resolves = (target) => names.has(target.toLowerCase().replace(/\.md$/, ''));
+  const files = walk(wikiDir, wikiDir);
+  // Two notes with one file name make [[name]] ambiguous (raw/ and the log/ archives cannot be renamed, so they are skipped).
+  const seen = new Map();
+  for (const rel of files) {
+    if (/^(raw|log)\//.test(rel)) continue;
+    const base = path.posix.basename(rel, '.md').toLowerCase();
+    if (seen.has(base)) errors.push({ page: rel, message: `has the same file name as ${seen.get(base)}, so a [[link]] to it is ambiguous` });
+    else seen.set(base, rel);
+  }
+  const generatedFolders = new Set();
+  for (const rel of files) {
     const file = path.join(wikiDir, rel);
     const text = fs.readFileSync(file, 'utf8');
     // Log archives keep entry text byte for byte, so a link written relative to LOG.md is not rewritten there.
-    if (!/^(raw|log|\.obsidian)\//.test(rel)) {
-      for (const href of brokenLinks(file, text)) errors.push({ page: rel, message: `broken link ${href}` });
+    if (!/^(raw|log)\//.test(rel)) {
+      for (const href of brokenLinks(file, text, wikiDir)) errors.push({ page: rel, message: `${href.includes(' (') ? 'phantom' : 'broken'} link ${href}` });
+      for (const target of bodyWikilinks(parseFrontmatter(text).body)) {
+        if (!resolves(target)) errors.push({ page: rel, message: `wikilink [[${target}]] does not resolve to a note` });
+      }
     }
     if (!inScope(rel)) continue;
     const r = validatePage(rel, text);
     for (const message of r.errors) errors.push({ page: rel, message });
     for (const message of r.warnings) warnings.push({ page: rel, message });
-    if (index && !index.includes(`](${rel})`)) errors.push({ page: rel, message: 'has no row in INDEX.md' });
+    for (const key of LINK_KEYS) {
+      for (const v of Array.isArray(r.data?.[key]) ? r.data[key] : []) {
+        const m = WIKILINK_RE.exec(v);
+        if (m && !resolves(m[1].trim())) errors.push({ page: rel, message: `${key} link ${v} does not resolve to a note; run npm run wiki:concepts` });
+      }
+    }
+    const top = rel.split('/')[0];
+    if (GENERATED_FOLDERS.includes(top)) generatedFolders.add(top);
+    else if (index && !index.includes(`](${rel})`)) errors.push({ page: rel, message: 'has no row in INDEX.md' });
     for (const c of listClaims(text)) claims.push({ page: rel, ...c });
     pages.push({ page: rel, ...(r.data || {}) });
+  }
+  for (const folder of [...generatedFolders].sort()) {
+    if (index && !index.includes(`\`${folder}/\``)) errors.push({ page: `${folder}/`, message: `INDEX.md needs one row that names the folder as \`${folder}/\`` });
   }
   return { errors, warnings, claims, pages };
 }

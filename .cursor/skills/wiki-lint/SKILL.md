@@ -15,8 +15,8 @@ The one-line tier banner from rule `00` §4 is `🎯 Model Fit: Tier Fast | Oper
 Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
-- [ ] Step 1: Read `.wiki/INDEX.md`, list all files under `.wiki/`, and run `npm run wiki:check` (page frontmatter, INDEX rows, broken links, and claims marked `[!unverified]` or `[!contradicted]`)
-- [ ] Step 2: Check for Orphan Pages (files in `.wiki/` not listed in `.wiki/INDEX.md`; the `log/` archives are linked from `LOG.md` instead) and Broken Links
+- [ ] Step 1: Read `.wiki/INDEX.md`, list all files under `.wiki/`, run `npm run wiki:concepts` (refreshes the generated `systems/` and `tickets/` notes and the page `systems` and `decisions` properties), then run `npm run wiki:check` (page frontmatter, INDEX rows, broken and phantom links, unresolved `[[wikilinks]]`, and claims marked `[!unverified]` or `[!contradicted]`)
+- [ ] Step 2: Check for Orphan Pages (files in `.wiki/` not listed in `.wiki/INDEX.md`; the `log/` archives are linked from `LOG.md` instead, and the generated `systems/` and `tickets/` notes share one INDEX row per folder) and Broken Links
 - [ ] Step 3: Check Git-Diff Drift in `brompton-vsf`, `brompton-cornerstone`, and `brompton-integrations` against each page's `verifiedCommit` frontmatter list (`<repo>@<sha>`)
 - [ ] Step 3b: Compare each per-repo `graph.json` field `built_at_commit` (`.scratch/graphify/vsf`, `cornerstone`, `integrations`) with `.wiki/INDEX.md`. The merged workspace graph often has no single commit. Then run `graphify reflect --memory-dir .scratch/graphify/workspace/graphify-out/memory --graph .scratch/graphify/workspace/graphify-out/graph.json --out .scratch/graphify/workspace/graphify-out/reflections/LESSONS.md`
 - [ ] Step 4: Check Cross-Page Contradictions (e.g., `.wiki/domain/` vs `.wiki/decisions/` vs `.scratch/work/<TICKET-ID>/`)

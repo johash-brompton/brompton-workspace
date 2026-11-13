@@ -42,7 +42,7 @@ Scout boundary: writes go only to `.wiki/` (never `.wiki/raw/`) and `.scratch/wo
 3. **Check SSR vs. Client Execution Boundaries**:
    - Identify whether each call runs during Nuxt 2 SSR (`useAsync`, `ssrRef` hydration payload) or in the browser (Axios client calls, `window` / `sessionStorage`), and how errors are logged (`useLogger` production `error` filter).
 4. **Just-In-Time (JIT) Wiki File-Back**:
-   - If you inspect a module, composable, or integration in the live repos that is **not** yet documented in `.wiki/` (or has newer commit changes), update the relevant `.wiki/architecture/` or `.wiki/domain/` file and its frontmatter (`verifiedOn`, `tickets`, and `verifiedCommit` only for a repo whose citations you all re-read), keep its `.wiki/INDEX.md` row to one line, and log `## [YYYY-MM-DD] query-fileback | <module>` in `.wiki/LOG.md`.
+   - If you inspect a module, composable, or integration in the live repos that is **not** yet documented in `.wiki/` (or has newer commit changes), update the relevant `.wiki/architecture/` or `.wiki/domain/` file and its frontmatter (`verifiedOn`, `tickets` as a `"[[BS-XXXX]]"` wikilink, and `verifiedCommit` only for a repo whose citations you all re-read), run `npm run wiki:concepts`, keep its `.wiki/INDEX.md` row to one line, and log `## [YYYY-MM-DD] query-fileback | <module>` in `.wiki/LOG.md`.
 
 ## Symptom-to-Root-Cause Call-Chain Tracing (Bugs / `/triage-bug`)
 When investigating a **Bug**, extend the call-chain protocol as follows:

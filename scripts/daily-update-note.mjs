@@ -188,6 +188,11 @@ export function mergeNote(existing, items, now, stamp = `${items.date}T${now}`) 
 //     an edited block is kept, a deleted block stays deleted
 //   - everything else, including "## My notes": written once at creation, never touched again
 export const JIRA_BASE = 'https://brompton.atlassian.net/browse/';
+// The workspace wiki is a second Obsidian vault, registered under its folder name ".wiki".
+export const WIKI_VAULT = '.wiki';
+export function wikiNoteUrl(id) {
+  return `obsidian://open?vault=${encodeURIComponent(WIKI_VAULT)}&file=${encodeURIComponent(`tickets/${id}`)}`;
+}
 const HUB_KEYS = ['ticket', 'title', 'stage', 'jira', 'openPoQuestions', 'devops', 'updated'];
 const HUB_START_RE = /^%% ticket-hub start ([0-9a-f]{8})\b.*%%\s*$/;
 const HUB_END = '%% ticket-hub end %%';
@@ -259,6 +264,8 @@ export function hubBlock({ id, dir, manifest: m }) {
       if (fs.existsSync(path.join(dir, file))) docs.push(link(label, path.join(dir, file)));
     }
     lines.push(`- Workspace: ${docs.join(', ')}`);
+    // npm run wiki:concepts writes .wiki/tickets/<ID>.md for every ticket folder; this opens it in the wiki vault.
+    lines.push(`- Wiki: [${id} in the wiki vault](${wikiNoteUrl(id)})`);
   }
   return lines;
 }

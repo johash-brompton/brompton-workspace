@@ -12,8 +12,12 @@ verifiedCommit:
 verifiedOn: 2026-11-11
 status: current
 tickets:
-  - BS-3892
-  - SEC-CVE-2026-111497
+  - "[[BS-3892]]"
+  - "[[SEC-CVE-2026-111497]]"
+systems:
+  - "[[Algolia]]"
+  - "[[BigCommerce]]"
+  - "[[Randem Retail]]"
 ---
 # Node.js Runtime Versions & Brotli Decode Paths (`runtime-versions.md`)
 
