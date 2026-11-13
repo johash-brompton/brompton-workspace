@@ -4,7 +4,7 @@
   "title": "Agent Office chat panels: the full Claude Code experience inside the dashboard",
   "jiraUrl": null,
   "ticketType": "TASK",
-  "workflowStage": "DONE",
+  "workflowStage": "READY_TO_IMPLEMENT",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -18,7 +18,7 @@
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phase 7 done 2026-11-14 (PR #82 merged): all seven phases merged; the later tier awaits a decision",
+  "implementationPhase": "Phase 7 done 2026-11-14 (PR #82 merged); next is Phase 8, the later tier (context usage, hook output, rewind)",
   "lastUpdated": "2026-11-14",
   "artifacts": {
     "brief": ".scratch/work/DASH-2/brief.md",
