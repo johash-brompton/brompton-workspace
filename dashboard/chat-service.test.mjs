@@ -1,16 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import {
   CHAT_PROFILES,
+  IMAGE_LIMITS,
   buildEngineOptions,
   chatEnv,
   createChatService,
   mapSdkMessage,
+  profileSummary,
   validateProfile,
 } from './chat-service.mjs';
-import { createInputQueue, engineFromSdk, loadSdkEngine, NOT_INSTALLED } from './chat-engine.mjs';
-import { handleChatApi } from './chat-routes.mjs';
+import { createInputQueue, engineFromSdk, loadSdkEngine, NOT_INSTALLED, userMessage } from './chat-engine.mjs';
+import { handleChatApi, listMentionFiles } from './chat-routes.mjs';
 import { TOKEN_HEADER, checkRequest } from './request-guard.mjs';
 
 const SESSION = '924e1c85-1111-2222-3333-444455556666';
@@ -30,8 +35,20 @@ function fakeEngine({ sessions = [], messages = [], unavailable = null } = {}) {
         sent: [],
         interrupted: 0,
         closed: false,
-        send(text) {
+        images: [],
+        changes: [],
+        send(text, images = []) {
           handle.sent.push(text);
+          handle.images.push(images);
+        },
+        async setModel(model) {
+          handle.changes.push(['model', model]);
+        },
+        async setEffort(effort) {
+          handle.changes.push(['effort', effort]);
+        },
+        async setPermissionMode(mode) {
+          handle.changes.push(['permissionMode', mode]);
         },
         async interrupt() {
           handle.interrupted += 1;
@@ -78,14 +95,14 @@ test('a chat streams its events in order and returns to idle on result', () => {
   h.onMessage({ type: 'assistant', message: { content: [{ type: 'text', text: 'Hi there' }, { type: 'tool_use', id: 'tu1', name: 'Read', input: { file_path: 'a.md' } }] } });
   h.onMessage({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu1', content: [{ type: 'text', text: 'body' }] }] } });
   h.onMessage({ type: 'result', subtype: 'success', is_error: false, result: 'done', total_cost_usd: 0.1, session_id: SESSION });
-  assert.deepEqual(types(events), ['started', 'user', 'state', 'init', 'text-delta', 'assistant-text', 'tool-use', 'tool-result', 'result', 'state']);
+  assert.deepEqual(types(events), ['started', 'settings', 'user', 'state', 'init', 'text-delta', 'assistant-text', 'tool-use', 'tool-result', 'result', 'state']);
   assert.deepEqual(events.map((e) => e.seq), events.map((_, i) => i + 1));
   assert.ok(events.every((e) => e.chatId === chat.id));
   const after = service.get(chat.id);
   assert.equal(after.sessionId, SESSION);
   assert.equal(after.state, 'idle');
   assert.equal(after.model, 'claude-sonnet-5-5');
-  assert.equal(service.replay(chat.id, 8).length, 2);
+  assert.equal(service.replay(chat.id, 9).length, 2);
 });
 
 test('mapSdkMessage keeps subagent nesting, todos and task progress', () => {
@@ -308,8 +325,110 @@ test('a profile cannot remove the settings hooks or switch to bypassPermissions 
   assert.equal('hooks' in options, false);
 });
 
-test('only Default ships, and it is an ordinary chat', () => {
-  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default']);
+test('a profile cannot pre-approve a tool or accept edits, so every write asks (E11)', () => {
+  assert.match(validateProfile({ allowedTools: ['Read'] }).error, /pre-approve/);
+  assert.match(validateProfile({ allowedTools: ['Write'] }).error, /pre-approve/);
+  assert.match(validateProfile({ permissionMode: 'acceptEdits' }).error, /acceptEdits/);
+  for (const profile of Object.values(CHAT_PROFILES)) {
+    const options = buildEngineOptions({ profile: validateProfile(profile).profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
+    assert.deepEqual(options.allowedTools, [], profile.id);
+  }
+});
+
+test('Scout switches off the file-editing tools and says what it allows', () => {
+  const scout = validateProfile(CHAT_PROFILES.scout).profile;
+  const options = buildEngineOptions({ profile: scout, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
+  assert.deepEqual(options.disallowedTools, ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+  assert.equal(options.permissionMode, 'default');
+  assert.match(options.systemPrompt.append, /read-only/);
+  assert.equal(profileSummary(CHAT_PROFILES.default).allows, 'Every tool. Every write asks you.');
+  const { service, engine } = makeService();
+  assert.equal(service.start({ profile: CHAT_PROFILES.scout }).status, 201);
+  assert.deepEqual(engine.opened[0].options.disallowedTools, ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+});
+
+test('the switcher changes model, effort and mode on a live chat, and refuses a looser mode', async () => {
+  const { service, engine, events } = makeService();
+  const { chat } = service.start({ model: 'sonnet', effort: 'low', permissionMode: 'plan' });
+  const h = engine.opened[0];
+  assert.equal(h.options.model, 'sonnet');
+  assert.equal(h.options.effort, 'low');
+  assert.equal(h.options.permissionMode, 'plan');
+  const changed = await service.configure(chat.id, { model: 'opus', effort: 'high', permissionMode: 'default' });
+  assert.equal(changed.status, 200);
+  assert.deepEqual(h.changes, [['model', 'opus'], ['effort', 'high'], ['permissionMode', 'default']]);
+  assert.deepEqual(
+    events.filter((e) => e.type === 'settings').at(-1),
+    { ...events.filter((e) => e.type === 'settings').at(-1), model: 'opus', effort: 'high', permissionMode: 'default' },
+  );
+  assert.equal((await service.configure(chat.id, { effort: null })).chat.effort, null);
+  assert.deepEqual(h.changes.at(-1), ['effort', null]);
+  for (const mode of ['acceptEdits', 'bypassPermissions', 'auto', 'dontAsk']) {
+    assert.equal((await service.configure(chat.id, { permissionMode: mode })).status, 400, mode);
+  }
+  assert.equal((await service.configure(chat.id, { model: 'x; rm' })).status, 400);
+  assert.equal(h.changes.length, 4);
+  assert.equal(service.start({ permissionMode: 'acceptEdits' }).status, 400);
+  h.onMessage({ type: 'system', subtype: 'init', session_id: SESSION, model: 'claude-opus-5-5', permissionMode: 'plan', effort: 'max' });
+  assert.equal(service.get(chat.id).permissionMode, 'plan');
+  assert.equal(service.get(chat.id).effort, 'max');
+});
+
+test('an approved plan returns the chat to Ask mode; a rejected plan stays in Plan', async () => {
+  const { service, engine } = makeService();
+  const { chat } = service.start({ permissionMode: 'plan' });
+  const h = engine.opened[0];
+  const rejected = h.canUseTool('ExitPlanMode', { plan: '1. Do it' }, { requestId: 'p1' });
+  service.answer(chat.id, 'p1', { decision: 'deny', message: 'Smaller, please' });
+  assert.equal((await rejected).behavior, 'deny');
+  assert.equal(service.get(chat.id).permissionMode, 'plan');
+  assert.equal(h.changes.length, 0);
+  const approved = h.canUseTool('ExitPlanMode', { plan: '1. Do less' }, { requestId: 'p2' });
+  service.answer(chat.id, 'p2', { decision: 'allow' });
+  assert.equal((await approved).behavior, 'allow');
+  assert.equal(service.get(chat.id).permissionMode, 'default');
+  assert.deepEqual(h.changes, [['permissionMode', 'default']]);
+});
+
+test('pasted images reach the engine; the event log keeps only the count', () => {
+  const { service, engine, events } = makeService();
+  const png = { mediaType: 'image/png', data: 'iVBORw0KGgo=' };
+  const { chat } = service.start({ prompt: 'what is this', images: [png] });
+  const h = engine.opened[0];
+  assert.deepEqual(h.images[0], [png]);
+  const user = events.find((e) => e.type === 'user');
+  assert.equal(user.images, 1);
+  assert.equal(JSON.stringify(events).includes('iVBOR'), false);
+  assert.equal(service.send(chat.id, '', [png]).status, 200);
+  assert.equal(service.send(chat.id, 'x', [{ mediaType: 'image/svg+xml', data: 'PHN2Zz4=' }]).status, 400);
+  assert.equal(service.send(chat.id, 'x', [{ mediaType: 'image/png', data: 'not base64!' }]).status, 400);
+  assert.equal(service.send(chat.id, 'x', Array(IMAGE_LIMITS.count + 1).fill(png)).status, 400);
+  assert.equal(service.send(chat.id, 'x', [{ mediaType: 'image/png', data: 'A'.repeat(IMAGE_LIMITS.base64Chars + 4) }]).status, 400);
+  assert.deepEqual(userMessage('hi', [png]).message.content, [
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } },
+    { type: 'text', text: 'hi' },
+  ]);
+  assert.equal(userMessage('hi').message.content, 'hi');
+});
+
+test('mention files list the workspace and each product checkout, relative and cached', () => {
+  const calls = [];
+  const run = (cwd) => {
+    calls.push(cwd);
+    return cwd.endsWith('brompton-vsf') ? ['pages/a.vue', ''] : ['AGENTS.md', 'dashboard/x.mjs'];
+  };
+  const fsRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mention-'));
+  fs.mkdirSync(path.join(fsRoot, 'brompton-vsf', '.git'), { recursive: true });
+  fs.mkdirSync(path.join(fsRoot, 'notes'));
+  const files = listMentionFiles(fsRoot, { now: 1000, run });
+  assert.deepEqual(files, ['AGENTS.md', 'dashboard/x.mjs', 'brompton-vsf/pages/a.vue']);
+  assert.equal(listMentionFiles(fsRoot, { now: 2000, run }), files);
+  assert.equal(calls.length, 2);
+  fs.rmSync(fsRoot, { recursive: true, force: true });
+});
+
+test('Default is an ordinary chat', () => {
+  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default', 'scout']);
   const options = buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
   assert.equal(options.permissionMode, 'default');
   assert.equal('model' in options, false);
@@ -321,7 +440,8 @@ test('chatEnv strips a parent session and bot-run variables but keeps the rest',
     { PATH: 'p', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'desktop', CLAUDE_CODE_GIT_BASH_PATH: 'old', BROMPTON_RUN_MODE: 'scout', BROMPTON_TICKET: 'BS-1', HOME: 'h' },
     BASH
   );
-  assert.deepEqual(env, { PATH: 'p', HOME: 'h', CLAUDE_CODE_GIT_BASH_PATH: BASH });
+  // The task-list tools are switched on so the panel's todo strip has something to show (Phase 6).
+  assert.deepEqual(env, { PATH: 'p', HOME: 'h', CLAUDE_CODE_GIT_BASH_PATH: BASH, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' });
 });
 
 test('history lists this workspace, searches text, and marks open and live sessions', async () => {
@@ -471,7 +591,11 @@ test('every mutating chat route needs the token, a loopback origin and JSON', as
       assert.equal((await post(`/api/chats/${chat.id}/${action}`, { text: 'x' }, { [TOKEN_HEADER]: 'wrong' })).status, 403, action);
     }
     assert.equal((await post(`/api/chats/${chat.id}/approvals/r1`, { decision: 'allow' }, { origin: 'http://evil.example' })).status, 403);
-    assert.equal((await post('/api/chats', { profileId: 'scout' })).status, 400);
+    assert.equal((await post('/api/chats', { profileId: 'nope' })).status, 400);
+    assert.equal((await post('/api/chats', { effort: 'extreme' })).status, 400);
+    assert.equal((await post('/api/chats', { permissionMode: 'acceptEdits' })).status, 400);
+    assert.equal((await post(`/api/chats/${chat.id}/settings`, { permissionMode: 'plan' }, { [TOKEN_HEADER]: 'wrong' })).status, 403);
+    assert.equal((await post(`/api/chats/${chat.id}/settings`, { permissionMode: 'bypassPermissions' })).status, 400);
     assert.equal((await post('/api/chats', { model: 'x; rm -rf /' })).status, 400);
     assert.equal(engine.opened.length, 1);
   });
@@ -482,7 +606,8 @@ test('a script can start a chat, stream it, answer an approval, interrupt and re
   await withServer(service, async ({ base, post }) => {
     const listed = await (await fetch(`${base}/api/chats`)).json();
     assert.equal(listed.status.ready, true);
-    assert.deepEqual(listed.profiles.map((p) => p.id), ['default']);
+    assert.deepEqual(listed.profiles.map((p) => p.id), ['default', 'scout']);
+    assert.match(listed.profiles[1].allows, /except Write, Edit, MultiEdit, NotebookEdit/);
 
     const { chat } = await (await post('/api/chats', { prompt: 'edit a file' })).json();
     const h = engine.opened[0];

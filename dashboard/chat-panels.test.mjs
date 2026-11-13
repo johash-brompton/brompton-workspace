@@ -7,6 +7,7 @@ import {
   filterCommands, mergeCommands, groupHistory,
   requestRisk, workspaceRelative, bubbleQuestion, bubbleRequest, countdown, approvalKey,
   withSessionId, chatForAgent,
+  todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, modelLabel, pastedImageItems, TASK_TOOLS,
 } from './public/office/chat-model.js';
 
 const VP = { w: 1400, h: 900 };
@@ -403,4 +404,97 @@ test('a helper Brommie leads to its lead chat; an agent with no panel leads nowh
   assert.equal(chatForAgent(links, 'desk-chat', agents), null); // a Desktop chat keeps its robot menu
   assert.equal(chatForAgent(links, null, agents), null);
   assert.equal(chatForAgent([], 'lead-a', agents), null);
+});
+
+// ---------- Should-have tier (Phase 6) ----------
+
+const fold = (events) => events.reduce(applyEvent, createTranscript());
+const use = (id, name, input, extra = {}) => ({ type: 'tool-use', toolUseId: id, name, input, ...extra });
+const done = (id, text = 'ok', extra = {}) => ({ type: 'tool-result', toolUseId: id, isError: false, text, ...extra });
+
+test('the todo list follows TodoWrite as a whole and TaskCreate/TaskUpdate one task at a time', () => {
+  const whole = fold([
+    use('a', 'TodoWrite', { todos: [{ content: 'Read', status: 'completed', activeForm: 'Reading' }, { content: 'Write', status: 'in_progress', activeForm: 'Writing' }] }),
+  ]);
+  assert.deepEqual(todoList(whole).map((x) => [x.content, x.status]), [['Read', 'completed'], ['Write', 'in_progress']]);
+  assert.deepEqual(todoSummary(todoList(whole)), { done: 1, total: 2, now: 'Writing' });
+
+  const tasks = fold([
+    use('c1', 'TaskCreate', { subject: 'Plan', activeForm: 'Planning' }), done('c1', 'Task #1 created successfully: Plan'),
+    use('c2', 'TaskCreate', { subject: 'Build' }), done('c2', 'Task #2 created successfully: Build'),
+    use('c3', 'TaskCreate', { subject: 'Scrap' }), done('c3', 'Task #3 created'),
+    use('u1', 'TaskUpdate', { taskId: '1', status: 'completed' }), done('u1'),
+    use('u2', 'TaskUpdate', { taskId: '2', status: 'in_progress' }), done('u2'),
+    use('u3', 'TaskUpdate', { taskId: '3', status: 'deleted' }), done('u3'),
+    use('x', 'TaskUpdate', { taskId: '2', status: 'completed' }), { type: 'tool-result', toolUseId: 'x', isError: true, text: 'Permission denied' },
+  ]);
+  assert.deepEqual(todoList(tasks).map((x) => [x.id, x.content, x.status]), [['1', 'Plan', 'completed'], ['2', 'Build', 'in_progress']]);
+  // A subagent's own task list is not the lead's.
+  const sub = fold([use('s', 'TodoWrite', { todos: [{ content: 'theirs', status: 'pending' }] }, { parentToolUseId: 'agent' })]);
+  assert.deepEqual(todoList(sub), []);
+  assert.equal(todoSummary([]), null);
+});
+
+test('task tools leave the transcript for the strip; subagent steps and words nest under their Agent card', () => {
+  const t = fold([
+    use('agent', 'Agent', { subagent_type: 'Explore', description: 'Find it' }),
+    use('r1', 'Read', { file_path: 'a.md' }, { parentToolUseId: 'agent' }),
+    done('r1', 'body', { parentToolUseId: 'agent' }),
+    use('g1', 'Grep', { pattern: 'x' }, { parentToolUseId: 'agent' }),
+    { type: 'assistant-text', text: 'Found it in a.md', parentToolUseId: 'agent' },
+    use('todo', 'TodoWrite', { todos: [] }),
+    use('w', 'Write', { file_path: 'b.md', content: 'x' }),
+  ]);
+  const items = viewItems(t);
+  assert.deepEqual(items.map((i) => i.name), ['Agent', 'Write']);
+  assert.deepEqual(items[0].children.map((c) => [c.name, c.status]), [['Read', 'done'], ['Grep', 'running']]);
+  assert.equal(items[0].said, 'Found it in a.md');
+  assert.ok(TASK_TOOLS.has('TaskUpdate'));
+  // The subagent's words never become the lead's own message.
+  assert.equal(t.items.filter((i) => i.kind === 'assistant').length, 0);
+});
+
+test('settings and init events keep the model, effort and mode; a cleared effort goes back to default', () => {
+  let t = fold([{ type: 'settings', model: 'sonnet', effort: 'high', permissionMode: 'plan' }]);
+  assert.deepEqual([t.model, t.effort, t.permissionMode], ['sonnet', 'high', 'plan']);
+  t = applyEvent(t, { type: 'init', sessionId: 's1', model: 'claude-sonnet-5-5', permissionMode: 'default' });
+  assert.deepEqual([t.model, t.effort, t.permissionMode], ['claude-sonnet-5-5', 'high', 'default']);
+  t = applyEvent(t, { type: 'settings', model: 'claude-sonnet-5-5', effort: null, permissionMode: 'default' });
+  assert.equal(t.effort, null);
+  assert.equal(modelLabel('claude-opus-5-5'), 'Opus 5.5');
+  assert.equal(modelLabel('claude-haiku-5-5-20261001'), 'Haiku 5.5');
+  assert.equal(modelLabel('sonnet'), 'Sonnet');
+  assert.equal(modelLabel(null), '');
+  assert.equal(fold([{ type: 'user', text: 'see', images: 2 }]).items[0].images, 2);
+});
+
+test('an @ mention is found at the caret, matched by file name first, and replaced whole', () => {
+  assert.deepEqual(mentionAt('look at @dash', 13), { start: 8, query: 'dash' });
+  assert.deepEqual(mentionAt('@', 1), { start: 0, query: '' });
+  assert.equal(mentionAt('mail me@example.com', 19), null);
+  assert.equal(mentionAt('@done and more', 14), null);
+  const files = ['dashboard/server.mjs', 'dashboard/public/office/chat-panels.js', 'AGENTS.md', 'scripts/chat-tools.mjs', 'brompton-vsf/pages/chat.vue'];
+  assert.deepEqual(matchFiles(files, 'chat', 3), ['scripts/chat-tools.mjs', 'brompton-vsf/pages/chat.vue', 'dashboard/public/office/chat-panels.js']);
+  assert.deepEqual(matchFiles(files, 'office chat'), ['dashboard/public/office/chat-panels.js']);
+  assert.deepEqual(matchFiles(files, 'agents'), ['AGENTS.md']);
+  assert.equal(matchFiles(files, '', 2).length, 2);
+  assert.deepEqual(insertMention('see @dash now', 9, 4, 'dashboard/server.mjs'), { text: 'see @dashboard/server.mjs now', caret: 26 });
+  assert.deepEqual(insertMention('@ag', 3, 0, 'AGENTS.md'), { text: '@AGENTS.md ', caret: 11 });
+});
+
+test('a plan request shows its plan text, and only supported pasted images are kept', () => {
+  assert.equal(planText({ plan: '  1. Do it\n' }), '1. Do it');
+  assert.equal(planText({}), '');
+  const r = requestRisk('ExitPlanMode', { plan: '1. Add a test\n2. Fix it' });
+  assert.equal(r.target, '1. Add a test\n2. Fix it');
+  assert.equal(r.act, 'Leave plan mode and start the plan');
+  assert.equal(r.canSession, false);
+  assert.match(requestRisk('ExitPlanMode', {}).target, /chat above/);
+  const items = [
+    { kind: 'file', type: 'image/png' }, { kind: 'string', type: 'text/plain' }, { kind: 'file', type: 'image/svg+xml' },
+    { kind: 'file', type: 'image/jpeg' }, { kind: 'file', type: 'image/webp' },
+  ];
+  assert.deepEqual(pastedImageItems(items).map((i) => i.type), ['image/png', 'image/jpeg', 'image/webp']);
+  assert.equal(pastedImageItems(items, 1).length, 1);
+  assert.deepEqual(pastedImageItems(null), []);
 });

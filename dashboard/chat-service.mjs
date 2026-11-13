@@ -20,11 +20,22 @@ export const DEFAULT_SOFT_LIMIT = 6;
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 15 * 60 * 1000;
 const EVENT_LOG_LIMIT = 3000;
 
-/** Permission modes a profile may ask for. `bypassPermissions` and `auto` never: they skip the human. */
-export const PROFILE_PERMISSION_MODES = new Set(['default', 'acceptEdits', 'plan', 'dontAsk']);
+/**
+ * Permission modes a profile may ask for. `bypassPermissions` and `auto` never: they skip the human.
+ * `acceptEdits` neither, because every write asks (E11, decided 2026-11-14).
+ */
+export const PROFILE_PERMISSION_MODES = new Set(['default', 'plan', 'dontAsk']);
+/** Modes the panel switcher offers on a live chat: Ask (default) and Plan. */
+export const SWITCH_PERMISSION_MODES = new Set(['default', 'plan']);
+export const CHAT_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+const MODEL_NAME = /^[a-z0-9][a-z0-9.\-[\]]{0,80}$/i;
 const PROFILE_KEYS = new Set(['id', 'label', 'description', 'model', 'permissionMode', 'allowedTools', 'disallowedTools', 'appendSystemPrompt']);
+const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 
-/** Only "Default" ships in Phase 2. The list and picker are designed with the developer in Phase 6 (E11). */
+/**
+ * The profiles the new-chat picker offers (E11, agreed 2026-11-14: Default and a read-only Scout).
+ * A profile may only narrow a chat. It cannot pre-approve a tool, so every write still asks.
+ */
 export const CHAT_PROFILES = Object.freeze({
   default: Object.freeze({
     id: 'default',
@@ -36,7 +47,31 @@ export const CHAT_PROFILES = Object.freeze({
     disallowedTools: [],
     appendSystemPrompt: '',
   }),
+  scout: Object.freeze({
+    id: 'scout',
+    label: 'Scout (read-only)',
+    description: 'Reads, searches and answers. The file-editing tools (Write, Edit, MultiEdit, NotebookEdit) are switched off. Shell commands still run under the guards, so ask it not to write through the shell.',
+    model: null,
+    permissionMode: 'default',
+    allowedTools: [],
+    disallowedTools: WRITE_TOOLS,
+    appendSystemPrompt: 'This is a read-only Scout chat started from the dashboard. Do not create, edit or delete files, including through shell commands. If a change is needed, describe it and let the developer start a Default chat.',
+  }),
 });
+
+/** What a profile allows, in words, for the picker. */
+export function profileSummary(profile) {
+  const off = profile.disallowedTools || [];
+  return {
+    id: profile.id,
+    label: profile.label,
+    description: profile.description || '',
+    model: profile.model || null,
+    permissionMode: profile.permissionMode || 'default',
+    toolsOff: [...off],
+    allows: off.length ? `Everything except ${off.join(', ')}. Every remaining write asks you.` : 'Every tool. Every write asks you.',
+  };
+}
 
 /** Validates a profile. Returns { profile } or { error }. Unknown keys are refused so nothing can smuggle engine options in. */
 export function validateProfile(input) {
@@ -53,6 +88,9 @@ export function validateProfile(input) {
     return value.map((item) => item.trim());
   };
   try {
+    if (list(profile.allowedTools, 'allowedTools').length) {
+      return { error: 'A chat profile cannot pre-approve tools. Every write asks (E11).' };
+    }
     return {
       profile: {
         id: String(profile.id || 'custom'),
@@ -79,6 +117,9 @@ export function chatEnv(baseEnv, gitBash) {
     if (value != null && !STRIPPED_ENV.test(key)) env[key] = value;
   }
   if (gitBash) env.CLAUDE_CODE_GIT_BASH_PATH = gitBash;
+  // A headless Claude Code session leaves out the task-list tools (TaskCreate, TaskUpdate) unless this
+  // is set, and the panel's todo strip shows them. A planning aid only: it changes no permission.
+  env.CLAUDE_CODE_ENABLE_TODO_TOOLS = 'true';
   return env;
 }
 
@@ -86,11 +127,11 @@ export function chatEnv(baseEnv, gitBash) {
  * Engine options for one chat. The profile fills only its own fields; the safety-relevant ones
  * (settings sources, cwd, env, prompt preset) are set here after it and cannot be overridden.
  */
-export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = process.env, resume = null, model = null }) {
+export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = process.env, resume = null, model = null, effort = null, permissionMode = null }) {
   const options = {
     model: model || profile.model || undefined,
-    permissionMode: profile.permissionMode,
-    allowedTools: [...profile.allowedTools],
+    permissionMode: permissionMode || profile.permissionMode,
+    allowedTools: [],
     disallowedTools: [...profile.disallowedTools],
     systemPrompt: { type: 'preset', preset: 'claude_code', ...(profile.appendSystemPrompt ? { append: profile.appendSystemPrompt } : {}) },
     // All three sources, so `.claude/settings.json` and its four hooks always load.
@@ -101,8 +142,54 @@ export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = 
     allowDangerouslySkipPermissions: false,
   };
   if (resume) options.resume = resume;
+  if (effort) options.effort = effort;
   if (!options.model) delete options.model;
   return options;
+}
+
+/**
+ * Checks the switcher's settings (model, effort, mode) for a start or a live change. Returns
+ * { settings } with only the keys given, or { error }. A null model or effort means "the default".
+ */
+export function checkChatSettings(input = {}) {
+  const settings = {};
+  if ('model' in input) {
+    const model = input.model == null || input.model === '' ? null : String(input.model);
+    if (model && !MODEL_NAME.test(model)) return { error: 'That model name is not valid.' };
+    settings.model = model;
+  }
+  if ('effort' in input) {
+    const effort = input.effort == null || input.effort === '' ? null : String(input.effort);
+    if (effort && !CHAT_EFFORTS.has(effort)) return { error: `Effort must be one of ${[...CHAT_EFFORTS].join(', ')}.` };
+    settings.effort = effort;
+  }
+  if ('permissionMode' in input && input.permissionMode != null) {
+    const mode = String(input.permissionMode);
+    if (!SWITCH_PERMISSION_MODES.has(mode)) return { error: `A chat can switch only between ${[...SWITCH_PERMISSION_MODES].join(' and ')} modes.` };
+    settings.permissionMode = mode;
+  }
+  return { settings };
+}
+
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+export const IMAGE_LIMITS = Object.freeze({ count: 4, base64Chars: 1_000_000 });
+
+/** Checks pasted images: [{ mediaType, data (base64) }]. Returns { images } or { error }. */
+export function checkImages(input) {
+  if (input == null) return { images: [] };
+  if (!Array.isArray(input)) return { error: 'Images must be a list.' };
+  if (input.length > IMAGE_LIMITS.count) return { error: `Attach at most ${IMAGE_LIMITS.count} images to one message.` };
+  const images = [];
+  for (const item of input) {
+    const mediaType = String(item?.mediaType || '');
+    const data = String(item?.data || '');
+    if (!IMAGE_TYPES.has(mediaType)) return { error: 'Images must be PNG, JPEG, GIF or WebP.' };
+    if (!data || data.length > IMAGE_LIMITS.base64Chars || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+      return { error: 'An image is empty, too large (about 750 KB each) or not base64.' };
+    }
+    images.push({ mediaType, data });
+  }
+  return { images };
 }
 
 /** Why chats cannot start on this machine, or null. Git Bash is required on Windows (E12). */
@@ -137,6 +224,7 @@ export function mapSdkMessage(msg) {
         sessionId: msg.session_id,
         model: msg.model || null,
         permissionMode: msg.permissionMode || null,
+        effort: msg.effort || null,
         slashCommands: Array.isArray(msg.slash_commands) ? msg.slash_commands : [],
         skills: Array.isArray(msg.skills) ? msg.skills : [],
       },
@@ -274,6 +362,8 @@ export function createChatService({
       sessionId: chat.sessionId,
       profile: chat.profile.id,
       model: chat.model,
+      effort: chat.effort,
+      permissionMode: chat.permissionMode,
       state: chat.state,
       hidden: chat.hidden,
       title: chat.title,
@@ -366,11 +456,15 @@ export function createChatService({
    * Starts a chat. `resume` reopens a past session. Returns { chat } (201), { focus } when that
    * session is already open here (E5), or { error, status }.
    */
-  function start({ resume = null, profile = CHAT_PROFILES.default, prompt = '', model = null, title = '' } = {}) {
+  function start({ resume = null, profile = CHAT_PROFILES.default, prompt = '', model = null, effort = null, permissionMode = null, title = '', images = null } = {}) {
     const block = blocker();
     if (block) return { error: block, status: 503 };
     const checked = validateProfile(profile);
     if (checked.error) return { error: checked.error, status: 400 };
+    const picked = checkChatSettings({ model, effort, permissionMode });
+    if (picked.error) return { error: picked.error, status: 400 };
+    const pics = checkImages(images);
+    if (pics.error) return { error: pics.error, status: 400 };
     const resumeId = resume ? String(resume) : null;
     if (resumeId && !/^[0-9a-f-]{8,64}$/i.test(resumeId)) return { error: 'That session id is not valid.', status: 400 };
     if (resumeId) {
@@ -388,7 +482,9 @@ export function createChatService({
       id: newId(),
       sessionId: resumeId,
       profile: checked.profile,
-      model: model || checked.profile.model,
+      model: picked.settings.model || checked.profile.model,
+      effort: picked.settings.effort || null,
+      permissionMode: picked.settings.permissionMode || checked.profile.permissionMode,
       state: 'starting',
       hidden: false,
       title: String(title || ''),
@@ -400,7 +496,7 @@ export function createChatService({
       handle: null,
     };
     chats.set(chat.id, chat);
-    const options = buildEngineOptions({ profile: checked.profile, workspaceRoot, gitBash, baseEnv, resume: resumeId, model });
+    const options = buildEngineOptions({ profile: checked.profile, workspaceRoot, gitBash, baseEnv, resume: resumeId, model: picked.settings.model, effort: picked.settings.effort, permissionMode: picked.settings.permissionMode });
     try {
       chat.handle = engine.open({
         options,
@@ -413,7 +509,8 @@ export function createChatService({
       return { error: `The chat could not start: ${err.message}`, status: 500 };
     }
     emit(chat, { type: 'started', resume: resumeId, profile: checked.profile.id });
-    if (prompt) send(chat.id, prompt);
+    emit(chat, { type: 'settings', model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode });
+    if (prompt || pics.images.length) send(chat.id, prompt, pics.images);
     const live = liveCount();
     return { chat: summary(chat), status: 201, live, softLimit, overLimit: live > softLimit };
   }
@@ -422,7 +519,11 @@ export function createChatService({
     if (chat.state === 'stopped') return;
     if (msg?.session_id && !chat.sessionId) chat.sessionId = msg.session_id;
     for (const event of mapSdkMessage(msg)) {
-      if (event.type === 'init') chat.model = event.model || chat.model;
+      if (event.type === 'init') {
+        chat.model = event.model || chat.model;
+        chat.permissionMode = event.permissionMode || chat.permissionMode;
+        chat.effort = event.effort || chat.effort;
+      }
       emit(chat, event);
       if (event.type === 'result') setState(chat, 'idle');
     }
@@ -440,15 +541,18 @@ export function createChatService({
     return chat || null;
   }
 
-  function send(chatId, text) {
+  function send(chatId, text, images = null) {
     const chat = get(chatId);
     if (!chat) return { error: 'That chat does not exist.', status: 404 };
     if (chat.state === 'stopped') return { error: 'That chat has stopped. Resume it from history.', status: 409 };
+    const pics = checkImages(images);
+    if (pics.error) return { error: pics.error, status: 400 };
     const body = String(text || '').trim();
-    if (!body) return { error: 'Message text is required.', status: 400 };
-    if (!chat.title) chat.title = body.slice(0, 80);
-    emit(chat, { type: 'user', text: body });
-    chat.handle.send(body);
+    if (!body && !pics.images.length) return { error: 'Message text is required.', status: 400 };
+    if (!chat.title) chat.title = (body || 'Image').slice(0, 80);
+    // The log keeps the count, not the pixels, so a replay stays small.
+    emit(chat, { type: 'user', text: body, images: pics.images.length });
+    chat.handle.send(body, pics.images);
     setState(chat, chat.pending.size ? 'waiting' : 'running');
     return { chat: summary(chat), status: 200 };
   }
@@ -475,6 +579,31 @@ export function createChatService({
     } catch {
       // the engine may already be gone
     }
+    return { chat: summary(chat), status: 200 };
+  }
+
+  /**
+   * Changes a live chat's model, effort or permission mode (the panel switcher). Only Ask and Plan
+   * modes are offered, so nothing here can loosen what asks.
+   */
+  async function configure(chatId, input = {}) {
+    const chat = get(chatId);
+    if (!chat) return { error: 'That chat does not exist.', status: 404 };
+    if (chat.state === 'stopped') return { error: 'That chat has stopped.', status: 409 };
+    const checked = checkChatSettings(input);
+    if (checked.error) return { error: checked.error, status: 400 };
+    const s = checked.settings;
+    try {
+      if ('model' in s) await chat.handle.setModel(s.model || undefined);
+      if ('effort' in s) await chat.handle.setEffort(s.effort);
+      if ('permissionMode' in s) await chat.handle.setPermissionMode(s.permissionMode);
+    } catch (err) {
+      return { error: `The chat did not accept that change: ${err.message}`, status: 502 };
+    }
+    if ('model' in s) chat.model = s.model;
+    if ('effort' in s) chat.effort = s.effort;
+    if ('permissionMode' in s) chat.permissionMode = s.permissionMode;
+    emit(chat, { type: 'settings', model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode });
     return { chat: summary(chat), status: 200 };
   }
 
@@ -516,6 +645,12 @@ export function createChatService({
       return { error: 'Decision must be allow, allow-session or deny.', status: 400 };
     }
     settle(chat, item.event.requestId, result, decision);
+    // An approved plan starts work in Ask mode, so every write after it still asks (E11).
+    if (item.event.toolName === 'ExitPlanMode' && result.behavior === 'allow' && chat.permissionMode === 'plan') {
+      chat.permissionMode = 'default';
+      Promise.resolve(chat.handle.setPermissionMode?.('default')).catch(() => {});
+      emit(chat, { type: 'settings', model: chat.model, effort: chat.effort, permissionMode: 'default' });
+    }
     return { chat: summary(chat), status: 200 };
   }
 
@@ -566,5 +701,5 @@ export function createChatService({
     for (const chat of chats.values()) stop(chat.id);
   }
 
-  return { status, start, send, interrupt, stop, setHidden, answer, subscribe, replay, list, history, readHistory, stopAll, get: (id) => (get(id) ? summary(get(id)) : null) };
+  return { status, start, send, configure, interrupt, stop, setHidden, answer, subscribe, replay, list, history, readHistory, stopAll, get: (id) => (get(id) ? summary(get(id)) : null) };
 }

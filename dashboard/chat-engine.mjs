@@ -48,8 +48,13 @@ export function createInputQueue() {
   };
 }
 
-export function userMessage(text) {
-  return { type: 'user', message: { role: 'user', content: String(text) }, parent_tool_use_id: null };
+/** One user turn: plain text, or image blocks followed by the text when images were pasted. */
+export function userMessage(text, images = []) {
+  const body = String(text || '');
+  if (!images || !images.length) return { type: 'user', message: { role: 'user', content: body }, parent_tool_use_id: null };
+  const content = images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }));
+  if (body) content.push({ type: 'text', text: body });
+  return { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null };
 }
 
 /**
@@ -71,8 +76,12 @@ export function engineFromSdk(sdk) {
         }
       })();
       return {
-        send: (text) => input.push(userMessage(text)),
+        send: (text, images) => input.push(userMessage(text, images)),
         interrupt: () => q.interrupt(),
+        setModel: (model) => q.setModel(model),
+        setPermissionMode: (mode) => q.setPermissionMode(mode),
+        // null returns the model to its default effort (applyFlagSettings clears the key).
+        setEffort: (effort) => q.applyFlagSettings({ effortLevel: effort || null }),
         close: () => {
           input.end();
           q.close();
