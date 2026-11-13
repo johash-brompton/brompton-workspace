@@ -1,6 +1,6 @@
 # DASH-1 plan: Agent Office view in the dashboard
 
-> **Status**: Phase 0 done (mockup approved, ticket created 2026-11-13). Next: Phase 1.
+> **Status**: Phase 1 done (Office tab live, 2026-11-13). Next: Phase 2.
 > **Where the work happens**: the workspace repo (`dashboard/`), in IDE chats on a `workflow/dash-1-<phase>` branch cut from an up-to-date `main`, one PR per phase, `npm test` green before merge (AGENTS.md §5, workspace-repo rules). This is not `/implement-ticket` work: that skill is for the product repositories.
 > **Reference mockup**: `mockup/agent-office.html` in this folder. `mockup/README.md` says how to run it.
 > **Verified Codebase**: `brompton-workspace` `main` @ `c89e383` (2026-11-13)
@@ -29,15 +29,16 @@
 
 ## Phases
 
-### Phase 1: Office tab with the mockup ported (status: `todo`)
+### Phase 1: Office tab with the mockup ported (status: `done`)
 Goal: the approved mockup runs inside the dashboard as an **Office** view, on the dashboard's own Three.js and Brommie, with the scripted run behind a demo flag.
-- [ ] Add the nav tab and `view-office` panel (`index.html`), and route it in `switchView` (`app.js`).
-- [ ] Split the mockup into modules under `dashboard/public/office/`: `office-layout.js` (pure: room rectangles, doors, corridor, spots, routes; no Three.js), `office-scene.js` (renderer, camera, lights, shell), `office-rooms.js` (one builder per room), `office-displays.js` (canvas boards), `office-view.js` (entry, loop, theme, visibility pause).
-- [ ] Import Brommie from `/robot-companion.js`; delete nothing from the robot module.
-- [ ] Keep the scripted run, shown only with `?officeDemo=1`, until Phase 6 feeds real sessions.
-- [ ] Lazy-start: build the scene the first time the tab opens; stop the loop when the tab is hidden or another view is active (`document.hidden`, view switch).
-- [ ] Follow `data-theme` from the dashboard instead of the mockup's own toggle.
-- [ ] Tests: `dashboard/office-layout.test.mjs` checks that every room has a door on the corridor, no two rooms overlap, every route from every room to every other stays on the corridor or inside the two rooms, and every spot sits inside its room. Add it to the `npm test` list.
+- [x] Add the nav tab and `view-office` panel (`index.html`). `switchView` needed no change: it already fires `workspace-view`, which `office-view.js` listens to.
+- [x] Split the mockup into modules under `dashboard/public/office/`: `office-layout.js` (pure: room rectangles, doors, corridor, spots, routes; no Three.js), `office-scene.js` (renderer, camera, lights, shell), `office-rooms.js` (one builder per room), `office-displays.js` (canvas boards), `office-view.js` (entry, loop, theme, visibility pause).
+- [x] Import Brommie from `/robot-companion.js`; delete nothing from the robot module.
+- [x] Keep the scripted run, shown only with `?officeDemo=1`, until Phase 6 feeds real sessions. Without the flag Brommie rests folded on the Lounge pad.
+- [x] Lazy-start: build the scene the first time the tab opens; stop the loop when the tab is hidden or another view is active (`document.hidden`, view switch).
+- [x] Follow `data-theme` from the dashboard instead of the mockup's own toggle.
+- [x] Tests: `dashboard/office-layout.test.mjs` checks that every room has a door on the corridor, no two rooms overlap, every route from every room to every other stays on the corridor or inside the two rooms, and every spot sits inside its room. Add it to the `npm test` list.
+- [x] Board data for now: `office-data.js` shapes `/api/overview` and `/api/security` in the browser; `server.mjs` adds `status` and `openClaims` to each wiki file so the library can count trust states. `dashboard/office-data.test.mjs` covers it. Phase 5 still owns `GET /api/office` and live repaints.
 - **Done when**: the Office tab shows all eight rooms and Brommie in dark and light, the demo run plays end to end, other views are unaffected, and `npm test` passes.
 
 ### Phase 2: Camera and navigation controls (status: `todo`)
@@ -191,3 +192,4 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 | Date | Phase | What happened | PR | Notes for the next session |
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-11-13 | 0 | Concept reviewed; three mockups (`city.html` rejected as too dense, `agent-room.html` single room, `agent-office.html` approved). Rooms named on the floor, boards fed by real workspace data. Ticket and plan created. | none | Start Phase 1. The approved mockup is in `mockup/`. The developer wants more pan/zoom controls (Phase 2) and a game-engine look with surface textures (Phase 3). |
+| 2026-11-13 | 1 | Mockup ported to `dashboard/public/office/` (layout, data, displays, scene, rooms, view, css) as an **Office** tab next to Galaxy. Real Brommie, dashboard theme, lazy start, loop stops on other views and hidden tabs. Demo run checked end to end in the browser (17 steps, approval, two helpers); dark and light screenshots taken. Layout and data tests added to `npm test`; suite green. | #63 | Start Phase 2. Overview renders about 877 draw calls and 176k triangles with one Brommie, far over the budget, because nothing is merged or instanced yet: Phase 3 must merge static geometry per room. The floating robot pod sits over the Office title top-left (D6); Phase 2's room switcher should avoid that corner. The Lounge TV footer shows the latest `LOG.md` entry, since the browser has no git log. |

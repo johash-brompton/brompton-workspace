@@ -1,0 +1,62 @@
+/* Office tab (DASH-1). Uses the dashboard tokens from styles.css, so it follows data-theme. */
+#view-office {
+  --office-stage: radial-gradient(ellipse at 50% 45%, #14171c 0%, var(--bg-app) 70%);
+  background: var(--bg-app);
+  color: var(--text-primary);
+}
+[data-theme="light"] #view-office { --office-stage: radial-gradient(ellipse at 50% 45%, #ffffff 0%, #eef0f3 75%); }
+#view-office.view-panel.active { position: relative; }
+#view-office .office-stage { position: absolute; inset: 0; background: var(--office-stage); }
+#view-office .office-stage canvas { display: block; }
+#view-office .office-stage.hover canvas { cursor: pointer; }
+#view-office .hidden { display: none !important; }
+
+#view-office .office-loading {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: var(--text-muted); pointer-events: none; z-index: 3;
+}
+
+#view-office .office-topbar {
+  position: absolute; top: 12px; left: 16px; right: 16px; z-index: 2;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: none;
+}
+#view-office .office-topbar > * { pointer-events: auto; }
+#view-office .office-title { font-weight: 600; font-size: 14px; }
+#view-office .office-crumb { color: var(--text-secondary); font-size: 12px; padding-left: 10px; border-left: 1px solid var(--border-color); }
+#view-office .office-spacer { flex: 1; pointer-events: none; }
+
+#view-office .office-btn {
+  font: inherit; font-size: 12px; color: var(--text-primary); background: var(--bg-elevated);
+  border: 1px solid var(--border-color); border-radius: var(--radius); padding: 5px 11px; cursor: pointer;
+}
+#view-office .office-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+#view-office .office-btn:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+#view-office .office-btn.primary { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; font-weight: 600; }
+#view-office .office-btn.primary:hover { background: var(--accent-hover); }
+
+#view-office .office-about {
+  position: absolute; top: 52px; right: 16px; width: min(330px, calc(100% - 32px)); z-index: 3;
+  background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-lg);
+  padding: 4px 16px; box-shadow: var(--shadow-lg); font-size: 12px; color: var(--text-secondary);
+}
+#view-office .office-about b { color: var(--text-primary); }
+#view-office .office-about code { font-family: var(--font-mono); font-size: 11px; }
+
+#view-office .office-caption {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2;
+  width: min(620px, calc(100% - 32px));
+  background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-lg);
+  padding: 10px 14px; box-shadow: var(--shadow-lg);
+}
+#view-office .office-caption-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#view-office .office-chip {
+  white-space: nowrap; flex: none; font: 11px var(--font-mono); padding: 2px 8px; border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color); color: var(--text-secondary); background: var(--bg-elevated);
+}
+#view-office .office-state { font-weight: 600; min-width: 0; }
+#view-office .office-path { font: 12px var(--font-mono); color: var(--text-muted); margin-top: 2px; word-break: break-all; }
+#view-office .office-path:empty { display: none; }
+#view-office .office-approve { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--text-secondary); }
+#view-office .office-bar { height: 3px; border-radius: 2px; background: var(--bg-hover); margin-top: 10px; overflow: hidden; }
+#view-office .office-bar i { display: block; height: 100%; width: 0; background: var(--accent-primary); transition: width 0.5s; }
+[data-theme="dark"] #view-office .office-bar i { background: var(--accent-text); }

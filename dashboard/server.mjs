@@ -1080,6 +1080,9 @@ async function loadWikiAndLayer3Health() {
       title: f.title,
       lineCount: f.lineCount,
       lastModified: f.lastModified,
+      // Trust status from the page frontmatter and its open claim callouts, for the Office view's library.
+      status: (f.content.match(/^status:\s*(\S+)/m) || [])[1] || 'none',
+      openClaims: (f.content.match(/> \[!(unverified|contradicted)\]/g) || []).length,
       // Skip the YAML properties block at the top of a wiki page (scripts/check-wiki-frontmatter.mjs),
       // the %% marker lines of a generated concept note (scripts/wiki-concepts.mjs), and wikilink brackets.
       preview: f.content

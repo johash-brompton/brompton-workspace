@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/galaxy.css" />
   <link rel="stylesheet" href="/prs.css" />
   <link rel="stylesheet" href="/security.css" />
+  <link rel="stylesheet" href="/office/office.css" />
 </head>
 <body>
   <header class="topbar">
@@ -55,6 +56,9 @@
           </button>
           <button type="button" class="nav-tab" data-view="galaxy" role="menuitemradio" aria-checked="false">
             <span class="nav-tab-label">Galaxy</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="office" role="menuitemradio" aria-checked="false">
+            <span class="nav-tab-label">Office</span>
           </button>
         </nav>
       </div>
@@ -304,6 +308,9 @@
 
     <!-- Galaxy: 3D system map from .scratch/galaxy/galaxy.json, filled by galaxy-view.js -->
     <section id="view-galaxy" class="view-panel" aria-label="Galaxy system map"></section>
+
+    <!-- Office: isometric office of task rooms with Brommie (DASH-1), filled by office/office-view.js -->
+    <section id="view-office" class="view-panel" aria-label="Agent Office"></section>
   </main>
 
   <!-- Slide-Over Drawer: Commands & Workspace Status -->
@@ -555,5 +562,6 @@
   <script type="module" src="/galaxy-view.js"></script>
   <script type="module" src="/prs-view.js"></script>
   <script type="module" src="/security-view.js"></script>
+  <script type="module" src="/office/office-view.js"></script>
 </body>
 </html>
