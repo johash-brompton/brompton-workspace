@@ -1516,3 +1516,6 @@
   - `dashboard/auto-sync.test.mjs`: five new tests (allowlist and path tricks, quoted comments, likely chatter, held proposed answers, prompt and skill wording). Each was red before its fix; the `..` deny, the `git * -c *` deny and the `<` escape were each reverted once and caught.
 - **Not done here**: checking the comment author against a named Product Owner list (F-23's second fix), and one manual dashboard sync to confirm nothing the syncer needs is now blocked (no real Jira sync was run in this change).
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75) (no rule file changed)
+
+## [2026-11-13] sync | Auto-sync run: BS-1400
+- BS-1400 was flagged by a Jira status change (30 to 40, In Dev) and a Developer-field change. The acceptance criteria and Story Notes text match the versions `brief.md` already covers, so the new hashes look like a rendering difference. No ticket documents changed and the Jira baseline was reset with `ack-local`. No sibling was edited, no PO question or proposed answer arose, and no wiki pages were filed.
