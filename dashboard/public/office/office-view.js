@@ -6,6 +6,7 @@
 import { ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
 import { buildOfficeData } from './office-data.js';
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
+import { createRoomHolograms } from './office-hologram.js';
 
 const panel = document.getElementById('view-office');
 const PARAMS = new URLSearchParams(window.location.search);
@@ -97,9 +98,11 @@ async function boot() {
   // is picked, turns with the camera quarter, or hides with an outer wall.
   const keep = [
     ...ctx.walls.flatMap((w) => [w.group, ...w.mounts]), ...ctx.roomFloors, ...anim.leds,
-    ...Object.values(rooms).flatMap((r) => [r.strip, r.heat, r.plate?.pivot, r.ring, r.beam, r.pad, ...(r.slabs || [])]),
+    ...Object.values(rooms).flatMap((r) => [r.strip, r.heat, r.ring, r.beam, r.pad, ...(r.slabs || [])]),
   ];
   ctx.mergeStats = mergeStatic(THREE, mergeGeometries, ctx.world, rooms, keep);
+  // Room name holograms on hover (office-hologram.js), added after the merge so they stay apart.
+  ctx.updateHolograms = createRoomHolograms(THREE, { rooms, displays, parent: ctx.scene });
   ctx.tuneLights = createLightTuning(THREE);
   ctx.tuneLights(ctx.scene);
   panel.querySelector('#officeDataAt').textContent = new Date(data.generatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -397,9 +400,10 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (playing) update(dt * speed);
     controls.update(dt);
     ctx.placeCamera();
+    ctx.updateHolograms(dt, controls.hovered === controls.focused ? null : controls.hovered, camera, now / 1000);
     // The sun never moves and nothing that casts a sun shadow animates (Brommies, LEDs, slabs and rings
     // cast none), so its shadow map renders only while an outer wall lowers or rises (its wall mounts
-    // hide with it) or the floor plates turn to a new quarter.
+    // hide with it) or the view turns to a new quarter.
     const sig = shadowSignature();
     if (sig !== shadowSig) { shadowSig = sig; renderer.shadowMap.needsUpdate = true; }
     renderer.render(scene, camera);

@@ -146,7 +146,6 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
     view.quarter = normQuarter(view.quarter + step);
     const yaw = yawForQuarter(view.quarter);
     view.goalYaw += angleDelta(view.goalYaw, yaw); // keep the angle continuous so the turn takes the short way
-    ctx.setQuarter(view.quarter);
   }
   function zoomBy(factor, ndc = { x: 0, y: 0 }) {
     const z = zoomAtCursor(goalState(), view.goalZoom * factor, ndc);
@@ -291,7 +290,6 @@ export function createOfficeControls({ ctx, rooms, panel, visible, pickRoom, pic
     view.zoom = view.goalZoom = saved.zoom;
     view.quarter = saved.quarter;
     view.yaw = view.goalYaw = yawForQuarter(saved.quarter);
-    ctx.setQuarter(saved.quarter);
     atOverview = saved.quarter === 0 && saved.zoom === 1 && saved.target.x === CENTER.x && saved.target.z === CENTER.z;
   }
   let lastSaved = '', saveT = 0;

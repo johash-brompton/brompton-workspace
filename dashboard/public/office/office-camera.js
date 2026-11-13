@@ -129,20 +129,6 @@ export function wallStands(normal, yaw) {
   return normal.x * Math.sin(yaw) + normal.z * Math.cos(yaw) < 0;
 }
 
-/**
- * Where a room's floor name plate sits for a quarter turn, so its text reads upright from the camera.
- * `base` is the quarter-0 position; odd quarters lay the plate along the room's camera-side x edge.
- */
-export function platePose(room, base, W, H, quarter) {
-  const q = normQuarter(quarter);
-  const rotY = q * (Math.PI / 2); // yaw grows anticlockwise seen from above, so the plate turns with it
-  if (q % 2 === 0) return { x: base.x, z: base.z, rotY };
-  const x = q === 1 ? room.x1 - H / 2 - 0.25 : room.x0 + H / 2 + 0.25;
-  const half = Math.min(W / 2 + 0.15, (room.z1 - room.z0) / 2);
-  const z = Math.min(room.z1 - half, Math.max(room.z0 + half, (room.z0 + room.z1) / 2));
-  return { x, z, rotY };
-}
-
 /** Number key → room id, following the floor plan order (back row left to right, then front row). */
 export function roomForKey(key, order) {
   const n = Number(key);

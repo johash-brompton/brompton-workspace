@@ -1,4 +1,4 @@
-// Agent Office canvas boards (DASH-1): every screen, board and floor plate is a canvas texture,
+// Agent Office canvas boards (DASH-1): every screen, board and hologram panel is a canvas texture,
 // repainted when the theme changes or the data changes.
 
 export const UI = { green: '#22c55e', amber: '#f0b429', red: '#f05252', blue: '#8ea6ff', brand: '#002fa7' };
