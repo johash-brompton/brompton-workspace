@@ -55,6 +55,11 @@ export function decideScope(payload, env = process.env) {
       ? { permission: 'deny', user_message: verdict.userMessage, agent_message: verdict.agentMessage }
       : { permission: 'allow' };
   }
+  // No agent tool opens the dashboard token file; the telemetry hook reads it itself (audit F-02, F-03).
+  const named = [filePathOf(input), input.glob_pattern, input.glob];
+  if (named.some((value) => /(?:^|[\\/])dashboard-token-/i.test(String(value || '')))) {
+    return deny('Agents never read the dashboard token file (.scratch/dashboard-token-<port>). The telemetry hook reads it on its own.');
+  }
   if (!WRITE_TOOLS.has(tool)) return { permission: 'allow' };
 
   const raw = String(filePathOf(input) || '');

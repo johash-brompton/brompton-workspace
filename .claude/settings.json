@@ -122,6 +122,7 @@
       "PowerShell(git reset --hard:*)",
       "Edit(/.wiki/raw/**)",
       "Write(/.wiki/raw/**)",
+      "Read(/.scratch/dashboard-token-*)",
       "mcp__atlassian__executeWrite",
       "mcp__atlassian__executeDestructive",
       "mcp__atlassian__createJiraIssue",

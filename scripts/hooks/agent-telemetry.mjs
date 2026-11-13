@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { summariseHookPayload } from '../../dashboard/session-model.mjs';
 import { decodeHookStdin } from './hook-stdin.mjs';
 
 const WORKSPACE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -65,7 +64,7 @@ function stdinShape(buffer) {
   return `${bom} nulls=${nulls}/${sample.length} bytes=${buffer.length}`;
 }
 
-function postSummary(summary) {
+function postSummary(summary, token) {
   return new Promise((resolve) => {
     let settled = false;
     const finish = (result) => {
@@ -83,7 +82,7 @@ function postSummary(summary) {
         headers: {
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(body),
-          'X-Brommie-Token': dashboardToken(),
+          'X-Brommie-Token': token,
         },
       },
       (res) => {
@@ -128,13 +127,20 @@ async function main() {
   if (ids.length) debug(`ids ${ids.join(' ')}`);
   // Post before answering Cursor. Cursor treats the hook as finished once it
   // has the decision on stdout, and ending the process then drops a later POST.
+  // No token file means no dashboard on this port: skip the 59 KB session model and the POST (audit F-14).
+  const token = dashboardToken();
   try {
-    const summary = summariseHookPayload(payload);
-    if (summary.conversationId || summary.eventName) {
-      debug('POST started');
-      debug(`POST ${await postSummary(summary)}`);
+    if (!token) {
+      debug('POST skipped (no dashboard token file)');
     } else {
-      debug('POST skipped');
+      const { summariseHookPayload } = await import('../../dashboard/session-model.mjs');
+      const summary = summariseHookPayload(payload);
+      if (summary.conversationId || summary.eventName) {
+        debug('POST started');
+        debug(`POST ${await postSummary(summary, token)}`);
+      } else {
+        debug('POST skipped');
+      }
     }
   } catch (err) {
     debug(`POST error ${err.message}`);
