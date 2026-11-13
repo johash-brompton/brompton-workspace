@@ -9,6 +9,9 @@ import * as autoSync from './auto-sync.mjs';
 import { computeContractState, siblingSyncFor } from '../scripts/check-contracts.mjs';
 import { devopsAction, devopsStatus, isProvisional, loadOwnershipMap } from '../scripts/devops-ownership.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
+import { createChatService } from './chat-service.mjs';
+import { loadSdkEngine } from './chat-engine.mjs';
+import { handleChatApi } from './chat-routes.mjs';
 import { TOKEN_HEADER, checkRequest, checkShipAuthorisation, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
 import { createWorkspaceChangeFilter } from './workspace-watch.mjs';
@@ -1519,6 +1522,26 @@ const agentRunner = createAgentRunner({
   port: PORT,
 });
 
+// Chat panels (DASH-2). The SDK engine loads from the opt-in dashboard/chat-engine/ package; until it
+// is installed, or when Git Bash is missing, the service reports why and refuses to start chats.
+const CHAT_LIVE_WINDOW_MS = 30 * 60 * 1000;
+const chatEngine = { unavailable: () => 'The chat engine is still loading.', open() { throw new Error('The chat engine is still loading.'); }, listSessions: async () => [], readSession: async () => [] };
+loadSdkEngine().then((engine) => Object.assign(chatEngine, engine));
+const chatService = createChatService({
+  engine: chatEngine,
+  workspaceRoot: WORKSPACE_ROOT,
+  softLimit: Number(process.env.DASHBOARD_CHAT_SOFT_LIMIT) || undefined,
+  // E5: a session another window is still driving, as the telemetry sessions show it.
+  liveElsewhere: (sessionId) =>
+    liveState.sessions.some(
+      (session) =>
+        (session.id === sessionId || session.chatId === sessionId) &&
+        !['done', 'error', 'stopped'].includes(session.runStatus) &&
+        Date.now() - Date.parse(session.updatedAt || 0) < CHAT_LIVE_WINDOW_MS
+    ),
+});
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { chatService.stopAll(); process.exit(0); });
+
 // ---------------------------------------------------------------------------
 // Server-Sent Events (SSE) Live Watcher
 // ---------------------------------------------------------------------------
@@ -1796,6 +1819,9 @@ const server = http.createServer(async (req, res) => {
       broadcastAgentState();
       return sendJson(res, 200, { ok: true, agentState: getAgentState() });
     }
+
+    // Chat panels (DASH-2): /api/chats/*
+    if (await handleChatApi(req, res, { service: chatService, url: parsedUrl, sendJson, readJsonBody })) return;
 
     // Personal to-do API. Runs before any ticket route.
     if (pathname === '/api/todos' || pathname.startsWith('/api/todos/')) {

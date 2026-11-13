@@ -1,0 +1,473 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {
+  CHAT_PROFILES,
+  buildEngineOptions,
+  chatEnv,
+  createChatService,
+  mapSdkMessage,
+  validateProfile,
+} from './chat-service.mjs';
+import { createInputQueue, engineFromSdk, loadSdkEngine, NOT_INSTALLED } from './chat-engine.mjs';
+import { handleChatApi } from './chat-routes.mjs';
+import { TOKEN_HEADER, checkRequest } from './request-guard.mjs';
+
+const SESSION = '924e1c85-1111-2222-3333-444455556666';
+const BASH = 'C:\\Git\\bin\\bash.exe';
+
+function fakeEngine({ sessions = [], messages = [], unavailable = null } = {}) {
+  const opened = [];
+  return {
+    opened,
+    unavailable: () => unavailable,
+    open({ options, canUseTool, onMessage, onEnd }) {
+      const handle = {
+        options,
+        canUseTool,
+        onMessage,
+        onEnd,
+        sent: [],
+        interrupted: 0,
+        closed: false,
+        send(text) {
+          handle.sent.push(text);
+        },
+        async interrupt() {
+          handle.interrupted += 1;
+        },
+        close() {
+          handle.closed = true;
+        },
+      };
+      opened.push(handle);
+      return handle;
+    },
+    listSessions: async () => sessions,
+    readSession: async () => messages,
+  };
+}
+
+let idCounter = 0;
+function makeService(overrides = {}) {
+  const engine = overrides.engine || fakeEngine();
+  const events = [];
+  const service = createChatService({
+    engine,
+    workspaceRoot: 'C:\\ws',
+    gitBash: BASH,
+    platform: 'win32',
+    baseEnv: { PATH: 'x' },
+    newId: () => `chat-${(++idCounter).toString(16).padStart(6, '0')}`,
+    ...overrides,
+  });
+  service.subscribe((event) => events.push(event));
+  return { service, engine, events };
+}
+
+const types = (events) => events.map((event) => event.type);
+
+test('a chat streams its events in order and returns to idle on result', () => {
+  const { service, engine, events } = makeService();
+  const { chat, status } = service.start({ prompt: 'hello' });
+  assert.equal(status, 201);
+  const h = engine.opened[0];
+  assert.deepEqual(h.sent, ['hello']);
+  h.onMessage({ type: 'system', subtype: 'init', session_id: SESSION, model: 'claude-sonnet-5-5', slash_commands: ['bearings'], skills: ['bearings'] });
+  h.onMessage({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Hi' } }, parent_tool_use_id: null });
+  h.onMessage({ type: 'assistant', message: { content: [{ type: 'text', text: 'Hi there' }, { type: 'tool_use', id: 'tu1', name: 'Read', input: { file_path: 'a.md' } }] } });
+  h.onMessage({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu1', content: [{ type: 'text', text: 'body' }] }] } });
+  h.onMessage({ type: 'result', subtype: 'success', is_error: false, result: 'done', total_cost_usd: 0.1, session_id: SESSION });
+  assert.deepEqual(types(events), ['started', 'user', 'state', 'init', 'text-delta', 'assistant-text', 'tool-use', 'tool-result', 'result', 'state']);
+  assert.deepEqual(events.map((e) => e.seq), events.map((_, i) => i + 1));
+  assert.ok(events.every((e) => e.chatId === chat.id));
+  const after = service.get(chat.id);
+  assert.equal(after.sessionId, SESSION);
+  assert.equal(after.state, 'idle');
+  assert.equal(after.model, 'claude-sonnet-5-5');
+  assert.equal(service.replay(chat.id, 8).length, 2);
+});
+
+test('mapSdkMessage keeps subagent nesting, todos and task progress', () => {
+  const nested = mapSdkMessage({
+    type: 'assistant',
+    parent_tool_use_id: 'agent-call-1',
+    message: { content: [{ type: 'tool_use', id: 'tu9', name: 'TodoWrite', input: { todos: [{ content: 'x', status: 'pending' }] } }] },
+  });
+  assert.deepEqual(types(nested), ['tool-use', 'todos']);
+  assert.ok(nested.every((e) => e.parentToolUseId === 'agent-call-1'));
+  const task = mapSdkMessage({ type: 'system', subtype: 'task_started', task_id: 't1', tool_use_id: 'agent-call-1', description: 'Explore' });
+  assert.deepEqual(task, [{ type: 'subagent', phase: 'started', taskId: 't1', toolUseId: 'agent-call-1', description: 'Explore', status: null, parentToolUseId: null }]);
+  assert.deepEqual(mapSdkMessage({ type: 'stream_event', event: { type: 'message_start' } }), []);
+  assert.deepEqual(mapSdkMessage(null), []);
+});
+
+test('an approval waits for an answer; allow returns the input, allow-session returns the suggestions', async () => {
+  const { service, engine, events } = makeService();
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  const suggestions = [{ type: 'addRules', rules: [{ toolName: 'Edit' }], behavior: 'allow', destination: 'session' }];
+  const first = h.canUseTool('Edit', { file_path: 'a.md' }, { requestId: 'r1', toolUseID: 'tu1', suggestions });
+  assert.equal(service.get(chat.id).state, 'waiting');
+  const asked = events.find((e) => e.type === 'approval');
+  assert.equal(asked.toolName, 'Edit');
+  assert.equal(asked.canAllowForSession, true);
+  assert.equal(service.answer(chat.id, 'r1', { decision: 'allow' }).status, 200);
+  assert.deepEqual(await first, { behavior: 'allow', updatedInput: { file_path: 'a.md' } });
+  assert.equal(service.get(chat.id).state, 'running');
+
+  const second = h.canUseTool('Edit', { file_path: 'b.md' }, { requestId: 'r2', suggestions });
+  service.answer(chat.id, 'r2', { decision: 'allow-session' });
+  assert.deepEqual((await second).updatedPermissions, suggestions);
+  assert.equal(service.answer(chat.id, 'r2', { decision: 'allow' }).status, 410);
+
+  const third = h.canUseTool('Bash', { command: 'ls' }, { requestId: 'r3' });
+  assert.equal(service.answer(chat.id, 'r3', { decision: 'allow-session' }).status, 400);
+  assert.equal(service.answer(chat.id, 'r3', { decision: 'maybe' }).status, 400);
+  service.answer(chat.id, 'r3', { decision: 'deny', message: 'no' });
+  assert.deepEqual(await third, { behavior: 'deny', message: 'no' });
+});
+
+test('a question is answered with the chosen labels', async () => {
+  const { service, engine, events } = makeService();
+  const { chat } = service.start();
+  const questions = [{ question: 'Colour?', options: [{ label: 'Blue' }, { label: 'Red' }] }];
+  const pending = engine.opened[0].canUseTool('AskUserQuestion', { questions }, { requestId: 'q1' });
+  assert.equal(events.at(-2).type, 'question');
+  assert.equal(service.answer(chat.id, 'q1', { decision: 'allow' }).status, 400);
+  service.answer(chat.id, 'q1', { decision: 'allow', answers: { 'Colour?': ['Blue'] } });
+  assert.deepEqual(await pending, { behavior: 'allow', updatedInput: { questions, answers: { 'Colour?': 'Blue' } } });
+});
+
+test('an unanswered approval is denied when it times out', async () => {
+  const { service, engine, events } = makeService({ approvalTimeoutMs: 15 });
+  const { chat } = service.start();
+  const result = await engine.opened[0].canUseTool('Write', { file_path: 'x' }, { requestId: 'r1' });
+  assert.equal(result.behavior, 'deny');
+  assert.match(result.message, /denied/);
+  assert.equal(events.find((e) => e.type === 'approval-settled').reason, 'timeout');
+  assert.equal(service.get(chat.id).pending.length, 0);
+});
+
+test('a hidden chat keeps its pending approval, and Stop denies it', async () => {
+  const { service, engine } = makeService();
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  const pending = h.canUseTool('Edit', { file_path: 'a.md' }, { requestId: 'r1' });
+  service.setHidden(chat.id, true);
+  const hidden = service.get(chat.id);
+  assert.equal(hidden.hidden, true);
+  assert.equal(hidden.state, 'waiting');
+  assert.equal(hidden.pending.length, 1);
+  assert.equal(h.closed, false);
+  service.stop(chat.id);
+  assert.equal((await pending).behavior, 'deny');
+  assert.equal(h.closed, true);
+  assert.equal(service.get(chat.id).state, 'stopped');
+  assert.equal(service.send(chat.id, 'more').status, 409);
+  assert.equal((await h.canUseTool('Edit', {}, { requestId: 'late' })).behavior, 'deny');
+});
+
+test('interrupt denies parked requests, interrupts the engine, and the chat carries on', async () => {
+  const { service, engine, events } = makeService();
+  const { chat } = service.start({ prompt: 'go' });
+  const h = engine.opened[0];
+  const pending = h.canUseTool('Bash', { command: 'npm test' }, { requestId: 'r1' });
+  assert.equal((await service.interrupt(chat.id)).status, 200);
+  assert.deepEqual(await pending, { behavior: 'deny', message: 'Interrupted by the developer.', interrupt: true });
+  assert.equal(h.interrupted, 1);
+  assert.ok(types(events).includes('interrupted'));
+  assert.equal(service.get(chat.id).state, 'idle');
+  assert.equal(service.send(chat.id, 'continue').status, 200);
+  assert.deepEqual(h.sent, ['go', 'continue']);
+});
+
+test('the engine ending denies parked requests and stops the chat', async () => {
+  const { service, engine, events } = makeService();
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  const pending = h.canUseTool('Edit', {}, { requestId: 'r1' });
+  h.onEnd(new Error('process exited'));
+  assert.equal((await pending).behavior, 'deny');
+  assert.equal(events.find((e) => e.type === 'error').message, 'process exited');
+  assert.equal(service.get(chat.id).state, 'stopped');
+});
+
+test('resuming a session that is open here focuses it; one live elsewhere is refused (E5)', () => {
+  const { service, engine } = makeService({ liveElsewhere: (id) => id === 'aaaaaaaa-0000-0000-0000-000000000000' });
+  const first = service.start({ resume: SESSION });
+  assert.equal(first.status, 201);
+  assert.equal(engine.opened[0].options.resume, SESSION);
+  service.setHidden(first.chat.id, true);
+  const again = service.start({ resume: SESSION });
+  assert.equal(again.status, 200);
+  assert.equal(again.focus.id, first.chat.id);
+  assert.equal(again.focus.hidden, false);
+  assert.equal(engine.opened.length, 1);
+  const elsewhere = service.start({ resume: 'aaaaaaaa-0000-0000-0000-000000000000' });
+  assert.equal(elsewhere.status, 409);
+  assert.equal(service.start({ resume: '../etc' }).status, 400);
+  // A session first learned from init is focused too.
+  const fresh = service.start();
+  engine.opened[1].onMessage({ type: 'system', subtype: 'init', session_id: 'bbbbbbbb-0000-0000-0000-000000000000' });
+  assert.equal(service.start({ resume: 'bbbbbbbb-0000-0000-0000-000000000000' }).focus.id, fresh.chat.id);
+});
+
+test('the soft limit warns with a count but does not stop a new chat (E7)', () => {
+  const { service } = makeService({ softLimit: 2 });
+  service.start();
+  const second = service.start();
+  assert.equal(second.overLimit, false);
+  const third = service.start();
+  assert.equal(third.status, 201);
+  assert.equal(third.live, 3);
+  assert.equal(third.overLimit, true);
+  assert.deepEqual({ live: service.status().live, overLimit: service.status().overLimit }, { live: 3, overLimit: true });
+  service.stop(third.chat.id);
+  assert.equal(service.status().live, 2);
+});
+
+test('without Git Bash on Windows no chat starts, and the reason names Git Bash (E12)', () => {
+  const { service, engine } = makeService({ gitBash: null });
+  const result = service.start();
+  assert.equal(result.status, 503);
+  assert.match(result.error, /Git Bash/);
+  assert.equal(engine.opened.length, 0);
+  assert.equal(service.status().ready, false);
+  assert.match(service.status().blocker, /CLAUDE_CODE_GIT_BASH_PATH/);
+});
+
+test('with Git Bash every chat gets CLAUDE_CODE_GIT_BASH_PATH; other platforms need none', () => {
+  const { service, engine } = makeService();
+  service.start();
+  assert.equal(engine.opened[0].options.env.CLAUDE_CODE_GIT_BASH_PATH, BASH);
+  const linux = makeService({ gitBash: null, platform: 'linux' });
+  assert.equal(linux.service.start().status, 201);
+  assert.equal('CLAUDE_CODE_GIT_BASH_PATH' in linux.engine.opened[0].options.env, false);
+});
+
+test('an engine that is not installed refuses chats with its own reason', () => {
+  const { service } = makeService({ engine: fakeEngine({ unavailable: NOT_INSTALLED }) });
+  const result = service.start();
+  assert.equal(result.status, 503);
+  assert.match(result.error, /chat:install/);
+});
+
+test('a profile cannot remove the settings hooks or switch to bypassPermissions (E11)', () => {
+  assert.match(validateProfile({ permissionMode: 'bypassPermissions' }).error, /bypassPermissions/);
+  assert.match(validateProfile({ permissionMode: 'auto' }).error, /auto/);
+  assert.match(validateProfile({ settingSources: [] }).error, /settingSources/);
+  assert.match(validateProfile({ hooks: {} }).error, /hooks/);
+  assert.match(validateProfile({ allowDangerouslySkipPermissions: true }).error, /allowDangerouslySkipPermissions/);
+  assert.match(validateProfile({ env: { BROMPTON_RUN_MODE: 'ship' } }).error, /env/);
+  assert.match(validateProfile({ allowedTools: 'Bash' }).error, /list/);
+
+  const { service, engine } = makeService();
+  assert.equal(service.start({ profile: { permissionMode: 'bypassPermissions' } }).status, 400);
+  assert.equal(engine.opened.length, 0);
+
+  const strict = validateProfile({ id: 'scout', permissionMode: 'plan', disallowedTools: ['Write', 'Edit'], appendSystemPrompt: 'Read only.' }).profile;
+  const options = buildEngineOptions({ profile: strict, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: { BROMPTON_RUN_MODE: 'ship' } });
+  assert.deepEqual(options.settingSources, ['user', 'project', 'local']);
+  assert.equal(options.cwd, 'C:\\ws');
+  assert.equal(options.permissionMode, 'plan');
+  assert.deepEqual(options.disallowedTools, ['Write', 'Edit']);
+  assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code', append: 'Read only.' });
+  assert.equal(options.allowDangerouslySkipPermissions, false);
+  assert.equal('BROMPTON_RUN_MODE' in options.env, false);
+  assert.equal('hooks' in options, false);
+});
+
+test('only Default ships, and it is an ordinary chat', () => {
+  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default']);
+  const options = buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
+  assert.equal(options.permissionMode, 'default');
+  assert.equal('model' in options, false);
+  assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code' });
+});
+
+test('chatEnv strips a parent session and bot-run variables but keeps the rest', () => {
+  const env = chatEnv(
+    { PATH: 'p', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'desktop', CLAUDE_CODE_GIT_BASH_PATH: 'old', BROMPTON_RUN_MODE: 'scout', BROMPTON_TICKET: 'BS-1', HOME: 'h' },
+    BASH
+  );
+  assert.deepEqual(env, { PATH: 'p', HOME: 'h', CLAUDE_CODE_GIT_BASH_PATH: BASH });
+});
+
+test('history lists this workspace, searches text, and marks open and live sessions', async () => {
+  const sessions = [
+    { sessionId: SESSION, summary: 'Refine BS-3800 store finder', lastModified: 2, gitBranch: 'main' },
+    { sessionId: 'bbbbbbbb-0000-0000-0000-000000000000', firstPrompt: '/bearings', lastModified: 3 },
+    { sessionId: 'cccccccc-0000-0000-0000-000000000000', customTitle: 'Office lighting', lastModified: 1 },
+  ];
+  const engine = fakeEngine({ sessions, messages: [{ type: 'assistant', message: { content: [{ type: 'text', text: 'old reply' }] } }] });
+  const { service } = makeService({ engine, liveElsewhere: (id) => id.startsWith('cccc') });
+  const open = service.start({ resume: SESSION });
+  const all = await service.history();
+  assert.deepEqual(all.map((s) => s.sessionId.slice(0, 4)), ['bbbb', '924e', 'cccc']);
+  assert.equal(all[1].openChatId, open.chat.id);
+  assert.equal(all[2].liveElsewhere, true);
+  assert.equal(all[2].title, 'Office lighting');
+  assert.deepEqual((await service.history({ query: 'store bs-3800' })).map((s) => s.sessionId), [SESSION]);
+  const read = await service.readHistory(SESSION);
+  assert.deepEqual(read.events, [{ type: 'assistant-text', text: 'old reply', parentToolUseId: null }]);
+  assert.equal((await service.readHistory('nope')).status, 400);
+});
+
+test('engineFromSdk feeds messages through a queue and forwards the query output', async () => {
+  const seen = [];
+  let closed = false;
+  const sdk = {
+    query({ prompt, options }) {
+      assert.equal(typeof options.canUseTool, 'function');
+      const it = (async function* () {
+        for await (const message of prompt) {
+          seen.push(message);
+          yield { type: 'result', subtype: 'success', result: `echo ${message.message.content}` };
+        }
+      })();
+      it.interrupt = async () => {};
+      it.close = () => {
+        closed = true;
+      };
+      return it;
+    },
+    listSessions: async ({ dir }) => [{ sessionId: dir }],
+    getSessionMessages: async (id) => [{ id }],
+  };
+  const engine = engineFromSdk(sdk);
+  const out = [];
+  let ended = false;
+  const handle = engine.open({ options: {}, canUseTool: () => {}, onMessage: (m) => out.push(m), onEnd: () => (ended = true) });
+  handle.send('one');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(seen, [{ type: 'user', message: { role: 'user', content: 'one' }, parent_tool_use_id: null }]);
+  assert.equal(out[0].result, 'echo one');
+  handle.close();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(closed, true);
+  assert.equal(ended, true);
+  assert.deepEqual(await engine.listSessions({ dir: 'C:\\ws' }), [{ sessionId: 'C:\\ws' }]);
+});
+
+test('loadSdkEngine explains how to install when the sub-package is missing', async () => {
+  const engine = await loadSdkEngine({ entry: 'C:\\nowhere\\sdk.mjs' });
+  assert.equal(engine.unavailable(), NOT_INSTALLED);
+  assert.throws(() => engine.open({}), /chat:install/);
+});
+
+test('createInputQueue yields pushed items in order and stops after end', async () => {
+  const q = createInputQueue();
+  q.push(1);
+  q.push(2);
+  setTimeout(() => {
+    q.push(3);
+    q.end();
+  }, 5);
+  const got = [];
+  for await (const item of q) got.push(item);
+  assert.deepEqual(got, [1, 2, 3]);
+  assert.equal(q.push(4), false);
+});
+
+// --- HTTP: the routes behind the same checkRequest() as server.mjs -------------------------------
+
+const TOKEN = 'a'.repeat(48);
+
+async function withServer(service, fn) {
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const sendJson = (r, status, data) => {
+      r.writeHead(status, { 'Content-Type': 'application/json' });
+      r.end(JSON.stringify(data));
+    };
+    const verdict = checkRequest({ method: req.method, pathname: url.pathname, headers: req.headers, port, token: TOKEN });
+    if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.error });
+    const readJsonBody = (r) =>
+      new Promise((resolve) => {
+        let body = '';
+        r.on('data', (c) => (body += c));
+        r.on('end', () => resolve(body ? JSON.parse(body) : {}));
+      });
+    if (!(await handleChatApi(req, res, { service, url, sendJson, readJsonBody }))) sendJson(res, 404, {});
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}`;
+  const post = (path, body, headers = {}) =>
+    fetch(base + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: base, [TOKEN_HEADER]: TOKEN, ...headers },
+      body: JSON.stringify(body || {}),
+    });
+  try {
+    await fn({ base, post });
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+test('every mutating chat route needs the token, a loopback origin and JSON', async () => {
+  const { service, engine } = makeService();
+  await withServer(service, async ({ post }) => {
+    const missing = await post('/api/chats', {}, { [TOKEN_HEADER]: '' });
+    assert.equal(missing.status, 403);
+    const forged = await post('/api/chats', {}, { origin: 'https://evil.example' });
+    assert.equal(forged.status, 403);
+    const text = await post('/api/chats', {}, { 'content-type': 'text/plain' });
+    assert.equal(text.status, 415);
+    assert.equal(engine.opened.length, 0);
+
+    const created = await post('/api/chats', { prompt: 'hi' });
+    assert.equal(created.status, 201);
+    const { chat } = await created.json();
+    for (const action of ['message', 'interrupt', 'stop', 'hide', 'show']) {
+      assert.equal((await post(`/api/chats/${chat.id}/${action}`, { text: 'x' }, { [TOKEN_HEADER]: 'wrong' })).status, 403, action);
+    }
+    assert.equal((await post(`/api/chats/${chat.id}/approvals/r1`, { decision: 'allow' }, { origin: 'http://evil.example' })).status, 403);
+    assert.equal((await post('/api/chats', { profileId: 'scout' })).status, 400);
+    assert.equal((await post('/api/chats', { model: 'x; rm -rf /' })).status, 400);
+    assert.equal(engine.opened.length, 1);
+  });
+});
+
+test('a script can start a chat, stream it, answer an approval, interrupt and resume over HTTP', async () => {
+  const { service, engine } = makeService();
+  await withServer(service, async ({ base, post }) => {
+    const listed = await (await fetch(`${base}/api/chats`)).json();
+    assert.equal(listed.status.ready, true);
+    assert.deepEqual(listed.profiles.map((p) => p.id), ['default']);
+
+    const { chat } = await (await post('/api/chats', { prompt: 'edit a file' })).json();
+    const h = engine.opened[0];
+    h.onMessage({ type: 'system', subtype: 'init', session_id: SESSION });
+    const approval = h.canUseTool('Edit', { file_path: 'a.md' }, { requestId: 'r1' });
+
+    const stream = await fetch(`${base}/api/chats/stream?chat=${chat.id}&after=0`);
+    assert.equal(stream.headers.get('content-type'), 'text/event-stream');
+    const reader = stream.body.getReader();
+    let text = '';
+    while (!text.includes('"type":"approval"')) text += new TextDecoder().decode((await reader.read()).value);
+    assert.match(text, /"type":"init"/);
+    await reader.cancel();
+
+    assert.equal((await post(`/api/chats/${chat.id}/approvals/r1`, { decision: 'allow' })).status, 200);
+    assert.equal((await approval).behavior, 'allow');
+    assert.equal((await post(`/api/chats/${chat.id}/approvals/r1`, { decision: 'allow' })).status, 410);
+
+    assert.equal((await post(`/api/chats/${chat.id}/interrupt`)).status, 200);
+    assert.equal(h.interrupted, 1);
+    assert.equal((await post(`/api/chats/${chat.id}/stop`)).status, 200);
+
+    const resumed = await post('/api/chats', { resume: SESSION });
+    assert.equal(resumed.status, 201);
+    assert.equal(engine.opened[1].options.resume, SESSION);
+    const again = await (await post('/api/chats', { resume: SESSION })).json();
+    assert.ok(again.focus);
+
+    const replay = await (await fetch(`${base}/api/chats/${chat.id}/events?after=0`)).json();
+    assert.ok(replay.events.some((e) => e.type === 'approval-settled'));
+    assert.equal((await fetch(`${base}/api/chats/chat-ffffff/events`)).status, 404);
+  });
+});

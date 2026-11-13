@@ -1,0 +1,9 @@
+{
+  "name": "brompton-dashboard-chat-engine",
+  "private": true,
+  "description": "Opt-in engine for the dashboard chat panels (DASH-2, decision E10). Installed by `npm run chat:install`, never by the workspace install or CI, because the SDK brings a 351 MB Claude Code binary.",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.323"
+  }
+}
