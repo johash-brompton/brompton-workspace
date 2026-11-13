@@ -19,6 +19,38 @@ import { requestRisk } from './public/office/chat-model.js';
 export const DEFAULT_SOFT_LIMIT = 6;
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 15 * 60 * 1000;
 const EVENT_LOG_LIMIT = 3000;
+/** How long a stopped chat stays listed so its panel can catch up, before its log is freed. */
+export const DEFAULT_STOPPED_TTL_MS = 10 * 60 * 1000;
+/** The longest string a logged tool input keeps (the panel shows at most this much). */
+export const INPUT_TEXT_LIMIT = 20000;
+
+/**
+ * A copy of a tool call's input for the event log, with every string cut to INPUT_TEXT_LIMIT. A Write
+ * of a large file would otherwise sit in memory up to 3,000 times over. The approval itself keeps the
+ * full input, because that is what the engine runs when the developer allows it.
+ */
+export function clipInput(value, depth = 0) {
+  if (typeof value === 'string') {
+    return value.length > INPUT_TEXT_LIMIT ? `${value.slice(0, INPUT_TEXT_LIMIT)}\n… (${value.length - INPUT_TEXT_LIMIT} more characters not kept)` : value;
+  }
+  if (!value || typeof value !== 'object' || depth > 6) return value;
+  if (Array.isArray(value)) return value.map((v) => clipInput(v, depth + 1));
+  const out = {};
+  for (const [k, v] of Object.entries(value)) out[k] = clipInput(v, depth + 1);
+  return out;
+}
+
+/**
+ * "Allow for this chat" (Phase 7 security review): only the SDK's allow-rule suggestions are kept, and
+ * each is pinned to this session. A suggestion can name localSettings, projectSettings or userSettings,
+ * which would write a lasting rule into a settings file for every later chat, or be a setMode change
+ * such as acceptEdits; neither may come from a panel click.
+ */
+export function sessionRules(suggestions) {
+  return (Array.isArray(suggestions) ? suggestions : [])
+    .filter((s) => s && s.type === 'addRules' && s.behavior === 'allow' && Array.isArray(s.rules) && s.rules.length)
+    .map((s) => ({ type: 'addRules', rules: s.rules, behavior: 'allow', destination: 'session' }));
+}
 
 /**
  * Permission modes a profile may ask for. `bypassPermissions` and `auto` never: they skip the human.
@@ -335,6 +367,7 @@ export function createChatService({
   liveElsewhere = () => false,
   softLimit = DEFAULT_SOFT_LIMIT,
   approvalTimeoutMs = DEFAULT_APPROVAL_TIMEOUT_MS,
+  stoppedTtlMs = DEFAULT_STOPPED_TTL_MS,
   now = () => Date.now(),
   newId = () => `chat-${crypto.randomBytes(6).toString('hex')}`,
 } = {}) {
@@ -378,6 +411,7 @@ export function createChatService({
     chat.seq += 1;
     chat.updatedAt = new Date(now()).toISOString();
     const full = { ...event, chatId: chat.id, seq: chat.seq, at: chat.updatedAt };
+    if (full.input && typeof full.input === 'object') full.input = clipInput(full.input);
     chat.log.push(full);
     if (chat.log.length > EVENT_LOG_LIMIT) chat.log.splice(0, chat.log.length - EVENT_LOG_LIMIT);
     for (const listener of listeners) {
@@ -394,6 +428,9 @@ export function createChatService({
     if (chat.state === state) return;
     chat.state = state;
     emit(chat, { type: 'state', state });
+    // A stopped chat cannot run again (a resume starts a new one), so after a grace period for an open
+    // panel to catch up, its event log is freed. History still reads the session from disk.
+    if (state === 'stopped') setTimeout(() => { if (chats.get(chat.id) === chat) chats.delete(chat.id); }, stoppedTtlMs).unref?.();
   }
 
   function settle(chat, requestId, result, reason) {
@@ -427,7 +464,7 @@ export function createChatService({
           decisionReason: opts.decisionReason || null,
           blockedPath: opts.blockedPath || null,
           agentId: opts.agentID || null,
-          canAllowForSession: Array.isArray(opts.suggestions) && opts.suggestions.length > 0 && !opts.suppressAlwaysAllowRule,
+          canAllowForSession: sessionRules(opts.suggestions).length > 0 && !opts.suppressAlwaysAllowRule,
           defaultToNo: Boolean(opts.defaultToNo),
           risk: null,
           expiresAt: new Date(now() + approvalTimeoutMs).toISOString(),
@@ -638,7 +675,7 @@ export function createChatService({
       result = { behavior: 'allow', updatedInput: item.input };
     } else if (decision === 'allow-session') {
       if (!item.event.canAllowForSession) return { error: 'This request can only be allowed once.', status: 400 };
-      result = { behavior: 'allow', updatedInput: item.input, updatedPermissions: item.suggestions };
+      result = { behavior: 'allow', updatedInput: item.input, updatedPermissions: sessionRules(item.suggestions) };
     } else if (decision === 'deny') {
       result = { behavior: 'deny', message: String(message || 'The developer denied this.').slice(0, 500) };
     } else {

@@ -91,6 +91,33 @@ export function reorderPanel(state, id, index) {
   return { ...state, order };
 }
 
+// ---------- Keyboard reach (Phase 7) ----------
+
+/** Arrow keys on a panel's title bar: a move by `step` px, or a resize with Shift. Null for other keys. */
+export function nudgeRect(rect, key, { resize = false, step = 24 } = {}) {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
+  if (!d) return null;
+  return resize ? { w: rect.w + d[0] * step, h: rect.h + d[1] * step } : { x: rect.x + d[0] * step, y: rect.y + d[1] * step };
+}
+
+/**
+ * F6 and Shift+F6: the next stop after `current` among the open panels (tray order) and then the tray
+ * itself ('tray'). From outside the chat layer it goes to the front panel, or the tray when none is open.
+ */
+export function cycleStop(state, current, dir = 1) {
+  const stops = [...state.order.filter((id) => state.panels[id]?.open), 'tray'];
+  const at = stops.indexOf(current);
+  if (at < 0) return state.front && state.panels[state.front]?.open ? state.front : stops[0];
+  return stops[(at + (dir < 0 ? -1 : 1) + stops.length) % stops.length];
+}
+
+/** Shift+Left or Shift+Right on a tray chip moves it one place, as dragging does. */
+export function chipMove(state, id, key) {
+  const step = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
+  const at = state.order.indexOf(id);
+  return step && at >= 0 ? reorderPanel(state, id, at + step) : state;
+}
+
 /** Swaps a draft panel's local id for the chat id the server gave it, keeping place and position. */
 export function renamePanel(state, from, to) {
   const panel = state.panels[from];
@@ -121,7 +148,7 @@ export const TASK_TOOLS = new Set(['TodoWrite', 'TaskCreate', 'TaskUpdate', 'Tas
 const withItem = (t, item) => ({ ...t, items: [...t.items, item] });
 
 function endStream(t) {
-  if (!t.streaming) return t;
+  if (t.streaming == null) return t; // index 0 is a real stream
   return { ...t, streaming: null };
 }
 
@@ -375,6 +402,42 @@ export function dotState(t) {
   return 'idle';
 }
 
+/**
+ * The sentence a panel's status region reads out (Phase 7). The transcript itself is not a live region,
+ * because a streamed reply would be read word by word; this line changes only when the state does.
+ */
+export function statusLine(t) {
+  const p = t.pending[0];
+  if (p) {
+    if (p.type === 'question') return 'The agent is asking you a question.';
+    if (p.toolName === 'ExitPlanMode') return 'A plan is waiting for your approval.';
+    return `Waiting for your approval: ${p.risk?.act || p.toolName || 'a tool call'}.`;
+  }
+  if (t.state === 'stopped') return 'Chat stopped.';
+  if (t.streaming != null || t.state === 'running') return 'Working on a reply.';
+  const last = t.items[t.items.length - 1];
+  if (last?.kind === 'note' && last.tone === 'error') return `Error: ${last.text}`;
+  if (last?.kind === 'note' && last.text === 'Interrupted.') return 'Interrupted.';
+  if (t.result) return t.result.isError ? 'The turn ended with an error.' : 'Reply finished.';
+  return '';
+}
+
+// ---------- Long transcripts (Phase 7) ----------
+
+export const TRANSCRIPT_WINDOW = 200;
+
+/**
+ * Where a panel's drawn window of view items starts. Only the newest `shown` items are drawn (a panel
+ * raises `shown` each time the developer asks for earlier ones); the start moves forward in jumps of
+ * `slack`, so a new message does not shift every drawn row, and it never passes the end. `start` null
+ * means a fresh panel.
+ */
+export function windowStart(total, start, { shown = TRANSCRIPT_WINDOW, slack = 100 } = {}) {
+  if (start == null || start > total) return Math.max(0, total - shown);
+  if (total - start > shown + slack) return total - shown;
+  return start;
+}
+
 // ---------- Tool cards ----------
 
 const shortPath = (p, root) => {
@@ -599,6 +662,34 @@ export function bubbleQuestion(input = {}) {
 }
 
 /** The bubble's request for a chat: the oldest pending one, with how many wait behind it. */
+/**
+ * Moves approval bubbles apart when their Brommies stand close together (Phase 7). `boxes` are the
+ * bubbles where each would sit on its own ({ x, y, w, h } in the frame). The lowest bubble keeps its
+ * place, and each one above it that would overlap a placed bubble climbs above it. A bubble with no
+ * room above (y < top) goes below the bubbles it overlaps instead. Returns new boxes in the same order.
+ */
+export function separateBubbles(boxes, { gap = 8, top = 8 } = {}) {
+  const out = boxes.map((b) => ({ ...b }));
+  const order = out.map((_, i) => i).sort((a, b) => out[b].y - out[a].y || a - b);
+  const placed = [];
+  const sideBySide = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x;
+  const clash = (a, b) => !sideBySide(a, b) && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+  for (const i of order) {
+    const b = out[i];
+    for (let tries = 0; tries <= placed.length; tries += 1) {
+      const hit = placed.find((p) => clash(b, p));
+      if (!hit) break;
+      b.y = hit.y - b.h - gap;
+    }
+    if (b.y < top) {
+      const under = placed.filter((p) => !sideBySide(b, p));
+      b.y = Math.max(top, ...under.map((p) => p.y + p.h + gap));
+    }
+    placed.push(b);
+  }
+  return out;
+}
+
 export function bubbleRequest(pending = []) {
   if (!pending.length) return null;
   const sorted = pending.slice().sort((a, b) => String(a.expiresAt || '').localeCompare(String(b.expiresAt || '')));

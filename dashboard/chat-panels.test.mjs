@@ -8,6 +8,7 @@ import {
   requestRisk, workspaceRelative, bubbleQuestion, bubbleRequest, countdown, approvalKey,
   withSessionId, chatForAgent,
   todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, modelLabel, pastedImageItems, TASK_TOOLS,
+  nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW, separateBubbles,
 } from './public/office/chat-model.js';
 
 const VP = { w: 1400, h: 900 };
@@ -497,4 +498,92 @@ test('a plan request shows its plan text, and only supported pasted images are k
   assert.deepEqual(pastedImageItems(items).map((i) => i.type), ['image/png', 'image/jpeg', 'image/webp']);
   assert.equal(pastedImageItems(items, 1).length, 1);
   assert.deepEqual(pastedImageItems(null), []);
+});
+
+// ---------- Phase 7: keyboard reach, status line, long transcripts ----------
+
+test('arrow keys move a panel and Shift and arrow keys resize it; other keys do nothing', () => {
+  const rect = { x: 100, y: 100, w: 440, h: 560 };
+  assert.deepEqual(nudgeRect(rect, 'ArrowLeft'), { x: 76, y: 100 });
+  assert.deepEqual(nudgeRect(rect, 'ArrowDown'), { x: 100, y: 124 });
+  assert.deepEqual(nudgeRect(rect, 'ArrowRight', { resize: true }), { w: 464, h: 560 });
+  assert.deepEqual(nudgeRect(rect, 'ArrowUp', { resize: true }), { w: 440, h: 536 });
+  assert.equal(nudgeRect(rect, 'Enter'), null);
+  // The move still goes through clampRect, so a panel cannot be nudged off screen.
+  let s = openPanel(createPanels(), 'a', { viewport: VP });
+  for (let i = 0; i < 200; i += 1) s = movePanel(s, 'a', nudgeRect(s.panels.a.rect, 'ArrowUp'), VP);
+  assert.equal(s.panels.a.rect.y, 0);
+});
+
+test('F6 cycles the open panels in tray order, then the tray, and Shift+F6 goes back', () => {
+  let s = createPanels();
+  for (const id of ['a', 'b', 'c']) s = openPanel(s, id, { viewport: VP });
+  s = closePanel(s, 'b');
+  assert.equal(cycleStop(s, null), 'c', 'from outside: the front panel');
+  assert.equal(cycleStop(s, 'a'), 'c', 'a closed panel is skipped');
+  assert.equal(cycleStop(s, 'c'), 'tray');
+  assert.equal(cycleStop(s, 'tray'), 'a');
+  assert.equal(cycleStop(s, 'a', -1), 'tray');
+  assert.equal(cycleStop(createPanels(), null), 'tray', 'no panels: the tray');
+});
+
+test('Shift and arrow keys move a tray chip one place', () => {
+  let s = createPanels();
+  for (const id of ['a', 'b', 'c']) s = openPanel(s, id, { viewport: VP });
+  assert.deepEqual(chipMove(s, 'b', 'ArrowLeft').order, ['b', 'a', 'c']);
+  assert.deepEqual(chipMove(s, 'b', 'ArrowRight').order, ['a', 'c', 'b']);
+  assert.equal(chipMove(s, 'b', 'ArrowUp'), s);
+  assert.deepEqual(chipMove(s, 'a', 'ArrowLeft').order, ['a', 'b', 'c']);
+});
+
+test('the status line says what changed, not the streamed words', () => {
+  let t = applyEvent(createTranscript(), { seq: 1, type: 'state', state: 'running' });
+  t = applyEvent(t, { seq: 2, type: 'text-delta', text: 'Hello there' });
+  assert.equal(statusLine(t), 'Working on a reply.');
+  const before = statusLine(t);
+  t = applyEvent(t, { seq: 3, type: 'text-delta', text: ' and more words' });
+  assert.equal(statusLine(t), before, 'more streamed text does not change the line');
+  t = applyEvent(t, { seq: 4, type: 'approval', requestId: 'r1', toolName: 'Write', risk: { act: 'Write a file' } });
+  assert.equal(statusLine(t), 'Waiting for your approval: Write a file.');
+  t = applyEvent(t, { seq: 5, type: 'approval-settled', requestId: 'r1' });
+  t = applyEvent(t, { seq: 6, type: 'result', isError: false, durationMs: 10 });
+  t = applyEvent(t, { seq: 7, type: 'state', state: 'idle' });
+  assert.equal(statusLine(t), 'Reply finished.');
+  assert.equal(statusLine(applyEvent(t, { seq: 8, type: 'question', requestId: 'q', input: {} })), 'The agent is asking you a question.');
+  assert.equal(statusLine(applyEvent(t, { seq: 8, type: 'approval', requestId: 'p', toolName: 'ExitPlanMode' })), 'A plan is waiting for your approval.');
+  assert.equal(statusLine(applyEvent(t, { seq: 8, type: 'interrupted' })), 'Interrupted.');
+  assert.equal(statusLine(applyEvent(t, { seq: 8, type: 'state', state: 'stopped' })), 'Chat stopped.');
+  assert.equal(statusLine(createTranscript()), '');
+  // A reply streamed as the very first item (index 0) still ends when the turn does.
+  let first = applyEvent(createTranscript(), { seq: 1, type: 'text-delta', text: 'x' });
+  first = applyEvent(first, { seq: 2, type: 'result', isError: false });
+  assert.equal(first.streaming, null);
+});
+
+test('a long transcript draws only its newest items, and the window moves in jumps', () => {
+  assert.equal(windowStart(50, null), 0);
+  assert.equal(windowStart(1000, null), 1000 - TRANSCRIPT_WINDOW);
+  const start = windowStart(1000, null);
+  assert.equal(windowStart(1050, start), start, 'a few new items keep every drawn row in place');
+  assert.equal(windowStart(1101, start), 1101 - TRANSCRIPT_WINDOW, 'past the slack it jumps forward');
+  assert.equal(windowStart(10, 400), 0, 'never past the end');
+  const earlier = Math.max(0, start - TRANSCRIPT_WINDOW);
+  assert.equal(windowStart(1001, earlier, { shown: 2 * TRANSCRIPT_WINDOW }), earlier, 'Show earlier survives the next streamed item');
+  assert.equal(windowStart(1000, 0), 1000 - TRANSCRIPT_WINDOW, 'without a larger shown, the window still caps');
+});
+
+test('bubbles over Brommies that stand close together move apart; lone ones stay put', () => {
+  const overlaps = (a, b) => !(a.x + a.w <= b.x || b.x + b.w <= a.x) && a.y < b.y + b.h && b.y < a.y + a.h;
+  const lone = [{ x: 10, y: 300, w: 300, h: 120 }, { x: 400, y: 310, w: 300, h: 120 }];
+  assert.deepEqual(separateBubbles(lone), lone, 'side by side: nothing moves');
+  const close = [{ x: 100, y: 300, w: 300, h: 120 }, { x: 140, y: 320, w: 300, h: 120 }, { x: 120, y: 310, w: 300, h: 120 }];
+  const out = separateBubbles(close);
+  for (let i = 0; i < out.length; i += 1) for (let j = i + 1; j < out.length; j += 1) assert.ok(!overlaps(out[i], out[j]), `${i} and ${j} overlap`);
+  assert.equal(out[1].y, 320, 'the lowest bubble keeps its place');
+  assert.deepEqual(out.map((b) => b.x), close.map((b) => b.x), 'only heights change, so each still sits over its Brommie');
+  // Near the top there is no room above, so the bubble goes below instead.
+  const high = separateBubbles([{ x: 0, y: 20, w: 300, h: 120 }, { x: 50, y: 10, w: 300, h: 120 }]);
+  assert.ok(!overlaps(high[0], high[1]));
+  assert.ok(high.every((b) => b.y >= 8));
+  assert.deepEqual(separateBubbles([]), []);
 });

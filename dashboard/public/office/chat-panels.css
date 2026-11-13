@@ -86,7 +86,10 @@
 
 /* ---------- Transcript ---------- */
 #view-office .chat-transcript { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
-#view-office .chat-transcript > *, #view-office .chat-earlier > * { flex: none; }
+#view-office .chat-transcript > *, #view-office .chat-earlier > *, #view-office .chat-drawn > * { flex: none; }
+#view-office .chat-drawn { display: flex; flex-direction: column; gap: 10px; }
+#view-office .chat-earlier-btn { align-self: center; }
+#view-office .chat-win-title { cursor: move; border-radius: 4px; }
 #view-office .chat-earlier { display: flex; flex-direction: column; gap: 10px; opacity: 0.75; }
 #view-office .chat-msg-user {
   align-self: flex-end; max-width: 85%; white-space: pre-wrap; word-break: break-word;
@@ -209,6 +212,8 @@
   background: inherit; border-right: 1px solid var(--amber); border-bottom: 1px solid var(--amber);
 }
 #view-office .chat-bubble.below::after { bottom: auto; top: -7px; border: 0; border-left: 1px solid var(--amber); border-top: 1px solid var(--amber); }
+/* A bubble moved up to clear another would point its arrow into that bubble; its header names the chat. */
+#view-office .chat-bubble.stacked::after { display: none; }
 #view-office .chat-bubble-who { color: var(--text-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #view-office .chat-bubble-who b { color: var(--text-secondary); font-weight: 600; }
 #view-office .chat-bubble-more { color: var(--amber); }

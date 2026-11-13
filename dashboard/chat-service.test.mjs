@@ -546,7 +546,7 @@ async function withServer(service, fn) {
       r.writeHead(status, { 'Content-Type': 'application/json' });
       r.end(JSON.stringify(data));
     };
-    const verdict = checkRequest({ method: req.method, pathname: url.pathname, headers: req.headers, port, token: TOKEN });
+    const verdict = checkRequest({ method: req.method, pathname: url.pathname, headers: req.headers, port, token: TOKEN, remoteAddress: req.socket.remoteAddress });
     if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.error });
     const readJsonBody = (r) =>
       new Promise((resolve) => {
@@ -640,4 +640,75 @@ test('a script can start a chat, stream it, answer an approval, interrupt and re
     assert.ok(replay.events.some((e) => e.type === 'approval-settled'));
     assert.equal((await fetch(`${base}/api/chats/chat-ffffff/events`)).status, 404);
   });
+});
+
+test('allow-for-session keeps only allow rules, pinned to the session, never a settings file or a mode (Phase 7)', async () => {
+  const { sessionRules } = await import('./chat-service.mjs');
+  const rules = [{ toolName: 'Bash', ruleContent: 'npm run:*' }];
+  const out = sessionRules([
+    { type: 'addRules', rules, behavior: 'allow', destination: 'localSettings' },
+    { type: 'addRules', rules, behavior: 'allow', destination: 'userSettings' },
+    { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+    { type: 'addDirectories', directories: ['C:/'], destination: 'session' },
+    { type: 'addRules', rules, behavior: 'deny', destination: 'session' },
+    { type: 'addRules', rules: [], behavior: 'allow', destination: 'session' },
+    null,
+  ]);
+  assert.deepEqual(out, [
+    { type: 'addRules', rules, behavior: 'allow', destination: 'session' },
+    { type: 'addRules', rules, behavior: 'allow', destination: 'session' },
+  ]);
+  assert.deepEqual(sessionRules(undefined), []);
+
+  // Through the service: a localSettings suggestion comes back pinned to the session, and a request
+  // whose only suggestion is a mode change is not offered allow-for-session at all.
+  const { service, engine } = makeService();
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  const lasting = h.canUseTool('Edit', { file_path: 'a.md' }, { requestId: 's1', suggestions: [{ type: 'addRules', rules, behavior: 'allow', destination: 'projectSettings' }] });
+  assert.equal(service.answer(chat.id, 's1', { decision: 'allow-session' }).status, 200);
+  assert.deepEqual((await lasting).updatedPermissions, [{ type: 'addRules', rules, behavior: 'allow', destination: 'session' }]);
+  const modeOnly = h.canUseTool('Edit', { file_path: 'b.md' }, { requestId: 's2', suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] });
+  assert.equal(service.answer(chat.id, 's2', { decision: 'allow-session' }).status, 400);
+  service.answer(chat.id, 's2', { decision: 'deny' });
+  await modeOnly;
+});
+
+test('a logged tool input keeps at most 20,000 characters per string; the approval still runs the full input', async () => {
+  const { clipInput, INPUT_TEXT_LIMIT } = await import('./chat-service.mjs');
+  const big = 'x'.repeat(INPUT_TEXT_LIMIT + 500);
+  const clipped = clipInput({ file_path: 'a.md', content: big, edits: [{ old_string: big, new_string: 'y' }], n: 3 });
+  assert.equal(clipped.file_path, 'a.md');
+  assert.equal(clipped.n, 3);
+  assert.ok(clipped.content.startsWith('x'.repeat(INPUT_TEXT_LIMIT)));
+  assert.match(clipped.content, /500 more characters not kept/);
+  assert.match(clipped.edits[0].old_string, /500 more characters not kept/);
+  assert.equal(clipped.edits[0].new_string, 'y');
+
+  const { service, engine, events } = makeService({ approvalTimeoutMs: 50, stoppedTtlMs: 10 });
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  h.onMessage({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu1', name: 'Write', input: { file_path: 'a.md', content: big } }] } });
+  const pending = h.canUseTool('Write', { file_path: 'a.md', content: big }, { requestId: 'r1' });
+  // Answer before asserting, so a failure cannot leave the approval timer holding the test open.
+  service.answer(chat.id, 'r1', { decision: 'allow' });
+  assert.equal((await pending).updatedInput.content, big, 'the engine runs what was asked, not the clipped copy');
+  const log = service.replay(chat.id, 0);
+  service.stop(chat.id);
+  for (const type of ['tool-use', 'approval']) {
+    assert.ok(events.find((e) => e.type === type).input.content.length < big.length, `${type} event is clipped`);
+    assert.ok(log.find((e) => e.type === type).input.content.length < big.length, `${type} log entry is clipped`);
+  }
+});
+
+test('a stopped chat is freed after its grace period; a live one is kept', async () => {
+  const { service } = makeService({ stoppedTtlMs: 20 });
+  const a = service.start().chat;
+  const b = service.start().chat;
+  service.stop(a.id);
+  assert.equal(service.get(a.id).state, 'stopped', 'still there for the panel to catch up');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(service.get(a.id), null);
+  assert.equal(service.replay(a.id, 0), null);
+  assert.ok(service.get(b.id), 'the live chat stays');
 });

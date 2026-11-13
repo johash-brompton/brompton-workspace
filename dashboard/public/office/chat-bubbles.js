@@ -10,7 +10,7 @@
 // the bubbles sit in the chat layer and never touch the canvas; one requestAnimationFrame loop runs
 // only while a bubble is shown, and it only moves elements.
 
-import { requestRisk, bubbleQuestion, bubbleRequest, approvalKey } from './chat-model.js';
+import { requestRisk, bubbleQuestion, bubbleRequest, approvalKey, separateBubbles } from './chat-model.js';
 import { locate } from './office-anchors.js';
 
 const GAP = 14;
@@ -115,6 +115,7 @@ export function createBubbles({ h, host, answer, open, chipFor, root }) {
     raf = 0;
     if (!shown.size) return;
     const frame = host.getBoundingClientRect();
+    const spots = [];
     for (const [chatId, cur] of shown) {
       let at = locate(cur.sessionId);
       if (!at) {
@@ -127,11 +128,18 @@ export function createBubbles({ h, host, answer, open, chipFor, root }) {
       let y = at.y - frame.top - hgt - GAP;
       const below = y < 8;
       if (below) y = Math.min(at.y - frame.top + GAP * 2, frame.height - hgt - 8);
+      spots.push({ cur, at, below, x, y, w, h: hgt });
+    }
+    // Brommies standing close together would stack their bubbles on top of each other: move them apart.
+    const apart = separateBubbles(spots.map(({ x, y, w, h }) => ({ x, y, w, h })));
+    spots.forEach(({ cur, at, below, x, y, w }, i) => {
+      const ny = apart[i].y;
       cur.el.classList.toggle('below', below);
-      cur.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      cur.el.classList.toggle('stacked', ny !== y);
+      cur.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(ny)}px)`;
       // The arrow points at the Brommie even when the bubble is pushed in from an edge.
       cur.el.style.setProperty('--arrow-x', `${Math.round(Math.min(Math.max(16, at.x - frame.left - x), w - 16))}px`);
-    }
+    });
     raf = requestAnimationFrame(place);
   }
 
