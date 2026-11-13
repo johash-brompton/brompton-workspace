@@ -18,7 +18,7 @@ The Agent Office view of the local dashboard can run Claude Code chats in floati
 
 A chat is one session of the Claude Agent SDK, the library form of Claude Code, which `dashboard/chat-engine.mjs:64-95` drives in streaming-input mode (`sdk.query` at line 69). The SDK and its 351 MB Claude Code binary live in the opt-in package `dashboard/chat-engine/`, installed by `npm run chat:install`. The workspace `yarn install` and CI never download it (decision E10). Until it is installed, the service refuses chats and names the command (`NOT_INSTALLED`, `chat-engine.mjs:18`).
 
-`dashboard/chat-service.mjs` owns the chats. `createChatService()` (line 341) starts, resumes, messages, interrupts and stops them. It holds pending approvals and keeps each chat's last 3,000 events (`EVENT_LOG_LIMIT`, line 21) so a page can catch up after a reconnect. `mapSdkMessage()` (line 229) turns each SDK message into a small event: text deltas, tool use, tool results capped at 20,000 characters, approvals, questions, todos, subagent steps and the result.
+`dashboard/chat-service.mjs` owns the chats. `createChatService()` (line 341) starts, resumes, messages, interrupts and stops them. It holds pending approvals and keeps each chat's last 3,000 events (`EVENT_LOG_LIMIT`, line 21) so a page can catch up after a reconnect. Each logged tool input keeps at most 20,000 characters per string (`clipInput()`), while the approval keeps the full input the engine runs. A stopped chat is dropped 10 minutes after it stops (`DEFAULT_STOPPED_TTL_MS`), and History still reads its session from disk. `mapSdkMessage()` (line 229) turns each SDK message into a small event: text deltas, tool use, tool results capped at 20,000 characters, approvals, questions, todos, subagent steps and the result.
 
 `dashboard/chat-routes.mjs` serves `/api/chats`. It has one server-sent event stream for every chat (line 136) and JSON POSTs for commands (lines 114, 183, 190). `server.mjs:1827` mounts the routes behind the same `checkRequest()` as the rest of the dashboard.
 
@@ -68,5 +68,4 @@ A closed panel has no DOM. A transcript draws only its newest 200 items. The dra
 
 - The live image send is covered only by tests. The account hit its usage limit in Phase 6, before an image could be sent.
 - Bubbles can overlap when Brommies stand close together.
-- Stopped chats stay in the service's memory until the dashboard restarts. A tool call's `input`, such as a Write's whole content, is kept in the event log without a size cap.
 - The "later" tier (context-usage indicator, hook output, rewind) is not built.
