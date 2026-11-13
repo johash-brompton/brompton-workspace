@@ -14,7 +14,7 @@
 
 import crypto from 'node:crypto';
 import { findGitBash, hookShellError } from './claude-cli.mjs';
-import { requestRisk } from './public/office/chat-model.js';
+import { cacheShare, contextSummary, filePreview, hookSaid, requestRisk } from './public/office/chat-model.js';
 
 export const DEFAULT_SOFT_LIMIT = 6;
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 15 * 60 * 1000;
@@ -159,7 +159,7 @@ export function chatEnv(baseEnv, gitBash) {
  * Engine options for one chat. The profile fills only its own fields; the safety-relevant ones
  * (settings sources, cwd, env, prompt preset) are set here after it and cannot be overridden.
  */
-export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = process.env, resume = null, model = null, effort = null, permissionMode = null }) {
+export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = process.env, resume = null, resumeAt = null, model = null, effort = null, permissionMode = null }) {
   const options = {
     model: model || profile.model || undefined,
     permissionMode: permissionMode || profile.permissionMode,
@@ -171,9 +171,15 @@ export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = 
     cwd: workspaceRoot,
     env: chatEnv(baseEnv, gitBash),
     includePartialMessages: true,
+    // Phase 8: hook_response messages, so a tool card can show what a guard said. Read only.
+    includeHookEvents: true,
+    // Phase 8: a backup before each Write, Edit or NotebookEdit, so a rewind can put files back.
+    enableFileCheckpointing: true,
     allowDangerouslySkipPermissions: false,
   };
   if (resume) options.resume = resume;
+  // Rewind: resume the session only up to the last entry before the chosen message.
+  if (resume && resumeAt) options.resumeSessionAt = resumeAt;
   if (effort) options.effort = effort;
   if (!options.model) delete options.model;
   return options;
@@ -275,6 +281,16 @@ export function mapSdkMessage(msg) {
       },
     ];
   }
+  // Phase 8: what a settings-file hook said on a tool call. Silent hooks (telemetry) are dropped here.
+  if (msg.type === 'system' && msg.subtype === 'hook_response' && /^(PreToolUse|PostToolUse|PostToolUseFailure)$/.test(msg.hook_event || '')) {
+    const said = hookSaid({ output: msg.output, stdout: msg.stdout, stderr: msg.stderr, exitCode: msg.exit_code ?? null, outcome: msg.outcome });
+    if (!said) return [];
+    const toolName = String(msg.hook_name || '').split(':').slice(1).join(':');
+    return [{ type: 'hook', hookEvent: msg.hook_event, toolName, decision: said.decision, text: said.text, parentToolUseId }];
+  }
+  if (msg.type === 'system' && msg.subtype === 'compact_boundary') {
+    return [{ type: 'compact', trigger: msg.compact_metadata?.trigger || null, preTokens: Number(msg.compact_metadata?.pre_tokens) || null }];
+  }
   if (msg.type === 'stream_event') {
     const delta = msg.event?.type === 'content_block_delta' ? msg.event.delta : null;
     if (delta?.type === 'text_delta' && delta.text) return [{ type: 'text-delta', text: delta.text, parentToolUseId }];
@@ -314,6 +330,7 @@ export function mapSdkMessage(msg) {
         costUsd: typeof msg.total_cost_usd === 'number' ? msg.total_cost_usd : null,
         durationMs: typeof msg.duration_ms === 'number' ? msg.duration_ms : null,
         sessionId: msg.session_id || null,
+        cache: cacheShare(msg.usage),
       },
     ];
   }
@@ -531,16 +548,16 @@ export function createChatService({
       log: [],
       pending: new Map(),
       handle: null,
+      gen: 0,
+      resumedFrom: resumeId,
+      // Rewind (Phase 8): each message sent here, with the last transcript entry before it.
+      turns: [],
+      lastEntry: null,
     };
     chats.set(chat.id, chat);
     const options = buildEngineOptions({ profile: checked.profile, workspaceRoot, gitBash, baseEnv, resume: resumeId, model: picked.settings.model, effort: picked.settings.effort, permissionMode: picked.settings.permissionMode });
     try {
-      chat.handle = engine.open({
-        options,
-        canUseTool: makeCanUseTool(chat),
-        onMessage: (msg) => onMessage(chat, msg),
-        onEnd: (err) => onEnd(chat, err),
-      });
+      openEngine(chat, options);
     } catch (err) {
       chats.delete(chat.id);
       return { error: `The chat could not start: ${err.message}`, status: 500 };
@@ -552,9 +569,39 @@ export function createChatService({
     return { chat: summary(chat), status: 201, live, softLimit, overLimit: live > softLimit };
   }
 
+  /**
+   * Opens one engine query for a chat. A rewind opens a new one on the same chat, so each carries a
+   * generation and the callbacks of a closed query are ignored (its ending must not stop the chat).
+   */
+  function openEngine(chat, options) {
+    const gen = ++chat.gen;
+    chat.handle = engine.open({
+      options,
+      canUseTool: makeCanUseTool(chat),
+      onMessage: (msg) => { if (gen === chat.gen) onMessage(chat, msg); },
+      onEnd: (err) => { if (gen === chat.gen) onEnd(chat, err); },
+    });
+  }
+
+  /** After a reply, asks the engine how full the context window is (no API call in summary mode). */
+  function refreshContext(chat) {
+    const gen = chat.gen;
+    if (typeof chat.handle?.contextUsage !== 'function') return;
+    Promise.resolve()
+      .then(() => chat.handle.contextUsage())
+      .then((raw) => {
+        if (gen !== chat.gen || chat.state === 'stopped') return;
+        const context = contextSummary(raw, { root: workspaceRoot });
+        if (context) emit(chat, { type: 'context', context });
+      })
+      .catch(() => {});
+  }
+
   function onMessage(chat, msg) {
     if (chat.state === 'stopped') return;
     if (msg?.session_id && !chat.sessionId) chat.sessionId = msg.session_id;
+    // The newest main-thread transcript entry: where a rewind to the next message resumes from.
+    if ((msg?.type === 'assistant' || msg?.type === 'user') && !msg.parent_tool_use_id && msg.uuid) chat.lastEntry = msg.uuid;
     for (const event of mapSdkMessage(msg)) {
       if (event.type === 'init') {
         chat.model = event.model || chat.model;
@@ -562,7 +609,10 @@ export function createChatService({
         chat.effort = event.effort || chat.effort;
       }
       emit(chat, event);
-      if (event.type === 'result') setState(chat, 'idle');
+      if (event.type === 'result') {
+        setState(chat, 'idle');
+        refreshContext(chat);
+      }
     }
   }
 
@@ -587,9 +637,12 @@ export function createChatService({
     const body = String(text || '').trim();
     if (!body && !pics.images.length) return { error: 'Message text is required.', status: 400 };
     if (!chat.title) chat.title = (body || 'Image').slice(0, 80);
+    // The uuid names this message to the engine, so a rewind can find it (rewindFiles, resumeSessionAt).
+    const uuid = crypto.randomUUID();
+    chat.turns.push({ uuid, before: chat.lastEntry, text: body });
     // The log keeps the count, not the pixels, so a replay stays small.
-    emit(chat, { type: 'user', text: body, images: pics.images.length });
-    chat.handle.send(body, pics.images);
+    emit(chat, { type: 'user', text: body, images: pics.images.length, uuid });
+    chat.handle.send(body, pics.images, uuid);
     setState(chat, chat.pending.size ? 'waiting' : 'running');
     return { chat: summary(chat), status: 200 };
   }
@@ -691,6 +744,102 @@ export function createChatService({
     return { chat: summary(chat), status: 200 };
   }
 
+  // ---------- Rewind (Phase 8) ----------
+
+  function rewindable(chatId, uuid) {
+    const chat = get(chatId);
+    if (!chat) return { error: 'That chat does not exist.', status: 404 };
+    if (chat.state === 'stopped') return { error: 'That chat has stopped. Resume it from History to carry on.', status: 409 };
+    const turn = chat.turns.find((t) => t.uuid === String(uuid || ''));
+    if (!turn) return { error: 'Only a message sent in this panel can be rewound to.', status: 400 };
+    return { chat, turn };
+  }
+
+  /** What rewinding files to before this message would change, without changing anything. */
+  async function rewindPreview(chatId, uuid) {
+    const found = rewindable(chatId, uuid);
+    if (found.error) return found;
+    const { chat, turn } = found;
+    let result;
+    try {
+      result = typeof chat.handle.rewindFiles === 'function'
+        ? await chat.handle.rewindFiles(turn.uuid, { dryRun: true })
+        : { canRewind: false, error: 'This chat engine cannot rewind files.' };
+    } catch (err) {
+      result = { canRewind: false, error: err.message };
+    }
+    return { status: 200, preview: filePreview(result, { root: workspaceRoot }) };
+  }
+
+  /**
+   * The transcript entry the conversation resumes at, so the chosen message and everything after it
+   * go. Read from the session on disk (our uuid is stored there); the entry tracked at send time is
+   * the fallback. undefined means it cannot be worked out, null means "start the chat afresh".
+   */
+  async function resumePoint(chat, turn) {
+    if (chat.sessionId) {
+      try {
+        const messages = (await engine.readSession(chat.sessionId, { dir: workspaceRoot })) || [];
+        const at = messages.findIndex((m) => m?.uuid === turn.uuid);
+        if (at > 0) return messages[at - 1].uuid || undefined;
+        if (at === 0) return null;
+      } catch {
+        // fall back to the entry tracked at send time
+      }
+    }
+    if (turn.before) return turn.before;
+    return chat.turns[0] === turn && !chat.resumedFrom ? null : undefined;
+  }
+
+  /**
+   * Rewinds a chat to just before one of its messages. The conversation always goes back; files go
+   * back only when `files` is exactly true, the developer's explicit choice in the panel. Files are
+   * restored first, so a failed file rewind changes nothing.
+   */
+  async function rewind(chatId, { uuid, files = false } = {}) {
+    const found = rewindable(chatId, uuid);
+    if (found.error) return found;
+    const { chat, turn } = found;
+    if (chat.state !== 'idle') return { error: 'Wait for the reply to finish, or interrupt it, before rewinding.', status: 409 };
+    const at = await resumePoint(chat, turn);
+    if (at === undefined) return { error: 'This chat cannot find where to rewind to. Nothing was changed.', status: 409 };
+    let restored = null;
+    if (files === true) {
+      // A real rewind reports no file list, so the count comes from a dry run just before it.
+      let result;
+      try {
+        const dry = await chat.handle.rewindFiles(turn.uuid, { dryRun: true });
+        result = dry?.canRewind ? await chat.handle.rewindFiles(turn.uuid) : dry;
+        if (result?.canRewind) restored = (dry.filesChanged || []).length;
+      } catch (err) {
+        result = { canRewind: false, error: err.message };
+      }
+      if (!result?.canRewind) return { error: `The files could not be rewound, so nothing was changed: ${result?.error || 'no reason given'}.`, status: 409 };
+    }
+    const old = chat.handle;
+    const options = buildEngineOptions({
+      profile: chat.profile, workspaceRoot, gitBash, baseEnv,
+      resume: at ? chat.sessionId : null, resumeAt: at, model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode,
+    });
+    try {
+      openEngine(chat, options);
+    } catch (err) {
+      chat.handle = old;
+      return { error: `The chat could not restart at that message: ${err.message}${restored != null ? ' The files were already restored.' : ''}`, status: 500 };
+    }
+    try {
+      old.close();
+    } catch {
+      // the old query may already be gone
+    }
+    const index = chat.turns.indexOf(turn);
+    chat.turns = chat.turns.slice(0, index);
+    chat.lastEntry = at;
+    if (!at) chat.sessionId = null;
+    emit(chat, { type: 'rewound', uuid: turn.uuid, files: restored });
+    return { status: 200, chat: summary(chat), text: turn.text, files: restored };
+  }
+
   function subscribe(listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -738,5 +887,5 @@ export function createChatService({
     for (const chat of chats.values()) stop(chat.id);
   }
 
-  return { status, start, send, configure, interrupt, stop, setHidden, answer, subscribe, replay, list, history, readHistory, stopAll, get: (id) => (get(id) ? summary(get(id)) : null) };
+  return { status, start, send, configure, interrupt, stop, setHidden, answer, rewindPreview, rewind, subscribe, replay, list, history, readHistory, stopAll, get: (id) => (get(id) ? summary(get(id)) : null) };
 }

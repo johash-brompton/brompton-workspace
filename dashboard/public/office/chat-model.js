@@ -139,7 +139,11 @@ const READ_LIKE = new Set(['Read', 'Grep', 'Glob', 'LS', 'WebFetch', 'WebSearch'
 const DENIED = /(denied|blocked|not allowed|permission)/i;
 
 export function createTranscript() {
-  return { items: [], tools: {}, streaming: null, state: 'starting', sessionId: null, sessionIds: [], model: null, effort: null, permissionMode: null, commands: [], pending: [], lastSeq: 0, result: null };
+  return {
+    items: [], tools: {}, streaming: null, state: 'starting', sessionId: null, sessionIds: [], model: null, effort: null, permissionMode: null, commands: [], pending: [], lastSeq: 0, result: null,
+    // Phase 8: the latest context breakdown, the used count after each reply, compactions, cache share.
+    context: null, contextTurns: [], compactions: [], cache: null,
+  };
 }
 
 /** Tools whose work the todo strip shows, so the transcript leaves their cards out. */
@@ -179,7 +183,7 @@ export function applyEvent(t, ev) {
     case 'state':
       return { ...t, state: ev.state, ...(ev.state === 'stopped' ? { streaming: null } : {}) };
     case 'user':
-      return withItem(endStream({ ...t, result: null }), { kind: 'user', text: String(ev.text || ''), images: Number(ev.images) || 0 });
+      return withItem(endStream({ ...t, result: null }), { kind: 'user', text: String(ev.text || ''), images: Number(ev.images) || 0, ...(ev.uuid ? { uuid: String(ev.uuid) } : {}) });
     case 'text-delta': {
       if (parent) return t; // the subagent's final text arrives whole, as assistant-text
       if (t.streaming != null) {
@@ -231,7 +235,35 @@ export function applyEvent(t, ev) {
     case 'result':
       if (ev.sessionId && !t.sessionId) t = { ...t, sessionId: ev.sessionId };
       if (ev.sessionId) t = { ...t, sessionIds: withSessionId(t.sessionIds, ev.sessionId) };
-      return { ...endStream(t), result: { isError: ev.isError, costUsd: ev.costUsd, durationMs: ev.durationMs, subtype: ev.subtype } };
+      return { ...endStream(t), result: { isError: ev.isError, costUsd: ev.costUsd, durationMs: ev.durationMs, subtype: ev.subtype }, cache: ev.cache ?? t.cache };
+    case 'hook': {
+      // A hook message names its tool, not its call (hookTarget says which card it joins).
+      const at = hookTarget(t.items, ev.toolName);
+      if (at < 0) return t;
+      const items = t.items.slice();
+      const hook = { event: String(ev.hookEvent || ''), decision: String(ev.decision || 'note'), text: String(ev.text || '') };
+      items[at] = { ...items[at], hooks: [...(items[at].hooks || []), hook] };
+      return { ...t, items };
+    }
+    case 'context':
+      if (!ev.context) return t;
+      return { ...t, context: ev.context, contextTurns: [...t.contextTurns, ev.context.used].slice(-100) };
+    case 'compact':
+      return withItem(endStream({ ...t, compactions: [...t.compactions, { trigger: ev.trigger || null, preTokens: Number(ev.preTokens) || null }] }), {
+        kind: 'note', tone: 'muted', compact: true,
+        text: `Context compacted${ev.trigger === 'manual' ? '' : ' automatically'}${ev.preTokens ? ` at ${formatTokens(ev.preTokens)}` : ''}. Older messages above are what you saw; the agent now works from a summary of them.`,
+      });
+    case 'rewound': {
+      // Everything from the chosen message on goes; its text goes back to the composer (the page does that).
+      const at = t.items.findIndex((i) => i.kind === 'user' && i.uuid === ev.uuid);
+      if (at < 0) return t;
+      const items = t.items.slice(0, at);
+      const tools = {};
+      items.forEach((item, i) => { if (item.kind === 'tool') tools[item.id] = i; });
+      // One context reading per reply, one reply per message of yours: keep the readings for the kept messages.
+      const kept = items.filter((i) => i.kind === 'user').length;
+      return { ...t, items: [...items, { kind: 'note', tone: 'ok', text: rewoundNote(ev) }], tools, streaming: null, pending: [], result: null, contextTurns: t.contextTurns.slice(0, kept) };
+    }
     default:
       return t;
   }
@@ -765,4 +797,269 @@ export function groupHistory(sessions, now = Date.now()) {
     groups[g].rows.push(s);
   }
   return groups.filter((g) => g.rows.length);
+}
+
+// ---------- Later tier (Phase 8) ----------
+//
+// Context usage, hook output and rewind. The SDK supplies each one (later-tier-sdk.md in the DASH-2
+// folder): `getContextUsage({ detail: 'summary' })` after every reply, `hook_response` messages with
+// `includeHookEvents`, and `rewindFiles` plus `resumeSessionAt` for rewind.
+
+/** The ring turns yellow from 50% and red from 85% (developer, 2026-11-14); the banner shows from 85%. */
+export const CONTEXT_LEVELS = Object.freeze({ half: 50, full: 85, urgent: 92 });
+
+export function contextLevel(pct) {
+  const p = Number(pct) || 0;
+  if (p >= CONTEXT_LEVELS.full) return 'full';
+  if (p >= CONTEXT_LEVELS.half) return 'half';
+  return 'ok';
+}
+
+/** The banner under the panel header, or null below 85%. */
+export function contextBanner(ctx) {
+  const p = Math.round(Number(ctx?.pct) || 0);
+  if (p < CONTEXT_LEVELS.full) return null;
+  if (p >= CONTEXT_LEVELS.urgent) return { tone: 'full', text: `Context ${p}% full. The next reply may compact the chat. Start a new chat if the next task is unrelated.` };
+  return { tone: 'warn', text: `Context ${p}% full. Claude Code will compact this chat soon, and older detail will be summarised.` };
+}
+
+/** "54.0k", "913k", "1M": short token counts for the meter. */
+export function formatTokens(n) {
+  const v = Math.max(0, Number(n) || 0);
+  if (v >= 1e6) return `${+(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e5) return `${Math.round(v / 1e3)}k`;
+  if (v >= 1e3) return `${(v / 1e3).toFixed(1)}k`;
+  return String(Math.round(v));
+}
+
+const baseName = (p) => String(p || '').replace(/\\/g, '/').split('/').pop();
+const sumOf = (list) => list.reduce((a, x) => a + (Number(x.tokens) || 0), 0);
+const byTokens = (a, b) => b.tokens - a.tokens;
+const kindSum = (cats, kind) => cats.filter((c) => c.kind === kind).reduce((a, c) => a + (Number(c.tokens) || 0), 0);
+
+/**
+ * Slims the SDK's context-usage answer to what the popup draws, grouped the way a developer acts on it:
+ * this conversation (the part that grows), instructions and memory, tools, skills and agents, the
+ * compaction reserve, tools not loaded yet, and free space. Every 'used' category lands in exactly one
+ * group, so the groups add up to `used`.
+ */
+export function contextSummary(raw, { root = '' } = {}) {
+  if (!raw || typeof raw !== 'object') return null;
+  const cats = Array.isArray(raw.categories) ? raw.categories : [];
+  const cat = (id) => cats.filter((c) => c.id === id).reduce((a, c) => a + (Number(c.tokens) || 0), 0);
+  const mb = raw.messageBreakdown || {};
+
+  // This conversation: tool results by tool, replies, your messages, and the rest of the messages total.
+  // The SDK's attachment count overlaps the setup groups, so the rest is worked out, not read.
+  const conversation = cat('messages');
+  const tools = (mb.toolCallsByType || [])
+    .map((x) => ({ name: String(x.name), tokens: Number(x.resultTokens) || 0 }))
+    .filter((x) => x.tokens > 0)
+    .sort(byTokens);
+  const toolResults = sumOf(tools);
+  const replies = (Number(mb.assistantMessageTokens) || 0) + (Number(mb.toolCallTokens) || 0);
+  const yours = Number(mb.userMessageTokens) || 0;
+  const convItems = [];
+  if (toolResults) {
+    convItems.push({ label: 'Tool results', tokens: toolResults });
+    for (const x of tools.slice(0, 3)) convItems.push({ label: x.name, tokens: x.tokens, indent: true, tool: x.name });
+    if (tools.length > 3) convItems.push({ label: tools.slice(3).map((x) => x.name).join(', '), tokens: sumOf(tools.slice(3)), indent: true });
+  }
+  if (replies) convItems.push({ label: "Claude's replies and tool calls", tokens: replies });
+  if (yours) convItems.push({ label: 'Your messages', tokens: yours });
+  const rest = conversation - toolResults - replies - yours;
+  if (rest > 0) convItems.push({ label: 'Reminders and listings Claude Code adds', tokens: rest });
+
+  const memoryFiles = (raw.memoryFiles || [])
+    .map((f) => ({
+      label: f.type === 'AutoMem' ? `${baseName(f.path)} (auto memory)` : workspaceRelative(f.path, root) || baseName(f.path),
+      tokens: Number(f.tokens) || 0,
+    }))
+    .sort(byTokens);
+  const instructions = {
+    id: 'instructions', label: 'Instructions and memory', note: 'Loaded at the start of every chat here',
+    tokens: cat('system_prompt') + cat('memory_files'),
+    items: [...memoryFiles, { label: 'System prompt', tokens: cat('system_prompt') }].sort(byTokens),
+  };
+
+  const servers = (raw.mcpInstructions || []).map((s) => ({ label: `Server instructions: ${s.serverName}`, tokens: Number(s.tokens) || 0 })).sort(byTokens);
+  const toolsGroup = {
+    id: 'tools', label: 'Tools', note: 'Built-in tools and connected servers',
+    tokens: cat('system_tools') + cat('mcp_tools') + cat('mcp_instructions'),
+    items: [{ label: 'Built-in tools', tokens: cat('system_tools') }, ...(cat('mcp_tools') ? [{ label: 'Loaded server tools', tokens: cat('mcp_tools') }] : []), ...servers],
+  };
+
+  const sk = raw.skills || {};
+  const agents = Array.isArray(raw.agents) ? raw.agents : [];
+  const topSkills = (sk.skillFrontmatter || []).map((s) => ({ name: String(s.name), tokens: Number(s.tokens) || 0 })).sort(byTokens).slice(0, 3);
+  const skillItems = [];
+  if (cat('skills')) skillItems.push({ label: `${sk.includedSkills ?? sk.totalSkills ?? ''} skills`.trim(), tokens: cat('skills') });
+  if (topSkills.length) skillItems.push({ label: `largest: ${topSkills.map((s) => s.name).join(', ')}`, tokens: sumOf(topSkills), indent: true });
+  if (cat('custom_agents')) skillItems.push({ label: `${agents.length} agents`, tokens: cat('custom_agents') });
+  const skills = { id: 'skills', label: 'Skills and agents', note: 'Names and descriptions only', tokens: cat('skills') + cat('custom_agents'), items: skillItems };
+
+  const known = new Set(['messages', 'system_prompt', 'memory_files', 'system_tools', 'mcp_tools', 'mcp_instructions', 'skills', 'custom_agents']);
+  const other = cats.filter((c) => c.kind === 'used' && !known.has(c.id));
+  const groups = [
+    { id: 'conversation', label: 'This conversation', note: 'Grows with every message and tool result', tokens: conversation, items: convItems },
+    instructions, toolsGroup, skills,
+  ];
+  if (other.length) groups.push({ id: 'other', label: 'Other', note: '', tokens: sumOf(other), items: other.map((c) => ({ label: String(c.name), tokens: Number(c.tokens) || 0 })) });
+
+  const notLoaded = {};
+  for (const t of raw.mcpTools || []) if (!t.isLoaded) notLoaded[t.serverName] = (notLoaded[t.serverName] || 0) + (Number(t.tokens) || 0);
+  const deferredItems = Object.entries(notLoaded).map(([name, tokens]) => ({ label: `Server tools: ${name}`, tokens })).sort(byTokens);
+  if (cat('system_tools_deferred')) deferredItems.push({ label: 'More built-in tools', tokens: cat('system_tools_deferred') });
+
+  const used = Number(raw.totalTokens) || 0;
+  const max = Number(raw.rawMaxTokens) || Number(raw.maxTokens) || 0;
+  const reserve = kindSum(cats, 'buffer');
+  return {
+    used,
+    max,
+    pct: Number.isFinite(Number(raw.percentage)) ? Number(raw.percentage) : max ? Math.round((used / max) * 100) : 0,
+    compactAt: raw.isAutoCompactEnabled === false ? null : Number(raw.autoCompactThreshold) || (max && reserve ? max - reserve : null),
+    model: raw.model ? String(raw.model) : null,
+    groups,
+    reserve,
+    free: kindSum(cats, 'free'),
+    deferred: { tokens: kindSum(cats, 'deferred'), items: deferredItems },
+    biggestFile: memoryFiles[0] || null,
+  };
+}
+
+/** Share of a reply's input read from the prompt cache, 0 to 100, or null without usage. */
+export function cacheShare(usage) {
+  if (!usage || typeof usage !== 'object') return null;
+  const read = Number(usage.cache_read_input_tokens) || 0;
+  const total = read + (Number(usage.input_tokens) || 0) + (Number(usage.cache_creation_input_tokens) || 0);
+  return total ? Math.round((read / total) * 100) : null;
+}
+
+/** How many calls each top-level tool made in this transcript, for the insights. */
+export function toolCallCounts(t) {
+  const counts = {};
+  for (const item of t?.items || []) if (item.kind === 'tool' && !item.parent) counts[item.name] = (counts[item.name] || 0) + 1;
+  return counts;
+}
+
+/**
+ * Short, plain insights under the breakdown, each { id, tone ('' or 'warn'), title, text }. `turns` is
+ * the used count after each reply, oldest first; `compactions` the compaction events so far.
+ */
+export function contextInsights(ctx, { turns = [], cache = null, compactions = [], toolCounts = {} } = {}) {
+  if (!ctx) return [];
+  const out = [];
+  const convGroup = ctx.groups.find((g) => g.id === 'conversation');
+  const conv = convGroup?.tokens || 0;
+  const setup = ctx.used - conv;
+  if (turns.length >= 2) {
+    const last = turns[turns.length - 1] - turns[turns.length - 2];
+    const avg = (turns[turns.length - 1] - turns[0]) / (turns.length - 1);
+    let text = `About ${formatTokens(Math.max(0, avg))} per reply so far.`;
+    let tone = '';
+    if (ctx.compactAt && avg > 0) {
+      const left = Math.floor(Math.max(0, ctx.compactAt - ctx.used) / avg);
+      text += left > 1000
+        ? ' At that rate this chat has room for more than 1,000 replies before it compacts.'
+        : ` At that rate it compacts in about ${left} ${left === 1 ? 'reply' : 'replies'}.`;
+      if (left <= 20) tone = 'warn';
+    }
+    out.push({ id: 'rate', tone, title: last >= 0 ? `Last reply added ${formatTokens(last)}` : `Last reply freed ${formatTokens(-last)}`, text });
+  }
+  if (ctx.used && setup > conv) {
+    const big = ctx.biggestFile && ctx.biggestFile.tokens >= 2000 ? ` ${ctx.biggestFile.label} alone is ${formatTokens(ctx.biggestFile.tokens)}, in every chat in this workspace.` : '';
+    out.push({ id: 'setup', tone: '', title: "Most of what's used is setup, not this chat", text: `${formatTokens(setup)} of ${formatTokens(ctx.used)} is loaded before you type.${big}` });
+  }
+  const top = convGroup?.items.find((i) => i.tool);
+  if (top && top.tokens >= 1000) {
+    const calls = toolCounts[top.tool];
+    out.push({ id: 'tool', tone: '', title: `${top.tool} output is the biggest part of this conversation`, text: `${formatTokens(top.tokens)}${calls ? ` over ${calls} ${calls === 1 ? 'call' : 'calls'}` : ''}. Long logs and file contents fill the window fastest.` });
+  }
+  if (cache != null) out.push({ id: 'cache', tone: '', title: `${cache}% of the last reply's input came from the cache`, text: cache >= 50 ? 'Repeating the setup each turn costs little.' : 'Most of it was sent fresh this turn.' });
+  const n = compactions.length;
+  const lastPre = n ? compactions[n - 1].preTokens : null;
+  out.push({ id: 'compact', tone: '', title: n ? `Compacted ${n === 1 ? 'once' : `${n} times`}` : 'No compaction yet in this chat', text: n ? `${lastPre ? `The last one started at ${formatTokens(lastPre)}. ` : ''}Detail from before then lives in a summary.` : '' });
+  return out;
+}
+
+const HOOK_TEXT_LIMIT = 4000;
+const clipHook = (s) => (s.length > HOOK_TEXT_LIMIT ? `${s.slice(0, HOOK_TEXT_LIMIT)}…` : s);
+
+/**
+ * What a hook said on a tool call, or null when it said nothing worth showing (telemetry's `{}`, an
+ * allow with no reason). Reads the hook's JSON output (permissionDecision and its reason, decision
+ * 'block', systemMessage, additionalContext) and, for a blocking exit code 2, its stderr. Returns
+ * { decision: 'deny' | 'ask' | 'allow' | 'block' | 'note' | 'error', text }.
+ */
+export function hookSaid({ output = '', stdout = '', stderr = '', exitCode = null, outcome = 'success' } = {}) {
+  const raw = String(output || stdout || '').trim();
+  const err = String(stderr || '').trim();
+  if (exitCode === 2) return { decision: 'deny', text: clipHook(err || raw || 'The hook blocked this call.') };
+  let json = null;
+  if (raw.startsWith('{')) {
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      json = null;
+    }
+  }
+  if (json) {
+    const specific = json.hookSpecificOutput || {};
+    const reason = String(specific.permissionDecisionReason || json.reason || '').trim();
+    const decision = specific.permissionDecision || (json.decision === 'block' ? 'block' : null);
+    if (decision === 'deny' || decision === 'ask' || decision === 'block') return { decision, text: clipHook(reason || String(json.systemMessage || '')) };
+    if (decision === 'allow' && reason) return { decision: 'allow', text: clipHook(reason) };
+    const note = String(json.systemMessage || specific.additionalContext || '').trim();
+    return note ? { decision: 'note', text: clipHook(note) } : null;
+  }
+  if (outcome === 'error' || (exitCode != null && exitCode !== 0)) return { decision: 'error', text: clipHook(err || raw || `The hook failed (exit ${exitCode}).`) };
+  return raw ? { decision: 'note', text: clipHook(raw) } : null;
+}
+
+/**
+ * Which card a hook's message belongs to. A hook message carries no tool_use_id, but Pre- and
+ * PostToolUse hooks run after the call is made and before its result arrives, so it belongs to the
+ * oldest card with that tool name still running; failing that, the newest card with that name.
+ */
+export function hookTarget(items, toolName) {
+  let newest = -1;
+  for (let i = 0; i < items.length; i += 1) {
+    const it = items[i];
+    if (it.kind !== 'tool' || it.name !== toolName) continue;
+    if (it.status === 'running') return i;
+    newest = i;
+  }
+  return newest;
+}
+
+/** What rewinding to one of your messages removes, or null if the message is not in this chat. */
+export function rewindPlan(t, uuid) {
+  const items = t?.items || [];
+  const at = uuid ? items.findIndex((i) => i.kind === 'user' && i.uuid === uuid) : -1;
+  if (at < 0) return null;
+  const after = items.slice(at);
+  const count = (pred) => after.filter(pred).length;
+  return {
+    at,
+    text: items[at].text,
+    images: items[at].images || 0,
+    messages: count((i) => i.kind === 'user'),
+    replies: count((i) => i.kind === 'assistant'),
+    tools: count((i) => i.kind === 'tool' && !i.parent && !TASK_TOOLS.has(i.name)),
+  };
+}
+
+/** A dry-run file rewind as the dialog shows it: workspace-relative paths and the line counts. */
+export function filePreview(result, { root = '' } = {}) {
+  const r = result || {};
+  const files = (r.filesChanged || []).map((f) => workspaceRelative(f, root) || String(f));
+  return { canRewind: Boolean(r.canRewind), files, insertions: Number(r.insertions) || 0, deletions: Number(r.deletions) || 0, error: r.error ? String(r.error) : null };
+}
+
+/** The transcript note after a rewind. */
+export function rewoundNote(ev) {
+  const n = ev?.files;
+  const files = n == null ? 'Files on disk were not changed.' : n === 0 ? 'No file needed restoring.' : `${n} ${n === 1 ? 'file was' : 'files were'} restored.`;
+  return `Rewound to here. The conversation after this point is gone. ${files}`;
 }

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ import { TOKEN_HEADER, checkRequest } from './request-guard.mjs';
 const SESSION = '924e1c85-1111-2222-3333-444455556666';
 const BASH = 'C:\\Git\\bin\\bash.exe';
 
-function fakeEngine({ sessions = [], messages = [], unavailable = null } = {}) {
+function fakeEngine({ sessions = [], messages = [], unavailable = null, context = null, rewindResult = null } = {}) {
   const opened = [];
   return {
     opened,
@@ -33,13 +34,21 @@ function fakeEngine({ sessions = [], messages = [], unavailable = null } = {}) {
         onMessage,
         onEnd,
         sent: [],
+        uuids: [],
+        rewinds: [],
         interrupted: 0,
         closed: false,
         images: [],
         changes: [],
-        send(text, images = []) {
+        send(text, images = [], uuid = null) {
           handle.sent.push(text);
           handle.images.push(images);
+          handle.uuids.push(uuid);
+        },
+        ...(context ? { contextUsage: async () => context } : {}),
+        async rewindFiles(uuid, opts = {}) {
+          handle.rewinds.push([uuid, Boolean(opts.dryRun)]);
+          return typeof rewindResult === 'function' ? rewindResult(uuid, opts) : rewindResult || { canRewind: true, filesChanged: [], insertions: 0, deletions: 0 };
         },
         async setModel(model) {
           handle.changes.push(['model', model]);
@@ -587,7 +596,7 @@ test('every mutating chat route needs the token, a loopback origin and JSON', as
     const created = await post('/api/chats', { prompt: 'hi' });
     assert.equal(created.status, 201);
     const { chat } = await created.json();
-    for (const action of ['message', 'interrupt', 'stop', 'hide', 'show']) {
+    for (const action of ['message', 'interrupt', 'stop', 'hide', 'show', 'rewind', 'rewind/preview']) {
       assert.equal((await post(`/api/chats/${chat.id}/${action}`, { text: 'x' }, { [TOKEN_HEADER]: 'wrong' })).status, 403, action);
     }
     assert.equal((await post(`/api/chats/${chat.id}/approvals/r1`, { decision: 'allow' }, { origin: 'http://evil.example' })).status, 403);
@@ -711,4 +720,134 @@ test('a stopped chat is freed after its grace period; a live one is kept', async
   assert.equal(service.get(a.id), null);
   assert.equal(service.replay(a.id, 0), null);
   assert.ok(service.get(b.id), 'the live chat stays');
+});
+
+// ---------- Later tier (Phase 8) ----------
+
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const GUARD_DENY = JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Blocked by Brompton Safety Guard: Terraform changes belong to DevOps.' } });
+
+test('every chat reports hook output and keeps file checkpoints; resume-at needs a resume (Phase 8)', () => {
+  const profile = validateProfile(CHAT_PROFILES.default).profile;
+  const plain = buildEngineOptions({ profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
+  assert.equal(plain.includeHookEvents, true);
+  assert.equal(plain.enableFileCheckpointing, true);
+  assert.equal('resumeSessionAt' in plain, false);
+  assert.equal('resumeSessionAt' in buildEngineOptions({ profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {}, resumeAt: 'e1' }), false);
+  const at = buildEngineOptions({ profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {}, resume: SESSION, resumeAt: 'e1' });
+  assert.equal(at.resume, SESSION);
+  assert.equal(at.resumeSessionAt, 'e1');
+  // The hooks still load from every settings file.
+  assert.deepEqual(at.settingSources, ['user', 'project', 'local']);
+});
+
+test('mapSdkMessage turns a guard deny into a hook event, drops silent hooks, and maps compaction and cache', () => {
+  const hook = (over) => ({ type: 'system', subtype: 'hook_response', hook_id: 'h', hook_name: 'PreToolUse:Bash', hook_event: 'PreToolUse', output: '', stdout: '', stderr: '', exit_code: 0, outcome: 'success', ...over });
+  assert.deepEqual(mapSdkMessage(hook({ output: GUARD_DENY })), [
+    { type: 'hook', hookEvent: 'PreToolUse', toolName: 'Bash', decision: 'deny', text: 'Blocked by Brompton Safety Guard: Terraform changes belong to DevOps.', parentToolUseId: null },
+  ]);
+  assert.deepEqual(mapSdkMessage(hook({ output: '{}\n' })), [], 'telemetry says nothing');
+  assert.deepEqual(mapSdkMessage(hook({ output: '' })), []);
+  assert.deepEqual(mapSdkMessage(hook({ hook_name: 'SessionStart:startup', hook_event: 'SessionStart', output: 'hello' })), [], 'not a tool hook');
+  assert.equal(mapSdkMessage(hook({ hook_name: 'PreToolUse:mcp__atlassian__getJiraIssue', exit_code: 2, stderr: 'Jira is read-only.' }))[0].toolName, 'mcp__atlassian__getJiraIssue');
+  assert.deepEqual(mapSdkMessage({ type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 188000 } }), [{ type: 'compact', trigger: 'auto', preTokens: 188000 }]);
+  const [result] = mapSdkMessage({ type: 'result', subtype: 'success', usage: { input_tokens: 2, cache_creation_input_tokens: 18, cache_read_input_tokens: 80 } });
+  assert.equal(result.cache, 80);
+});
+
+test('a sent message carries a uuid to the engine, and each reply is followed by a context reading', async () => {
+  const context = { totalTokens: 53483, rawMaxTokens: 1000000, maxTokens: 1000000, percentage: 5, autoCompactThreshold: 967000, isAutoCompactEnabled: true, categories: [{ id: 'messages', tokens: 17951, kind: 'used' }] };
+  const { service, engine, events } = makeService({ engine: fakeEngine({ context }) });
+  service.start({ prompt: 'hello' });
+  const h = engine.opened[0];
+  const user = events.find((e) => e.type === 'user');
+  assert.match(user.uuid, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(h.uuids, [user.uuid]);
+  h.onMessage({ type: 'result', subtype: 'success', session_id: SESSION });
+  await tick();
+  const ctx = events.find((e) => e.type === 'context');
+  assert.equal(ctx.context.used, 53483);
+  assert.equal(ctx.context.compactAt, 967000);
+  assert.ok(events.indexOf(ctx) > events.findIndex((e) => e.type === 'result'));
+});
+
+/** A chat with two finished turns; `disk` is the session on disk, filled in with the real uuids. */
+function twoTurns(engineOptions = {}) {
+  const disk = [];
+  const made = makeService({ engine: fakeEngine({ messages: disk, ...engineOptions }) });
+  const { service, engine, events } = made;
+  const { chat } = service.start({ prompt: 'one' });
+  const h = engine.opened[0];
+  h.onMessage({ type: 'system', subtype: 'init', session_id: SESSION });
+  h.onMessage({ type: 'assistant', uuid: 'a1', message: { content: [{ type: 'text', text: 'ok' }] } });
+  h.onMessage({ type: 'result', subtype: 'success', session_id: SESSION });
+  service.send(chat.id, 'two');
+  h.onMessage({ type: 'assistant', uuid: 'a2', message: { content: [{ type: 'text', text: 'ok' }] } });
+  h.onMessage({ type: 'result', subtype: 'success', session_id: SESSION });
+  const [u1, u2] = events.filter((e) => e.type === 'user').map((e) => e.uuid);
+  disk.push({ type: 'user', uuid: u1 }, { type: 'assistant', uuid: 'a1' }, { type: 'user', uuid: u2 }, { type: 'assistant', uuid: 'a2' });
+  return { ...made, chat, h, u1, u2, disk };
+}
+
+test('rewinding the conversation resumes at the entry before the message and leaves files alone', async () => {
+  const { service, engine, events, chat, h, u2 } = twoTurns();
+  const out = await service.rewind(chat.id, { uuid: u2 });
+  assert.equal(out.status, 200);
+  assert.equal(out.text, 'two');
+  assert.equal(out.files, null);
+  assert.deepEqual(h.rewinds, [], 'no file was touched');
+  assert.equal(h.closed, true);
+  const next = engine.opened[1];
+  assert.equal(next.options.resume, SESSION);
+  assert.equal(next.options.resumeSessionAt, 'a1');
+  const last = events.at(-1);
+  assert.deepEqual([last.type, last.uuid, last.files], ['rewound', u2, null]);
+  // The closed query ending must not stop the chat.
+  h.onEnd(null);
+  assert.equal(service.get(chat.id).state, 'idle');
+  // The rewound message cannot be rewound to again; the next message goes to the new query.
+  assert.equal((await service.rewind(chat.id, { uuid: u2 })).status, 400);
+  service.send(chat.id, 'two again');
+  assert.deepEqual(next.sent, ['two again']);
+});
+
+test('without the session on disk, rewind falls back to the entry tracked when the message was sent', async () => {
+  const { service, engine, chat, u2, disk } = twoTurns();
+  disk.length = 0;
+  assert.equal((await service.rewind(chat.id, { uuid: u2 })).status, 200);
+  assert.equal(engine.opened[1].options.resumeSessionAt, 'a1');
+});
+
+test('rewinding files too runs a dry run, then the real rewind, and reports the count', async () => {
+  const rewindResult = (uuid, opts) => (opts.dryRun ? { canRewind: true, filesChanged: ['C:\\ws\\a.txt', 'C:\\ws\\b.txt'], insertions: 3, deletions: 1 } : { canRewind: true, skippedLinks: 0 });
+  const { service, chat, h, u2 } = twoTurns({ rewindResult });
+  const preview = await service.rewindPreview(chat.id, u2);
+  assert.deepEqual(preview.preview, { canRewind: true, files: ['a.txt', 'b.txt'], insertions: 3, deletions: 1, error: null });
+  assert.deepEqual(h.rewinds, [[u2, true]], 'the preview changes nothing');
+  const out = await service.rewind(chat.id, { uuid: u2, files: true });
+  assert.equal(out.files, 2);
+  assert.deepEqual(h.rewinds, [[u2, true], [u2, true], [u2, false]]);
+});
+
+test('a file rewind that cannot run changes nothing, and files move only on an explicit true', async () => {
+  const { service, engine, chat, h, u2 } = twoTurns({ rewindResult: () => ({ canRewind: false, error: 'No file checkpoint for this message' }) });
+  const out = await service.rewind(chat.id, { uuid: u2, files: true });
+  assert.equal(out.status, 409);
+  assert.match(out.error, /nothing was changed/);
+  assert.equal(engine.opened.length, 1, 'the conversation was not rewound either');
+  assert.deepEqual(h.rewinds, [[u2, true]], 'only the dry run');
+  await service.rewind(chat.id, { uuid: u2, files: 'yes' });
+  assert.deepEqual(h.rewinds, [[u2, true]], 'a truthy value that is not true leaves files alone');
+});
+
+test('rewind waits for an idle chat, and rewinding to the first message starts afresh', async () => {
+  const { service, engine, chat, u1 } = twoTurns();
+  service.send(chat.id, 'three');
+  assert.equal((await service.rewind(chat.id, { uuid: u1 })).status, 409, 'a reply is running');
+  engine.opened[0].onMessage({ type: 'result', subtype: 'success', session_id: SESSION });
+  const out = await service.rewind(chat.id, { uuid: u1 });
+  assert.equal(out.status, 200);
+  assert.equal('resume' in engine.opened[1].options, false);
+  assert.equal(service.get(chat.id).sessionId, null);
+  assert.equal((await service.rewind(chat.id, { uuid: crypto.randomUUID() })).status, 400);
 });

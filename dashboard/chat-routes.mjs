@@ -187,6 +187,22 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
     return true;
   }
 
+  // Rewind (Phase 8): /rewind/preview only reads; /rewind changes files only when `files` is exactly true.
+  const rewindMatch = pathname.match(new RegExp(`^/api/chats/${CHAT_ID}/rewind(/preview)?$`));
+  if (method === 'POST' && rewindMatch) {
+    const body = await readJsonBody(req);
+    const uuid = String(body.uuid || '');
+    if (!/^[0-9a-f-]{36}$/i.test(uuid)) {
+      sendJson(res, 400, { error: 'That message id is not valid.' });
+      return true;
+    }
+    const result = rewindMatch[2]
+      ? await service.rewindPreview(rewindMatch[1], uuid)
+      : await service.rewind(rewindMatch[1], { uuid, files: body.files === true });
+    reply(sendJson, res, result);
+    return true;
+  }
+
   const actionMatch = pathname.match(new RegExp(`^/api/chats/${CHAT_ID}/(message|settings|interrupt|stop|hide|show)$`));
   if (method === 'POST' && actionMatch) {
     const [, chatId, action] = actionMatch;

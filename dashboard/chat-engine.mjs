@@ -49,12 +49,14 @@ export function createInputQueue() {
 }
 
 /** One user turn: plain text, or image blocks followed by the text when images were pasted. */
-export function userMessage(text, images = []) {
+export function userMessage(text, images = [], uuid = null) {
   const body = String(text || '');
-  if (!images || !images.length) return { type: 'user', message: { role: 'user', content: body }, parent_tool_use_id: null };
+  // The uuid names the message for a later rewind (rewindFiles, resumeSessionAt).
+  const id = uuid ? { uuid: String(uuid) } : {};
+  if (!images || !images.length) return { type: 'user', message: { role: 'user', content: body }, parent_tool_use_id: null, ...id };
   const content = images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }));
   if (body) content.push({ type: 'text', text: body });
-  return { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null };
+  return { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, ...id };
 }
 
 /**
@@ -76,7 +78,11 @@ export function engineFromSdk(sdk) {
         }
       })();
       return {
-        send: (text, images) => input.push(userMessage(text, images)),
+        send: (text, images, uuid) => input.push(userMessage(text, images, uuid)),
+        // 'summary' answers from the last response and local estimates, with no extra API call.
+        contextUsage: () => q.getContextUsage({ detail: 'summary' }),
+        // Needs enableFileCheckpointing; dryRun reports without touching a file.
+        rewindFiles: (uuid, opts) => q.rewindFiles(uuid, opts),
         interrupt: () => q.interrupt(),
         setModel: (model) => q.setModel(model),
         setPermissionMode: (mode) => q.setPermissionMode(mode),

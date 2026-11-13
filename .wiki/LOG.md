@@ -1527,3 +1527,13 @@
 - **Bubbles and images**: approval bubbles over Brommies that stand close together now stack instead of overlapping (`separateBubbles()`). A pasted image was sent live on both the first-message and follow-up routes, and the model read it.
 - **Memory**: a stopped chat is dropped from the service 10 minutes after it stops, and logged tool inputs keep at most 20,000 characters per string (`clipInput()`); the approval still runs the full input.
 - **Decision**: allow-for-session stays on offer for shell requests, including ones that reach outside the workspace (developer, 2026-11-14; E14 in the DASH-2 plan).
+
+---
+
+## [2026-11-14] extract | Dashboard chat panels: context ring, hook output and rewind (DASH-2 Phase 8)
+- **Actor**: IDE chat on `workflow/dash-2-later-tier` (cut from `main` @ `68d2bfa`).
+- **SDK check**: the pinned `@anthropic-ai/claude-agent-sdk@0.3.323` supplies all three features: `getContextUsage({ detail: 'summary' })`, `includeHookEvents` (`hook_response` messages, which a live probe showed cover the `.claude/settings.json` command hooks), and `enableFileCheckpointing` with `rewindFiles` plus `resumeSessionAt`. Notes in `.scratch/work/DASH-2/later-tier-sdk.md`.
+- **Decision**: the context ring turns yellow at 50% and red at 85%, and its popup shows the full breakdown with insights (developer, 2026-11-14, after two mockup rounds in `.scratch/work/DASH-2/mockup/later-tier.html`).
+- **Pages updated**: `.wiki/architecture/dashboard-chat-panels.md` (new section "Context, hook output and rewind (Phase 8)"; Known limits now lists the rewind limits instead of the unbuilt tier), its `INDEX.md` row, and `USAGE_GUIDE.md` item 9.
+- **Unverified**: a hook message carries no tool_use_id, so two parallel calls of the same tool could swap their hook text (callout on the page).
+- **Guards**: no hook, matcher or setting changed; the panels only read what the hooks print.
