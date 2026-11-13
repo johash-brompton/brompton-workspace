@@ -112,7 +112,7 @@ const READ_LIKE = new Set(['Read', 'Grep', 'Glob', 'LS', 'WebFetch', 'WebSearch'
 const DENIED = /(denied|blocked|not allowed|permission)/i;
 
 export function createTranscript() {
-  return { items: [], tools: {}, streaming: null, state: 'starting', sessionId: null, model: null, commands: [], pending: [], lastSeq: 0, result: null };
+  return { items: [], tools: {}, streaming: null, state: 'starting', sessionId: null, sessionIds: [], model: null, commands: [], pending: [], lastSeq: 0, result: null };
 }
 
 const withItem = (t, item) => ({ ...t, items: [...t.items, item] });
@@ -138,6 +138,7 @@ export function applyEvent(t, ev) {
       return {
         ...t,
         sessionId: ev.sessionId || t.sessionId,
+        sessionIds: withSessionId(t.sessionIds, ev.sessionId),
         model: ev.model || t.model,
         commands: [...new Set([...(ev.slashCommands || []), ...(ev.skills || [])].map(String))],
       };
@@ -188,10 +189,35 @@ export function applyEvent(t, ev) {
       return withItem(endStream(t), { kind: 'note', tone: 'error', text: String(ev.message || 'The chat failed.') });
     case 'result':
       if (ev.sessionId && !t.sessionId) t = { ...t, sessionId: ev.sessionId };
+      if (ev.sessionId) t = { ...t, sessionIds: withSessionId(t.sessionIds, ev.sessionId) };
       return { ...endStream(t), result: { isError: ev.isError, costUsd: ev.costUsd, durationMs: ev.durationMs, subtype: ev.subtype } };
     default:
       return t;
   }
+}
+
+/** Adds a session id to a chat's list once, keeping the order they arrived in. */
+export function withSessionId(list, id) {
+  const ids = Array.isArray(list) ? list : [];
+  return id && !ids.includes(String(id)) ? [...ids, String(id)] : ids;
+}
+
+// ---------- Office link (Phase 5) ----------
+//
+// A chat's Brommie is the telemetry agent whose id is the chat's SDK session id (spike-notes.md 3b), and
+// its helpers are the agents whose parentId is that id. A chat keeps every session id it has carried (the
+// one it resumed and each one the engine reported since), so the link holds across a resume whether or
+// not the engine keeps the id.
+
+/** The chat that owns an agent: its own chat for a lead, its lead's chat for a helper, else null. */
+export function chatForAgent(links, agentId, agents = []) {
+  if (!agentId) return null;
+  const agent = (Array.isArray(agents) ? agents : []).find((a) => a && a.id === agentId);
+  const ids = [agentId, agent?.parentId].filter(Boolean);
+  for (const link of Array.isArray(links) ? links : []) {
+    if (ids.some((id) => (link.sessionIds || []).includes(id))) return link.chatId;
+  }
+  return null;
 }
 
 /**

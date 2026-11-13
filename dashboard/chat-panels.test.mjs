@@ -6,6 +6,7 @@ import {
   createTranscript, applyEvent, viewItems, dotState, toolSummary, lineDiff, toolDiff, diffCounts,
   filterCommands, mergeCommands, groupHistory,
   requestRisk, workspaceRelative, bubbleQuestion, bubbleRequest, countdown, approvalKey,
+  withSessionId, chatForAgent,
 } from './public/office/chat-model.js';
 
 const VP = { w: 1400, h: 900 };
@@ -372,4 +373,34 @@ test('countdown and approval keys', () => {
   assert.equal(approvalKey('n', 'bubble'), 'deny');
   assert.equal(approvalKey('o', 'bubble'), 'open');
   assert.equal(approvalKey('1', 'bubble'), null);
+});
+
+// ---------- Office link (Phase 5) ----------
+
+test('a chat keeps every session id it has carried, so the Brommie link survives a resume', () => {
+  // A resumed chat starts with the id it resumed; the engine may report the same id or a new one.
+  let t = { ...createTranscript(), sessionId: 'old-1', sessionIds: ['old-1'] };
+  t = applyEvent(t, { seq: 1, type: 'init', sessionId: 'old-1' });
+  assert.deepEqual(t.sessionIds, ['old-1']);
+  t = applyEvent(t, { seq: 2, type: 'init', sessionId: 'new-2' });
+  t = applyEvent(t, { seq: 3, type: 'result', sessionId: 'new-2' });
+  assert.deepEqual(t.sessionIds, ['old-1', 'new-2']);
+  assert.equal(t.sessionId, 'new-2');
+  const links = [{ chatId: 'chat-a', sessionIds: t.sessionIds }, { chatId: 'chat-b', sessionIds: ['other'] }];
+  assert.equal(chatForAgent(links, 'old-1'), 'chat-a');
+  assert.equal(chatForAgent(links, 'new-2'), 'chat-a');
+  const same = ['a'];
+  assert.equal(withSessionId(same, null), same); // no id, no new array
+  assert.equal(withSessionId(same, 'a'), same);
+  assert.deepEqual(withSessionId(undefined, 'x'), ['x']);
+});
+
+test('a helper Brommie leads to its lead chat; an agent with no panel leads nowhere', () => {
+  const links = [{ chatId: 'chat-a', sessionIds: ['lead-a'] }, { chatId: 'chat-b', sessionIds: ['lead-b'] }];
+  const agents = [{ id: 'lead-a' }, { id: 'help-1', parentId: 'lead-a' }, { id: 'help-2', parentId: 'lead-b' }, { id: 'desk-chat' }];
+  assert.equal(chatForAgent(links, 'help-1', agents), 'chat-a');
+  assert.equal(chatForAgent(links, 'help-2', agents), 'chat-b');
+  assert.equal(chatForAgent(links, 'desk-chat', agents), null); // a Desktop chat keeps its robot menu
+  assert.equal(chatForAgent(links, null, agents), null);
+  assert.equal(chatForAgent([], 'lead-a', agents), null);
 });

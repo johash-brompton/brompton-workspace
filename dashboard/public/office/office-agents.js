@@ -153,6 +153,22 @@ export function separation(p, others, radius = 0.9, strength = 1.2) {
   return { x, z };
 }
 
+/**
+ * Which Brommies a focused chat panel lights up (DASH-2 Phase 5): its lead, whose id is one of the chat's
+ * session ids, and every helper whose parent is one of them. Empty sets when no panel is focused.
+ */
+export function highlightFor(agents, sessionIds) {
+  const ids = new Set((Array.isArray(sessionIds) ? sessionIds : []).filter(Boolean));
+  const lead = new Set(), helpers = new Set();
+  if (!ids.size) return { lead, helpers };
+  for (const a of Array.isArray(agents) ? agents : []) {
+    if (!a?.id) continue;
+    if (a.parentId) { if (ids.has(a.parentId)) helpers.add(a.id); }
+    else if (ids.has(a.id)) lead.add(a.id);
+  }
+  return { lead, helpers };
+}
+
 /** One line per hover card field. Never prompt text: the server only sends structural summaries. */
 export function agentCard(agent) {
   const a = agent || {};

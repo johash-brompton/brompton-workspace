@@ -10,6 +10,10 @@
 // without ever taking it while you type.
 //
 // Safety: model text only reaches the page through chat-markdown.js (escaped first) or textContent.
+// Office link (Phase 5): the focused panel lights its Brommie and helpers (`chat-focus`), a click on a
+// Brommie that has a panel opens that panel (`office-agent-click`), and Locate asks the Office camera to
+// follow the chat's Brommie (`office-follow-agent`). All three are window events keyed by session id.
+//
 // Frame budget: panels never touch the 3D canvas; transcript updates are batched to one per frame,
 // and a closed panel has no DOM.
 
@@ -19,9 +23,10 @@ import {
   createPanels, openPanel, closePanel, removePanel, focusPanel, movePanel, reorderPanel, renamePanel,
   createTranscript, applyEvent, viewItems, dotState, toolSummary, toolDiff, diffCounts,
   filterCommands, mergeCommands, groupHistory, PANEL_DEFAULT,
-  requestRisk, countdown, approvalKey, bubbleRequest,
+  requestRisk, countdown, approvalKey, bubbleRequest, withSessionId, chatForAgent,
 } from './chat-model.js';
 import { createBubbles } from './chat-bubbles.js';
+import { setCover } from './office-anchors.js';
 
 const host = document.getElementById('view-office');
 const HISTORY_ID = 'history';
@@ -164,6 +169,7 @@ function setPanels(next) {
     v.el.classList.toggle('focused', panels.front === id);
   }
   renderTray();
+  renderFocus();
 }
 
 function show(id) {
@@ -199,11 +205,19 @@ function openHistory() {
   show(HISTORY_ID);
 }
 
+/** A transcript for a chat the server reported, carrying the session id it already knows (a resume). */
+function seeded(summary) {
+  const t = { ...createTranscript(), state: summary.state };
+  return summary.sessionId ? { ...t, sessionId: summary.sessionId, sessionIds: [String(summary.sessionId)] } : t;
+}
+
 function trackChat(summary, { open = false } = {}) {
   let c = chats.get(summary.id);
   if (!c) {
-    c = { t: { ...createTranscript(), state: summary.state }, title: summary.title || '', draft: false, error: null, history: [] };
+    c = { t: seeded(summary), title: summary.title || '', draft: false, error: null, history: [] };
     chats.set(summary.id, c);
+  } else if (summary.sessionId) {
+    c.t = { ...c.t, sessionId: c.t.sessionId || summary.sessionId, sessionIds: withSessionId(c.t.sessionIds, summary.sessionId) };
   }
   if (summary.title && !c.title) c.title = summary.title;
   if (!panels.panels[summary.id]) {
@@ -227,6 +241,70 @@ function flush() {
   dirty.clear();
   renderTray();
   renderApprovals();
+  renderFocus();
+}
+
+// ---------- Office link: focus highlight, Brommie click, Locate ----------
+
+// The focused chat is the front panel while the developer is working in the panels. A pointer press
+// anywhere else (the Office floor, another view's control) blurs it, and the highlight clears.
+let panelsActive = false;
+let focusKey = '';
+function focusedChat() {
+  const id = panels.front;
+  if (!panelsActive || !id || !panels.panels[id]?.open) return null;
+  const c = chats.get(id);
+  return c && !c.draft && id !== HISTORY_ID ? { chatId: id, sessionIds: c.t.sessionIds } : null;
+}
+function renderFocus() {
+  const f = focusedChat();
+  const key = f ? `${f.chatId}|${f.sessionIds.join(',')}` : '';
+  if (key === focusKey) return;
+  focusKey = key;
+  window.dispatchEvent(new CustomEvent('chat-focus', { detail: { chatId: f?.chatId || null, sessionIds: f?.sessionIds || [] } }));
+}
+document.addEventListener('pointerdown', (ev) => {
+  const inPanel = Boolean(ev.target?.closest?.('#view-office .chat-win, #view-office .chat-tray, #view-office .chat-bubble'));
+  if (inPanel === panelsActive) return;
+  panelsActive = inPanel;
+  renderFocus();
+}, true);
+layer.addEventListener('focusin', (ev) => {
+  if (!ev.target.closest('.chat-win')) return;
+  panelsActive = true;
+  renderFocus();
+});
+
+// The Office camera keeps a followed Brommie clear of the open panels (office-anchors.js).
+setCover(() => {
+  const left = host?.getBoundingClientRect().left || 0;
+  return Object.values(panels.panels).filter((p) => p.open).map((p) => ({ left: left + p.rect.x, width: p.rect.w }));
+});
+
+const links = () => [...chats].filter(([id, c]) => !c.draft && id !== HISTORY_ID && c.t.state !== 'stopped').map(([chatId, c]) => ({ chatId, sessionIds: c.t.sessionIds }));
+
+// The Office asks before opening a Brommie's robot menu: a Brommie whose chat has a panel opens that
+// panel instead, and `handled` tells the Office to skip the menu.
+window.addEventListener('office-agent-click', (ev) => {
+  const d = ev.detail || {};
+  const chatId = chatForAgent(links(), d.agentId, d.parentId ? [{ id: d.agentId, parentId: d.parentId }] : []);
+  if (!chatId) return;
+  d.handled = chatId;
+  panelsActive = true;
+  show(chatId);
+});
+
+function locateBrommie(id) {
+  const c = chats.get(id);
+  if (!c) return;
+  const ask = { sessionIds: c.t.sessionIds, found: false };
+  window.dispatchEvent(new CustomEvent('office-follow-agent', { detail: ask }));
+  if (ask.found) return;
+  const body = views.get(id)?.el.querySelector('.chat-win-body');
+  if (!body || body.querySelector('.chat-note.locate')) return;
+  const note = h('div', { class: 'chat-note locate', role: 'status', text: 'No Brommie for this chat yet. It appears once the chat runs a turn.' });
+  body.prepend(note);
+  setTimeout(() => note.remove(), 4000);
 }
 
 // ---------- Approvals: bubbles, lamp, answers and Alt+A ----------
@@ -365,9 +443,10 @@ function buildPanel(id) {
   const dot = h('span', { class: 'chat-dot' });
   const title = h('span', { class: 'chat-win-title' });
   const modelChip = h('span', { class: 'chat-chip-mono hidden' });
+  const locateBtn = h('button', { type: 'button', class: 'chat-icon chat-locate', 'aria-label': "Show this chat's Brommie in the Office", title: 'Follow its Brommie', onclick: () => locateBrommie(id) }, '⌖');
   const stopBtn = h('button', { type: 'button', class: 'chat-btn chat-stop', title: 'End this chat. Closing the panel does not.', onclick: () => stop(id) }, 'Stop');
   const closeBtn = h('button', { type: 'button', class: 'chat-icon', 'aria-label': 'Close panel. The chat keeps running.', title: 'Close. The chat keeps running.', onclick: () => hide(id) }, '✕');
-  const head = h('header', { class: 'chat-win-head' }, dot, title, modelChip, h('span', { class: 'chat-spacer' }), stopBtn, closeBtn);
+  const head = h('header', { class: 'chat-win-head' }, dot, title, modelChip, h('span', { class: 'chat-spacer' }), c.draft || id === HISTORY_ID ? null : locateBtn, stopBtn, closeBtn);
   const body = h('div', { class: 'chat-win-body' });
   const grip = h('div', { class: 'chat-resize', 'aria-hidden': 'true' });
   el.append(head, body, grip);
@@ -809,7 +888,7 @@ async function startChat(draftId, text, errEl) {
   try {
     const res = await api('/api/chats', { method: 'POST', body: { prompt: text, title: text.slice(0, 80) } });
     const summary = res.chat || res.focus;
-    const live = { t: { ...createTranscript(), state: summary.state }, title: summary.title || text.slice(0, 80), draft: false, error: null, history: [] };
+    const live = { t: seeded(summary), title: summary.title || text.slice(0, 80), draft: false, error: null, history: [] };
     // Events may already have arrived on the stream before this reply; keep them.
     const early = chats.get(summary.id);
     if (early) live.t = early.t;
