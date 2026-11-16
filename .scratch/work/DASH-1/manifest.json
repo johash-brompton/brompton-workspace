@@ -18,7 +18,7 @@
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phase 3 built; 60 fps check open, then Phase 4 or 5 (see plan.md)",
+  "implementationPhase": "Phases 1, 2, 3, 5, 6 merged; redesign v2 planned as Phases 8 to 13, start with the Phase 8 mockup (see plan.md)",
   "lastUpdated": "2026-11-13",
   "artifacts": {
     "brief": ".scratch/work/DASH-1/brief.md",
