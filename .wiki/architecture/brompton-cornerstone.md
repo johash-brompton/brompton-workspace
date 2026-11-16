@@ -10,6 +10,7 @@ tickets:
   - "[[BS-268]]"
   - "[[BS-1189]]"
   - "[[BS-3795]]"
+  - "[[BS-4021]]"
 systems:
   - "[[Adyen]]"
   - "[[BigCommerce]]"
@@ -144,3 +145,19 @@ Merged to `dev` as `8f8f586d` (`[BS-1189] - Add fetchpriority high to checkout h
 > The dev-store before-and-after LCP medians (`lcp-measurement-plan.md` §5.2) are not recorded, and the one Lighthouse run moved simulated mobile LCP by 8 ms. Treat any LCP improvement from `fetchpriority="high"` as unmeasured until those medians exist.
 
 Subscription country matching and address-fill retry, updated 2026-11-07 (BS-3795 auto-sync), `brompton-cornerstone` @ `8f8f586d`. Jira shows BS-3795 Released in v25.42.0 through PRs #184 (`7c4cd041`) and #187 (`e508ee6a`), which fixed the German subscription step and did not add the `iso3` lookup change an earlier brief proposed. `localizedCountryName` and `displayedCountryMatches` (`assets/js/theme/custom/subscriptionValidate.js:3-20`) match a shipping-summary country by its English name or its browser-language name, and `assets/js/theme/checkout.js:309,361,369,398` call them. `queueSubscriptionAddressFill` (`checkout.js:153-176`, `subscriptionValidate.js:73-117`) retries the address fill up to 10 times, 150 ms apart, until the country and province options exist; a new `subscriptionValidate.spec.js` covers it. The `iso3` lookups are unchanged (`checkout.js:131`, `subscriptionValidate.js:29,83`), `limitShippingCountries` is now at `checkout.js:327`, and `lang/de.json` `checkout` still holds only `title`. The Austria half of BS-3795 has no recorded fix, because neither PR touches the country list, so it stays an open PO question.
+
+---
+
+## 7. CI and Node runtime (BS-4021)
+
+Verified on `origin/dev` @ `273d9693` (`2026-11-16`, BS-4021 recon; local `dev` was `25dff781`, so every line below was read with `git show origin/dev:<path>`). The rest of this page keeps its own verification notes; this section does not re-verify them, so the frontmatter `verifiedCommit` stays as it was.
+
+The theme itself runs on BigCommerce's servers, so customers never reach our Node version. Node only matters on the GitHub Actions runners that lint, test, bundle, and push the theme. Two workflows pin it: `pull_request_review.yml:18` and `pull_request_push_bigcommerce.yml:69` both set `matrix.node: [16.x]` for `actions/setup-node@v4`, install `@bigcommerce/stencil-cli@7.1.0` globally, then run `npm ci`, `npx grunt check` (ESLint, `jest`, Stylelint through `grunt/aliases.yml:1-11` and `grunt/run.js:1-8`), and `npx stencil bundle --name bundle` (`pull_request_review.yml:18-47`, `pull_request_push_bigcommerce.yml:69-103`). The Teams notify step runs `node .github/scripts/teams-card.mjs` without `setup-node` (`pull_request_push_bigcommerce.yml:140`, `trivy.yml:168`), so it uses whatever Node the `ubuntu-latest` image ships.
+
+Nothing else pins Node. `package.json` has no `engines` or `volta` field (`package.json:1-78`), and there is no `.nvmrc`, `.node-version`, `.npmrc`, or Dockerfile at the repo root. The two upstream examples under `.github/workflow-examples/` still say `node: [14.x]` with `setup-node@v2-beta` and an unpinned `stencil-cli` (`automatic_deployment_production.yml:15-35`, `poll_for_changed_configuration.yml:20-40`); no trigger runs them. `README.md:115-117` still tells developers the lockfile was made with Node 10 and npm 6.11.3, but `package-lock.json` is `lockfileVersion: 3` (`package-lock.json:4`), which only npm 7 or later writes, so that README note is stale.
+
+Engine ranges that matter for a Node upgrade (registry metadata checked with `npm view` on `2026-11-16`, not a test run): Stencil CLI `7.1.0` declares `node >=16.0.0 <19.0.0` and `npm >=8.0.0 <10.0.0`. Stencil CLI 8.x declares `node >=18`, 9.0.0 to 9.1.0 declare `>=20`, and 9.2.0 and 10.x declare `>=24`. In the lockfile, `@bigcommerce/stencil-utils` `6.13.0` declares `node >=14.0.0 <15.0.0` and is the only one of 1,810 locked packages that excludes Node 20 and 22 (it already excludes 16, and `npm ci` only warns because no `engine-strict` is set). `stencil-utils` 6.18.0 and later declare `>=18`, and 6.21.0 and later declare `>=20`. `playwright` and `playwright-core` `1.52.0` (pulled in as a peer of `@axe-core/playwright`) declare `>=18`, so Node 16 already gets engine warnings for them. Build tooling in the lockfile is webpack `5.75.0`, webpack-cli `4.5.0`, jest `27.2.2` with babel-jest `25.5.1`, ESLint `4.19.1`, Stylelint `13.13.1`, Lighthouse `8.5.1`; there is no `node-sass` or `sass`.
+
+History: Node went 12 to 14 upstream (`6d429019`, 2022-05-04), then 14 to 16 in `e5742b0b` (MAR-740, 2023-03-31). `d364c992` (MAR-1363, 2024-03-18) moved the actions to v4 but left Node at 16. No later commit touches the Node line. The CVE-driven plan to move to 22 is Ticket 3 in `.scratch/work/SEC-CVE-2026-111497/jira-tech-analysis.md`. The Node line per component is tracked in [runtime-versions.md](../invariants/runtime-versions.md).
+
+> [!unverified] Whether Stencil CLI 7.1.0 actually runs `stencil bundle` and `stencil push` on Node 20 or 22, despite its `<19` engine range, has not been tested (2026-11-16)
