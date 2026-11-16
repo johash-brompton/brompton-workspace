@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DASH-3 Phase 5 mockup: see the subagents (version 3)</title>
+<!--
+  DASH-3 Phase 5 mockup, version 3 (2026-11-16).
+  v1 (rejected): subagents in a section inside the panel.
+  v2 (rejected): glass tabs on the panel's edge, but a subagent's view still slid over the main transcript,
+  and the Agent cards in the transcript carried live subagent lines.
+  v3: nothing about a subagent's work appears in the main panel. Each subagent is a glass tab joined to the
+  panel's left edge by the bridge from ref-connector-style.png. Clicking a tab grows that tab, animated, into
+  the subagent's own panel (prompt, steps, files, report, its approval asks), still joined by the same bridge.
+  Built on the real panel CSS and class names; only the <style> rules are new. Static, no server. The bar at
+  the bottom switches cases and is not part of the design. Data is shaped like the live probe (sdk-notes.md §10).
+-->
+<link rel="stylesheet" href="../../../../dashboard/public/styles.css" />
+<link rel="stylesheet" href="../../../../dashboard/public/office/office.css" />
+<link rel="stylesheet" href="../../../../dashboard/public/office/chat-panels.css" />
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; }
+#view-office { position: fixed; inset: 0; display: block; }
+
+/* Mockup furniture, not part of the design. The backdrop stands in for the 3D office. */
+.mock-backdrop { position: absolute; inset: 0; background: radial-gradient(120% 90% at 35% 70%, #3a4256 0%, #262c3a 45%, #171a22 100%); }
+[data-theme="light"] .mock-backdrop { background: radial-gradient(120% 90% at 35% 70%, #e9edf3 0%, #d7dde7 50%, #c4ccd8 100%); }
+.mock-notes { position: absolute; left: 24px; top: 16px; width: min(400px, calc(100vw - 1000px)); color: var(--text-secondary); font: 12px/1.5 var(--font-sans); z-index: 1; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface); border: 1px dashed var(--border-strong); }
+.mock-notes h1 { font-size: 14px; color: var(--text-primary); margin: 0 0 6px; }
+.mock-notes li { margin-bottom: 4px; }
+.mock-notes code { font: 11.5px var(--font-mono); }
+.mock-bar { position: fixed; bottom: 10px; left: 24px; z-index: 90; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px dashed var(--border-strong); border-radius: 8px; background: var(--bg-surface); font: 11px var(--font-sans); max-width: calc(100vw - 48px); }
+.mock-bar button { border: 1px solid transparent; background: none; border-radius: 6px; padding: 2px 8px; cursor: pointer; color: var(--text-secondary); font: inherit; }
+.mock-bar button.on { border-color: var(--accent-primary); color: var(--accent-text); }
+.mock-bar span { color: var(--text-muted); padding: 2px 4px; }
+#view-office .chat-layer { --win-w: 460px; }
+.mock-win { top: 16px; right: 24px; width: var(--win-w); bottom: 16px; }
+
+/* Phase 3 profile strip, copied from the shipped CSS so the header area reads true. */
+#view-office .chat-pf-strip { display: flex; gap: 7px; align-items: center; width: 100%; padding: 3px 10px 3px 12px; border: 0; border-bottom: 1px solid var(--inner-line); background: var(--accent-soft); text-align: left; font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; }
+#view-office .chat-pf-strip .ic, #view-office .chat-pf-strip b { color: var(--accent-text); font-weight: 600; flex: none; }
+#view-office .chat-pf-strip .ic { font-size: 10px; }
+#view-office .chat-pf-strip .tk { font: 11px var(--font-mono); flex: none; }
+#view-office .chat-pf-strip .lim { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
+#view-office .chat-pf-strip .n { margin-left: auto; font: 11px var(--font-mono); flex: none; display: flex; gap: 6px; }
+#view-office .chat-pf-strip .n .ok { color: var(--green); } #view-office .chat-pf-strip .n .ask { color: var(--amber); }
+
+/* NEW: the dock. A sibling of the panel in .chat-layer, pinned to the panel's left edge and following it.
+   Each row is ONE element (tab + bridge) cut by a clip-path and filled with the panel's own glass and blur.
+   Opening a row animates its width, height and clip-path together; the path keeps the same commands at every
+   size, so the browser interpolates it and the bridge stays fixed at the header line. */
+#view-office .dock { position: absolute; top: 112px; right: calc(24px + var(--win-w) - 1px); bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 3; pointer-events: none; }
+#view-office .dock-row { --ease: cubic-bezier(.2, .8, .2, 1); position: relative; flex: none; display: flex; flex-direction: column; pointer-events: auto; box-sizing: border-box; padding-right: 16px; overflow: hidden;
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  transition: width .32s var(--ease), height .32s var(--ease), clip-path .32s var(--ease); }
+#view-office .dock-row.open { z-index: 2; }
+#view-office .dock-row:not(.open):hover { box-shadow: inset 0 0 0 999px var(--bg-hover); }
+@media (prefers-reduced-motion: reduce) { #view-office .dock-row { transition: none; } #view-office .sub-body { transition: none !important; } }
+#view-office .dock-tab { flex: none; display: grid; grid-template-columns: 12px auto minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 0 7px; align-items: center; height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text-primary); text-align: left; cursor: pointer; font: 12px var(--font-sans); }
+#view-office .dock-row.open .dock-tab { grid-template-columns: 12px auto minmax(0, 1fr) auto 22px; border-bottom: 1px solid var(--inner-line); }
+#view-office .dock-tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-text); justify-self: center; }
+#view-office .dock-tab.working .dot { animation: dock-pulse 1.6s ease-in-out infinite; }
+#view-office .dock-tab.waiting .dot { background: var(--amber); animation: dock-pulse 1s ease-in-out infinite; }
+#view-office .dock-tab.done .dot { background: none; color: var(--green); width: auto; height: auto; font-size: 11px; line-height: 1; }
+#view-office .dock-tab.done .dot::before { content: '✓'; }
+#view-office .dock-tab.error .dot { background: var(--red); }
+#view-office .dock-tab .ty { font-weight: 600; white-space: nowrap; }
+#view-office .dock-tab .bg { font-weight: 400; font-size: 10.5px; color: var(--text-muted); margin-left: 4px; }
+#view-office .dock-tab .task { grid-column: 3 / 5; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+#view-office .dock-tab .meta { grid-row: 2; grid-column: 4; font: 10.5px var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+#view-office .dock-tab .now { grid-row: 2; grid-column: 2 / 4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--text-muted); }
+#view-office .dock-tab .x { display: none; grid-row: 1 / 3; grid-column: 5; color: var(--text-muted); font-size: 13px; text-align: center; }
+#view-office .dock-row.open .dock-tab .x { display: block; }
+#view-office .dock-tab.waiting .now { color: var(--amber); }
+#view-office .dock-tab.error .now { color: var(--red); }
+#view-office .dock-row.more .dock-tab, #view-office .dock-row.done-fold .dock-tab { height: 28px; grid-template-columns: 12px 1fr; color: var(--text-secondary); }
+@keyframes dock-pulse { 50% { opacity: .35; } }
+
+/* NEW: the subagent's own panel body, inside the expanded row. Fades in once the row has grown. */
+#view-office .sub-body { flex: 1; min-height: 0; display: flex; flex-direction: column; opacity: 0; transition: opacity .16s ease; }
+#view-office .dock-row.open .sub-body { opacity: 1; transition-delay: .2s; }
+#view-office .sub-scroll { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+#view-office .sub-scroll > * { flex: none; }
+#view-office .sub-sec { color: var(--text-muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+#view-office .sub-prompt { border: 1px solid var(--inner-line); border-radius: var(--radius); background: var(--inner); font-size: 12px; }
+#view-office .sub-prompt summary { padding: 5px 10px; cursor: pointer; color: var(--text-secondary); }
+#view-office .sub-prompt p { margin: 0; padding: 0 10px 8px; color: var(--text-primary); white-space: pre-wrap; }
+#view-office .sub-files { display: flex; flex-wrap: wrap; gap: 4px; }
+#view-office .sub-files code { font: 11px var(--font-mono); background: var(--inner-code); border: 1px solid var(--inner-line); border-radius: 5px; padding: 1px 6px; }
+#view-office .sub-report { border: 1px solid color-mix(in srgb, var(--green) 35%, transparent); border-radius: var(--radius); padding: 8px 10px; font-size: 12.5px; background: var(--inner); }
+#view-office .sub-report.live { border-color: var(--inner-line); color: var(--text-muted); font-style: italic; }
+#view-office .sub-body .chat-pending { padding: 0 10px 10px; }
+
+/* NEW: the lead's Agent call in the main transcript is one plain line; the helper's work stays in its tab. */
+#view-office .chat-tool-row .to-tab { margin-left: auto; color: var(--accent-text); font-size: 11px; white-space: nowrap; }
+
+/* NEW: Office helper tag and caption (DOM overlay above the 3D stage; no new geometry per frame). */
+.mock-stage { position: absolute; left: 24px; top: 230px; width: min(560px, calc(100vw - 1000px)); height: 330px; border: 1px dashed var(--border-strong); border-radius: 12px; overflow: hidden; }
+.mock-stage .floor { position: absolute; inset: 40% 0 0; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.08) 46px 47px); }
+.mock-stage .who { position: absolute; border-radius: 50%; background: var(--accent-text); box-shadow: 0 6px 0 -2px rgba(0,0,0,.25); }
+.mock-stage .who.lead { width: 44px; height: 44px; left: 120px; top: 190px; }
+.mock-stage .who.h1 { width: 24px; height: 24px; left: 250px; top: 220px; opacity: .9; }
+.mock-stage .who.h2 { width: 24px; height: 24px; left: 330px; top: 160px; opacity: .9; }
+.mock-stage svg.tether { position: absolute; inset: 0; pointer-events: none; }
+.helper-tag { position: absolute; display: flex; align-items: center; transform: translate(-6px, -100%); font: 11.5px var(--font-sans); color: var(--text-primary); cursor: pointer; }
+.helper-tag .nm, .helper-tag .cap { background: rgba(18, 20, 24, .78); }
+[data-theme="light"] .helper-tag .nm, [data-theme="light"] .helper-tag .cap { background: rgba(255, 255, 255, .8); }
+.helper-tag .nm { padding: 2px 8px; border-radius: 7px; font-weight: 600; white-space: nowrap; }
+.helper-tag svg { width: 12px; height: 22px; color: rgba(18, 20, 24, .78); flex: none; }
+[data-theme="light"] .helper-tag svg { color: rgba(255, 255, 255, .8); }
+.helper-tag .cap { max-width: 200px; padding: 3px 9px; border-radius: 9px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div id="view-office" class="view-panel active">
+  <div class="mock-backdrop"></div>
+
+  <div class="mock-notes" id="notes">
+    <h1>DASH-3 Phase 5: see the subagents (version 3)</h1>
+    <ul>
+      <li><b>Nothing about a helper's work in the main panel.</b> The lead's Agent call is one plain line ("Explore · Find mapSdkMessage, in its tab ›"). No live lines, no nested steps, no slide-over view, no helper asks.</li>
+      <li><b>Tabs on the panel</b>: each helper is a glass tab joined to the panel's left edge by the bridge from <code>ref-connector-style.png</code>. It shows type, task, live line, steps and time, and state: working, waiting for you (amber), done (✓), error (red). "bg" marks a background helper.</li>
+      <li><b>Click a tab and it grows</b>, animated, into that helper's own panel: prompt, every step, files touched, report. The bridge stays fixed at the header line, so the panel stays joined to the main one. The tabs below slide down. Click the header, ✕ or Esc to fold it back. One helper open at a time.</li>
+      <li><b>A helper's ask lives in its own panel.</b> Its tab turns amber, the main header dot turns amber, and the panel opens on its own the first time it asks, so a timed ask is never missed. (Your call: auto-open, or amber only.)</li>
+      <li>Tabs follow the panel when dragged and flip to the right edge at the left of the screen. Past four, "+N more"; finished helpers fold into "N done" after the lead's next turn.</li>
+    </ul>
+  </div>
+
+  <div class="mock-stage hidden" id="stage">
+    <div class="floor"></div>
+    <svg class="tether" viewBox="0 0 560 330" preserveAspectRatio="none"><path d="M142 212 Q200 250 262 232" stroke="var(--accent-text)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="3 4" fill="none"/><path d="M142 212 Q240 150 342 172" stroke="var(--accent-text)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="3 4" fill="none"/></svg>
+    <div class="who lead" title="Lead Brommie (the real 3D model in the dashboard)"></div>
+    <div class="who h1"></div>
+    <div class="who h2"></div>
+    <div class="helper-tag" style="left:262px; top:216px" data-open="explore"><span class="nm">Explore</span><svg viewBox="0 0 12 22" class="tb"></svg><span class="cap">Reading dashboard\chat-service.mjs</span></div>
+    <div class="helper-tag" style="left:342px; top:156px" data-open="gp"><span class="nm">General</span><svg viewBox="0 0 12 22" class="tb"></svg><span class="cap">Finding .cursor/skills/*/SKILL.md</span></div>
+  </div>
+
+  <div class="chat-layer" id="layer">
+    <div class="dock" id="dock" role="group" aria-label="Subagents of this chat"></div>
+    <section class="chat-win focused mock-win" id="win" role="dialog" aria-label="Refine BS-3800">
+      <header class="chat-win-head">
+        <span class="chat-dot run" id="hdot"></span>
+        <span class="chat-win-title">Refine BS-3800 store finder radius</span>
+        <button type="button" class="chat-ctx" aria-label="Context window 41 percent">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="fill" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="29.66"/></svg><span>41%</span>
+        </button>
+        <span class="chat-chip-mono">Opus 5.5 · high</span>
+        <span class="chat-spacer"></span>
+        <button type="button" class="chat-icon chat-locate" aria-label="Show this chat's Brommie in the Office">⌖</button>
+        <button type="button" class="chat-btn chat-stop">Stop</button>
+        <button type="button" class="chat-icon" aria-label="Close panel. The chat keeps running.">✕</button>
+      </header>
+      <div class="chat-pf-strip"><span class="ic">◆</span><b>Refine story</b><span class="tk">BS-3800</span><span class="lim">writes .wiki/ and .scratch/work/ without asking</span><span class="n"><span class="ok">4</span> <span class="ask">1</span></span></div>
+      <div class="chat-win-body">
+        <div class="chat-transcript" role="region" aria-label="Transcript">
+          <div class="chat-drawn" id="main"></div>
+        </div>
+        <div class="chat-composer">
+          <textarea rows="1" aria-label="Message" placeholder="Reply, type / for skills, @ for files"></textarea>
+          <div class="chat-composer-foot">
+            <div class="chat-switcher">
+              <select class="chat-select" aria-label="Model"><option>Opus 5.5</option></select>
+              <select class="chat-select" aria-label="Effort"><option>high effort</option></select>
+              <select class="chat-select" aria-label="Permission mode"><option>Ask</option><option>Plan</option></select>
+            </div>
+            <span class="chat-spacer"></span>
+            <button type="button" class="chat-send" aria-label="Send">↑</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="mock-bar" id="bar">
+  <span>Case</span>
+  <button data-case="two" class="on">A. Two helpers working</button>
+  <button data-case="open">B. Open a helper</button>
+  <button data-case="ask">C. A helper asks</button>
+  <button data-case="idle">D. Lead idle, helper still working</button>
+  <button data-case="many">E. Six helpers</button>
+  <button data-case="office">F. Office helpers</button>
+  <button data-case="narrow">G. Narrow panel</button>
+  <button data-case="none">H. No subagents</button>
+  <span>|</span>
+  <button id="theme">Light / dark</button>
+</div>
+
+<script>
+// One outline for a row of width W+B and height H: a rounded box plus a bridge on its right edge whose neck
+// is centred at y = NECK_Y (the header line), with four concave fillets. Same commands at every size, so a
+// CSS transition interpolates it.
+const B = 16, NECK_Y = 22;
+function rowShape(W, H, r = 11, n = 12, f = 5) {
+  const a = NECK_Y - n / 2, b = NECK_Y + n / 2, X = W + B;
+  return `M${r},0 L${W - r},0 Q${W},0 ${W},${r} L${W},${a - f} Q${W},${a} ${W + f},${a} L${X - f},${a} Q${X},${a} ${X},${a - f} L${X},${b + f} Q${X},${b} ${X - f},${b} L${W + f},${b} Q${W},${b} ${W},${b + f} L${W},${H - r} Q${W},${H} ${W - r},${H} L${r},${H} Q0,${H} 0,${H - r} L0,${r} Q0,0 ${r},0 Z`;
+}
+const CLOSED_W = 252, OPEN_W = 400, OPEN_H = 520;
+function size(row, W, H) {
+  row.style.width = `${W + B}px`;
+  row.style.height = `${H}px`;
+  row.style.clipPath = `path('${rowShape(W, H)}')`;
+}
+document.querySelectorAll('.helper-tag .tb').forEach((s) => { s.innerHTML = '<path fill="currentColor" d="M0,4 Q0,8 4,8 L8,8 Q12,8 12,4 L12,18 Q12,14 8,14 L4,14 Q0,14 0,18 Z"/>'; });
+
+const HELPERS = {
+  explore: { ty: 'Explore', task: 'Find mapSdkMessage in dashboard', now: 'Reading dashboard\\chat-service.mjs', steps: 2, time: '6 s', state: 'working', bg: false,
+    prompt: 'Use Grep to find where mapSdkMessage is defined in dashboard/ and read 20 lines around it. Report the file and line.',
+    log: [['Grep', 'mapSdkMessage  dashboard/', '9 hits'], ['Read', 'dashboard/chat-service.mjs:490-530', '41 lines']] },
+  gp: { ty: 'General', task: 'List skill folders and read SKILL.md heads', now: 'Finding .cursor/skills/*/SKILL.md', steps: 1, time: '3 s', state: 'working', bg: true,
+    prompt: 'Use Glob and Read to list the skill folders under .cursor/skills/ and read the first 5 lines of three SKILL.md files, then reply with the three skill names.',
+    log: [['Glob', '.cursor/skills/*/SKILL.md', '19 files'], ['Read', '.cursor/skills/bearings/SKILL.md', '5 lines'], ['Read', '.cursor/skills/capture/SKILL.md', '5 lines'], ['Read', '.cursor/skills/grill-ticket/SKILL.md', '5 lines']] },
+  x1: { ty: 'blast-radius-auditor', task: 'Storefront impact of the radius change', now: 'Checking storefronts.config.ts for 11 markets', steps: 12, time: '1 m 20 s', state: 'working', bg: true, prompt: '…', log: [] },
+  x2: { ty: 'Explore', task: 'Find radius tests', now: 'Failed: the spec folder moved', steps: 3, time: '9 s', state: 'error', prompt: '…', log: [] },
+};
+
+const askCard = () => `<div class="chat-ask tier-write" role="group" aria-label="Approval request from the General helper">
+  <div class="chat-ask-title"><span class="chat-tag write">Write</span><span>Write a file</span><span class="chat-spacer"></span><span class="chat-ask-timer">denies in 9:52</span></div>
+  <pre class="chat-ask-target">brompton-vsf/composables/useStoreFinder/notes.md</pre>
+  <div class="chat-ask-why">Outside this profile's write folders, so it asks.</div>
+  <div class="chat-row"><button type="button" class="chat-btn primary">Allow once <span class="chat-kbd">1</span></button><button type="button" class="chat-btn chat-deny">Deny… <span class="chat-kbd">3</span></button></div></div>`;
+
+function bodyHtml(k, asking) {
+  return `<div class="sub-body"><div class="sub-scroll">
+      <details class="sub-prompt"><summary>Prompt from the main session</summary><p>${k.prompt}</p></details>
+      <div class="sub-sec">Steps</div>
+      ${k.log.map(([n, a, m]) => `<div class="chat-tool"><button type="button" class="chat-tool-row"><span class="chat-tool-name">${n}</span><span class="chat-tool-arg">${a}</span><span class="chat-tool-meta">${m} <span class="ok">✓</span></span></button></div>`).join('')}
+      ${asking ? '<div class="chat-msg-ai"><p>Three heads read. I want to leave a note beside the store finder for the next run.</p></div>' : ''}
+      <div class="sub-sec">Files touched</div>
+      <div class="sub-files">${k.log.filter(([n]) => n === 'Read').map(([, a]) => `<code>${a.split(':')[0]}</code>`).join('') || '<code>none yet</code>'}</div>
+      <div class="sub-sec">Report</div>
+      <div class="sub-report ${k.state === 'done' ? '' : 'live'}">${k.state === 'done' ? k.now : asking ? 'Waiting for your answer below…' : 'Still working. The report appears here when it lands.'}</div>
+    </div>${asking ? `<div class="chat-pending">${askCard()}</div>` : ''}</div>`;
+}
+function rowHtml(key, k) {
+  const label = { working: 'working', waiting: 'waiting for you', done: 'done', error: 'error' }[k.state];
+  return `<div class="dock-row" data-key="${key}"><button type="button" class="dock-tab ${k.state}" aria-expanded="false" aria-label="${k.ty}: ${k.task}, ${label}">
+    <span class="dot" aria-hidden="true"></span><span class="ty">${k.ty}${k.bg ? '<span class="bg">bg</span>' : ''}</span><span class="task">${k.task}</span><span class="meta">${k.steps} · ${k.time}</span>
+    <span class="now">${k.now}</span><span class="x" aria-hidden="true">✕</span></button>${bodyHtml(k, k.state === 'waiting')}</div>`;
+}
+
+function dock(entries, { more = 0, doneFold = 0 } = {}) {
+  const el = document.getElementById('dock');
+  el.innerHTML = entries.map(([key, k]) => rowHtml(key, k)).join('')
+    + (more ? `<div class="dock-row more"><button type="button" class="dock-tab">+${more} more</button></div>` : '')
+    + (doneFold ? `<div class="dock-row done-fold"><button type="button" class="dock-tab done"><span class="dot"></span><span>${doneFold} done</span></button></div>` : '');
+  el.querySelectorAll('.dock-row').forEach((row) => size(row, CLOSED_W, row.classList.contains('more') || row.classList.contains('done-fold') ? 28 : 44));
+  el.querySelectorAll('.dock-row[data-key] .dock-tab').forEach((t) => t.addEventListener('click', () => toggle(t.parentElement.dataset.key)));
+}
+function toggle(key, force) {
+  document.querySelectorAll('.dock-row[data-key]').forEach((row) => {
+    const open = row.dataset.key === key ? (force ?? !row.classList.contains('open')) : false;
+    row.classList.toggle('open', open);
+    row.querySelector('.dock-tab').setAttribute('aria-expanded', String(open));
+    size(row, open ? OPEN_W : CLOSED_W, open ? OPEN_H : 44);
+  });
+}
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') toggle(null, false); });
+
+function transcript(kase) {
+  const line = (key, k, done) => `<div class="chat-tool"><button type="button" class="chat-tool-row" data-tab="${key}"><span class="chat-tool-name">Agent</span><span class="chat-tool-arg">${k.ty} · ${k.task}</span><span class="to-tab">${done ? '✓ done, ' : ''}in its tab ›</span></button></div>`;
+  let html = `<div class="chat-user-row"><div class="chat-msg-user">/refine-story BS-3800</div></div>
+    <div class="chat-msg-ai"><p>I'll send two helpers out: one to find where the panel maps subagent events, one to list the skills.</p></div>
+    ${line('gp', HELPERS.gp)}${line('explore', HELPERS.explore, kase === 'idle')}`;
+  if (kase === 'idle') html += '<div class="chat-msg-ai"><p>mapSdkMessage is at dashboard/chat-service.mjs:502. The other helper is still reading skills in the background; I\'ll pick its answer up when it lands.</p></div>';
+  document.getElementById('main').innerHTML = html;
+  document.querySelectorAll('#main [data-tab]').forEach((b) => b.addEventListener('click', () => toggle(b.dataset.tab, true)));
+}
+
+function show(kase) {
+  document.querySelectorAll('#bar [data-case]').forEach((b) => b.classList.toggle('on', b.dataset.case === kase));
+  document.getElementById('layer').style.setProperty('--win-w', kase === 'narrow' ? '360px' : '460px');
+  document.getElementById('stage').classList.toggle('hidden', kase !== 'office');
+  document.getElementById('notes').classList.toggle('hidden', kase === 'office');
+  document.getElementById('hdot').className = `chat-dot ${kase === 'ask' ? 'wait' : kase === 'none' ? 'idle' : 'run'}`;
+  const E = HELPERS.explore, G = HELPERS.gp;
+  if (kase === 'none') {
+    dock([]);
+    document.getElementById('main').innerHTML = '<div class="chat-user-row"><div class="chat-msg-user">/refine-story BS-3800</div></div><div class="chat-msg-ai"><p>No helpers in this chat, so no tabs show.</p></div>';
+    return;
+  }
+  if (kase === 'idle') dock([['explore', { ...E, state: 'done', now: 'mapSdkMessage is at dashboard/chat-service.mjs:502, called at :603 and :878.', time: '11 s' }], ['gp', { ...G, now: 'Reading .cursor\\skills\\capture\\SKILL.md', steps: 3, time: '20 s' }]]);
+  else if (kase === 'many') dock([['explore', E], ['gp', G], ['x1', HELPERS.x1], ['x2', HELPERS.x2]], { more: 1, doneFold: 1 });
+  else if (kase === 'ask') dock([['explore', E], ['gp', { ...G, state: 'waiting', now: 'Waiting for you: a Write outside the profile', steps: 4, time: '14 s' }]]);
+  else dock([['explore', E], ['gp', G]]);
+  transcript(kase);
+  // Let the closed size paint first, so an opening case animates like a click.
+  if (kase === 'open') requestAnimationFrame(() => requestAnimationFrame(() => toggle('explore', true)));
+  if (kase === 'ask') requestAnimationFrame(() => requestAnimationFrame(() => toggle('gp', true)));
+}
+document.querySelectorAll('#bar [data-case]').forEach((b) => b.addEventListener('click', () => show(b.dataset.case)));
+document.getElementById('theme').addEventListener('click', () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; });
+document.querySelectorAll('.helper-tag').forEach((t) => t.addEventListener('click', () => { show('two'); requestAnimationFrame(() => requestAnimationFrame(() => toggle(t.dataset.open, true))); }));
+const first = location.hash.slice(1);
+show(['two', 'open', 'ask', 'idle', 'many', 'office', 'narrow', 'none'].includes(first) ? first : 'two');
+</script>
+</body>
+</html>

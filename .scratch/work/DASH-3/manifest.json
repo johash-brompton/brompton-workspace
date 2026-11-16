@@ -18,7 +18,7 @@
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phases 1-3 merged (#86, #87); Phase 6 Layer 3 step (/sparring skill, sparring-researcher subagent) written 2026-11-16; D10 applied as recommended pending confirmation; Phase 4 or 5 next",
+  "implementationPhase": "Phases 1-3 merged (#86, #87); Phase 6 Layer 3 step merged (#88); Phase 5 built 2026-11-16 (subagent dock, helper panels, Office tags), PR open; D10 and D11 applied as recommended pending confirmation; Phase 4 or the rest of Phase 6 next",
   "lastUpdated": "2026-11-16",
   "artifacts": {
     "brief": ".scratch/work/DASH-3/brief.md",
