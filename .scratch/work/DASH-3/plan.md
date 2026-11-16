@@ -1,0 +1,79 @@
+# DASH-3 plan: Task profiles in the Agent Office
+
+> **Status**: Plan written on 2026-11-16, D1 to D5 decided and Phase 1 (`sdk-notes.md`) done the same day. Next is Phase 2, starting with the live `guard-shell` allow check.
+
+> **Related**: `DASH-2` (the chat panels; all eight phases merged). This ticket replaces DASH-2 decision E11 ("every write asks") for chats started from a task profile.
+
+## How to use this plan across sessions
+1. Open `brief.md` for the why, and this file for the work.
+2. The chat reads **Session log** (bottom), takes the first phase whose status is `todo`, and works only on that phase's checklist.
+3. Every phase ends shippable: tests green, a short demo in the browser, a PR, then one new line in **Session log** and the phase status flipped to `done`.
+
+## What the developer asked for (2026-11-16)
+- Stop approving every file in Agent Office chats.
+- Agents should "know where to touch and where not to touch", as Claude Desktop chats did, so each command can be given with confidence.
+- Use the Claude Agent SDK's configuration to start pre-defined, task-specific agents.
+- A new ticket, not a DASH-2 phase.
+
+## Where it plugs in (Codebase Reality @ `a373874`)
+- `dashboard/chat-service.mjs:144` `chatEnv()` strips `BROMPTON_RUN_MODE` and `BROMPTON_TICKET`, so every panel chat is `ide`.
+- `dashboard/chat-service.mjs:56-140` profile rules and the two profiles; `:162-186` `buildEngineOptions()`; `:464-500` `makeCanUseTool()`.
+- `scripts/hooks/write-scope.mjs:20-48` the `ide`, `scout`, `config` and `ship` write rules; `guard-scope.mjs:47-85` applies them plus DevOps scope; `guard-shell.mjs:105` blocks shell writes in `scout` and `config`.
+- `dashboard/public/office/chat-panels.js` new-chat picker (DASH-2 Phase 6).
+
+## Design in one paragraph
+A task profile sets the chat's run mode and ticket in its environment, so the existing hooks enforce the hard boundary exactly as they do for bot runs. The approval callback then allows, without asking, a write whose path is inside the profile's folders. It asks about a write outside them, about shell commands not on a read-only list, and about anything in a Default chat. A profile can also name its subagents (the SDK `agents` option, or the existing `.claude/agents/` definitions), its tools, and an appended system prompt. Profiles are fixed server code chosen by id. None can loosen a hook.
+
+## Phases
+
+### Phase 1: SDK check and decisions (status: `done`; no code)
+- [x] Read the current Claude Agent SDK docs for the pinned 0.3.323 and write down, in `sdk-notes.md`: the order of hooks, permission rules and `canUseTool`; how `env`, `agents`, `allowedTools` and `disallowedTools` behave on resume and rewind; and whether `setPermissionMode` affects a callback that auto-allows. Do not rely on memory.
+- [x] Settle D1 to D5 with the developer and record them below. (Done 2026-11-16.)
+- **Done when**: `sdk-notes.md` exists and every decision has a status.
+
+### Phase 2: Profile engine (status: `todo`)
+- [ ] First, before code: check live whether a `guard-shell` `permissionDecision: "allow"` skips `canUseTool` (`sdk-notes.md` §9). Run `git status` and `npm install --dry-run` in a Default panel chat. If the hook allow skips the callback, bring the `guard-shell` change (print `{}` for allow, like `hook-output.mjs`) to the developer before going on.
+- [ ] From `sdk-notes.md` §8: no auto-allow when the request carries `matchedAskRule` or `blockedPath`, or while the chat is in `plan` mode; the validator refuses `permissionMode` and `mcpServers` inside a profile's `agents`; profiles keep `allowedTools: []`; the profile id is stored per session and a resume under a different profile is refused.
+- [ ] Profile shape gains `runMode` (`scout`, `config`, `ship`; never `ide` with auto-approval), `writeRoots`, `ticket` (required for `ship`; optional for `scout` and `config`, where it does not narrow the roots, per D2), `shellAllow`, and optional `agents`.
+- [ ] `chatEnv()` sets `BROMPTON_RUN_MODE` and `BROMPTON_TICKET` from the profile and still strips inherited values.
+- [ ] `makeCanUseTool()` auto-allows a write inside `writeRoots`, and a shell command on `shellAllow`. Everything else parks as today. Each auto-allow is logged as an event, so the tool card shows "allowed by profile".
+- [ ] Tests: no profile can set `bypassPermissions`, `auto` or settings sources; `ide` never auto-allows; a write one folder outside a root asks; a `..` path asks; a hook deny still wins over a root; resume keeps the profile.
+- **Done when**: `npm test` is green and the mutants on the new allow and ask lines fail the tests.
+
+### Phase 3: First profiles and the picker (status: `todo`)
+- [ ] Mockup of the picker with a profile per skill, showing what each may write, before building (visual work, as in DASH-2).
+- [ ] Ship the profiles chosen in D1, each starting its skill with the ticket filled in.
+- [ ] The panel header shows the profile and its boundary; a tool card shows "allowed by profile" or the hook's reason.
+- **Done when**: a real `/refine-story` chat writes its notes without a prompt, and a write it tries outside `.wiki/` or `.scratch/work/` is denied by the hook, checked in the browser pane.
+
+### Phase 4: Ship profile (status: `todo`; D3 decided: the hook holds the wall)
+- [ ] `/implement-ticket` profile: `ship` mode, the ticket's `targetRepositories` from `manifest.json`, the `feature/<ticket>-*` branch check, and a refusal while `devops.owned` is true and `approvedBy` is empty.
+- [ ] `write-scope.mjs` learns to limit `ship` to the repos in `BROMPTON_TICKET`'s `targetRepositories` (D3), with tests. `ship` without a readable ticket is denied. The bot runner's existing `ship` runs must keep passing, so read `agent-runner.mjs` and its tests first.
+- **Done when**: an implement chat edits its target repo without a prompt and is refused in another repo, checked in the browser pane.
+
+### Phase 5: Docs and wiki (status: `todo`)
+- [ ] Update `.wiki/architecture/dashboard-chat-panels.md`, `LOG.md` and `USAGE_GUIDE.md` item 9; mark DASH-2 E11 as superseded by DASH-3.
+- **Done when**: the developer approves the PR.
+
+## Decisions
+
+| ID | Question | Recommendation | Status |
+| :--- | :--- | :--- | :--- |
+| D1 | Which profiles first? | Scout skills that only write notes (`/refine-story`, `/triage-bug`, `/technical-analysis`, `/teach-me`, `/stow-knowledge`) as one `scout` family; `/evolve-workflow` as `config`; `/implement-ticket` as `ship` in Phase 4. Default and read-only Scout stay. | decided by the developer, 2026-11-16: as recommended (scout family, config, ship) |
+| D2 | Must a scout profile name a ticket? | Yes, and its write roots narrow to `.wiki/` and `.scratch/work/<ticket>/`, so a refine chat cannot rewrite another ticket's notes. | decided by the developer, 2026-11-16: **no**. Scout write roots are all of `.wiki/` (except `raw/`) and `.scratch/work/`, the same limit the hook applies to scout bot runs. A ticket may still be given, for `BROMPTON_TICKET` and the skill prompt, but it does not narrow the roots. |
+| D3 | How is `ship` limited to one ticket's repositories? | Teach `write-scope.mjs` to read `BROMPTON_TICKET` and limit `ship` to that ticket's `targetRepositories`. The hook then holds the wall for bot runs too. The other option is the callback only, which is a soft boundary. | decided by the developer, 2026-11-16: teach the hook (shared guard change, own tests, in Phase 4) |
+| D4 | Which shell commands pass without asking? | Read-only only: `git status`, `git diff`, `git log`, `git show`, `git fetch`, `npm test`, `node scripts/check-*.mjs`. Everything else asks. | decided by the developer, 2026-11-16: the read-only list as recommended |
+| D5 | Does the Default profile change? | No. It keeps asking for every write. Auto-approval exists only in a profile with a run mode stricter than `ide`. | decided by the developer, 2026-11-16: Default keeps asking; no Accept edits switch |
+
+## Risks
+- **Soft boundary in the callback.** A root check in `canUseTool` that differs from the hook could allow something the developer did not expect. Mitigation: the hook is always the hard check, and the callback only removes the prompt for paths the hook would also allow; a test compares the two.
+- **Skills that write outside their usual folders.** `/daily-update`, `/capture` and `/bearings` write to the Obsidian vault or `.scratch/hot.md` through scripts. Mitigation: leave them on Default until a profile covers their script.
+- **DASH-2 tests lock E11.** Some tests assert that no profile pre-approves anything. Mitigation: change them on purpose in Phase 2, keeping the `ide` and Default cases.
+
+## Session log
+
+| Date | Phase | What happened | PR | Notes for the next session |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-11-16 | plan | Developer asked why panel chats ask about every file and wanted task-specific agents, as a new ticket. Found that panel chats always run in `ide` mode, where guard-scope allows product writes. Plan written. No code. | none | Start Phase 1: SDK docs for 0.3.323, then D1 to D5 with the developer. |
+| 2026-11-16 | plan | Developer decided D1 to D5: scout, config and ship profiles; scout roots are all of `.wiki/` and `.scratch/work/` (not one ticket); the hook limits `ship` to the ticket's repos; read-only shell list; Default keeps asking. | none | Start Phase 1: write `sdk-notes.md` from the 0.3.323 docs. |
+| 2026-11-16 | 1 | Wrote `sdk-notes.md` from the 0.3.323 `sdk.d.ts` and the agent-sdk docs. Order is hooks, deny rules, ask rules, mode, allow rules, then `canUseTool`, so a guard deny always wins. Found five callback rules for Phase 2 and one open point: `guard-shell` answers `allow` explicitly, which may let shell commands skip the panel callback. | this PR | Start Phase 2 with the live `guard-shell` allow check (§9), then the §8 rules. |
