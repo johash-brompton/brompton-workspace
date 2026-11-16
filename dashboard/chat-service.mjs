@@ -58,17 +58,24 @@ export function sessionRules(suggestions) {
 }
 
 /**
- * Permission modes a profile may ask for. `bypassPermissions` and `auto` never: they skip the human.
- * `acceptEdits` neither: it would approve every edit with no folder check. A task profile approves
- * only through its write roots, in the callback (DASH-3, replacing E11 for profiled chats).
+ * Permission modes a profile may ask for. `bypassPermissions` never: it skips the hooks' asks and the
+ * human. `acceptEdits` neither: it would approve every edit with no folder check. `auto` (DASH-3 D13)
+ * lets the SDK's classifier approve routine calls; hooks still run first, so a hook deny blocks and a
+ * hook or ask-rule ask still reaches the panel (checked live, probe-auto-mode.mjs). A ship profile
+ * may not use auto until it has its own decision (D13 d).
  */
-export const PROFILE_PERMISSION_MODES = new Set(['default', 'plan', 'dontAsk']);
-/** Modes the panel switcher offers on a live chat: Ask (default) and Plan. */
-export const SWITCH_PERMISSION_MODES = new Set(['default', 'plan']);
+export const PROFILE_PERMISSION_MODES = new Set(['default', 'auto', 'plan', 'dontAsk']);
+/** Modes the panel switcher offers on a live chat: Auto, Ask (default) and Plan. */
+export const SWITCH_PERMISSION_MODES = new Set(['auto', 'default', 'plan']);
 export const CHAT_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+/** D12: what a panel chat starts on unless its profile or the switcher names otherwise. */
+export const DEFAULT_CHAT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_CHAT_EFFORT = 'medium';
+/** D13: the mode every panel profile starts in. */
+export const DEFAULT_CHAT_MODE = 'auto';
 const MODEL_NAME = /^[a-z0-9][a-z0-9.\-[\]]{0,80}$/i;
 // `group`, `command` and `hint` are picker text only (profileSummary); they never reach the engine.
-const PROFILE_KEYS = new Set(['id', 'label', 'description', 'group', 'command', 'hint', 'model', 'permissionMode', 'allowedTools', 'disallowedTools', 'appendSystemPrompt', 'runMode', 'writeRoots', 'shellAllow', 'agents']);
+const PROFILE_KEYS = new Set(['id', 'label', 'description', 'group', 'command', 'hint', 'model', 'effort', 'permissionMode', 'allowedTools', 'disallowedTools', 'appendSystemPrompt', 'runMode', 'writeRoots', 'shellAllow', 'agents']);
 const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
@@ -153,11 +160,12 @@ function taskProfile({ id, label, command, description, group, runMode, writeRoo
     description,
     group,
     command,
-    model: null,
-    permissionMode: 'default',
+    model: DEFAULT_CHAT_MODEL,
+    effort: DEFAULT_CHAT_EFFORT,
+    permissionMode: DEFAULT_CHAT_MODE,
     allowedTools: [],
     disallowedTools: [],
-    appendSystemPrompt: `This chat was started from the dashboard's ${label} task profile, for ${command}. The hooks run it in ${runMode} mode. Writes under ${roots} and the read-only commands (${READ_ONLY_SHELL.join(', ')}) go through without asking. Anything else asks the developer or is refused by the scope hook, so keep your writes inside ${roots} and describe any other change instead of making it.`,
+    appendSystemPrompt: `This chat was started from the dashboard's ${label} task profile, for ${command}. The hooks run it in ${runMode} mode. Writes under ${roots} and the read-only commands (${READ_ONLY_SHELL.join(', ')}) go through without asking. Anything else goes to auto mode's classifier, asks the developer, or is refused by the scope hook, so keep your writes inside ${roots} and describe any other change instead of making it.`,
     runMode,
     writeRoots: Object.freeze([...writeRoots]),
     shellAllow: Object.freeze([...READ_ONLY_SHELL]),
@@ -179,9 +187,10 @@ export const CHAT_PROFILES = Object.freeze({
     label: 'Default',
     description: 'An ordinary Claude Code chat in the workspace, under the same hooks as a Desktop chat.',
     group: 'chat',
-    hint: 'every write asks',
-    model: null,
-    permissionMode: 'default',
+    hint: 'auto mode, hooks still ask',
+    model: DEFAULT_CHAT_MODEL,
+    effort: DEFAULT_CHAT_EFFORT,
+    permissionMode: DEFAULT_CHAT_MODE,
     allowedTools: [],
     disallowedTools: [],
     appendSystemPrompt: '',
@@ -192,8 +201,9 @@ export const CHAT_PROFILES = Object.freeze({
     description: 'Reads, searches and answers. The file-editing tools (Write, Edit, MultiEdit, NotebookEdit) are switched off. Shell commands still run under the guards, so ask it not to write through the shell.',
     group: 'chat',
     hint: 'read-only, no edits',
-    model: null,
-    permissionMode: 'default',
+    model: DEFAULT_CHAT_MODEL,
+    effort: DEFAULT_CHAT_EFFORT,
+    permissionMode: DEFAULT_CHAT_MODE,
     allowedTools: [],
     disallowedTools: WRITE_TOOLS,
     appendSystemPrompt: 'This is a read-only Scout chat started from the dashboard. Do not create, edit or delete files, including through shell commands. If a change is needed, describe it and let the developer start a Default chat.',
@@ -237,6 +247,12 @@ export function listTicketFolders(workspaceRoot, { limit = 60 } = {}) {
     .map((e) => e.id);
 }
 
+function modeWords(mode) {
+  return mode === 'auto'
+    ? 'Auto mode: a classifier approves routine calls, and anything a hook or your ask rules flag still asks you.'
+    : 'Every remaining write asks you.';
+}
+
 /** What a profile allows, in words, for the picker. */
 export function profileSummary(profile) {
   const off = profile.disallowedTools || [];
@@ -256,7 +272,8 @@ export function profileSummary(profile) {
       asks: MODE_ASKS[mode] || 'Everything else asks you.',
       refuses: MODE_REFUSES[mode] || '',
     } : null,
-    model: profile.model || null,
+    model: profile.model || DEFAULT_CHAT_MODEL,
+    effort: profile.effort || DEFAULT_CHAT_EFFORT,
     permissionMode: profile.permissionMode || 'default',
     toolsOff: [...off],
     runMode: profile.runMode || null,
@@ -264,7 +281,7 @@ export function profileSummary(profile) {
     shellAllow: [...(profile.shellAllow || [])],
     allows: profile.runMode && (profile.writeRoots?.length || profile.shellAllow?.length)
       ? `Writes under ${(profile.writeRoots || []).join(', ') || 'no folder'} without asking${profile.shellAllow?.length ? ', and read-only commands' : ''}. Anything else asks you.`
-      : off.length ? `Everything except ${off.join(', ')}. Every remaining write asks you.` : 'Every tool. Every write asks you.',
+      : off.length ? `Everything except ${off.join(', ')}. ${modeWords(profile.permissionMode)}` : `Every tool. ${modeWords(profile.permissionMode)}`,
   };
 }
 
@@ -275,6 +292,8 @@ export function validateProfile(input) {
   if (unknown.length) return { error: `A chat profile cannot set ${unknown.join(', ')}.` };
   const mode = profile.permissionMode || 'default';
   if (!PROFILE_PERMISSION_MODES.has(mode)) return { error: `A chat profile cannot use the ${mode} permission mode.` };
+  if (mode === 'auto' && profile.runMode === 'ship') return { error: 'A ship profile cannot use auto mode until it has its own decision (DASH-3 D13 d).' };
+  if (profile.effort != null && !CHAT_EFFORTS.has(String(profile.effort))) return { error: `Effort must be one of ${[...CHAT_EFFORTS].join(', ')}.` };
   const list = (value, name) => {
     if (value == null) return [];
     if (!Array.isArray(value) || value.some((item) => typeof item !== 'string' || !item.trim())) {
@@ -306,6 +325,7 @@ export function validateProfile(input) {
         id: String(profile.id || 'custom'),
         label: String(profile.label || profile.id || 'Custom'),
         model: profile.model ? String(profile.model) : null,
+        effort: profile.effort ? String(profile.effort) : null,
         permissionMode: mode,
         allowedTools: list(profile.allowedTools, 'allowedTools'),
         disallowedTools: list(profile.disallowedTools, 'disallowedTools'),
@@ -369,6 +389,65 @@ export function profileAutoAllow(profile, toolName, input, opts = {}, { root, pe
 }
 
 /**
+ * D13 (a): whether the SDK's model list says this model supports auto mode. true or false when the
+ * model is listed by its exact id or alias, null when it is not (the init message's mode decides then).
+ */
+export function autoModeSupport(models, model) {
+  const want = String(model || '');
+  const hit = (Array.isArray(models) ? models : []).find((m) => m && m.value === want);
+  if (!hit) return null;
+  return hit.supportsAutoMode === true;
+}
+
+/**
+ * D14: token totals from a result's modelUsage (every model call in the query pipeline, cumulative
+ * across turns; the permission classifier is not in it, sdk.d.ts ModelUsage). null when absent.
+ */
+export function usageTotals(modelUsage) {
+  if (!modelUsage || typeof modelUsage !== 'object') return null;
+  const t = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  for (const u of Object.values(modelUsage)) {
+    t.input += Number(u?.inputTokens) || 0;
+    t.output += Number(u?.outputTokens) || 0;
+    t.cacheRead += Number(u?.cacheReadInputTokens) || 0;
+    t.cacheWrite += Number(u?.cacheCreationInputTokens) || 0;
+  }
+  return { ...t, total: t.input + t.output + t.cacheRead + t.cacheWrite };
+}
+
+/**
+ * D14: the latest cost and tokens per session, for History. File-backed in the dashboard (git-ignored),
+ * in memory in tests. A result's totals are cumulative, so each one replaces the last.
+ */
+export function createSessionUsageStore({ file = null } = {}) {
+  let records = {};
+  if (file) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) records = parsed;
+    } catch {
+      records = {};
+    }
+  }
+  return {
+    get(sessionId) {
+      const rec = records[sessionId];
+      return rec && typeof rec === 'object' ? { costUsd: rec.costUsd ?? null, tokens: rec.tokens ?? null } : null;
+    },
+    set(sessionId, rec) {
+      records[sessionId] = { costUsd: rec.costUsd ?? null, tokens: rec.tokens ?? null };
+      if (!file) return;
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, `${JSON.stringify(records, null, 2)}\n`);
+      } catch {
+        // a lost record only hides a cost in History
+      }
+    },
+  };
+}
+
+/**
  * Which profile and ticket each session was started with, so a resume cannot change them
  * (sdk-notes.md §7). File-backed in the dashboard; in memory when no file is given (tests).
  */
@@ -406,7 +485,7 @@ export function createSessionProfileStore({ file = null } = {}) {
  */
 export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = process.env, resume = null, resumeAt = null, model = null, effort = null, permissionMode = null, ticket = null }) {
   const options = {
-    model: model || profile.model || undefined,
+    model: model || profile.model || DEFAULT_CHAT_MODEL,
     permissionMode: permissionMode || profile.permissionMode,
     allowedTools: [],
     disallowedTools: [...profile.disallowedTools],
@@ -427,14 +506,13 @@ export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = 
   if (resume) options.resume = resume;
   // Rewind: resume the session only up to the last entry before the chosen message.
   if (resume && resumeAt) options.resumeSessionAt = resumeAt;
-  if (effort) options.effort = effort;
-  if (!options.model) delete options.model;
+  options.effort = effort || profile.effort || DEFAULT_CHAT_EFFORT;
   return options;
 }
 
 /**
  * Checks the switcher's settings (model, effort, mode) for a start or a live change. Returns
- * { settings } with only the keys given, or { error }. A null model or effort means "the default".
+ * { settings } with only the keys given, or { error }. A null model or effort means the profile's own (D12).
  */
 export function checkChatSettings(input = {}) {
   const settings = {};
@@ -575,6 +653,7 @@ export function mapSdkMessage(msg) {
         isError: Boolean(msg.is_error),
         text: typeof msg.result === 'string' ? msg.result : '',
         costUsd: typeof msg.total_cost_usd === 'number' ? msg.total_cost_usd : null,
+        tokens: usageTotals(msg.modelUsage),
         durationMs: typeof msg.duration_ms === 'number' ? msg.duration_ms : null,
         sessionId: msg.session_id || null,
         cache: cacheShare(msg.usage),
@@ -635,6 +714,7 @@ export function createChatService({
   now = () => Date.now(),
   newId = () => `chat-${crypto.randomBytes(6).toString('hex')}`,
   sessionProfiles = createSessionProfileStore(),
+  sessionUsage = createSessionUsageStore(),
 } = {}) {
   const chats = new Map();
   const listeners = new Set();
@@ -663,6 +743,8 @@ export function createChatService({
       model: chat.model,
       effort: chat.effort,
       permissionMode: chat.permissionMode,
+      modeNote: chat.modeNote,
+      usage: chat.usage,
       state: chat.state,
       hidden: chat.hidden,
       title: chat.title,
@@ -779,6 +861,7 @@ export function createChatService({
     if (checked.profile.runMode === 'ship' && !ticketId) return { error: 'A ship profile needs the ticket it implements.', status: 400 };
     const picked = checkChatSettings({ model, effort, permissionMode });
     if (picked.error) return { error: picked.error, status: 400 };
+    if (picked.settings.permissionMode === 'auto' && checked.profile.runMode === 'ship') return { error: 'A ship profile cannot use auto mode (DASH-3 D13 d).', status: 400 };
     const pics = checkImages(images);
     if (pics.error) return { error: pics.error, status: 400 };
     const resumeId = resume ? String(resume) : null;
@@ -805,9 +888,14 @@ export function createChatService({
       sessionId: resumeId,
       profile: checked.profile,
       ticket: ticketId,
-      model: picked.settings.model || checked.profile.model,
-      effort: picked.settings.effort || null,
+      model: picked.settings.model || checked.profile.model || DEFAULT_CHAT_MODEL,
+      effort: picked.settings.effort || checked.profile.effort || DEFAULT_CHAT_EFFORT,
       permissionMode: picked.settings.permissionMode || checked.profile.permissionMode,
+      // Set when auto mode was asked for but the model cannot run it, so the chat asks instead (D13 a).
+      modeNote: null,
+      // The mode to return to when an approved plan ends Plan mode.
+      modeBeforePlan: null,
+      usage: null,
       state: 'starting',
       hidden: false,
       title: String(title || ''),
@@ -832,7 +920,8 @@ export function createChatService({
       return { error: `The chat could not start: ${err.message}`, status: 500 };
     }
     emit(chat, { type: 'started', resume: resumeId, profile: checked.profile.id, ticket: ticketId });
-    emit(chat, { type: 'settings', model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode });
+    emitSettings(chat);
+    checkAutoSupport(chat);
     if (prompt || pics.images.length) send(chat.id, prompt, pics.images);
     const live = liveCount();
     return { chat: summary(chat), status: 201, live, softLimit, overLimit: live > softLimit };
@@ -850,6 +939,31 @@ export function createChatService({
       onMessage: (msg) => { if (gen === chat.gen) onMessage(chat, msg); },
       onEnd: (err) => { if (gen === chat.gen) onEnd(chat, err); },
     });
+  }
+
+  function emitSettings(chat) {
+    emit(chat, { type: 'settings', model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode, modeNote: chat.modeNote });
+  }
+
+  /** D13 (a): auto mode on a model that cannot run it falls back to Ask, and the strip says why. */
+  function fallBackToAsk(chat, why) {
+    chat.permissionMode = 'default';
+    chat.modeNote = why;
+    Promise.resolve(chat.handle?.setPermissionMode?.('default')).catch(() => {});
+    emitSettings(chat);
+  }
+
+  function checkAutoSupport(chat) {
+    if (chat.permissionMode !== 'auto' || typeof chat.handle?.supportedModels !== 'function') return;
+    const gen = chat.gen;
+    const model = chat.model;
+    Promise.resolve()
+      .then(() => chat.handle.supportedModels())
+      .then((models) => {
+        if (gen !== chat.gen || chat.state === 'stopped' || chat.permissionMode !== 'auto' || chat.model !== model) return;
+        if (autoModeSupport(models, model) === false) fallBackToAsk(chat, `Auto mode is not available on ${model}, so this chat asks instead.`);
+      })
+      .catch(() => {});
   }
 
   /** After a reply, asks the engine how full the context window is (no API call in summary mode). */
@@ -877,9 +991,20 @@ export function createChatService({
     if ((msg?.type === 'assistant' || msg?.type === 'user') && !msg.parent_tool_use_id && msg.uuid) chat.lastEntry = msg.uuid;
     for (const event of mapSdkMessage(msg)) {
       if (event.type === 'init') {
+        // The engine started in Ask although auto was asked for: the SDK does that where auto is unavailable.
+        const refused = chat.permissionMode === 'auto' && event.permissionMode === 'default';
         chat.model = event.model || chat.model;
         chat.permissionMode = event.permissionMode || chat.permissionMode;
         chat.effort = event.effort || chat.effort;
+        if (refused) {
+          emit(chat, event);
+          fallBackToAsk(chat, `Auto mode is not available on ${chat.model}, so this chat asks instead.`);
+          continue;
+        }
+      }
+      if (event.type === 'result') {
+        chat.usage = { costUsd: event.costUsd, tokens: event.tokens };
+        if (chat.sessionId) sessionUsage.set(chat.sessionId, chat.usage);
       }
       emit(chat, event);
       if (event.type === 'result') {
@@ -956,6 +1081,7 @@ export function createChatService({
     const checked = checkChatSettings(input);
     if (checked.error) return { error: checked.error, status: 400 };
     const s = checked.settings;
+    if (s.permissionMode === 'auto' && chat.profile.runMode === 'ship') return { error: 'A ship profile cannot use auto mode (DASH-3 D13 d).', status: 400 };
     try {
       if ('model' in s) await chat.handle.setModel(s.model || undefined);
       if ('effort' in s) await chat.handle.setEffort(s.effort);
@@ -963,10 +1089,15 @@ export function createChatService({
     } catch (err) {
       return { error: `The chat did not accept that change: ${err.message}`, status: 502 };
     }
-    if ('model' in s) chat.model = s.model;
+    if ('model' in s) chat.model = s.model || chat.profile.model || DEFAULT_CHAT_MODEL;
     if ('effort' in s) chat.effort = s.effort;
-    if ('permissionMode' in s) chat.permissionMode = s.permissionMode;
-    emit(chat, { type: 'settings', model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode });
+    if ('permissionMode' in s) {
+      if (s.permissionMode === 'plan' && chat.permissionMode !== 'plan') chat.modeBeforePlan = chat.permissionMode;
+      chat.permissionMode = s.permissionMode;
+      chat.modeNote = null;
+    }
+    emitSettings(chat);
+    if ('model' in s || 'permissionMode' in s) checkAutoSupport(chat);
     return { chat: summary(chat), status: 200 };
   }
 
@@ -1008,11 +1139,13 @@ export function createChatService({
       return { error: 'Decision must be allow, allow-session or deny.', status: 400 };
     }
     settle(chat, item.event.requestId, result, decision);
-    // An approved plan starts work in Ask mode, so every write after it still asks (E11).
+    // An approved plan returns the chat to the mode it was in before Plan (Ask when it started in Plan).
     if (item.event.toolName === 'ExitPlanMode' && result.behavior === 'allow' && chat.permissionMode === 'plan') {
-      chat.permissionMode = 'default';
-      Promise.resolve(chat.handle.setPermissionMode?.('default')).catch(() => {});
-      emit(chat, { type: 'settings', model: chat.model, effort: chat.effort, permissionMode: 'default' });
+      const back = chat.modeBeforePlan && chat.modeBeforePlan !== 'plan' ? chat.modeBeforePlan : 'default';
+      chat.permissionMode = back;
+      chat.modeBeforePlan = null;
+      Promise.resolve(chat.handle.setPermissionMode?.(back)).catch(() => {});
+      emitSettings(chat);
     }
     return { chat: summary(chat), status: 200 };
   }
@@ -1143,6 +1276,7 @@ export function createChatService({
           sessionId: info.sessionId,
           profile: was?.profile || 'default',
           ticket: was?.ticket || null,
+          usage: sessionUsage.get(info.sessionId),
           title: info.customTitle || info.summary || info.firstPrompt || info.sessionId,
           firstPrompt: info.firstPrompt || '',
           gitBranch: info.gitBranch || null,

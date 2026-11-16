@@ -26,6 +26,7 @@
 /.scratch/tmp*
 /.scratch/agent-sessions*.json
 /.scratch/chat-session-profiles.json
+/.scratch/chat-session-usage.json
 /.scratch/agent-runs/
 /.scratch/dashboard-token-*
 /.scratch/telemetry-debug*

@@ -1571,3 +1571,8 @@
 - **Docs Updated**: `AGENTS.md` (section 1.1 Ship Mode), `README.md` (dashboard), `USAGE_GUIDE.md` (`/implement-ticket` Step 6a); humanizer file-mode pass on the two guides' new prose. No `brompton-overrides.md` row: the JSON has no prose fence.
 - **Guards**: unchanged. No hook, `gh`, Jira or Git rule moved.
 - **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (26/75)
+
+## [2026-11-17] query-fileback | DASH-3 D12-D14: panel chat defaults, Auto mode, cost per chat
+- **Pages Updated**: `.wiki/architecture/dashboard-chat-panels.md` (Safety model: Auto is now allowed and the default; Sonnet 5.5 at medium by default; plan approval returns to the earlier mode).
+- **Evidence**: `.scratch/work/DASH-3/probe-auto-mode.mjs` and `sdk-notes.md` §10 (live on SDK 0.3.323): hook asks and ask rules still reach the panel in auto, hook denies still block, and D9's `{}` marker sends guard-passed shell calls to the classifier.
+- **Guards**: unchanged. No hook, `gh`, Jira, Git or AWS rule moved; `bypassPermissions` and `acceptEdits` stay refused; bot runs keep `dontAsk`; a ship profile cannot use auto.
