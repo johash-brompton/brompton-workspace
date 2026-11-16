@@ -515,6 +515,7 @@ async function runLiveBotChecks() {
   const unitFiles = [
     'dashboard/session-model.test.mjs',
     'dashboard/ticket-artifacts.test.mjs',
+    'dashboard/manual-checklist.test.mjs',
     'dashboard/jira-clipboard.test.mjs',
     'dashboard/jira-sync.test.mjs',
     'dashboard/claude-cli.test.mjs',

@@ -4,6 +4,7 @@ import './api-token.js';
 import { initRobotPod } from './robot-pod.js';
 import { copyJiraTechnicalAnalysis } from './jira-clipboard.js';
 import { resolveTechSpecMode, techSpecArtifactKey } from './tech-spec-mode.js';
+import { checklistChipHtml, renderChecklistPanelHtml } from './manual-checklist.js';
 import {
   ROLE_PRESETS,
   adjacentSequenceId,
@@ -1483,6 +1484,61 @@ function devopsChipHtml(item) {
   return `<span class="badge ${chip.cls} devops-chip" title="${escapeHtml(title)}">${chip.text}</span>`;
 }
 
+/** "n of m verified" chip from the ticket's manual test checklist. Visible only; it gates nothing. */
+function manualChecklistChipFor(ticketId) {
+  const ticket = (state.overview?.tickets || []).find((t) => t.manifest?.ticketId === ticketId);
+  return checklistChipHtml(ticket?.manualChecklistSummary);
+}
+
+// Expanded checklist rows, kept open when the panel re-renders after a tick or a file change.
+const manualChecklistOpenIds = new Set();
+
+async function saveManualChecklistTick(ticket, id, checked, note) {
+  const res = await fetch('/api/manual-checklist', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ticket, id, checked, note }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    showToast(data.error || 'Could not save the checklist tick');
+    await fetchOverview();
+    return;
+  }
+  await fetchOverview();
+}
+
+function wireManualChecklist(pane) {
+  pane.querySelectorAll('details[data-mtc-open]').forEach((el) => {
+    el.addEventListener('toggle', () => {
+      const id = el.getAttribute('data-mtc-open');
+      if (el.open) manualChecklistOpenIds.add(id);
+      else manualChecklistOpenIds.delete(id);
+    });
+  });
+  const noteFor = (ticket, id) =>
+    [...pane.querySelectorAll('input[data-mtc-note]')].find(
+      (el) => el.getAttribute('data-mtc-note') === id && el.getAttribute('data-mtc-ticket') === ticket
+    );
+  pane.querySelectorAll('input[type="checkbox"][data-mtc-id]').forEach((box) => {
+    box.addEventListener('change', () => {
+      const ticket = box.getAttribute('data-mtc-ticket');
+      const id = box.getAttribute('data-mtc-id');
+      saveManualChecklistTick(ticket, id, box.checked, noteFor(ticket, id)?.value || '');
+    });
+  });
+  pane.querySelectorAll('input[data-mtc-note]').forEach((input) => {
+    input.addEventListener('change', () => {
+      const ticket = input.getAttribute('data-mtc-ticket');
+      const id = input.getAttribute('data-mtc-note');
+      const box = [...pane.querySelectorAll('input[type="checkbox"][data-mtc-id]')].find(
+        (el) => el.getAttribute('data-mtc-id') === id && el.getAttribute('data-mtc-ticket') === ticket
+      );
+      saveManualChecklistTick(ticket, id, box?.checked === true, input.value);
+    });
+  });
+}
+
 function renderCompactTicketCardHtml(item, { isEpic = false } = {}) {
   const isActive =
     item.ticketId === state.activeTicketId ||
@@ -1512,6 +1568,7 @@ function renderCompactTicketCardHtml(item, { isEpic = false } = {}) {
       ${showTitle ? `<span class="ticket-card-line2">${escapeHtml(title)}</span>` : ''}
       ${statusWordHtml(status)}
       ${isEpic ? '' : devopsChipHtml(item)}
+      ${isEpic ? '' : manualChecklistChipFor(item.ticketId)}
       ${pointsCellHtml(points)}
       ${isEpic ? epicProgressHtml(item.progress) : ''}
     </button>
@@ -2581,6 +2638,12 @@ function renderTicketDetailInner() {
             '_No handover yet. `/implement-ticket` writes `pr-and-qa-handover.md` after the Red-Green loop._'
         )}
       </div>
+      ${renderChecklistPanelHtml({
+        ticketId: m.ticketId,
+        checklist: ticket.manualChecklist,
+        error: ticket.manualChecklistError,
+        openIds: manualChecklistOpenIds,
+      })}
     `;
   } else if (state.activeTicketSubTab === 'review') {
     documentBodyHtml = `
@@ -2902,6 +2965,7 @@ function renderTicketDetailInner() {
       copyToClipboard(cmd, `Copied "${cmd}" for Agent Chat`);
     });
   });
+  wireManualChecklist(pane);
 
   wireInlineMarkdownButtons(pane);
 }

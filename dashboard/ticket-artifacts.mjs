@@ -8,9 +8,13 @@ export const TICKET_ARTIFACT_FILES = {
   agentTechSpec: 'agent-tech-spec.md',
   implementationPlan: 'implementation-plan.json',
   prAndQaHandover: 'pr-and-qa-handover.md',
+  manualTestChecklist: 'manual-test-checklist.json',
   reviewFindings: 'review-findings.md',
   devopsHandoff: 'devops-handoff.md',
 };
+
+/** Artifacts the whole-file PUT must not overwrite. The checklist changes only through PUT /api/manual-checklist. */
+export const READ_ONLY_ARTIFACT_KEYS = new Set(['manualTestChecklist']);
 
 /** True when /senior-review left blockers that /implement-ticket has not yet fixed. */
 export function hasOpenReviewBlockers(manifest = {}) {

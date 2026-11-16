@@ -20,12 +20,15 @@ import { listOverlayTickets, loadTicketOverlay } from './galaxy-ticket.mjs';
 import { listWorkflowComets } from './workflow-comets.mjs';
 import {
   ARTIFACT_TEMPLATES,
+  READ_ONLY_ARTIFACT_KEYS,
   TICKET_ARTIFACT_FILES,
   extractCopyBlocks,
   fillTemplate,
   hasOpenReviewBlockers,
   stripBom,
 } from './ticket-artifacts.mjs';
+import { writeVerification } from './manual-checklist.mjs';
+import { summarizeChecklist } from './public/manual-checklist.js';
 import {
   FALLBACK_IDLE_MS,
   HOOK_FRESH_MS,
@@ -704,6 +707,17 @@ async function loadTicket(ticketId, includeFullArtifacts = false, contractState 
     }
   }
 
+  // Manual test checklist (/implement-ticket Step 6a). Shown on the card and in the PR & QA tab; it gates nothing.
+  let manualChecklist = null;
+  let manualChecklistError = '';
+  if (artifacts.manualTestChecklist) {
+    try {
+      manualChecklist = JSON.parse(stripBom(artifacts.manualTestChecklist));
+    } catch {
+      manualChecklistError = 'manual-test-checklist.json is not valid JSON.';
+    }
+  }
+
   const result = {
     manifest,
     copyBlocks,
@@ -711,6 +725,9 @@ async function loadTicket(ticketId, includeFullArtifacts = false, contractState 
     recommendedAction,
     implementationPlan,
     implementationPlanError,
+    manualChecklist,
+    manualChecklistError,
+    manualChecklistSummary: summarizeChecklist(manualChecklist),
   };
 
   if (includeFullArtifacts) {
@@ -1628,6 +1645,16 @@ function readJsonBody(req) {
   });
 }
 
+let cachedGitUser = null;
+/** The workspace git user.name, read once, for the "by" field of a checklist tick. */
+function gitUserName() {
+  if (cachedGitUser === null) {
+    const out = spawnSync('git', ['config', 'user.name'], { cwd: WORKSPACE_ROOT, encoding: 'utf8', windowsHide: true });
+    cachedGitUser = (out.status === 0 && String(out.stdout || '').trim()) || 'developer';
+  }
+  return cachedGitUser;
+}
+
 function isSafeWorkspaceFile(relPath = '') {
   const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
   const fullPath = path.resolve(WORKSPACE_ROOT, normalized);
@@ -1912,6 +1939,9 @@ const server = http.createServer(async (req, res) => {
       const artifactKey = artifactMatch[2];
       const fileName = TICKET_ARTIFACT_FILES[artifactKey];
       if (!fileName) return sendJson(res, 400, { error: `Invalid artifact key: ${artifactKey}` });
+      if (READ_ONLY_ARTIFACT_KEYS.has(artifactKey)) {
+        return sendJson(res, 403, { error: `${fileName} changes only through its tick boxes (PUT /api/manual-checklist).` });
+      }
 
       const ticketDir = path.join(SCRATCH_WORK_DIR, ticketId);
       if (!fs.existsSync(ticketDir)) return sendJson(res, 404, { error: `Ticket ${ticketId} not found` });
@@ -1935,6 +1965,20 @@ const server = http.createServer(async (req, res) => {
       broadcastChange(`.scratch/work/${ticketId}/${fileName}`);
       const updated = await loadTicket(ticketId, true);
       return sendJson(res, 200, updated);
+    }
+
+    // 6b. Tick or untick one manual test checklist item. Writes only items[].verified in
+    // .scratch/work/<ID>/manual-test-checklist.json; checkRequest above applies the same token rules as PUT /api/file.
+    if (req.method === 'PUT' && pathname === '/api/manual-checklist') {
+      const body = await readJsonBody(req);
+      const result = await writeVerification({
+        workDir: SCRATCH_WORK_DIR,
+        body,
+        by: gitUserName(),
+        on: new Date().toISOString().slice(0, 10),
+      });
+      if (result.status === 200) broadcastChange(result.body.relPath);
+      return sendJson(res, result.status, result.body);
     }
 
     // 7. Read a workspace doc the page shows (.wiki/*, .cursor/{rules,skills,agents}/*, AGENTS.md, README.md, USAGE_GUIDE.md)
