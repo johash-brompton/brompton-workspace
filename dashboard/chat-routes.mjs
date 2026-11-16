@@ -122,6 +122,8 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
     const result = service.start({
       resume: body.resume || null,
       profile,
+      // DASH-3: the ticket a task profile works on; the service checks its shape and the profile.
+      ticket: body.ticket ? String(body.ticket) : null,
       prompt: String(body.prompt || ''),
       model: body.model ?? null,
       effort: body.effort ?? null,

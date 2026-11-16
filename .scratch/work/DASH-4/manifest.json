@@ -1,0 +1,34 @@
+{
+  "ticketId": "DASH-4",
+  "parentEpicId": null,
+  "title": "Agent Office tray: live 5-hour and weekly plan limits",
+  "jiraUrl": null,
+  "ticketType": "TASK",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [],
+  "verifiedCommit": "brompton-workspace main @ a373874",
+  "requirementsSummary": {
+    "total": 4,
+    "green": 2,
+    "red": 2
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationPhase": "Plan written 2026-11-16; next is Phase 1, the spike on an idle usage read",
+  "lastUpdated": "2026-11-16",
+  "artifacts": {
+    "brief": ".scratch/work/DASH-4/brief.md",
+    "poQuestions": null,
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "reviewFindings": null,
+    "devopsHandoff": null,
+    "postmanCollection": null
+  }
+}

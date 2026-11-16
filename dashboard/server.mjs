@@ -9,7 +9,7 @@ import * as autoSync from './auto-sync.mjs';
 import { computeContractState, siblingSyncFor } from '../scripts/check-contracts.mjs';
 import { devopsAction, devopsStatus, isProvisional, loadOwnershipMap } from '../scripts/devops-ownership.mjs';
 import { createAgentRunner } from './agent-runner.mjs';
-import { createChatService } from './chat-service.mjs';
+import { createChatService, createSessionProfileStore } from './chat-service.mjs';
 import { loadSdkEngine } from './chat-engine.mjs';
 import { handleChatApi } from './chat-routes.mjs';
 import { TOKEN_HEADER, checkRequest, checkShipAuthorisation, createShipGrants, createToken } from './request-guard.mjs';
@@ -1534,6 +1534,8 @@ const chatService = createChatService({
   // approval bubbles appear here (agent-telemetry.mjs defaults to 4321).
   baseEnv: { ...process.env, BROMPTON_DASHBOARD_PORT: String(PORT) },
   softLimit: Number(process.env.DASHBOARD_CHAT_SOFT_LIMIT) || undefined,
+  // DASH-3: the profile and ticket each panel session started with, so a resume keeps them (git-ignored).
+  sessionProfiles: createSessionProfileStore({ file: path.join(WORKSPACE_ROOT, '.scratch', 'chat-session-profiles.json') }),
   // E5: a session another window is still driving, as the telemetry sessions show it.
   liveElsewhere: (sessionId) =>
     liveState.sessions.some(

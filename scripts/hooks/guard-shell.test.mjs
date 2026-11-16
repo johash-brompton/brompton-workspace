@@ -373,3 +373,30 @@ test('a folder whose name merely contains dashboard-token is not the token file'
   assert.equal(decide('ls "C:/work/.claude/worktrees/audit-dashboard-token-69edaf/dashboard"', 'scout'), 'allow');
   assert.equal(decideScope({ tool_name: 'Read', tool_input: { path: 'C:/w/audit-dashboard-token-1/README.md' } }, {}).permission, 'allow');
 });
+
+// DASH-3 D9: an explicit Claude "allow" skips the SDK's canUseTool callback (checked live, 2026-11-16,
+// .scratch/work/DASH-3/sdk-notes.md §9). A dashboard panel chat sets BROMPTON_CHAT_PANEL=1, and there an
+// allowed command prints {} so the panel still decides. An IDE chat keeps the explicit allow.
+function runGuardCli(command, extraEnv = {}) {
+  const env = { ...process.env, ...extraEnv };
+  delete env.BROMPTON_RUN_MODE;
+  if (!('BROMPTON_CHAT_PANEL' in extraEnv)) delete env.BROMPTON_CHAT_PANEL;
+  const out = execFileSync(process.execPath, [path.join(WORKSPACE_ROOT, 'scripts', 'hooks', 'guard-shell.mjs')], {
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd: WORKSPACE_ROOT }),
+    env,
+    encoding: 'utf8',
+  });
+  return JSON.parse(out.trim());
+}
+
+test('in a panel chat an allowed command defers to the panel; an IDE chat keeps the explicit allow (DASH-3 D9)', () => {
+  assert.deepEqual(runGuardCli('node -e "console.log(42)"', { BROMPTON_CHAT_PANEL: '1' }), {});
+  assert.equal(runGuardCli('node -e "console.log(42)"').hookSpecificOutput.permissionDecision, 'allow');
+  // Only the allow changes: a deny or an ask is still printed in a panel chat.
+  const denied = runGuardCli('terraform apply', { BROMPTON_CHAT_PANEL: '1' });
+  assert.equal(denied.hookSpecificOutput.permissionDecision, 'deny');
+  const asked = runGuardCli('curl http://127.0.0.1:4321/api/chats', { BROMPTON_CHAT_PANEL: '1' });
+  assert.equal(asked.hookSpecificOutput.permissionDecision, 'ask');
+  // Any other value leaves the IDE behaviour alone.
+  assert.equal(runGuardCli('node -e "1"', { BROMPTON_CHAT_PANEL: '0' }).hookSpecificOutput.permissionDecision, 'allow');
+});
