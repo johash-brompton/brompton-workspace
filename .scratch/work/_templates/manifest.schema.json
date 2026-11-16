@@ -396,6 +396,11 @@
           "description": "Version 2 adaptive Implementation Blueprint map authored from agent-tech-spec.md and checked by scripts/audit-implementation-blueprint.mjs."
         },
         "prAndQaHandover": { "type": ["string", "null"], "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$" },
+        "manualTestChecklist": {
+          "type": ["string", "null"],
+          "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/manual-test-checklist\\.json$",
+          "description": "Written by /implement-ticket Step 6 from the QA smoke list and the Step 5b browser results. The dashboard renders it and writes the developer's ticks back into the file."
+        },
         "reviewFindings": {
           "type": ["string", "null"],
           "pattern": "^\\.scratch/work/[A-Z]+-[A-Za-z0-9-]+/[^/]+$",

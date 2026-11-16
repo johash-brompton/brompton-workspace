@@ -5330,3 +5330,117 @@ body.is-resizing-panes iframe {
 .auto-sync-group { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-text); }
 .auto-sync-fail { color: var(--red); }
 @media (max-width: 640px) { .auto-sync-pill { max-width: 150px; } }
+
+/* Manual test checklist (manual-test-checklist.json): developer ticks; smoke is the agent's local run. */
+.mtc-panel {
+  margin-top: var(--space-4);
+}
+
+.mtc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mtc-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+
+.mtc-item.mtc-smoke-pass {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.mtc-item.mtc-smoke-fail {
+  border-color: var(--red);
+}
+
+.mtc-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 240px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.mtc-tick input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.mtc-title {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.mtc-item.mtc-verified .mtc-title {
+  color: var(--text-secondary);
+}
+
+.mtc-kind {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mtc-steps,
+.mtc-expected,
+.mtc-details {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.mtc-steps {
+  padding-left: var(--space-6);
+}
+
+.mtc-details summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.mtc-smoke-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.mtc-smoke-facts dt {
+  color: var(--text-muted);
+}
+
+.mtc-smoke-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mtc-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.mtc-note input {
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}

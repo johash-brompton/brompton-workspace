@@ -1,0 +1,22 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true.",
+  "ticket": "<TICKET-ID>",
+  "generatedOn": "YYYY-MM-DD",
+  "items": [
+    {
+      "id": "happy-path",
+      "kind": "happy | edge | regression | market",
+      "title": "<one line: what the person checks>",
+      "steps": ["<step 1>", "<step 2>"],
+      "expected": "<what the person should see>",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "PASS | FAIL | SKIPPED | NOT_RUN",
+        "url": "<http://localhost:3000/... or null>",
+        "localeKey": "<LOCALHOST_ISO_CODE key or null>",
+        "seen": "<what was on screen, or the skip reason: no browser, payment, financing, dealer email, not on local site>"
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    }
+  ]
+}
