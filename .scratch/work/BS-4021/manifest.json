@@ -1,0 +1,80 @@
+{
+  "ticketId": "BS-4021",
+  "parentEpicId": null,
+  "title": "Fix vulnerabilities on the brompton-cornerstone repository",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-4021",
+  "ticketType": "TASK",
+  "workflowStage": "BLOCKED_ON_PO",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [
+    "brompton-cornerstone"
+  ],
+  "verifiedCommit": "brompton-cornerstone origin/dev @ 273d9693 (local HEAD 25dff781)",
+  "requirementsSummary": {
+    "total": 5,
+    "green": 4,
+    "red": 1
+  },
+  "openPoQuestionsCount": 1,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationOrder": null,
+  "implementationPhase": null,
+  "dependsOn": [],
+  "umlLayer": null,
+  "devops": {
+    "owned": true,
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-cornerstone",
+        "path": ".github/workflows/pull_request_push_bigcommerce.yml",
+        "rule": ".github/workflows/**",
+        "level": "owned"
+      },
+      {
+        "repo": "brompton-cornerstone",
+        "path": ".github/workflows/pull_request_review.yml",
+        "rule": ".github/workflows/pull_request_review.yml",
+        "level": "shared"
+      }
+    ],
+    "reason": "Both theme workflows move from Node 16 to Node 22 and from Stencil CLI 7.1.0 to a release that supports Node 22; the deploy workflow then pushes and activates the theme on the dev, stage and production stores.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  },
+  "lastUpdated": "2026-11-16",
+  "artifacts": {
+    "brief": ".scratch/work/BS-4021/brief.md",
+    "poQuestions": ".scratch/work/BS-4021/po-questions.md",
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "postmanCollection": null
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-11-16T05:21:23.575+00:00",
+    "parentEpicUpdated": null,
+    "commentCount": 1,
+    "lastCommentId": "473531",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-11-12T12:23:51.043+00:00",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "e50de049bebb",
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": "36f4b5860c81",
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-11-16T05:36:38.000Z",
+    "lastCheckedAt": "2026-11-16T05:36:38.000Z",
+    "stale": false,
+    "pendingChanges": []
+  }
+}

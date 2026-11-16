@@ -1,5 +1,6 @@
 # DASH-1 plan: Agent Office view in the dashboard
 
+> **Redesign v2 (agreed 2026-11-13, nothing built yet)**: after using the Phase 6 Office the developer asked for a calmer, more meaningful office: one entrance, no idle Brommie, a General room, neutral colours, Jira and GitHub counters, hands-on room actions and subagent handovers. These are Phases 8 to 13 below. They replace Phase 4, and Phase 7 now runs last. Next: Phase 8 (mockup first). The chat panel overlay is a separate ticket, `DASH-2`.
 > **Status**: Phase 6 done (live agents, approved by the developer 2026-11-13; PR #70): each live chat or bot run is a Brommie in its skill's room, subagents are small helpers, a waiting chat stands at the front glass, and hover and click show and follow a session. The guard-denial spike said no (D8), so there is no red Workshop door. Phase 5 done (PR #67, #68). Phase 3 holds 60 fps; 120 fps is still the developer's call (session log, Phase 3b). Next: Phase 4 (mockup first) or Phase 7; D1 and D6 can be decided now.
 > **Where the work happens**: the workspace repo (`dashboard/`), in IDE chats on a `workflow/dash-1-<phase>` branch cut from an up-to-date `main`, one PR per phase, `npm test` green before merge (AGENTS.md §5, workspace-repo rules). This is not `/implement-ticket` work: that skill is for the product repositories.
 > **Reference mockup**: `mockup/agent-office.html` in this folder. `mockup/README.md` says how to run it.
@@ -84,7 +85,7 @@ Goal: the office reads like a real-time game scene, with surfaces that have text
 - [x] Tests: `dashboard/office-quality.test.mjs` (the fixed render settings, the 120 Hz budget, percentile, and the light-culling chunk against three's real `lights_fragment_begin`) and `dashboard/office-merge.test.mjs` (merge keeps bounds, keeps what must stay apart, maps are deterministic and in range). Both in `npm test`.
 - **Done when**: the developer approves the look, the one look holds 60 fps with no visible hitch on the dev laptop (Intel integrated graphics) with 3 Brommies at overview zoom (met: rAF p95 16.8–17.1 ms), and the bench numbers go in the session log. 120 fps (8.3 ms) was asked for afterwards and is borderline; see the Phase 3b row.
 
-### Phase 4: Room detail pass (status: `todo`, mockup first; one or two rooms per session)
+### Phase 4: Room detail pass (status: `superseded` by Phases 8 to 13 on 2026-11-13; the checklist below is kept for reference only)
 Goal: each room looks lived in and specific to its job, and every prop either carries information or quietly adds atmosphere. The checklist per room:
 - [ ] **Wiki Library**:
   - a ladder on a rail
@@ -148,7 +149,7 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 - [x] Tests: `dashboard/office-agents.test.mjs` (every zone and role has a room and colour, the plan's skill rooms, `.wiki/` to the Library, glass, rest, errors, slots inside every room for 8 Brommies, lanes, separation, the hover card) in `npm test`; five new `session-model.test.mjs` tests (new zones, IDE-only skills not launchable, `filePath`, manifest stages, the saved `test-arena` migration).
 - **Done when**: starting `/refine-story` in a real chat makes a Brommie walk to the Refinement Studio within a second or two, and two chats show two Brommies.
 
-### Phase 7: Hardening, accessibility, docs (status: `todo`)
+### Phase 7: Hardening, accessibility, docs (status: `todo`; runs after Phases 8 to 13, and covers the new entrance, counters and bubbles too)
 - [ ] **Accessibility and fallback**:
   - keyboard reachability for every control
   - an `aria-live` caption that reads the current activity
@@ -162,10 +163,81 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 - [ ] Run `/senior-review`-style self-check of the whole feature against this plan.
 - **Done when**: the docs are merged, the bench numbers are recorded, and the developer can use the Office as their default view.
 
+## Redesign v2 (Phases 8 to 13)
+
+Why: the developer watches the Office most of the day and found the Phase 6 version too playful and not meaningful enough. The rooms were organised by activity with decorative props, every room had its own saturated hue, a stand-in Brommie rested in the Lounge, and a chat with no slash skill always landed in the Library. The agreed direction (decisions D9 to D16 below) is a calm studio where each room shows what it produces. Each phase ships on its own, on a `workflow/dash-1-<phase>` branch, with its own PR. Phases 9 onwards change what a person sees, so each starts from the approved Phase 8 mockup.
+
+### Phase 8: Mockup v2 (status: `todo`; no app code)
+Goal: settle the look before any code changes, in one mockup the developer can react to.
+- [ ] Copy `mockup/agent-office.html` to `mockup/agent-office-v2.html` and keep the old one as is.
+- [ ] **Palette**: neutral architectural base (warm greys, light wood or stone) in both themes, Brompton Blue as the only identity accent, red, amber and green used only for state (D9). Show dark and light.
+- [ ] **Entrance hall** at the end of the corridor (D10): the door, the two counters (Jira and GitHub, D12) with a clean "nothing waiting" state and a busy state, and a Brommie walking in and out.
+- [ ] **General room** replacing the Lounge, holding the stand-up board (D11).
+- [ ] **Security Lab** with one case file per repository: a stacked severity bar, a dimmed file when the scan is stale or missing, red only for P0 (D14).
+- [ ] A short sketch of the room-action poses (read, write, run, search; D15) and the handover (D16), enough to judge the tone. Not final animation.
+- [ ] Update `mockup/README.md` with the changes and how to run it.
+- **Done when**: the developer says "yes, build this", or lists changes. Nothing else starts before that.
+
+### Phase 9: Palette and room restyle (status: `todo`)
+Goal: the Office looks calmer and every room's identity comes from its artifact, not its hue.
+- [ ] Neutral materials in `office-materials.js` and the room builders; Brompton Blue as the single identity accent; state colours only on state (lamps, P0 marks, counters, waiting bubbles). Keep both themes.
+- [ ] Brommie in the Office: Brompton Blue plus a small role mark in place of a per-role hue (D13, to confirm). The dashboard's robot pods keep their role colours; only the Office changes.
+- [ ] Remove `ROLES` accents from room geometry and board headers; door signs become small neutral plates (the hover hologram stays).
+- [ ] Re-check contrast of every board in both themes (the `robot-contrast.test.mjs` pattern) and the default tier's 60 fps gate (D7).
+- **Done when**: no room has its own hue, red, amber and green appear only on state, and the developer approves both themes in the browser.
+
+### Phase 10: One entrance, no idle Brommie, General room (status: `todo`)
+Goal: Brommies enter and leave through one door, the office is empty when nothing runs, and a chat with no slash skill has a home that is not the Library.
+- [ ] **Layout** (`office-layout.js`): the Lounge rectangle becomes the General room (`general`); one entrance at the end of the corridor (which end: D10). The corridor is the hall that routes start and end in. Update `office-layout.test.mjs`: the entrance reaches every room, no overlaps, every spot sits inside its room.
+- [ ] **Lifecycle** (`office-agents.js`, `office-view.js`): a new session spawns at the entrance, walks to its room, and when it ends walks back and leaves through the same door. Remove the resting Brommie on the pad and the handing-over of it to the first session. Zero sessions means an empty office.
+- [ ] **Mapping** (`session-model.mjs`, `office-agents.js` `ZONE_ROOM`): a session with no slash skill goes to `general` and stays there while it works (no wandering by tool activity, D15). `/daily-update` also works in `general`, where the stand-up board lives. Add a `general` zone to `WORLD_ZONES` in `server.mjs`; `hydrateState` maps any saved `idle-lounge` session to it.
+- [ ] **Waiting**: a lead that waits for the developer stays at its own desk with the amber lamp and a short bubble. The front glass and the Lounge wave go (D11).
+- [ ] `?officeDemo=1` follows the same lifecycle.
+- [ ] Tests: `office-agents.test.mjs` (spawn and leave routes, no idle robot, general mapping, waiting stays put), `session-model.test.mjs` (zone and saved-session migration).
+- **Done when**: starting a plain chat shows a Brommie arrive at the door and settle in the General room, ending it shows the same Brommie leave, and an idle workspace shows an empty office.
+
+### Phase 11: Jira and GitHub counters (status: `todo`)
+Goal: the entrance hall shows what needs the developer's action in Jira and GitHub, and nothing else.
+- [ ] **Data**: `buildOfficeData` gains `jira` and `github` slices. Jira comes from the manifests already read (`jiraSync.stale`, `siblingSync.stale`, `BLOCKED_ON_PO` with open question counts and waiting time, unsynced comments or edits) and the last sync time. GitHub comes from the dashboard's PR cache (`github-prs.mjs`; PRs waiting on the developer, failing CI, workspace PRs from `/ship-workspace`) and its last read time. The Office never calls Jira or GitHub itself.
+- [ ] **Counters**: a counter per system in the entrance hall. A clean "nothing waiting" state when nothing needs action; red, amber or green marks only for state; a visible "last read at" stamp.
+- [ ] **Click-through**: a Jira row opens the ticket or Sync now (the same bell actions); a GitHub row opens the PR in the PRs tab. `redrawSlices` names `jira` and `github` so only these boards repaint.
+- [ ] **Brommie stops**: `/sync-ticket` and the auto-sync stop at the Jira counter on the way to their room; `/ship-workspace` stops at the GitHub counter, which flags what it touched. `/ship-workspace` moves from the Workflow Lab to the GitHub counter's flow; the Workflow Lab keeps `/evolve-workflow`.
+- [ ] Both counters only read: nothing in the Office writes to Jira or GitHub (AGENTS.md §5).
+- [ ] Tests: `office-data.test.mjs` (stale, PO wait, quiet state, timestamps), `office-boards.test.mjs` (click regions, slice names), plus the `/api/office` smoke check.
+- **Done when**: marking a ticket stale shows it on the Jira counter within a few seconds, a quiet workspace shows two clean counters, and every row opens the right place.
+
+### Phase 12: Security Lab case files and room stations (status: `todo`)
+Goal: the Security Lab says something real, and Brommie works with its hands on the room, which changes in response.
+- [ ] **Security Lab**: remove the racks, the LEDs and the scanner arch. One case file per repository with a severity bar and the fix-unit count; dimmed when the scan is stale or missing; red only for P0 (D14). The case files click through to the Security view.
+- [ ] **Stations**: each room names its working surfaces (a reading shelf, a main surface, a console, a board) in `office-layout.js`.
+- [ ] **Poses** (shared `robot-companion.js`, so the robot pods change too; keep it to four or five, D15, D7): read, write, run, search, and a rest pose. Run `robot-companion.test.mjs`, `robot-render-policy.test.mjs` and the draw-call budget before merging.
+- [ ] **Tool to action** (`office-agents.js`): Read opens a book or sheet at the room's reading shelf, Edit and Write work at the main surface, Bash uses the console, search scans a board. A Brommie never changes room because of a tool; only the pose and station change.
+- [ ] **The room responds**: the matching board or station reacts (D17): a Read highlights the board or shelf being read, a write makes the artifact in the room show a draft state, a security-scan run opens a case file. Which boards react is listed per room before building.
+- [ ] Tests: tool-to-action mapping, stations inside rooms, poses present in the robot API.
+- **Done when**: watching a `/refine-story` run shows reading, writing and a changing board, with no room hopping and 60 fps at the default tier.
+
+### Phase 13: Subagent handover (status: `todo`)
+Goal: a helper's finished work is visibly handed to its lead, who acknowledges it.
+- [ ] **Sequence**: when a helper finishes it walks to its lead, holds out a small item, and the lead takes it. The lead shows a short thank-you bubble, reads the item, and carries on. The helper then walks to the entrance and leaves.
+- [ ] **The item is typed by the subagent type**, never by its content (telemetry stays structural): for example a brief folder for `ba-refinement-analyst`, a review sheet for `spec-reviewer` or `blast-radius-auditor`, a map for `codebase-navigator`, and a generic folder otherwise. The list sits next to the zone map in `office-agents.js`.
+- [ ] **Edge cases**: a helper whose lead ended first leaves by the entrance without a handover; two helpers finishing together queue at the lead; reduced motion skips the walk and shows the bubble.
+- [ ] Tests: the handover sequence order, the typed items, the orphan case, queueing, and reduced motion.
+- **Done when**: a real `/refine-story` or `/senior-review` run shows each helper finish, hand over, receive thanks and leave.
+
 ## Decisions
 
 | ID | Question | Recommendation | Status |
 | :--- | :--- | :--- | :--- |
+| D9 | Do rooms keep their own role colours? | No. Neutral base, Brompton Blue as the only identity accent, red, amber and green only for state. This closes D2 (the Review Room accent). | decided by the developer, 2026-11-13 |
+| D10 | How many entrances, and where? | One, at the end of the corridor. Brommies enter and leave through it. Which end, left or right, is a mockup choice. | decided 2026-11-13; end side open (Phase 8) |
+| D11 | What happens to the Lounge and the idle Brommie? | The Lounge becomes the General room. No idle Brommie; an empty office is fine. A waiting Brommie stays at its desk with the amber lamp. | decided by the developer, 2026-11-13 |
+| D12 | Jira and GitHub: rooms or counters? | Counters in the entrance hall that show only what needs the developer's action, with a "last read at" stamp. Read-only. | decided by the developer, 2026-11-13 |
+| D13 | What does a Brommie look like in the Office once role colours are gone? | Brompton Blue plus a small role mark. The robot pods elsewhere keep their role colours. | proposed; confirm in Phase 8 |
+| D14 | Security Lab content? | One case file per repository with a severity bar; dimmed when stale or never scanned; red only for P0. No racks, LEDs or scanner arch. | proposed; confirm in Phase 8 |
+| D15 | How do Brommies use a room? | A few hand poses (read, write, run, search) at fixed stations, driven by the tool in flight. A Brommie stays in its room; tool activity never moves it. | decided in principle; developer confirms the poses in Phase 8 |
+| D16 | How are subagent results handed over? | The helper hands a small item typed by subagent type to its lead, who thanks it, reads and moves on; the helper leaves by the entrance. Never typed by content. | decided by the developer, 2026-11-13 |
+| D17 | Do actions change what the room shows? | Yes: a read highlights what is being read, a write shows the artifact as a draft. Boards to react are listed per room before Phase 12. | decided by the developer, 2026-11-13 |
+
 | D1 | Does the Office become the default view, or sit as a tab next to Galaxy? | Start as a tab. Make it the default after Phase 6, once it shows real sessions. | open |
 | D2 | Implementation and review both use the auditor green on the dashboard. Give review its own colour? | Keep the dashboard's role colours for Brommie. Give the Review Room its own room accent (teal, the teacher colour is taken, so a muted green-teal) only on the door light and floor plate. | open |
 | D3 | Textures: procedural (drawn in code) or image assets checked into the repo? | Procedural. No downloads, no licences, theme-friendly, and small. Revisit only if a material can't look right procedurally. | open |
@@ -200,3 +272,4 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 | 2026-11-13 | 5 | Developer approved Phase 5. PR #67 (hologram, live boards, click-through) and PR #68 (deletions send `workspace-updated`) merged to `main`. | #67, #68 | Start Phase 6 with the spike (can a hook payload tell a guard denial from an ordinary tool failure?), or Phase 4 with a mockup. D1 and D6 wait on Phase 6. |
 | 2026-11-13 | 6 | Spike answered from the hook wiring: no (D8). Zones split and extended, `WATCH_ONLY_SKILL_PROFILE` added, `filePath` on each session, `office-agents.js` (pure cast, slots, lanes, separation, hover card) and the live cast in `office-view.js`; click a Brommie to follow it and open its robot menu. **Real chat**: this IDE chat, on the developer's running dashboard (port 4321, which still ran the Phase 5 server code but served the new client), showed as one Brommie that left the Lounge pad within about 3 s of opening the tab and walked to the Library (no slash skill, so the Codebase Vault zone), with the caption following each tool call. **Preview (port 4398, new server code), made-up agent lists**: two `/refine-story` chats stood side by side in the Refinement Studio; a waiting chat at the front glass; a reviewer in the Review Room with its helper in the Library while it read a `.wiki/` page; a full lifecycle (wiki read → Library, five tool calls mid-walk kept the route, brief edit → Refine, waiting → glass, done → pad, session gone → the same robot became the standby Brommie, scene object count unchanged); hover card and click-to-follow; light theme; demo end to end, unaffected by live updates; no console errors. `npm test` green (157 checks; the suite needs port 4398 free). | see PR | **Not yet seen live**: a real `/refine-story` prompt walking to the Refinement Studio, two real chats at once, and a real subagent helper, because the 4321 dashboard needs a restart to load the new server code (new zones, `filePath`). After merging, restart it and start `/refine-story` in a second chat. Opening the robot menu from a Brommie click is not checked yet: the made-up agents have no pod, so `openAgent` ignored them; check it with a real session. The floating pods still cover parts of the floor (D6). |
 | 2026-11-13 | 6 | The developer checked Phase 6 and approved it. PR #70 merged to `main`. | #70 | Next: Phase 4 (room details, mockup first) or Phase 7 (hardening and docs). D1 (Office as the default view) and D6 (keep the floating pods) can be decided now; D8 belongs with the rule-watch work. |
+| 2026-11-13 | plan | Redesign v2 agreed in chat and written into this plan as Phases 8 to 13 (mockup v2, palette, entrance and General room, Jira and GitHub counters, Security Lab and room stations, subagent handover), decisions D9 to D17. Phase 4 superseded; Phase 7 moved to last. Chat panel overlay split off as DASH-2. No code or mockup yet. | none | Start Phase 8: copy `mockup/agent-office-v2.html` from the approved mockup and settle palette, entrance hall, counters, General room and Security Lab case files. D1 (default view) and D6 (floating pods, proposed: hide or shrink them on the Office view) are still open; D8 stays with the rule-watch work. |
