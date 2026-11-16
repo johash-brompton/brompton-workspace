@@ -203,6 +203,17 @@ Use this before `/refine-story` when you want to make the ticket's decisions you
 - **Glossary and ADRs**: When a term settles, or a decision is hard to reverse, surprising without context, and a real trade-off, the agent shows you a draft glossary entry or a provisional ADR and writes it only after you confirm the wording.
 - **Files**: `.scratch/work/<TICKET-ID>/grill-log.md` holds the open, settled, and routed decisions, so you can stop and resume. When no brief exists yet, run `/refine-story` next: it reads the log. When a brief already exists, `/grill-ticket` applies the decisions to `brief.md` and `po-questions.md` itself.
 
+### Any time: Talk an Idea Through (`/sparring`)
+Use this when the idea is not one ticket yet: a design, a workflow change, a tool choice, or a hunch you want tested.
+- **Recommended Model**: Tier Standard
+- **Prompt**:
+  ```text
+  /sparring Should the Agent Office keep a history of every subagent run?
+  ```
+- **What happens**: The agent restates the idea and checks it has understood you. Then it asks one question per turn, with a recommended answer and the reason for it. It reads the workspace, the wiki, and the product repositories (read-only) to answer facts itself. A bare "agreed" or a hedged answer gets pushed back until you confirm one concrete reading. After you have accepted a few recommendations in a row, it spells out what the next one costs, so a yes stays a real choice.
+- **Research**: When a question needs outside facts, the agent hands one narrow question to the `sparring-researcher` subagent, which runs in the background and leaves one cited file in `research/`. The interview carries on while it works.
+- **Files**: `.scratch/work/_discussions/<date>-<slug>/notes.md` is rewritten after every answer, so you can stop at any point and reopen the discussion another day. Draft glossary terms and ADRs wait in `proposals.md`, and nothing reaches `.wiki/` until you approve it. When you say it's done, the agent writes a summary, marks the discussion done, and suggests a next command (a new ticket, `/refine-story`, or `/evolve-workflow`). It never runs that command itself.
+
 ---
 
 ### Stage 2a: Co-BA Dev Refinement & Question Triage (`/refine-story`)
@@ -454,6 +465,7 @@ Skills name a capability tier. You pick the concrete model in whichever tool you
 | `/bearings`, `/wiki-lint`, `/extract-architecture repo-map` | **Fast** | Rarely needed | Not needed |
 | `/teach-me` | **Fast** | Deep multi-composable SSR hydration flows | Complex cross-repo architecture debugging |
 | `/grill-ticket` | **Standard** | Interviewing across an Epic | Not needed |
+| `/sparring` | **Standard** | An idea that spans several repositories or tickets | Not needed |
 | `/refine-story` | **Standard** | Reconciling 3–9 sibling stories in an Epic | Reconciling **10+ stories** with conflicting prototype & edit histories |
 | `/triage-bug` | **Standard** | Multi-repo regressions or deep blast-radius RCA | Nuxt 2 `ssrRef` hydration bugs, **2+ repos**, or **checkout/payment** (Adyen, CycleScheme, JobRad) defects |
 | `/technical-analysis` | **Standard** | High blast-radius shared composable changes | Specs spanning **2+ repositories** (`vsf` + `cornerstone` + `integrations`) |
