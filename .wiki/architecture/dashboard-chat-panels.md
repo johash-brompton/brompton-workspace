@@ -3,10 +3,11 @@ category: architecture
 repos:
   - workspace
 verifiedCommit: []
-verifiedOn: 2026-11-16
+verifiedOn: 2026-11-17
 status: current
 tickets:
   - "[[DASH-2]]"
+  - "[[DASH-3]]"
 aliases:
   - Chat panels
 ---
@@ -40,7 +41,7 @@ flowchart LR
 A panel chat is an ordinary IDE chat. Nothing in this feature loosens a guard.
 
 - **Same hooks**: `buildEngineOptions()` (`chat-service.mjs:162`) loads `settingSources: ['user', 'project', 'local']` (line 170), so the four hooks in `.claude/settings.json` run on every tool call. `chatEnv()` (line 146) strips `BROMPTON_RUN_MODE`, `BROMPTON_TICKET`, the `CLAUDECODE*` and `CLAUDE_AGENT_SDK_*` variables and every `CLAUDE_CODE_*` variable except the bash path (`STRIPPED_ENV`, line 144), so a dashboard started from an agent shell does not leak that agent's settings into its chats. It then sets `CLAUDE_CODE_GIT_BASH_PATH`. Without Git Bash the hooks would fail closed, so `chatStartBlocker()` (line 234) refuses chats and says why (E12).
-- **Profiles only restrict**: the page sends a profile id, never engine options. `validateProfile()` (line 109) refuses `allowedTools`, `bypassPermissions`, `auto` and `acceptEdits`. The live switcher allows only Ask and Plan (`SWITCH_PERMISSION_MODES`, line 61). There are two profiles, Default and Scout (`CHAT_PROFILES`, line 71, decision E11). Scout turns off the four write tools but leaves Bash on, and its description says so. Approving a plan puts the chat back in Ask mode, so every write after the plan still asks (`chat-service.mjs:738-742`).
+- **Profiles only restrict**: the page sends a profile id, never engine options. `validateProfile()` (`chat-service.mjs:289`) refuses `allowedTools`, `bypassPermissions` and `acceptEdits`, and refuses `auto` only for a `ship` profile. Since DASH-3 D13 (2026-11-17) every shipped profile starts in Auto mode, where the SDK's classifier approves routine calls after the hooks have run, and the live switcher offers Auto, Ask and Plan (`PROFILE_PERMISSION_MODES` and `SWITCH_PERMISSION_MODES`, lines 67-69). A hook deny still blocks, and a hook or ask-rule ask still reaches the panel (checked live, `.scratch/work/DASH-3/sdk-notes.md` §10). Every chat starts on Sonnet 5.5 at medium effort unless its profile names otherwise (D12, `DEFAULT_CHAT_MODEL`, line 72). Scout turns off the four write tools but leaves Bash on, and its description says so. Approving a plan returns the chat to the mode it was in before Plan, or Ask if it started in Plan.
 - **Approvals**: every tool call that Claude Code asks about parks in the service until the panel or the Brommie bubble answers it. Fifteen minutes without an answer counts as a deny (`DEFAULT_APPROVAL_TIMEOUT_MS`, line 20). `requestRisk()` (`public/office/chat-model.js:641`) runs on the server and tags shell, outside-workspace and guard-asked requests. The server refuses allow-for-session on outside-workspace and guard-asked requests, whatever the page sends.
 - **Allow for this chat never persists**: `sessionRules()` (`chat-service.mjs:49`, used at lines 484 and 731) keeps only the SDK's `addRules` allow suggestions and pins each to `destination: 'session'`. Before Phase 7 the suggestions passed through unchanged. One could name `localSettings` or `projectSettings` and write a lasting rule for every later chat, or be a `setMode` change.
 - **Request checks**: `dashboard/request-guard.mjs` requires a loopback Host on every request. Each POST also needs a loopback Origin when one is sent, a JSON body and the per-launch token. Since Phase 7, `/api/chats*` also requires a loopback peer address (`isLoopbackPeer()`, line 23, applied at line 45), because a dashboard bound to a LAN address with `HOST` would otherwise let another machine forge the Host header, read the token from `/` and run chats. `public/api-token.js` compares parsed origins before it signs a request, so a URL such as `http://127.0.0.1:4321.evil.example/` does not get the token.

@@ -89,3 +89,13 @@ These follow from the notes above and are added to `plan.md` Phase 2:
   - it drops `subagent_type`, `is_backgrounded`, `prompt`, `spawn_depth`, `parent_task_id`, `usage`, `last_tool_name` and `output_file`;
   - it maps `description || summary`, so a progress event's model summary would be hidden behind the activity line, and a notification's report lands in `description`;
   - `task_updated` keeps its status in `patch.status`, not `status`, and carries no `tool_use_id`, so the mapped event has `status: null`, `description: ""` and `toolUseId: null`. The model must join it to the Agent call through `taskId`.
+
+## 11. Auto mode (D13), checked live 2026-11-17
+
+`probe-auto-mode.mjs` (in this folder) ran the panel engine options with `permissionMode: 'auto'` on 0.3.323 and a callback that logs and denies.
+
+- **(a)** `supportedModels()` lists aliases (`sonnet`, `opus`) and dated ids, all with `supportsAutoMode: true` except `claude-haiku-4-5-20251001`; `claude-sonnet-5-5` itself is not listed by that id. The init message reported `model: claude-sonnet-5-5, permissionMode: auto`, and the classifier denied a call, so auto runs on Sonnet 5.5. The service therefore falls back only when the list names the model without support, or when init starts in `default`.
+- **(b)** A guard-scope DevOps shared-path ask (a fake `brompton-vsf/.github/workflows/e2e-*.yml` inside the workspace) reached `canUseTool` with `decisionReasonType: "hook"`. The same path outside the workspace arrived as `"safetyCheck"` (the CLI's outside-folder check). A settings ask rule (`Bash(echo DASH3-ASK-RULE*)`) arrived as `"rule"` with **no `matchedAskRule`** field, so `profileAutoAllow` relies on `decisionReasonType`, which already refuses it. `terraform apply` was denied by guard-shell and a Refine story write to `dashboard/` by guard-scope, with no callback. A `.wiki/raw/` write is stopped earlier by the settings deny rule, so it does not test the hook.
+- **(c)** With `BROMPTON_CHAT_PANEL=1` (guard-shell answers `{}`) a canary command that an `autoMode.hard_deny` rule names was denied by the classifier; without the marker guard-shell answered `allow` and the same command ran. D9's marker is what puts panel shell calls in front of the classifier.
+- **Cost**: `modelUsage` showed a small `claude-haiku-5-5` entry beside Sonnet in every run; the classifier itself is excluded from `total_cost_usd` (`sdk.d.ts` ModelUsage).
+

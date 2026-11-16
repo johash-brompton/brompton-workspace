@@ -389,7 +389,7 @@ export function applyEvent(t, ev) {
         commands: [...new Set([...(ev.slashCommands || []), ...(ev.skills || [])].map(String))],
       };
     case 'settings':
-      return { ...t, model: ev.model ?? t.model, effort: ev.effort ?? null, permissionMode: ev.permissionMode || t.permissionMode };
+      return { ...t, model: ev.model ?? t.model, effort: ev.effort ?? null, permissionMode: ev.permissionMode || t.permissionMode, modeNote: ev.modeNote || null };
     case 'state': {
       if (ev.state !== 'stopped') return { ...t, state: ev.state };
       // A stopped chat's helpers stop with it.
@@ -468,7 +468,13 @@ export function applyEvent(t, ev) {
     case 'result':
       if (ev.sessionId && !t.sessionId) t = { ...t, sessionId: ev.sessionId };
       if (ev.sessionId) t = { ...t, sessionIds: withSessionId(t.sessionIds, ev.sessionId) };
-      return { ...endStream(t), result: { isError: ev.isError, costUsd: ev.costUsd, durationMs: ev.durationMs, subtype: ev.subtype }, cache: ev.cache ?? t.cache };
+      return {
+        ...endStream(t),
+        result: { isError: ev.isError, costUsd: ev.costUsd, durationMs: ev.durationMs, subtype: ev.subtype },
+        cache: ev.cache ?? t.cache,
+        // D14: cumulative for the session, so the newest result replaces the last.
+        usage: { costUsd: typeof ev.costUsd === 'number' ? ev.costUsd : null, tokens: ev.tokens || null },
+      };
     case 'hook': {
       // A hook message names its tool, not its call (hookTarget says which card it joins).
       if (ev.decision === 'deny' || ev.decision === 'block') t = { ...t, gate: { ...t.gate, refused: t.gate.refused + 1 } };
@@ -631,18 +637,39 @@ export function insertMention(text, caret, start, file) {
   return { text: s.slice(0, start) + insert + s.slice(caret).replace(/^\S*/, '').replace(/^ /, ''), caret: start + insert.length };
 }
 
-/** The switcher's choices. Model aliases follow Claude Code; null means the account default. */
+/**
+ * The switcher's choices. D12: a panel chat starts on Sonnet 5.5 at medium, so there is no "Default"
+ * entry; the aliases follow Claude Code. A full id the engine reports is added by the switcher.
+ */
 export const MODEL_CHOICES = Object.freeze([
-  { value: null, label: 'Default model' },
+  { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
   { value: 'opus', label: 'Opus' },
   { value: 'sonnet', label: 'Sonnet' },
   { value: 'haiku', label: 'Haiku' },
 ]);
-export const EFFORT_CHOICES = Object.freeze([null, 'low', 'medium', 'high', 'xhigh', 'max']);
+export const EFFORT_CHOICES = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 export const MODE_CHOICES = Object.freeze([
+  { value: 'auto', label: 'Auto', hint: 'A classifier approves routine calls. The hooks still refuse what they refuse, and anything a hook or your ask rules flag still asks you.' },
   { value: 'default', label: 'Ask', hint: 'Every edit and command asks you first.' },
   { value: 'plan', label: 'Plan', hint: 'Reads and plans only. Nothing changes until you approve the plan.' },
 ]);
+
+/** The switcher label for a mode value ("auto" -> "Auto"). */
+export function modeLabel(mode) {
+  return MODE_CHOICES.find((m) => m.value === mode)?.label || (mode ? String(mode) : '');
+}
+
+/**
+ * D14: a chat's running cost and tokens in a few characters ("$0.16 · 210k tokens"), or '' before the
+ * first reply. Both come from the latest SDK result, which is cumulative for the session.
+ */
+export function usageLine(usage) {
+  if (!usage) return '';
+  const parts = [];
+  if (typeof usage.costUsd === 'number') parts.push(`$${usage.costUsd.toFixed(2)}`);
+  if (usage.tokens && Number(usage.tokens.total) > 0) parts.push(`${formatTokens(usage.tokens.total)} tokens`);
+  return parts.join(' · ');
+}
 
 /** The short model name for the chip: "claude-opus-5-5" -> "Opus 5.5", an alias -> "Opus". */
 export function modelLabel(model) {

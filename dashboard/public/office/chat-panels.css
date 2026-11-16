@@ -147,6 +147,7 @@
 #view-office .chat-note { font-size: 12px; color: var(--text-secondary); padding: 2px 0; }
 #view-office .chat-note.muted { color: var(--text-muted); }
 #view-office .chat-note.error { color: var(--red); }
+#view-office .chat-note.warn { color: var(--amber); }
 #view-office .chat-result { font: 11px var(--font-mono); color: var(--text-muted); border-top: 1px dashed var(--inner-line); padding-top: 5px; }
 #view-office .chat-result.error { color: var(--red); }
 
@@ -478,6 +479,11 @@
 #view-office .chat-pf-strip .lim { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
 #view-office .chat-pf-strip .n { margin-left: auto; font: 11px var(--font-mono); flex: none; display: flex; gap: 6px; }
 #view-office .chat-pf-strip .car { color: var(--text-muted); flex: none; }
+#view-office .chat-pf-strip .set { flex: none; color: var(--text-secondary); }
+#view-office .chat-pf-strip .warn { flex: none; color: var(--amber); }
+#view-office .chat-pf-strip .cost { margin-left: auto; flex: none; font: 11px var(--font-mono); color: var(--text-muted); }
+#view-office .chat-pf-strip .cost + .n { margin-left: 0; }
+#view-office .chat-h-item .chat-h-cost { font: 11px var(--font-mono); color: var(--text-muted); }
 #view-office .chat-pf-pop {
   position: absolute; top: 66px; left: 10px; right: 10px; z-index: 5; max-height: calc(100% - 80px); overflow: auto;
   background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-lg);

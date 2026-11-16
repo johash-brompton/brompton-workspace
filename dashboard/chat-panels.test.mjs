@@ -7,7 +7,7 @@ import {
   filterCommands, mergeCommands, groupHistory,
   requestRisk, workspaceRelative, bubbleQuestion, bubbleRequest, countdown, approvalKey,
   withSessionId, chatForAgent,
-  todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, modelLabel, pastedImageItems, TASK_TOOLS,
+  todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, modelLabel, modeLabel, usageLine, MODEL_CHOICES, EFFORT_CHOICES, MODE_CHOICES, pastedImageItems, TASK_TOOLS,
   nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW, separateBubbles,
   contextSummary, contextLevel, contextBanner, contextInsights, formatTokens, hookSaid, hookTarget, rewindPlan, filePreview, rewoundNote,
   crewList, dockRows, helperSteps, helperOf, requestOwner, mainPending, helperPending, firstAsks, markAsked, shortDuration,
@@ -972,4 +972,36 @@ test('Office tags show live helpers, tick a finished one for a few seconds, and 
   // Already done when the page first saw it: no tick.
   assert.equal(visibleTags(chat('done', 'old'), new Map(), 0).length, 0);
   assert.equal(visibleTags(chat('waiting'), new Map(), 0)[0].helpers[0].state, 'waiting');
+});
+
+// ---------- DASH-3 D12 to D14 in the panel ----------
+
+test('D12/D13: the switcher has no Default entries, starts with Sonnet 5.5, and offers Auto first', () => {
+  assert.equal(MODEL_CHOICES[0].value, 'claude-sonnet-5-5');
+  assert.equal(MODEL_CHOICES[0].label, 'Sonnet 5.5');
+  assert.equal(MODEL_CHOICES.some((m) => m.value == null || /default/i.test(m.label)), false);
+  assert.equal(EFFORT_CHOICES.includes(null), false);
+  assert.ok(EFFORT_CHOICES.includes('medium'));
+  assert.deepEqual(MODE_CHOICES.map((m) => m.value), ['auto', 'default', 'plan']);
+  assert.equal(MODE_CHOICES.some((m) => /bypass|acceptEdits/.test(m.value)), false);
+  assert.equal(modeLabel('auto'), 'Auto');
+  assert.equal(modeLabel('default'), 'Ask');
+  assert.equal(modeLabel(null), '');
+});
+
+test('D13: a settings event carries the auto fallback note, and a later one clears it', () => {
+  let t = fold([{ type: 'settings', model: 'old', effort: 'medium', permissionMode: 'default', modeNote: 'Auto mode is not available on old, so this chat asks instead.' }]);
+  assert.match(t.modeNote, /not available/);
+  t = applyEvent(t, { type: 'settings', model: 'old', effort: 'medium', permissionMode: 'plan' });
+  assert.equal(t.modeNote, null);
+});
+
+test('D14: each result replaces the chat usage, and usageLine says it in a few characters', () => {
+  let t = fold([{ type: 'result', costUsd: 0.1, tokens: { total: 1500 } }]);
+  assert.deepEqual(t.usage, { costUsd: 0.1, tokens: { total: 1500 } });
+  t = applyEvent(t, { type: 'result', costUsd: 0.164, tokens: { total: 210000 } });
+  assert.equal(usageLine(t.usage), '$0.16 · 210k tokens');
+  assert.equal(usageLine({ costUsd: 0.5, tokens: null }), '$0.50');
+  assert.equal(usageLine({ costUsd: null, tokens: { total: 0 } }), '');
+  assert.equal(usageLine(null), '');
 });

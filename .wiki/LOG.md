@@ -1561,3 +1561,18 @@
 - **Guards**: unchanged. No hook, matcher or permission changed; the discussion folder sits inside the existing scout write roots.
 - **Not in this change**: the `sparring` profile, Spar on an idea button, Discussions room and the `dashboard/session-model.mjs` zone entry are DASH-3 Phase 6 code.
 - **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (26/75)
+
+## [2026-11-16] evolve | Manual test checklist after /implement-ticket
+- **Mode**: `feature`
+- **Layer 3 Files Updated**: `.cursor/skills/implement-ticket/SKILL.md` (Step 5b tag, new Step 6a), `.scratch/work/_templates/manual-test-checklist.template.json` (new), `.scratch/work/_templates/manifest.schema.json` (`artifacts.manualTestChecklist`)
+- **Decisions (sparring)**: checklist is `manual-test-checklist.json` per ticket; agent writes `smoke`, only the developer writes `verified` through the dashboard; unticked items are visible only and block nothing.
+- **Mirror**: `npm run setup` copied Step 6a to `.claude/skills/implement-ticket/SKILL.md`.
+- **Dashboard Files Updated**: `dashboard/ticket-artifacts.mjs` (`manualTestChecklist` registered; the whole-file artifact PUT refuses it), `dashboard/manual-checklist.mjs` (new: `PUT /api/manual-checklist` takes `{ticket, id, checked, note}` and rewrites only `items[].verified`, refusing other fields, paths outside `.scratch/work/<ID>/` and unknown ids, behind the same token check as `PUT /api/file`), `dashboard/server.mjs` (route, parsed checklist and summary on each ticket, git `user.name` for `by`), `dashboard/public/manual-checklist.js` (new: panel and chip), `dashboard/public/app.js` (panel in the PR and QA handover tab, "n of m verified" card chip), `dashboard/public/styles.css`, `dashboard/manual-checklist.test.mjs` (new), `scripts/verify-workspace.mjs` (runs it).
+- **Docs Updated**: `AGENTS.md` (section 1.1 Ship Mode), `README.md` (dashboard), `USAGE_GUIDE.md` (`/implement-ticket` Step 6a); humanizer file-mode pass on the two guides' new prose. No `brompton-overrides.md` row: the JSON has no prose fence.
+- **Guards**: unchanged. No hook, `gh`, Jira or Git rule moved.
+- **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (26/75)
+
+## [2026-11-17] query-fileback | DASH-3 D12-D14: panel chat defaults, Auto mode, cost per chat
+- **Pages Updated**: `.wiki/architecture/dashboard-chat-panels.md` (Safety model: Auto is now allowed and the default; Sonnet 5.5 at medium by default; plan approval returns to the earlier mode).
+- **Evidence**: `.scratch/work/DASH-3/probe-auto-mode.mjs` and `sdk-notes.md` §10 (live on SDK 0.3.323): hook asks and ask rules still reach the panel in auto, hook denies still block, and D9's `{}` marker sends guard-passed shell calls to the classifier.
+- **Guards**: unchanged. No hook, `gh`, Jira, Git or AWS rule moved; `bypassPermissions` and `acceptEdits` stay refused; bot runs keep `dontAsk`; a ship profile cannot use auto.
