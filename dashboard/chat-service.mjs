@@ -2,10 +2,12 @@
 //
 // Runs Claude Code chats through an injected engine (the Claude Agent SDK in
 // production, a fake in tests) and turns their messages into small panel
-// events. Every chat is an ordinary IDE chat: the workspace is its cwd,
-// BROMPTON_RUN_MODE is unset, and the `.claude/settings.json` hooks load
-// unchanged (E6, E12). Nothing here can loosen a guard: a profile may only
-// narrow what a chat does, and `bypassPermissions` is refused.
+// events. The workspace is every chat's cwd and the `.claude/settings.json`
+// hooks load unchanged (E6, E12). A Default chat is an ordinary IDE chat
+// (BROMPTON_RUN_MODE unset). A task profile (DASH-3) sets a stricter run mode,
+// so the hooks hold its wall, and the callback below then allows without asking
+// only what sits inside the profile's write roots or read-only shell list.
+// Nothing here can loosen a guard, and `bypassPermissions` is refused.
 //
 // Approvals and questions come through the engine's permission callback. The
 // service parks each one until the panel or the Brommie bubble answers, and a
@@ -13,6 +15,9 @@
 // does.
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { assessWorkspaceWrite, toWorkspaceRelative } from '../scripts/hooks/write-scope.mjs';
 import { findGitBash, hookShellError } from './claude-cli.mjs';
 import { cacheShare, contextSummary, filePreview, hookSaid, requestRisk } from './public/office/chat-model.js';
 
@@ -54,15 +59,85 @@ export function sessionRules(suggestions) {
 
 /**
  * Permission modes a profile may ask for. `bypassPermissions` and `auto` never: they skip the human.
- * `acceptEdits` neither, because every write asks (E11, decided 2026-11-14).
+ * `acceptEdits` neither: it would approve every edit with no folder check. A task profile approves
+ * only through its write roots, in the callback (DASH-3, replacing E11 for profiled chats).
  */
 export const PROFILE_PERMISSION_MODES = new Set(['default', 'plan', 'dontAsk']);
 /** Modes the panel switcher offers on a live chat: Ask (default) and Plan. */
 export const SWITCH_PERMISSION_MODES = new Set(['default', 'plan']);
 export const CHAT_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODEL_NAME = /^[a-z0-9][a-z0-9.\-[\]]{0,80}$/i;
-const PROFILE_KEYS = new Set(['id', 'label', 'description', 'model', 'permissionMode', 'allowedTools', 'disallowedTools', 'appendSystemPrompt']);
+const PROFILE_KEYS = new Set(['id', 'label', 'description', 'model', 'permissionMode', 'allowedTools', 'disallowedTools', 'appendSystemPrompt', 'runMode', 'writeRoots', 'shellAllow', 'agents']);
 const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
+
+/**
+ * Run modes a task profile may set (write-scope.mjs). `ide` is not one: it is what a chat without a
+ * run mode already is, and it never auto-approves (D5).
+ */
+export const PROFILE_RUN_MODES = new Set(['scout', 'config', 'ship']);
+/** A Jira-style ticket id, as BROMPTON_TICKET carries it to the DevOps scope hook. */
+export const TICKET_ID = /^[A-Z][A-Z0-9]{0,15}-\d{1,7}$/;
+
+/**
+ * Shell commands a task profile may let through without asking (D4, decided 2026-11-16). Each entry
+ * matches the start of one plain command; `*` stands for a file-name part. shellAllowed() refuses
+ * anything chained, redirected or substituted, and the flags that make git write or run a program.
+ */
+export const READ_ONLY_SHELL = Object.freeze(['git status', 'git diff', 'git log', 'git show', 'git fetch', 'npm test', 'node scripts/check-*.mjs']);
+const SHELL_META = /[;&|<>`$(){}\r\n\\]/;
+const SHELL_RISKY_ARGS = /(?:^|\s)(?:--output\b|--upload-pack\b|--receive-pack\b|--exec\b|--ext-diff\b|--textconv\b|-o\b)/i;
+
+/** The D4 entry a command matches, or null. A profile names the entries it uses in `shellAllow`. */
+export function shellAllowed(command, patterns) {
+  const cmd = String(command || '').trim();
+  if (!cmd || SHELL_META.test(cmd) || SHELL_RISKY_ARGS.test(cmd)) return null;
+  for (const pattern of patterns || []) {
+    const body = pattern.split('*').map((part) => part.replace(/[.+?^[\]]/g, '\\$&')).join('[\\w-]+');
+    if (new RegExp(`^${body}(?:\\s|$)`).test(cmd)) return pattern;
+  }
+  return null;
+}
+
+// Fields a profile subagent may set (sdk.d.ts:38-108). Not permissionMode: a subagent in acceptEdits
+// would approve its own edits without reaching the callback. Not mcpServers: a server the MCP guard
+// has never seen (sdk-notes.md §6).
+const AGENT_KEYS = new Set(['description', 'prompt', 'tools', 'disallowedTools', 'model', 'effort', 'maxTurns', 'background', 'skills']);
+const AGENT_NAME = /^[a-z][a-z0-9-]{0,40}$/;
+
+function checkAgents(agents) {
+  if (agents == null) return null;
+  if (typeof agents !== 'object' || Array.isArray(agents)) throw new Error('agents must map a name to a subagent.');
+  const out = {};
+  for (const [name, def] of Object.entries(agents)) {
+    if (!AGENT_NAME.test(name)) throw new Error(`The subagent name "${name}" must be lowercase letters, digits and dashes.`);
+    if (!def || typeof def !== 'object') throw new Error(`The subagent ${name} must be an object.`);
+    const extra = Object.keys(def).filter((key) => !AGENT_KEYS.has(key));
+    if (extra.length) throw new Error(`A profile subagent cannot set ${extra.join(', ')}.`);
+    if (typeof def.description !== 'string' || !def.description.trim() || typeof def.prompt !== 'string' || !def.prompt.trim()) {
+      throw new Error(`The subagent ${name} needs a description and a prompt.`);
+    }
+    out[name] = { ...def };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Checks a profile's write roots: workspace-relative folders ending in `/`, inside the workspace, each
+ * one a place the scope hook allows in that run mode. The callback then never removes a prompt for a
+ * write the hook would refuse.
+ */
+function checkWriteRoots(roots, runMode) {
+  for (const root of roots) {
+    if (!/^[\w.-][\w./-]*\/$/.test(root) || root.split('/').some((part) => part === '..' || part === '.')) {
+      throw new Error(`The write root "${root}" must be a folder inside the workspace, written like .wiki/.`);
+    }
+    if (!assessWorkspaceWrite(`${root}x`, runMode).allowed) {
+      throw new Error(`The write root "${root}" is one the scope hook refuses in ${runMode} mode.`);
+    }
+  }
+  return roots;
+}
 
 /**
  * The profiles the new-chat picker offers (E11, agreed 2026-11-14: Default and a read-only Scout).
@@ -101,7 +176,12 @@ export function profileSummary(profile) {
     model: profile.model || null,
     permissionMode: profile.permissionMode || 'default',
     toolsOff: [...off],
-    allows: off.length ? `Everything except ${off.join(', ')}. Every remaining write asks you.` : 'Every tool. Every write asks you.',
+    runMode: profile.runMode || null,
+    writeRoots: [...(profile.writeRoots || [])],
+    shellAllow: [...(profile.shellAllow || [])],
+    allows: profile.runMode && (profile.writeRoots?.length || profile.shellAllow?.length)
+      ? `Writes under ${(profile.writeRoots || []).join(', ') || 'no folder'} without asking${profile.shellAllow?.length ? ', and read-only commands' : ''}. Anything else asks you.`
+      : off.length ? `Everything except ${off.join(', ')}. Every remaining write asks you.` : 'Every tool. Every write asks you.',
   };
 }
 
@@ -121,8 +201,23 @@ export function validateProfile(input) {
   };
   try {
     if (list(profile.allowedTools, 'allowedTools').length) {
-      return { error: 'A chat profile cannot pre-approve tools. Every write asks (E11).' };
+      return { error: 'A chat profile cannot pre-approve tools. A task profile allows writes only through its write roots.' };
     }
+    const runMode = profile.runMode == null ? null : String(profile.runMode);
+    if (runMode === 'ide') return { error: 'A profile cannot set the ide run mode: an ide chat never auto-approves. Leave runMode out instead.' };
+    if (runMode && !PROFILE_RUN_MODES.has(runMode)) return { error: `"${runMode}" is not a run mode a profile can set.` };
+    const writeRoots = list(profile.writeRoots, 'writeRoots');
+    const shellAllow = list(profile.shellAllow, 'shellAllow');
+    if (!runMode && (writeRoots.length || shellAllow.length)) {
+      return { error: 'Write roots and a shell list need a run mode (scout, config or ship), so the hooks hold the same wall.' };
+    }
+    if (runMode === 'ship' && writeRoots.length) {
+      return { error: "A ship profile's write roots come from its ticket's target repositories (Phase 4), not from a fixed list." };
+    }
+    const unlisted = shellAllow.filter((cmd) => !READ_ONLY_SHELL.includes(cmd));
+    if (unlisted.length) return { error: `Only the read-only shell list (D4) can pass without asking, not ${unlisted.join(', ')}.` };
+    checkWriteRoots(writeRoots, runMode);
+    const agents = checkAgents(profile.agents);
     return {
       profile: {
         id: String(profile.id || 'custom'),
@@ -132,6 +227,10 @@ export function validateProfile(input) {
         allowedTools: list(profile.allowedTools, 'allowedTools'),
         disallowedTools: list(profile.disallowedTools, 'disallowedTools'),
         appendSystemPrompt: String(profile.appendSystemPrompt || ''),
+        runMode,
+        writeRoots,
+        shellAllow,
+        agents,
       },
     };
   } catch (err) {
@@ -141,9 +240,10 @@ export function validateProfile(input) {
 
 // Variables a parent Claude Code session sets for its own children. A panel chat must not inherit
 // them (spike note: "the child inherits the dashboard's environment"), nor a bot run's mode or ticket.
-const STRIPPED_ENV = /^(CLAUDECODE|CLAUDE_CODE_(?!GIT_BASH_PATH$).*|CLAUDE_AGENT_SDK_.*|BROMPTON_RUN_MODE|BROMPTON_TICKET)$/i;
+const STRIPPED_ENV = /^(CLAUDECODE|CLAUDE_CODE_(?!GIT_BASH_PATH$).*|CLAUDE_AGENT_SDK_.*|BROMPTON_RUN_MODE|BROMPTON_TICKET|BROMPTON_CHAT_PANEL)$/i;
 
-export function chatEnv(baseEnv, gitBash) {
+/** The chat's environment. `scope` carries a task profile's run mode and the chat's ticket (DASH-3). */
+export function chatEnv(baseEnv, gitBash, scope = {}) {
   const env = {};
   for (const [key, value] of Object.entries(baseEnv || {})) {
     if (value != null && !STRIPPED_ENV.test(key)) env[key] = value;
@@ -152,14 +252,76 @@ export function chatEnv(baseEnv, gitBash) {
   // A headless Claude Code session leaves out the task-list tools (TaskCreate, TaskUpdate) unless this
   // is set, and the panel's todo strip shows them. A planning aid only: it changes no permission.
   env.CLAUDE_CODE_ENABLE_TODO_TOOLS = 'true';
+  // D9: guard-shell answers {} instead of an explicit allow here, so every shell call reaches the panel.
+  env.BROMPTON_CHAT_PANEL = '1';
+  if (scope.runMode) env.BROMPTON_RUN_MODE = scope.runMode;
+  if (scope.ticket) env.BROMPTON_TICKET = scope.ticket;
   return env;
+}
+
+/**
+ * Why a task profile lets this call through without asking, or null to ask the developer as usual.
+ * The hooks have already run (sdk-notes.md §1), so this only removes a prompt; it never widens access.
+ */
+export function profileAutoAllow(profile, toolName, input, opts = {}, { root, permissionMode } = {}) {
+  if (!profile?.runMode) return null; // an ide chat never auto-approves (D5)
+  if (permissionMode === 'plan') return null; // Plan sends edits here even under an allow rule (§3)
+  if (opts.matchedAskRule || opts.blockedPath) return null; // the developer's own ask rule, or an outside path (§2)
+  // A hook, rule or safety-check ask reaches the developer; only a plain prompt can be removed (§9).
+  if (opts.decisionReasonType && opts.decisionReasonType !== 'other') return null;
+  if (WRITE_TOOLS.includes(toolName)) {
+    const raw = String(input?.file_path || input?.notebook_path || '');
+    if (!raw || !root) return null;
+    const rel = toWorkspaceRelative(raw, root);
+    // The scope hook's own rule refuses a path outside the workspace in scout and config mode.
+    if (!rel || !assessWorkspaceWrite(rel, profile.runMode).allowed) return null;
+    const hit = (profile.writeRoots || []).find((dir) => rel.startsWith(dir));
+    return hit ? `Allowed by profile: inside ${hit}` : null;
+  }
+  if (SHELL_TOOLS.has(toolName)) {
+    const hit = shellAllowed(input?.command, profile.shellAllow);
+    return hit ? `Allowed by profile: read-only command (${hit})` : null;
+  }
+  return null;
+}
+
+/**
+ * Which profile and ticket each session was started with, so a resume cannot change them
+ * (sdk-notes.md §7). File-backed in the dashboard; in memory when no file is given (tests).
+ */
+export function createSessionProfileStore({ file = null } = {}) {
+  let records = {};
+  if (file) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) records = parsed;
+    } catch {
+      records = {};
+    }
+  }
+  return {
+    get(sessionId) {
+      const rec = records[sessionId];
+      return rec && typeof rec.profile === 'string' ? { profile: rec.profile, ticket: rec.ticket || null } : null;
+    },
+    set(sessionId, rec) {
+      records[sessionId] = { profile: rec.profile, ticket: rec.ticket || null };
+      if (!file) return;
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, `${JSON.stringify(records, null, 2)}\n`);
+      } catch {
+        // a lost record means the session reopens only as a Default chat, the safe side
+      }
+    },
+  };
 }
 
 /**
  * Engine options for one chat. The profile fills only its own fields; the safety-relevant ones
  * (settings sources, cwd, env, prompt preset) are set here after it and cannot be overridden.
  */
-export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = process.env, resume = null, resumeAt = null, model = null, effort = null, permissionMode = null }) {
+export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = process.env, resume = null, resumeAt = null, model = null, effort = null, permissionMode = null, ticket = null }) {
   const options = {
     model: model || profile.model || undefined,
     permissionMode: permissionMode || profile.permissionMode,
@@ -169,7 +331,7 @@ export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = 
     // All three sources, so `.claude/settings.json` and its four hooks always load.
     settingSources: ['user', 'project', 'local'],
     cwd: workspaceRoot,
-    env: chatEnv(baseEnv, gitBash),
+    env: chatEnv(baseEnv, gitBash, { runMode: profile.runMode, ticket }),
     includePartialMessages: true,
     // Phase 8: hook_response messages, so a tool card can show what a guard said. Read only.
     includeHookEvents: true,
@@ -177,6 +339,8 @@ export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = 
     enableFileCheckpointing: true,
     allowDangerouslySkipPermissions: false,
   };
+  // A profile's own subagents, passed afresh on every query, resume and rewind (sdk-notes.md §7).
+  if (profile.agents) options.agents = profile.agents;
   if (resume) options.resume = resume;
   // Rewind: resume the session only up to the last entry before the chosen message.
   if (resume && resumeAt) options.resumeSessionAt = resumeAt;
@@ -387,6 +551,7 @@ export function createChatService({
   stoppedTtlMs = DEFAULT_STOPPED_TTL_MS,
   now = () => Date.now(),
   newId = () => `chat-${crypto.randomBytes(6).toString('hex')}`,
+  sessionProfiles = createSessionProfileStore(),
 } = {}) {
   const chats = new Map();
   const listeners = new Set();
@@ -411,6 +576,7 @@ export function createChatService({
       id: chat.id,
       sessionId: chat.sessionId,
       profile: chat.profile.id,
+      ticket: chat.ticket,
       model: chat.model,
       effort: chat.effort,
       permissionMode: chat.permissionMode,
@@ -469,6 +635,14 @@ export function createChatService({
           return;
         }
         const requestId = String(opts.requestId || opts.toolUseID || crypto.randomBytes(8).toString('hex'));
+        // DASH-3: a task profile lets a call inside its boundary through without parking it. No
+        // updatedPermissions, so nothing outlives this one call.
+        const why = profileAutoAllow(chat.profile, toolName, input, opts, { root: workspaceRoot, permissionMode: chat.permissionMode });
+        if (why) {
+          emit(chat, { type: 'auto-approved', requestId, toolName, toolUseId: opts.toolUseID || null, agentId: opts.agentID || null, input, reason: why });
+          resolve({ behavior: 'allow', updatedInput: input });
+          return;
+        }
         const isQuestion = toolName === 'AskUserQuestion';
         const event = {
           type: isQuestion ? 'question' : 'approval',
@@ -510,11 +684,16 @@ export function createChatService({
    * Starts a chat. `resume` reopens a past session. Returns { chat } (201), { focus } when that
    * session is already open here (E5), or { error, status }.
    */
-  function start({ resume = null, profile = CHAT_PROFILES.default, prompt = '', model = null, effort = null, permissionMode = null, title = '', images = null } = {}) {
+  function start({ resume = null, profile = CHAT_PROFILES.default, ticket = null, prompt = '', model = null, effort = null, permissionMode = null, title = '', images = null } = {}) {
     const block = blocker();
     if (block) return { error: block, status: 503 };
     const checked = validateProfile(profile);
     if (checked.error) return { error: checked.error, status: 400 };
+    const ticketId = ticket ? String(ticket).trim() : null;
+    if (ticketId && !TICKET_ID.test(ticketId)) return { error: 'That ticket id is not valid.', status: 400 };
+    // A ticket reaches the DevOps scope hook, so only a profile with a stricter run mode may name one.
+    if (ticketId && !checked.profile.runMode) return { error: 'Only a task profile can work on a ticket. Pick one, or leave the ticket out.', status: 400 };
+    if (checked.profile.runMode === 'ship' && !ticketId) return { error: 'A ship profile needs the ticket it implements.', status: 400 };
     const picked = checkChatSettings({ model, effort, permissionMode });
     if (picked.error) return { error: picked.error, status: 400 };
     const pics = checkImages(images);
@@ -531,11 +710,18 @@ export function createChatService({
       if (liveElsewhere(resumeId)) {
         return { error: 'That session is live in another window. Close it there first so two chats do not write to it at once.', status: 409 };
       }
+      // A session keeps the profile and ticket it started with; one with no record was a Default chat.
+      const was = sessionProfiles.get(resumeId) || { profile: 'default', ticket: null };
+      if (was.profile !== checked.profile.id || (was.ticket || null) !== ticketId) {
+        const as = was.ticket ? `the ${was.profile} profile on ${was.ticket}` : `the ${was.profile} profile`;
+        return { error: `This session started with ${as}, so it can only be resumed that way.`, status: 409 };
+      }
     }
     const chat = {
       id: newId(),
       sessionId: resumeId,
       profile: checked.profile,
+      ticket: ticketId,
       model: picked.settings.model || checked.profile.model,
       effort: picked.settings.effort || null,
       permissionMode: picked.settings.permissionMode || checked.profile.permissionMode,
@@ -555,14 +741,14 @@ export function createChatService({
       lastEntry: null,
     };
     chats.set(chat.id, chat);
-    const options = buildEngineOptions({ profile: checked.profile, workspaceRoot, gitBash, baseEnv, resume: resumeId, model: picked.settings.model, effort: picked.settings.effort, permissionMode: picked.settings.permissionMode });
+    const options = buildEngineOptions({ profile: checked.profile, workspaceRoot, gitBash, baseEnv, resume: resumeId, model: picked.settings.model, effort: picked.settings.effort, permissionMode: picked.settings.permissionMode, ticket: ticketId });
     try {
       openEngine(chat, options);
     } catch (err) {
       chats.delete(chat.id);
       return { error: `The chat could not start: ${err.message}`, status: 500 };
     }
-    emit(chat, { type: 'started', resume: resumeId, profile: checked.profile.id });
+    emit(chat, { type: 'started', resume: resumeId, profile: checked.profile.id, ticket: ticketId });
     emit(chat, { type: 'settings', model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode });
     if (prompt || pics.images.length) send(chat.id, prompt, pics.images);
     const live = liveCount();
@@ -599,7 +785,11 @@ export function createChatService({
 
   function onMessage(chat, msg) {
     if (chat.state === 'stopped') return;
-    if (msg?.session_id && !chat.sessionId) chat.sessionId = msg.session_id;
+    if (msg?.session_id && !chat.sessionId) {
+      chat.sessionId = msg.session_id;
+      // Only profiled chats are recorded: a session with no record reopens as Default.
+      if (chat.profile.id !== 'default' || chat.ticket) sessionProfiles.set(chat.sessionId, { profile: chat.profile.id, ticket: chat.ticket });
+    }
     // The newest main-thread transcript entry: where a rewind to the next message resumes from.
     if ((msg?.type === 'assistant' || msg?.type === 'user') && !msg.parent_tool_use_id && msg.uuid) chat.lastEntry = msg.uuid;
     for (const event of mapSdkMessage(msg)) {
@@ -819,7 +1009,7 @@ export function createChatService({
     const old = chat.handle;
     const options = buildEngineOptions({
       profile: chat.profile, workspaceRoot, gitBash, baseEnv,
-      resume: at ? chat.sessionId : null, resumeAt: at, model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode,
+      resume: at ? chat.sessionId : null, resumeAt: at, model: chat.model, effort: chat.effort, permissionMode: chat.permissionMode, ticket: chat.ticket,
     });
     try {
       openEngine(chat, options);

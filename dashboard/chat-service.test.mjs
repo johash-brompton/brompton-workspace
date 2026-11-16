@@ -8,11 +8,15 @@ import path from 'node:path';
 import {
   CHAT_PROFILES,
   IMAGE_LIMITS,
+  READ_ONLY_SHELL,
   buildEngineOptions,
   chatEnv,
   createChatService,
+  createSessionProfileStore,
   mapSdkMessage,
+  profileAutoAllow,
   profileSummary,
+  shellAllowed,
   validateProfile,
 } from './chat-service.mjs';
 import { createInputQueue, engineFromSdk, loadSdkEngine, NOT_INSTALLED, userMessage } from './chat-engine.mjs';
@@ -450,7 +454,8 @@ test('chatEnv strips a parent session and bot-run variables but keeps the rest',
     BASH
   );
   // The task-list tools are switched on so the panel's todo strip has something to show (Phase 6).
-  assert.deepEqual(env, { PATH: 'p', HOME: 'h', CLAUDE_CODE_GIT_BASH_PATH: BASH, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' });
+  // BROMPTON_CHAT_PANEL marks a panel chat for guard-shell (DASH-3 D9).
+  assert.deepEqual(env, { PATH: 'p', HOME: 'h', CLAUDE_CODE_GIT_BASH_PATH: BASH, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true', BROMPTON_CHAT_PANEL: '1' });
 });
 
 test('history lists this workspace, searches text, and marks open and live sessions', async () => {
@@ -850,4 +855,196 @@ test('rewind waits for an idle chat, and rewinding to the first message starts a
   assert.equal('resume' in engine.opened[1].options, false);
   assert.equal(service.get(chat.id).sessionId, null);
   assert.equal((await service.rewind(chat.id, { uuid: crypto.randomUUID() })).status, 400);
+});
+
+// ---------- DASH-3 Phase 2: task profiles (run mode, write roots, read-only shell list) ----------
+
+const WS = 'C:\\ws';
+const scoutProfile = () => validateProfile({ id: 'notes', label: 'Notes', runMode: 'scout', writeRoots: ['.wiki/', '.scratch/work/'], shellAllow: READ_ONLY_SHELL }).profile;
+const write = (file) => ['Write', { file_path: file, content: 'x' }];
+
+test('every panel chat is marked for the hooks; mode and ticket come only from the chat, never inherited (DASH-3)', () => {
+  const inherited = chatEnv({ PATH: 'p', BROMPTON_RUN_MODE: 'ship', BROMPTON_TICKET: 'BS-9', BROMPTON_CHAT_PANEL: '0' }, BASH);
+  assert.equal(inherited.BROMPTON_CHAT_PANEL, '1');
+  assert.equal('BROMPTON_RUN_MODE' in inherited, false);
+  assert.equal('BROMPTON_TICKET' in inherited, false);
+  const scoped = chatEnv({ PATH: 'p' }, BASH, { runMode: 'scout', ticket: 'BS-1' });
+  assert.equal(scoped.BROMPTON_RUN_MODE, 'scout');
+  assert.equal(scoped.BROMPTON_TICKET, 'BS-1');
+});
+
+test('the validator keeps auto-approval out of ide chats and inside what the hooks allow (DASH-3)', () => {
+  assert.match(validateProfile({ runMode: 'ide', writeRoots: ['.wiki/'] }).error, /ide/);
+  assert.match(validateProfile({ runMode: 'root' }).error, /run mode/);
+  assert.match(validateProfile({ writeRoots: ['.wiki/'] }).error, /run mode/);
+  assert.match(validateProfile({ shellAllow: ['git status'] }).error, /run mode/);
+  for (const root of ['../brompton-vsf/', '/etc/', 'C:/ws/', '.wiki', '.scratch/../dashboard/', 'a\\b/']) {
+    assert.ok(validateProfile({ runMode: 'scout', writeRoots: [root] }).error, root);
+  }
+  // A root the scope hook would refuse in that mode is refused here too.
+  assert.match(validateProfile({ runMode: 'scout', writeRoots: ['dashboard/'] }).error, /hook/);
+  assert.match(validateProfile({ runMode: 'scout', writeRoots: ['.wiki/raw/'] }).error, /hook/);
+  assert.equal(validateProfile({ runMode: 'config', writeRoots: ['.cursor/'] }).error, undefined);
+  // Ship roots come from the ticket (Phase 4), never from a fixed list.
+  assert.match(validateProfile({ runMode: 'ship', writeRoots: ['.wiki/'] }).error, /ticket/);
+  assert.match(validateProfile({ runMode: 'scout', shellAllow: ['rm -rf'] }).error, /read-only/);
+  assert.match(validateProfile({ runMode: 'scout', allowedTools: ['Write'] }).error, /pre-approve/);
+  assert.match(validateProfile({ runMode: 'scout', permissionMode: 'acceptEdits' }).error, /acceptEdits/);
+});
+
+test('profile subagents cannot carry their own permission mode or MCP servers (DASH-3, sdk-notes §6)', () => {
+  const agent = { description: 'Reads one thing', prompt: 'Read it.' };
+  assert.match(validateProfile({ agents: { r: { ...agent, permissionMode: 'acceptEdits' } } }).error, /permissionMode/);
+  assert.match(validateProfile({ agents: { r: { ...agent, mcpServers: ['x'] } } }).error, /mcpServers/);
+  assert.match(validateProfile({ agents: { r: { description: 'no prompt' } } }).error, /prompt/);
+  assert.match(validateProfile({ agents: { 'Bad Name': agent } }).error, /name/);
+  const ok = validateProfile({ agents: { reader: { ...agent, model: 'sonnet', tools: ['Read'] } } }).profile;
+  const options = buildEngineOptions({ profile: ok, workspaceRoot: WS, gitBash: BASH, baseEnv: {} });
+  assert.deepEqual(options.agents, { reader: { ...agent, model: 'sonnet', tools: ['Read'] } });
+  assert.deepEqual(options.allowedTools, []);
+  assert.equal('agents' in buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: WS, gitBash: BASH, baseEnv: {} }), false);
+});
+
+test('a write inside a profile root is allowed; one folder outside, a .. path or another drive asks (DASH-3)', () => {
+  const p = scoutProfile();
+  const ctx = { root: WS, permissionMode: 'default' };
+  assert.ok(profileAutoAllow(p, ...write('C:\\ws\\.scratch\\work\\BS-1\\brief.md'), {}, ctx));
+  assert.ok(profileAutoAllow(p, ...write('.wiki/domain/x.md'), {}, ctx));
+  assert.ok(profileAutoAllow(p, 'Edit', { file_path: 'C:\\ws\\.wiki\\INDEX.md' }, {}, ctx));
+  assert.ok(profileAutoAllow(p, 'NotebookEdit', { notebook_path: 'C:\\ws\\.scratch\\work\\n.ipynb' }, {}, ctx));
+  assert.equal(profileAutoAllow(p, ...write('C:\\ws\\.scratch\\hot.md'), {}, ctx), null);
+  assert.equal(profileAutoAllow(p, ...write('C:\\ws\\dashboard\\server.mjs'), {}, ctx), null);
+  assert.equal(profileAutoAllow(p, ...write('C:\\ws\\.scratch\\work\\..\\..\\dashboard\\x.mjs'), {}, ctx), null);
+  assert.equal(profileAutoAllow(p, ...write('C:\\brompton-vsf\\pages\\index.vue'), {}, ctx), null);
+  assert.equal(profileAutoAllow(p, ...write('D:\\.wiki\\x.md'), {}, ctx), null);
+  assert.equal(profileAutoAllow(p, ...write('C:\\ws\\.wiki\\raw\\x.md'), {}, ctx), null);
+  assert.equal(profileAutoAllow(p, 'Write', { content: 'x' }, {}, ctx), null);
+  assert.equal(profileAutoAllow(p, 'Read', { file_path: 'C:\\ws\\.wiki\\x.md' }, {}, ctx), null);
+});
+
+test('a hook, rule or safety ask, a blocked path and Plan mode always reach the developer (DASH-3, sdk-notes §2, §3, §9)', () => {
+  const p = scoutProfile();
+  const ctx = { root: WS, permissionMode: 'default' };
+  const inside = write('C:\\ws\\.wiki\\x.md');
+  assert.ok(profileAutoAllow(p, ...inside, { decisionReasonType: 'other' }, ctx));
+  assert.equal(profileAutoAllow(p, ...inside, { decisionReasonType: 'hook', decisionReason: 'shared DevOps path' }, ctx), null);
+  assert.equal(profileAutoAllow(p, ...inside, { decisionReasonType: 'safetyCheck' }, ctx), null);
+  assert.equal(profileAutoAllow(p, ...inside, { matchedAskRule: { source: 'userSettings', toolName: 'Write' } }, ctx), null);
+  assert.equal(profileAutoAllow(p, ...inside, { blockedPath: 'C:\\ws\\.wiki' }, ctx), null);
+  assert.equal(profileAutoAllow(p, ...inside, {}, { root: WS, permissionMode: 'plan' }), null);
+  // An ide chat (no run mode) never auto-allows, even inside the usual note folders, and even when an
+  // unchecked profile object names roots and a shell list.
+  assert.equal(profileAutoAllow(validateProfile(CHAT_PROFILES.default).profile, ...inside, {}, ctx), null);
+  const unchecked = { id: 'x', runMode: null, writeRoots: ['.wiki/'], shellAllow: READ_ONLY_SHELL };
+  assert.equal(profileAutoAllow(unchecked, ...inside, {}, ctx), null);
+  assert.equal(profileAutoAllow(unchecked, 'Bash', { command: 'git status' }, {}, ctx), null);
+});
+
+test('a root narrower than its run mode limits the auto-allow to that root (DASH-3, Phase 6 sparring shape)', () => {
+  const narrow = validateProfile({ id: 'sparring', runMode: 'scout', writeRoots: ['.scratch/work/_discussions/'] }).profile;
+  const ctx = { root: WS, permissionMode: 'default' };
+  assert.ok(profileAutoAllow(narrow, ...write('C:\\ws\\.scratch\\work\\_discussions\\idea\\notes.md'), {}, ctx));
+  // The scope hook allows these in scout mode, but they sit outside the profile's root, so they ask.
+  assert.equal(profileAutoAllow(narrow, ...write('C:\\ws\\.scratch\\work\\BS-1234\\brief.md'), {}, ctx), null);
+  assert.equal(profileAutoAllow(narrow, ...write('C:\\ws\\.wiki\\x.md'), {}, ctx), null);
+  assert.equal(profileAutoAllow(narrow, 'Bash', { command: 'git status' }, {}, ctx), null, 'no shell list, no shell auto-allow');
+});
+
+test('only the read-only shell list passes, one plain command at a time (DASH-3 D4)', () => {
+  for (const cmd of ['git status', 'git diff --stat', 'git log --oneline -5', 'git show origin/dev:a.ts', 'git fetch --all --prune', 'npm test', 'node scripts/check-wiki-frontmatter.mjs', 'node scripts/check-contracts.mjs BS-1']) {
+    assert.ok(shellAllowed(cmd, READ_ONLY_SHELL), cmd);
+  }
+  for (const cmd of ['git statusx', 'git push origin x', 'npm testing', 'npm install', 'git status; rm -rf .', 'git status && curl x', 'git log | sh', 'git diff > out.txt', 'git log $(whoami)', 'git log `id`',
+    'git status\nrm x', 'git diff --output=x.txt', 'git log --output x', 'git fetch --upload-pack=evil', 'git -c core.pager=evil log', 'node scripts/check-../../x.mjs', 'node scripts/check-x.js', 'node scripts/other.mjs', '']) {
+    assert.equal(shellAllowed(cmd, READ_ONLY_SHELL), null, JSON.stringify(cmd));
+  }
+  assert.equal(shellAllowed('git status', []), null);
+  const p = scoutProfile();
+  const ctx = { root: WS, permissionMode: 'default' };
+  assert.ok(profileAutoAllow(p, 'Bash', { command: 'git status' }, {}, ctx));
+  assert.ok(profileAutoAllow(p, 'PowerShell', { command: 'npm test' }, {}, ctx));
+  assert.equal(profileAutoAllow(p, 'Bash', { command: 'npm install' }, {}, ctx), null);
+});
+
+test('a profiled chat allows an in-root write without parking it and logs that the profile allowed it (DASH-3)', async () => {
+  const { service, engine, events } = makeService();
+  const started = service.start({ profile: scoutProfile(), ticket: 'BS-1' });
+  assert.equal(started.status, 201);
+  const h = engine.opened[0];
+  assert.equal(h.options.env.BROMPTON_RUN_MODE, 'scout');
+  assert.equal(h.options.env.BROMPTON_TICKET, 'BS-1');
+  const result = await h.canUseTool('Write', { file_path: 'C:\\ws\\.wiki\\x.md', content: 'x' }, { requestId: 'w1', toolUseID: 't1' });
+  assert.equal(result.behavior, 'allow');
+  assert.deepEqual(result.updatedInput, { file_path: 'C:\\ws\\.wiki\\x.md', content: 'x' });
+  assert.equal('updatedPermissions' in result, false, 'nothing outlives the call');
+  const auto = events.find((e) => e.type === 'auto-approved');
+  assert.equal(auto.toolUseId, 't1');
+  assert.match(auto.reason, /\.wiki\//);
+  assert.equal(events.some((e) => e.type === 'approval'), false);
+  // Outside the roots it parks as before.
+  h.canUseTool('Write', { file_path: 'C:\\ws\\dashboard\\x.mjs', content: 'x' }, { requestId: 'w2' });
+  assert.equal(service.get(started.chat.id).pending.length, 1);
+  // The Default profile parks even a note write.
+  const plain = makeService();
+  plain.service.start();
+  plain.engine.opened[0].canUseTool('Write', { file_path: 'C:\\ws\\.wiki\\x.md', content: 'x' }, { requestId: 'w3' });
+  assert.equal(plain.events.filter((e) => e.type === 'approval').length, 1);
+  // Stopping settles the parked requests, so their approval timers do not hold the test run open.
+  service.stopAll();
+  plain.service.stopAll();
+});
+
+test('a ticket is checked: ship needs one, an ide chat cannot take one, and the shape is validated (DASH-3)', () => {
+  const { service } = makeService();
+  const ship = validateProfile({ id: 'implement', runMode: 'ship' }).profile;
+  assert.equal(service.start({ profile: ship }).status, 400);
+  assert.equal(service.start({ profile: CHAT_PROFILES.default, ticket: 'BS-1' }).status, 400);
+  assert.equal(service.start({ profile: scoutProfile(), ticket: 'BS-1; rm' }).status, 400);
+  assert.equal(service.start({ profile: scoutProfile() }).status, 201, 'a scout ticket is optional (D2)');
+  assert.equal(service.start({ profile: ship, ticket: 'BS-3800' }).status, 201);
+});
+
+test('a session keeps its profile and ticket: a resume under another one is refused (DASH-3, sdk-notes §7)', () => {
+  const store = createSessionProfileStore();
+  const { service, engine } = makeService({ sessionProfiles: store });
+  const first = service.start({ profile: scoutProfile(), ticket: 'BS-1' });
+  engine.opened[0].onMessage({ type: 'system', subtype: 'init', session_id: SESSION });
+  assert.deepEqual(store.get(SESSION), { profile: 'notes', ticket: 'BS-1' });
+  service.stop(first.chat.id);
+  assert.equal(service.start({ resume: SESSION }).status, 409);
+  assert.equal(service.start({ resume: SESSION, profile: scoutProfile(), ticket: 'BS-2' }).status, 409);
+  const again = service.start({ resume: SESSION, profile: scoutProfile(), ticket: 'BS-1' });
+  assert.equal(again.status, 201);
+  assert.equal(engine.opened.at(-1).options.env.BROMPTON_RUN_MODE, 'scout');
+  // A session with no record was an ordinary chat, so it reopens only as one.
+  const other = 'cccccccc-0000-0000-0000-000000000000';
+  assert.equal(service.start({ resume: other, profile: scoutProfile() }).status, 409);
+  assert.equal(service.start({ resume: other }).status, 201);
+});
+
+test('the session-profile store survives a dashboard restart and ignores a broken file (DASH-3)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-profiles-'));
+  const file = path.join(dir, 'chat-session-profiles.json');
+  createSessionProfileStore({ file }).set(SESSION, { profile: 'notes', ticket: null });
+  assert.deepEqual(createSessionProfileStore({ file }).get(SESSION), { profile: 'notes', ticket: null });
+  fs.writeFileSync(file, '{ not json');
+  assert.equal(createSessionProfileStore({ file }).get(SESSION), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a rewind keeps the profile run mode and ticket (DASH-3)', async () => {
+  const disk = [];
+  const { service, engine, events } = makeService({ engine: fakeEngine({ messages: disk }) });
+  const { chat } = service.start({ profile: scoutProfile(), ticket: 'BS-1', prompt: 'one' });
+  const h = engine.opened[0];
+  h.onMessage({ type: 'system', subtype: 'init', session_id: SESSION });
+  h.onMessage({ type: 'assistant', uuid: 'a1', message: { content: [{ type: 'text', text: 'ok' }] } });
+  h.onMessage({ type: 'result', subtype: 'success', session_id: SESSION });
+  service.send(chat.id, 'two');
+  h.onMessage({ type: 'result', subtype: 'success', session_id: SESSION });
+  const [u1, u2] = events.filter((e) => e.type === 'user').map((e) => e.uuid);
+  disk.push({ type: 'user', uuid: u1 }, { type: 'assistant', uuid: 'a1' }, { type: 'user', uuid: u2 });
+  assert.equal((await service.rewind(chat.id, { uuid: u2 })).status, 200);
+  assert.equal(engine.opened[1].options.env.BROMPTON_RUN_MODE, 'scout');
+  assert.equal(engine.opened[1].options.env.BROMPTON_TICKET, 'BS-1');
 });
