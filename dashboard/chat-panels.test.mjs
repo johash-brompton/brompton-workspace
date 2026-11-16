@@ -10,6 +10,7 @@ import {
   todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, modelLabel, pastedImageItems, TASK_TOOLS,
   nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW, separateBubbles,
   contextSummary, contextLevel, contextBanner, contextInsights, formatTokens, hookSaid, hookTarget, rewindPlan, filePreview, rewoundNote,
+  crewList, dockRows, helperSteps, helperOf, requestOwner, mainPending, helperPending, firstAsks, markAsked, shortDuration,
 } from './public/office/chat-model.js';
 
 const VP = { w: 1400, h: 900 };
@@ -437,7 +438,7 @@ test('the todo list follows TodoWrite as a whole and TaskCreate/TaskUpdate one t
   assert.equal(todoSummary([]), null);
 });
 
-test('task tools leave the transcript for the strip; subagent steps and words nest under their Agent card', () => {
+test('task tools leave the transcript for the strip; a subagent leaves only its plain Agent line (DASH-3 Phase 5)', () => {
   const t = fold([
     use('agent', 'Agent', { subagent_type: 'Explore', description: 'Find it' }),
     use('r1', 'Read', { file_path: 'a.md' }, { parentToolUseId: 'agent' }),
@@ -449,11 +450,148 @@ test('task tools leave the transcript for the strip; subagent steps and words ne
   ]);
   const items = viewItems(t);
   assert.deepEqual(items.map((i) => i.name), ['Agent', 'Write']);
-  assert.deepEqual(items[0].children.map((c) => [c.name, c.status]), [['Read', 'done'], ['Grep', 'running']]);
-  assert.equal(items[0].said, 'Found it in a.md');
+  assert.equal(items[0].children, undefined, 'no nested steps in the main panel');
+  assert.deepEqual(items[0].helper, { status: 'working', label: 'Explore' });
   assert.ok(TASK_TOOLS.has('TaskUpdate'));
-  // The subagent's words never become the lead's own message.
-  assert.equal(t.items.filter((i) => i.kind === 'assistant').length, 0);
+  // The subagent's words never become the lead's own message: they are one of its steps.
+  assert.equal(items.filter((i) => i.kind === 'assistant').length, 0);
+  assert.deepEqual(helperSteps(t, 'agent').steps.map((s) => s.name || s.text), ['Read', 'Grep', 'Found it in a.md']);
+});
+
+// ---------- Subagents (DASH-3 Phase 5) ----------
+// Event shapes as chat-service maps the live probe's messages (sdk-notes.md §10).
+
+const task = (phase, extra = {}) => ({ type: 'subagent', phase, taskId: 'a1', toolUseId: 'call-1', description: '', summary: '', report: '', status: null, error: '', subagentType: '', taskType: '', background: null, prompt: '', usage: null, lastToolName: '', parentToolUseId: null, ...extra });
+
+test('the crew follows a helper from its Agent call to its report', () => {
+  let t = fold([
+    { type: 'user', text: '/refine-story BS-1' },
+    use('call-1', 'Agent', { subagent_type: 'Explore', description: 'Find mapSdkMessage', prompt: 'Use Grep' }),
+    task('started', { subagentType: 'Explore', taskType: 'local_agent', background: false, description: 'Find mapSdkMessage', prompt: 'Use Grep to find it' }),
+  ]);
+  assert.deepEqual(t.crewOrder, ['call-1']);
+  assert.equal(t.crew['call-1'].prompt, 'Use Grep to find it');
+  assert.equal(t.taskIndex.a1, 'call-1');
+  let [k] = crewList(t);
+  assert.deepEqual([k.label, k.task, k.state, k.now, k.background], ['Explore', 'Find mapSdkMessage', 'working', 'Starting', false]);
+
+  t = applyEvent(t, task('progress', { description: 'Searching for mapSdkMessage', usage: { tokens: 10, toolUses: 1, durationMs: 2634 }, lastToolName: 'Grep' }));
+  [k] = crewList(t);
+  assert.equal(k.now, 'Searching for mapSdkMessage');
+  assert.equal(k.steps, 1);
+  assert.equal(shortDuration(k.durationMs), '3 s');
+  // The SDK's own summary wins over the activity line once it arrives.
+  t = applyEvent(t, task('progress', { description: 'Reading chat-service.mjs', summary: 'Tracing the subagent events' }));
+  assert.equal(crewList(t)[0].now, 'Tracing the subagent events');
+
+  // task_updated carries no tool_use_id: it is joined through the task id.
+  t = applyEvent(t, task('updated', { toolUseId: null, status: 'completed' }));
+  assert.equal(t.crew['call-1'].status, 'done');
+  t = applyEvent(t, task('notification', { status: 'completed', report: 'It is at line 502.\nCalled twice.' }));
+  [k] = crewList(t);
+  assert.deepEqual([k.state, k.now], ['done', 'It is at line 502.']);
+  assert.equal(t.crew['call-1'].turnDone, 1);
+});
+
+test('a background helper finishes after its lead, and keeps the chat at work until then', () => {
+  let t = fold([
+    { type: 'user', text: 'go' },
+    { type: 'state', state: 'running' },
+    use('call-1', 'Agent', { subagent_type: 'general-purpose', description: 'List skills' }),
+    task('started', { taskType: 'local_agent', background: true }),
+    done('call-1', 'Async agent launched successfully. agentId: a1'),
+    { type: 'result', isError: false },
+    { type: 'state', state: 'idle' },
+  ]);
+  // The launch message is not the report, and the chat is not idle.
+  assert.equal(t.crew['call-1'].status, 'working');
+  assert.equal(t.crew['call-1'].report, '');
+  assert.equal(crewList(t)[0].background, true);
+  assert.equal(crewList(t)[0].label, 'General');
+  assert.equal(dotState(t), 'run');
+  assert.equal(statusLine(t), 'Idle, 1 helper still working.');
+  t = applyEvent(t, task('notification', { status: 'completed', report: 'Three skills.' }));
+  assert.equal(t.crew['call-1'].report, 'Three skills.');
+  assert.equal(dotState(t), 'idle');
+});
+
+test('a foreground helper is done by its result; an error stays an error', () => {
+  let t = fold([use('call-1', 'Agent', { subagent_type: 'Explore', run_in_background: false }), done('call-1', 'Found it at line 502.')]);
+  assert.deepEqual([t.crew['call-1'].status, t.crew['call-1'].report], ['done', 'Found it at line 502.']);
+  t = fold([use('call-1', 'Agent', {}), task('updated', { toolUseId: null, taskId: null }), task('started', {}), task('updated', { toolUseId: null, status: 'failed', error: 'boom' }), task('notification', { status: 'completed' })]);
+  assert.equal(t.crew['call-1'].status, 'error', 'the first end wins');
+  assert.equal(crewList(t)[0].now, 'boom');
+});
+
+test('events for an unknown call, a background shell or an unknown task change nothing', () => {
+  const t0 = fold([{ type: 'user', text: 'x' }]);
+  assert.equal(applyEvent(t0, task('progress', { toolUseId: 'nobody' })).crewOrder.length, 0);
+  assert.equal(applyEvent(t0, task('updated', { toolUseId: null, taskId: 'zz', status: 'completed' })).crewOrder.length, 0);
+  assert.equal(applyEvent(t0, task('started', { toolUseId: 'sh1', taskType: 'local_bash' })).crewOrder.length, 0);
+  // A started event with no Agent card yet (a replay that begins mid-turn) still opens a tab.
+  assert.deepEqual(applyEvent(t0, task('started', { taskType: 'local_agent', subagentType: 'Plan' })).crewOrder, ['call-1']);
+  // A nested Agent call inside a helper is one of its steps, not a tab of its own.
+  const nested = fold([use('call-1', 'Agent', {}), use('inner', 'Agent', { subagent_type: 'Explore' }, { parentToolUseId: 'call-1' }), use('r', 'Read', { file_path: 'x.md' }, { parentToolUseId: 'inner' })]);
+  assert.deepEqual(nested.crewOrder, ['call-1']);
+  assert.deepEqual(helperSteps(nested, 'call-1').steps.map((s) => s.id), ['inner', 'r']);
+  assert.equal(helperOf(nested, 'r'), 'call-1');
+});
+
+test("a helper's request belongs to its panel, and opens it only the first time (D11)", () => {
+  let t = fold([
+    use('call-1', 'Agent', { subagent_type: 'general-purpose' }),
+    use('w1', 'Write', { file_path: 'brompton-vsf/notes.md', content: 'x' }, { parentToolUseId: 'call-1' }),
+    { type: 'approval', requestId: 'r1', toolName: 'Write', toolUseId: 'w1', input: {}, risk: { act: 'Write a file' } },
+    { type: 'approval', requestId: 'r2', toolName: 'Bash', toolUseId: 'lead-bash', input: {} },
+  ]);
+  assert.equal(requestOwner(t, t.pending[0]), 'call-1');
+  assert.deepEqual(mainPending(t).map((p) => p.requestId), ['r2']);
+  assert.deepEqual(helperPending(t, 'call-1').map((p) => p.requestId), ['r1']);
+  assert.deepEqual([crewList(t)[0].state, crewList(t)[0].now], ['waiting', 'Waiting for you: Write a file']);
+  assert.equal(dotState(t), 'wait', 'the main header dot turns amber');
+  assert.deepEqual(firstAsks(t), ['call-1']);
+  t = markAsked(t, firstAsks(t));
+  assert.deepEqual(firstAsks(t), []);
+  t = applyEvent(t, { type: 'approval-settled', requestId: 'r1' });
+  assert.equal(crewList(t)[0].state, 'working');
+});
+
+test('files a helper touched: a write wins over a read, a denied call touched nothing', () => {
+  const t = fold([
+    use('call-1', 'Agent', {}),
+    use('r', 'Read', { file_path: 'a.md' }, { parentToolUseId: 'call-1' }),
+    use('e', 'Edit', { file_path: 'a.md', old_string: 'x', new_string: 'y' }, { parentToolUseId: 'call-1' }),
+    use('r2', 'Read', { file_path: 'a.md' }, { parentToolUseId: 'call-1' }),
+    use('d', 'Write', { file_path: 'b.md', content: 'z' }, { parentToolUseId: 'call-1' }),
+    { type: 'tool-result', toolUseId: 'd', isError: true, text: 'Permission denied', parentToolUseId: 'call-1' },
+  ]);
+  assert.deepEqual(helperSteps(t, 'call-1').files, [{ path: 'a.md', how: 'write' }]);
+});
+
+test('the dock folds finished helpers after the next turn, and past four into +N more', () => {
+  const start = (id) => [use(id, 'Agent', { subagent_type: 'Explore', description: id })];
+  let t = fold([{ type: 'user', text: 'one' }, ...['a', 'b', 'c', 'd', 'e', 'f'].flatMap(start), done('a', 'A done')]);
+  let d = dockRows(t);
+  assert.deepEqual([d.rows.map((r) => r.id), d.more, d.done], [['a', 'b', 'c', 'd'], 2, 0]);
+  assert.equal(dockRows(t, { all: true }).rows.length, 6);
+  // An open helper past the limit still shows.
+  assert.deepEqual(dockRows(t, { open: 'f' }).rows.map((r) => r.id), ['a', 'b', 'c', 'f']);
+  t = applyEvent(t, { type: 'user', text: 'two' });
+  d = dockRows(t);
+  assert.deepEqual([d.rows.map((r) => r.id), d.more, d.done], [['b', 'c', 'd', 'e'], 1, 1]);
+  assert.equal(dockRows(t, { open: 'a' }).rows[0].id, 'a', 'an open helper never folds');
+});
+
+test('a rewind drops helpers started after the chosen message; a stopped chat stops its helpers', () => {
+  let t = fold([
+    { type: 'user', text: 'one', uuid: 'u1' }, use('a', 'Agent', {}), task('started', { toolUseId: 'a', taskId: 'ta', taskType: 'local_agent' }),
+    { type: 'user', text: 'two', uuid: 'u2' }, use('b', 'Agent', {}), task('started', { toolUseId: 'b', taskId: 'tb', taskType: 'local_agent' }),
+  ]);
+  const back = applyEvent(t, { type: 'rewound', uuid: 'u2' });
+  assert.deepEqual(back.crewOrder, ['a']);
+  assert.deepEqual(Object.keys(back.taskIndex), ['ta']);
+  t = applyEvent(t, { type: 'state', state: 'stopped' });
+  assert.deepEqual(crewList(t).map((k) => k.state), ['stopped', 'stopped']);
 });
 
 test('settings and init events keep the model, effort and mode; a cleared effort goes back to default', () => {
@@ -793,4 +931,45 @@ test('the profile strip counts allowed, asked and hook-refused calls, each once 
   assert.deepEqual(t.gate, { allowed: 1, asked: 1, refused: 1 });
   // A replayed event (same seq) does not count again.
   assert.deepEqual(applyEvent(t, { type: 'auto-approved', seq: 7, toolUseId: null, reason: 'x' }).gate, t.gate);
+});
+
+// ---------- Dock geometry and Office tags (DASH-3 Phase 5) ----------
+
+test('the dock sits on the panel left edge, and flips right when the left has no room', async () => {
+  const { dockPlace, rowShape, DOCK } = await import('./public/office/chat-dock.js');
+  const right = dockPlace({ x: 900, y: 50, w: 440, h: 560 }, VP);
+  assert.equal(right.flip, false);
+  assert.equal(right.edge, VP.w - 900 - 1, 'the bridge overlaps the panel border by 1 px');
+  assert.equal(right.top, 50 + DOCK.top);
+  assert.equal(right.openW, DOCK.openW);
+  const left = dockPlace({ x: 20, y: 50, w: 440, h: 560 }, VP);
+  assert.equal(left.flip, true);
+  assert.equal(left.edge, 20 + 440 - 1);
+  // Squeezed: an open helper never leaves the screen, but never shrinks below a closed tab.
+  const squeezed = dockPlace({ x: 300, y: 600, w: 1080, h: 200 }, VP);
+  assert.equal(squeezed.flip, false);
+  assert.equal(squeezed.openW, 300 - DOCK.bridge - DOCK.gap);
+  assert.ok(squeezed.openH <= VP.h - squeezed.top - 16 || squeezed.openH === DOCK.rowH * 3);
+  // One path, the same commands at every size, so the browser can interpolate it.
+  const cmds = (p) => p.replace(/[-\d.,\s]+/g, '');
+  assert.equal(cmds(rowShape(252, 44)), cmds(rowShape(400, 520)));
+  assert.equal(cmds(rowShape(252, 44)), cmds(rowShape(252, 44, { flip: true })));
+  // The bridge sits on the panel side: right edge normally, left edge when flipped.
+  const xs = (p) => [...p.matchAll(/[MLQ]([-\d.]+),/g)].map((m) => Number(m[1]));
+  assert.equal(Math.max(...xs(rowShape(252, 44))), 252 + DOCK.bridge);
+  assert.equal(Math.min(...xs(rowShape(252, 44, { flip: true }))), 0);
+  assert.ok(rowShape(252, 44, { flip: true }).startsWith(`M${252 + DOCK.bridge - 11},0`));
+});
+
+test('Office tags show live helpers, tick a finished one for a few seconds, and skip helpers finished before load', async () => {
+  const { visibleTags, TAG_LINGER_MS } = await import('./public/office/chat-crew-tags.js');
+  const seen = new Map();
+  const chat = (state, id = 'h1') => [{ chatId: 'c1', sessionIds: ['s1'], helpers: [{ id, state, label: 'Explore', now: 'x', steps: 1 }] }];
+  assert.equal(visibleTags(chat('working'), seen, 0)[0].helpers.length, 1);
+  assert.equal(visibleTags(chat('done'), seen, 1000)[0].helpers[0].lingering, true);
+  assert.equal(visibleTags(chat('done'), seen, 1000 + TAG_LINGER_MS - 1).length, 1);
+  assert.equal(visibleTags(chat('done'), seen, 1000 + TAG_LINGER_MS).length, 0);
+  // Already done when the page first saw it: no tick.
+  assert.equal(visibleTags(chat('done', 'old'), new Map(), 0).length, 0);
+  assert.equal(visibleTags(chat('waiting'), new Map(), 0)[0].helpers[0].state, 'waiting');
 });

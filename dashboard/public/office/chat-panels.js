@@ -28,8 +28,11 @@ import {
   MODEL_CHOICES, EFFORT_CHOICES, MODE_CHOICES, modelLabel,
   nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW,
   contextLevel, contextBanner, contextInsights, formatTokens, toolCallCounts, rewindPlan,
+  mainPending, requestOwner, firstAsks, markAsked, crewList, workspaceRelative,
 } from './chat-model.js';
 import { createBubbles } from './chat-bubbles.js';
+import { createDock, dockPlace } from './chat-dock.js';
+import { createCrewTags } from './chat-crew-tags.js';
 import { setCover } from './office-anchors.js';
 
 const host = document.getElementById('view-office');
@@ -122,6 +125,21 @@ const bubbles = createBubbles({
   chipFor: (chatId) => chipEls.get(chatId),
 });
 layer.prepend(bubbles.el); // under the panels, so a panel dragged over a bubble covers it
+// DASH-3 Phase 5: each chat's helpers as name tags beside its Brommie; a click opens the helper's panel.
+const crewTags = createCrewTags({ h, host: layer, open: (chatId, helperId) => { panelsActive = true; openHelper(chatId, helperId); } });
+layer.prepend(crewTags.el);
+let crewKey = '';
+function renderCrewTags() {
+  const list = [];
+  for (const [chatId, c] of chats) {
+    if (c.draft || chatId === HISTORY_ID || !c.t.crewOrder?.length) continue;
+    list.push({ chatId, sessionIds: c.t.sessionIds, helpers: crewList(c.t) });
+  }
+  const key = JSON.stringify(list);
+  if (key === crewKey) return;
+  crewKey = key;
+  crewTags.update(list);
+}
 
 function toggleSolid() {
   solid = !solid;
@@ -187,15 +205,21 @@ function renderTray() {
 
 function setPanels(next) {
   panels = next;
+  const drop = (id) => { const v = views.get(id); v.el.remove(); v.dock?.el.remove(); views.delete(id); };
   for (const [id, p] of Object.entries(panels.panels)) {
     if (p.open && !views.has(id)) buildPanel(id);
-    if (!p.open && views.has(id)) { views.get(id).el.remove(); views.delete(id); }
+    if (!p.open && views.has(id)) drop(id);
   }
-  for (const id of [...views.keys()]) if (!panels.panels[id]) { views.get(id).el.remove(); views.delete(id); }
+  for (const id of [...views.keys()]) if (!panels.panels[id]) drop(id);
   for (const [id, v] of views) {
     const p = panels.panels[id];
     Object.assign(v.el.style, { left: `${p.rect.x}px`, top: `${p.rect.y}px`, width: `${p.rect.w}px`, height: `${p.rect.h}px`, zIndex: String(10 + p.z) });
     v.el.classList.toggle('focused', panels.front === id);
+    // DASH-3 Phase 5: the subagent tabs follow their panel, painted just above it so the bridge covers its edge.
+    if (v.dock) {
+      v.dock.el.style.zIndex = String(10 + p.z);
+      v.dock.update(chats.get(id).t, dockPlace(p.rect, viewport()));
+    }
   }
   renderTray();
   renderFocus();
@@ -274,6 +298,7 @@ function flush() {
   dirty.clear();
   renderTray();
   renderApprovals();
+  renderCrewTags();
   renderFocus();
 }
 
@@ -297,7 +322,7 @@ function renderFocus() {
   window.dispatchEvent(new CustomEvent('chat-focus', { detail: { chatId: f?.chatId || null, sessionIds: f?.sessionIds || [] } }));
 }
 document.addEventListener('pointerdown', (ev) => {
-  const inPanel = Boolean(ev.target?.closest?.('#view-office .chat-win, #view-office .chat-tray, #view-office .chat-bubble'));
+  const inPanel = Boolean(ev.target?.closest?.('#view-office .chat-win, #view-office .chat-dock, #view-office .chat-tray, #view-office .chat-bubble'));
   if (inPanel === panelsActive) return;
   panelsActive = inPanel;
   renderFocus();
@@ -368,12 +393,28 @@ async function answerRequest(chatId, requestId, body) {
   }
 }
 
+/** A request's card in an open panel, or in its helper's panel beside it (DASH-3 Phase 5). */
+function askCardIn(chatId, requestId) {
+  const v = views.get(chatId);
+  return v?.el.querySelector(`.chat-ask[data-request="${CSS.escape(requestId)}"]`) || v?.dock?.askCard(requestId) || null;
+}
+
 function openOnRequest(chatId, requestId) {
   show(chatId);
-  requestAnimationFrame(() => {
-    const card = views.get(chatId)?.el.querySelector(`.chat-ask[data-request="${CSS.escape(requestId)}"]`);
+  const c = chats.get(chatId);
+  const owner = c ? requestOwner(c.t, c.t.pending.find((p) => p.requestId === requestId)) : null;
+  if (owner) views.get(chatId)?.dock?.open(owner);
+  // A helper's panel grows for about a third of a second before its card is in view.
+  setTimeout(() => {
+    const card = askCardIn(chatId, requestId);
     if (card) { card.scrollIntoView({ block: 'nearest' }); card.focus(); }
-  });
+  }, owner ? 360 : 16);
+}
+
+/** Opens a chat's panel with one helper's panel grown beside it (dock tab, Agent line, Office tag). */
+function openHelper(chatId, helperId) {
+  show(chatId);
+  views.get(chatId)?.dock?.open(helperId);
 }
 
 // Alt+A: focus the oldest waiting request, then the next one on each press. An open panel's dialog
@@ -388,7 +429,7 @@ function approvalTargets() {
   all.sort((a, b) => String(a.p.expiresAt || '').localeCompare(String(b.p.expiresAt || '')));
   const out = [];
   for (const { chatId, p } of all) {
-    const card = panels.panels[chatId]?.open ? views.get(chatId)?.el.querySelector(`.chat-ask[data-request="${CSS.escape(p.requestId)}"]`) : null;
+    const card = panels.panels[chatId]?.open ? askCardIn(chatId, p.requestId) : null;
     const bubble = bubbles.elements().find((b) => b.chatId === chatId && b.el.dataset.request === p.requestId)?.el;
     const el = card || bubble;
     if (el && !out.includes(el)) out.push(el);
@@ -556,8 +597,22 @@ function buildPanel(id) {
   dragHandle(id, grip, 'size');
   layer.append(el);
 
-  const v = { el, render: () => {}, focusInput: () => {} };
+  const v = { el, render: () => {}, focusInput: () => {}, dock: null };
   views.set(id, v);
+  if (!c.draft && id !== HISTORY_ID) {
+    // DASH-3 Phase 5: the chat's subagents, as tabs on the panel's edge (chat-dock.js).
+    v.dock = createDock({
+      h,
+      stepNode: (item) => (item.kind === 'tool' ? toolCard(item) : itemNode(item)),
+      stepSig: signature,
+      askNode: (p) => (p.type === 'question' ? questionCard(id, p) : approvalCard(id, p)),
+      markdown: (text) => renderMarkdown(text),
+      shortPath: (p) => workspaceRelative(p, workspaceRoot) || p,
+    });
+    v.dock.el.addEventListener('pointerdown', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); }, true);
+    v.dock.el.addEventListener('focusin', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); });
+    layer.append(v.dock.el);
+  }
   const header = () => {
     const cc = chats.get(id);
     title.textContent = id === HISTORY_ID ? 'History' : cc.title || 'New chat';
@@ -729,7 +784,15 @@ function chatBody(id, body) {
       nodes[i] = { sig, el };
     }
     while (nodes.length > items.length) nodes.pop().el.remove();
-    renderPending(id, pendingBox, c.t.pending);
+    // A helper's asks show only in its own panel; the first time a helper asks, its panel opens (D11).
+    renderPending(id, pendingBox, mainPending(c.t));
+    const dock = views.get(id)?.dock;
+    const asking = firstAsks(c.t);
+    if (asking.length) {
+      c.t = markAsked(c.t, asking);
+      if (dock && !dock.openId()) dock.open(asking[0]);
+    }
+    dock?.update(c.t);
     todos.update(todoList(c.t));
     composer.update(c.t);
     // A rewind is offered only on an idle chat; a new turn closes an open dialog.
@@ -768,7 +831,7 @@ function todoStrip() {
 
 function signature(item) {
   if (item.kind === 'group') return `g:${item.tools.map((t) => `${t.id}:${t.status}`).join(',')}`;
-  if (item.kind === 'tool') return `t:${item.id}:${item.status}:${(item.children || []).map((c) => c.status[0] + (c.allowedBy ? 'a' : '')).join('')}:${item.said?.length || 0}:${item.hooks?.length || 0}:${item.allowedBy ? 1 : 0}`;
+  if (item.kind === 'tool') return `t:${item.id}:${item.status}:${item.helper?.status || ''}:${item.hooks?.length || 0}:${item.allowedBy ? 1 : 0}`;
   if (item.kind === 'user') return `u:${item.text.length}:${item.images || 0}:${item.text.slice(-16)}`;
   if (item.kind === 'result') return `r:${item.durationMs}:${item.isError}`;
   return `${item.kind}:${item.live ? 1 : 0}:${item.text?.length}:${item.text?.slice(-16)}`;
@@ -790,6 +853,7 @@ function itemNode(item, id = null) {
     return el;
   }
   if (item.kind === 'group') return h('div', { class: 'chat-tool-group' }, item.tools.map((t) => toolCard(t, { compact: true })));
+  if (item.kind === 'tool' && item.helper && id) return agentLine(item, id);
   if (item.kind === 'tool') return toolCard(item);
   if (item.kind === 'result') {
     const parts = [item.isError ? 'Ended with an error' : 'Done'];
@@ -798,6 +862,22 @@ function itemNode(item, id = null) {
     return h('div', { class: `chat-result${item.isError ? ' error' : ''}`, text: parts.join(' · ') });
   }
   return h('div', { class: `chat-note ${item.tone || ''}`, text: item.text });
+}
+
+/** DASH-3 Phase 5: the lead's Agent call is one plain line; the helper's work is in its tab beside the panel. */
+function agentLine(tool, chatId) {
+  const end = { done: '✓ done, ', error: '✕ error, ', stopped: 'stopped, ' }[tool.helper.status] || '';
+  const card = h('div', { class: 'chat-tool' },
+    h('button', {
+      type: 'button', class: 'chat-tool-row', 'aria-label': `${tool.helper.label} subagent: ${tool.input?.description || ''}. Open its panel.`,
+      onclick: () => views.get(chatId)?.dock?.open(tool.id),
+    },
+    h('span', { class: 'chat-tool-name', text: tool.name }),
+    h('span', { class: 'chat-tool-arg', text: toolSummary(tool.name, tool.input, { root: workspaceRoot }) }),
+    h('span', { class: 'to-tab', text: `${end}in its tab ›` })));
+  // A hook that spoke on the Agent call itself still shows, as on any card.
+  for (const hk of tool.hooks || []) card.append(hookNode(hk, tool.name));
+  return card;
 }
 
 function toolCard(tool, { compact = false } = {}) {
@@ -824,26 +904,11 @@ function toolCard(tool, { compact = false } = {}) {
   }
   let bodyEl = null;
   const isShell = tool.name === 'Bash' || tool.name === 'PowerShell';
-  const kids = tool.children || [];
-  if (kids.length) meta.prepend(h('span', { class: 'chat-sub-count', text: `${kids.length} step${kids.length === 1 ? '' : 's'} ` }));
   // A hook's deny already says why, so the error text that repeats it stays folded.
   const hookDenied = hooks.some((hk) => hk.decision === 'deny' || hk.decision === 'block');
   // A refused write changed nothing, so its diff stays folded (its result reads "hook error", not "denied").
-  const openByDefault = !compact && ((diff && !hookDenied) || (isShell && tool.result && !hookDenied) || ((tool.status === 'denied' || tool.status === 'error') && !hookDenied) || (kids.length && tool.status === 'running'));
+  const openByDefault = !compact && ((diff && !hookDenied) || (isShell && tool.result && !hookDenied) || ((tool.status === 'denied' || tool.status === 'error') && !hookDenied));
   const build = () => {
-    if (kids.length || tool.said) {
-      // A subagent's steps, nested under the lead's call as its helper stands by the lead in the Office.
-      const wrap = h('div', { class: 'chat-tool-body chat-sub' });
-      if (kids.length) wrap.append(h('div', { class: 'chat-tool-group' }, kids.slice(-12).map((k) => toolCard(k, { compact: true }))));
-      if (kids.length > 12) wrap.prepend(h('div', { class: 'chat-note muted', text: `${kids.length - 12} earlier steps` }));
-      const words = tool.said || (tool.status !== 'running' ? tool.result : '');
-      if (words) {
-        const said = h('div', { class: 'chat-msg-ai chat-sub-said' });
-        said.innerHTML = renderMarkdown(String(words).slice(0, 6000));
-        wrap.append(said);
-      }
-      return wrap;
-    }
     if (diff && tool.status !== 'denied' && !hookDenied) return h('div', { class: 'chat-tool-body' }, diffNode(diff));
     const text = String(tool.result || '').replace(/\s+$/, '');
     if (!text) return null;
@@ -1066,6 +1131,14 @@ function approvalCard(id, p) {
   if (rows && rows.length) card.append(diffNode(rows));
   else if (r.delta) card.append(h('div', { class: 'chat-ask-scope', text: r.delta.text }));
   if (r.why) card.append(h('div', { class: 'chat-ask-why', text: r.why }));
+  // DASH-3 Phase 5: a helper's request names the helper, so you know who is asking.
+  const t = chats.get(id)?.t;
+  const owner = t ? requestOwner(t, p) : null;
+  if (owner) {
+    const k = crewList(t).find((x) => x.id === owner);
+    card.append(h('div', { class: 'chat-ask-scope', text: `Asked by the ${k?.label || 'helper'} subagent${k?.task ? ` (${k.task})` : ''}.` }));
+    card.setAttribute('aria-label', `${card.getAttribute('aria-label')}, asked by the ${k?.label || 'helper'} subagent`);
+  }
 
   const reason = h('input', { type: 'text', placeholder: 'Tell the agent what to do instead (optional)', 'aria-label': 'Reason for denying', maxlength: '500' });
   const denyRow = h('div', { class: 'chat-ask-deny hidden' }, reason,

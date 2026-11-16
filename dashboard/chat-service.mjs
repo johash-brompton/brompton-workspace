@@ -323,7 +323,8 @@ export function validateProfile(input) {
 
 // Variables a parent Claude Code session sets for its own children. A panel chat must not inherit
 // them (spike note: "the child inherits the dashboard's environment"), nor a bot run's mode or ticket.
-const STRIPPED_ENV = /^(CLAUDECODE|CLAUDE_CODE_(?!GIT_BASH_PATH$).*|CLAUDE_AGENT_SDK_.*|BROMPTON_RUN_MODE|BROMPTON_TICKET|BROMPTON_CHAT_PANEL)$/i;
+// The developer's own off switch for subagent progress summaries passes through (DASH-3 D6).
+const STRIPPED_ENV = /^(CLAUDECODE|CLAUDE_CODE_(?!GIT_BASH_PATH$|DISABLE_AGENT_PROGRESS_SUMMARIES$).*|CLAUDE_AGENT_SDK_.*|BROMPTON_RUN_MODE|BROMPTON_TICKET|BROMPTON_CHAT_PANEL)$/i;
 
 /** The chat's environment. `scope` carries a task profile's run mode and the chat's ticket (DASH-3). */
 export function chatEnv(baseEnv, gitBash, scope = {}) {
@@ -420,6 +421,8 @@ export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = 
     includeHookEvents: true,
     // Phase 8: a backup before each Write, Edit or NotebookEdit, so a rewind can put files back.
     enableFileCheckpointing: true,
+    // DASH-3 D6: short model-written "what this subagent is doing" lines for the dock and the Office.
+    agentProgressSummaries: true,
     allowDangerouslySkipPermissions: false,
   };
   // A profile's own subagents, passed afresh on every query, resume and rewind (sdk-notes.md §7).
@@ -516,14 +519,32 @@ export function mapSdkMessage(msg) {
     ];
   }
   if (msg.type === 'system' && /^task_(started|progress|updated|notification)$/.test(msg.subtype || '')) {
+    // Shapes checked live (sdk-notes.md §10). `task_updated` keeps its status in `patch` and carries no
+    // tool_use_id, so the panel joins it through taskId. A notification's `summary` is the final report;
+    // a progress event's `summary` is the SDK's short model-written line (agentProgressSummaries).
+    const phase = msg.subtype.slice(5);
+    const usage = msg.usage && typeof msg.usage === 'object'
+      ? { tokens: Number(msg.usage.total_tokens) || 0, toolUses: Number(msg.usage.tool_uses) || 0, durationMs: Number(msg.usage.duration_ms) || 0 }
+      : null;
+    const str = (v, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
     return [
       {
         type: 'subagent',
-        phase: msg.subtype.slice(5),
+        phase,
         taskId: msg.task_id || null,
         toolUseId: msg.tool_use_id || null,
-        description: msg.description || msg.summary || '',
-        status: msg.status || null,
+        description: str(msg.description || msg.patch?.description),
+        summary: phase === 'progress' ? str(msg.summary) : '',
+        report: phase === 'notification' ? str(msg.summary, 20000) : '',
+        status: msg.status || msg.patch?.status || null,
+        error: str(msg.patch?.error || msg.error),
+        subagentType: str(msg.subagent_type, 100),
+        // local_agent for a subagent; a background shell (local_bash) also sends task events.
+        taskType: str(msg.task_type, 50),
+        background: typeof (msg.is_backgrounded ?? msg.patch?.is_backgrounded) === 'boolean' ? (msg.is_backgrounded ?? msg.patch.is_backgrounded) : null,
+        prompt: str(msg.prompt, 20000),
+        usage,
+        lastToolName: str(msg.last_tool_name, 100),
         parentToolUseId,
       },
     ];
