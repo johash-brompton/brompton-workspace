@@ -4,7 +4,7 @@
   "title": "Change Address format on Store Page",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-1400",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "REFINING",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -25,7 +25,7 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "devops": null,
-  "lastUpdated": "2026-11-11",
+  "lastUpdated": "2026-11-13",
   "artifacts": {
     "brief": ".scratch/work/BS-1400/brief.md",
     "poQuestions": ".scratch/work/BS-1400/po-questions.md",
@@ -51,7 +51,7 @@
       "epicFeatureDescriptions": "a019e5b9058b"
     },
     "lastSyncedAt": "2026-11-13T11:05:32.646Z",
-    "lastCheckedAt": "2026-11-13T11:05:17.594Z",
+    "lastCheckedAt": "2026-11-13T17:24:38.132Z",
     "stale": false,
     "pendingChanges": []
   },
