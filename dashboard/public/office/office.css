@@ -11,6 +11,16 @@
 #view-office .office-stage.hover canvas { cursor: pointer; }
 #view-office .hidden { display: none !important; }
 
+/* 3D view off (the default): only the top bar and the chat panels remain. */
+#view-office .office-offnote { display: none; }
+#view-office.office-off .office-offnote {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px;
+  text-align: center; color: var(--text-muted); font-size: 13px; padding: 0 24px; pointer-events: none;
+}
+#view-office.office-off .office-offnote b { color: var(--text-secondary); font-size: 14px; }
+#view-office.office-off :is(.office-stage, .office-loading, .office-caption, .office-about, .office-agent-card, .office-follow, .office-crumb, .office-nav, .office-help, #officeOverview, #officeAboutBtn, .office-bench) { display: none !important; }
+#view-office .office-3d-btn[aria-pressed="true"] { border-color: var(--accent-primary); }
+
 #view-office .office-loading {
   position: absolute; inset: 0; display: grid; place-items: center;
   color: var(--text-muted); pointer-events: none; z-index: 3;

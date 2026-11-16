@@ -21,17 +21,30 @@ const currentTheme = () => (document.documentElement.getAttribute('data-theme') 
 let office = null;
 let booting = null;
 let tabActive = false;
-const visible = () => tabActive && !document.hidden;
+let shelled = false;
+// The 3D view is off by default: the Office tab is then just the chat panels, and no scene is built or
+// drawn. The choice is kept in the browser. ?officeDemo=1 and ?officeBench=1 always turn it on.
+const THREE_D_KEY = 'office-3d';
+let threeD = DEMO || BENCH;
+if (!threeD) { try { threeD = localStorage.getItem(THREE_D_KEY) === '1'; } catch { /* storage blocked: stays off */ } }
+const visible = () => tabActive && threeD && !document.hidden;
 
 function shell() {
+  if (shelled) return;
+  shelled = true;
   panel.innerHTML = `
     <div class="office-stage" id="officeStage"></div>
     <div class="office-loading" id="officeLoading">Loading the office…</div>
+    <div class="office-offnote" id="officeOffNote">
+      <b>The 3D office is off.</b>
+      <span>Your chat panels work as usual. Turn the 3D view on to watch every Brommie walk between rooms.</span>
+    </div>
     <div class="office-topbar">
       <span class="office-title">Agent Office</span>
       <span class="office-crumb" id="officeCrumb">Overview</span>
       <button type="button" class="office-follow hidden" id="officeFollowChip" title="Stop following">Following Brommie <span aria-hidden="true">×</span></button>
       <span class="office-spacer"></span>
+      <button type="button" class="office-btn office-3d-btn" id="officeThreeD" aria-pressed="false" title="Turn the 3D office on or off">3D view: Off</button>
       <button type="button" class="office-btn" id="officeOverview">Overview</button>
       ${DEMO ? `
       <button type="button" class="office-btn" id="officePlay">Pause</button>
@@ -58,6 +71,22 @@ function shell() {
     const open = about.classList.toggle('hidden') === false;
     aboutBtn.setAttribute('aria-expanded', String(open));
   };
+  panel.querySelector('#officeThreeD').onclick = () => setThreeD(!threeD);
+  paintThreeD();
+}
+
+function paintThreeD() {
+  panel.classList.toggle('office-off', !threeD);
+  const btn = panel.querySelector('#officeThreeD');
+  if (!btn) return;
+  btn.textContent = threeD ? '3D view: On' : '3D view: Off';
+  btn.setAttribute('aria-pressed', String(threeD));
+}
+function setThreeD(on) {
+  threeD = on;
+  try { localStorage.setItem(THREE_D_KEY, on ? '1' : '0'); } catch { /* storage blocked */ }
+  paintThreeD();
+  sync(); // boots the scene the first time it is turned on; turning it off stops the render loop
 }
 
 // Board data from GET /api/office (office-data.js shapes it on the server). Throws on failure, so a boot
@@ -75,7 +104,6 @@ const stampData = (data) => {
 const bootTimes = {};
 async function boot() {
   const t0 = performance.now();
-  shell();
   const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { RectAreaLightUniformsLib }, { mergeGeometries }, { createAgentRobotMesh }, { createDisplays },
     { createOfficeScene, createLightTuning, PAL }, { buildRoomContents }, { createOfficeControls }, { createMaterialLibrary }, { mergeStatic }, data] = await Promise.all([
     import('three'),
@@ -824,7 +852,8 @@ async function loadAgents() {
 }
 
 function sync() {
-  if (tabActive && !booting) {
+  if (tabActive) shell();
+  if (tabActive && threeD && !booting) {
     booting = boot().then(async (o) => { office = o; o.applyAgents(await loadAgents()); }).catch(showError).finally(sync);
     return;
   }

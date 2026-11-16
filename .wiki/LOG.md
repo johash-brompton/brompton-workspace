@@ -1576,3 +1576,10 @@
 - **Pages Updated**: `.wiki/architecture/dashboard-chat-panels.md` (Safety model: Auto is now allowed and the default; Sonnet 5.5 at medium by default; plan approval returns to the earlier mode).
 - **Evidence**: `.scratch/work/DASH-3/probe-auto-mode.mjs` and `sdk-notes.md` §10 (live on SDK 0.3.323): hook asks and ask rules still reach the panel in auto, hook denies still block, and D9's `{}` marker sends guard-passed shell calls to the classifier.
 - **Guards**: unchanged. No hook, `gh`, Jira, Git or AWS rule moved; `bypassPermissions` and `acceptEdits` stay refused; bot runs keep `dontAsk`; a ship profile cannot use auto.
+
+## [2026-11-17] evolve | Agent Office: 3D view off by default, with an On/Off button
+- **Mode**: `feature`
+- **Layer 3 Files Updated**: none. Dashboard only: `dashboard/public/office/office-view.js` (button "3D view: On/Off" in the Office top bar, choice kept in `localStorage` key `office-3d`, default off; the scene is built and drawn only while it is on; `?officeDemo=1` and `?officeBench=1` force it on), `dashboard/public/office/office.css` (off state hides the stage, caption, map and camera tools and shows a short note).
+- **Behaviour**: with 3D off the Office tab is the chat panels and tray alone; Locate and the Brommie rings do nothing until it is turned on. Turning it off stops the render loop but keeps the built scene, so turning it on again is instant.
+- **Guards**: unchanged. No hook, `gh`, Jira, Git or AWS rule moved.
+- **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (26/75)
