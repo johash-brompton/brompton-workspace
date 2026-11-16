@@ -143,6 +143,9 @@ export function createTranscript() {
     items: [], tools: {}, streaming: null, state: 'starting', sessionId: null, sessionIds: [], model: null, effort: null, permissionMode: null, commands: [], pending: [], lastSeq: 0, result: null,
     // Phase 8: the latest context breakdown, the used count after each reply, compactions, cache share.
     context: null, contextTurns: [], compactions: [], cache: null,
+    // DASH-3: the task profile and ticket, what the profile let through (by tool call, until its card
+    // exists), and the strip's counts.
+    profile: null, ticket: null, autoAllowed: {}, gate: { allowed: 0, asked: 0, refused: 0 },
   };
 }
 
@@ -213,7 +216,25 @@ export function applyEvent(t, ev) {
     case 'tool-use': {
       t = endStream(t);
       const tool = { kind: 'tool', id: ev.toolUseId, name: String(ev.name || 'Tool'), input: ev.input || {}, parent, status: 'running', result: null };
+      const early = t.autoAllowed?.[ev.toolUseId];
+      if (early) {
+        tool.allowedBy = early;
+        const { [ev.toolUseId]: _used, ...rest } = t.autoAllowed;
+        t = { ...t, autoAllowed: rest };
+      }
       return { ...withItem(t, tool), tools: { ...t.tools, [ev.toolUseId]: t.items.length } };
+    }
+    case 'started':
+      return { ...t, profile: ev.profile ? String(ev.profile) : null, ticket: ev.ticket ? String(ev.ticket) : null };
+    case 'auto-approved': {
+      // DASH-3: the profile let this call through without asking. Its card shows why.
+      const gate = { ...t.gate, allowed: t.gate.allowed + 1 };
+      const reason = String(ev.reason || 'Allowed by profile');
+      const at = ev.toolUseId ? t.tools[ev.toolUseId] : null;
+      if (at == null) return ev.toolUseId ? { ...t, gate, autoAllowed: { ...t.autoAllowed, [ev.toolUseId]: reason } } : { ...t, gate };
+      const items = t.items.slice();
+      items[at] = { ...items[at], allowedBy: reason };
+      return { ...t, gate, items };
     }
     case 'tool-result': {
       const at = t.tools[ev.toolUseId];
@@ -224,8 +245,11 @@ export function applyEvent(t, ev) {
       return { ...t, items };
     }
     case 'approval':
-    case 'question':
+    case 'question': {
+      const isNew = ev.type === 'approval' && !t.pending.some((p) => p.requestId === ev.requestId);
+      if (isNew) t = { ...t, gate: { ...t.gate, asked: t.gate.asked + 1 } };
       return { ...t, pending: [...t.pending.filter((p) => p.requestId !== ev.requestId), ev] };
+    }
     case 'approval-settled':
       return { ...t, pending: t.pending.filter((p) => p.requestId !== ev.requestId) };
     case 'interrupted':
@@ -238,6 +262,7 @@ export function applyEvent(t, ev) {
       return { ...endStream(t), result: { isError: ev.isError, costUsd: ev.costUsd, durationMs: ev.durationMs, subtype: ev.subtype }, cache: ev.cache ?? t.cache };
     case 'hook': {
       // A hook message names its tool, not its call (hookTarget says which card it joins).
+      if (ev.decision === 'deny' || ev.decision === 'block') t = { ...t, gate: { ...t.gate, refused: t.gate.refused + 1 } };
       const at = hookTarget(t.items, ev.toolName);
       if (at < 0) return t;
       const items = t.items.slice();

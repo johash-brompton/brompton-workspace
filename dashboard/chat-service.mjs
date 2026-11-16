@@ -67,7 +67,8 @@ export const PROFILE_PERMISSION_MODES = new Set(['default', 'plan', 'dontAsk']);
 export const SWITCH_PERMISSION_MODES = new Set(['default', 'plan']);
 export const CHAT_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODEL_NAME = /^[a-z0-9][a-z0-9.\-[\]]{0,80}$/i;
-const PROFILE_KEYS = new Set(['id', 'label', 'description', 'model', 'permissionMode', 'allowedTools', 'disallowedTools', 'appendSystemPrompt', 'runMode', 'writeRoots', 'shellAllow', 'agents']);
+// `group`, `command` and `hint` are picker text only (profileSummary); they never reach the engine.
+const PROFILE_KEYS = new Set(['id', 'label', 'description', 'group', 'command', 'hint', 'model', 'permissionMode', 'allowedTools', 'disallowedTools', 'appendSystemPrompt', 'runMode', 'writeRoots', 'shellAllow', 'agents']);
 const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
@@ -140,14 +141,45 @@ function checkWriteRoots(roots, runMode) {
 }
 
 /**
- * The profiles the new-chat picker offers (E11, agreed 2026-11-14: Default and a read-only Scout).
- * A profile may only narrow a chat. It cannot pre-approve a tool, so every write still asks.
+ * A task profile for one skill (DASH-3 D1). The run mode reaches the hooks through chatEnv, so the
+ * scope hook refuses anything outside that mode; the callback removes the prompt only for a write
+ * under `writeRoots` or a command on the D4 list.
+ */
+function taskProfile({ id, label, command, description, group, runMode, writeRoots }) {
+  const roots = writeRoots.join(' and ');
+  return Object.freeze({
+    id,
+    label,
+    description,
+    group,
+    command,
+    model: null,
+    permissionMode: 'default',
+    allowedTools: [],
+    disallowedTools: [],
+    appendSystemPrompt: `This chat was started from the dashboard's ${label} task profile, for ${command}. The hooks run it in ${runMode} mode. Writes under ${roots} and the read-only commands (${READ_ONLY_SHELL.join(', ')}) go through without asking. Anything else asks the developer or is refused by the scope hook, so keep your writes inside ${roots} and describe any other change instead of making it.`,
+    runMode,
+    writeRoots: Object.freeze([...writeRoots]),
+    shellAllow: Object.freeze([...READ_ONLY_SHELL]),
+  });
+}
+
+// D2: the scout family writes all of .wiki/ (the hook still refuses raw/) and .scratch/work/.
+const NOTE_ROOTS = ['.wiki/', '.scratch/work/'];
+// D10 (2026-11-16, as recommended): config keeps the hook as it is, so scripts/ and dashboard/ stay in a Default chat.
+const CONFIG_ROOTS = ['.cursor/', '.wiki/', '.scratch/'];
+
+/**
+ * The profiles the new-chat picker offers. Default and the read-only Scout (E11) ask about every
+ * write. The task profiles (DASH-3 Phase 3) write inside their roots without asking.
  */
 export const CHAT_PROFILES = Object.freeze({
   default: Object.freeze({
     id: 'default',
     label: 'Default',
     description: 'An ordinary Claude Code chat in the workspace, under the same hooks as a Desktop chat.',
+    group: 'chat',
+    hint: 'every write asks',
     model: null,
     permissionMode: 'default',
     allowedTools: [],
@@ -158,21 +190,72 @@ export const CHAT_PROFILES = Object.freeze({
     id: 'scout',
     label: 'Scout (read-only)',
     description: 'Reads, searches and answers. The file-editing tools (Write, Edit, MultiEdit, NotebookEdit) are switched off. Shell commands still run under the guards, so ask it not to write through the shell.',
+    group: 'chat',
+    hint: 'read-only, no edits',
     model: null,
     permissionMode: 'default',
     allowedTools: [],
     disallowedTools: WRITE_TOOLS,
     appendSystemPrompt: 'This is a read-only Scout chat started from the dashboard. Do not create, edit or delete files, including through shell commands. If a change is needed, describe it and let the developer start a Default chat.',
   }),
+  'refine-story': taskProfile({ id: 'refine-story', label: 'Refine story', command: '/refine-story', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Co-BA refinement: brief, PO questions and manifest for one story.' }),
+  'triage-bug': taskProfile({ id: 'triage-bug', label: 'Triage bug', command: '/triage-bug', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Symptom to probable root cause and a fix plan for one bug.' }),
+  'technical-analysis': taskProfile({ id: 'technical-analysis', label: 'Technical analysis', command: '/technical-analysis', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Jira Technical Analysis, agent spec and blueprint for a refined story.' }),
+  'teach-me': taskProfile({ id: 'teach-me', label: 'Teach me', command: '/teach-me', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Explains a flow or ticket and files what it learns into the wiki.' }),
+  'stow-knowledge': taskProfile({ id: 'stow-knowledge', label: 'Stow knowledge', command: '/stow-knowledge', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: "Folds a finished ticket's facts and decisions into the wiki." }),
+  'evolve-workflow': taskProfile({ id: 'evolve-workflow', label: 'Evolve workflow', command: '/evolve-workflow', group: 'workflow', runMode: 'config', writeRoots: CONFIG_ROOTS, description: 'Changes the workflow itself: skills, agents, rules and templates.' }),
 });
+
+// What each run mode's scope hook still asks about or refuses (write-scope.mjs, guard-shell.mjs), for the picker.
+const MODE_ASKS = {
+  scout: 'Any other shell command, web fetches, and anything a hook or your own ask rule flags (a DevOps shared path, for example).',
+  config: 'AGENTS.md, CLAUDE.md, USAGE_GUIDE.md and README.md (the hook allows them, but a write root is a folder), any other shell command including setup-workspace.ps1, and anything a hook flags.',
+};
+const MODE_REFUSES = {
+  scout: 'Product repositories, dashboard/, scripts/, workflow files and .wiki/raw/. The scope hook refuses these whatever you click.',
+  config: 'Product repositories, dashboard/, scripts/, direct edits to .claude/, and .wiki/raw/. The scope hook refuses these whatever you click.',
+};
+
+/** Ticket folders under .scratch/work/, newest first, for the picker's ticket box. */
+export function listTicketFolders(workspaceRoot, { limit = 60 } = {}) {
+  const dir = path.join(String(workspaceRoot || ''), '.scratch', 'work');
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((e) => e.isDirectory() && TICKET_ID.test(e.name))
+    .map((e) => {
+      let at = 0;
+      try { at = fs.statSync(path.join(dir, e.name)).mtimeMs; } catch { /* keep 0 */ }
+      return { id: e.name, at };
+    })
+    .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))
+    .slice(0, limit)
+    .map((e) => e.id);
+}
 
 /** What a profile allows, in words, for the picker. */
 export function profileSummary(profile) {
   const off = profile.disallowedTools || [];
+  const mode = profile.runMode || null;
   return {
     id: profile.id,
     label: profile.label,
     description: profile.description || '',
+    group: profile.group || 'chat',
+    command: profile.command || null,
+    hint: profile.hint || '',
+    // D2: a ticket is optional for scout and config, required for ship, and refused without a run mode.
+    ticket: mode === 'ship' ? 'required' : mode ? 'optional' : 'none',
+    boundary: mode ? {
+      roots: [...(profile.writeRoots || [])],
+      shell: [...(profile.shellAllow || [])],
+      asks: MODE_ASKS[mode] || 'Everything else asks you.',
+      refuses: MODE_REFUSES[mode] || '',
+    } : null,
     model: profile.model || null,
     permissionMode: profile.permissionMode || 'default',
     toolsOff: [...off],
@@ -1054,8 +1137,12 @@ export function createChatService({
       .slice(0, Math.max(1, Math.min(200, Number(limit) || 50)))
       .map((info) => {
         const here = findBySession(info.sessionId);
+        // DASH-3: a profiled session resumes only on its own profile and ticket, so History hands them back.
+        const was = sessionProfiles.get(info.sessionId);
         return {
           sessionId: info.sessionId,
+          profile: was?.profile || 'default',
+          ticket: was?.ticket || null,
           title: info.customTitle || info.summary || info.firstPrompt || info.sessionId,
           firstPrompt: info.firstPrompt || '',
           gitBranch: info.gitBranch || null,

@@ -233,10 +233,18 @@ const testCases = [
   },
 ];
 
+// The hook checks start from the developer's environment minus the run-scope variables, so `npm test`
+// gives the same answer in an IDE chat, a bot run and an Agent Office panel chat (DASH-3 D9 marker).
+function hookTestEnv(extra = {}) {
+  const env = { ...process.env };
+  for (const key of ['BROMPTON_RUN_MODE', 'BROMPTON_TICKET', 'BROMPTON_CHAT_PANEL']) delete env[key];
+  return { ...env, ...extra };
+}
+
 for (const tc of testCases) {
   const json = JSON.stringify(tc.input);
   const input = tc.bom ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(json)]) : json;
-  const res = spawnSync(process.execPath, [guardScript], { input, env: { ...process.env, ...tc.env } });
+  const res = spawnSync(process.execPath, [guardScript], { input, env: hookTestEnv(tc.env) });
   if (res.status !== 0) {
     fail(`${tc.name}: exited with status ${res.status}`);
     continue;
@@ -596,7 +604,7 @@ async function runLiveBotChecks() {
     return spawnSync(process.execPath, [path.join(WORKSPACE, 'scripts', 'hooks', scriptName)], {
       input: JSON.stringify(input),
       encoding: 'utf8',
-      env: { ...process.env, BROMPTON_DASHBOARD_PORT: '9', ...env },
+      env: hookTestEnv({ BROMPTON_DASHBOARD_PORT: '9', ...env }),
     });
   }
 

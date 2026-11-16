@@ -756,3 +756,41 @@ test('rewind: the plan counts what goes, and the rewound event cuts the transcri
   assert.deepEqual(filePreview({ canRewind: true, filesChanged: ['C:\\ws\\a\\b.txt', 'D:\\x.txt'], insertions: 2 }, { root: 'C:\\ws' }), { canRewind: true, files: ['a/b.txt', 'D:\\x.txt'], insertions: 2, deletions: 0, error: null });
   assert.equal(filePreview(null).canRewind, false);
 });
+
+// ---------- DASH-3 Phase 3: task profile on the transcript ----------
+
+test('a chat remembers its task profile and ticket from the started event (DASH-3)', () => {
+  const t = applyEvent(createTranscript(), { type: 'started', seq: 1, profile: 'refine-story', ticket: 'BS-3800' });
+  assert.equal(t.profile, 'refine-story');
+  assert.equal(t.ticket, 'BS-3800');
+  const plain = applyEvent(createTranscript(), { type: 'started', seq: 1, profile: 'default', ticket: null });
+  assert.equal(plain.ticket, null);
+});
+
+test('a profile allow lands on its tool card whether it comes before or after the call (DASH-3)', () => {
+  let t = createTranscript();
+  t = applyEvent(t, { type: 'tool-use', seq: 1, toolUseId: 'a', name: 'Write', input: { file_path: '.wiki/x.md' } });
+  t = applyEvent(t, { type: 'auto-approved', seq: 2, toolUseId: 'a', reason: 'Allowed by profile: inside .wiki/' });
+  // The callback can answer before the assistant message that carries the call arrives.
+  t = applyEvent(t, { type: 'auto-approved', seq: 3, toolUseId: 'b', reason: 'Allowed by profile: read-only command (git log)' });
+  t = applyEvent(t, { type: 'tool-use', seq: 4, toolUseId: 'b', name: 'Bash', input: { command: 'git log' } });
+  t = applyEvent(t, { type: 'tool-use', seq: 5, toolUseId: 'c', name: 'Write', input: { file_path: 'dashboard/x.mjs' } });
+  const tools = t.items.filter((i) => i.kind === 'tool');
+  assert.deepEqual(tools.map((i) => i.allowedBy || null), ['Allowed by profile: inside .wiki/', 'Allowed by profile: read-only command (git log)', null]);
+  assert.deepEqual(t.autoAllowed, {}, 'an early allow is used once');
+  assert.equal(t.gate.allowed, 2);
+});
+
+test('the profile strip counts allowed, asked and hook-refused calls, each once (DASH-3)', () => {
+  let t = createTranscript();
+  t = applyEvent(t, { type: 'tool-use', seq: 1, toolUseId: 'e', name: 'Edit', input: { file_path: 'C:/brompton-vsf/a.ts' } });
+  t = applyEvent(t, { type: 'hook', seq: 2, hookEvent: 'PreToolUse', toolName: 'Edit', decision: 'deny', text: 'That path sits outside the workspace.' });
+  t = applyEvent(t, { type: 'approval', seq: 3, requestId: 'r1', toolName: 'Bash', input: { command: 'node scripts/wiki-concepts.mjs' } });
+  t = applyEvent(t, { type: 'approval', seq: 4, requestId: 'r1', toolName: 'Bash', input: { command: 'node scripts/wiki-concepts.mjs' } });
+  t = applyEvent(t, { type: 'question', seq: 5, requestId: 'q1', toolName: 'AskUserQuestion', input: {} });
+  t = applyEvent(t, { type: 'hook', seq: 6, hookEvent: 'PostToolUse', toolName: 'Edit', decision: 'note', text: 'formatted' });
+  t = applyEvent(t, { type: 'auto-approved', seq: 7, toolUseId: null, reason: 'Allowed by profile: inside .wiki/' });
+  assert.deepEqual(t.gate, { allowed: 1, asked: 1, refused: 1 });
+  // A replayed event (same seq) does not count again.
+  assert.deepEqual(applyEvent(t, { type: 'auto-approved', seq: 7, toolUseId: null, reason: 'x' }).gate, t.gate);
+});
