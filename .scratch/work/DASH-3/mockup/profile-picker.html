@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DASH-3 Phase 3 mockup: task profile picker</title>
+<!--
+  DASH-3 Phase 3 mockup, version 2 (2026-11-16). Built on the real panel: it loads the dashboard's own
+  styles.css and office/chat-panels.css and uses the class names chat-panels.js renders, so the header
+  (context ring, model chip, locate, Stop, close) and the composer (model, effort and mode switcher)
+  look as they do today. Only the rules in the <style> block below are new, each marked NEW.
+  Static, no server; open the file directly. The bar at the bottom switches cases and is not part of the design.
+-->
+<link rel="stylesheet" href="../../../../dashboard/public/styles.css" />
+<link rel="stylesheet" href="../../../../dashboard/public/office/office.css" />
+<link rel="stylesheet" href="../../../../dashboard/public/office/chat-panels.css" />
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; }
+#view-office { position: fixed; inset: 0; display: block; }
+
+/* Mockup furniture, not part of the design. */
+.mock-notes { position: absolute; left: 24px; top: 16px; width: min(430px, calc(100vw - 540px)); color: var(--text-secondary); font: 12px/1.5 var(--font-sans); z-index: 1; }
+.mock-notes h1 { font-size: 14px; color: var(--text-primary); margin: 0 0 6px; }
+.mock-notes li { margin-bottom: 4px; }
+.mock-notes code { font: 11.5px var(--font-mono); }
+.mock-bar { position: fixed; bottom: 10px; left: 24px; z-index: 90; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px dashed var(--border-strong); border-radius: 8px; background: var(--bg-surface); font: 11px var(--font-sans); }
+.mock-bar button { border: 1px solid transparent; background: none; border-radius: 6px; padding: 2px 8px; cursor: pointer; color: var(--text-secondary); font: inherit; }
+.mock-bar button.on { border-color: var(--accent-primary); color: var(--accent-text); }
+.mock-bar span { color: var(--text-muted); padding: 2px 4px; }
+.mock-win { top: 16px; right: 24px; width: 460px; bottom: 16px; }
+
+/* NEW: the draft scrolls its picker and keeps the composer pinned at the bottom. */
+#view-office .chat-new.pf { justify-content: flex-start; overflow: hidden; }
+#view-office .chat-pf-scroll { flex: 1; min-height: 0; overflow: auto; padding-top: 12px; }
+
+/* NEW: grouped profile list. */
+#view-office .chat-pf-grp { padding: 9px 18px 2px; color: var(--text-muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+#view-office .chat-pf-grp small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 4px; }
+#view-office .chat-pf-list { display: flex; flex-direction: column; padding: 0 10px; }
+#view-office .chat-pf { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--radius); background: none; cursor: pointer; text-align: left; font-size: 12.5px; }
+#view-office .chat-pf:hover { background: var(--bg-hover); }
+#view-office .chat-pf .ic { color: var(--text-muted); font-size: 10px; text-align: center; }
+#view-office .chat-pf b { font-weight: 600; }
+#view-office .chat-pf small { color: var(--text-muted); margin-left: 6px; }
+#view-office .chat-pf .cmd { font: 11px var(--font-mono); color: var(--text-muted); }
+#view-office .chat-pf.on { border-color: var(--accent-ring); background: var(--accent-soft); }
+#view-office .chat-pf.on .ic, #view-office .chat-pf.on .cmd { color: var(--accent-text); }
+#view-office .chat-pf:disabled { opacity: .45; cursor: default; }
+#view-office .chat-pf:disabled:hover { background: none; }
+
+/* NEW: the card under a picked profile, and the same boundary in the header popover. */
+#view-office .chat-pf-card { margin: 3px 8px 6px 30px; padding: 9px 10px; border: 1px solid var(--inner-line); border-radius: var(--radius); background: var(--inner); font-size: 12px; }
+#view-office .chat-pf-what { color: var(--text-secondary); margin-bottom: 8px; }
+#view-office .chat-pf-ticket { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+#view-office .chat-pf-ticket label { color: var(--text-muted); font-size: 11.5px; width: 42px; }
+#view-office .chat-pf-ticket input { flex: 1; min-width: 0; border: 1px solid var(--inner-line); background: var(--inner-code); color: var(--text-primary); border-radius: var(--radius-sm); padding: 3px 8px; font: 12px var(--font-mono); }
+#view-office .chat-pf-ticket span { font-size: 11px; color: var(--text-muted); }
+#view-office .chat-bound { display: grid; grid-template-columns: 14px 1fr; gap: 1px 7px; margin-top: 5px; }
+#view-office .chat-bound b { font-weight: 600; }
+#view-office .chat-bound > span:last-child { grid-column: 2; color: var(--text-secondary); }
+#view-office .chat-bound code { font: 11px var(--font-mono); background: var(--inner-code); border-radius: 4px; padding: 0 4px; }
+#view-office .chat-bound.ok .s { color: var(--green); }
+#view-office .chat-bound.ask .s { color: var(--amber); }
+#view-office .chat-bound.no .s { color: var(--red); }
+
+/* NEW: a thin profile strip under the header, only on a chat started from a task profile. The header
+   itself is unchanged: a chip there pushed Stop and close off a narrow panel. */
+#view-office .chat-pf-strip { display: flex; gap: 7px; align-items: center; width: 100%; padding: 3px 10px 3px 12px; border: 0; border-bottom: 1px solid var(--inner-line); background: var(--accent-soft); cursor: pointer; text-align: left; font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; }
+#view-office .chat-pf-strip:hover { color: var(--text-primary); }
+#view-office .chat-pf-strip .ic, #view-office .chat-pf-strip b { color: var(--accent-text); font-weight: 600; flex: none; }
+#view-office .chat-pf-strip .ic { font-size: 10px; }
+#view-office .chat-pf-strip .tk { font: 11px var(--font-mono); flex: none; }
+#view-office .chat-pf-strip .lim { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
+#view-office .chat-pf-strip .n { margin-left: auto; font: 11px var(--font-mono); flex: none; display: flex; gap: 6px; }
+#view-office .chat-pf-strip .n .ok { color: var(--green); } #view-office .chat-pf-strip .n .ask { color: var(--amber); } #view-office .chat-pf-strip .n .no { color: var(--red); }
+#view-office .chat-pf-strip .car { color: var(--text-muted); flex: none; }
+#view-office .chat-pf-pop { position: absolute; top: 66px; left: 10px; right: 10px; z-index: 5; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 11px 12px; font-size: 12px; }
+#view-office .chat-pf-pop h3 { margin: 0 0 1px; font-size: 13px; }
+#view-office .chat-pf-pop .sub { color: var(--text-muted); font-size: 11.5px; margin-bottom: 6px; }
+#view-office .chat-pf-pop .stats { display: flex; gap: 12px; margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--inner-line); font-size: 11.5px; color: var(--text-secondary); }
+
+/* NEW: one footer line on a tool card when a profile or a hook decided. */
+#view-office .chat-tool-why { display: flex; gap: 6px; align-items: baseline; padding: 3px 10px 4px; font-size: 11px; color: var(--text-muted); border-top: 1px solid var(--inner-line); }
+#view-office .chat-tool-why b { font-weight: 600; white-space: nowrap; }
+#view-office .chat-tool-why.ok b { color: var(--green); }
+#view-office .chat-tool-why.no { background: var(--red-soft); color: var(--text-secondary); }
+#view-office .chat-tool-why.no b { color: var(--red); }
+</style>
+</head>
+<body>
+<div id="view-office" class="view-panel active">
+  <div class="office-stage"></div>
+
+  <div class="mock-notes">
+    <h1>DASH-3 Phase 3: task profile picker (version 2, on the real panel)</h1>
+    <ul>
+      <li>This uses the live panel's own CSS. The header keeps the context ring, model chip, ⌖, Stop and ✕, and the composer keeps the model, effort and mode menus. The new parts are the picker, the profile strip, its popover and the tool card footers.</li>
+      <li><b>New chat</b>: the two Default/Scout chips become a grouped list that scrolls above a pinned composer. Picking a task opens a card with a ticket box and what that chat may do without asking, what asks you, and what the hook refuses. The composer fills in <code>/refine-story BS-3800</code>.</li>
+      <li><b>Live chat</b>: the header is exactly today's. A thin strip under it names the profile, the ticket and what it writes without asking, with counts of allowed, asked and refused. Click it for the full limits. A chip in the header was tried first and pushed Stop and ✕ off a narrow panel (case E). Default chats show no strip.</li>
+      <li><b>Tool cards</b>: "Allowed by profile" in green, or "Refused by the scope hook" with its reason in red. A plain ask is today's approval card, with the reason it asks.</li>
+      <li>The starter buttons (<code>/bearings</code>, <code>/wiki-lint</code>) and "Resume a recent chat" stay below the list.</li>
+    </ul>
+  </div>
+
+  <div class="chat-layer">
+    <!-- ========== New chat (draft) ========== -->
+    <section class="chat-win focused mock-win" id="draft" role="dialog" aria-label="New chat">
+      <header class="chat-win-head"><span class="chat-dot hidden"></span><span class="chat-win-title">New chat</span><span class="chat-spacer"></span><button type="button" class="chat-icon" aria-label="Close panel">✕</button></header>
+      <div class="chat-win-body">
+        <div class="chat-new pf">
+          <div class="chat-pf-scroll">
+            <div class="chat-new-hero"><h2>What are we working on?</h2><p>Pick a task and it writes its own notes without asking. Default chats ask about every write.</p></div>
+            <div class="chat-pf-grp">Chat</div>
+            <div class="chat-pf-list" role="radiogroup" aria-label="Chat profile">
+              <button class="chat-pf" data-p="default" role="radio"><span class="ic">◇</span><span><b>Default</b><small>every write asks</small></span><span class="cmd"></span></button>
+              <button class="chat-pf" data-p="scout" role="radio"><span class="ic">◇</span><span><b>Scout</b><small>read-only, no edits</small></span><span class="cmd"></span></button>
+            </div>
+            <div class="chat-pf-grp">Ticket notes<small>writes .wiki/ and .scratch/work/</small></div>
+            <div class="chat-pf-list">
+              <button class="chat-pf" data-p="refine" role="radio"><span class="ic">◆</span><b>Refine story</b><span class="cmd">/refine-story</span></button>
+              <div class="chat-pf-card hidden" data-card="refine"></div>
+              <button class="chat-pf" data-p="triage" role="radio"><span class="ic">◆</span><b>Triage bug</b><span class="cmd">/triage-bug</span></button>
+              <div class="chat-pf-card hidden" data-card="triage"></div>
+              <button class="chat-pf" data-p="ta" role="radio"><span class="ic">◆</span><b>Technical analysis</b><span class="cmd">/technical-analysis</span></button>
+              <div class="chat-pf-card hidden" data-card="ta"></div>
+              <button class="chat-pf" data-p="teach" role="radio"><span class="ic">◆</span><b>Teach me</b><span class="cmd">/teach-me</span></button>
+              <div class="chat-pf-card hidden" data-card="teach"></div>
+              <button class="chat-pf" data-p="stow" role="radio"><span class="ic">◆</span><b>Stow knowledge</b><span class="cmd">/stow-knowledge</span></button>
+              <div class="chat-pf-card hidden" data-card="stow"></div>
+            </div>
+            <div class="chat-pf-grp">Workflow<small>writes workflow files</small></div>
+            <div class="chat-pf-list">
+              <button class="chat-pf" data-p="evolve" role="radio"><span class="ic">◆</span><b>Evolve workflow</b><span class="cmd">/evolve-workflow</span></button>
+              <div class="chat-pf-card hidden" data-card="evolve"></div>
+            </div>
+            <div class="chat-pf-grp">Code</div>
+            <div class="chat-pf-list">
+              <button class="chat-pf" disabled title="Arrives in DASH-3 Phase 4"><span class="ic">◆</span><span><b>Implement ticket</b><small>Phase 4</small></span><span class="cmd">/implement-ticket</span></button>
+            </div>
+            <div class="chat-starters" style="margin-top:10px"><button type="button" class="chat-starter">/bearings</button><button type="button" class="chat-starter">/wiki-lint</button></div>
+            <div class="chat-recent"><div class="chat-h-group">Resume a recent chat</div>
+              <button type="button" class="chat-h-item"><span class="chat-ttl">Phase 2 profile engine</span><span class="chat-when">2 h</span><span class="chat-snip">Let's continue DASH-3.</span></button>
+            </div>
+          </div>
+          <div class="chat-composer">
+            <textarea rows="1" aria-label="Message" id="ta" placeholder="Ask anything, type / for skills, @ for files"></textarea>
+            <div class="chat-composer-foot">
+              <div class="chat-switcher">
+                <select class="chat-select" aria-label="Model"><option>Default model</option><option>Opus</option><option>Sonnet</option><option>Haiku</option></select>
+                <select class="chat-select" aria-label="Effort"><option>Default effort</option><option>high effort</option></select>
+                <select class="chat-select" aria-label="Permission mode"><option>Ask</option><option>Plan</option></select>
+              </div>
+              <span class="chat-spacer"></span>
+              <button type="button" class="chat-send" aria-label="Send">↑</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== Live chat ========== -->
+    <section class="chat-win focused mock-win hidden" id="live" role="dialog" aria-label="Refine BS-3800">
+      <header class="chat-win-head">
+        <span class="chat-dot wait"></span>
+        <span class="chat-win-title">Refine BS-3800 store finder radius</span>
+        <button type="button" class="chat-ctx" aria-label="Context window 34 percent">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="fill" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="33.18"/></svg><span>34%</span>
+        </button>
+        <span class="chat-chip-mono">Opus 5.5 · high</span>
+        <span class="chat-spacer"></span>
+        <button type="button" class="chat-icon chat-locate" aria-label="Show this chat's Brommie in the Office" title="Follow its Brommie">⌖</button>
+        <button type="button" class="chat-btn chat-stop">Stop</button>
+        <button type="button" class="chat-icon" aria-label="Close panel. The chat keeps running.">✕</button>
+      </header>
+      <button type="button" class="chat-pf-strip" id="pchip" aria-expanded="false" title="What this chat may do">
+        <span class="ic">◆</span><b>Refine story</b><span class="tk">BS-3800</span>
+        <span class="lim">writes .wiki/ and .scratch/work/ without asking</span>
+        <span class="n"><span class="ok">7</span> <span class="ask">1</span> <span class="no">1</span></span><span class="car">▾</span>
+      </button>
+      <div class="chat-pf-pop hidden" id="pop" role="dialog" aria-label="Task profile">
+        <h3>Refine story</h3>
+        <div class="sub">Ticket BS-3800 · run mode <code>scout</code> · the hooks apply the same limits as a scout bot run</div>
+        <div id="popTiers"></div>
+        <div class="stats"><span><b style="color:var(--green)">7</b> allowed by profile</span><span><b style="color:var(--amber)">1</b> asked you</span><span><b style="color:var(--red)">1</b> refused by a hook</span></div>
+      </div>
+      <div class="chat-win-body">
+        <div class="chat-transcript" role="region" aria-label="Transcript">
+          <div class="chat-drawn">
+            <div class="chat-user-row"><button type="button" class="chat-rewind" aria-label="Rewind to this message">↶</button><div class="chat-msg-user">/refine-story BS-3800</div></div>
+            <div class="chat-msg-ai"><p>Read the ticket and the store finder wiki page. Fetching the repos before I cite code.</p></div>
+            <div class="chat-tool"><button type="button" class="chat-tool-row"><span class="chat-tool-name">Bash</span><span class="chat-tool-arg">git log --oneline -5 origin/dev</span><span class="chat-tool-meta"><span class="ok">✓</span></span></button>
+              <div class="chat-tool-why ok"><b>Allowed by profile</b> read-only command (git log)</div></div>
+            <div class="chat-tool"><button type="button" class="chat-tool-row"><span class="chat-tool-name">Write</span><span class="chat-tool-arg">.scratch/work/BS-3800/brief.md</span><span class="chat-tool-meta"><span class="add">+148</span> <span class="del">−0</span> <span class="ok">✓</span></span></button>
+              <div class="chat-tool-why ok"><b>Allowed by profile</b> inside .scratch/work/</div></div>
+            <div class="chat-tool"><button type="button" class="chat-tool-row"><span class="chat-tool-name">Edit</span><span class="chat-tool-arg">.wiki/domain/store-finder.md</span><span class="chat-tool-meta"><span class="add">+6</span> <span class="del">−2</span> <span class="ok">✓</span></span></button>
+              <div class="chat-tool-why ok"><b>Allowed by profile</b> inside .wiki/</div></div>
+            <div class="chat-tool denied"><button type="button" class="chat-tool-row"><span class="chat-tool-name">Edit</span><span class="chat-tool-arg">..\brompton-vsf\composables\useStoreFinder\helpers\index.ts</span><span class="chat-tool-meta"><span class="no">✕ denied</span></span></button>
+              <div class="chat-tool-why no"><b>Refused by the scope hook</b> That path sits outside the workspace, so the write was blocked.</div></div>
+            <div class="chat-msg-ai"><p>The hook stopped that edit, as it should in a scout chat. I've put the change in the brief instead.</p></div>
+          </div>
+        </div>
+        <div class="chat-pending">
+          <div class="chat-ask tier-shell" role="group" aria-label="Approval request">
+            <div class="chat-ask-title"><span class="chat-tag shell">Shell</span><span>Run a shell command</span><span class="chat-spacer"></span><span class="chat-ask-timer">denies in 9:41</span></div>
+            <pre class="chat-ask-target">node scripts/wiki-concepts.mjs</pre>
+            <div class="chat-ask-why">Not on this profile's read-only list, so it asks.</div>
+            <div class="chat-row">
+              <button type="button" class="chat-btn primary">Allow once <span class="chat-kbd">1</span></button>
+              <button type="button" class="chat-btn">Allow for this chat <span class="chat-kbd">2</span></button>
+              <button type="button" class="chat-btn chat-deny">Deny… <span class="chat-kbd">3</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="chat-composer">
+          <textarea rows="1" aria-label="Message" placeholder="Reply, type / for skills, @ for files"></textarea>
+          <div class="chat-composer-foot">
+            <div class="chat-switcher">
+              <select class="chat-select" aria-label="Model"><option>Opus 5.5</option></select>
+              <select class="chat-select" aria-label="Effort"><option>high effort</option></select>
+              <select class="chat-select" aria-label="Permission mode"><option>Ask</option><option>Plan</option></select>
+            </div>
+            <span class="chat-spacer"></span>
+            <button type="button" class="chat-send interrupt" aria-label="Interrupt">■</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="mock-bar" id="bar">
+  <span>Case</span>
+  <button data-case="pick" class="on">A. New chat</button>
+  <button data-case="refine">B. Refine story picked</button>
+  <button data-case="evolve">C. Evolve workflow picked</button>
+  <button data-case="live">D. Live chat</button>
+  <button data-case="narrow">E. Live chat, narrow panel</button>
+  <span>|</span>
+  <button id="theme">Light / dark</button>
+</div>
+
+<script>
+const tiers = {
+  scout: {
+    ok: 'Writes under <code>.wiki/</code> (not <code>raw/</code>) and <code>.scratch/work/</code>, and runs <code>git status</code>, <code>diff</code>, <code>log</code>, <code>show</code>, <code>fetch</code>, <code>npm test</code> and <code>node scripts/check-*.mjs</code>.',
+    ask: 'Any other shell command, web fetches, and anything a hook or your own ask rule flags (a DevOps shared path, for example).',
+    no: 'Product repositories, <code>dashboard/</code>, <code>scripts/</code>, workflow files and <code>.wiki/raw/</code>. The scope hook refuses these whatever you click.',
+  },
+  config: {
+    ok: 'Writes under <code>.cursor/</code>, <code>.wiki/</code> (not <code>raw/</code>) and <code>.scratch/</code>, and the same read-only commands.',
+    ask: '<code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>USAGE_GUIDE.md</code> and <code>README.md</code> (the hook allows them, but a write root is a folder), and every other shell command, including <code>setup-workspace.ps1</code>.',
+    no: 'Product repositories, <code>dashboard/</code>, <code>scripts/</code>, direct edits to <code>.claude/</code>, and <code>.wiki/raw/</code>. This is D10.',
+  },
+};
+const tierHtml = (t) => `
+  <div class="chat-bound ok"><span class="s">✓</span><b>Without asking</b><span></span><span>${t.ok}</span></div>
+  <div class="chat-bound ask"><span class="s">?</span><b>Asks you</b><span></span><span>${t.ask}</span></div>
+  <div class="chat-bound no"><span class="s">✕</span><b>Refused by the hook</b><span></span><span>${t.no}</span></div>`;
+const cards = {
+  refine: { cmd: '/refine-story', what: 'Co-BA refinement: brief, PO questions and manifest for one story.', mode: 'scout', ticket: 'BS-3800' },
+  triage: { cmd: '/triage-bug', what: 'Symptom to probable root cause and a fix plan for one bug.', mode: 'scout', ticket: '' },
+  ta: { cmd: '/technical-analysis', what: 'Jira Technical Analysis, agent spec and blueprint for a refined story.', mode: 'scout', ticket: '' },
+  teach: { cmd: '/teach-me', what: 'Explains a flow or ticket and files what it learns into the wiki.', mode: 'scout', ticket: '' },
+  stow: { cmd: '/stow-knowledge', what: "Folds a finished ticket's facts and decisions into the wiki.", mode: 'scout', ticket: '' },
+  evolve: { cmd: '/evolve-workflow', what: 'Changes the workflow itself: skills, agents, rules and templates.', mode: 'config', ticket: '' },
+};
+for (const [id, c] of Object.entries(cards)) {
+  document.querySelector(`[data-card="${id}"]`).innerHTML = `<div class="chat-pf-what">${c.what}</div>
+    <div class="chat-pf-ticket"><label for="tk-${id}">Ticket</label><input id="tk-${id}" list="tickets" value="${c.ticket}" placeholder="BS-3800" /><span>optional</span></div>
+    ${tierHtml(tiers[c.mode])}`;
+}
+document.body.insertAdjacentHTML('beforeend', `<datalist id="tickets">${['BS-3798', 'BS-3799', 'BS-3800', 'BS-3803', 'BS-3812', 'DASH-3'].map((t) => `<option value="${t}">`).join('')}</datalist>`);
+document.getElementById('popTiers').innerHTML = tierHtml(tiers.scout);
+
+function pick(id) {
+  document.querySelectorAll('.chat-pf').forEach((r) => { const on = r.dataset.p === id; r.classList.toggle('on', on); r.setAttribute('aria-checked', String(on)); });
+  document.querySelectorAll('.chat-pf-card').forEach((c) => c.classList.toggle('hidden', c.dataset.card !== id));
+  const c = cards[id];
+  const tk = c ? document.getElementById(`tk-${id}`).value.trim() : '';
+  document.getElementById('ta').value = c ? `${c.cmd}${tk ? ` ${tk}` : ''} ` : '';
+}
+document.querySelectorAll('.chat-pf:not([disabled])').forEach((r) => r.addEventListener('click', () => pick(r.dataset.p)));
+document.querySelectorAll('.chat-pf-card input').forEach((i) => i.addEventListener('input', () => pick(i.id.slice(3))));
+
+const pchip = document.getElementById('pchip');
+const pop = document.getElementById('pop');
+pchip.addEventListener('click', () => { const open = pop.classList.toggle('hidden') === false; pchip.setAttribute('aria-expanded', String(open)); });
+
+function show(kase) {
+  const live = kase === 'live' || kase === 'narrow';
+  document.querySelectorAll('#bar [data-case]').forEach((b) => b.classList.toggle('on', b.dataset.case === kase));
+  document.getElementById('draft').classList.toggle('hidden', live);
+  document.getElementById('live').classList.toggle('hidden', !live);
+  document.getElementById('live').style.width = kase === 'narrow' ? '360px' : '';
+  pop.classList.toggle('hidden', kase !== 'live');
+  pick(kase === 'refine' ? 'refine' : kase === 'evolve' ? 'evolve' : 'default');
+  if (kase === 'evolve') document.querySelector('[data-card="evolve"]').scrollIntoView({ block: 'center' });
+}
+document.querySelectorAll('#bar [data-case]').forEach((b) => b.addEventListener('click', () => show(b.dataset.case)));
+document.getElementById('theme').addEventListener('click', () => {
+  const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
+});
+const first = location.hash.slice(1);
+show(['refine', 'evolve', 'live', 'narrow'].includes(first) ? first : 'pick');
+</script>
+</body>
+</html>

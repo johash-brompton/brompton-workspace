@@ -14,7 +14,10 @@ const inRoot = path.join(ROOT, '.scratch', 'work', 'DASH-3', 'probe-tmp.txt');
 const outside = path.join(ROOT, 'dashboard', 'probe-tmp.txt');
 for (const f of [inRoot, outside]) fs.rmSync(f, { force: true });
 
-const profile = svc.validateProfile({ id: 'probe-notes', label: 'Probe', runMode: 'scout', writeRoots: ['.wiki/', '.scratch/work/'], shellAllow: svc.READ_ONLY_SHELL }).profile;
+// Phase 3: pass a shipped profile id (for example refine-story) to probe it instead of the Phase 2 shape.
+const shipped = process.argv[2] ? svc.CHAT_PROFILES[process.argv[2]] : null;
+if (process.argv[2] && !shipped) throw new Error(`No shipped profile ${process.argv[2]}`);
+const profile = shipped || svc.validateProfile({ id: 'probe-notes', label: 'Probe', runMode: 'scout', writeRoots: ['.wiki/', '.scratch/work/'], shellAllow: svc.READ_ONLY_SHELL }).profile;
 const service = svc.createChatService({ engine: await loadSdkEngine(), workspaceRoot: ROOT });
 const seen = [];
 const done = new Promise((resolve) => {
