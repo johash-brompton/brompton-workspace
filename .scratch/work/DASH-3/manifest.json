@@ -11,14 +11,14 @@
   "targetRepositories": [],
   "verifiedCommit": "brompton-workspace main @ a373874",
   "requirementsSummary": {
-    "total": 7,
-    "green": 7,
+    "total": 8,
+    "green": 8,
     "red": 0
   },
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": false,
-  "implementationPhase": "Phase 1 done 2026-11-16 (sdk-notes.md); next is Phase 2, starting with the live guard-shell allow check",
+  "implementationPhase": "Phase 2 code and tests done 2026-11-16 (D9 decided, npm test green, live probe passed); next is the Phase 2 PR, then Phase 3",
   "lastUpdated": "2026-11-16",
   "artifacts": {
     "brief": ".scratch/work/DASH-3/brief.md",
