@@ -1554,3 +1554,10 @@
 - **Guards**: unchanged. The scope hook still refuses everything outside each run mode; the panel only removes the prompt for a write inside a profile's roots or a D4 read-only command.
 - **Checks**: `npm test` green; 15 Phase 3 mutants killed (`.scratch/work/DASH-3/mutants-phase3.mjs`); browser check on a second dashboard (port 4399) with `probe-picker-ui.mjs`: in-root write allowed by profile, `dashboard/` write refused by guard-scope.
 - **Rule Line Budgets**: `00-core` (33/75), `01-arch` (45/75), `02-triage` (26/75)
+
+## [2026-11-16] evolve | DASH-3 Phase 6 step 1: `/sparring` skill and `sparring-researcher` subagent
+- **Mode**: `feature`
+- **Layer 3 Files Updated**: `.cursor/skills/sparring/SKILL.md` (new: one question per turn with a recommendation, facts looked up read-only, pushback on bare agreement and vague answers, `notes.md` rewritten after every answer under `.scratch/work/_discussions/<date>-<slug>/`, glossary and ADR drafts only in `proposals.md`, background research, an ending that suggests but never runs the next command); `.cursor/agents/sparring-researcher.md` (new: one narrow question, primary sources, one cited `research/<slug>.md`, no Agent tool, pinned to `claude-sonnet-5-5` per DASH-3 D7, the first agent file not on `model: inherit`); `AGENTS.md` §1.1, §1.3, §6; `.cursor/rules/00-core-colleague-and-safety.mdc` §3; `README.md` skill list, skill note and subagent catalog; `USAGE_GUIDE.md` "Talk an Idea Through" section and cheat-sheet row; `.wiki/workflow.json` `skillStages` (`sparring` → `orient`, which the galaxy build test requires for every skill). Mirrored to `.claude/` with `scripts/setup-workspace.ps1`.
+- **Guards**: unchanged. No hook, matcher or permission changed; the discussion folder sits inside the existing scout write roots.
+- **Not in this change**: the `sparring` profile, Spar on an idea button, Discussions room and the `dashboard/session-model.mjs` zone entry are DASH-3 Phase 6 code.
+- **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (26/75)
