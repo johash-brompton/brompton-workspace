@@ -135,9 +135,44 @@ test('mapSdkMessage keeps subagent nesting, todos and task progress', () => {
   assert.deepEqual(types(nested), ['tool-use', 'todos']);
   assert.ok(nested.every((e) => e.parentToolUseId === 'agent-call-1'));
   const task = mapSdkMessage({ type: 'system', subtype: 'task_started', task_id: 't1', tool_use_id: 'agent-call-1', description: 'Explore' });
-  assert.deepEqual(task, [{ type: 'subagent', phase: 'started', taskId: 't1', toolUseId: 'agent-call-1', description: 'Explore', status: null, parentToolUseId: null }]);
+  assert.deepEqual(task, [{
+    type: 'subagent', phase: 'started', taskId: 't1', toolUseId: 'agent-call-1', description: 'Explore', summary: '', report: '', status: null, error: '',
+    subagentType: '', taskType: '', background: null, prompt: '', usage: null, lastToolName: '', parentToolUseId: null,
+  }]);
   assert.deepEqual(mapSdkMessage({ type: 'stream_event', event: { type: 'message_start' } }), []);
   assert.deepEqual(mapSdkMessage(null), []);
+});
+
+// Shapes copied from the live probe (.scratch/work/DASH-3/probe-subagents.out.txt, sdk-notes.md §10).
+test('mapSdkMessage keeps every task field the dock needs (DASH-3 Phase 5)', () => {
+  const [started] = mapSdkMessage({ type: 'system', subtype: 'task_started', task_id: 'a1', run_id: 'r', tool_use_id: 'toolu_A', description: 'List skill folders', subagent_type: 'general-purpose', is_backgrounded: true, spawn_depth: 1, task_type: 'local_agent', prompt: 'Use Glob and Read' });
+  assert.equal(started.subagentType, 'general-purpose');
+  assert.equal(started.taskType, 'local_agent');
+  assert.equal(started.background, true);
+  assert.equal(started.prompt, 'Use Glob and Read');
+  assert.equal(started.description, 'List skill folders');
+
+  const [progress] = mapSdkMessage({ type: 'system', subtype: 'task_progress', task_id: 'a1', tool_use_id: 'toolu_A', description: 'Finding .cursor/skills/*/SKILL.md', subagent_type: 'general-purpose', usage: { total_tokens: 38687, tool_uses: 1, duration_ms: 2634 }, last_tool_name: 'Glob', summary: 'Listing the skills' });
+  assert.equal(progress.description, 'Finding .cursor/skills/*/SKILL.md');
+  assert.equal(progress.summary, 'Listing the skills', 'the model summary stays apart from the activity line');
+  assert.equal(progress.report, '');
+  assert.deepEqual(progress.usage, { tokens: 38687, toolUses: 1, durationMs: 2634 });
+  assert.equal(progress.lastToolName, 'Glob');
+
+  const [updated] = mapSdkMessage({ type: 'system', subtype: 'task_updated', task_id: 'a1', patch: { status: 'completed', end_time: 1794832668623 } });
+  assert.equal(updated.status, 'completed', 'task_updated keeps its status in patch');
+  assert.equal(updated.toolUseId, null);
+  assert.equal(updated.taskId, 'a1');
+  const [failed] = mapSdkMessage({ type: 'system', subtype: 'task_updated', task_id: 'a1', patch: { status: 'failed', error: 'boom', is_backgrounded: false } });
+  assert.equal(failed.error, 'boom');
+  assert.equal(failed.background, false);
+
+  const [note] = mapSdkMessage({ type: 'system', subtype: 'task_notification', task_id: 'a1', tool_use_id: 'toolu_A', status: 'completed', output_file: 'x', summary: 'mapSdkMessage is at line 502', usage: { total_tokens: 28272, tool_uses: 2, duration_ms: 10641 } });
+  assert.equal(note.report, 'mapSdkMessage is at line 502', "a notification's summary is the final report");
+  assert.equal(note.summary, '');
+  assert.equal(note.description, '');
+  assert.equal(note.status, 'completed');
+  assert.equal(note.usage.durationMs, 10641);
 });
 
 test('an approval waits for an answer; allow returns the input, allow-session returns the suggestions', async () => {
@@ -473,6 +508,12 @@ test('chatEnv strips a parent session and bot-run variables but keeps the rest',
   assert.deepEqual(env, { PATH: 'p', HOME: 'h', CLAUDE_CODE_GIT_BASH_PATH: BASH, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true', BROMPTON_CHAT_PANEL: '1' });
 });
 
+test('chatEnv lets the developer turn subagent progress summaries off (DASH-3 D6)', () => {
+  const env = chatEnv({ PATH: 'p', CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES: '1', CLAUDE_CODE_DISABLE_OTHER: '1' }, BASH);
+  assert.equal(env.CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES, '1');
+  assert.equal(env.CLAUDE_CODE_DISABLE_OTHER, undefined);
+});
+
 test('history lists this workspace, searches text, and marks open and live sessions', async () => {
   const sessions = [
     { sessionId: SESSION, summary: 'Refine BS-3800 store finder', lastModified: 2, gitBranch: 'main' },
@@ -753,6 +794,10 @@ test('every chat reports hook output and keeps file checkpoints; resume-at needs
   const plain = buildEngineOptions({ profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
   assert.equal(plain.includeHookEvents, true);
   assert.equal(plain.enableFileCheckpointing, true);
+  // DASH-3 D6: every panel chat, every profile.
+  assert.equal(plain.agentProgressSummaries, true);
+  const scout = buildEngineOptions({ profile: validateProfile(CHAT_PROFILES['refine-story']).profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
+  assert.equal(scout.agentProgressSummaries, true);
   assert.equal('resumeSessionAt' in plain, false);
   assert.equal('resumeSessionAt' in buildEngineOptions({ profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {}, resumeAt: 'e1' }), false);
   const at = buildEngineOptions({ profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {}, resume: SESSION, resumeAt: 'e1' });

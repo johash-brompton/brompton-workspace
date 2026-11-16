@@ -146,7 +146,214 @@ export function createTranscript() {
     // DASH-3: the task profile and ticket, what the profile let through (by tool call, until its card
     // exists), and the strip's counts.
     profile: null, ticket: null, autoAllowed: {}, gate: { allowed: 0, asked: 0, refused: 0 },
+    // DASH-3 Phase 5: the chat's subagents, keyed by the lead's Agent call id, in start order, and the
+    // SDK task id of each (task_updated names only its task).
+    crew: {}, crewOrder: [], taskIndex: {},
   };
+}
+
+// ---------- Subagents (DASH-3 Phase 5) ----------
+
+/** Tools that start a subagent. */
+export const AGENT_TOOLS = new Set(['Agent', 'Task']);
+const ASYNC_LAUNCH = /^\s*Async agent launched/i;
+
+function blankHelper(id, seed = {}) {
+  return {
+    id, taskId: null, type: '', description: '', prompt: '', background: null,
+    status: 'working', activity: '', summary: '', report: '', error: '', lastToolName: '',
+    toolUses: 0, durationMs: 0, tokens: 0, turnDone: null, asked: false, ...seed,
+  };
+}
+
+const userTurns = (t) => t.items.reduce((n, i) => n + (i.kind === 'user' ? 1 : 0), 0);
+
+function withHelper(t, id, patch) {
+  const cur = t.crew[id];
+  const next = { ...(cur || blankHelper(id)), ...patch };
+  // A helper that has just finished remembers the turn, so the dock can fold it after the lead's next one.
+  if (next.status !== 'working' && (!cur || cur.status === 'working')) next.turnDone = userTurns(t);
+  return {
+    ...t,
+    crew: { ...t.crew, [id]: next },
+    crewOrder: t.crewOrder.includes(id) ? t.crewOrder : [...t.crewOrder, id],
+    taskIndex: next.taskId ? { ...t.taskIndex, [next.taskId]: id } : t.taskIndex,
+  };
+}
+
+const TASK_END = { completed: 'done', failed: 'error', killed: 'stopped' };
+
+/** Folds one `subagent` event into the crew. Events for an unknown call, or a background shell, are dropped. */
+function applySubagent(t, ev) {
+  const id = ev.toolUseId || (ev.taskId ? t.taskIndex[ev.taskId] : null);
+  if (!id) return t;
+  if (!t.crew[id]) {
+    // Only a subagent opens a tab: the SDK also reports background shells as tasks.
+    if (ev.phase !== 'started' || (ev.taskType && ev.taskType !== 'local_agent')) return t;
+  }
+  const cur = t.crew[id] || blankHelper(id);
+  const patch = {};
+  if (ev.taskId) patch.taskId = String(ev.taskId);
+  if (ev.subagentType) patch.type = String(ev.subagentType);
+  if (typeof ev.background === 'boolean') patch.background = ev.background;
+  if (ev.prompt) patch.prompt = String(ev.prompt);
+  if (ev.usage) Object.assign(patch, { toolUses: Number(ev.usage.toolUses) || cur.toolUses, durationMs: Number(ev.usage.durationMs) || cur.durationMs, tokens: Number(ev.usage.tokens) || cur.tokens });
+  if (ev.lastToolName) patch.lastToolName = String(ev.lastToolName);
+  if (ev.phase === 'started' && ev.description) patch.description = String(ev.description);
+  if (ev.phase === 'progress') {
+    if (ev.description) patch.activity = String(ev.description);
+    if (ev.summary) patch.summary = String(ev.summary);
+  }
+  if (ev.error) patch.error = String(ev.error);
+  if (ev.report) patch.report = String(ev.report);
+  const ended = TASK_END[ev.status];
+  // The first end wins: a notification after task_updated must not turn an error back into done.
+  if (ended && cur.status === 'working') patch.status = ended;
+  return withHelper(t, id, patch);
+}
+
+/** The Agent call's own card started a helper; a foreground call's result is its report. */
+function helperFromCall(t, ev) {
+  const i = ev.input || {};
+  return withHelper(t, ev.toolUseId, {
+    type: String(i.subagent_type || t.crew[ev.toolUseId]?.type || 'general-purpose'),
+    description: String(i.description || ''),
+    prompt: String(i.prompt || ''),
+    background: typeof i.run_in_background === 'boolean' ? i.run_in_background : t.crew[ev.toolUseId]?.background ?? null,
+  });
+}
+
+function helperResult(t, ev) {
+  const cur = t.crew[ev.toolUseId];
+  const text = String(ev.text || '');
+  // A background helper's result is only "Async agent launched"; its report comes in task_notification.
+  if (ASYNC_LAUNCH.test(text)) return withHelper(t, cur.id, { background: true });
+  if (cur.status !== 'working') return cur.report || !text ? t : withHelper(t, cur.id, { report: text });
+  if (ev.isError) return withHelper(t, cur.id, { status: 'error', error: cur.error || text.slice(0, 2000) });
+  return withHelper(t, cur.id, { status: 'done', report: cur.report || text });
+}
+
+/** The helper (lead Agent call id) a tool call belongs to, following nested calls up, or null for the lead. */
+export function helperOf(t, toolUseId) {
+  let at = toolUseId ? t.tools[toolUseId] : null;
+  let id = null;
+  for (let guard = 0; at != null && guard < 8; guard += 1) {
+    const item = t.items[at];
+    if (!item?.parent) break;
+    id = item.parent;
+    at = t.tools[item.parent];
+  }
+  return id && t.crew[id] ? id : null;
+}
+
+/** A parked request's owner: the helper whose tool call it is, else null (the main panel). */
+export function requestOwner(t, p) {
+  return p?.toolUseId ? helperOf(t, p.toolUseId) : null;
+}
+
+/** The main panel's requests, without any helper's. */
+export function mainPending(t) {
+  return t.pending.filter((p) => !requestOwner(t, p));
+}
+
+/** One helper's requests. */
+export function helperPending(t, id) {
+  return t.pending.filter((p) => requestOwner(t, p) === id);
+}
+
+const WRITE_NAMES = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+const FILE_NAMES = new Set(['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'NotebookRead']);
+
+/**
+ * Everything one helper did, oldest first: its tool calls and its words (items whose parent is its call,
+ * and nested helpers' items under them), plus the files it touched. No cap: the helper panel shows all.
+ */
+export function helperSteps(t, id) {
+  const mine = new Set([id]);
+  const steps = [];
+  for (const item of t.items) {
+    if (!item.parent || !mine.has(item.parent)) continue;
+    steps.push(item);
+    if (item.kind === 'tool' && AGENT_TOOLS.has(item.name)) mine.add(item.id);
+  }
+  const files = new Map();
+  for (const s of steps) {
+    const p = s.kind === 'tool' && FILE_NAMES.has(s.name) ? String(s.input?.file_path || s.input?.notebook_path || '') : '';
+    if (p && s.status !== 'denied') files.set(p, files.get(p) === 'write' || WRITE_NAMES.has(s.name) ? 'write' : 'read');
+  }
+  return { steps, files: [...files].map(([path, how]) => ({ path, how })) };
+}
+
+/** The short duration on a tab: "6 s", "1 m 20 s". */
+export function shortDuration(ms) {
+  const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} m${s % 60 ? ` ${s % 60} s` : ''}`;
+}
+
+const TYPE_LABEL = { 'general-purpose': 'General', Explore: 'Explore', Plan: 'Plan' };
+export const helperLabel = (type) => TYPE_LABEL[type] || type || 'Helper';
+
+/**
+ * The tabs, in start order, with each one's state and lines: working, waiting (it has a parked request),
+ * done, error or stopped. `now` is the live line: the ask, the error, the report's first line, or the SDK's
+ * summary, its latest activity, or the task.
+ */
+export function crewList(t) {
+  return t.crewOrder.map((id) => {
+    const k = t.crew[id];
+    const asks = helperPending(t, id);
+    const { steps } = helperSteps(t, id);
+    const tools = steps.filter((s) => s.kind === 'tool').length;
+    const state = asks.length ? 'waiting' : k.status;
+    // One plain line for a tab: markdown marks dropped, as the tab shows text, not rendered markdown.
+    const firstLine = (s) => (String(s || '').split('\n').map((x) => x.replace(/[`*_#>]+/g, '').trim()).find(Boolean) || '');
+    let now;
+    if (state === 'waiting') {
+      const p = asks[0];
+      now = `Waiting for you: ${p.type === 'question' ? 'a question' : p.risk?.act || p.toolName || 'an approval'}`;
+    } else if (state === 'error') now = firstLine(k.error) || 'Stopped with an error';
+    else if (state === 'stopped') now = 'Stopped';
+    else if (state === 'done') now = firstLine(k.report) || 'Done';
+    else now = k.summary || k.activity || (k.lastToolName ? `Using ${k.lastToolName}` : 'Starting');
+    return {
+      id, type: k.type, label: helperLabel(k.type), task: k.description, background: k.background === true,
+      state, now, steps: Math.max(tools, k.toolUses), durationMs: k.durationMs, turnDone: k.turnDone, asks: asks.length,
+    };
+  });
+}
+
+export const DOCK_MAX = 4;
+
+/**
+ * The dock's rows: helpers that finished before the lead's latest turn fold into one "N done" row, and past
+ * `max` the rest fold into "+N more" (unless `all`). A working, waiting or `open` helper never folds.
+ */
+export function dockRows(t, { max = DOCK_MAX, all = false, open = null, keepDone = false } = {}) {
+  const list = crewList(t);
+  const turns = userTurns(t);
+  const active = (k) => k.state === 'working' || k.state === 'waiting' || k.id === open;
+  const folded = keepDone ? [] : list.filter((k) => !active(k) && k.turnDone != null && k.turnDone < turns);
+  const shown = list.filter((k) => !folded.includes(k));
+  // An open or asking helper past the limit still shows, taking the last places.
+  const must = all ? [] : shown.slice(max).filter((k) => k.id === open || k.state === 'waiting');
+  const rows = all ? shown : [...shown.slice(0, Math.max(0, max - must.length)), ...must];
+  return { rows, more: shown.length - rows.length, done: folded.length };
+}
+
+/** Helpers still at work, so the chat is not idle while its lead's turn has ended. */
+export const crewWorking = (t) => t.crewOrder.filter((id) => t.crew[id].status === 'working').length;
+
+/** A helper's first request: the panel opens on its own the first time a helper asks (D11). */
+export function firstAsks(t) {
+  return t.crewOrder.filter((id) => !t.crew[id].asked && helperPending(t, id).length);
+}
+
+/** Marks helpers as having asked, so a panel opens on its own only once per helper. */
+export function markAsked(t, ids) {
+  if (!ids.length) return t;
+  const crew = { ...t.crew };
+  for (const id of ids) if (crew[id]) crew[id] = { ...crew[id], asked: true };
+  return { ...t, crew };
 }
 
 /** Tools whose work the todo strip shows, so the transcript leaves their cards out. */
@@ -183,8 +390,14 @@ export function applyEvent(t, ev) {
       };
     case 'settings':
       return { ...t, model: ev.model ?? t.model, effort: ev.effort ?? null, permissionMode: ev.permissionMode || t.permissionMode, modeNote: ev.modeNote || null };
-    case 'state':
-      return { ...t, state: ev.state, ...(ev.state === 'stopped' ? { streaming: null } : {}) };
+    case 'state': {
+      if (ev.state !== 'stopped') return { ...t, state: ev.state };
+      // A stopped chat's helpers stop with it.
+      for (const id of t.crewOrder) if (t.crew[id].status === 'working') t = withHelper(t, id, { status: 'stopped' });
+      return { ...t, state: ev.state, streaming: null };
+    }
+    case 'subagent':
+      return applySubagent(t, ev);
     case 'user':
       return withItem(endStream({ ...t, result: null }), { kind: 'user', text: String(ev.text || ''), images: Number(ev.images) || 0, ...(ev.uuid ? { uuid: String(ev.uuid) } : {}) });
     case 'text-delta': {
@@ -198,14 +411,8 @@ export function applyEvent(t, ev) {
       return { ...t, streaming: t.items.length, items: [...t.items, { kind: 'assistant', text: String(ev.text || ''), live: true }] };
     }
     case 'assistant-text': {
-      if (parent) {
-        // A subagent's words go on its Agent card, newest last.
-        const at = t.tools[parent];
-        if (at == null) return t;
-        const items = t.items.slice();
-        items[at] = { ...items[at], said: String(ev.text || '') };
-        return { ...t, items };
-      }
+      // A subagent's words are one of its steps, shown in its own panel (Phase 5), never in the main one.
+      if (parent) return withItem(t, { kind: 'assistant', text: String(ev.text || ''), live: false, parent });
       if (t.streaming != null) {
         const items = t.items.slice();
         items[t.streaming] = { kind: 'assistant', text: String(ev.text || ''), live: false };
@@ -222,7 +429,8 @@ export function applyEvent(t, ev) {
         const { [ev.toolUseId]: _used, ...rest } = t.autoAllowed;
         t = { ...t, autoAllowed: rest };
       }
-      return { ...withItem(t, tool), tools: { ...t.tools, [ev.toolUseId]: t.items.length } };
+      t = { ...withItem(t, tool), tools: { ...t.tools, [ev.toolUseId]: t.items.length } };
+      return !parent && AGENT_TOOLS.has(tool.name) && ev.toolUseId ? helperFromCall(t, ev) : t;
     }
     case 'started':
       return { ...t, profile: ev.profile ? String(ev.profile) : null, ticket: ev.ticket ? String(ev.ticket) : null };
@@ -242,7 +450,8 @@ export function applyEvent(t, ev) {
       const items = t.items.slice();
       const denied = ev.isError && DENIED.test(ev.text || '');
       items[at] = { ...items[at], status: denied ? 'denied' : ev.isError ? 'error' : 'done', result: String(ev.text || '') };
-      return { ...t, items };
+      t = { ...t, items };
+      return t.crew[ev.toolUseId] ? helperResult(t, ev) : t;
     }
     case 'approval':
     case 'question': {
@@ -293,7 +502,11 @@ export function applyEvent(t, ev) {
       items.forEach((item, i) => { if (item.kind === 'tool') tools[item.id] = i; });
       // One context reading per reply, one reply per message of yours: keep the readings for the kept messages.
       const kept = items.filter((i) => i.kind === 'user').length;
-      return { ...t, items: [...items, { kind: 'note', tone: 'ok', text: rewoundNote(ev) }], tools, streaming: null, pending: [], result: null, contextTurns: t.contextTurns.slice(0, kept) };
+      // Helpers started after the chosen message go with it.
+      const crewOrder = t.crewOrder.filter((cid) => cid in tools);
+      const crew = Object.fromEntries(crewOrder.map((cid) => [cid, t.crew[cid]]));
+      const taskIndex = Object.fromEntries(Object.entries(t.taskIndex).filter(([, cid]) => cid in tools));
+      return { ...t, items: [...items, { kind: 'note', tone: 'ok', text: rewoundNote(ev) }], tools, streaming: null, pending: [], result: null, contextTurns: t.contextTurns.slice(0, kept), crew, crewOrder, taskIndex };
     }
     default:
       return t;
@@ -331,14 +544,13 @@ export function chatForAgent(links, agentId, agents = []) {
  */
 export function viewItems(t) {
   const out = [];
-  const children = {};
-  for (const item of t.items) {
-    if (item.kind === 'tool' && item.parent) (children[item.parent] ||= []).push(item);
-  }
   for (const raw of t.items) {
-    if (raw.kind === 'tool' && raw.parent) continue;
+    // DASH-3 Phase 5: a subagent's steps and words live in its own panel, never in the main transcript.
+    if (raw.parent) continue;
     if (raw.kind === 'tool' && TASK_TOOLS.has(raw.name)) continue;
-    const item = raw.kind === 'tool' && children[raw.id] ? { ...raw, children: children[raw.id] } : raw;
+    // The lead's Agent call is one plain line that opens the helper's tab.
+    const helper = raw.kind === 'tool' ? t.crew?.[raw.id] : null;
+    const item = helper ? { ...raw, helper: { status: helper.status, label: helperLabel(helper.type) } } : raw;
     const last = out[out.length - 1];
     if (item.kind === 'tool' && READ_LIKE.has(item.name)) {
       if (last?.kind === 'group') { last.tools.push(item); continue; }
@@ -483,6 +695,8 @@ export function dotState(t) {
   if (t.state === 'stopped') return 'off';
   if (t.result?.isError) return 'err';
   if (t.state === 'running' || t.streaming != null) return 'run'; // 'starting' waits for a first message, as a resumed chat does
+  // A background helper outlives its lead's turn (sdk-notes.md §10): the chat is still at work.
+  if (t.crewOrder?.length && crewWorking(t)) return 'run';
   return 'idle';
 }
 
@@ -502,6 +716,8 @@ export function statusLine(t) {
   const last = t.items[t.items.length - 1];
   if (last?.kind === 'note' && last.tone === 'error') return `Error: ${last.text}`;
   if (last?.kind === 'note' && last.text === 'Interrupted.') return 'Interrupted.';
+  const helpers = t.crewOrder?.length ? crewWorking(t) : 0;
+  if (helpers) return `Idle, ${helpers} helper${helpers === 1 ? '' : 's'} still working.`;
   if (t.result) return t.result.isError ? 'The turn ended with an error.' : 'Reply finished.';
   return '';
 }
