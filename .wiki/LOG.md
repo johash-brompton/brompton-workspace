@@ -1537,3 +1537,13 @@
 - **Pages updated**: `.wiki/architecture/dashboard-chat-panels.md` (new section "Context, hook output and rewind (Phase 8)"; Known limits now lists the rewind limits instead of the unbuilt tier), its `INDEX.md` row, and `USAGE_GUIDE.md` item 9.
 - **Unverified**: a hook message carries no tool_use_id, so two parallel calls of the same tool could swap their hook text (callout on the page).
 - **Guards**: no hook, matcher or setting changed; the panels only read what the hooks print.
+
+## [2026-11-16] query-fileback | brompton-cornerstone CI and Node runtime (BS-4021)
+- **Verified on**: `brompton-cornerstone` `origin/dev` @ `273d9693` via `git show` (local `dev` `25dff781`, behind).
+- **Pages updated**: `.wiki/architecture/brompton-cornerstone.md` new §7 "CI and Node runtime": the two `matrix.node: [16.x]` pins, Teams-card steps on the runner's default Node, no `engines`/`.nvmrc`/Dockerfile, stale Node 14 workflow examples and Node 10 README note against `lockfileVersion: 3`, and registry engine ranges for Stencil CLI (7.1.0 `<19`, 8.x `>=18`, 9.0-9.1 `>=20`, 9.2+ `>=24`) and `@bigcommerce/stencil-utils` 6.13.0 (`<15`). Ticket `[[BS-4021]]` added; `verifiedCommit` left at `25dff781` because the older sections were not re-read.
+- **Unverified**: whether Stencil CLI 7.1.0 bundles and pushes on Node 20 or 22 (callout on the page).
+
+## [2026-11-16] stow | DASH-2 — Chat panels complete (all eight phases merged)
+- **Verified on**: `brompton-workspace` `main` @ `8994b93` (PR #84); every line citation on the page was re-read there.
+- **Pages Updated**: `.wiki/architecture/dashboard-chat-panels.md` (citations moved off the `workflow/dash-2-hardening` and `workflow/dash-2-later-tier` branches onto `main`; new paragraphs on the E5 same-session rule and its 409, the Default and Scout profiles, Plan mode returning to Ask, `CLAUDE_CODE_ENABLE_TODO_TOOLS`, why shell commands rarely ask (`guard-shell.mjs:157`); new "Agent SDK traps" section; Known limits gained E8, the ring and Brommie-leaves limits); `.wiki/INDEX.md` row.
+- **Key Knowledge Compounded**: the SDK's misleading "native binary failed to launch" on a bad `cwd`, `init` on every turn, empty approval prompt text, panel chats listed in History, Git Bash fail-closed, the bundled CLI version, and the fixed-context cost. No ADR: E1 (SDK over the run API) failed the hard-to-reverse test because the engine is injected; the decisions stay in `.scratch/work/DASH-2/plan.md`. No glossary entry: the glossary covers product terms only. No cross-system invariant: the feature touches no product repository.

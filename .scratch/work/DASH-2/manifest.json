@@ -4,12 +4,12 @@
   "title": "Agent Office chat panels: the full Claude Code experience inside the dashboard",
   "jiraUrl": null,
   "ticketType": "TASK",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "DONE",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [],
-  "verifiedCommit": "brompton-workspace main @ 5e80330",
+  "verifiedCommit": "brompton-workspace main @ 8994b93",
   "requirementsSummary": {
     "total": 8,
     "green": 5,
@@ -17,9 +17,9 @@
   },
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
-  "wikiStowed": false,
-  "implementationPhase": "Phase 7 done 2026-11-14 (PR #82 merged); next is Phase 8, the later tier (context usage, hook output, rewind)",
-  "lastUpdated": "2026-11-14",
+  "wikiStowed": true,
+  "implementationPhase": "All eight phases merged; Phase 8 (later tier) in PR #84 on 2026-11-14. No phase left.",
+  "lastUpdated": "2026-11-16",
   "artifacts": {
     "brief": ".scratch/work/DASH-2/brief.md",
     "poQuestions": null,
@@ -31,5 +31,6 @@
     "devopsHandoff": null,
     "postmanCollection": null,
     "spikeNotes": ".scratch/work/DASH-2/spike-notes.md"
-  }
+  },
+  "shippedTo": "main @ 8994b930 (workspace #84)"
 }
