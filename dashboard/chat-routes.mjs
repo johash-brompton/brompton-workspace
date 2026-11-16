@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CHAT_PROFILES, profileSummary } from './chat-service.mjs';
+import { CHAT_PROFILES, listTicketFolders, profileSummary } from './chat-service.mjs';
 
 const CHAT_ID = '(chat-[a-f0-9]{6,32})';
 const KEEPALIVE_MS = 25_000;
@@ -97,7 +97,13 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
   const method = req.method;
 
   if (method === 'GET' && pathname === '/api/chats') {
-    sendJson(res, 200, { status: service.status(), chats: service.list(), profiles: Object.values(CHAT_PROFILES).map(profileSummary) });
+    sendJson(res, 200, {
+      status: service.status(),
+      chats: service.list(),
+      profiles: Object.values(CHAT_PROFILES).map(profileSummary),
+      // DASH-3: suggestions for the picker's ticket box.
+      tickets: workspaceRoot ? listTicketFolders(workspaceRoot) : [],
+    });
     return true;
   }
 

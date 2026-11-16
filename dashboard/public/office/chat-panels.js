@@ -35,7 +35,17 @@ import { setCover } from './office-anchors.js';
 const host = document.getElementById('view-office');
 const HISTORY_ID = 'history';
 const SOLID_KEY = 'office-chat-solid';
-const STARTERS = ['bearings', 'refine-story', 'teach-me', 'wiki-lint'];
+// Skills with no task profile yet (DASH-3: /refine-story and /teach-me moved into the picker).
+const STARTERS = ['bearings', 'wiki-lint'];
+// Picker groups, in order. A profile's `group` picks one.
+const PROFILE_GROUPS = [
+  { id: 'chat', label: 'Chat' },
+  { id: 'notes', label: 'Ticket notes', note: 'writes .wiki/ and .scratch/work/' },
+  { id: 'workflow', label: 'Workflow', note: 'writes workflow files' },
+  { id: 'code', label: 'Code' },
+];
+// Shown but not pickable until the ship profile exists (DASH-3 Phase 4).
+const PLANNED_PROFILES = [{ id: 'implement-ticket', label: 'Implement ticket', command: '/implement-ticket', group: 'code', hint: 'Phase 4', planned: true }];
 
 let panels = createPanels();
 const chats = new Map(); // id -> { t: transcript, title, draft, error, history: [] }
@@ -43,6 +53,7 @@ const views = new Map(); // id -> panel DOM refs (open panels only)
 let status = { ready: false, blocker: null, live: 0, softLimit: 6 };
 let skills = [];
 let profiles = [{ id: 'default', label: 'Default', allows: 'Every tool. Every write asks you.' }];
+let tickets = []; // ticket folders, newest first, for the picker's ticket box
 let mentionFiles = null; // loaded on the first `@`
 let workspaceRoot = '';
 let draftSeq = 0;
@@ -229,7 +240,7 @@ function openHistory() {
 
 /** A transcript for a chat the server reported, carrying the session id it already knows (a resume). */
 function seeded(summary) {
-  const t = { ...createTranscript(), state: summary.state };
+  const t = { ...createTranscript(), state: summary.state, profile: summary.profile || null, ticket: summary.ticket || null };
   return summary.sessionId ? { ...t, sessionId: summary.sessionId, sessionIds: [String(summary.sessionId)] } : t;
 }
 
@@ -463,6 +474,7 @@ async function boot() {
     const data = await api('/api/chats');
     status = { ...status, ...(data.status || {}) };
     if (Array.isArray(data.profiles) && data.profiles.length) profiles = data.profiles;
+    if (Array.isArray(data.tickets)) tickets = data.tickets.map(String);
     for (const summary of data.chats || []) {
       if (summary.state === 'stopped') continue;
       const c = trackChat(summary, { open: !summary.hidden });
@@ -523,9 +535,20 @@ function buildPanel(id) {
   el.addEventListener('pointerdown', (ev) => { if (!ctxPop.classList.contains('hidden') && !ctxPop.contains(ev.target) && !ctxBtn.contains(ev.target)) setCtxOpen(false); });
   const banner = h('div', { class: 'chat-ctx-banner hidden', role: 'note' });
   const head = h('header', { class: 'chat-win-head' }, dot, title, c.draft || id === HISTORY_ID ? null : ctxBtn, planTag, modelChip, h('span', { class: 'chat-spacer' }), c.draft || id === HISTORY_ID ? null : locateBtn, stopBtn, closeBtn);
+  // DASH-3: a task profile's strip under the header (a chip in the header pushed Stop off a narrow panel).
+  const strip = h('button', { type: 'button', class: 'chat-pf-strip hidden', 'aria-expanded': 'false', 'aria-haspopup': 'dialog', title: 'What this chat may do' });
+  const pfPop = h('div', { class: 'chat-pf-pop hidden', role: 'dialog', 'aria-label': 'Task profile', tabindex: '-1' });
+  const setPfOpen = (open) => {
+    pfPop.classList.toggle('hidden', !open);
+    strip.setAttribute('aria-expanded', String(open));
+    if (open) pfPop.focus();
+  };
+  strip.onclick = () => setPfOpen(pfPop.classList.contains('hidden'));
+  pfPop.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setPfOpen(false); strip.focus(); } });
+  el.addEventListener('pointerdown', (ev) => { if (!pfPop.classList.contains('hidden') && !pfPop.contains(ev.target) && !strip.contains(ev.target)) setPfOpen(false); });
   const body = h('div', { class: 'chat-win-body' });
   const grip = h('div', { class: 'chat-resize', 'aria-hidden': 'true' });
-  el.append(head, banner, ctxPop, live, body, grip);
+  el.append(head, strip, banner, ctxPop, pfPop, live, body, grip);
   el.addEventListener('pointerdown', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); }, true);
   // Tabbing into a panel brings it to the front too, so the focused panel is never under another.
   el.addEventListener('focusin', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); });
@@ -563,6 +586,7 @@ function buildPanel(id) {
       banner.textContent = b ? `⚠ ${b.text}` : '';
       if (!ctxPop.classList.contains('hidden') && ctxPop.dataset.key !== `${cc.t.lastSeq}`) drawContext(ctxPop, cc);
     } else banner.className = 'chat-ctx-banner hidden';
+    drawProfileStrip(strip, pfPop, cc);
   };
   if (id === HISTORY_ID) Object.assign(v, historyBody(body));
   else if (c.draft) Object.assign(v, draftBody(id, body));
@@ -592,6 +616,53 @@ function dragHandle(id, handle, mode) {
     handle.addEventListener('pointerup', up, { once: true });
     handle.addEventListener('pointercancel', up, { once: true });
   });
+}
+
+// ---------- Task profile (DASH-3) ----------
+
+const profileById = (pid) => profiles.find((p) => p.id === pid) || null;
+
+/** A profile's boundary in three tiers: without asking, asks you, refused by the hook. */
+function boundaryNode(b) {
+  const code = (text) => h('code', { text });
+  const list = (items) => items.flatMap((x, i) => [i ? (i === items.length - 1 ? ' and ' : ', ') : '', code(x)]);
+  const ok = [...(b.roots?.length ? ['Writes under ', ...list(b.roots), ' (never .wiki/raw/)'] : ['Writes nothing']),
+    ...(b.shell?.length ? [', and runs ', ...list(b.shell)] : []), '.'];
+  const tier = (tone, mark, label, ...text) => h('div', { class: `chat-bound ${tone}` },
+    h('span', { class: 's', 'aria-hidden': 'true', text: mark }), h('b', { text: label }), h('span'), h('span', {}, ...text));
+  return h('div', { class: 'chat-bounds' },
+    tier('ok', '✓', 'Without asking', ...ok),
+    tier('ask', '?', 'Asks you', b.asks || ''),
+    b.refuses ? tier('no', '✕', 'Refused by the hook', b.refuses) : null);
+}
+
+/** The strip under a profiled chat's header, and its popover. Hidden for Default and Scout. */
+function drawProfileStrip(strip, pop, c) {
+  const p = c.draft ? null : profileById(c.t?.profile);
+  const b = p?.boundary;
+  strip.classList.toggle('hidden', !b);
+  if (!b) { pop.classList.add('hidden'); return; }
+  const g = c.t.gate || { allowed: 0, asked: 0, refused: 0 };
+  const key = `${p.id}|${c.t.ticket}|${g.allowed}|${g.asked}|${g.refused}`;
+  if (strip.dataset.key === key) return;
+  strip.dataset.key = key;
+  const counts = `${g.allowed} allowed by profile, ${g.asked} asked you, ${g.refused} refused by a hook`;
+  strip.setAttribute('aria-label', `${p.label}${c.t.ticket ? ` on ${c.t.ticket}` : ''}. ${counts}. Show what this chat may do.`);
+  strip.replaceChildren(
+    h('span', { class: 'ic', 'aria-hidden': 'true', text: '◆' }), h('b', { text: p.label }),
+    c.t.ticket ? h('span', { class: 'tk', text: c.t.ticket }) : null,
+    h('span', { class: 'lim', text: `writes ${b.roots.join(' and ')} without asking` }),
+    h('span', { class: 'n', title: counts },
+      h('span', { class: 'ok', text: String(g.allowed) }), h('span', { class: 'ask', text: String(g.asked) }), h('span', { class: 'no', text: String(g.refused) })),
+    h('span', { class: 'car', 'aria-hidden': 'true', text: '▾' }));
+  pop.replaceChildren(
+    h('h3', { text: p.label }),
+    h('div', { class: 'sub', text: `${c.t.ticket ? `Ticket ${c.t.ticket} · ` : ''}run mode ${p.runMode} · the hooks apply the same limits as a ${p.runMode} bot run` }),
+    boundaryNode(b),
+    h('div', { class: 'stats' },
+      h('span', {}, h('b', { class: 'ok', text: String(g.allowed) }), ' allowed by profile'),
+      h('span', {}, h('b', { class: 'ask', text: String(g.asked) }), ' asked you'),
+      h('span', {}, h('b', { class: 'no', text: String(g.refused) }), ' refused by a hook')));
 }
 
 // ---------- Chat body ----------
@@ -697,7 +768,7 @@ function todoStrip() {
 
 function signature(item) {
   if (item.kind === 'group') return `g:${item.tools.map((t) => `${t.id}:${t.status}`).join(',')}`;
-  if (item.kind === 'tool') return `t:${item.id}:${item.status}:${(item.children || []).map((c) => c.status[0]).join('')}:${item.said?.length || 0}:${item.hooks?.length || 0}`;
+  if (item.kind === 'tool') return `t:${item.id}:${item.status}:${(item.children || []).map((c) => c.status[0] + (c.allowedBy ? 'a' : '')).join('')}:${item.said?.length || 0}:${item.hooks?.length || 0}:${item.allowedBy ? 1 : 0}`;
   if (item.kind === 'user') return `u:${item.text.length}:${item.images || 0}:${item.text.slice(-16)}`;
   if (item.kind === 'result') return `r:${item.durationMs}:${item.isError}`;
   return `${item.kind}:${item.live ? 1 : 0}:${item.text?.length}:${item.text?.slice(-16)}`;
@@ -746,13 +817,19 @@ function toolCard(tool, { compact = false } = {}) {
   // Phase 8: what a hook said on this call, word for word, always visible (even on a compact card).
   const hooks = tool.hooks || [];
   for (const hk of hooks) card.append(hookNode(hk, tool.name));
+  // DASH-3: the task profile let this call through without asking. A hook's deny keeps its own block above.
+  if (tool.allowedBy) {
+    const [, why] = /^Allowed by profile:\s*(.*)$/.exec(tool.allowedBy) || [null, tool.allowedBy];
+    card.append(h('div', { class: 'chat-tool-why ok' }, h('b', { text: 'Allowed by profile' }), ' ', why));
+  }
   let bodyEl = null;
   const isShell = tool.name === 'Bash' || tool.name === 'PowerShell';
   const kids = tool.children || [];
   if (kids.length) meta.prepend(h('span', { class: 'chat-sub-count', text: `${kids.length} step${kids.length === 1 ? '' : 's'} ` }));
   // A hook's deny already says why, so the error text that repeats it stays folded.
   const hookDenied = hooks.some((hk) => hk.decision === 'deny' || hk.decision === 'block');
-  const openByDefault = !compact && (diff || (isShell && tool.result && !hookDenied) || ((tool.status === 'denied' || tool.status === 'error') && !hookDenied) || (kids.length && tool.status === 'running'));
+  // A refused write changed nothing, so its diff stays folded (its result reads "hook error", not "denied").
+  const openByDefault = !compact && ((diff && !hookDenied) || (isShell && tool.result && !hookDenied) || ((tool.status === 'denied' || tool.status === 'error') && !hookDenied) || (kids.length && tool.status === 'running'));
   const build = () => {
     if (kids.length || tool.said) {
       // A subagent's steps, nested under the lead's call as its helper stands by the lead in the Office.
@@ -767,7 +844,7 @@ function toolCard(tool, { compact = false } = {}) {
       }
       return wrap;
     }
-    if (diff && tool.status !== 'denied') return h('div', { class: 'chat-tool-body' }, diffNode(diff));
+    if (diff && tool.status !== 'denied' && !hookDenied) return h('div', { class: 'chat-tool-body' }, diffNode(diff));
     const text = String(tool.result || '').replace(/\s+$/, '');
     if (!text) return null;
     const lines = text.split('\n');
@@ -1294,20 +1371,59 @@ function draftBody(id, body) {
   const recent = h('div', { class: 'chat-recent' });
   const starters = h('div', { class: 'chat-starters' }, STARTERS.map((name) =>
     h('button', { type: 'button', class: 'chat-starter', text: `/${name}`, onclick: () => { composer.el.querySelector('textarea').value = `/${name} `; composer.focus(); } })));
-  // The draft's choices, sent with the first message (E11: Default or Scout; every write asks).
-  const pick = { profileId: 'default', model: null, effort: null, permissionMode: 'default' };
-  const profileRow = h('div', { class: 'chat-profiles', role: 'radiogroup', 'aria-label': 'Chat profile' });
-  const allows = h('div', { class: 'chat-profile-allows', 'aria-live': 'polite' });
+  // The draft's choices, sent with the first message. Default and Scout ask about every write (E11);
+  // a task profile writes inside its roots without asking (DASH-3).
+  const pick = { profileId: 'default', ticket: '', model: null, effort: null, permissionMode: 'default' };
+  const picker = h('div', { class: 'chat-pf-pick', role: 'radiogroup', 'aria-label': 'Chat profile' });
+  const listId = `chat-tickets-${id}`;
   let drawnFor = null;
+  const textarea = () => composer.el.querySelector('textarea');
+  // Picking a task fills the composer with its skill and ticket, unless the developer has typed their own text.
+  let filled = '';
+  const fill = () => {
+    const p = profileById(pick.profileId);
+    const ta = textarea();
+    if (ta.value.trim() && ta.value !== filled) return;
+    filled = p?.command ? `${p.command}${pick.ticket ? ` ${pick.ticket}` : ''} ` : '';
+    ta.value = filled;
+    ta.dispatchEvent(new Event('input'));
+  };
+  const choose = (pid) => {
+    pick.profileId = pid;
+    if (profileById(pid)?.ticket === 'none') pick.ticket = '';
+    drawProfiles();
+    fill();
+  };
+  const card = (p) => {
+    const input = h('input', { type: 'text', id: `${listId}-in`, list: listId, value: pick.ticket, placeholder: tickets[0] || 'BS-1234', maxlength: '24', autocomplete: 'off', spellcheck: 'false', 'aria-label': `Ticket for ${p.label}` });
+    input.addEventListener('input', () => { pick.ticket = input.value.trim().toUpperCase(); fill(); });
+    return h('div', { class: 'chat-pf-card' },
+      p.description ? h('div', { class: 'chat-pf-what', text: p.description }) : null,
+      p.ticket !== 'none' ? h('div', { class: 'chat-pf-ticket' }, h('label', { for: input.id, text: 'Ticket' }), input, h('span', { text: p.ticket })) : null,
+      boundaryNode(p.boundary));
+  };
   const drawProfiles = () => {
     drawnFor = profiles; // the list can arrive after this panel opens; render() redraws then
-    profileRow.replaceChildren(...profiles.map((p) => h('button', {
-      type: 'button', role: 'radio', class: `chat-profile${pick.profileId === p.id ? ' on' : ''}`, 'aria-checked': String(pick.profileId === p.id),
-      title: p.description || p.label,
-      onclick: () => { pick.profileId = p.id; drawProfiles(); },
-    }, p.label)));
-    const p = profiles.find((x) => x.id === pick.profileId) || profiles[0];
-    allows.textContent = p ? `${p.description ? `${p.description} ` : ''}Allows: ${p.allows}` : '';
+    const all = [...profiles, ...PLANNED_PROFILES];
+    const rows = [];
+    for (const g of PROFILE_GROUPS) {
+      const members = all.filter((p) => (p.group || 'chat') === g.id);
+      if (!members.length) continue;
+      rows.push(h('div', { class: 'chat-pf-grp' }, g.label, g.note ? h('small', { text: g.note }) : null));
+      for (const p of members) {
+        const on = pick.profileId === p.id;
+        rows.push(h('button', {
+          type: 'button', role: 'radio', class: `chat-pf${on ? ' on' : ''}`, 'aria-checked': String(on),
+          disabled: p.planned ? true : null, title: p.planned ? 'Arrives in DASH-3 Phase 4' : p.description || p.label,
+          onclick: p.planned ? null : () => choose(p.id),
+        },
+        h('span', { class: 'ic', 'aria-hidden': 'true', text: p.boundary || p.planned ? '◆' : '◇' }),
+        h('span', {}, h('b', { text: p.label }), p.hint ? h('small', { text: p.hint }) : null),
+        h('span', { class: 'cmd', text: p.command || '' })));
+        if (on && p.boundary) rows.push(card(p));
+      }
+    }
+    picker.replaceChildren(...rows, h('datalist', { id: listId }, tickets.map((tk) => h('option', { value: tk }))));
   };
   const composer = makeComposer(id, {
     onSend: (text, images) => startChat(id, text, err, { ...pick, images }),
@@ -1316,10 +1432,11 @@ function draftBody(id, body) {
   });
   drawProfiles();
   body.append(h('div', { class: 'chat-new' },
-    h('div', { class: 'chat-new-hero' }, h('h2', { text: 'What are we working on?' }),
-      h('p', { text: 'Runs in the workspace as an ordinary IDE chat, under the same guards as Claude Desktop.' })),
-    h('div', { class: 'chat-profile-pick' }, profileRow, allows),
-    starters, recent, err, composer.el));
+    h('div', { class: 'chat-new-scroll' },
+      h('div', { class: 'chat-new-hero' }, h('h2', { text: 'What are we working on?' }),
+        h('p', { text: 'Pick a task and it writes its own notes without asking. Default chats ask about every write.' })),
+      picker, starters, recent),
+    err, composer.el));
   api('/api/chats/history?limit=4').then(({ sessions }) => {
     if (!sessions?.length) return;
     recent.append(h('div', { class: 'chat-h-group', text: 'Resume a recent chat' }), ...sessions.map((s) => historyRow(s)));
@@ -1387,7 +1504,9 @@ async function startChat(draftId, text, errEl, choice = {}) {
   c.error = null;
   const title = (text || (choice.images?.length ? 'Image' : '')).slice(0, 80);
   try {
-    const res = await api('/api/chats', { method: 'POST', body: { prompt: text, title, profileId: choice.profileId, model: choice.model, effort: choice.effort, permissionMode: choice.permissionMode, images: choice.images } });
+    // A ticket goes only with a task profile; the service refuses one on Default or Scout.
+    const ticket = profileById(choice.profileId)?.ticket !== 'none' && choice.ticket ? choice.ticket : null;
+    const res = await api('/api/chats', { method: 'POST', body: { prompt: text, title, profileId: choice.profileId, ticket, model: choice.model, effort: choice.effort, permissionMode: choice.permissionMode, images: choice.images } });
     const summary = res.chat || res.focus;
     const live = { t: seeded(summary), title: summary.title || title, draft: false, error: null, history: [] };
     // Events may already have arrived on the stream before this reply; keep them.
@@ -1408,7 +1527,8 @@ async function startChat(draftId, text, errEl, choice = {}) {
 async function resume(s) {
   if (s.openChatId && chats.has(s.openChatId)) { show(s.openChatId); return; }
   try {
-    const res = await api('/api/chats', { method: 'POST', body: { resume: s.sessionId, title: String(s.title || '').slice(0, 120) } });
+    // The server checks these against the profile and ticket the session started with (DASH-3).
+    const res = await api('/api/chats', { method: 'POST', body: { resume: s.sessionId, profileId: s.profile || 'default', ticket: s.ticket || null, title: String(s.title || '').slice(0, 120) } });
     const summary = res.chat || res.focus;
     const c = trackChat({ ...summary, title: summary.title || s.title }, { open: true });
     if (res.chat) {

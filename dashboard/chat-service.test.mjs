@@ -13,6 +13,7 @@ import {
   chatEnv,
   createChatService,
   createSessionProfileStore,
+  listTicketFolders,
   mapSdkMessage,
   profileAutoAllow,
   profileSummary,
@@ -441,7 +442,8 @@ test('mention files list the workspace and each product checkout, relative and c
 });
 
 test('Default is an ordinary chat', () => {
-  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default', 'scout']);
+  // DASH-3 Phase 3 (D1): Default and Scout, then one task profile per scout skill and /evolve-workflow.
+  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default', 'scout', 'refine-story', 'triage-bug', 'technical-analysis', 'teach-me', 'stow-knowledge', 'evolve-workflow']);
   const options = buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
   assert.equal(options.permissionMode, 'default');
   assert.equal('model' in options, false);
@@ -620,7 +622,8 @@ test('a script can start a chat, stream it, answer an approval, interrupt and re
   await withServer(service, async ({ base, post }) => {
     const listed = await (await fetch(`${base}/api/chats`)).json();
     assert.equal(listed.status.ready, true);
-    assert.deepEqual(listed.profiles.map((p) => p.id), ['default', 'scout']);
+    assert.deepEqual(listed.profiles.map((p) => p.id), Object.keys(CHAT_PROFILES));
+    assert.ok(Array.isArray(listed.tickets), 'the picker gets ticket suggestions');
     assert.match(listed.profiles[1].allows, /except Write, Edit, MultiEdit, NotebookEdit/);
 
     const { chat } = await (await post('/api/chats', { prompt: 'edit a file' })).json();
@@ -1047,4 +1050,91 @@ test('a rewind keeps the profile run mode and ticket (DASH-3)', async () => {
   assert.equal((await service.rewind(chat.id, { uuid: u2 })).status, 200);
   assert.equal(engine.opened[1].options.env.BROMPTON_RUN_MODE, 'scout');
   assert.equal(engine.opened[1].options.env.BROMPTON_TICKET, 'BS-1');
+});
+
+// ---------- DASH-3 Phase 3: the shipped task profiles ----------
+
+const NOTE_SKILLS = ['refine-story', 'triage-bug', 'technical-analysis', 'teach-me', 'stow-knowledge'];
+
+test('each shipped task profile is valid, runs in its mode, pre-approves nothing and uses only the D4 shell list (DASH-3 D1)', () => {
+  for (const id of [...NOTE_SKILLS, 'evolve-workflow']) {
+    const checked = validateProfile(CHAT_PROFILES[id]);
+    assert.equal(checked.error, undefined, id);
+    const p = checked.profile;
+    assert.equal(p.runMode, id === 'evolve-workflow' ? 'config' : 'scout', id);
+    assert.deepEqual(p.writeRoots, id === 'evolve-workflow' ? ['.cursor/', '.wiki/', '.scratch/'] : ['.wiki/', '.scratch/work/'], id);
+    assert.deepEqual(p.shellAllow, READ_ONLY_SHELL, id);
+    assert.equal(p.permissionMode, 'default', id);
+    assert.equal(p.agents, null, id);
+    const options = buildEngineOptions({ profile: p, workspaceRoot: WS, gitBash: BASH, baseEnv: {}, ticket: 'BS-1' });
+    assert.deepEqual(options.allowedTools, [], id);
+    assert.equal(options.env.BROMPTON_RUN_MODE, p.runMode, id);
+    assert.equal(options.env.BROMPTON_TICKET, 'BS-1', id);
+    assert.match(options.systemPrompt.append, new RegExp(CHAT_PROFILES[id].command), id);
+    // Picker text never reaches the engine.
+    for (const key of ['group', 'command', 'hint']) assert.equal(key in options, false, `${id} ${key}`);
+  }
+});
+
+test('a note profile writes notes without asking, and asks about everything the hook would refuse (DASH-3)', () => {
+  const p = validateProfile(CHAT_PROFILES['refine-story']).profile;
+  const ctx = { root: WS, permissionMode: 'default' };
+  assert.match(profileAutoAllow(p, ...write('C:\\ws\\.scratch\\work\\BS-3800\\brief.md'), {}, ctx), /\.scratch\/work\//);
+  assert.match(profileAutoAllow(p, ...write('C:\\ws\\.wiki\\domain\\store-finder.md'), {}, ctx), /\.wiki\//);
+  for (const file of ['C:\\ws\\dashboard\\server.mjs', 'C:\\ws\\scripts\\hooks\\guard-scope.mjs', 'C:\\ws\\.cursor\\rules\\x.mdc', 'C:\\ws\\.wiki\\raw\\x.md', 'C:\\brompton-vsf\\a.ts', 'C:\\ws\\AGENTS.md']) {
+    assert.equal(profileAutoAllow(p, ...write(file), {}, ctx), null, file);
+  }
+});
+
+test('the workflow profile writes workflow folders without asking; root files, scripts and dashboard ask (DASH-3 D10)', () => {
+  const p = validateProfile(CHAT_PROFILES['evolve-workflow']).profile;
+  const ctx = { root: WS, permissionMode: 'default' };
+  assert.ok(profileAutoAllow(p, ...write('C:\\ws\\.cursor\\skills\\x\\SKILL.md'), {}, ctx));
+  assert.ok(profileAutoAllow(p, ...write('C:\\ws\\.scratch\\work\\_evolve\\notes.md'), {}, ctx));
+  for (const file of ['C:\\ws\\AGENTS.md', 'C:\\ws\\scripts\\x.mjs', 'C:\\ws\\dashboard\\x.mjs', 'C:\\ws\\.claude\\skills\\x\\SKILL.md', 'C:\\ws\\.wiki\\raw\\x.md']) {
+    assert.equal(profileAutoAllow(p, ...write(file), {}, ctx), null, file);
+  }
+});
+
+test('the picker summary names each profile group, command, ticket rule and three-tier boundary (DASH-3)', () => {
+  const plain = profileSummary(CHAT_PROFILES.default);
+  assert.equal(plain.group, 'chat');
+  assert.equal(plain.ticket, 'none');
+  assert.equal(plain.boundary, null);
+  assert.equal(profileSummary(CHAT_PROFILES.scout).boundary, null, 'read-only Scout has no run mode');
+  const refine = profileSummary(CHAT_PROFILES['refine-story']);
+  assert.equal(refine.group, 'notes');
+  assert.equal(refine.command, '/refine-story');
+  assert.equal(refine.ticket, 'optional');
+  assert.deepEqual(refine.boundary.roots, ['.wiki/', '.scratch/work/']);
+  assert.deepEqual(refine.boundary.shell, [...READ_ONLY_SHELL]);
+  assert.match(refine.boundary.refuses, /dashboard\//);
+  const evolve = profileSummary(CHAT_PROFILES['evolve-workflow']);
+  assert.equal(evolve.group, 'workflow');
+  assert.match(evolve.boundary.asks, /AGENTS\.md/);
+  assert.match(evolve.boundary.refuses, /scripts\//);
+  assert.equal(profileSummary(validateProfile({ id: 'ship', runMode: 'ship' }).profile).ticket, 'required');
+});
+
+test('the ticket box lists ticket folders only, newest first (DASH-3)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-tickets-'));
+  const work = path.join(root, '.scratch', 'work');
+  for (const name of ['BS-3800', 'DASH-3', '_templates', '_discussions', 'not a ticket']) fs.mkdirSync(path.join(work, name), { recursive: true });
+  fs.writeFileSync(path.join(work, 'BS-9999'), 'a file, not a folder');
+  fs.utimesSync(path.join(work, 'BS-3800'), new Date(1000), new Date(1000));
+  fs.utimesSync(path.join(work, 'DASH-3'), new Date(2000), new Date(2000));
+  assert.deepEqual(listTicketFolders(root), ['DASH-3', 'BS-3800']);
+  assert.deepEqual(listTicketFolders(path.join(root, 'missing')), []);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('History hands back each session profile and ticket so a profiled chat resumes (DASH-3)', async () => {
+  const store = createSessionProfileStore();
+  const engine = fakeEngine({ sessions: [{ sessionId: SESSION, summary: 'Refine', lastModified: 2 }, { sessionId: 'bbbbbbbb-0000-0000-0000-000000000000', summary: 'Plain', lastModified: 1 }] });
+  const { service } = makeService({ engine, sessionProfiles: store });
+  store.set(SESSION, { profile: 'refine-story', ticket: 'BS-3800' });
+  const [refine, plain] = await service.history();
+  assert.deepEqual([refine.profile, refine.ticket], ['refine-story', 'BS-3800']);
+  assert.deepEqual([plain.profile, plain.ticket], ['default', null]);
+  assert.equal(service.start({ resume: SESSION, profile: CHAT_PROFILES['refine-story'], ticket: 'BS-3800' }).status, 201);
 });
