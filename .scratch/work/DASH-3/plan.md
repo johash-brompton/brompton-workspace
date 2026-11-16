@@ -51,8 +51,26 @@ A task profile sets the chat's run mode and ticket in its environment, so the ex
 - [ ] `write-scope.mjs` learns to limit `ship` to the repos in `BROMPTON_TICKET`'s `targetRepositories` (D3), with tests. `ship` without a readable ticket is denied. The bot runner's existing `ship` runs must keep passing, so read `agent-runner.mjs` and its tests first.
 - **Done when**: an implement chat edits its target repo without a prompt and is refused in another repo, checked in the browser pane.
 
-### Phase 5: Docs and wiki (status: `todo`)
-- [ ] Update `.wiki/architecture/dashboard-chat-panels.md`, `LOG.md` and `USAGE_GUIDE.md` item 9; mark DASH-2 E11 as superseded by DASH-3.
+### Phase 5: See the subagents (status: `todo`; added 2026-11-16 at the developer's request)
+The developer can't see a chat's subagents or what they are doing. Codebase Reality @ `a373874`:
+- The server already maps the SDK's `task_started`, `task_progress`, `task_updated` and `task_notification` messages to a `subagent` panel event (`dashboard/chat-service.mjs:271-283`), but nothing in `dashboard/public/` handles that event, so the panel drops it.
+- A subagent's tool calls and final words nest inside the lead's Agent card (`public/office/chat-model.js:197-201`, `public/office/chat-panels.js:751-767`). The card is open only while it runs, shows the last 12 steps as compact rows, and has no live line saying what the subagent is doing.
+- `agentProgressSummaries` is not set in `buildEngineOptions()` (`chat-service.mjs:162-186`), so the SDK sends no short "Analysing the store finder" summaries (`sdk.d.ts:2191-2208`).
+- In the Office, each subagent is a small helper beside its lead (`public/office/office-view.js:304-395`, `office-agents.js:98-115`), built from telemetry hook events. It has no label or caption, so it's easy to miss and says nothing about its task.
+
+Checklist:
+- [ ] Check live which subagents stream into the panel: a foreground Explore and a background one (`run_in_background`). Write down what each sends.
+- [ ] Mockup first (visual work, as in DASH-2), with both views:
+  - **Panel crew strip**: under the header, beside the todo strip, one chip per subagent of this chat, showing type, description, its live one-line summary, step count, elapsed time and state (working, waiting for you, done, error). Clicking a chip scrolls to its Agent card and opens it. The strip folds to "2 helpers working" when narrow and disappears when none ran.
+  - **Agent card**: a live summary line and the current step while running; when done, a one-line result and the time taken.
+  - **Office helper**: a small name tag (type) and a caption bubble with the same summary; a faint tether to its lead; on finish a short tick, then it leaves. Hover shows the card; click opens the panel at that Agent card. Respect `smoothness-over-detail`: tags and captions are DOM overlays or sprites, not new geometry per frame.
+- [ ] `chat-model.js` consumes `subagent` events into a per-chat `crew` map keyed by the Agent call's `toolUseId`, with tests (started, progress summary, notification done or failed, an event for an unknown call, resume).
+- [ ] `buildEngineOptions()` sets `agentProgressSummaries` per D6, with a test.
+- [ ] A permission request from a subagent (`agentID` on `canUseTool`, `sdk-notes.md` §2) names that helper in the prompt card, so the developer knows who is asking.
+- **Done when**: in the browser pane, a real chat that starts two subagents shows both in the crew strip with live summaries, the Office shows both helpers with captions, and clicking either opens its Agent card. `npm test` is green.
+
+### Phase 6: Docs and wiki (status: `todo`)
+- [ ] Update `.wiki/architecture/dashboard-chat-panels.md`, `LOG.md` and `USAGE_GUIDE.md` item 9; mark DASH-2 E11 as superseded by DASH-3; describe the crew strip and helper captions.
 - **Done when**: the developer approves the PR.
 
 ## Decisions
@@ -64,6 +82,7 @@ A task profile sets the chat's run mode and ticket in its environment, so the ex
 | D3 | How is `ship` limited to one ticket's repositories? | Teach `write-scope.mjs` to read `BROMPTON_TICKET` and limit `ship` to that ticket's `targetRepositories`. The hook then holds the wall for bot runs too. The other option is the callback only, which is a soft boundary. | decided by the developer, 2026-11-16: teach the hook (shared guard change, own tests, in Phase 4) |
 | D4 | Which shell commands pass without asking? | Read-only only: `git status`, `git diff`, `git log`, `git show`, `git fetch`, `npm test`, `node scripts/check-*.mjs`. Everything else asks. | decided by the developer, 2026-11-16: the read-only list as recommended |
 | D5 | Does the Default profile change? | No. It keeps asking for every write. Auto-approval exists only in a profile with a run mode stricter than `ide`. | decided by the developer, 2026-11-16: Default keeps asking; no Accept edits switch |
+| D6 | Turn on the SDK's subagent progress summaries (`agentProgressSummaries`)? | Yes, for every panel chat. They are what makes the crew strip and Office captions say something useful. Cost: the SDK forks the subagent's conversation about every 30 seconds on its own model and prompt cache (`sdk.d.ts:2191-2208`), so a long subagent run uses a little more quota. Without them, the strip shows only the description and the latest tool step. | open |
 
 ## Risks
 - **Soft boundary in the callback.** A root check in `canUseTool` that differs from the hook could allow something the developer did not expect. Mitigation: the hook is always the hard check, and the callback only removes the prompt for paths the hook would also allow; a test compares the two.
@@ -77,3 +96,4 @@ A task profile sets the chat's run mode and ticket in its environment, so the ex
 | 2026-11-16 | plan | Developer asked why panel chats ask about every file and wanted task-specific agents, as a new ticket. Found that panel chats always run in `ide` mode, where guard-scope allows product writes. Plan written. No code. | none | Start Phase 1: SDK docs for 0.3.323, then D1 to D5 with the developer. |
 | 2026-11-16 | plan | Developer decided D1 to D5: scout, config and ship profiles; scout roots are all of `.wiki/` and `.scratch/work/` (not one ticket); the hook limits `ship` to the ticket's repos; read-only shell list; Default keeps asking. | none | Start Phase 1: write `sdk-notes.md` from the 0.3.323 docs. |
 | 2026-11-16 | 1 | Wrote `sdk-notes.md` from the 0.3.323 `sdk.d.ts` and the agent-sdk docs. Order is hooks, deny rules, ask rules, mode, allow rules, then `canUseTool`, so a guard deny always wins. Found five callback rules for Phase 2 and one open point: `guard-shell` answers `allow` explicitly, which may let shell commands skip the panel callback. | this PR | Start Phase 2 with the live `guard-shell` allow check (§9), then the §8 rules. |
+| 2026-11-16 | plan | Developer can't see subagents in the Agent Office and asked for an elegant view. Found that the server sends `subagent` events the panel never reads, progress summaries are off, and Office helpers have no label. Added Phase 5 (crew strip, live Agent card line, captioned helpers) and D6; docs moved to Phase 6. | this PR | D6 needs the developer's answer before Phase 5. Phase 5 doesn't depend on profiles, so it can run before Phase 2 if the developer prefers. |

@@ -9,7 +9,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 # `DASH-3`: Task profiles in the Agent Office (Colleague Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Workspace build (dashboard/, IDE chats on workflow/ branches)`
-> **Status**: `READY_TO_IMPLEMENT` (`6` GREEN / `0` RED Requirements; D1 to D5 decided 2026-11-16; Phase 1 SDK check still to run)
+> **Status**: `READY_TO_IMPLEMENT` (`7` GREEN / `0` RED Requirements; D1 to D5 decided 2026-11-16; Phase 1 SDK check still to run)
 > **Jira**: none, local workspace ticket | **Parent Epic**: none
 > **Verified Codebase**: `brompton-workspace` branch `main` @ `a373874` (`2026-11-16`)
 > **Plan**: [`plan.md`](plan.md) holds the phases, decisions, risks and the session log. **Related**: `DASH-2` (the chat panels this builds on; its decision E11 is replaced here).
@@ -95,6 +95,7 @@ if (runMode === 'scout') {
 | **AC3** | "leverage highly configured pre-defined agents for each task" | Two profiles (Default, Scout), neither tied to a skill (`chat-service.mjs:71-92`). | Feasible | Profile list, picker in `chat-panels.js`. | D1 decided: a scout family (`/refine-story`, `/triage-bug`, `/technical-analysis`, `/teach-me`, `/stow-knowledge`) writing all of `.wiki/` and `.scratch/work/` (D2: not narrowed to one ticket), `/evolve-workflow` as `config`, `/implement-ticket` as `ship`. | `GREEN` |
 | **AC4** | Implement-ticket chats write product code only for their ticket | `ship` mode allows any path (`write-scope.mjs:33`); DevOps scope reads the ticket. | Feasible; scoping `ship` to a ticket's repos is new | `canUseTool` reads `manifest.json` `targetRepositories`. | D3 decided: `write-scope.mjs` limits `ship` to the ticket's target repos (hard boundary for panel and bot runs), and the panel allows those writes without asking on a `feature/<ticket>-*` branch. | `GREEN` |
 | **AC5** | Shell commands under a profile | `guard-shell` blocks shell writes in `scout`/`config` (`guard-shell.mjs:105`); the panel asks for every Bash call. | Feasible | Callback only. | D4 decided: `git status`, `git diff`, `git log`, `git show`, `git fetch`, `npm test` and `node scripts/check-*.mjs` pass; everything else asks. | `GREEN` |
+| **AC7** | "In the Agent Office, I cannot see the sub agents or what they are doing" (2026-11-16) | The server maps SDK `task_*` messages to a `subagent` event (`chat-service.mjs:271-283`) that no front-end code reads; progress summaries are off; Office helpers have no label (`office-view.js:304-395`). | Feasible: the data already reaches the browser | `chat-model.js`, `chat-panels.js`, `office-view.js`, `buildEngineOptions()`. | Phase 5: a crew strip in the panel, a live line on each Agent card, captioned helpers in the Office. D6 (progress summaries on) is open. | `GREEN` |
 | **AC6** | Same guards as any chat | Hooks load from all three settings sources (`chat-service.mjs:170`). | Feasible | None: hooks only get stricter. | Keep `settingSources`, refuse `bypassPermissions`/`auto`, refuse auto-approval in `ide` mode. | `GREEN` |
 
 ---
