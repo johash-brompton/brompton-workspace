@@ -25,7 +25,7 @@ import {
   filterCommands, mergeCommands, groupHistory, PANEL_DEFAULT,
   requestRisk, countdown, approvalKey, bubbleRequest, withSessionId, chatForAgent,
   todoList, todoSummary, planText, mentionAt, matchFiles, insertMention, pastedImageItems,
-  MODEL_CHOICES, EFFORT_CHOICES, MODE_CHOICES, modelLabel,
+  MODEL_CHOICES, EFFORT_CHOICES, MODE_CHOICES, modelLabel, modeLabel, usageLine,
   nudgeRect, cycleStop, chipMove, statusLine, windowStart, TRANSCRIPT_WINDOW,
   contextLevel, contextBanner, contextInsights, formatTokens, toolCallCounts, rewindPlan,
 } from './chat-model.js';
@@ -240,7 +240,11 @@ function openHistory() {
 
 /** A transcript for a chat the server reported, carrying the session id it already knows (a resume). */
 function seeded(summary) {
-  const t = { ...createTranscript(), state: summary.state, profile: summary.profile || null, ticket: summary.ticket || null };
+  const t = {
+    ...createTranscript(), state: summary.state, profile: summary.profile || null, ticket: summary.ticket || null,
+    model: summary.model || null, effort: summary.effort || null, permissionMode: summary.permissionMode || null,
+    modeNote: summary.modeNote || null, usage: summary.usage || null,
+  };
   return summary.sessionId ? { ...t, sessionId: summary.sessionId, sessionIds: [String(summary.sessionId)] } : t;
 }
 
@@ -637,32 +641,49 @@ function boundaryNode(b) {
 }
 
 /** The strip under a profiled chat's header, and its popover. Hidden for Default and Scout. */
+// Every live chat gets the strip (D12-D14): its profile, the actual model, effort and mode, an auto
+// fallback note, and the running cost. A task profile adds its write roots and gate counts.
 function drawProfileStrip(strip, pop, c) {
-  const p = c.draft ? null : profileById(c.t?.profile);
-  const b = p?.boundary;
-  strip.classList.toggle('hidden', !b);
-  if (!b) { pop.classList.add('hidden'); return; }
+  // History and drafts have neither; a live chat has its model from the first settings event.
+  const live = !c.draft && Boolean(c.t?.model || c.t?.profile);
+  strip.classList.toggle('hidden', !live);
+  if (!live) { pop.classList.add('hidden'); return; }
+  const p = profileById(c.t.profile) || profileById('default') || { id: 'default', label: 'Default' };
+  const b = p.boundary;
   const g = c.t.gate || { allowed: 0, asked: 0, refused: 0 };
-  const key = `${p.id}|${c.t.ticket}|${g.allowed}|${g.asked}|${g.refused}`;
+  const settings = [modelLabel(c.t.model), c.t.effort, modeLabel(c.t.permissionMode)].filter(Boolean).join(' · ');
+  const cost = usageLine(c.t.usage);
+  const note = c.t.modeNote || '';
+  const key = [p.id, c.t.ticket, g.allowed, g.asked, g.refused, settings, cost, note].join('|');
   if (strip.dataset.key === key) return;
   strip.dataset.key = key;
   const counts = `${g.allowed} allowed by profile, ${g.asked} asked you, ${g.refused} refused by a hook`;
-  strip.setAttribute('aria-label', `${p.label}${c.t.ticket ? ` on ${c.t.ticket}` : ''}. ${counts}. Show what this chat may do.`);
-  strip.replaceChildren(
-    h('span', { class: 'ic', 'aria-hidden': 'true', text: '◆' }), h('b', { text: p.label }),
+  strip.setAttribute('aria-label', [`${p.label}${c.t.ticket ? ` on ${c.t.ticket}` : ''}`, settings, note, cost, b ? counts : '', 'Show what this chat may do.'].filter(Boolean).join('. '));
+  // replaceChildren() would print a null child as "null", so the optional parts are filtered out.
+  strip.replaceChildren(...[
+    h('span', { class: 'ic', 'aria-hidden': 'true', text: b ? '◆' : '◇' }), h('b', { text: p.label }),
     c.t.ticket ? h('span', { class: 'tk', text: c.t.ticket }) : null,
-    h('span', { class: 'lim', text: `writes ${b.roots.join(' and ')} without asking` }),
-    h('span', { class: 'n', title: counts },
-      h('span', { class: 'ok', text: String(g.allowed) }), h('span', { class: 'ask', text: String(g.asked) }), h('span', { class: 'no', text: String(g.refused) })),
-    h('span', { class: 'car', 'aria-hidden': 'true', text: '▾' }));
-  pop.replaceChildren(
+    h('span', { class: 'set', text: settings }),
+    note ? h('span', { class: 'warn', title: note, text: '⚠ Auto off, asking' }) : null,
+    b ? h('span', { class: 'lim', text: `writes ${b.roots.join(' and ')} without asking` }) : null,
+    cost ? h('span', { class: 'cost', title: 'Cost and tokens so far, from the SDK (an estimate, without the auto-mode classifier)', text: cost }) : null,
+    b ? h('span', { class: 'n', title: counts },
+      h('span', { class: 'ok', text: String(g.allowed) }), h('span', { class: 'ask', text: String(g.asked) }), h('span', { class: 'no', text: String(g.refused) })) : null,
+    h('span', { class: 'car', 'aria-hidden': 'true', text: '▾' })].filter(Boolean));
+  const tk = c.t.usage?.tokens;
+  pop.replaceChildren(...[
     h('h3', { text: p.label }),
-    h('div', { class: 'sub', text: `${c.t.ticket ? `Ticket ${c.t.ticket} · ` : ''}run mode ${p.runMode} · the hooks apply the same limits as a ${p.runMode} bot run` }),
-    boundaryNode(b),
-    h('div', { class: 'stats' },
+    h('div', { class: 'sub', text: b
+      ? `${c.t.ticket ? `Ticket ${c.t.ticket} · ` : ''}run mode ${p.runMode} · the hooks apply the same limits as a ${p.runMode} bot run`
+      : 'Runs under the same hooks as a Desktop chat.' }),
+    h('div', { class: 'sub', text: `${settings}. ${MODE_CHOICES.find((m) => m.value === c.t.permissionMode)?.hint || ''}` }),
+    note ? h('div', { class: 'chat-note warn', text: note }) : null,
+    b ? boundaryNode(b) : null,
+    cost ? h('div', { class: 'sub', text: `So far: ${cost}${tk ? ` (${formatTokens(tk.input)} in, ${formatTokens(tk.output)} out, ${formatTokens(tk.cacheRead)} cache read, ${formatTokens(tk.cacheWrite)} cache write)` : ''}. The auto-mode classifier's own calls are not counted.` }) : null,
+    b ? h('div', { class: 'stats' },
       h('span', {}, h('b', { class: 'ok', text: String(g.allowed) }), ' allowed by profile'),
       h('span', {}, h('b', { class: 'ask', text: String(g.asked) }), ' asked you'),
-      h('span', {}, h('b', { class: 'no', text: String(g.refused) }), ' refused by a hook')));
+      h('span', {}, h('b', { class: 'no', text: String(g.refused) }), ' refused by a hook')) : null].filter(Boolean));
 }
 
 // ---------- Chat body ----------
@@ -794,7 +815,7 @@ function itemNode(item, id = null) {
   if (item.kind === 'result') {
     const parts = [item.isError ? 'Ended with an error' : 'Done'];
     if (item.durationMs != null) parts.push(`${(item.durationMs / 1000).toFixed(1)} s`);
-    if (item.costUsd != null) parts.push(`$${item.costUsd.toFixed(2)}`);
+    if (item.costUsd != null) parts.push(`$${item.costUsd.toFixed(2)} so far`);
     return h('div', { class: `chat-result${item.isError ? ' error' : ''}`, text: parts.join(' · ') });
   }
   return h('div', { class: `chat-note ${item.tone || ''}`, text: item.text });
@@ -1319,7 +1340,7 @@ function makeSwitcher(settings) {
     return s;
   };
   const model = select('Model', MODEL_CHOICES, 'model');
-  const effort = select('Effort', EFFORT_CHOICES.map((e) => ({ value: e, label: e ? `${e} effort` : 'Default effort' })), 'effort');
+  const effort = select('Effort', EFFORT_CHOICES.map((e) => ({ value: e, label: `${e} effort` })), 'effort');
   const mode = select('Permission mode', MODE_CHOICES, 'permissionMode');
   const el = h('div', { class: 'chat-switcher' }, model, effort, mode);
   const sync = (s, value) => {
@@ -1334,7 +1355,7 @@ function makeSwitcher(settings) {
       const v = settings.get();
       sync(model, v.model);
       sync(effort, v.effort);
-      sync(mode, v.permissionMode || 'default');
+      sync(mode, v.permissionMode || 'auto');
       mode.title = MODE_CHOICES.find((m) => m.value === mode.value)?.hint || 'Permission mode';
       for (const s of [model, effort, mode]) s.disabled = Boolean(disabled);
     },
@@ -1373,7 +1394,12 @@ function draftBody(id, body) {
     h('button', { type: 'button', class: 'chat-starter', text: `/${name}`, onclick: () => { composer.el.querySelector('textarea').value = `/${name} `; composer.focus(); } })));
   // The draft's choices, sent with the first message. Default and Scout ask about every write (E11);
   // a task profile writes inside its roots without asking (DASH-3).
-  const pick = { profileId: 'default', ticket: '', model: null, effort: null, permissionMode: 'default' };
+  // D12/D13: the draft shows the chosen profile's real model, effort and mode before the first send.
+  const fromProfile = (pid) => {
+    const p = profileById(pid);
+    return { model: p?.model || 'claude-sonnet-5-5', effort: p?.effort || 'medium', permissionMode: p?.permissionMode || 'auto' };
+  };
+  const pick = { profileId: 'default', ticket: '', ...fromProfile('default') };
   const picker = h('div', { class: 'chat-pf-pick', role: 'radiogroup', 'aria-label': 'Chat profile' });
   const listId = `chat-tickets-${id}`;
   let drawnFor = null;
@@ -1390,6 +1416,8 @@ function draftBody(id, body) {
   };
   const choose = (pid) => {
     pick.profileId = pid;
+    Object.assign(pick, fromProfile(pid));
+    composer.update({ state: 'idle' });
     if (profileById(pid)?.ticket === 'none') pick.ticket = '';
     drawProfiles();
     fill();
@@ -1403,7 +1431,10 @@ function draftBody(id, body) {
       boundaryNode(p.boundary));
   };
   const drawProfiles = () => {
-    drawnFor = profiles; // the list can arrive after this panel opens; render() redraws then
+    // The list can arrive after this panel opens; render() redraws then, and the switcher takes the
+    // profile's settings unless the developer has changed them already.
+    if (drawnFor !== profiles && !pick.touched) Object.assign(pick, fromProfile(pick.profileId));
+    drawnFor = profiles;
     const all = [...profiles, ...PLANNED_PROFILES];
     const rows = [];
     for (const g of PROFILE_GROUPS) {
@@ -1428,13 +1459,13 @@ function draftBody(id, body) {
   const composer = makeComposer(id, {
     onSend: (text, images) => startChat(id, text, err, { ...pick, images }),
     placeholder: 'Ask anything, type / for skills, @ for files',
-    settings: { get: () => pick, set: (change) => { Object.assign(pick, change); composer.update({ state: 'idle' }); } },
+    settings: { get: () => pick, set: (change) => { Object.assign(pick, change, { touched: true }); composer.update({ state: 'idle' }); } },
   });
   drawProfiles();
   body.append(h('div', { class: 'chat-new' },
     h('div', { class: 'chat-new-scroll' },
       h('div', { class: 'chat-new-hero' }, h('h2', { text: 'What are we working on?' }),
-        h('p', { text: 'Pick a task and it writes its own notes without asking. Default chats ask about every write.' })),
+        h('p', { text: 'Chats start on Sonnet 5.5 at medium effort in Auto mode: routine calls run, the hooks still refuse what they refuse, and anything they flag asks you. A task writes its own notes without asking.' })),
       picker, starters, recent),
     err, composer.el));
   api('/api/chats/history?limit=4').then(({ sessions }) => {
@@ -1494,7 +1525,8 @@ function historyRow(s, query = '') {
     type: 'button', class: 'chat-h-item', disabled: s.liveElsewhere ? true : null,
     title: s.liveElsewhere ? 'This session is live in another window. Close it there first.' : 'Open',
     onclick: () => resume(s),
-  }, h('span', { class: 'chat-ttl', text: s.title || s.sessionId }), badge, snippet);
+  }, h('span', { class: 'chat-ttl', text: s.title || s.sessionId }), badge, snippet,
+  usageLine(s.usage) ? h('span', { class: 'chat-h-cost', title: 'Cost and tokens recorded for this session (D14)', text: usageLine(s.usage) }) : null);
 }
 
 // ---------- Commands ----------

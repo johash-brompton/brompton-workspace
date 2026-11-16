@@ -7,12 +7,18 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   CHAT_PROFILES,
+  DEFAULT_CHAT_EFFORT,
+  DEFAULT_CHAT_MODE,
+  DEFAULT_CHAT_MODEL,
   IMAGE_LIMITS,
   READ_ONLY_SHELL,
   buildEngineOptions,
   chatEnv,
   createChatService,
   createSessionProfileStore,
+  createSessionUsageStore,
+  autoModeSupport,
+  usageTotals,
   listTicketFolders,
   mapSdkMessage,
   profileAutoAllow,
@@ -27,7 +33,7 @@ import { TOKEN_HEADER, checkRequest } from './request-guard.mjs';
 const SESSION = '924e1c85-1111-2222-3333-444455556666';
 const BASH = 'C:\\Git\\bin\\bash.exe';
 
-function fakeEngine({ sessions = [], messages = [], unavailable = null, context = null, rewindResult = null } = {}) {
+function fakeEngine({ sessions = [], messages = [], unavailable = null, context = null, rewindResult = null, models = null } = {}) {
   const opened = [];
   return {
     opened,
@@ -51,6 +57,7 @@ function fakeEngine({ sessions = [], messages = [], unavailable = null, context 
           handle.uuids.push(uuid);
         },
         ...(context ? { contextUsage: async () => context } : {}),
+        ...(models ? { supportedModels: async () => models } : {}),
         async rewindFiles(uuid, opts = {}) {
           handle.rewinds.push([uuid, Boolean(opts.dryRun)]);
           return typeof rewindResult === 'function' ? rewindResult(uuid, opts) : rewindResult || { canRewind: true, filesChanged: [], insertions: 0, deletions: 0 };
@@ -316,7 +323,8 @@ test('an engine that is not installed refuses chats with its own reason', () => 
 
 test('a profile cannot remove the settings hooks or switch to bypassPermissions (E11)', () => {
   assert.match(validateProfile({ permissionMode: 'bypassPermissions' }).error, /bypassPermissions/);
-  assert.match(validateProfile({ permissionMode: 'auto' }).error, /auto/);
+  // D13 (2026-11-16): auto is allowed on purpose; the hooks still run first (probe-auto-mode.mjs).
+  assert.equal(validateProfile({ permissionMode: 'auto' }).error, undefined);
   assert.match(validateProfile({ settingSources: [] }).error, /settingSources/);
   assert.match(validateProfile({ hooks: {} }).error, /hooks/);
   assert.match(validateProfile({ allowDangerouslySkipPermissions: true }).error, /allowDangerouslySkipPermissions/);
@@ -353,9 +361,9 @@ test('Scout switches off the file-editing tools and says what it allows', () => 
   const scout = validateProfile(CHAT_PROFILES.scout).profile;
   const options = buildEngineOptions({ profile: scout, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
   assert.deepEqual(options.disallowedTools, ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
-  assert.equal(options.permissionMode, 'default');
+  assert.equal(options.permissionMode, 'auto');
   assert.match(options.systemPrompt.append, /read-only/);
-  assert.equal(profileSummary(CHAT_PROFILES.default).allows, 'Every tool. Every write asks you.');
+  assert.match(profileSummary(CHAT_PROFILES.default).allows, /^Every tool. Auto mode: .*still asks you.$/);
   const { service, engine } = makeService();
   assert.equal(service.start({ profile: CHAT_PROFILES.scout }).status, 201);
   assert.deepEqual(engine.opened[0].options.disallowedTools, ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
@@ -377,7 +385,7 @@ test('the switcher changes model, effort and mode on a live chat, and refuses a 
   );
   assert.equal((await service.configure(chat.id, { effort: null })).chat.effort, null);
   assert.deepEqual(h.changes.at(-1), ['effort', null]);
-  for (const mode of ['acceptEdits', 'bypassPermissions', 'auto', 'dontAsk']) {
+  for (const mode of ['acceptEdits', 'bypassPermissions', 'dontAsk']) {
     assert.equal((await service.configure(chat.id, { permissionMode: mode })).status, 400, mode);
   }
   assert.equal((await service.configure(chat.id, { model: 'x; rm' })).status, 400);
@@ -386,6 +394,9 @@ test('the switcher changes model, effort and mode on a live chat, and refuses a 
   h.onMessage({ type: 'system', subtype: 'init', session_id: SESSION, model: 'claude-opus-5-5', permissionMode: 'plan', effort: 'max' });
   assert.equal(service.get(chat.id).permissionMode, 'plan');
   assert.equal(service.get(chat.id).effort, 'max');
+  // D13: Auto is a switcher mode now.
+  assert.equal((await service.configure(chat.id, { permissionMode: 'auto' })).status, 200);
+  assert.deepEqual(h.changes.at(-1), ['permissionMode', 'auto']);
 });
 
 test('an approved plan returns the chat to Ask mode; a rejected plan stays in Plan', async () => {
@@ -445,8 +456,10 @@ test('Default is an ordinary chat', () => {
   // DASH-3 Phase 3 (D1): Default and Scout, then one task profile per scout skill and /evolve-workflow.
   assert.deepEqual(Object.keys(CHAT_PROFILES), ['default', 'scout', 'refine-story', 'triage-bug', 'technical-analysis', 'teach-me', 'stow-knowledge', 'evolve-workflow']);
   const options = buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
-  assert.equal(options.permissionMode, 'default');
-  assert.equal('model' in options, false);
+  // D12 and D13: Sonnet 5.5 at medium, in auto mode.
+  assert.equal(options.permissionMode, 'auto');
+  assert.equal(options.model, 'claude-sonnet-5-5');
+  assert.equal(options.effort, 'medium');
   assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code' });
 });
 
@@ -1070,7 +1083,7 @@ test('each shipped task profile is valid, runs in its mode, pre-approves nothing
     assert.equal(p.runMode, id === 'evolve-workflow' ? 'config' : 'scout', id);
     assert.deepEqual(p.writeRoots, id === 'evolve-workflow' ? ['.cursor/', '.wiki/', '.scratch/'] : ['.wiki/', '.scratch/work/'], id);
     assert.deepEqual(p.shellAllow, READ_ONLY_SHELL, id);
-    assert.equal(p.permissionMode, 'default', id);
+    assert.equal(p.permissionMode, 'auto', id);
     assert.equal(p.agents, null, id);
     const options = buildEngineOptions({ profile: p, workspaceRoot: WS, gitBash: BASH, baseEnv: {}, ticket: 'BS-1' });
     assert.deepEqual(options.allowedTools, [], id);
@@ -1143,4 +1156,159 @@ test('History hands back each session profile and ticket so a profiled chat resu
   assert.deepEqual([refine.profile, refine.ticket], ['refine-story', 'BS-3800']);
   assert.deepEqual([plain.profile, plain.ticket], ['default', null]);
   assert.equal(service.start({ resume: SESSION, profile: CHAT_PROFILES['refine-story'], ticket: 'BS-3800' }).status, 201);
+});
+
+
+// ---------- DASH-3 D12 to D14: default model and effort, auto mode, cost per chat ----------
+
+test('D12: every panel chat starts on Sonnet 5.5 at medium unless the profile or switcher says otherwise', () => {
+  assert.equal(DEFAULT_CHAT_MODEL, 'claude-sonnet-5-5');
+  assert.equal(DEFAULT_CHAT_EFFORT, 'medium');
+  for (const profile of Object.values(CHAT_PROFILES)) {
+    const p = validateProfile(profile).profile;
+    const options = buildEngineOptions({ profile: p, workspaceRoot: WS, gitBash: BASH, baseEnv: {} });
+    assert.equal(options.model, 'claude-sonnet-5-5', profile.id);
+    assert.equal(options.effort, 'medium', profile.id);
+    const summary = profileSummary(profile);
+    assert.deepEqual([summary.model, summary.effort], ['claude-sonnet-5-5', 'medium'], profile.id);
+  }
+  // A custom profile with no model or effort still gets the defaults, and its own when it names them.
+  const bare = validateProfile({ id: 'x' }).profile;
+  assert.deepEqual([bare.model, bare.effort], [null, null]);
+  const o1 = buildEngineOptions({ profile: bare, workspaceRoot: WS, gitBash: BASH, baseEnv: {} });
+  assert.deepEqual([o1.model, o1.effort], ['claude-sonnet-5-5', 'medium']);
+  const own = validateProfile({ id: 'y', model: 'opus', effort: 'high' }).profile;
+  const o2 = buildEngineOptions({ profile: own, workspaceRoot: WS, gitBash: BASH, baseEnv: {} });
+  assert.deepEqual([o2.model, o2.effort], ['opus', 'high']);
+  const o3 = buildEngineOptions({ profile: own, workspaceRoot: WS, gitBash: BASH, baseEnv: {}, model: 'haiku', effort: 'low' });
+  assert.deepEqual([o3.model, o3.effort], ['haiku', 'low']);
+  assert.match(validateProfile({ effort: 'huge' }).error, /Effort/);
+});
+
+test('D12: a new chat reports its real model, effort and mode in its first settings event, never null', () => {
+  const { service, events } = makeService();
+  const { chat } = service.start();
+  const first = events.find((e) => e.type === 'settings');
+  assert.deepEqual([first.model, first.effort, first.permissionMode], ['claude-sonnet-5-5', 'medium', 'auto']);
+  assert.deepEqual([chat.model, chat.effort, chat.permissionMode], ['claude-sonnet-5-5', 'medium', 'auto']);
+  const picked = service.start({ model: 'opus', effort: 'high', permissionMode: 'default' }).chat;
+  assert.deepEqual([picked.model, picked.effort, picked.permissionMode], ['opus', 'high', 'default']);
+  // A profile that names no model or effort still shows the defaults, not null.
+  const bare = service.start({ profile: { id: 'bare', permissionMode: 'auto' } }).chat;
+  assert.deepEqual([bare.model, bare.effort], ['claude-sonnet-5-5', 'medium']);
+});
+
+test('D13: auto is the default for Default and every task profile; ship and bypass stay refused', async () => {
+  assert.equal(DEFAULT_CHAT_MODE, 'auto');
+  for (const profile of Object.values(CHAT_PROFILES)) assert.equal(profile.permissionMode, 'auto', profile.id);
+  const { service, engine } = makeService();
+  service.start({ profile: CHAT_PROFILES['refine-story'] });
+  assert.equal(engine.opened[0].options.permissionMode, 'auto');
+  assert.match(validateProfile({ runMode: 'ship', permissionMode: 'auto' }).error, /ship/);
+  assert.equal(validateProfile({ runMode: 'ship', permissionMode: 'default' }).error, undefined);
+  for (const mode of ['bypassPermissions', 'acceptEdits']) {
+    assert.match(validateProfile({ permissionMode: mode }).error, new RegExp(mode));
+    assert.equal(service.start({ permissionMode: mode }).status, 400, mode);
+  }
+});
+
+test('D13: a ship chat cannot be started in or switched to auto', async () => {
+  const { service, engine } = makeService();
+  const ship = { id: 'ship-x', runMode: 'ship', permissionMode: 'default' };
+  assert.match(service.start({ profile: ship, ticket: 'BS-1', permissionMode: 'auto' }).error, /ship/);
+  const { chat } = service.start({ profile: ship, ticket: 'BS-1' });
+  const h = engine.opened.at(-1);
+  assert.equal(h.options.permissionMode, 'default');
+  const r = await service.configure(chat.id, { permissionMode: 'auto' });
+  assert.equal(r.status, 400);
+  assert.equal(h.changes.length, 0);
+});
+
+test('D13 (a): auto on a model the SDK says cannot run it falls back to Ask and says why', async () => {
+  const models = [{ value: 'claude-sonnet-5-5', supportsAutoMode: true }, { value: 'old-model', supportsAutoMode: false }];
+  assert.equal(autoModeSupport(models, 'claude-sonnet-5-5'), true);
+  assert.equal(autoModeSupport(models, 'old-model'), false);
+  assert.equal(autoModeSupport([{ value: 'x' }], 'x'), false);
+  assert.equal(autoModeSupport(models, 'unlisted'), null);
+  assert.equal(autoModeSupport(null, 'x'), null);
+
+  const { service, engine, events } = makeService({ engine: fakeEngine({ models }) });
+  const ok = service.start();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(service.get(ok.chat.id).permissionMode, 'auto');
+  assert.equal(service.get(ok.chat.id).modeNote, null);
+
+  const old = service.start({ model: 'old-model' });
+  await new Promise((r) => setImmediate(r));
+  const now = service.get(old.chat.id);
+  assert.equal(now.permissionMode, 'default');
+  assert.match(now.modeNote, /Auto mode is not available on old-model/);
+  assert.deepEqual(engine.opened.at(-1).changes, [['permissionMode', 'default']]);
+  const last = events.filter((e) => e.type === 'settings' && e.chatId === old.chat.id).at(-1);
+  assert.equal(last.permissionMode, 'default');
+  assert.match(last.modeNote, /asks instead/);
+  // Choosing a mode by hand clears the note.
+  await service.configure(old.chat.id, { permissionMode: 'plan' });
+  assert.equal(service.get(old.chat.id).modeNote, null);
+});
+
+test('D13 (a): an init message in another mode than the auto asked for also falls back', () => {
+  const { service, engine } = makeService();
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  h.onMessage({ type: 'system', subtype: 'init', session_id: SESSION, model: 'claude-x', permissionMode: 'default' });
+  assert.equal(service.get(chat.id).permissionMode, 'default');
+  assert.match(service.get(chat.id).modeNote, /claude-x/);
+  // An init that confirms auto changes nothing.
+  const two = service.start();
+  engine.opened[1].onMessage({ type: 'system', subtype: 'init', session_id: SESSION.replace('1111', '9999'), model: 'claude-sonnet-5-5', permissionMode: 'auto' });
+  assert.equal(service.get(two.chat.id).permissionMode, 'auto');
+  assert.equal(service.get(two.chat.id).modeNote, null);
+});
+
+test('D13: an approved plan returns the chat to the mode it was in before Plan', async () => {
+  const { service, engine } = makeService();
+  const { chat } = service.start();
+  const h = engine.opened[0];
+  await service.configure(chat.id, { permissionMode: 'plan' });
+  const approved = h.canUseTool('ExitPlanMode', { plan: '1. Do it' }, { requestId: 'p9' });
+  service.answer(chat.id, 'p9', { decision: 'allow' });
+  await approved;
+  assert.equal(service.get(chat.id).permissionMode, 'auto');
+  assert.deepEqual(h.changes, [['permissionMode', 'plan'], ['permissionMode', 'auto']]);
+});
+
+test('D14: a result carries cost and token totals, kept per chat and per session for History', async () => {
+  assert.deepEqual(usageTotals({
+    'claude-sonnet-5-5': { inputTokens: 8, outputTokens: 470, cacheReadInputTokens: 1000, cacheCreationInputTokens: 300 },
+    'claude-haiku-5-5': { inputTokens: 2, outputTokens: 30 },
+  }), { input: 10, output: 500, cacheRead: 1000, cacheWrite: 300, total: 1810 });
+  assert.equal(usageTotals(undefined), null);
+  const [ev] = mapSdkMessage({ type: 'result', subtype: 'success', total_cost_usd: 0.16, modelUsage: { m: { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4 } } });
+  assert.equal(ev.costUsd, 0.16);
+  assert.deepEqual(ev.tokens, { input: 1, output: 2, cacheRead: 3, cacheWrite: 4, total: 10 });
+
+  const usage = createSessionUsageStore();
+  const { service, engine } = makeService({ sessionUsage: usage, engine: fakeEngine({ sessions: [{ sessionId: SESSION, summary: 't', lastModified: 1 }] }) });
+  const { chat } = service.start({ prompt: 'hi' });
+  const h = engine.opened[0];
+  h.onMessage({ type: 'system', subtype: 'init', session_id: SESSION, model: 'claude-sonnet-5-5', permissionMode: 'auto' });
+  h.onMessage({ type: 'result', subtype: 'success', session_id: SESSION, total_cost_usd: 0.1, modelUsage: { m: { inputTokens: 10, outputTokens: 5, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 } } });
+  // Cumulative: the second result replaces the first, it is not added to it.
+  h.onMessage({ type: 'result', subtype: 'success', session_id: SESSION, total_cost_usd: 0.25, modelUsage: { m: { inputTokens: 20, outputTokens: 9, cacheReadInputTokens: 1, cacheCreationInputTokens: 0 } } });
+  assert.equal(service.get(chat.id).usage.costUsd, 0.25);
+  assert.equal(service.get(chat.id).usage.tokens.total, 30);
+  assert.equal(usage.get(SESSION).costUsd, 0.25);
+  const [row] = await service.history();
+  assert.equal(row.usage.costUsd, 0.25);
+  assert.equal(row.usage.tokens.total, 30);
+});
+
+test('D14: the usage store survives a restart through its file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-'));
+  const file = path.join(dir, 'u.json');
+  createSessionUsageStore({ file }).set('s1', { costUsd: 1.5, tokens: { total: 9 } });
+  assert.deepEqual(createSessionUsageStore({ file }).get('s1'), { costUsd: 1.5, tokens: { total: 9 } });
+  assert.equal(createSessionUsageStore({ file }).get('nope'), null);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

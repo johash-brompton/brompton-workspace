@@ -86,6 +86,8 @@ export function engineFromSdk(sdk) {
         interrupt: () => q.interrupt(),
         setModel: (model) => q.setModel(model),
         setPermissionMode: (mode) => q.setPermissionMode(mode),
+        // D13 (a): the model list, to see whether the chat's model supports auto mode.
+        supportedModels: () => q.supportedModels(),
         // null returns the model to its default effort (applyFlagSettings clears the key).
         setEffort: (effort) => q.applyFlagSettings({ effortLevel: effort || null }),
         close: () => {
