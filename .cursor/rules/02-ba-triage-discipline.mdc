@@ -10,7 +10,8 @@ Tickets move from Backlog straight to Dev Refinement without a Business Analyst,
 ## 1. Pre-Question Filter
 - Do **not** raise a PO question for every surface ambiguity. Climb the Ponytail ladder in `AGENTS.md` §3 first: the Epic's edit history, a sibling story, a tech lead comment, and Codebase Reality.
 - Newer story edits, struck-through scenarios, and Epic out-of-scope rules override unedited parent descriptions.
-- **Prototype = requirement**: the prototype version the epic names as current is a requirement source equal to the AC, and its link date sits on the same "newest edit wins" timeline. Read it through the epic's `design-inventory.md` (`/refine-story` Step 1b). Only a screen a Jira edit explicitly excludes is a leftover (Bucket A, cite the edit). Design vs. AC disagreement is Bucket C for the PO, never settled silently either way.
+- **AC = requirement, prototype = indicative**: the acceptance criteria, Feature Descriptions and Jira comments (newest edit wins) are the requirement, and QA tests against them. The PO's prototype is a rough guide to layout, order and flow: use it where the AC is silent and label it "from the prototype (indicative)". Read it through the epic's design inventory (`/refine-story` Step 1b).
+- **Mismatches go to the developer grill**, one question at a time, recommended answer "the AC wins". Never settle one silently and never send one to the PO on its own; it becomes Bucket B/C only when the developer says Product must decide. Copy on Bloomreach-driven pages is editor content set per market: one grouped grill item, and the code keeps a UK English fallback.
 - **Jira drift gate**: never regenerate or build from a ticket while `manifest.json` `jiraSync.stale` is true. Show the alert (new comments, edited fields) and send the user to `/sync-ticket BS-XXXX`.
 
 ## 2. 3-Bucket Scenario Triage

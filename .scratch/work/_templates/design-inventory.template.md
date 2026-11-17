@@ -12,9 +12,9 @@ The header line with `Content hash` is read by `node scripts/check-prototype.mjs
 > **Linked on epic**: `<YYYY-MM-DD HH:MM UTC from the Feature Descriptions changelog>` | **Replaces**: v`<older version>` (`<how Jira marks it, e.g. "DO NOT USE">`)
 > **Read on**: `YYYY-MM-DD` | **How read**: opened in a browser and clicked through every screen; the HTML was also fetched for ids and copy
 
-The prototype version the epic names as current is a requirement source with the same standing as the acceptance criteria
-(`.cursor/rules/02-ba-triage-discipline.mdc`). This file records what the design shows. It does not decide anything:
-section 3 lists each disagreement with the AC, and each one becomes a Bucket C question unless a Jira edit explicitly excludes the screen.
+The prototype is indicative: the PO's rough guide to layout, order and flow, not a finished design. The acceptance criteria are the
+requirement and what QA tests (`.cursor/rules/02-ba-triage-discipline.mdc`). This file records what the design shows and decides nothing:
+section 3 lists each difference from the AC, and the developer settles each one in the grill (`/grill-ticket` section 3a).
 
 ---
 
@@ -40,12 +40,14 @@ One subsection per screen or state, in the order a customer meets them. Write th
 
 ---
 
-## 3. Design vs. acceptance criteria
+## 3. Differences to discuss with the developer
 
 One row per element where a child story's AC and this prototype differ, or where the design shows something no story owns.
-`AC saved` and `Linked on epic` put both on the same newest-edit-wins timeline. `Disposition` is one of:
-**Bucket C** (ask the PO, the default), **Leftover** (cite the Jira edit that explicitly excludes it), or **Agrees**.
+Each row is one grill decision; Bloomreach-driven copy (headings, intros, button labels, help lines) is one grouped row per story,
+because editors set that copy per market and the code only needs a UK English fallback. `Recommended` is "AC wins" unless the AC is
+silent. `Disposition` starts as **Discuss** and the grill sets it to **AC wins**, **Build as indicative**, **Leave out**,
+**Routed to Product** (only when the developer says so), or **Agrees**.
 
-| Story | Element | Jira text says (AC saved at) | Design v`<version>` shows (linked at) | Disposition |
-| :--- | :--- | :--- | :--- | :--- |
-| `<BS-XXXX>` | `<Phone>` | `<"starts with the storefront code" (2026-10-09 16:53)>` | `<plain input, no code picker (2026-10-27 09:19)>` | Bucket C |
+| Story | Element | Jira text says (AC saved at) | Design v`<version>` shows (linked at) | Recommended | Disposition |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `<BS-XXXX>` | `<Phone>` | `<"starts with the storefront code" (2026-10-09 16:53)>` | `<plain input, no code picker (2026-10-27 09:19)>` | AC wins | `<Discuss, or AC wins (developer, YYYY-MM-DD)>` |

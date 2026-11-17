@@ -486,9 +486,9 @@ function computeRecommendedAction(manifest) {
       slashCommand: `/sync-ticket ${id}`,
       secondaryCommand: `/teach-me ${id}`,
       model: manifest.recommendedModel || 'Tier Standard',
-      label: 'Epic prototype changed: run the design pass and sync',
+      label: 'Epic prototype changed: grill the changed screens',
       guidance:
-        'The epic links a prototype this story has not read, or the prototype file changed. Run /sync-ticket, which re-reads the design inventory, before the next step.',
+        'The epic links a prototype this story has not read, or the prototype file changed. The prototype is indicative and blocks nothing; run /sync-ticket to read the new version and decide each difference from the acceptance criteria with the developer.',
     };
   }
   const devopsGate = devopsAction(manifest);

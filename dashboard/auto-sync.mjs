@@ -650,7 +650,7 @@ async function runAutoSyncOnce({ manual, guard, log, onStatus }) {
       const checked = await guard(() => runCheck({ ticketIds: confirmIds, cfgOverrides }));
       if (checked.errors?.length) log(`confirm read: ${checked.errors.length} error(s)`);
     }
-    // Prototype drift goes to the bell for the developer. No unattended agent runs the design pass.
+    // Prototype drift goes to the bell for the developer as a heads-up. No unattended agent runs the design pass or the developer grill.
     if (!process.env.BROMPTON_TEST_PROBE_JSON) {
       try {
         const proto = await checkPrototypes({ workDir: workDir() });
