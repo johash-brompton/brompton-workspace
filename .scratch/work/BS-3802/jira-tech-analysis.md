@@ -37,7 +37,7 @@
 - **hasAttribute**, *useStoreFinder*, `sf_results`, and `sf_selectedBikeType` will have to be maintained as-is
 
 ### components\brompton\molecules\TestRideModelField\TestRideModelField.vue
-- A new component should show **formatModelInterest** on the closed button
+- A new component should show the help line "Select all that interest you." above a closed button that shows **formatModelInterest**
 - The open panel should list an Any model checkbox, then the Standard group and the Electric group, with every checkbox enabled
 
 ### tests\unit\composables\useTestRideModel\modelInterest.spec.ts
@@ -51,7 +51,7 @@
   - A shop with `Test_Ride__c` `false`, or with only C Line, is dropped
 
 ### components\brompton\molecules\TestRideModelField\TestRideModelField.spec.ts
-- A test can be added that checks a mount with no query shows Any model, the Standard and Electric headings, and nine enabled line checkboxes
+- A test can be added that checks a mount with no query shows the help line once above the button, Any model, the Standard and Electric headings, and nine enabled line checkboxes
 - A test can be added that checks the module does not import *useStoreFinder*, **StoreFinderBTRF**, or **getFilteredStores**
 ````
 

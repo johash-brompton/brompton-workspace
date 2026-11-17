@@ -13,8 +13,8 @@
   ],
   "verifiedCommit": "brompton-vsf dev @ 0a068e28 (re-checked at 724f0182 and 5c262cf7)",
   "requirementsSummary": {
-    "total": 7,
-    "green": 7,
+    "total": 8,
+    "green": 8,
     "red": 0
   },
   "openPoQuestionsCount": 0,
@@ -26,7 +26,7 @@
     "BS-3801"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-11-11",
+  "lastUpdated": "2026-11-18",
   "artifacts": {
     "brief": ".scratch/work/BS-3802/brief.md",
     "poQuestions": ".scratch/work/BS-3802/po-questions.md",
@@ -62,7 +62,7 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-11-11T17:08:51.648Z",
-    "lastCheckedAt": "2026-11-11T17:30:46.609Z",
+    "lastCheckedAt": "2026-11-17T22:30:23.173Z",
     "stale": false,
     "pendingChanges": [],
     "fieldsHashVersion": 2
@@ -74,8 +74,8 @@
   "consumes": [
     {
       "contract": "BS-3801#C1",
-      "hash": "44dad9d7cd7a",
-      "ackedAt": "2026-11-11"
+      "hash": "dd1d28d1671a",
+      "ackedAt": "2026-11-17"
     },
     {
       "contract": "BS-3803#C1",
