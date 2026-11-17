@@ -9,7 +9,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 -->
 # `<TICKET-ID>`: `<Story Title>` (Colleague Refinement Brief)
 
-> **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
+> **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira; developer grill before the brief)`
 > **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT | CLOSED>` (`<X>` GREEN / `<Y>` RED Requirements)
 > **Jira**: [`<TICKET-ID>`](https://brompton.atlassian.net/browse/<TICKET-ID>) | **Parent Epic**: [`<EPIC-ID>`](https://brompton.atlassian.net/browse/<EPIC-ID>)
 > **Verified Codebase**: `<repo>` branch `<branch>` @ `<commit-sha>` (`YYYY-MM-DD`)
@@ -65,14 +65,14 @@ flowchart LR
 
 > **Epistemic Separation Rule**:
 > - **Requested Behavior (Literal AC)**: Exact story wording, with the time the AC was saved when it matters.
-> - **Design (prototype v`<version>`)**: What the current prototype shows for this row, copied from the design inventory (label, required or optional, copy). Equal standing with the AC. Where the two differ, the row is `RED` and the difference is a Bucket C question unless a Jira edit explicitly excludes the screen. Write `Not shown` when the prototype has no such element.
+> - **Design (prototype v`<version>`, indicative)**: What the current prototype shows for this row, copied from the design inventory (label, required or optional, copy). The AC is the requirement; the prototype only guides layout, order and flow where the AC is silent. Where the two differ, the developer decides in the grill (default: the AC wins) and the Working Fallback cell says `Decided by developer in grill, <date>`. The row turns `RED` with a Bucket B or C question only when the developer said Product must decide. Write `Not shown` when the prototype has no such element.
 > - **Current Codebase Reality**: Verified behavior at `<commit-sha>`.
 > - **Working Fallback / Colleague Recommendation**: Provisional engineering approach until Product confirms.
 
 | # | Requested Behavior (Literal AC) | Design (prototype v`<version>`) | Current Codebase Reality | Technical Feasibility | Blast Radius & Shared Callers | Working Fallback / Recommendation | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **AC1** | ... | ... | ... | ... | ... | ... | `GREEN` / `RED` |
-| **D1** | *(no AC; the design shows it)* | ... | ... | ... | ... | ... | `RED` |
+| **D1** | *(no AC; the design shows it)* | ... | ... | ... | ... | *Build as indicative or leave out: decided by developer in grill, <date>* | `GREEN` |
 
 ---
 
@@ -80,6 +80,7 @@ flowchart LR
 
 ### Bucket A: Straightforward & Settled
 - **Settled Item 1**: *Explanation + exact Jira field edit timestamp / comment / code citation. A claim reused from a sibling brief also cites the original source you re-read (Jira field, inventory row, or code line).*
+- **Grill Decision 1**: *What the AC and the prototype (indicative) each show, what the developer chose, and "Decided by developer in grill, <date>" with the `grill-log.md` decision ID.*
 
 ### Bucket B: Technical Feasibility Mismatches (Escalated in `po-questions.md`)
 - **Gap 1**: *Why the current API cannot do what the literal AC states + our recommended plain-English fallback.*

@@ -8,6 +8,9 @@
 //   1. the prototype URL the epic links now (jiraSync.epicPrototypeUrls, kept by dashboard/jira-sync.mjs), and
 //   2. a fresh hash of the prototype file at the stored URL (a file edited in place keeps its URL).
 // Jira text hashes never move when Product publishes a new prototype at a new or the same URL (BS-3798, v1.8).
+// The prototype is indicative, not a requirement (.cursor/rules/02-ba-triage-discipline.mdc), so prototypeSync is a
+// heads-up: it does not stop /refine-story, /technical-analysis or /implement-ticket. It prompts a design pass and a
+// developer grill on the changed screens, and `ack` refuses until the inventory records the new hash.
 //
 // Usage:
 //   node scripts/check-prototype.mjs hash <url>          print the version and content hash of one prototype file

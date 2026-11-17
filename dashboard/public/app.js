@@ -1351,7 +1351,8 @@ const NEXT_STEP_ICON =
 
 function nextActionTone(m) {
   if (m.jiraSync?.lastError && m.jiraSync?.stale !== true) return 'red';
-  if (m.jiraSync?.stale === true || m.siblingSync?.stale === true || m.prototypeSync?.stale === true || m.workflowStage === 'BLOCKED_ON_PO') return 'amber';
+  // A prototype change is a heads-up (the prototype is indicative), so it keeps the default tone.
+  if (m.jiraSync?.stale === true || m.siblingSync?.stale === true || m.workflowStage === 'BLOCKED_ON_PO') return 'amber';
   if (m.devopsStatus === 'ask') return 'amber';
   if (m.workflowStage === 'IN_REVIEW' && m.seniorReview?.verdict === 'BLOCKED') return 'amber';
   return 'blue';

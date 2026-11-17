@@ -1,11 +1,13 @@
 ---
 name: grill-ticket
-description: Interviews the developer about a Jira story's open decisions in Scout Mode, one question at a time with a recommended answer, before or alongside /refine-story. Looks up facts itself, asks only for decisions, refuses to record a vague answer until the developer confirms a concrete reading, routes Product-only decisions to po-questions.md, and drafts glossary entries and provisional ADRs for the developer to confirm. Use when the user invokes /grill-ticket or /grill, or asks to be grilled or interviewed about a ticket.
+description: Interviews the developer about a Jira story's open decisions in Scout Mode, one question at a time with a recommended answer, before or alongside /refine-story. Its sections 3-6 and 9 are also the developer grill step inside /refine-story and /technical-analysis. Looks up facts itself, asks only for decisions, refuses to record a vague answer until the developer confirms a concrete reading, routes Product-only decisions to po-questions.md, and drafts glossary entries and provisional ADRs for the developer to confirm. Use when the user invokes /grill-ticket or /grill, or asks to be grilled or interviewed about a ticket.
 ---
 
 # `/grill-ticket` — One-Question-at-a-Time Ticket Interview
 
 Walks the developer through the decisions a ticket raises, one question per turn, until no open decision is left and the developer confirms shared understanding. Adapted from the `grilling` and `domain-modeling` skills in `mattpocock/skills` (see `.scratch/work/_workflow/aihero-skills-adoption-proposal.md`). Scout Mode: product repositories and Jira are read-only, and writes go only to `.scratch/work/<TICKET-ID>/` and `.wiki/`.
+
+This file is the one interview engine in the workspace. `/refine-story` and `/technical-analysis` run sections 3-6 and 9 as their developer grill step instead of keeping their own copy.
 
 ## 1. Model Fit Banner
 Output this banner first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout (Interview; writes only to .scratch/work/ and .wiki/)`. For an Epic, use Tier Deep.
@@ -15,7 +17,7 @@ Output this banner first: `🎯 Model Fit: Tier Standard | Operating Mode: Scout
 Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
 - [ ] Step 0 (Gates): Run the Jira drift gate and the sibling contract check exactly as `/refine-story` Step 0 does, and the Repo Freshness Gate (`AGENTS.md` §2 rule 5). A stale ticket routes to `/sync-ticket` before any question
-- [ ] Step 1: Read the Jira ticket, parent Epic, edit history, and comments (read-only), `.wiki/INDEX.md`, `.wiki/domain/GLOSSARY.md`, and any existing `brief.md`, `po-questions.md`, and `grill-log.md` in `.scratch/work/<TICKET-ID>/`. When the epic links a prototype, read its design inventory (`/refine-story` Step 1b; run that step first if none exists for the current version): what the design shows is a requirement fact, not a question, and a design-vs-AC disagreement is a Product decision to route. Re-read the code under any `> [!unverified]` or `> [!contradicted]` callout in `.wiki/` before relying on that claim. Ticket ids and system names in page properties are Obsidian wikilinks (`"[[BS-3800]]"`, `"[[Randem Retail]]"`), and the generated notes `.wiki/tickets/<TICKET-ID>.md` and `.wiki/systems/<Name>.md` only summarise the manifest and `systems.json`, so open those before citing them.
+- [ ] Step 1: Read the Jira ticket, parent Epic, edit history, and comments (read-only), `.wiki/INDEX.md`, `.wiki/domain/GLOSSARY.md`, and any existing `brief.md`, `po-questions.md`, and `grill-log.md` in `.scratch/work/<TICKET-ID>/`. When the epic links a prototype, read its design inventory (`/refine-story` Step 1b; run that step first if none exists for the current version): the acceptance criteria are the requirement and the prototype is indicative, so every difference in the inventory's section 3 becomes a developer decision under section 3a. Re-read the code under any `> [!unverified]` or `> [!contradicted]` callout in `.wiki/` before relying on that claim. Ticket ids and system names in page properties are Obsidian wikilinks (`"[[BS-3800]]"`, `"[[Randem Retail]]"`), and the generated notes `.wiki/tickets/<TICKET-ID>.md` and `.wiki/systems/<Name>.md` only summarise the manifest and `systems.json`, so open those before citing them.
 - [ ] Step 2: Delegate recon to the `codebase-navigator` subagent and the candidate list to the `ba-refinement-analyst` subagent (`AGENTS.md` §2 rule 8). Everything the ladder settles (rungs 1-6) is Bucket A and is never asked
 - [ ] Step 3: Build the decision tree in `grill-log.md` (section 3): every open decision, what it depends on, and who owns it (Developer or Product)
 - [ ] Step 4: Ask one question per turn (section 4), verify the answer (section 5), record it, and recompute what can be asked next
@@ -26,16 +28,29 @@ Track this checklist with the todo tool; do not print it in the reply:
 
 ## 3. The Decision Tree (`grill-log.md`)
 
-Keep the state in `.scratch/work/<TICKET-ID>/grill-log.md` so a session can stop and resume. Create the folder if it does not exist. The file has four parts, in this order:
+Keep the state in `.scratch/work/<TICKET-ID>/grill-log.md` so a session can stop and resume. Create the folder if it does not exist. The file has four parts, in this order, plus a fifth from section 3b when a headless run left decisions pending:
 
 1. A header: ticket ID, date, and the `Verified Codebase` SHAs from Step 0.
 2. **Open decisions**: one row per decision with an ID (`D1`, `D2`, …), a one-line title, `Depends on` (decision IDs or `—`), and `Owner` (`Developer` or `Product`).
-3. **Settled decisions**: per ID, the question as asked, the developer's answer in their own words, the confirmed reading (section 5), where it was recorded, and the date.
+3. **Settled decisions**: per ID, the question as asked, the developer's answer in their own words, the confirmed reading (section 5), where it was recorded, the date, and which run asked it (`/grill-ticket`, `/refine-story` or `/technical-analysis`). A decision settled from the docs instead of the developer cites the page or file.
 4. **Routed to Product**: per ID, the Bucket (B or C), the developer's recommended fallback, and the reason Product must decide.
 
 A decision is askable when everything in its `Depends on` column is settled or routed. Ask the askable decision that blocks the most others first; on a tie, ask the one that turns a requirement `RED`.
 
-**Who owns a decision.** The developer can settle implementation scope, technical approach, test strategy, and which existing pattern to follow. A question about what the customer sees, which markets get it, or which of two conflicting requirements wins is owned by Product. Still ask the developer about it, because their answer becomes the Recommended Fallback, but record it under **Routed to Product**, never as settled. A developer's answer is never written down as a Product confirmation (`AGENTS.md` §1.2, Strict Epistemic Separation).
+**Who owns a decision.** The developer can settle implementation scope, technical approach, test strategy, which existing pattern to follow, and every mismatch between the acceptance criteria and the prototype (section 3a). A question about what the customer sees, which markets get it, or which of two conflicting requirements wins is owned by Product. Still ask the developer about it, because their answer becomes the Recommended Fallback, but record it under **Routed to Product**, never as settled. A developer's answer is never written down as a Product confirmation (`AGENTS.md` §1.2, Strict Epistemic Separation).
+
+### 3a. Acceptance criteria vs. prototype
+
+The acceptance criteria, Feature Descriptions and Jira comments (newest edit wins) are the requirement, and QA tests against them. The PO's prototype gives the team an idea of the design; it is not a finished design (`.cursor/rules/02-ba-triage-discipline.mdc`). So:
+
+- Each row of the design inventory's section 3 ("Differences to discuss with the developer") that this story owns is one decision with `Owner` `Developer`. The recommended answer is "the criteria win" unless the criteria are silent, in which case it is "follow the prototype (indicative)".
+- Never settle a mismatch silently, and never route one to Product on your own. It goes under **Routed to Product** only when the developer says Product must decide, with the developer's answer as the fallback.
+- **Bloomreach copy is one item.** Headings, intro sentences, button labels and help lines on a page whose copy comes from Bloomreach (the VSF config document or the CMS, set by editors per market) are editor content, not code requirements. Ask about them as one grouped decision ("these wording differences are editor content; the code keeps a UK English fallback of <list>"), never one question per string.
+- An element only the prototype shows, with no criterion behind it, is asked as "build it as indicative, or leave it out?", recommended answer by what the criteria imply.
+
+### 3b. Pending decisions (headless runs)
+
+A run with nobody to answer (dashboard auto-sync, a dashboard bot run, any `BROMPTON_RUN_MODE=scout` run started without a chat) cannot grill. It still builds the tree, writes each open decision with its recommended answer to a fifth part of `grill-log.md`, **Pending (no developer present)**, and settles none of them. It writes no requirement from a pending decision: the brief row stays on the criteria with "Pending developer grill" in its fallback cell. The next interactive run asks the pending decisions first.
 
 ## 4. One Question per Turn
 
@@ -53,6 +68,7 @@ Reply **yes** to accept, give your own answer, or say **don't know**.
 
 - Word the question so that **yes** accepts the recommendation.
 - Facts are your job. If a question needs something the code, Jira, or `.wiki/` can answer, delegate the lookup to `codebase-navigator` and ask a different askable question meanwhile. Never ask the developer to look something up.
+- **Check against the docs before asking.** Test each candidate question against `.wiki/domain/GLOSSARY.md`, `.wiki/decisions/` (ADRs), the relevant `.wiki/domain/` and `.wiki/invariants/` pages, the epic's sibling grill logs, and the code at the SHA in the header (ladder rungs 1-6). If one of them answers it, record the answer as settled with that citation, re-read at its source first (`AGENTS.md` §2 rule 5 wiki trust gate), and do not ask. When the developer's answer contradicts a glossary entry or an ADR, say so in the next turn.
 - Do not stack questions, add a second question as a footnote, or ask "anything else?" before the tree is empty.
 - During this skill, each turn is one question in this shape instead of the status report in `AGENTS.md` §1.3.
 
@@ -85,8 +101,19 @@ Record each confirmed answer in `grill-log.md` before asking the next question.
 4. Append a `query-fileback` entry to `.wiki/LOG.md` when a glossary entry or ADR was written.
 
 ## 8. Negative Constraints
+- Never route an acceptance-criteria-vs-prototype mismatch to Product unless the developer said Product must decide.
+- Never settle a decision in a headless run; write it under **Pending**.
 - Never write to Jira, and never edit a product repository.
 - Never record a vague answer, and never record a Product-owned answer as settled.
 - Never ask a question that rungs 1-6 of the ladder can answer.
 - Never write a glossary entry or an ADR that the developer has not confirmed word for word.
 - `grill-log.md` keeps the developer's answers as they gave them. The Humanizer does not rewrite it.
+
+## 9. Embedded Use from `/refine-story` and `/technical-analysis`
+
+Both skills call this engine at a fixed point, with the same rules and the same `grill-log.md`. Decision IDs continue from the existing log, so one ticket keeps one log across all three skills.
+
+- **Inputs they pass**: the ticket's open-decision candidates from recon and the `ba-refinement-analyst` report, the design inventory rows for this story, and (from `/technical-analysis`) approach choices, the planned `### Cross-story contracts` rows, and any inventory row added since the brief's `Design Source`.
+- **What runs**: sections 3 to 6 here, with section 3a for every mismatch and 3b in a headless run. Skip this skill's Steps 0-2 (the caller already ran its gates and recon) and section 7 (the caller writes the documents).
+- **When the tree is empty**: post the section 7.1 summary, get the developer's confirmation, then return to the caller's next step. The caller records each answer as `Decided by developer in grill, <date>` and each routed one as its Bucket B or C question.
+- **Nothing to ask**: when every candidate is settled by the docs or the ladder, say so in one line (`Grill: 0 questions, <n> settled from docs`) and continue.
