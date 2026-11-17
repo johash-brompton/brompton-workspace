@@ -15,6 +15,7 @@
 - This file is created by BS-3801, so these changes land once that story, BS-3802, BS-3803, and BS-3812 are merged.
 - **TestRideRequestContact** should be mounted inside `#test-ride-contact`, under the section heading the page already renders
 - The `#test-ride-submit` click should call the contact section's submit handler through a component ref, because BS-3801 keeps that button as the last child of the page root
+- `#test-ride-submit` should be disabled only while a request is being sent, because the customer has to be able to press it on an incomplete form to see the highlighted fields
 - The BS-3802 model field, the BS-3803 shop selection, and `#test-ride-submit` as the last child of the page root will have to be maintained as-is
 
 ### integrations\src\testRide\testRideService.ts
@@ -54,6 +55,9 @@
 - A test can be added that checks the terms link opens **SfModal** with `termsSheetBody`, and an empty body opens an empty panel with *useLogger* mocked
 - A test can be added that checks a valid send passes `C Line, Electric C Line` as `bikeType`
 - A manual check is needed in a browser that the store-page test-ride overlay still sends with its date and time fields
+
+### pages\TestRide\TestRide.spec.ts
+- A test can be added to the page spec BS-3801 creates that checks `#test-ride-submit` has no `disabled` attribute on an empty form and gets it only while a request is being sent
 ````
 
 ---
