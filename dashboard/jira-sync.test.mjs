@@ -12,6 +12,7 @@ import {
   acquireLock,
   buildFingerprintFromMcpPayload,
   checkTicketWithLive,
+  CollectorReplyError,
   diffFingerprint,
   isUsableFingerprint,
   listCheckableTicketIds,
@@ -266,6 +267,38 @@ test('trailing prose after a result JSON is rejected', () => {
 test('a reply that is not JSON names the parse error and the end of the reply', () => {
   const envelope = JSON.stringify({ result: '{"tickets": {"BS-3804": {"summary": "bad \\[ escape"}}}' });
   assert.throws(() => parseAgentMcpPayload(envelope), /not the collector JSON: .*escaped character.*reply ends/);
+});
+
+test('a collector reply wrapped in one ```json fence is read (2026-11-18 failure shape)', () => {
+  const inner = JSON.stringify({
+    cloudId: '4dac0c69-521a-4d56-9afc-653c1cc2f59f',
+    tickets: {
+      'BS-3801': {
+        issueUpdated: '2026-11-11T07:41:40.656+0000',
+        summary: 'Request page',
+        description: 'Uses ``` inside markdown',
+        acceptanceCriteria: 'h3. Reference\nPrototype: Test ride visibility v1.4 (mobile)',
+        storyNotes: null,
+        comments: [],
+      },
+    },
+    epics: {},
+  });
+  const tagged = JSON.stringify({ result: '```json\n' + inner + '\n```', total_cost_usd: 0.004 });
+  assert.equal(parseAgentMcpPayload(tagged).tickets['BS-3801'].issueUpdated, '2026-11-11T07:41:40.656+0000');
+  const bare = JSON.stringify({ result: '```\r\n' + inner + '\r\n```\n' });
+  assert.equal(parseAgentMcpPayload(bare).tickets['BS-3801'].summary, 'Request page');
+});
+
+test('a fence that does not wrap the whole collector reply still fails loudly', () => {
+  const inner = '{"tickets":{"BS-1":{"summary":"x"}}}';
+  for (const result of [
+    '```json\n' + inner + '\n```\n\nI could not read Jira.',
+    '```yaml\n' + inner + '\n```',
+    '```json\nnot json at all\n```',
+  ]) {
+    assert.throws(() => parseAgentMcpPayload(JSON.stringify({ result })), CollectorReplyError, result);
+  }
 });
 
 function goodStdout() {

@@ -307,10 +307,18 @@ export class CollectorReplyError extends Error {
  * Parses the collector JSON from a CLI result string. The model sometimes narrates its
  * reads first, so a JSON object that starts a line and runs to the end is accepted.
  * Text after the JSON still fails, because a closing remark can contradict the data.
+ * One Markdown code fence around the whole reply (```json or a bare ```) is removed first,
+ * because the model sometimes wraps its answer despite the prompt. Only a fence that both
+ * opens and closes the reply is removed; anything else still has to parse as JSON.
  * The error names which of the two happened and quotes the end of the reply.
  */
+export function unwrapCodeFence(text) {
+  const m = text.match(/^```(?:json)?[ \t]*\r?\n([\s\S]*)\n[ \t]*```$/i);
+  return m ? m[1].trim() : text;
+}
+
 function parseResultText(result) {
-  const text = result.trim();
+  const text = unwrapCodeFence(result.trim());
   const starts = [0];
   for (let i = text.indexOf('\n{'); i !== -1; i = text.indexOf('\n{', i + 1)) starts.push(i + 1);
   let firstError = null;
