@@ -18,18 +18,22 @@ Always output this banner first:
 
 Track this checklist with the todo tool; do not print it in the reply:
 ```markdown
-- [ ] Step 0 (Jira Drift Gate): If `.scratch/work/<TICKET-ID>/` already holds refined artifacts, STOP regenerating. Check `manifest.json` `jiraSync.stale` (or run `node dashboard/jira-sync.mjs check <TICKET-ID>`). When Jira changed, or `node scripts/check-contracts.mjs check <TICKET-ID>` reports a sibling change, show the alert and route to `/sync-ticket <TICKET-ID>` instead of rebuilding from scratch.
+- [ ] Step 0 (Jira Drift Gate): If `.scratch/work/<TICKET-ID>/` already holds refined artifacts, STOP regenerating. Check `manifest.json` `jiraSync.stale` (or run `node dashboard/jira-sync.mjs check <TICKET-ID>`). When Jira changed, or `node scripts/check-contracts.mjs check <TICKET-ID>` reports a sibling change, or `manifest.json` `prototypeSync.stale` is true, show the alert and route to `/sync-ticket <TICKET-ID>` instead of rebuilding from scratch.
 - [ ] Step 0b (Repo Freshness Gate): Follow `AGENTS.md` §2 rule 5: `git fetch --all --prune` in each repo you cite, compare `HEAD` with `origin/dev` (or `origin/development`), record both SHAs in the `Verified Codebase` header, and re-read any `.wiki/` citation whose `Verified Commit` is behind.
 - [ ] Step 1: Read Jira ticket, parent Epic (`Feature Descriptions` vs `Story Description`), edit history timestamps, and comments (Read-Only). If `.scratch/work/<TICKET-ID>/grill-log.md` exists from `/grill-ticket`, read it too
+- [ ] Step 1b (Design pass, once per epic per prototype version): Find every prototype link in the epic `Feature Descriptions` (`extractPrototypeLinks` in `scripts/check-prototype.mjs`); the newest version is current unless Jira marks it withdrawn. Record from the Feature Descriptions changelog when the epic started linking it. If `.scratch/work/<EPIC-ID>/design-inventory-v<version>.md` exists and its `Content hash` equals `node scripts/check-prototype.mjs hash <url>`, reuse it. Otherwise open the prototype in a browser, click through every screen and state, fetch the HTML for ids and copy, and write the inventory from `_templates/design-inventory.template.md` (fields, labels, required or optional, visible copy, changes from the previous version). Then add this story's rows to its section 3 (design vs. AC, both timestamps). No browser available: say so loudly (rule 7), inventory from the fetched HTML, and mark the header `How read: HTML only`. No prototype linked: write `Design Source: None linked` in the brief and skip
 - [ ] Step 2: Consult `.wiki/INDEX.md`, then delegate recon to the `codebase-navigator` subagent (`AGENTS.md` §2 rule 8; Graphify query first when `.wiki/` lacks the file and lines) + JIT file-back to `.wiki/`
-- [ ] Step 3: Delegate to the `ba-refinement-analyst` subagent (`AGENTS.md` §2 rule 8) for the 7-Rung Resolution Ladder & 3-Bucket Scenario Triage. Pass it `grill-log.md` when present: a settled developer decision is not raised again and goes into `brief.md` as `Decided by developer in /grill-ticket, <date>`, and a decision routed to Product becomes its Bucket B or C question with the developer's fallback
+- [ ] Step 3: Delegate to the `ba-refinement-analyst` subagent (`AGENTS.md` §2 rule 8) for the 7-Rung Resolution Ladder & 3-Bucket Scenario Triage. Pass it the design inventory path from Step 1b. Pass it `grill-log.md` when present: a settled developer decision is not raised again and goes into `brief.md` as `Decided by developer in /grill-ticket, <date>`, and a decision routed to Product becomes its Bucket B or C question with the developer's fallback
 - [ ] Step 3b (DevOps ownership): Run `node scripts/devops-ownership.mjs check <repo> <path>...` on every file the brief plans to change. Each match becomes a row in the brief's `## 5. DevOps Handoff` section and the manifest `devops` block (`.wiki/invariants/devops-ownership.md`). Apply the content rules (`registry-host`, `sam-template-fields`, `new-env-var`) to the planned change, not just the path. Never set `askedOn` or `approvedBy` yourself
 - [ ] Step 4: Write `.scratch/work/<TICKET-ID>/brief.md` (using `_templates/brief.template.md`), then run the Humanizer pass on the prose of sections 1, 2, and 4
 - [ ] Step 5: Write `.scratch/work/<TICKET-ID>/po-questions.md` (using `_templates/po-questions.template.md`), then run the Humanizer pass on the copy fence only
-- [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`), including `openPoQuestionsCount`. Artifact paths are workspace-relative (`.scratch/work/<TICKET-ID>/brief.md`), never a bare file name
+- [ ] Step 6: Write/Update `.scratch/work/<TICKET-ID>/manifest.json` (using `_templates/manifest.schema.json`), including `openPoQuestionsCount` and, when Step 1b ran, `prototype` (`url`, `version`, `linkedOnEpicAt`, `inventory`). Artifact paths are workspace-relative (`.scratch/work/<TICKET-ID>/brief.md`), never a bare file name
 - [ ] Step 6b: Run `node scripts/audit-po-questions.mjs <TICKET-ID>` and `node scripts/audit-prose-tells.mjs <TICKET-ID>`. Resolve every error before the Jira baseline, and read each tell warning
-- [ ] Step 7: Baseline the Jira state: run `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later edits and comments raise a notification (requires Cursor CLI + read-only Atlassian MCP; if unavailable, say so in the report)
+- [ ] Step 7: Baseline the Jira state: run `node dashboard/jira-sync.mjs ack <TICKET-ID>` so later edits and comments raise a notification (requires Cursor CLI + read-only Atlassian MCP; if unavailable, say so in the report). When Step 1b ran, also run `node scripts/check-prototype.mjs ack <TICKET-ID>`: it stores the prototype hash and refuses until the inventory records that hash
 ```
+
+### Rung 1 reuse needs a source check
+The History & Sibling Check (`AGENTS.md` §3, rung 1) may find the answer in a sibling brief. A sibling brief locates evidence; it is not evidence. Before a sibling's claim reaches a requirement row or a Bucket A item, re-read it at the place the sibling took it from (the Jira field and its edit time, the design inventory row, or the code line at the SHA you record) and cite that place. If the sibling cites nothing, or its source now says something else, treat the claim as unknown and climb the ladder again. BS-3812 copied "no message" from BS-3804, and BS-3804 had never opened prototype v1.8, which shows an optional Message field.
 
 ---
 
@@ -38,13 +42,13 @@ Track this checklist with the todo tool; do not print it in the reply:
 Before placing any question in `po-questions.md`, pass every ambiguity through the **Ponytail 7-Rung Resolution Ladder**:
 
 1. **Bucket A — Straightforward & Auto-Resolved (DO NOT ASK PO)**:
-   - Resolved by newer Jira field edits (e.g., `Feature Descriptions` dropping an assumption, or a struck-through scenario on a child story), explicit Epic out-of-scope rules overriding prototype leftovers, or existing Brompton codebase conventions.
+   - Resolved by newer Jira field edits (e.g., `Feature Descriptions` dropping an assumption, or a struck-through scenario on a child story), a Jira edit that explicitly excludes a prototype screen (cite it), or existing Brompton codebase conventions. The current prototype version is a requirement source equal to the AC, and its link date sits on the same newest-edit-wins timeline. A disagreement between it and the AC is never Bucket A.
    - Record these in `brief.md` under **"Bucket A: Straightforward & Settled — No PO Action Needed"** with exact timestamps and code citations so the developer can answer if anyone asks in refinement.
 2. **Bucket B — Technical Feasibility / Code Reality Mismatch (ASK PO WITH FALLBACK)**:
    - The story assumes an API, field, or write-back capability that does not exist (e.g., `BS-3799` assuming a country-wide Salesforce store API when `brompton-vsf` calls Randem `GET /distance/nearby` with a 300-mile radius, or assuming the website can write missing store emails back to Salesforce).
    - Mark the requirement `RED` in `brief.md`, explain the code reality in plain English, and draft a non-technical question + **Recommended Fallback** in `po-questions.md`.
 3. **Bucket C — True Business / Customer Experience Contradiction (ASK PO AS EITHER/OR)**:
-   - Two active requirements conflict on customer experience (e.g., `BS-3800` AC2 changing `/find-a-store` sorting vs. the story note saved the same minute saying *"This should not change current store finder behaviour"*).
+   - Two active requirements conflict on customer experience (e.g., `BS-3800` AC2 changing `/find-a-store` sorting vs. the story note saved the same minute saying *"This should not change current store finder behaviour"*, or `BS-3804` AC saved 9 Oct requiring a phone country code while prototype v1.8, linked 27 Oct, removed the picker).
    - Mark the requirement `RED` in `brief.md` and draft a crisp **Reading A vs. Reading B** question + **Recommended Fallback** in `po-questions.md`.
 
 ---
@@ -56,7 +60,7 @@ Always read the templates in `.scratch/work/_templates/` first and generate:
    - Plain-English Colleague Walkthrough (zero unexplained jargon, no telegraphic fragments).
    - Embedded Mermaid flow diagram + key existing code snippets (no manual file hunting required).
    - **"How to Defend This in Refinement" (3-Minute Mental Model)**: Core pitch, why this surgical approach beats alternatives, system invariants protected, and ready answers to likely senior dev/PO questions.
-   - **Requirements Feasibility & Blast-Radius Matrix** (`GREEN` vs `RED` status per AC, keeping Requested Behavior, Code Reality, and Working Fallbacks strictly separated).
+   - **Requirements Feasibility & Blast-Radius Matrix** (`GREEN` vs `RED` status per AC, keeping Requested Behavior, Design (prototype vX), Code Reality, and Working Fallbacks strictly separated). An element the design shows and no AC covers gets its own `D<n>` row.
    - **Bucket A Settled Log** (with Jira edit timestamp & code evidence).
 2. **`po-questions.md`**:
    - A fenced `markdown` copy-paste block containing **only** Bucket B and Bucket C questions written in clear, customer-focused plain English (zero code filenames or internal jargon).

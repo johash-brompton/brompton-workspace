@@ -280,21 +280,27 @@ function parseBriefSections(briefMarkdown = '') {
     .filter((l) => l.startsWith('|') && l.endsWith('|'));
 
   if (tableLines.length >= 3) {
+    // Briefs written after the prototype-as-requirement change carry a "Design (prototype vX)" column after the
+    // literal AC. Older briefs have seven cells. Status is always the last cell.
+    const header = tableLines[0].slice(1, -1).split('|').map((c) => c.trim());
+    const designCol = header.findIndex((h) => /^design\b/i.test(h.replace(/\*\*/g, '')));
+    const shift = designCol === 2 ? 1 : 0;
     for (let i = 2; i < tableLines.length; i++) {
       const cells = tableLines[i]
         .slice(1, -1)
         .split('|')
         .map((c) => c.trim());
-      if (cells.length >= 7) {
-        const statusRaw = cells[6] || '';
+      if (cells.length >= 7 + shift) {
+        const statusRaw = cells[6 + shift] || '';
         const isGreen = /GREEN/i.test(statusRaw) && !/RED/i.test(statusRaw.split('GREEN')[0]);
         matrixRows.push({
           id: cells[0].replace(/\*\*/g, '').trim(),
           requestedBehavior: cells[1],
-          codebaseReality: cells[2],
-          technicalFeasibility: cells[3],
-          blastRadius: cells[4],
-          workingFallback: cells[5],
+          ...(shift ? { designBehavior: cells[2] } : {}),
+          codebaseReality: cells[2 + shift],
+          technicalFeasibility: cells[3 + shift],
+          blastRadius: cells[4 + shift],
+          workingFallback: cells[5 + shift],
           statusText: statusRaw.replace(/`/g, ''),
           statusColor: isGreen ? 'GREEN' : 'RED',
         });
@@ -473,6 +479,16 @@ function computeRecommendedAction(manifest) {
       model: manifest.recommendedModel || 'Tier Standard',
       label: 'Sibling story changed: sync the contract it provides',
       guidance: `${from.join(', ') || 'A sibling story'} changed a contract this story relies on. Run /sync-ticket before the next step.`,
+    };
+  }
+  if (manifest.prototypeSync?.stale === true) {
+    return {
+      slashCommand: `/sync-ticket ${id}`,
+      secondaryCommand: `/teach-me ${id}`,
+      model: manifest.recommendedModel || 'Tier Standard',
+      label: 'Epic prototype changed: run the design pass and sync',
+      guidance:
+        'The epic links a prototype this story has not read, or the prototype file changed. Run /sync-ticket, which re-reads the design inventory, before the next step.',
     };
   }
   const devopsGate = devopsAction(manifest);

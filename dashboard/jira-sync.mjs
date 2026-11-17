@@ -23,6 +23,7 @@ import {
   writeAtlassianMcpConfig,
 } from './claude-cli.mjs';
 import { stripBom } from './ticket-artifacts.mjs';
+import { checkPrototypes, extractPrototypeLinks } from '../scripts/check-prototype.mjs';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -238,6 +239,9 @@ export function buildFingerprintFromMcpPayload(ticketId, ticketRaw, epicRaw) {
     lastCommentUpdated: last ? last.updated : null,
     lastCommentPreview: last ? last.text : null,
     comments,
+    // Prototype links on the epic. Not part of the Jira diff: scripts/check-prototype.mjs compares them with
+    // each story's manifest.prototype baseline and raises prototypeSync.
+    ...(epicRaw ? { epicPrototypeUrls: extractPrototypeLinks(epicFeature) } : {}),
     fieldsHashVersion: FIELDS_HASH_VERSION,
     fieldsHash: {
       summary: fieldHash(ticketRaw.summary),
@@ -922,7 +926,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const id = rest.find((a) => /^BS-\d+$/i.test(a))?.toUpperCase() || null;
   try {
     let out;
-    if (cmd === 'check' && id) out = await runCheck({ ticketId: id });
+    if (cmd === 'check' && id) {
+      out = await runCheck({ ticketId: id });
+      // The epic links just read feed the prototype baseline check (a design change is not a Jira edit).
+      out.prototype = await checkPrototypes({ ids: [id] });
+    }
     else if (cmd === 'ack' && id) out = await acknowledgeTicket(id);
     else if (cmd === 'ack-local' && id) out = await acknowledgeLocal(id);
     else if (cmd === 'status') out = getCheckStatus();
