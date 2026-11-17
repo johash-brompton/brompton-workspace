@@ -3,7 +3,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 - `## 1.` (everything above it is the preamble), `## 2.`, `## 3.`, `## 4.`, and an optional `## 5.` for trailing sections
 - `### 2.1`, `### 2.2`, `### 2.3` inside section 2
 - `N. **Q:` question lines and the `- **Your Answer**:` prefix inside `### 2.3`
-- The section 3 matrix: a header row, a separator row, then rows of at least 7 `|` cells with `GREEN` or `RED` in the Status cell
+- The section 3 matrix: a header row, a separator row, then rows of at least 7 `|` cells with `GREEN` or `RED` in the Status cell. A third header starting `Design` (the prototype column) makes rows 8 cells; Status stays last
 - `### Bucket A`, `### Bucket B`, `### Bucket C`, in this order, inside section 4, each holding `- ` bullets (a lone `- None` bullet counts as zero)
 - An optional `## 5. DevOps Handoff` (table + one paragraph) when a planned file is DevOps-owned or shared; it renders with the trailing sections and its prose is humanized
 -->
@@ -13,6 +13,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 > **Status**: `<BLOCKED_ON_PO | READY_FOR_TECH_SPEC | READY_TO_IMPLEMENT | CLOSED>` (`<X>` GREEN / `<Y>` RED Requirements)
 > **Jira**: [`<TICKET-ID>`](https://brompton.atlassian.net/browse/<TICKET-ID>) | **Parent Epic**: [`<EPIC-ID>`](https://brompton.atlassian.net/browse/<EPIC-ID>)
 > **Verified Codebase**: `<repo>` branch `<branch>` @ `<commit-sha>` (`YYYY-MM-DD`)
+> **Design Source**: prototype v`<version>` @ `<content hash>`, linked on the epic `<YYYY-MM-DD HH:MM>` ([inventory](../<EPIC-ID>/design-inventory-v<version>.md)) | or `None linked`
 
 ---
 
@@ -63,21 +64,22 @@ flowchart LR
 ## 3. Requirements Feasibility & Blast-Radius Matrix
 
 > **Epistemic Separation Rule**:
-> - **Requested Behavior (Literal AC)**: Exact story wording.
+> - **Requested Behavior (Literal AC)**: Exact story wording, with the time the AC was saved when it matters.
+> - **Design (prototype v`<version>`)**: What the current prototype shows for this row, copied from the design inventory (label, required or optional, copy). Equal standing with the AC. Where the two differ, the row is `RED` and the difference is a Bucket C question unless a Jira edit explicitly excludes the screen. Write `Not shown` when the prototype has no such element.
 > - **Current Codebase Reality**: Verified behavior at `<commit-sha>`.
 > - **Working Fallback / Colleague Recommendation**: Provisional engineering approach until Product confirms.
 
-| # | Requested Behavior (Literal AC) | Current Codebase Reality | Technical Feasibility | Blast Radius & Shared Callers | Working Fallback / Recommendation | Status |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **AC1** | ... | ... | ... | ... | ... | `GREEN` / `RED` |
-| **AC2** | ... | ... | ... | ... | ... | `GREEN` / `RED` |
+| # | Requested Behavior (Literal AC) | Design (prototype v`<version>`) | Current Codebase Reality | Technical Feasibility | Blast Radius & Shared Callers | Working Fallback / Recommendation | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **AC1** | ... | ... | ... | ... | ... | ... | `GREEN` / `RED` |
+| **D1** | *(no AC; the design shows it)* | ... | ... | ... | ... | ... | `RED` |
 
 ---
 
 ## 4. 3-Bucket Scenario Triage Summary
 
 ### Bucket A: Straightforward & Settled
-- **Settled Item 1**: *Explanation + exact Jira field edit timestamp / comment / code citation.*
+- **Settled Item 1**: *Explanation + exact Jira field edit timestamp / comment / code citation. A claim reused from a sibling brief also cites the original source you re-read (Jira field, inventory row, or code line).*
 
 ### Bucket B: Technical Feasibility Mismatches (Escalated in `po-questions.md`)
 - **Gap 1**: *Why the current API cannot do what the literal AC states + our recommended plain-English fallback.*

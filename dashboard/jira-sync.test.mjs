@@ -605,3 +605,21 @@ test('ack refuses an empty payload and leaves a good baseline', async () => {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+test('the fingerprint keeps the epic prototype links so check-prototype can compare them, outside the Jira diff', () => {
+  const fp = buildFingerprintFromMcpPayload(
+    'BS-3812',
+    { issueUpdated: '2026-11-05T10:00:00.000+0000', summary: 'Copy keys', comments: [] },
+    {
+      epicUpdated: '2026-10-27T09:19:00.000+0000',
+      featureDescriptions:
+        'Prototype (DO NOT USE) https://bitmassive.github.io/mockups/online-booking-1.4.html#future/testride\nNew prototype - https://bitmassive.github.io/mockups/online-booking-1.8.html#future/testride',
+    }
+  );
+  assert.deepEqual(fp.epicPrototypeUrls, [
+    'https://bitmassive.github.io/mockups/online-booking-1.4.html',
+    'https://bitmassive.github.io/mockups/online-booking-1.8.html',
+  ]);
+  const noEpic = buildFingerprintFromMcpPayload('BS-1', { issueUpdated: 'x', summary: 's', comments: [] }, null);
+  assert.equal('epicPrototypeUrls' in noEpic, false);
+});

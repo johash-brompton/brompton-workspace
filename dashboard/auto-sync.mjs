@@ -40,6 +40,7 @@ import {
   sameInstant,
 } from './jira-sync.mjs';
 import { writeSiblingSync } from '../scripts/check-contracts.mjs';
+import { checkPrototypes } from '../scripts/check-prototype.mjs';
 import { stripBom } from './ticket-artifacts.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -648,6 +649,15 @@ async function runAutoSyncOnce({ manual, guard, log, onStatus }) {
     if (confirmIds.length) {
       const checked = await guard(() => runCheck({ ticketIds: confirmIds, cfgOverrides }));
       if (checked.errors?.length) log(`confirm read: ${checked.errors.length} error(s)`);
+    }
+    // Prototype drift goes to the bell for the developer. No unattended agent runs the design pass.
+    if (!process.env.BROMPTON_TEST_PROBE_JSON) {
+      try {
+        const proto = await checkPrototypes({ workDir: workDir() });
+        if (proto.stale.length) log(`prototype: ${proto.stale.length} story(ies) behind the epic prototype`);
+      } catch (err) {
+        log(`prototype check failed: ${err.message}`);
+      }
     }
 
     // Free triage first: finish what an interrupted run already synced, and clear changes that

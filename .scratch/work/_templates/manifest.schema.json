@@ -334,6 +334,40 @@
         }
       }
     },
+    "prototype": {
+      "type": ["object", "null"],
+      "description": "The epic prototype this ticket was refined against (/refine-story Step 1b). Written by the refinement with url, version, linkedOnEpicAt and inventory; contentHash and ackedAt come from node scripts/check-prototype.mjs ack <TICKET-ID>, which refuses until the inventory records that hash.",
+      "properties": {
+        "url": { "type": "string", "description": "Prototype file URL without its #fragment." },
+        "version": { "type": ["string", "null"], "description": "Version from the file name, for example 1.8." },
+        "contentHash": { "type": "string", "description": "First 16 hex characters of the SHA-256 of the fetched file." },
+        "linkedOnEpicAt": { "type": ["string", "null"], "description": "When the epic started linking this version (Jira changelog of Feature Descriptions). It sits on the same newest-edit-wins timeline as the AC edit times." },
+        "inventory": { "type": "string", "description": "Workspace-relative path of the shared design inventory, normally .scratch/work/<EPIC-ID>/design-inventory-v<version>.md." },
+        "ackedAt": { "type": "string" }
+      }
+    },
+    "prototypeSync": {
+      "type": ["object", "null"],
+      "description": "Written by scripts/check-prototype.mjs (run by jira-sync check and by the dashboard auto-sync). stale is true while the epic links a prototype this ticket has not read, links a newer version, or the file at the stored URL changed. Cleared by node scripts/check-prototype.mjs ack <TICKET-ID> after /sync-ticket.",
+      "properties": {
+        "stale": { "type": "boolean" },
+        "checkedAt": { "type": ["string", "null"] },
+        "lastError": { "type": "string" },
+        "pendingChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "summary"],
+            "properties": {
+              "type": { "type": "string", "enum": ["PROTOTYPE_NOT_READ", "PROTOTYPE_LINK_CHANGED", "PROTOTYPE_CONTENT_CHANGED"] },
+              "timestamp": { "type": ["string", "null"] },
+              "summary": { "type": "string" },
+              "recommendedTargets": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
     "jiraSync": {
       "type": ["object", "null"],
       "description": "Read-only Jira baseline snapshot and drift alert state for detecting story edits or new comments after refinement.",
@@ -354,6 +388,11 @@
             "storyNotes": { "type": ["string", "null"] },
             "epicFeatureDescriptions": { "type": ["string", "null"] }
           }
+        },
+        "epicPrototypeUrls": {
+          "type": "array",
+          "description": "Prototype links found in the parent epic Feature Descriptions at this read (fragment stripped). Not part of the Jira diff; scripts/check-prototype.mjs compares the newest one with manifest.prototype.url.",
+          "items": { "type": "string" }
         },
         "lastCheckedAt": { "type": ["string", "null"] },
         "stale": { "type": "boolean" },

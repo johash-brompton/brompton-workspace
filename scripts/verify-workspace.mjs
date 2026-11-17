@@ -529,6 +529,7 @@ async function runLiveBotChecks() {
     'scripts/audit-po-questions.test.mjs',
     'scripts/audit-prose-tells.test.mjs',
     'scripts/check-contracts.test.mjs',
+    'scripts/check-prototype.test.mjs',
     'scripts/check-wiki-frontmatter.test.mjs',
     'scripts/wiki-log-fold.test.mjs',
     'scripts/wiki-concepts.test.mjs',
