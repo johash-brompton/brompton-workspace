@@ -16,7 +16,7 @@
   - Every key is a string, stored as HTML (like `termsAndConditionsCheckboxLabel`) or as a rich-text object with a string `value`
 - `ctaLabel`, `barCopy`, and `inlineCardHeading` share "Test ride a Brompton". `minimisedTabLabel` is "Test ride". `sendRequestLabel` is "Send Request".
 - `inlineCardBody` and `formIntro` share "Submit this form and the store will contact you to schedule an appointment."
-- `formHeading` is "Try a Brompton". `modelSectionHeading` is "Models". `storeSectionHeading` is "Closest store". `contactSectionHeading` is "Your contact details".
+- `formHeading` is "Try a Brompton". `modelSectionHeading` is "Which model(s) do you want to try?". `storeSectionHeading` is "Select your closest store". `contactSectionHeading` is "Your contact details".
 - `modelFieldLabel` is "Model", and `anyModelLabel` is "Any model".
 - `firstNameLabel` is "First name", and `firstNameError` is "Enter your first name". `lastNameLabel` is "Last name", and `lastNameError` is "Enter your last name".
 - `emailLabel` is "Email", and `emailError` is "Enter a valid email address". `phoneLabel` is "Phone", and `phoneError` is "Enter your phone number".

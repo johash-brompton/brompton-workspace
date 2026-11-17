@@ -32,7 +32,13 @@
           "Existing store-page test-ride buttons continue to open their overlay."
         ],
         "dependencies": [],
-        "decisions": [],
+        "decisions": [
+          {
+            "id": "replaces-live-content-pages",
+            "status": "settled",
+            "summary": "Developer grill, 18 Nov 2026: the route replaces the content pages published at this address in UK, US, DE, FR, NL, IT, ES and JP. No PO question. Tell content editors before release."
+          }
+        ],
         "tests": [],
         "markets": "All 11 storefronts use the same no-prefix path; Global retains its existing hidden search box.",
         "security": "Opening the shell does not collect name, email, or phone.",
@@ -229,7 +235,9 @@
           "BS-3801#C3: an empty picture URL renders no image and logs testRideConfig.heroImage.",
           "The wide banner image stays empty.",
           "An empty alt renders alt=\"\" with no log.",
-          "The banner receives no call-to-action props."
+          "The banner receives no call-to-action props.",
+          "The browser tab title is BS-3812 formHeading with tags stripped, set with useMeta, so it reads \"Try a Brompton | Brompton UK\".",
+          "Heading fallbacks from BS-3812: \"Which model(s) do you want to try?\", \"Select your closest store\", \"Your contact details\"."
         ],
         "dependencies": [],
         "decisions": [
@@ -312,7 +320,10 @@
           "The placeholder map id is test-ride-map, inside Closest store.",
           "The submit control id is test-ride-submit, its type is button, and it is the last child.",
           "No br-component appears after the form.",
-          "The page does not write sf_results."
+          "The page does not write sf_results.",
+          "Send Request renders in its normal enabled style with no action; BS-3804 adds the click, its errors, and a disabled state only while a request is in flight, with no greyed-out look.",
+          "The model section has no help line; BS-3802 adds \"Select all that interest you.\" with its picker.",
+          "No already-requested or rescheduling notice."
         ],
         "dependencies": [
           "BS-3802 fills Model(s).",
@@ -325,6 +336,11 @@
             "id": "page-ends-after-form",
             "status": "settled",
             "summary": "The 21 Oct requirement removes hire, subscription, FAQ, and any content container after the form. The 27 Oct criteria end the column on the Send Request button."
+          },
+          {
+            "id": "prototype-v18-differences",
+            "status": "settled",
+            "summary": "Developer grill, 18 Nov 2026: prototype v1.8 is a guide and the criteria win. The site header, search and footer stay, the banner shows, Send Request keeps its normal look, the only route is /find-a-store/test-ride, and the v1.8 notices are not built."
           }
         ],
         "tests": [
@@ -659,7 +675,7 @@
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "create",
-            "detail": "Render the phone picture, the heading and intro from the copy reader, the stacked sections, and a non-submitting Send Request button."
+            "detail": "Render the phone picture, the heading and intro from the copy reader, the stacked sections, a non-submitting Send Request button in its normal style, and the browser tab title from formHeading with useMeta."
           },
           {
             "path": "pages/TestRide/TestRide.scss",
@@ -669,7 +685,7 @@
           {
             "path": "pages/TestRide/TestRide.spec.ts",
             "change": "create",
-            "detail": "Cover picture, copy defaults, missing alt, structure, and forbidden imports."
+            "detail": "Cover picture, copy defaults, missing alt, structure, tab title, and forbidden imports."
           }
         ],
         "snippets": [],
@@ -693,7 +709,7 @@
         "tests": [
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Filled config, null config, empty alt, structure, and imports.",
+            "scenario": "Filled config, null config, empty alt, structure, tab title, and imports.",
             "oracle": "Each visible result and forbidden dependency matches section 9."
           },
           {
