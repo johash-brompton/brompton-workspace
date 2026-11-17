@@ -45,10 +45,10 @@ const PROFILE_GROUPS = [
   { id: 'chat', label: 'Chat' },
   { id: 'notes', label: 'Ticket notes', note: 'writes .wiki/ and .scratch/work/' },
   { id: 'workflow', label: 'Workflow', note: 'writes workflow files' },
-  { id: 'code', label: 'Code' },
+  { id: 'code', label: 'Code', note: "edits the ticket's target repositories" },
 ];
-// Shown but not pickable until the ship profile exists (DASH-3 Phase 4).
-const PLANNED_PROFILES = [{ id: 'implement-ticket', label: 'Implement ticket', command: '/implement-ticket', group: 'code', hint: 'Phase 4', planned: true }];
+// Profiles announced in the picker before the server ships them. None now: Phase 4 shipped implement-ticket.
+const PLANNED_PROFILES = [];
 
 let panels = createPanels();
 const chats = new Map(); // id -> { t: transcript, title, draft, error, history: [] }

@@ -571,6 +571,7 @@ async function runLiveBotChecks() {
     'scripts/hooks/guard-shell.test.mjs',
     'scripts/hooks/aws-policy.test.mjs',
     'scripts/hooks/devops-scope.test.mjs',
+    'scripts/hooks/ship-scope.test.mjs',
     'scripts/devops-ownership.test.mjs',
     'todos/todos.test.mjs',
   ];

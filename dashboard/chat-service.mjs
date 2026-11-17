@@ -18,6 +18,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assessWorkspaceWrite, toWorkspaceRelative } from '../scripts/hooks/write-scope.mjs';
+import { branchOf } from '../scripts/hooks/devops-scope.mjs';
+import { assessShipWrite, targetRepositoriesOf } from '../scripts/hooks/ship-scope.mjs';
+import { locateProductPath } from '../scripts/devops-ownership.mjs';
 import { findGitBash, hookShellError } from './claude-cli.mjs';
 import { cacheShare, contextSummary, filePreview, hookSaid, requestRisk } from './public/office/chat-model.js';
 
@@ -213,15 +216,35 @@ export const CHAT_PROFILES = Object.freeze({
   'technical-analysis': taskProfile({ id: 'technical-analysis', label: 'Technical analysis', command: '/technical-analysis', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Jira Technical Analysis, agent spec and blueprint for a refined story.' }),
   'teach-me': taskProfile({ id: 'teach-me', label: 'Teach me', command: '/teach-me', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Explains a flow or ticket and files what it learns into the wiki.' }),
   'stow-knowledge': taskProfile({ id: 'stow-knowledge', label: 'Stow knowledge', command: '/stow-knowledge', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: "Folds a finished ticket's facts and decisions into the wiki." }),
+  // Phase 4 (D3): no fixed write roots. The ticket's targetRepositories decide where it writes, in the
+  // scope hook and in profileAutoAllow. Not auto mode (D13 d): everything the profile does not allow asks.
+  'implement-ticket': Object.freeze({
+    id: 'implement-ticket',
+    label: 'Implement ticket',
+    description: "Writes code for a ticket that is ready to implement, in the repositories its manifest targets.",
+    group: 'code',
+    command: '/implement-ticket',
+    model: DEFAULT_CHAT_MODEL,
+    effort: DEFAULT_CHAT_EFFORT,
+    permissionMode: 'default',
+    allowedTools: [],
+    disallowedTools: [],
+    appendSystemPrompt: "This chat was started from the dashboard's Implement ticket task profile, for /implement-ticket. The hooks run it in ship mode. Edits in the ticket's target repositories, while each is on its feature/<ticket>-* branch, the ticket's own notes under .scratch/work/<ticket>/, and the read-only commands (" + READ_ONLY_SHELL.join(', ') + ") go through without asking. Everything else asks the developer. The scope hook refuses a write to any other repository and the shell guard refuses commits and pushes in product repositories, so describe those instead of attempting them.",
+    runMode: 'ship',
+    writeRoots: Object.freeze([]),
+    shellAllow: Object.freeze([...READ_ONLY_SHELL]),
+  }),
   'evolve-workflow': taskProfile({ id: 'evolve-workflow', label: 'Evolve workflow', command: '/evolve-workflow', group: 'workflow', runMode: 'config', writeRoots: CONFIG_ROOTS, description: 'Changes the workflow itself: skills, agents, rules and templates.' }),
 });
 
 // What each run mode's scope hook still asks about or refuses (write-scope.mjs, guard-shell.mjs), for the picker.
 const MODE_ASKS = {
+  ship: 'Every shell command beyond the read-only list (creating the feature branch, installs), edits before a repository is on its feature/<ticket>-* branch, and anything a hook flags.',
   scout: 'Any other shell command, web fetches, and anything a hook or your own ask rule flags (a DevOps shared path, for example).',
   config: 'AGENTS.md, CLAUDE.md, USAGE_GUIDE.md and README.md (the hook allows them, but a write root is a folder), any other shell command including setup-workspace.ps1, and anything a hook flags.',
 };
 const MODE_REFUSES = {
+  ship: "Repositories the ticket's manifest does not list, DevOps-owned paths without approval, commits and pushes in product repositories, and .wiki/raw/. The hooks refuse these whatever you click.",
   scout: 'Product repositories, dashboard/, scripts/, workflow files and .wiki/raw/. The scope hook refuses these whatever you click.',
   config: 'Product repositories, dashboard/, scripts/, direct edits to .claude/, and .wiki/raw/. The scope hook refuses these whatever you click.',
 };
@@ -279,7 +302,9 @@ export function profileSummary(profile) {
     runMode: profile.runMode || null,
     writeRoots: [...(profile.writeRoots || [])],
     shellAllow: [...(profile.shellAllow || [])],
-    allows: profile.runMode && (profile.writeRoots?.length || profile.shellAllow?.length)
+    allows: profile.runMode === 'ship'
+      ? "Edits in the ticket's target repositories on its feature branch, the ticket's own notes, and read-only commands, without asking. Anything else asks you."
+      : profile.runMode && (profile.writeRoots?.length || profile.shellAllow?.length)
       ? `Writes under ${(profile.writeRoots || []).join(', ') || 'no folder'} without asking${profile.shellAllow?.length ? ', and read-only commands' : ''}. Anything else asks you.`
       : off.length ? `Everything except ${off.join(', ')}. ${modeWords(profile.permissionMode)}` : `Every tool. ${modeWords(profile.permissionMode)}`,
   };
@@ -364,10 +389,28 @@ export function chatEnv(baseEnv, gitBash, scope = {}) {
 }
 
 /**
+ * Ship profile (D3): a write inside a target repository of the ticket, while that repository sits on
+ * feature/<ticket>-*, or inside the ticket's own notes folder. The scope hook has already refused any
+ * other repository; this only removes the prompt where the hook agrees. A repository on another branch
+ * still asks, so the feature branch is made on purpose (creating it asks too).
+ */
+function shipAutoAllow(raw, root, ticket) {
+  const abs = path.resolve(root, raw);
+  const rel = toWorkspaceRelative(abs, root);
+  if (rel.startsWith(`.scratch/work/${ticket}/`)) return `Allowed by profile: ${ticket}'s own notes`;
+  const verdict = assessShipWrite(abs, { env: { BROMPTON_TICKET: ticket }, workspace: root });
+  if (!verdict?.allowed) return null;
+  const where = locateProductPath(abs, { home: '' });
+  const branch = where ? branchOf(where.repoRoot) : '';
+  if (!branch.startsWith(`feature/${ticket}-`)) return null;
+  return `Allowed by profile: ${where.repo} is a target of ${ticket}, on ${branch}`;
+}
+
+/**
  * Why a task profile lets this call through without asking, or null to ask the developer as usual.
  * The hooks have already run (sdk-notes.md §1), so this only removes a prompt; it never widens access.
  */
-export function profileAutoAllow(profile, toolName, input, opts = {}, { root, permissionMode } = {}) {
+export function profileAutoAllow(profile, toolName, input, opts = {}, { root, permissionMode, ticket } = {}) {
   if (!profile?.runMode) return null; // an ide chat never auto-approves (D5)
   if (permissionMode === 'plan') return null; // Plan sends edits here even under an allow rule (§3)
   if (opts.matchedAskRule || opts.blockedPath) return null; // the developer's own ask rule, or an outside path (§2)
@@ -376,6 +419,7 @@ export function profileAutoAllow(profile, toolName, input, opts = {}, { root, pe
   if (WRITE_TOOLS.includes(toolName)) {
     const raw = String(input?.file_path || input?.notebook_path || '');
     if (!raw || !root) return null;
+    if (profile.runMode === 'ship') return shipAutoAllow(raw, root, ticket);
     const rel = toWorkspaceRelative(raw, root);
     // The scope hook's own rule refuses a path outside the workspace in scout and config mode.
     if (!rel || !assessWorkspaceWrite(rel, profile.runMode).allowed) return null;
@@ -385,6 +429,25 @@ export function profileAutoAllow(profile, toolName, input, opts = {}, { root, pe
   if (SHELL_TOOLS.has(toolName)) {
     const hit = shellAllowed(input?.command, profile.shellAllow);
     return hit ? `Allowed by profile: read-only command (${hit})` : null;
+  }
+  return null;
+}
+
+/**
+ * Phase 4: why a ship chat cannot start on this ticket, or null. A manifest that records DevOps ownership
+ * with nobody's approval stops /implement-ticket (AGENTS.md section 5). An unreadable manifest is not
+ * refused here: the scope hook then denies every product write with its own words.
+ */
+export function devopsHold(ticketId, workspaceRoot) {
+  let manifest = null;
+  try {
+    manifest = JSON.parse(fs.readFileSync(path.join(workspaceRoot, '.scratch', 'work', ticketId, 'manifest.json'), 'utf8').replace(/^﻿/, ''));
+  } catch {
+    return null;
+  }
+  const d = manifest?.devops;
+  if (d?.owned === true && !(typeof d.approvedBy === 'string' && d.approvedBy.trim())) {
+    return `${ticketId} changes paths DevOps owns and nobody has approved them yet. Ask DevOps, record who approved in the manifest's devops.approvedBy, then start again.`;
   }
   return null;
 }
@@ -480,6 +543,19 @@ export function createSessionProfileStore({ file = null } = {}) {
   };
 }
 
+/** The folders of a ticket's target repositories that exist beside or inside the workspace. */
+export function shipRepoDirs(ticketId, workspaceRoot) {
+  const repos = targetRepositoriesOf(ticketId, workspaceRoot) || [];
+  const dirs = [];
+  for (const repo of repos) {
+    const hit = [path.join(workspaceRoot, repo), path.join(workspaceRoot, '..', repo)].find((dir) => {
+      try { return fs.statSync(dir).isDirectory(); } catch { return false; }
+    });
+    if (hit) dirs.push(path.resolve(hit));
+  }
+  return dirs;
+}
+
 /**
  * Engine options for one chat. The profile fills only its own fields; the safety-relevant ones
  * (settings sources, cwd, env, prompt preset) are set here after it and cannot be overridden.
@@ -504,6 +580,13 @@ export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = 
     agentProgressSummaries: true,
     allowDangerouslySkipPermissions: false,
   };
+  // Phase 4: a path outside the working folder carries `blockedPath` and always asks (sdk-notes.md §2), so a
+  // ship chat mounts its ticket's target repositories, found at ./<repo> or ../<repo> as /implement-ticket's
+  // Repository Mount Gate does. Only repos the manifest lists, and only ones that exist.
+  if (profile.runMode === 'ship' && ticket) {
+    const dirs = shipRepoDirs(ticket, workspaceRoot);
+    if (dirs.length) options.additionalDirectories = dirs;
+  }
   // A profile's own subagents, passed afresh on every query, resume and rewind (sdk-notes.md §7).
   if (profile.agents) options.agents = profile.agents;
   if (resume) options.resume = resume;
@@ -823,7 +906,7 @@ export function createChatService({
         const requestId = String(opts.requestId || opts.toolUseID || crypto.randomBytes(8).toString('hex'));
         // DASH-3: a task profile lets a call inside its boundary through without parking it. No
         // updatedPermissions, so nothing outlives this one call.
-        const why = profileAutoAllow(chat.profile, toolName, input, opts, { root: workspaceRoot, permissionMode: chat.permissionMode });
+        const why = profileAutoAllow(chat.profile, toolName, input, opts, { root: workspaceRoot, permissionMode: chat.permissionMode, ticket: chat.ticket });
         if (why) {
           emit(chat, { type: 'auto-approved', requestId, toolName, toolUseId: opts.toolUseID || null, agentId: opts.agentID || null, input, reason: why });
           resolve({ behavior: 'allow', updatedInput: input });
@@ -880,6 +963,10 @@ export function createChatService({
     // A ticket reaches the DevOps scope hook, so only a profile with a stricter run mode may name one.
     if (ticketId && !checked.profile.runMode) return { error: 'Only a task profile can work on a ticket. Pick one, or leave the ticket out.', status: 400 };
     if (checked.profile.runMode === 'ship' && !ticketId) return { error: 'A ship profile needs the ticket it implements.', status: 400 };
+    if (checked.profile.runMode === 'ship') {
+      const hold = devopsHold(ticketId, workspaceRoot);
+      if (hold) return { error: hold, status: 409 };
+    }
     const picked = checkChatSettings({ model, effort, permissionMode });
     if (picked.error) return { error: picked.error, status: 400 };
     if (picked.settings.permissionMode === 'auto' && checked.profile.runMode === 'ship') return { error: 'A ship profile cannot use auto mode (DASH-3 D13 d).', status: 400 };
