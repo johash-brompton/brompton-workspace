@@ -102,7 +102,7 @@
       "evidence": {
         "narrative": "A dedicated request-page component displays the helper state and emits the formatted value without altering shared finder or overlay controls.",
         "files": [
-          {"path": "components/brompton/molecules/TestRideModelField/TestRideModelField.vue", "change": "create", "detail": "Render Any model plus grouped Standard and Electric line checkboxes and emit the formatted value."},
+          {"path": "components/brompton/molecules/TestRideModelField/TestRideModelField.vue", "change": "create", "detail": "Render the help line 'Select all that interest you.' (MODEL_HELP_TEXT, linked by aria-describedby), then Any model plus grouped Standard and Electric line checkboxes, and emit the formatted value."},
           {"path": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "change": "create", "detail": "Prove grouping, enabled options, initial text, emitted value, and dependency isolation."}
         ],
         "snippets": [],
@@ -110,10 +110,10 @@
         "dependencies": [],
         "decisions": [],
         "tests": [
-          {"specFile": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "scenario": "Mount the field with no recognized model query.", "oracle": "The button says Any model, Standard and Electric headings render, and all nine line checkboxes are enabled."},
+          {"specFile": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "scenario": "Mount the field with no recognized model query.", "oracle": "The help line reads 'Select all that interest you.' once above the button, the button says Any model, Standard and Electric headings render, and all nine line checkboxes are enabled."},
           {"specFile": "components/brompton/molecules/TestRideModelField/TestRideModelField.spec.ts", "scenario": "Inspect component imports.", "oracle": "The component imports none of useStoreFinder, StoreFinderBTRF, or getFilteredStores."}
         ],
-        "markets": "The section heading comes from BS-3812's testRideConfig per channel, with Models as the fallback, and BS-3801 renders it. The option labels remain fixed English.",
+        "markets": "The section heading comes from BS-3812's testRideConfig per channel, with 'Which model(s) do you want to try?' as the fallback, and BS-3801 renders it. The help line and the option labels remain fixed English.",
         "security": "The control uses fixed text, no v-html, no cookie, and no customer contact field.",
         "sources": [{"section": "3", "note": "Native grouped checkbox approach"}, {"section": "4", "note": "Field component files and order contract"}, {"section": "8", "note": "No PII, cookies, or unsafe HTML"}]
       }
@@ -267,7 +267,7 @@
         "dependencies": ["BS-3801 is a hard prerequisite for mounting.", "BS-3811 later supplies product-derived queries.", "BS-3804 and BS-3805 later consume the formatted value."],
         "decisions": [],
         "tests": [
-          {"specFile": "manual-smoke", "scenario": "Open with no query, C Line, and Renewed. Select multiple lines, then clear the last line.", "oracle": "The field follows the Any-model, ordering, and pre-select rules."},
+          {"specFile": "manual-smoke", "scenario": "Open with no query, C Line, and Renewed. Select multiple lines, then clear the last line.", "oracle": "The help line shows under the model heading, and the field follows the Any-model, ordering, and pre-select rules."},
           {"specFile": "manual-smoke", "scenario": "Open the Japan storefront and the existing shop-page and Find a Store journeys.", "oracle": "Option labels remain English and those journeys keep their current controls."}
         ],
         "markets": "Smoke the common flow and Japan's fixed-English labels. Behaviour is shared by all 11 storefronts.",

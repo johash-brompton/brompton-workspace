@@ -36,9 +36,11 @@
   - An empty picture URL should log `testRideConfig.heroImage` with **Logger.error**, and an empty alt renders `alt=""` with no log
 - `h1.test-ride__heading` and `.test-ride__intro` should be added under **PageHero**, filled through `v-html` from *useTestRideCopy* `formHeading` and `formIntro`
 - Sections `test-ride-model`, `test-ride-closest-store`, and `test-ride-contact` should follow, each headed by its *useTestRideCopy* key, with an empty `#test-ride-map` inside Closest store
-- `#test-ride-submit` should be added as `type="button"`, labelled by `sendRequestLabel`, and as the last child of the page root
+- `#test-ride-submit` should be added as `type="button"`, labelled by `sendRequestLabel`, as the last child of the page root, in its normal enabled style with no action. BS-3804 adds the click, its errors, and a disabled state only while a request is being sent
+- The browser tab title should be set from *useTestRideCopy* `formHeading` with **useMeta**, as `pages/KlarnaFAQs.vue` does, so it reads "Try a Brompton | Brompton UK"
 - **Assumption**: The heading and intro sit under the picture, because **PageHero** prints its heading as plain text in lines 33 to 35
-- **Assumption**: Missing copy shows the BS-3812 defaults, which today read `Models` and `Your contact details`. David Tidy confirms the final words through BS-3812.
+- Missing copy shows the BS-3812 defaults: "Which model(s) do you want to try?", "Select your closest store", and "Your contact details". Editors can publish other words per market
+- The content pages published today at this address in UK, US, DE, FR, NL, IT, ES, and JP will stop showing once the route ships. Content editors should be told before release
 - *useStoreFinder*, **StoreFinderMap**, **StoreFinderBTRF**, and `sf_results` will have to be maintained as-is, with no import, no `<br-component>`, and no `dataLayer` push on this page
 
 ### pages\TestRide\TestRide.scss

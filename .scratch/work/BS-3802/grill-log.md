@@ -1,0 +1,23 @@
+# BS-3802 — Grill Log
+
+> **Ticket**: [BS-3802](https://brompton.atlassian.net/browse/BS-3802) (choose model(s) of interest on `/find-a-store/test-ride`) | **Epic**: BS-3798
+> **Started**: 2026-11-18, inside `/sync-ticket BS-3802` | **Jira check**: 2026-11-18, not stale; prototype unchanged; one sibling change (`BS-3801#C1`)
+> **Design source**: prototype v1.8 (`https://bitmassive.github.io/mockups/online-booking-1.8.html`), epic inventory `.scratch/work/BS-3798/design-inventory-v1.8.md:113`
+
+Why this grill exists: BS-3801's developer grill (D4, 18 Nov 2026) took the v1.8 help line "Select all that interest you." off the page shell and gave it to this story's model picker, and BS-3801's contract C1 now says so. A search of Jira on 18 Nov 2026 (`text ~ "interest you"` across project BS, and "select all" across BS-3798 and its children) found the sentence in no ticket, comment, or criteria field. The same search for "Any model" did find BS-3802's acceptance criteria, so the search reaches that field. The line comes only from the prototype, which is indicative.
+
+## Open decisions
+
+| ID | Decision | Depends on | Owner |
+| :--- | :--- | :--- | :--- |
+| D2 | Where the help line renders: inside `TestRideModelField`, above its button (applied as the recommended default), or in the `TestRide.vue` template next to the mount | — | Developer |
+| D3 | Link the help line to the field button with `aria-describedby` (applied as the recommended default) | D2 | Developer |
+
+## Settled decisions
+
+- **D1 (build the v1.8 help line)**: Asked: "Should BS-3802 build the help line at all?", with "build it as fixed English" recommended. Answer: "Build it but keep a note. I need to check in with the team and PO." Confirmed reading: BS-3802 renders "Select all that interest you." with the model picker, from the prototype (indicative). The text is a fixed English constant in `modelInterest.ts` beside "Any model" and the nine line names, so it shows in English on every market, as the rest of the control does. No Bloomreach key and no change to `BS-3812#C3`. Dev Total stays 2.5. 2026-11-18.
+  - **Check-in note (developer, pending)**: The developer is checking the line with the team and the PO. The criteria describe a model *dropdown* ("Given I open the model dropdown"), while the help line comes from v1.8's list of tick boxes, so the PO may prefer to drop it. If the answer is "drop it", remove the constant, the template line, and the test row, and edit `BS-3801#C1` to stop naming it. Not a PO question in `po-questions.md` until the developer routes it.
+
+## Routed to Product
+
+_None. The developer will raise D1 with the team and PO personally._

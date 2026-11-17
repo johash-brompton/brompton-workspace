@@ -103,8 +103,8 @@ The strings below are the group to add as `testRideConfig`. Quoted defaults are 
 | `inlineCardBody` | Submit this form and the store will contact you to schedule an appointment. | BS-3810 body, using the intro sentence BS-3801 does quote |
 | `formHeading` | Try a Brompton | BS-3801 |
 | `formIntro` | Submit this form and the store will contact you to schedule an appointment. | BS-3801 |
-| `modelSectionHeading` | Models | BS-3801 section order |
-| `storeSectionHeading` | Closest store | BS-3801 section order |
+| `modelSectionHeading` | Which model(s) do you want to try? | BS-3801 section order; wording from prototype v1.8, decided by developer in BS-3801 grill, 2026-11-18 |
+| `storeSectionHeading` | Select your closest store | BS-3801 section order; wording from prototype v1.8, decided by developer in BS-3801 grill, 2026-11-18 |
 | `contactSectionHeading` | Your contact details | BS-3804 section name |
 | `modelFieldLabel` | Model | BS-3802 field |
 | `anyModelLabel` | Any model | BS-3802 |

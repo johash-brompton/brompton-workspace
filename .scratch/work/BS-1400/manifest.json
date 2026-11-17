@@ -4,14 +4,14 @@
   "title": "Change Address format on Store Page",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-1400",
   "ticketType": "STORY",
-  "workflowStage": "REFINING",
+  "workflowStage": "DONE",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf origin/dev @ 4b030475",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
   "requirementsSummary": {
     "total": 8,
     "green": 8,
@@ -25,15 +25,18 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "devops": null,
-  "lastUpdated": "2026-11-13",
+  "lastUpdated": "2026-11-17",
   "artifacts": {
     "brief": ".scratch/work/BS-1400/brief.md",
     "poQuestions": ".scratch/work/BS-1400/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-1400/jira-tech-analysis.md",
     "agentTechSpec": ".scratch/work/BS-1400/agent-tech-spec.md",
-    "prAndQaHandover": null,
+    "prAndQaHandover": ".scratch/work/BS-1400/pr-and-qa-handover.md",
     "postmanCollection": null,
-    "implementationPlan": ".scratch/work/BS-1400/implementation-plan.json"
+    "implementationPlan": ".scratch/work/BS-1400/implementation-plan.json",
+    "manualTestChecklist": ".scratch/work/BS-1400/manual-test-checklist.json",
+    "reviewFindings": ".scratch/work/BS-1400/review-findings.md",
+    "liveDataCheck": ".scratch/work/BS-1400/live-data-check.md"
   },
   "jiraSync": {
     "issueUpdated": "2026-11-13T10:01:43.524+0000",
@@ -51,9 +54,42 @@
       "epicFeatureDescriptions": "a019e5b9058b"
     },
     "lastSyncedAt": "2026-11-13T11:05:32.646Z",
-    "lastCheckedAt": "2026-11-13T17:24:38.132Z",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-11-17T21:02:39.805Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-17T16:41:46.024+0000",
+        "summary": "New comment by Johash Perera: PR issued. [BS-1400] - show the store page address one row per comma, postcode first on Japan by johash-brompton · Pull Request #1828 · Bro...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-11-17T16:42:14.838+0000",
+      "parentEpicUpdated": "2026-11-03T09:18:49.349+0000",
+      "commentCount": 4,
+      "lastCommentId": "474181",
+      "lastCommentAuthor": "Johash Perera",
+      "lastCommentUpdated": "2026-11-17T16:41:46.024+0000",
+      "epicPrototypeUrls": [],
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "a4befdb4a8e1",
+        "description": null,
+        "acceptanceCriteria": "ff4230f203a0",
+        "storyNotes": "1e59ac843392",
+        "epicFeatureDescriptions": "a019e5b9058b"
+      },
+      "lastSyncedAt": "2026-11-17T21:02:39.805Z",
+      "lastCheckedAt": "2026-11-17T21:02:39.805Z"
+    }
   },
   "devStoryPoints": {
     "total": 1.5,
@@ -71,5 +107,13 @@
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
+  },
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-11-17",
+    "blockerCount": 0,
+    "acceptedSurvivors": [
+      "StoreFinderDetails.vue:149 .trim() (developer accepted 2026-11-17)"
+    ]
   }
 }
