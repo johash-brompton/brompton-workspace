@@ -18,6 +18,7 @@ import { blockUnreadablePayload, formatDecision, isClaudePayload } from './hook-
 import { assessMcpCall } from './mcp-policy.mjs';
 import { assessWorkspaceWrite, toWorkspaceRelative } from './write-scope.mjs';
 import { assessDevopsWrite } from './devops-scope.mjs';
+import { assessShipWrite } from './ship-scope.mjs';
 
 const WORKSPACE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Cursor: Write, StrReplace, EditNotebook, Delete, ApplyPatch. Claude Code: Write, Edit, MultiEdit, NotebookEdit.
@@ -44,7 +45,7 @@ function deny(reason) {
   return { permission: 'deny', user_message: reason, agent_message: reason };
 }
 
-export function decideScope(payload, env = process.env) {
+export function decideScope(payload, env = process.env, { workspace = WORKSPACE } = {}) {
   const mode = env.BROMPTON_RUN_MODE || 'ide';
   const tool = String(payload?.tool_name || '');
   const input = asObject(payload?.tool_input);
@@ -77,6 +78,11 @@ export function decideScope(payload, env = process.env) {
   if (!rel) return { permission: 'allow' };
   const verdict = assessWorkspaceWrite(rel, mode);
   if (!verdict.allowed) return deny(verdict.reason);
+  // DASH-3 D3: a ship run edits only the repositories its ticket targets.
+  if (mode === 'ship') {
+    const shipped = assessShipWrite(path.resolve(root, raw), { env, workspace });
+    if (shipped && !shipped.allowed) return deny(shipped.reason);
+  }
   const devops = assessDevopsWrite(path.resolve(root, raw), { mode, env });
   if (devops?.permission === 'deny') return deny(devops.reason);
   if (devops?.permission === 'ask') return { permission: 'ask', user_message: devops.reason, agent_message: devops.reason };

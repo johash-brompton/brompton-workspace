@@ -219,6 +219,8 @@ export function createAgentRunner({
         env: {
           ...process.env,
           BROMPTON_RUN_MODE: session.runMode || 'scout',
+          // The ship scope hook limits writes to this ticket's target repositories (DASH-3 D3).
+          ...(session.runMode === 'ship' && session.ticketId ? { BROMPTON_TICKET: session.ticketId } : {}),
           BROMPTON_DASHBOARD_PORT: String(port),
         },
         stdio: ['ignore', 'pipe', 'pipe'],

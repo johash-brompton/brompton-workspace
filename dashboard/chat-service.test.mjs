@@ -489,7 +489,7 @@ test('mention files list the workspace and each product checkout, relative and c
 
 test('Default is an ordinary chat', () => {
   // DASH-3 Phase 3 (D1): Default and Scout, then one task profile per scout skill and /evolve-workflow.
-  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default', 'scout', 'refine-story', 'triage-bug', 'technical-analysis', 'teach-me', 'stow-knowledge', 'evolve-workflow']);
+  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default', 'scout', 'refine-story', 'triage-bug', 'technical-analysis', 'teach-me', 'stow-knowledge', 'implement-ticket', 'evolve-workflow']);
   const options = buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
   // D12 and D13: Sonnet 5.5 at medium, in auto mode.
   assert.equal(options.permissionMode, 'auto');
@@ -1245,7 +1245,8 @@ test('D12: a new chat reports its real model, effort and mode in its first setti
 
 test('D13: auto is the default for Default and every task profile; ship and bypass stay refused', async () => {
   assert.equal(DEFAULT_CHAT_MODE, 'auto');
-  for (const profile of Object.values(CHAT_PROFILES)) assert.equal(profile.permissionMode, 'auto', profile.id);
+  // The ship profile (Phase 4) is the one exception: D13 (d) keeps it out of auto mode.
+  for (const profile of Object.values(CHAT_PROFILES)) assert.equal(profile.permissionMode, profile.runMode === 'ship' ? 'default' : 'auto', profile.id);
   const { service, engine } = makeService();
   service.start({ profile: CHAT_PROFILES['refine-story'] });
   assert.equal(engine.opened[0].options.permissionMode, 'auto');
@@ -1357,3 +1358,127 @@ test('D14: the usage store survives a restart through its file', () => {
   assert.equal(createSessionUsageStore({ file }).get('nope'), null);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// ---------- DASH-3 Phase 4: the ship profile (implement-ticket) ----------
+
+// A throwaway workspace holding BS-7's manifest, with product repos beside it on chosen branches.
+function shipFixture({ targets = ['brompton-vsf'], devops, branches = {} } = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-profile-'));
+  const workspace = path.join(base, 'workspace');
+  fs.mkdirSync(path.join(workspace, '.scratch', 'work', 'BS-7'), { recursive: true });
+  fs.writeFileSync(path.join(workspace, '.scratch', 'work', 'BS-7', 'manifest.json'), JSON.stringify({ ticketId: 'BS-7', targetRepositories: targets, ...(devops ? { devops } : {}) }));
+  for (const repo of ['brompton-vsf', 'brompton-cornerstone']) {
+    fs.mkdirSync(path.join(base, repo, '.git'), { recursive: true });
+    fs.writeFileSync(path.join(base, repo, '.git', 'HEAD'), `ref: refs/heads/${branches[repo] || 'feature/BS-7-thing'}\n`);
+  }
+  return { workspace, vsf: path.join(base, 'brompton-vsf', 'pages', 'index.vue'), corn: path.join(base, 'brompton-cornerstone', 'a.js') };
+}
+const shipProfile = () => validateProfile(CHAT_PROFILES['implement-ticket']).profile;
+const shipAllow = (f, tool, input, opts = {}, extra = {}) => profileAutoAllow(shipProfile(), tool, input, opts, { root: f.workspace, permissionMode: 'default', ticket: 'BS-7', ...extra });
+
+test('the implement-ticket profile is a ship profile: no fixed roots, no auto mode, the D4 shell list (Phase 4)', () => {
+  const p = shipProfile();
+  assert.equal(p.runMode, 'ship');
+  assert.deepEqual(p.writeRoots, []);
+  assert.equal(p.permissionMode, 'default');
+  assert.deepEqual(p.shellAllow, READ_ONLY_SHELL);
+  assert.equal(profileSummary(p).ticket, 'required');
+  assert.match(profileSummary(p).allows, /target repositories/);
+  const options = buildEngineOptions({ profile: p, workspaceRoot: WS, gitBash: BASH, baseEnv: {}, ticket: 'BS-7' });
+  assert.equal(options.env.BROMPTON_RUN_MODE, 'ship');
+  assert.equal(options.env.BROMPTON_TICKET, 'BS-7');
+  assert.deepEqual(options.allowedTools, []);
+});
+
+test('ship: the chat mounts only the target repositories that exist, so their paths are not "outside" (Phase 4)', () => {
+  const f = shipFixture({ targets: ['brompton-vsf', 'brompton-integrations'] });
+  const options = buildEngineOptions({ profile: shipProfile(), workspaceRoot: f.workspace, gitBash: BASH, baseEnv: {}, ticket: 'BS-7' });
+  // brompton-cornerstone exists on disk but is not a target; brompton-integrations is a target that is not mounted.
+  assert.deepEqual(options.additionalDirectories, [path.resolve(path.dirname(path.dirname(f.vsf)))]);
+  assert.equal('additionalDirectories' in buildEngineOptions({ profile: shipProfile(), workspaceRoot: f.workspace, gitBash: BASH, baseEnv: {} }), false, 'no ticket, no mount');
+  assert.equal('additionalDirectories' in buildEngineOptions({ profile: scoutProfile(), workspaceRoot: f.workspace, gitBash: BASH, baseEnv: {}, ticket: 'BS-7' }), false, 'only ship mounts');
+});
+
+test('ship: an edit in a target repository on its feature branch runs without asking', () => {
+  const f = shipFixture();
+  // Mutant: returning null for ship would make this ask.
+  assert.match(shipAllow(f, ...write(f.vsf)), /brompton-vsf is a target of BS-7, on feature\/BS-7-thing/);
+});
+
+test('ship: a repository the ticket does not target still asks (the hook refuses it anyway)', () => {
+  const f = shipFixture();
+  // Mutant: dropping the assessShipWrite check would allow this.
+  assert.equal(shipAllow(f, ...write(f.corn)), null);
+});
+
+test('ship: a target repository on another branch asks, so the feature branch is made on purpose', () => {
+  const f = shipFixture({ branches: { 'brompton-vsf': 'dev' } });
+  // Mutant: dropping the branch test would allow this.
+  assert.equal(shipAllow(f, ...write(f.vsf)), null);
+  const other = shipFixture({ branches: { 'brompton-vsf': 'feature/BS-8-other' } });
+  assert.equal(shipAllow(other, ...write(other.vsf)), null);
+});
+
+test("ship: the ticket's own notes pass and another ticket's notes ask", () => {
+  const f = shipFixture();
+  assert.match(shipAllow(f, ...write(path.join(f.workspace, '.scratch', 'work', 'BS-7', 'manual-test-checklist.json'))), /BS-7's own notes/);
+  assert.equal(shipAllow(f, ...write(path.join(f.workspace, '.scratch', 'work', 'BS-8', 'brief.md'))), null);
+  assert.equal(shipAllow(f, ...write(path.join(f.workspace, '.wiki', 'x.md'))), null);
+  // A ".." path must not walk out of the ticket folder.
+  assert.equal(shipAllow(f, ...write(path.join(f.workspace, '.scratch', 'work', 'BS-7', '..', 'BS-8', 'brief.md'))), null);
+});
+
+test('ship: no ticket, plan mode, a hook ask, an ask rule or a blocked path all keep the prompt', () => {
+  const f = shipFixture();
+  assert.equal(shipAllow(f, ...write(f.vsf), {}, { ticket: null }), null);
+  assert.equal(shipAllow(f, ...write(f.vsf), {}, { permissionMode: 'plan' }), null);
+  assert.equal(shipAllow(f, ...write(f.vsf), { decisionReasonType: 'hook' }), null);
+  assert.equal(shipAllow(f, ...write(f.vsf), { matchedAskRule: 'Write' }), null);
+  assert.equal(shipAllow(f, ...write(f.vsf), { blockedPath: f.vsf }), null);
+});
+
+test('ship: a missing or empty manifest never auto-allows a product write', () => {
+  const f = shipFixture({ targets: [] });
+  assert.equal(shipAllow(f, ...write(f.vsf)), null);
+  fs.rmSync(path.join(f.workspace, '.scratch', 'work', 'BS-7', 'manifest.json'));
+  assert.equal(shipAllow(f, ...write(f.vsf)), null);
+});
+
+test('ship: read-only shell commands pass, everything else asks', () => {
+  const f = shipFixture();
+  assert.match(shipAllow(f, 'Bash', { command: 'git status' }), /read-only command/);
+  assert.equal(shipAllow(f, 'Bash', { command: 'git checkout -b feature/BS-7-thing' }), null);
+  assert.equal(shipAllow(f, 'Bash', { command: 'yarn install' }), null);
+});
+
+test('ship: a chat will not start while the ticket needs DevOps approval nobody has given', (t) => {
+  const owned ={ owned: true, paths: [{ repo: 'brompton-integrations', path: 'terraform/', rule: 'terraform/**', level: 'owned' }] };
+  const blocked = shipFixture({ devops: { ...owned, approvedBy: '' } });
+  const a = makeService({ workspaceRoot: blocked.workspace });
+  const refused = a.service.start({ profile: shipProfile(), ticket: 'BS-7' });
+  // Mutant: dropping the gate would start the chat.
+  assert.equal(refused.status, 409);
+  assert.match(refused.error, /DevOps owns|DevOps/);
+  assert.equal(a.engine.opened.length, 0);
+  const startsOn = (workspaceRoot) => {
+    const m = makeService(workspaceRoot ? { workspaceRoot } : {});
+    t.after(() => m.service.stopAll());
+    return m.service.start({ profile: shipProfile(), ticket: 'BS-7' }).status;
+  };
+  assert.equal(startsOn(shipFixture({ devops: { ...owned, approvedBy: 'DevOps lead' } }).workspace), 201);
+  assert.equal(startsOn(shipFixture({ devops: { owned: 'shared', paths: [], approvedBy: '' } }).workspace), 201, 'shared only warns');
+  // No manifest: the scope hook denies the product writes, so the chat may open.
+  assert.equal(startsOn(null), 201);
+});
+
+test('ship: the callback auto-allows a target-repo edit and parks one in another repo', (t) => {
+  const f = shipFixture();
+  const { service, engine, events } = makeService({ workspaceRoot: f.workspace });
+  t.after(() => service.stopAll());
+  service.start({ profile: shipProfile(), ticket: 'BS-7' });
+  engine.opened[0].canUseTool('Write', { file_path: f.vsf, content: 'x' }, { requestId: 's1' });
+  engine.opened[0].canUseTool('Write', { file_path: f.corn, content: 'x' }, { requestId: 's2' });
+  assert.deepEqual(events.filter((e) => e.type === 'auto-approved').map((e) => e.requestId), ['s1']);
+  assert.deepEqual(events.filter((e) => e.type === 'approval').map((e) => e.requestId), ['s2']);
+});
+
