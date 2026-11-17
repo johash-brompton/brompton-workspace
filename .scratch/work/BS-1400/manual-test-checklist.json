@@ -1,0 +1,124 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true.",
+  "ticket": "BS-1400",
+  "generatedOn": "2026-11-17",
+  "items": [
+    {
+      "id": "happy-path",
+      "kind": "happy",
+      "title": "UK Covent Garden address matches the five-row mock-up",
+      "steps": [
+        "On the UK dev site open Find a Store and search Covent Garden",
+        "Open Brompton Junction Covent Garden",
+        "Compare the address with the 'future' mock-up and record the Randem street, city, state, zipCode and country"
+      ],
+      "expected": "Rows 69 Long Acre, / Covent Garden, / London, / WC2E 9JS, / United Kingdom with the pin centred beside them",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31",
+        "localeKey": "GB",
+        "seen": "Local en-GB renders 69, / Long Acre, / London, / WC2E 9JS, / United Kingdom, one row after each comma, because the local Randem dataset stores the street as 69, Long Acre. Live www.brompton.com Covent Garden (8c8ca773-32f2-4116-93b5-1e7b2cee7340) stores 69 Long Acre, Covent Garden, so the same code gives the mock-up rows 69 Long Acre, / Covent Garden, / London, / WC2E 9JS, / United Kingdom (see live-data-check.md)."
+      },
+      "verified": {
+        "checked": true,
+        "by": "Johash Perera",
+        "on": "2026-11-17",
+        "note": ""
+      }
+    },
+    {
+      "id": "japan-order",
+      "kind": "market",
+      "title": "Japan shop rows read postcode, prefecture and city, street, country",
+      "steps": [
+        "On the Japan dev site (or localhost with LOCALHOST_ISO_CODE=JP) open a Japanese shop such as Toy Factory Tokyo",
+        "Read the address rows and record the Randem fields"
+      ],
+      "expected": "194-8589 / Tōkyō, Machida / street / Japan",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/stores/5b03c0e5-5a01-4a8e-a22a-1afaf56338e8",
+        "localeKey": "JP",
+        "seen": "ja-JP loaded. Rows 194-8589 / Tōkyō, Machida / 3-chōme-4-1 Tsuruma, / Japan. Order correct; the trailing comma on the street row comes from the Randem value '3-chōme-4-1 Tsuruma, '."
+      },
+      "verified": {
+        "checked": true,
+        "by": "Johash Perera",
+        "on": "2026-11-17",
+        "note": ""
+      }
+    },
+    {
+      "id": "empty-field",
+      "kind": "edge",
+      "title": "A shop with an empty address field shows no blank row or doubled comma",
+      "steps": [
+        "Open a shop whose postcode or city is empty",
+        "Read the address rows"
+      ],
+      "expected": "No blank row and no ', ,' in the address",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/stores/1fa34ee7-3a87-4895-8c77-4952b61bd86f",
+        "localeKey": "GB",
+        "seen": "A read-only Randem nearby scan (55 shops) found none with an empty street, city, postcode or country. '01 - EU non FR' has street 'Greenford UB6 0FZ, ' (trailing comma): en-GB renders Greenford UB6 0FZ, / Greenford, / UB6 0FZ, / United Kingdom with no blank row and no doubled comma. Blanking city and zipCode on the live page (browser console, this tab only) rendered Greenford UB6 0FZ, / United Kingdom. On ja-JP the street is not split, so a stray trailing comma in Randem's street value still shows (Toy Factory Tokyo, Fun Ride Cyclo Yamaguchi)."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "regression-cards-and-test-ride",
+      "kind": "regression",
+      "title": "Result cards and map popup keep street, city; Book a Test Ride opens and fires both GTM events",
+      "steps": [
+        "Search Find a Store and read a result card and a map popup",
+        "Open a shop with test rides and click Book a Test Ride",
+        "Check the cta_click and test_ride_cta_click events in GTM preview"
+      ],
+      "expected": "Cards and popup read 'street, city'; the form opens; both events fire",
+      "specRef": "agent-tech-spec.md QA smoke, item 4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31",
+        "localeKey": "GB",
+        "seen": "Result card read '69, Long Acre, London'. Book a Test Ride opened the form. GTM events not checkable locally (window.dataLayer empty); the unit test asserting both pushes passes."
+      },
+      "verified": {
+        "checked": true,
+        "by": "Johash Perera",
+        "on": "2026-11-17",
+        "note": ""
+      }
+    },
+    {
+      "id": "layout-widths",
+      "kind": "regression",
+      "title": "Rows stack at 375px and desktop with the phone-row font size",
+      "steps": [
+        "Open a shop page at 375px width and at desktop width",
+        "Compare the address rows with the phone row"
+      ],
+      "expected": "Rows stack, the pin is centred on the block, the font size matches the phone row",
+      "specRef": "agent-tech-spec.md QA smoke, item 5",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31",
+        "localeKey": "GB",
+        "seen": "At 375px and 1024px the rows stack; pin centre and text centre both y=324 at 375px; address and phone font 14px; direct SSR visit logged no hydration warning."
+      },
+      "verified": {
+        "checked": true,
+        "by": "Johash Perera",
+        "on": "2026-11-17",
+        "note": ""
+      }
+    }
+  ]
+}

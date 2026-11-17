@@ -4,7 +4,7 @@
   "title": "Change Address format on Store Page",
   "summary": "The shop page address stops being one wrapped line. Outside Japan it breaks onto a new row after every comma, matching the five-row Covent Garden mock-up. On the Japan website it reads postcode, prefecture and city, street, then country, the order that order confirmation already uses.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf origin/dev @ 4b030475",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
   "estimate": {
     "total": 1.5,
     "tier": "S"

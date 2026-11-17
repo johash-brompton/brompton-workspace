@@ -9,7 +9,7 @@
 ## 1. Executive Summary
 - **Ticket**: `BS-1400` — `Change Address format on Store Page`
 - **Target Repository**: `brompton-vsf`
-- **Verified Against**: branch `dev` @ commit `4b030475` (local `HEAD` `ba97db51` is behind; files read with `git show origin/dev:<path>`; `git diff HEAD origin/dev` is empty for every file below)
+- **Verified Against**: branch `dev` @ commit `5c262cf7` (local `HEAD` `ba97db51` is behind; files read with `git show origin/dev:<path>`; `5c262cf7` only changes the `getFilteredStores` sort in `helpers/index.ts` below the cited `getStoreAddress` lines 5-13, and no cited component or page file differs from `4b030475`)
 - **Dev Total SPs**: `1.5` · **Complexity Tier**: `S`
 - **Specification Basis**: Final Agreed Requirements (acceptance criteria and mock-ups by David Tidy, 2026-11-04). The Japan trigger is a stated **Assumption** recorded in `po-questions.md`, not an open question.
 - **One-sentence outcome**: On the shop page the address breaks onto a new row after every comma, matching the five-row Covent Garden mock-up, and on the Japan website it follows the postcode-first order already used on order confirmation.
@@ -19,15 +19,15 @@
 ## 2. System Invariants & Cross-System Contracts
 
 1. **The Randem record is displayed, never reshaped**: `StoreFinderDetails` receives the raw Randem Retail record (Randem is the dealer API that supplies Find a Store's shops) and the test ride form reads `selectedStore.country` from the same object, so the new rows must come from a computed and must not mutate `props.selectedStore`.
-   - Evidence: `brompton-vsf` @ `4b030475` — `pages/StoreFinder/StoreFinder.vue:37,79-80`, `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue:219,222`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `pages/StoreFinder/StoreFinder.vue:37,79-80`, `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.vue:219,222`
 2. **Result cards and map popup keep street-and-city text**: `getStoreAddress` feeds the cards and the map marker popup, and its spec locks that string.
-   - Evidence: `brompton-vsf` @ `4b030475` — `composables/useStoreFinder/helpers/index.ts:5-13`, `StoreFinderResults.vue:16`, `StoreFinderMap.vue:109`, `tests/unit/composables/useStoreFinder/helpers.spec.ts:6-9`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `composables/useStoreFinder/helpers/index.ts:5-13`, `StoreFinderResults.vue:16`, `StoreFinderMap.vue:109`, `tests/unit/composables/useStoreFinder/helpers.spec.ts:6-9`
 3. **Japan address layout is keyed on the `ja-JP` locale**: BS-1516 set this precedent on order confirmation and reads it once from `useContext().i18n.locale`.
-   - Evidence: `brompton-vsf` @ `4b030475` — `components/brompton/molecules/OrderSummaryAddressField/OrderSummaryAddressField.vue:3,9-17,79-87`, `types/storefront/index.ts:22` (`JP = 'ja-JP'`)
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `components/brompton/molecules/OrderSummaryAddressField/OrderSummaryAddressField.vue:3,9-17,79-87`, `types/storefront/index.ts:22` (`JP = 'ja-JP'`)
 4. **The locale is identical on server and browser**: the shop page is server-rendered on a direct visit through `useAsync`, and `plugins/i18n-locale-loader.js:2-6` sets the locale from the storefront config on both sides, so a locale-dependent computed does not cause a hydration mismatch.
-   - Evidence: `brompton-vsf` @ `4b030475` — `StoreFinder.vue:147`, `composables/useCustomSSRRef/index.ts:16-19`, `pages/StoreFinder/StoreFinderUtils.ts:41`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `StoreFinder.vue:147`, `composables/useCustomSSRRef/index.ts:16-19`, `pages/StoreFinder/StoreFinderUtils.ts:41`
 5. **Test ride analytics on this panel stay intact**: BS-3813 (`00907fa3`) added the second `dataLayerPush` in `bookTestRideClickHandler`, and the spec asserts `storefront: 'Spain'` from the `useContext` mock.
-   - Evidence: `brompton-vsf` @ `4b030475` — `StoreFinderDetails.vue:143-148`, `StoreFinderDetails.spec.ts:163-182`
+   - Evidence: `brompton-vsf` @ `5c262cf7` — `StoreFinderDetails.vue:143-148`, `StoreFinderDetails.spec.ts:163-182`
 
 ---
 
@@ -36,7 +36,7 @@
 | Rung | Finding |
 | :--- | :--- |
 | 1. History & Sibling Check | BS-1516 (`52cd2a72`) defines the Japan address order and the `ja-JP` check. BS-3813 already edited this component and added `const context = useContext()` at line 123. |
-| 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md:173` points at the address line. Graphify `affected` returns only `index.ts`, the spec, and `StoreFinder.vue`. Files opened at `4b030475`. |
+| 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md:173` points at the address line. Graphify `affected` returns only `index.ts`, the spec, and `StoreFinder.vue`. Files opened at `5c262cf7`. |
 | 3. Existing Composable / Service | `useContext().i18n.locale`, already used by `OrderSummaryAddressField.vue:80-82` and `StoreFinder.vue:124`. The existing `context` constant is reused. |
 | 4. Platform Native | A Vue `computed` and `v-for` render the rows. |
 | 5. Installed Package | None needed. `Array.prototype.flatMap` is available (`tsconfig.json` target `ES2020`) and already used in `composables/useCategory/helpers/index.ts`. |
