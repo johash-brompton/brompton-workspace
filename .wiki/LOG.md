@@ -1584,6 +1584,12 @@
 - **Guards**: unchanged. No hook, `gh`, Jira, Git or AWS rule moved.
 - **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (26/75)
 
+## [2026-11-17] sync | Auto-sync run: BS-3622, BS-3800
+- **Pages Updated**: none. Neither subagent reported a wiki note.
+- **BS-3622**: synced, chatter only (PR link comment, "Tested in DEV" QA comment, AC/notes wording edit). No document changed; baseline reset. PO question on a Global row in the dropdown stays RED on AC2 (`BLOCKED_ON_PO`). Jira status is now `70. Dev Completed` while `brief.md` still says `50. PR Issued/Code Review`; left for the developer.
+- **BS-3800**: synced. Only a Rank change in Jira; AC and Notes unchanged in substance. No document changed; baseline reset. 4 requirement rows stay GREEN.
+- **Guards**: unchanged. Jira read-only; no proposed answers recorded.
+
 ## [2026-11-18] evolve | Prototype as a requirement source (BS-3798 missed prototype v1.8)
 - **Mode**: `feature` (from the 2026-11-17 BS-3812 sparring diagnosis, root causes R1-R5)
 - **Why**: BS-3804 and BS-3812 were refined on 4-5 Nov from AC saved 9 Oct, while the epic had linked prototype v1.8 since 27 Oct (optional Message field added, phone country-code picker removed). The 21 Oct rules called the prototype "visual reference only", no step opened it, refinement read it per story, BS-3812 copied "no message" from BS-3804 unchecked, and sync hashed Jira text only.
@@ -1604,3 +1610,9 @@
 - **Not changed**: ticket folders (BS-3801 `grill-log.md` already records the direction), `.scratch/work/BS-3798/design-inventory-v1.8.md` (its section 3 heading and "Bucket C" dispositions predate the template; the next design pass or grill on BS-3798's children rewrites them).
 - **Guards**: unchanged. No hook, `gh`, Jira, Git or AWS rule moved.
 - **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (28/75)
+
+## [2026-11-18] query-fileback | BS-3801 grill against prototype v1.8
+- **Ticket**: BS-3801 (`/grill-ticket`, developer grill). Nine decisions settled by the developer, none routed to Product (`.scratch/work/BS-3801/grill-log.md`).
+- **Filed back**: `.wiki/domain/find-a-store.md` now records that a published content page answers at `/find-a-store/test-ride` in UK, US, DE, FR, NL, IT, ES, and JP (live check 2026-11-18), and that BS-3801's route replaces them.
+- **Cross-story**: BS-3812 `C3` heading fallbacks changed to "Which model(s) do you want to try?" and "Select your closest store"; BS-3801 `C1` now says Send Request keeps its normal look (BS-3804 owns the greyed-out state) and the help line belongs to BS-3802. `check-contracts.mjs` flags BS-3802, BS-3803, BS-3804, and BS-3901 for `/sync-ticket`.
+- **Epic inventory**: `.scratch/work/BS-3798/design-inventory-v1.8.md` written (HTML only). Its section 3 header still uses the pre-#95 "Bucket C" dispositions.
