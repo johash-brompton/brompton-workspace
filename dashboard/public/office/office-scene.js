@@ -3,7 +3,7 @@
 // Phase 3: textured PBR surfaces (office-materials.js), a ceiling light panel per room, a low sun through
 // the back-left windows, contact shadows, window light and screen spill on the floor.
 
-import { FLOOR, CORRIDOR, DOOR_HALF, OFFICE_ACCENT } from './office-layout.js';
+import { FLOOR, CORRIDOR, DOOR_HALF, ENTRANCE, ENTRANCE_HALF, OFFICE_ACCENT } from './office-layout.js';
 import { PITCH_DEFAULT, TARGET_Y, frustumHalf, viewDir, yawForQuarter, wallStands } from './office-camera.js';
 import { frostedBandTexture, softRectTexture } from './office-materials.js';
 import { OFFICE_RENDER, tuneLightsChunk } from './office-quality.js';
@@ -294,8 +294,15 @@ function buildShell(ctx) {
     ctx.windowPool([[x, 1.75, 0], [x + 2.2, 1.75, 0], [x + 2.2, 2.95, 0], [x, 2.95, 0]]);
   }
   const wallLeft = outerWall({ x: -1, z: 0 }, (p) => p.x < 0.45);
-  rbox(T, WH, FD + 0.6, M.wall, -T / 2, 0, FD / 2, 0.03, wallOpts(wallLeft));
+  // The one entrance (ENTRANCE in office-layout.js): a 2 m gap in the left wall at the end of the corridor, a lintel
+  // above it, and a door mat inside. The window that would sit across the gap is left out.
+  const gapA = ENTRANCE.z - ENTRANCE_HALF, gapB = ENTRANCE.z + ENTRANCE_HALF, DH = 2.6;
+  rbox(T, WH, gapA + 0.3, M.wall, -T / 2, 0, (gapA - 0.3) / 2, 0.03, wallOpts(wallLeft));
+  rbox(T, WH, FD + 0.3 - gapB, M.wall, -T / 2, 0, (gapB + FD + 0.3) / 2, 0.03, wallOpts(wallLeft));
+  rbox(T, WH - DH, gapB - gapA, M.wall, -T / 2, DH, ENTRANCE.z, 0.03, wallOpts(wallLeft));
+  add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.014, gapB - gapA - 0.3), M.furniture2), ENTRANCE.x + 0.15, 0.02, ENTRANCE.z, { cast: false });
   for (let z = 1.2; z < FD - 1; z += 3) {
+    if (z + 2.2 > gapA && z < gapB) continue;
     win(wallLeft, 0.005, z + 1.1, Math.PI / 2);
     ctx.windowPool([[0, 1.75, z], [0, 1.75, z + 2.2], [0, 2.95, z + 2.2], [0, 2.95, z]]);
   }

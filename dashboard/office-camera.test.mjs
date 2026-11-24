@@ -161,7 +161,7 @@ test('the two outer walls facing the camera drop, the other two stand', () => {
 
 test('number keys 1–8 map to rooms in floor-plan order', () => {
   assert.equal(roomForKey('1', ROOM_ORDER), 'library');
-  assert.equal(roomForKey('8', ROOM_ORDER), 'lounge');
+  assert.equal(roomForKey('8', ROOM_ORDER), 'general');
   assert.equal(roomForKey('9', ROOM_ORDER), null);
   assert.equal(roomForKey('0', ROOM_ORDER), null);
   assert.equal(roomForKey('q', ROOM_ORDER), null);

@@ -16,7 +16,9 @@ export const ZONE_ROOM = {
   'security-lab': 'security',
   workshop: 'workshop',
   'review-room': 'review',
-  'idle-lounge': 'lounge',
+  // The server still names the no-skill zone `idle-lounge` (session-model.mjs); the Office shows it as the General room.
+  'idle-lounge': 'general',
+  general: 'general',
 };
 
 // Dashboard role ids (server.mjs AGENT_ROLES) to the Office role keys (office-layout.js ROLES).
@@ -33,9 +35,19 @@ const ROBOT_STATES = new Set(['idle', 'refining', 'scanning', 'coding', 'reviewi
 const FINISHED = new Set(['done', 'stopped']);
 
 /**
- * Where one agent belongs and how it looks there.
- * at: 'spot' (working at the room's desk), 'glass' (waiting for the developer at the Lounge's front glass),
- * or 'rest' (finished or standing by in the Lounge, folding on the pad).
+ * True when an agent has a Brommie in the Office. A finished, stopped or idle session has none: its Brommie walks
+ * out through the entrance, and an idle workspace is an empty office. A helper is present while it runs.
+ */
+export function isPresent(agent) {
+  const a = agent || {};
+  const status = String(a.runStatus || '');
+  if (FINISHED.has(status)) return false;
+  return !(status === 'idle' && a.activityState === 'idle') && !(a.primary && a.activityState === 'idle');
+}
+
+/**
+ * Where one agent belongs and how it looks there. It always stands at the room's work spot: a lead that waits for
+ * the developer stays at its own desk with the amber lamp, and tool activity never moves it out of its room.
  */
 export function poseForAgent(agent) {
   const a = agent || {};
@@ -43,20 +55,18 @@ export function poseForAgent(agent) {
   const status = String(a.runStatus || '');
   const activity = ROBOT_STATES.has(a.activityState) ? a.activityState : 'scanning';
   const role = ROLE_KEY[a.role] || 'liaison';
-  // Helpers never wait for the developer (session-model.mjs), so only a lead walks to the glass.
-  if (!helper && (status === 'waiting' || a.action === 'waiting')) {
-    return { room: 'lounge', at: 'glass', state: 'blocked', action: 'waiting', label: a.actionLabel || '', status: 'waiting', role };
-  }
-  const resting = FINISHED.has(status) || (status === 'idle' && activity === 'idle') || (a.primary && activity === 'idle');
-  if (resting) {
-    return { room: 'lounge', at: 'rest', state: activity === 'celebrating' ? 'celebrating' : 'idle', action: null, label: '', status: status === 'done' ? 'done' : '', role };
-  }
-  // A `.wiki/` file sends the agent to the Library, whatever its skill; everything else is the skill's room.
+  // The skill's room, or the General room for a chat with no skill. A `.wiki/` file sends a skill's agent to the
+  // Library; the General room's agent stays put.
+  const home = ZONE_ROOM[a.zone] || 'general';
   const file = String(a.filePath || '').replace(/\\/g, '/');
-  const room = file.startsWith('.wiki/') ? 'library' : ZONE_ROOM[a.zone] || 'lounge';
+  const room = file.startsWith('.wiki/') && home !== 'general' ? 'library' : home;
+  // Helpers never wait for the developer (session-model.mjs), so only a lead shows the waiting pose.
+  if (!helper && (status === 'waiting' || a.action === 'waiting')) {
+    return { room, at: 'spot', state: 'blocked', action: 'waiting', label: a.actionLabel || '', status: 'waiting', role };
+  }
   return {
     room,
-    at: room === 'lounge' ? 'rest' : 'spot',
+    at: 'spot',
     state: activity,
     action: a.action || null,
     label: a.actionLabel || '',
@@ -85,20 +95,19 @@ export function clampToRoom(room, p) {
 
 /** The point an agent stands on for its pose. `k` is its slot among the agents sharing that point. */
 export function standPoint(rooms, pose, k) {
-  const room = rooms[pose.room] || rooms.lounge;
-  const base = pose.at === 'glass' ? room.glassSpot || room.spot : room.spot;
-  return slotPoint(room, base, k);
+  const room = rooms[pose.room] || rooms.general;
+  return slotPoint(room, room.spot, k);
 }
 
 /**
  * The whole cast for one agent list: one entry per agent, with its pose and its slot. Leads keep the
- * order the server sends; helpers follow their parent. Slots are counted per room and stand point, so two
- * leads in the Refinement Studio take slots 0 and 1, and a lead at the glass never shares the pad.
+ * order the server sends; helpers follow their parent. Slots are counted per room, so two leads in the
+ * Refinement Studio take slots 0 and 1. An agent that is not present (see isPresent) is left out.
  */
 export function castAgents(agents, max = 8) {
   const list = Array.isArray(agents) ? agents : [];
-  const leads = list.filter((a) => !a.parentId);
-  const helpers = list.filter((a) => a.parentId && leads.some((l) => l.id === a.parentId));
+  const leads = list.filter((a) => !a.parentId && isPresent(a));
+  const helpers = list.filter((a) => a.parentId && isPresent(a) && leads.some((l) => l.id === a.parentId));
   const ordered = [];
   for (const lead of leads) {
     ordered.push(lead);

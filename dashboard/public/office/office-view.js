@@ -1,10 +1,10 @@
 // Office tab (DASH-1): an isometric office of task rooms with the real Brommie.
 // The scene is built the first time the tab opens, renders only while the tab is visible, and follows the
 // dashboard's data-theme. Each live chat or bot run is a Brommie that walks to its skill's room, and each
-// subagent a small helper (Phase 6, office-agents.js). With no live session one Brommie rests in the Lounge.
+// subagent a small helper (Phase 6, office-agents.js). With no live session the office is empty.
 // `?officeDemo=1` plays the scripted run from the approved mockup instead, for screenshots and tests.
 
-import { OFFICE_ACCENT, officeRole, ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
+import { OFFICE_ACCENT, officeRole, ROLES, CORRIDOR, entrancePoint, buildRooms, routePoints } from './office-layout.js';
 import { castAgents, castChanged, standPoint, regionAt, laneFor, separation, agentCard, highlightFor } from './office-agents.js';
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 import { createRoomHolograms } from './office-hologram.js';
@@ -15,7 +15,7 @@ const panel = document.getElementById('view-office');
 const PARAMS = new URLSearchParams(window.location.search);
 const DEMO = PARAMS.has('officeDemo');
 const BENCH = PARAMS.has('officeBench');
-// ?bots=3 parks extra full-detail Brommies in the Lounge, for the frame budget check (bench only).
+// ?bots=3 parks extra full-detail Brommies in the General room, for the frame budget check (bench only).
 const EXTRA_BOTS = BENCH ? Math.max(0, Math.min(7, Number(PARAMS.get('bots') || 1) - 1)) : 0;
 const currentTheme = () => (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
 
@@ -85,12 +85,12 @@ function shell() {
     <div class="office-about hidden" id="officeAbout">
       <p><b>Rooms are tasks.</b> Each room is one kind of skill run, named on its floor. Click a room or press 1–8 to look closer; Esc goes back. Drag to pan, scroll to zoom, Q and E turn the view. Press <b>?</b> for every shortcut.</p>
       <p><b>The boards are real.</b> They show the workspace as of <span id="officeDataAt"></span>: tickets by stage and open PO questions from the manifests, wiki page status, rule budgets, security scan tiers and recent upgrades.</p>
-      <p>${DEMO ? "Brommie's run is scripted." : 'Every live chat and bot run is a Brommie in the room of its skill; subagents are small helpers. A Brommie waiting for you stands at the front glass. Hover one for its session, click it to follow it and open its robot menu. Add <code>?officeDemo=1</code> to the address to watch a scripted run.'}</p>
+      <p>${DEMO ? "Brommie's run is scripted." : 'Every live chat and bot run is a Brommie in the room of its skill; subagents are small helpers. A Brommie waiting for you stays at its desk with an amber lamp. Brommies come in and go out by the entrance at the left end of the corridor. Hover one for its session, click it to follow it and open its robot menu. Add <code>?officeDemo=1</code> to the address to watch a scripted run.'}</p>
     </div>
     ${BENCH ? '<pre class="office-bench" id="officeBench"></pre>' : ''}
     <div class="office-agent-card hidden" id="officeAgentCard" role="tooltip"></div>
     <div class="office-caption" aria-live="polite">
-      <div class="office-caption-row"><span class="office-chip" id="officeSkill">idle</span><span class="office-state" id="officeState">Resting in the Lounge</span></div>
+      <div class="office-caption-row"><span class="office-chip" id="officeSkill">idle</span><span class="office-state" id="officeState">Nobody at work</span></div>
       <div class="office-path" id="officePath"></div>
       <div class="office-approve hidden" id="officeApproveBox"><button type="button" class="office-btn primary" id="officeApprove">Approve</button><span id="officeApproveText"></span></div>
       ${DEMO ? '<div class="office-bar"><i id="officeProgress"></i></div>' : ''}
@@ -221,7 +221,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   const brommie = makeBrommie('analyst', 0.78);
   for (let i = 0; i < EXTRA_BOTS; i++) {
     const b = makeBrommie(['liaison', 'auditor', 'navigator', 'cartographer'][i % 4], 0.78);
-    b.holder.position.set(19.8 + (i % 3) * 1.3, 0, 11.0 + Math.floor(i / 3) * 1.4);
+    b.holder.position.set(19.8 + (i % 3) * 1.3, 0, 11.0 + Math.floor(i / 3) * 1.4); // the General room
     b.yaw = b.goalYaw = view.yaw; b.holder.rotation.y = view.yaw;
   }
 
@@ -265,14 +265,14 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     { room: 'refine', state: 'refining', action: 'editing', label: 'po-questions.md', path: '.scratch/work/BS-3800/po-questions.md', text: 'Writing the PO questions', dur: 3.0 },
     { skill: '/technical-analysis BS-3800', role: 'liaison', room: 'spec', state: 'coding', action: 'editing', label: 'agent-tech-spec.md', path: '.scratch/work/BS-3800/agent-tech-spec.md', text: 'Drafting the agent tech spec', dur: 3.4 },
     { room: 'spec', state: 'coding', action: 'editing', label: 'implementation-plan.json', path: '.scratch/work/BS-3800/implementation-plan.json', text: 'Building the implementation blueprint', dur: 3.0 },
-    { room: 'lounge', at: 'glass', state: 'blocked', action: 'waiting', label: '', path: 'Approve /implement-ticket for BS-3800', text: 'Waiting for you', approve: 'Start /implement-ticket BS-3800?' },
+    { room: 'spec', state: 'blocked', action: 'waiting', label: '', path: 'Approve /implement-ticket for BS-3800', text: 'Waiting for you', approve: 'Start /implement-ticket BS-3800?' },
     { skill: '/implement-ticket BS-3800', role: 'auditor', room: 'workshop', state: 'coding', action: 'testing', label: 'Red: 1 failing', path: 'helpers.spec.ts · new test fails first', text: 'Red: the new test fails first', dur: 3.4, light: 0 },
     { room: 'workshop', state: 'coding', action: 'editing', label: 'helpers/index.ts', path: 'brompton-vsf · composables/useStoreFinder/helpers/index.ts', text: 'Making the minimal change', dur: 3.4, light: 1 },
     { room: 'workshop', state: 'coding', action: 'testing', label: 'Green: 14 passing', path: 'helpers.spec.ts · 14 passing', text: 'Green: all tests pass', dur: 3.2, light: 2 },
     { skill: '/senior-review BS-3800', role: 'auditor', room: 'review', state: 'reviewing', action: 'delegating', label: 'spec-reviewer + blast-radius', path: 'spec-reviewer · blast-radius-auditor', text: 'Sending two reviewers out', dur: 15, helpers: [['liaison', 'workshop'], ['auditor', 'library']] },
     { room: 'review', state: 'reviewing', action: 'reading', label: 'diff', path: 'local diff vs agent-tech-spec.md', text: 'Reading both review reports', dur: 3.2 },
     { skill: '/stow-knowledge BS-3800', role: 'cartographer', room: 'library', state: 'stowing', action: 'editing', label: 'find-a-store.md', path: '.wiki/domain/find-a-store.md', text: 'Filing what it learned into the wiki', dur: 3.4 },
-    { room: 'lounge', state: 'celebrating', action: null, label: '', path: '', text: 'Done. Back on the charging pad', dur: Infinity, rest: true },
+    { at: 'exit', state: 'celebrating', action: null, label: '', path: '', text: 'Done. Leaving through the entrance', dur: Infinity, rest: true },
   ];
 
   let step = -1, simT = 0, speed = 1, playing = true, phase = 'idle', actT = 0, waiting = false;
@@ -297,8 +297,15 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     const e = RUN[step];
     if (e.skill) ui.skill.textContent = e.skill;
     if (e.role) setRole(e.role);
+    if (e.at === 'exit') { // the run is over: walk back to the entrance and leave
+      routeTo(brommie, currentRoom, null, entrancePoint());
+      currentRoom = null; phase = 'walk';
+      brommie.rm.setAction(null); brommie.rm.setStatus(''); brommie.rm.setState('idle'); brommie.rm.setFold(0);
+      setCaption('Walking to the entrance', e);
+      return;
+    }
     const room = rooms[e.room];
-    const end = e.at === 'door' ? new THREE.Vector3(room.doorX, 0, room.doorZ - 0.9) : e.at === 'glass' ? V(room.glassSpot) : V(room.spot);
+    const end = e.at === 'door' ? new THREE.Vector3(room.doorX, 0, room.doorZ - 0.9) : V(room.spot);
     if (currentRoom === room && brommie.holder.position.distanceTo(end) < 0.05) { arrive(); return; }
     if (currentRoom === room) brommie.path = [end];
     else if (e.at === 'door') { routeTo(brommie, currentRoom, null, { x: room.doorX, z: CORRIDOR.z }); brommie.path.push(end); }
@@ -307,19 +314,25 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     brommie.rm.setAction(null);
     brommie.rm.setState(e.state === 'celebrating' ? 'idle' : e.state);
     brommie.rm.setFold(0);
-    setCaption(`Walking to the ${e.at === 'glass' ? 'front glass' : room.name}`, e);
+    setCaption(`Walking to the ${room.name}`, e);
   }
 
   function arrive() {
     const e = RUN[step];
+    if (e.at === 'exit') { // out through the entrance: the office is empty again
+      phase = 'act'; actT = 0;
+      brommie.holder.visible = false;
+      setCaption(e.text, e);
+      return;
+    }
     const room = rooms[e.room];
     phase = 'act'; actT = 0;
     if (e.at !== 'door') currentRoom = room;
     if (e.action === 'reading' || e.action === 'editing' || e.action === 'testing') room.visits++;
     brommie.rm.setState(e.state);
     brommie.rm.setAction(e.action, e.label);
-    brommie.rm.setStatus(e.deny ? 'error' : e.approve ? 'waiting' : e.state === 'celebrating' ? 'done' : '');
-    const f = e.at === 'glass' || e.rest ? null : e.at === 'door' ? { x: room.doorX, z: room.doorZ + 1 } : room.face;
+    brommie.rm.setStatus(e.deny ? 'error' : e.approve ? 'waiting' : '');
+    const f = e.at === 'door' ? { x: room.doorX, z: room.doorZ + 1 } : room.face;
     brommie.goalYaw = f ? Math.atan2(f.x - brommie.holder.position.x, f.z - brommie.holder.position.z) : view.yaw;
     if (e.deny) denyT = simT;
     if (e.light !== undefined) setStack(e.light);
@@ -364,11 +377,10 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   // ---------- Live agents (Phase 6): one Brommie per session, one helper per subagent ----------
   const LIVE = !DEMO;
   const crew = new Map(); // agent id -> bot
-  const leaving = new Set(); // bots walking back to the Lounge after their session left the list
-  let pool = []; // resting Brommies with no session, handed to the next new lead so the one on the pad wakes up
+  const leaving = new Set(); // bots walking out through the entrance after their session left the list
   let followed = null, laneSeq = 0, liveAgents = [];
   const roomOf = (p) => { const id = regionAt(rooms, p); return id && id !== 'corridor' ? rooms[id] : null; };
-  const ROUTE_ROOM = (pose) => rooms[pose.room] || rooms.lounge;
+  const ROUTE_ROOM = (pose) => rooms[pose.room] || rooms.general;
   function setBotRole(bot, role) {
     if (bot.role === role || !ROLES[role]) return;
     bot.role = role;
@@ -407,47 +419,46 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     const near = Math.hypot(p.x - end.x, p.z - end.z) < 1.2 && roomOf(p) === room && bot.phase !== 'walk';
     if (near) { bot.path = [V(end)]; arriveBot(bot, prev); return; }
     sendTo(bot, end, room);
-    bot.phase = 'walk'; bot.restT = 0;
+    bot.phase = 'walk';
     bot.rm.setFold(0);
     bot.rm.setAction(null);
     bot.rm.setState(pose.state === 'celebrating' ? 'idle' : pose.state);
   }
   function arriveBot(bot, prev = null) {
     const pose = bot.entry.pose, room = ROUTE_ROOM(pose);
-    bot.phase = pose.at === 'rest' ? 'rest' : 'act';
-    if (bot.phase !== 'rest') bot.restT = 0;
+    bot.phase = 'act';
     bot.rm.setFold(0);
     bot.rm.setState(pose.state);
     bot.rm.setAction(pose.action, pose.label);
     bot.rm.setStatus(statusOf(bot, pose));
-    const f = pose.at === 'spot' ? room.face : null;
+    const f = room.face;
     const p = bot.holder.position;
     bot.goalYaw = f ? Math.atan2(f.x - p.x, f.z - p.z) : view.yaw;
-    if (pose.at === 'glass' && prev?.pose.at !== 'glass') bot.rm.wave();
+    if (pose.status === 'waiting' && prev?.pose.status !== 'waiting') bot.rm.wave(); // asks for the developer from its own desk
     if (pose.at === 'spot' && ['reading', 'editing', 'testing'].includes(pose.action) && prev?.pose.room !== pose.room) room.visits++;
   }
+  // A new lead appears at the entrance (a lane offset keeps two arrivals apart) and walks to its room; a helper
+  // appears beside its lead.
   function spawnBot(entry) {
-    if (!entry.helper && pool.length) return pool.shift();
     const bot = makeBrommie(entry.pose.role, entry.helper ? 0.38 : 0.78, entry.helper ? 'simple' : 'full');
     const parent = entry.parentId ? crew.get(entry.parentId) : null;
     if (parent) {
       bot.holder.position.copy(parent.holder.position).add(new THREE.Vector3(0.6, 0, 0.5));
       bot.speed = 3.2;
     } else {
-      bot.holder.position.copy(V(rooms.lounge.spot));
+      const at = entrancePoint(laneFor(laneSeq++ % 8));
+      bot.holder.position.set(at.x, 0, at.z);
     }
     bot.yaw = bot.goalYaw = view.yaw; bot.holder.rotation.y = view.yaw;
-    bot.phase = 'rest'; bot.restT = 0;
+    bot.phase = 'walk';
     return bot;
   }
+  // A lead walks back to the entrance and leaves; a helper walks back to its lead.
   function leave(bot) {
     const parent = bot.entry?.parentId ? crew.get(bot.entry.parentId) : null;
-    const resting = roomOf(bot.holder.position) === rooms.lounge && bot.phase === 'rest';
-    if (!bot.entry?.helper && resting) { pool.push(bot); return; }
     if (bot.entry?.helper && !parent) { disposeBot(bot); return; }
-    // A helper walks back to its lead; a lead walks back to the Lounge pad, then leaves.
-    const end = parent ? { x: parent.holder.position.x + 0.6, z: parent.holder.position.z + 0.5 } : rooms.lounge.spot;
-    sendTo(bot, end, parent ? roomOf(parent.holder.position) || rooms.lounge : rooms.lounge);
+    if (parent) sendTo(bot, { x: parent.holder.position.x + 0.6, z: parent.holder.position.z + 0.5 }, roomOf(parent.holder.position) || rooms.general);
+    else bot.path = routePoints(roomOf(bot.holder.position), null, entrancePoint(laneFor(laneSeq++ % 8)), laneFor(laneSeq % 8)).map(V);
     bot.phase = 'leave';
     bot.rm.setAction(null); bot.rm.setStatus(''); bot.rm.setState('idle');
     leaving.add(bot);
@@ -466,8 +477,6 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
       if (castChanged(bot.entry, e)) retarget(bot, e);
       else bot.entry = e;
     }
-    for (const bot of pool) disposeBot(bot); // nobody took them: the session they stood for is over
-    pool = [];
     if (followed && !crew.has(followed.id)) {
       followed = null;
       if (controls.following) controls.setFollow(true); // the camera moves to the first lead; rename the chip
@@ -505,13 +514,13 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (!rect.width) return null;
     return { x: rect.left + ((headAt.x + 1) / 2) * rect.width, y: rect.top + ((1 - headAt.y) / 2) * rect.height };
   });
-  const leadBot = () => followed || [...crew.values()].find((b) => !b.entry?.helper) || brommie;
+  const leadBot = () => followed || [...crew.values()].find((b) => !b.entry?.helper) || null;
   function paintCaption() {
     if (!LIVE) return;
     const a = leadBot()?.agent;
     const live = liveAgents.filter((x) => !x.parentId && !x.primary && (x.runStatus === 'running' || x.runStatus === 'waiting')).length;
     ui.skill.textContent = a?.slashCommand || (live ? `${live} live` : 'idle');
-    ui.state.textContent = a ? a.message || a.name || 'Working' : 'Resting in the Lounge';
+    ui.state.textContent = a ? a.message || a.name || 'Working' : 'Nobody at work';
     ui.path.textContent = a?.filePath || '';
   }
   function updateLive(dt) {
@@ -530,10 +539,6 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
           const next = { x: p.x + push.x * dt, z: p.z + push.z * dt };
           if (regionAt(rooms, next) === regionAt(rooms, p)) { p.x = next.x; p.z = next.z; }
         }
-      }
-      if (bot.phase === 'rest') {
-        bot.restT += dt;
-        if (bot.restT > 3 && bot.rm.fold < 0.5) bot.rm.setFold(0.85);
       }
       turnBot(bot, dt);
       if (bot.ringLead) bot.ring.material.opacity = 0.6 + 0.3 * Math.sin(simT * 3);
@@ -567,7 +572,6 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
           if (e.deny) brommie.rm.setStatus('');
           if (!e.rest) next();
         }
-        if (e?.rest && actT > 3 && brommie.rm.fold < 0.5) brommie.rm.setFold(0.85);
       }
     }
     if (LIVE) updateLive(dt);
@@ -593,7 +597,6 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
       s.position.set(21 + Math.sin(a) * 0.95, 1.25 + Math.sin(simT * 1.1 + i) * 0.04, 2.6 + Math.cos(a) * 0.95);
       s.rotation.y = a;
     }
-    rooms.lounge.pad.material.emissiveIntensity = 0.6 + 0.4 * Math.sin(simT * 1.5);
     for (const t of trail) t.m.material.opacity = Math.max(0, 0.6 * (1 - (simT - t.t) / 30));
     for (const b of robots) if (!helpers.includes(b)) b.rm.update(simT, dt);
   }
@@ -694,14 +697,6 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     for (const b of robots) b.rm.setTheme(t);
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-  function rest() {
-    currentRoom = rooms.lounge;
-    brommie.holder.position.copy(V(rooms.lounge.spot));
-    brommie.yaw = brommie.goalYaw = view.yaw;
-    setRole('liaison');
-    brommie.rm.setState('idle'); brommie.rm.setAction(null); brommie.rm.setStatus(''); brommie.rm.setFold(0.85);
-    phase = 'idle';
-  }
   function restart() {
     clearHelpers();
     for (const t of trail) { scene.remove(t.m); t.m.material.dispose(); }
@@ -710,8 +705,10 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     setStack(-1);
     step = -1; simT = 0; waiting = false; phase = 'idle'; denyT = -99;
     $('officeApproveBox').classList.add('hidden');
-    currentRoom = rooms.lounge;
-    brommie.holder.position.copy(V(rooms.lounge.spot));
+    currentRoom = null; // the run starts at the entrance
+    const at = entrancePoint();
+    brommie.holder.position.set(at.x, 0, at.z);
+    brommie.holder.visible = true;
     brommie.yaw = brommie.goalYaw = view.yaw;
     setRole('analyst');
     brommie.rm.setStatus(''); brommie.rm.setFold(0);
@@ -724,11 +721,14 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   ctx.placeCamera();
   if (DEMO) restart();
   else {
-    rest();
-    // The resting Brommie waits in the pool: the first agent list hands it to the first session (or to
-    // the standby Brommie), so it unfolds and walks rather than a second robot appearing.
-    Object.assign(brommie, { role: 'liaison', phase: 'rest', restT: 10 });
-    pool.push(brommie);
+    // No idle Brommie: the one made above is only the template for the demo and the bench. A live office starts
+    // empty, and each session's Brommie appears at the entrance. The bench keeps it, parked in the General room.
+    if (BENCH) {
+      const at = rooms.general.spot;
+      brommie.holder.position.set(at.x, 0, at.z);
+      brommie.yaw = brommie.goalYaw = view.yaw; brommie.holder.rotation.y = view.yaw;
+      brommie.rm.setState('idle');
+    } else disposeBot(brommie);
     paintCaption();
   }
   let raf = 0, last = performance.now(), fresh = true, benchPaint = 0, mapsStarted = false, alive = true;
