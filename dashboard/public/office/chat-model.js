@@ -149,6 +149,8 @@ export function createTranscript() {
     // DASH-3 Phase 5: the chat's subagents, keyed by the lead's Agent call id, in start order, and the
     // SDK task id of each (task_updated names only its task).
     crew: {}, crewOrder: [], taskIndex: {},
+    // DASH-5 D8: the knowledge panels this chat's `show_panel` opened, oldest first.
+    panels: [],
   };
 }
 
@@ -293,6 +295,39 @@ export function shortDuration(ms) {
 const TYPE_LABEL = { 'general-purpose': 'General', Explore: 'Explore', Plan: 'Plan' };
 export const helperLabel = (type) => TYPE_LABEL[type] || type || 'Helper';
 
+const STEP_VERB = { Read: 'Reading', Grep: 'Searching', Glob: 'Searching', Write: 'Writing', Edit: 'Editing', MultiEdit: 'Editing', NotebookEdit: 'Editing', Bash: 'Running', PowerShell: 'Running', WebFetch: 'Fetching', WebSearch: 'Searching the web for' };
+
+/** DASH-5 D7: what a helper is doing right now, from its latest tool call ("Reading chat-service.mjs"), or '' before its first. */
+export function liveStep(steps) {
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const s = steps[i];
+    if (s.kind !== 'tool') continue;
+    const verb = STEP_VERB[s.name] || `Using ${s.name}`;
+    const target = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(s.name) ? baseName(s.input?.file_path || s.input?.notebook_path) : toolSummary(s.name, s.input).slice(0, 60);
+    return target ? `${verb} ${target}` : verb;
+  }
+  return '';
+}
+
+export const DOCK_OPEN_MAX = 2;
+export const FOLD_MS = 5000;
+
+/**
+ * DASH-5 D7: the working helpers whose panel should open by itself, in start order. A helper opens once (`seen`
+ * holds those that did); one that finds both places taken stays a tab and is offered again when a place frees up.
+ * `open` is the ids now open.
+ */
+export function autoOpenIds(t, { open = [], seen = [], auto = true, max = DOCK_OPEN_MAX } = {}) {
+  if (!auto) return [];
+  const free = Math.max(0, max - open.length);
+  return t.crewOrder.filter((id) => t.crew[id].status === 'working' && !seen.includes(id) && !open.includes(id)).slice(0, free);
+}
+
+/** Open helpers that should fold now: finished, opened by itself, not pinned, and `ms` since they finished. */
+export function foldIds({ open = [], autoIds = [], pinned = [], finishedAt = {}, now = 0, ms = FOLD_MS, working = [] }) {
+  return open.filter((id) => autoIds.includes(id) && !pinned.includes(id) && !working.includes(id) && finishedAt[id] != null && now - finishedAt[id] >= ms);
+}
+
 /**
  * The tabs, in start order, with each one's state and lines: working, waiting (it has a parked request),
  * done, error or stopped. `now` is the live line: the ask, the error, the report's first line, or the SDK's
@@ -314,7 +349,7 @@ export function crewList(t) {
     } else if (state === 'error') now = firstLine(k.error) || 'Stopped with an error';
     else if (state === 'stopped') now = 'Stopped';
     else if (state === 'done') now = firstLine(k.report) || 'Done';
-    else now = k.summary || k.activity || (k.lastToolName ? `Using ${k.lastToolName}` : 'Starting');
+    else now = k.summary || liveStep(steps) || k.activity || (k.lastToolName ? `Using ${k.lastToolName}` : 'Starting');
     return {
       id, type: k.type, label: helperLabel(k.type), task: k.description, background: k.background === true,
       state, now, steps: Math.max(tools, k.toolUses), durationMs: k.durationMs, turnDone: k.turnDone, asks: asks.length,
@@ -331,11 +366,12 @@ export const DOCK_MAX = 4;
 export function dockRows(t, { max = DOCK_MAX, all = false, open = null, keepDone = false } = {}) {
   const list = crewList(t);
   const turns = userTurns(t);
-  const active = (k) => k.state === 'working' || k.state === 'waiting' || k.id === open;
+  const isOpen = (id) => (Array.isArray(open) ? open.includes(id) : id === open);
+  const active = (k) => k.state === 'working' || k.state === 'waiting' || isOpen(k.id);
   const folded = keepDone ? [] : list.filter((k) => !active(k) && k.turnDone != null && k.turnDone < turns);
   const shown = list.filter((k) => !folded.includes(k));
   // An open or asking helper past the limit still shows, taking the last places.
-  const must = all ? [] : shown.slice(max).filter((k) => k.id === open || k.state === 'waiting');
+  const must = all ? [] : shown.slice(max).filter((k) => isOpen(k.id) || k.state === 'waiting');
   const rows = all ? shown : [...shown.slice(0, Math.max(0, max - must.length)), ...must];
   return { rows, more: shown.length - rows.length, done: folded.length };
 }
@@ -388,6 +424,8 @@ export function applyEvent(t, ev) {
         effort: ev.effort || t.effort,
         commands: [...new Set([...(ev.slashCommands || []), ...(ev.skills || [])].map(String))],
       };
+    case 'panel':
+      return ev.panel?.id && !t.panels.some((p) => p.id === ev.panel.id) ? { ...t, panels: [...t.panels, ev.panel] } : t;
     case 'settings':
       return { ...t, model: ev.model ?? t.model, effort: ev.effort ?? null, permissionMode: ev.permissionMode || t.permissionMode, modeNote: ev.modeNote || null };
     case 'state': {

@@ -27,6 +27,7 @@
 /.scratch/agent-sessions*.json
 /.scratch/chat-session-profiles.json
 /.scratch/chat-session-usage.json
+/.scratch/office-panels/
 /.scratch/agent-runs/
 /.scratch/dashboard-token-*
 /.scratch/telemetry-debug*

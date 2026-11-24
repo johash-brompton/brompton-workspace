@@ -11,6 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isPanelId } from './office-panels.mjs';
 import { CHAT_PROFILES, listTicketFolders, profileSummary } from './chat-service.mjs';
 
 const CHAT_ID = '(chat-[a-f0-9]{6,32})';
@@ -91,7 +92,7 @@ function reply(sendJson, res, result) {
 }
 
 /** Returns true when the request was a chat route and has been answered. */
-export async function handleChatApi(req, res, { service, url, sendJson, readJsonBody, workspaceRoot = null }) {
+export async function handleChatApi(req, res, { service, url, sendJson, readJsonBody, workspaceRoot = null, panels = null }) {
   const pathname = url.pathname;
   if (!pathname.startsWith('/api/chats')) return false;
   const method = req.method;
@@ -109,6 +110,19 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
 
   if (method === 'GET' && pathname === '/api/chats/commands') {
     sendJson(res, 200, { skills: workspaceRoot ? readWorkspaceSkills(workspaceRoot) : [], workspaceRoot: workspaceRoot || '' });
+    return true;
+  }
+
+  // DASH-5 D8: the knowledge panels `show_panel` saved, for History and for a reload.
+  if (method === 'GET' && pathname === '/api/chats/panels') {
+    sendJson(res, 200, { panels: panels ? panels.list({ limit: 50 }) : [] });
+    return true;
+  }
+  const panelMatch = pathname.match(/^\/api\/chats\/panels\/([^/]+)$/);
+  if (method === 'GET' && panelMatch) {
+    const rec = panels && isPanelId(panelMatch[1]) ? panels.get(panelMatch[1]) : null;
+    if (!rec) sendJson(res, 404, { error: 'That panel was not found.' });
+    else sendJson(res, 200, { panel: rec });
     return true;
   }
 

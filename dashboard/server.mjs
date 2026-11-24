@@ -12,6 +12,7 @@ import { createAgentRunner } from './agent-runner.mjs';
 import { createChatService, createSessionProfileStore, createSessionUsageStore } from './chat-service.mjs';
 import { loadSdkEngine } from './chat-engine.mjs';
 import { handleChatApi } from './chat-routes.mjs';
+import { createPanelStore } from './office-panels.mjs';
 import { TOKEN_HEADER, checkRequest, checkShipAuthorisation, createShipGrants, createToken } from './request-guard.mjs';
 import { resolveThreeVendor } from './three-vendor.mjs';
 import { createWorkspaceChangeFilter } from './workspace-watch.mjs';
@@ -35,6 +36,7 @@ import {
   MAX_SESSIONS,
   SKILL_AGENT_PROFILE,
   activityFromRelativePath,
+  linkChatEvent,
   applyFallbackActivity,
   clearFallback,
   createLiveState,
@@ -1383,7 +1385,7 @@ const WORLD_ZONES = [
   { id: 'security-lab', label: 'Security Lab', defaultRole: 'codebase-navigator', description: 'Running a security scan on a product repository.' },
   { id: 'workflow-lab', label: 'Workflow Lab', defaultRole: 'lead-liaison', description: 'Changing the workflow itself and shipping workspace changes.' },
   { id: 'wiki-library', label: 'Wiki Library', defaultRole: 'wiki-cartographer', description: 'Saving knowledge into .wiki/ and linting it.' },
-  { id: 'idle-lounge', label: 'Standby Dock', defaultRole: 'lead-liaison', description: 'Waiting for the next task.' },
+  { id: 'general', label: 'General room', defaultRole: 'lead-liaison', description: 'Waiting for the next task.' },
 ];
 
 const AGENT_ROLES = [
@@ -1560,8 +1562,10 @@ const agentRunner = createAgentRunner({
 const CHAT_LIVE_WINDOW_MS = 30 * 60 * 1000;
 const chatEngine = { unavailable: () => 'The chat engine is still loading.', open() { throw new Error('The chat engine is still loading.'); }, listSessions: async () => [], readSession: async () => [] };
 loadSdkEngine().then((engine) => Object.assign(chatEngine, engine));
+const officePanels = createPanelStore({ dir: path.join(WORKSPACE_ROOT, '.scratch', 'office-panels') });
 const chatService = createChatService({
   engine: chatEngine,
+  panels: officePanels,
   workspaceRoot: WORKSPACE_ROOT,
   // Panel chats report telemetry to this dashboard, whatever port it runs on, so their Brommies and
   // approval bubbles appear here (agent-telemetry.mjs defaults to 4321).
@@ -1578,6 +1582,13 @@ const chatService = createChatService({
         !['done', 'error', 'stopped'].includes(session.runStatus) &&
         Date.now() - Date.parse(session.updatedAt || 0) < CHAT_LIVE_WINDOW_MS
     ),
+});
+// DASH-5 Phase 4: a panel chat's helpers reach the Office from the chat's own subagent events, because Claude
+// Code sends a subagent's hooks under the lead's session id. The lead's session id comes from the chat's init event.
+const chatLeads = new Map();
+chatService.subscribe((ev) => {
+  if (ev.type === 'state' && ev.state === 'stopped') setTimeout(() => chatLeads.delete(ev.chatId), 60_000).unref?.();
+  else if (linkChatEvent(liveState, chatLeads, ev, Date.now())) broadcastAgentState();
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { chatService.stopAll(); process.exit(0); });
 
@@ -1855,7 +1866,7 @@ const server = http.createServer(async (req, res) => {
       if (!session) return sendJson(res, 404, { error: 'That run does not exist.' });
       if (session.source === 'bot' && session.runStatus === 'running') agentRunner.stop(session.id);
       session.activityState = 'idle';
-      session.zone = 'idle-lounge';
+      session.zone = 'general';
       session.runStatus = session.runStatus === 'running' ? 'stopped' : session.runStatus;
       session.message = 'Parked.';
       session.updatedAt = new Date().toISOString();
@@ -1870,7 +1881,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Chat panels (DASH-2): /api/chats/*
-    if (await handleChatApi(req, res, { service: chatService, url: parsedUrl, sendJson, readJsonBody, workspaceRoot: WORKSPACE_ROOT })) return;
+    if (await handleChatApi(req, res, { service: chatService, url: parsedUrl, sendJson, readJsonBody, workspaceRoot: WORKSPACE_ROOT, panels: officePanels })) return;
 
     // Personal to-do API. Runs before any ticket route.
     if (pathname === '/api/todos' || pathname.startsWith('/api/todos/')) {
