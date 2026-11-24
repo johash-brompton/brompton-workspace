@@ -5,7 +5,9 @@
 // `?officeDemo=1` plays the scripted run from the approved mockup instead, for screenshots and tests.
 
 import { OFFICE_ACCENT, officeRole, ROLES, CORRIDOR, entrancePoint, buildRooms, routePoints } from './office-layout.js';
-import { castAgents, castChanged, standPoint, stationOf, regionAt, laneFor, separation, agentCard, highlightFor } from './office-agents.js';
+import { castAgents, castChanged, standPoint, stationOf, regionAt, laneFor, separation, agentCard, highlightFor, handoverFor, handoverSpot } from './office-agents.js';
+import { createHandovers } from './office-handover.js';
+import { createHandoverItems } from './office-handover-items.js';
 import { reactionsFor, focusFor } from './office-stations.js';
 import { createStationFx } from './office-station-fx.js';
 import { OFFICE_POSE_ACTION } from '../robot-companion.js';
@@ -384,6 +386,15 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   const crew = new Map(); // agent id -> bot
   const leaving = new Set(); // bots walking out through the entrance after their session left the list
   let followed = null, laneSeq = 0, liveAgents = [];
+  // Helper handover (DASH-5 Phase 6 step 4): a finished helper walks to its lead, hands over a typed item, is thanked and
+  // leaves by the entrance (office-handover.js decides the order; the helper bot lives in `leaving` meanwhile).
+  const handovers = createHandovers();
+  const items = createHandoverItems(THREE);
+  const hand = new Map(); // helper id -> { bot, lead, item, mesh, carrier }
+  const thanks = new Map(); // lead id -> the thank-you bubble element
+  const reducedQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let reducedForce = null; // debug hook: pretend reduced motion is on or off
+  const reduced = () => (reducedForce ?? Boolean(reducedQuery?.matches));
   const roomOf = (p) => { const id = regionAt(rooms, p); return id && id !== 'corridor' ? rooms[id] : null; };
   const ROUTE_ROOM = (pose) => rooms[pose.room] || rooms.general;
   function setBotRole(bot, role) {
@@ -436,7 +447,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     bot.phase = 'act';
     bot.rm.setFold(0);
     bot.rm.setState(pose.state);
-    bot.rm.setAction(OFFICE_POSE_ACTION[pose.officePose], pose.label); // one of the five Office poses
+    bot.rm.setAction(OFFICE_POSE_ACTION[bot.handing ? 'read' : pose.officePose], pose.label); // one of the five Office poses; a lead reading a handed-over item keeps the read pose
     bot.rm.setStatus(statusOf(bot, pose));
     const f = stationOf(room, pose.at).face;
     const p = bot.holder.position;
@@ -461,16 +472,96 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     bot.phase = 'walk';
     return bot;
   }
-  // A lead walks back to the entrance and leaves; a helper walks back to its lead.
-  function leave(bot) {
-    const parent = bot.entry?.parentId ? crew.get(bot.entry.parentId) : null;
-    if (bot.entry?.helper && !parent) { disposeBot(bot); return; }
-    if (parent) sendTo(bot, { x: parent.holder.position.x + 0.6, z: parent.holder.position.z + 0.5 }, roomOf(parent.holder.position) || rooms.general);
-    else bot.path = routePoints(roomOf(bot.holder.position), null, entrancePoint(laneFor(laneSeq++ % 8)), laneFor(laneSeq % 8)).map(V);
+  // A lead walks back to the entrance and leaves. A helper that finished while its lead is still at work hands over
+  // first; a helper whose lead ended before it (or that was stopped) leaves by the entrance with nothing to hand over.
+  function exitBot(bot) {
+    bot.path = routePoints(roomOf(bot.holder.position), null, entrancePoint(laneFor(laneSeq++ % 8)), laneFor(laneSeq % 8)).map(V);
     bot.phase = 'leave';
     leaving.add(bot);
     syncReactions();
     bot.rm.setAction(null); bot.rm.setStatus(''); bot.rm.setState('idle');
+  }
+  function leave(bot) {
+    const leadIds = new Set([...crew].filter(([, b]) => !b.entry?.helper).map(([id]) => id));
+    const plan = bot.entry?.helper ? handoverFor(bot.agent, liveAgents, leadIds) : null;
+    const lead = plan && crew.get(plan.leadId);
+    if (!lead || leaving.has(lead)) { exitBot(bot); return; }
+    const given = handovers.add(bot.id, plan.leadId, plan.item, { reduced: reduced() });
+    if (!given) { exitBot(bot); return; }
+    if (given.mode === 'bubble') { disposeBot(bot); return; } // reduced motion: no walk, only the lead's thank-you bubble
+    const mesh = items.make(plan.item);
+    scene.add(mesh);
+    hand.set(bot.id, { bot, lead, item: plan.item, mesh, carrier: bot });
+    bot.phase = 'hand'; bot.slot = given.slot;
+    leaving.add(bot);
+    bot.rm.setAction(null); bot.rm.setStatus(''); bot.rm.setState('idle');
+    walkToLead(bot, lead);
+  }
+  const spotBeside = (bot, lead) => handoverSpot(roomOf(lead.holder.position), lead.holder.position, bot.slot);
+  function walkToLead(bot, lead) { sendTo(bot, spotBeside(bot, lead), roomOf(lead.holder.position)); }
+  function handArrive(bot) {
+    const e = hand.get(bot.id);
+    if (!e) return;
+    const spot = spotBeside(bot, e.lead), p = bot.holder.position;
+    if (Math.hypot(spot.x - p.x, spot.z - p.z) > 0.5) { walkToLead(bot, e.lead); return; } // the lead moved on: follow
+    handovers.arrive(bot.id);
+    bot.goalYaw = Math.atan2(e.lead.holder.position.x - p.x, e.lead.holder.position.z - p.z);
+  }
+  const canServe = (leadId) => { const b = crew.get(leadId); return Boolean(b && b.phase === 'act' && !b.path.length && !leaving.has(b)); };
+  function endHandover(helperId) {
+    const e = hand.get(helperId);
+    if (!e) return;
+    scene.remove(e.mesh);
+    hand.delete(helperId);
+  }
+  function onBeat(ev) {
+    const e = hand.get(ev.helperId);
+    if (!e) return;
+    const lead = e.lead, h = e.bot;
+    if (ev.type === 'take') {
+      lead.goalYaw = Math.atan2(h.holder.position.x - lead.holder.position.x, h.holder.position.z - lead.holder.position.z);
+      lead.rm.wave();
+    } else if (ev.type === 'thank') {
+      e.carrier = lead; // the lead holds it now
+    } else if (ev.type === 'release') {
+      if (h.phase === 'hand') exitBot(h);
+    } else if (ev.type === 'read') {
+      lead.handing = true;
+      lead.rm.setAction(OFFICE_POSE_ACTION.read, '');
+    } else if (ev.type === 'done') {
+      lead.handing = false;
+      endHandover(ev.helperId);
+      if (lead.entry && lead.phase === 'act') arriveBot(lead, lead.entry); // carries on at its station
+    }
+  }
+  // Each frame: serve the queue, carry the item with whoever holds it, and keep the thank-you bubble over the lead.
+  function updateHandovers(dt) {
+    for (const ev of handovers.tick(dt, canServe)) onBeat(ev);
+    for (const e of hand.values()) {
+      const c = e.carrier, p = c.holder.position, big = c === e.lead;
+      const d = big ? 0.42 : 0.2;
+      e.mesh.position.set(p.x + Math.sin(c.yaw) * d, big ? 0.95 : 0.5, p.z + Math.cos(c.yaw) * d);
+      e.mesh.rotation.y = c.yaw;
+      e.mesh.scale.setScalar(big ? 1.35 : 1);
+    }
+    let rect = null, panelRect = null;
+    for (const [id, bot] of crew) {
+      const text = handovers.bubbleFor(id);
+      let el = thanks.get(id);
+      if (!text) { if (el) { el.remove(); thanks.delete(id); } continue; }
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'office-thanks'; el.setAttribute('role', 'status'); el.textContent = text;
+        panel.appendChild(el); thanks.set(id, el);
+      }
+      rect = rect || renderer.domElement.getBoundingClientRect();
+      panelRect = panelRect || panel.getBoundingClientRect();
+      headAt.copy(bot.holder.position); headAt.y += 1.5 * bot.holder.scale.y; headAt.project(camera);
+      el.style.display = headAt.z > -1 && headAt.z < 1 ? '' : 'none';
+      el.style.left = `${rect.left - panelRect.left + ((headAt.x + 1) / 2) * rect.width}px`;
+      el.style.top = `${rect.top - panelRect.top + ((1 - headAt.y) / 2) * rect.height}px`;
+    }
+    for (const [id, el] of thanks) if (!crew.has(id)) { el.remove(); thanks.delete(id); }
   }
   // What the rooms show now: every Brommie that stands at its station makes that station glow or shows a draft, and the
   // boards pick out the ticket or case file it works on (office-stations.js). A walker or a leaver shows nothing.
@@ -485,7 +576,17 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     liveAgents = Array.isArray(agentState.agents) ? agentState.agents : [];
     const entries = castAgents(liveAgents, agentState.maxAgents || 8);
     const ids = new Set(entries.map((e) => e.id));
-    for (const [id, bot] of crew) if (!ids.has(id)) { crew.delete(id); leave(bot); }
+    for (const [id, bot] of crew) {
+      if (ids.has(id)) continue;
+      crew.delete(id);
+      // A lead that ends drops every handover it was part of: its helpers leave by the entrance without one.
+      for (const d of handovers.cancelLead(id)) {
+        const e = hand.get(d.helperId);
+        if (e?.bot.phase === 'hand') exitBot(e.bot);
+        endHandover(d.helperId);
+      }
+      leave(bot);
+    }
     for (const e of entries) {
       let bot = crew.get(e.id);
       if (!bot) { bot = spawnBot(e); bot.entry = null; crew.set(e.id, bot); }
@@ -546,6 +647,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     for (const bot of bots) {
       if (bot.path.length && stepBot(bot, dt)) {
         if (bot.phase === 'walk') arriveBot(bot);
+        else if (bot.phase === 'hand') handArrive(bot);
         else if (bot.phase === 'leave') { disposeBot(bot); continue; }
       }
       // Standing Brommies step apart; walkers keep their lanes. The push never crosses a wall.
@@ -592,7 +694,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
         }
       }
     }
-    if (LIVE) updateLive(dt);
+    if (LIVE) { updateLive(dt); updateHandovers(dt); }
     else turnBot(brommie, dt);
     updateHelpers(dt);
     const busy = LIVE ? activeRooms() : null;
@@ -834,6 +936,10 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     get fx() { return fx.active; },
     get crew() { return [...crew.values()].map((b) => [b.id, b.entry?.pose.room, b.entry?.pose.at, b.phase, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1)]); },
     applyAgents,
+    // Handover: [helper id, phase, lead id, item], the visible thank-you bubbles, and a switch for reduced motion.
+    get hand() { return [...hand].map(([id, e]) => [id, handovers.phaseOf(id) || e.bot.phase, e.lead.id, e.item]); },
+    get thanks() { return [...thanks.keys()]; },
+    setReducedMotion(on) { reducedForce = on; },
     get camera() { return camera; },
     approve: () => $('officeApprove').click(),
     focus: (id) => { controls.focusRoom(rooms[id]); controls.update(10); },
@@ -878,7 +984,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   function stop() { alive = false; setLocator(null); setActive(false); }
   // Leaving the Office for good: stop, then free the renderer, textures, environment and shadow maps.
   // The 3D Off button only calls setActive(false), so turning it back on resumes at once.
-  function dispose() { stop(); contextWatch.stop(); disposeScene({ renderer, scene }); if (live === ctx) live = null; }
+  function dispose() { stop(); items.dispose(); for (const el of thanks.values()) el.remove(); thanks.clear(); contextWatch.stop(); disposeScene({ renderer, scene }); if (live === ctx) live = null; }
   return { setActive, applyData: anim.applyData, applyAgents, applyChatWaiting, applyChatFocus, followSession, stop, dispose };
 }
 

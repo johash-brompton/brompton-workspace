@@ -570,6 +570,7 @@ async function runLiveBotChecks() {
     'dashboard/office-agents.test.mjs',
     'dashboard/office-stations.test.mjs',
     'dashboard/office-phase4.test.mjs',
+    'dashboard/office-handover.test.mjs',
     'dashboard/workspace-watch.test.mjs',
     'scripts/hooks/mcp-policy.test.mjs',
     'scripts/hooks/guard-shell.test.mjs',
