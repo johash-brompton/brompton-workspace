@@ -182,12 +182,11 @@ function commandFrom(payload) {
 
 function writeGuardDecision(decision, userMessage = '', agentMessage = '') {
   let out;
-  // DASH-3 D9: an explicit Claude "allow" skips the Agent SDK's canUseTool callback (checked live,
-  // .scratch/work/DASH-3/sdk-notes.md §9). A dashboard panel chat (BROMPTON_CHAT_PANEL=1) gets {} instead,
-  // so the panel still decides, as guard-scope and guard-mcp already do. IDE chats keep the explicit allow.
-  if (usesToolInputSchema && decision === 'allow' && process.env.BROMPTON_CHAT_PANEL === '1') {
-    out = {};
-  } else if (usesToolInputSchema) {
+  // An explicit Claude "allow" skips the Agent SDK's canUseTool callback and its classifier
+  // (.scratch/work/DASH-3/sdk-notes.md §9). Every chat gets it, a dashboard panel chat as well as an IDE
+  // chat (DASH-5 D1, which replaced DASH-3 D9's {} for panels): the hooks are the wall, and a deny or
+  // ask from any hook still wins.
+  if (usesToolInputSchema) {
     const reason = agentMessage ? `${userMessage} ${agentMessage}`.trim() : userMessage;
     out = {
       hookSpecificOutput: {

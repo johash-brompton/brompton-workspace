@@ -374,9 +374,8 @@ test('a folder whose name merely contains dashboard-token is not the token file'
   assert.equal(decideScope({ tool_name: 'Read', tool_input: { path: 'C:/w/audit-dashboard-token-1/README.md' } }, {}).permission, 'allow');
 });
 
-// DASH-3 D9: an explicit Claude "allow" skips the SDK's canUseTool callback (checked live, 2026-11-16,
-// .scratch/work/DASH-3/sdk-notes.md §9). A dashboard panel chat sets BROMPTON_CHAT_PANEL=1, and there an
-// allowed command prints {} so the panel still decides. An IDE chat keeps the explicit allow.
+// DASH-5 D1 (replaces DASH-3 D9): a panel chat gets the same explicit "allow" an IDE chat gets, so a
+// command the guard passes is not asked about a second time. Every deny and ask is still printed.
 function runGuardCli(command, extraEnv = {}) {
   const env = { ...process.env, ...extraEnv };
   delete env.BROMPTON_RUN_MODE;
@@ -389,14 +388,11 @@ function runGuardCli(command, extraEnv = {}) {
   return JSON.parse(out.trim());
 }
 
-test('in a panel chat an allowed command defers to the panel; an IDE chat keeps the explicit allow (DASH-3 D9)', () => {
-  assert.deepEqual(runGuardCli('node -e "console.log(42)"', { BROMPTON_CHAT_PANEL: '1' }), {});
-  assert.equal(runGuardCli('node -e "console.log(42)"').hookSpecificOutput.permissionDecision, 'allow');
-  // Only the allow changes: a deny or an ask is still printed in a panel chat.
-  const denied = runGuardCli('terraform apply', { BROMPTON_CHAT_PANEL: '1' });
-  assert.equal(denied.hookSpecificOutput.permissionDecision, 'deny');
-  const asked = runGuardCli('curl http://127.0.0.1:4321/api/chats', { BROMPTON_CHAT_PANEL: '1' });
-  assert.equal(asked.hookSpecificOutput.permissionDecision, 'ask');
-  // Any other value leaves the IDE behaviour alone.
-  assert.equal(runGuardCli('node -e "1"', { BROMPTON_CHAT_PANEL: '0' }).hookSpecificOutput.permissionDecision, 'allow');
+test('a panel chat gets the same explicit allow as an IDE chat, and every deny and ask still shows (DASH-5 D1)', () => {
+  for (const env of [{}, { BROMPTON_CHAT_PANEL: '1' }, { BROMPTON_CHAT_PANEL: '0' }]) {
+    assert.equal(runGuardCli('node -e "console.log(42)"', env).hookSpecificOutput.permissionDecision, 'allow', JSON.stringify(env));
+  }
+  const panel = { BROMPTON_CHAT_PANEL: '1' };
+  assert.equal(runGuardCli('terraform apply', panel).hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(runGuardCli('curl http://127.0.0.1:4321/api/chats', panel).hookSpecificOutput.permissionDecision, 'ask');
 });

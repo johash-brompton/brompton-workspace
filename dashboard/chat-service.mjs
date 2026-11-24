@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assessWorkspaceWrite, toWorkspaceRelative } from '../scripts/hooks/write-scope.mjs';
+import { assessMcpCall, claudeServerOf } from '../scripts/hooks/mcp-policy.mjs';
 import { findGitBash, hookShellError } from './claude-cli.mjs';
 import { cacheShare, contextSummary, filePreview, hookSaid, requestRisk } from './public/office/chat-model.js';
 
@@ -113,6 +114,75 @@ export function shellAllowed(command, patterns) {
 const AGENT_KEYS = new Set(['description', 'prompt', 'tools', 'disallowedTools', 'model', 'effort', 'maxTurns', 'background', 'skills']);
 const AGENT_NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
+/** DASH-5 D4: the model and effort every Office subagent runs on, unless its profile says otherwise. */
+export const SUBAGENT_MODEL = 'claude-sonnet-5-5';
+export const SUBAGENT_EFFORT = 'medium';
+/** Subagents that keep the lead's model in a chat on that profile (D4: the /senior-review reviewers). */
+const LEAD_MODEL_AGENTS = Object.freeze({ 'senior-review': ['blast-radius-auditor', 'spec-reviewer'] });
+// Claude Code's own helpers have no file in .claude/agents/, so an override has to carry its own prompt.
+const BUILTIN_SUBAGENTS = Object.freeze({
+  Explore: {
+    description: 'Read-only search agent for broad fan-out searches across many files, when only the conclusion is needed.',
+    prompt: 'You search the codebase and report where things are. Read excerpts, never edit or write files, and answer with file paths, line numbers and a short conclusion.',
+    disallowedTools: WRITE_TOOLS,
+  },
+  'general-purpose': {
+    description: 'General-purpose agent for researching complex questions, searching code and running multi-step tasks.',
+    prompt: 'You complete the task you are given, using the tools you have, and report what you found or did in a short summary with file paths and line numbers.',
+  },
+});
+const WORKSPACE_AGENT_FILE = /^[a-z][a-z0-9-]{0,40}\.md$/;
+
+function frontmatter(text) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+  if (!match) return { meta: {}, body: text };
+  const meta = {};
+  for (const line of match[1].split(/\r?\n/)) {
+    const pair = /^([A-Za-z]+):\s*(.*)$/.exec(line);
+    if (pair) meta[pair[1]] = pair[2].trim();
+  }
+  return { meta, body: match[2].trim() };
+}
+
+/** The workspace subagents in `.claude/agents/`, as { name: { description, prompt, tools?, disallowedTools? } }. */
+export function workspaceSubagents(workspaceRoot) {
+  const dir = path.join(String(workspaceRoot || ''), '.claude', 'agents');
+  let files = [];
+  try {
+    files = fs.readdirSync(dir).filter((f) => WORKSPACE_AGENT_FILE.test(f)).sort();
+  } catch {
+    return {};
+  }
+  const out = {};
+  for (const file of files) {
+    try {
+      const { meta, body } = frontmatter(fs.readFileSync(path.join(dir, file), 'utf8'));
+      const name = file.replace(/\.md$/, '');
+      if (!meta.description || !body) continue;
+      const def = { description: meta.description, prompt: body };
+      if (meta.tools) def.tools = meta.tools.split(',').map((tool) => tool.trim()).filter(Boolean);
+      else if (meta.readonly === 'true') def.disallowedTools = [...WRITE_TOOLS];
+      out[name] = def;
+    } catch {
+      // an unreadable agent file keeps its own settings
+    }
+  }
+  return out;
+}
+
+/**
+ * D4: every subagent in an Office chat (the workspace ones and Claude Code's Explore and general-purpose)
+ * runs on Sonnet 5.5 at medium effort, through the chat's own `agents` option. The shared files stay
+ * `model: inherit`, so Desktop and Cursor do not change. `keepLead` names the ones that keep the lead's model.
+ */
+export function officeSubagents(workspaceRoot, keepLead = []) {
+  const out = {};
+  for (const [name, def] of Object.entries({ ...BUILTIN_SUBAGENTS, ...workspaceSubagents(workspaceRoot) })) {
+    out[name] = keepLead.includes(name) ? { ...def, model: 'inherit' } : { ...def, model: SUBAGENT_MODEL, effort: SUBAGENT_EFFORT };
+  }
+  return out;
+}
+
 function checkAgents(agents) {
   if (agents == null) return null;
   if (typeof agents !== 'object' || Array.isArray(agents)) throw new Error('agents must map a name to a subagent.');
@@ -147,13 +217,20 @@ function checkWriteRoots(roots, runMode) {
   return roots;
 }
 
+// DASH-5 D3: every profile's prompt carries this rule, and a task profile adds its skill's own subagents.
+const DELEGATION_RULE = 'Delegation: send any search across more than about three files to the codebase-navigator subagent (or Explore), run independent investigations in parallel as separate subagents in one turn, and use the matching specialist: blast-radius-auditor for impact and regression questions, colleague-teacher for explaining a flow, wiki-cartographer for the wiki.';
+const delegation = (subagents = []) => (subagents.length ? `${DELEGATION_RULE} Your skill's own subagents: ${subagents.join(', ')}.` : DELEGATION_RULE);
+
 /**
  * A task profile for one skill (DASH-3 D1). The run mode reaches the hooks through chatEnv, so the
  * scope hook refuses anything outside that mode; the callback removes the prompt only for a write
  * under `writeRoots` or a command on the D4 list.
  */
-function taskProfile({ id, label, command, description, group, runMode, writeRoots }) {
+function taskProfile({ id, label, command, description, group, runMode, writeRoots, subagents = [], note = '' }) {
   const roots = writeRoots.join(' and ');
+  const writes = roots
+    ? `Writes under ${roots} and the read-only commands (${READ_ONLY_SHELL.join(', ')}) go through without asking, and so does any shell command the safety hooks allow. Keep your writes inside ${roots} and describe any other change instead of making it.`
+    : `Shell commands the safety hooks allow go through without asking. This profile has no write folder: it changes files only through the commands its skill runs.`;
   return Object.freeze({
     id,
     label,
@@ -165,7 +242,7 @@ function taskProfile({ id, label, command, description, group, runMode, writeRoo
     permissionMode: DEFAULT_CHAT_MODE,
     allowedTools: [],
     disallowedTools: [],
-    appendSystemPrompt: `This chat was started from the dashboard's ${label} task profile, for ${command}. The hooks run it in ${runMode} mode. Writes under ${roots} and the read-only commands (${READ_ONLY_SHELL.join(', ')}) go through without asking. Anything else goes to auto mode's classifier, asks the developer, or is refused by the scope hook, so keep your writes inside ${roots} and describe any other change instead of making it.`,
+    appendSystemPrompt: `This chat was started from the dashboard's ${label} task profile, for ${command}. The hooks run it in ${runMode} mode, and a hook's refusal or question always stands. ${writes}${note ? ` ${note}` : ''} ${delegation(subagents)}`,
     runMode,
     writeRoots: Object.freeze([...writeRoots]),
     shellAllow: Object.freeze([...READ_ONLY_SHELL]),
@@ -174,6 +251,7 @@ function taskProfile({ id, label, command, description, group, runMode, writeRoo
 
 // D2: the scout family writes all of .wiki/ (the hook still refuses raw/) and .scratch/work/.
 const NOTE_ROOTS = ['.wiki/', '.scratch/work/'];
+const REFINE_AGENTS = ['ba-refinement-analyst', 'codebase-navigator'];
 // D10 (2026-11-16, as recommended): config keeps the hook as it is, so scripts/ and dashboard/ stay in a Default chat.
 const CONFIG_ROOTS = ['.cursor/', '.wiki/', '.scratch/'];
 
@@ -193,7 +271,7 @@ export const CHAT_PROFILES = Object.freeze({
     permissionMode: DEFAULT_CHAT_MODE,
     allowedTools: [],
     disallowedTools: [],
-    appendSystemPrompt: '',
+    appendSystemPrompt: delegation(),
   }),
   scout: Object.freeze({
     id: 'scout',
@@ -206,13 +284,20 @@ export const CHAT_PROFILES = Object.freeze({
     permissionMode: DEFAULT_CHAT_MODE,
     allowedTools: [],
     disallowedTools: WRITE_TOOLS,
-    appendSystemPrompt: 'This is a read-only Scout chat started from the dashboard. Do not create, edit or delete files, including through shell commands. If a change is needed, describe it and let the developer start a Default chat.',
+    appendSystemPrompt: `This is a read-only Scout chat started from the dashboard. Do not create, edit or delete files, including through shell commands. If a change is needed, describe it and let the developer start a Default chat. ${delegation()}`,
   }),
-  'refine-story': taskProfile({ id: 'refine-story', label: 'Refine story', command: '/refine-story', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Co-BA refinement: brief, PO questions and manifest for one story.' }),
-  'triage-bug': taskProfile({ id: 'triage-bug', label: 'Triage bug', command: '/triage-bug', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Symptom to probable root cause and a fix plan for one bug.' }),
-  'technical-analysis': taskProfile({ id: 'technical-analysis', label: 'Technical analysis', command: '/technical-analysis', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Jira Technical Analysis, agent spec and blueprint for a refined story.' }),
-  'teach-me': taskProfile({ id: 'teach-me', label: 'Teach me', command: '/teach-me', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Explains a flow or ticket and files what it learns into the wiki.' }),
-  'stow-knowledge': taskProfile({ id: 'stow-knowledge', label: 'Stow knowledge', command: '/stow-knowledge', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: "Folds a finished ticket's facts and decisions into the wiki." }),
+  'refine-story': taskProfile({ id: 'refine-story', label: 'Refine story', command: '/refine-story', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, subagents: REFINE_AGENTS, description: 'Co-BA refinement: brief, PO questions and manifest for one story.' }),
+  'triage-bug': taskProfile({ id: 'triage-bug', label: 'Triage bug', command: '/triage-bug', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, subagents: REFINE_AGENTS, description: 'Symptom to probable root cause and a fix plan for one bug.' }),
+  'technical-analysis': taskProfile({ id: 'technical-analysis', label: 'Technical analysis', command: '/technical-analysis', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, subagents: ['blast-radius-auditor', 'codebase-navigator'], description: 'Jira Technical Analysis, agent spec and blueprint for a refined story.' }),
+  'teach-me': taskProfile({ id: 'teach-me', label: 'Teach me', command: '/teach-me', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, subagents: ['colleague-teacher', 'codebase-navigator'], description: 'Explains a flow or ticket and files what it learns into the wiki.' }),
+  'stow-knowledge': taskProfile({ id: 'stow-knowledge', label: 'Stow knowledge', command: '/stow-knowledge', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, subagents: ['wiki-cartographer'], description: "Folds a finished ticket's facts and decisions into the wiki." }),
+  // DASH-5 D2: the daily skills. Each runs in the mode its SKILL.md needs: the scout wall where it only writes notes,
+  // config where it writes .scratch/ files a scout run refuses or commits in the workspace repo.
+  bearings: taskProfile({ id: 'bearings', label: 'Bearings', command: '/bearings', group: 'notes', runMode: 'scout', writeRoots: NOTE_ROOTS, description: 'Status digest of your tickets, blockers and wiki health.', note: 'It writes only .scratch/hot.md, through node scripts/hot-cache.mjs.' }),
+  'daily-update': taskProfile({ id: 'daily-update', label: 'Daily update', command: '/daily-update', group: 'notes', runMode: 'config', writeRoots: ['.scratch/'], description: 'Writes your stand-up note and ticket hub notes in your Obsidian vault.', note: "It writes .scratch/tmp-daily-update*.json and the vault note through the skill's scripts. Do not edit workflow files." }),
+  sparring: taskProfile({ id: 'sparring', label: 'Sparring', command: '/sparring', group: 'notes', runMode: 'scout', writeRoots: ['.scratch/work/_discussions/'], subagents: ['sparring-researcher', 'codebase-navigator'], description: 'Spars on an idea one question at a time and keeps notes you can continue.', note: 'Web search and fetch are available for outside facts; send narrow ones to sparring-researcher.' }),
+  'senior-review': taskProfile({ id: 'senior-review', label: 'Senior review', command: '/senior-review', group: 'notes', runMode: 'scout', writeRoots: ['.scratch/work/'], subagents: ['blast-radius-auditor', 'spec-reviewer'], description: "Staff-level review of a ticket's local diff against its spec.", note: 'The two reviewers keep your model; the other subagents run on Sonnet 5.5 at medium.' }),
+  'ship-workspace': taskProfile({ id: 'ship-workspace', label: 'Ship workspace', command: '/ship-workspace', group: 'workflow', runMode: 'config', writeRoots: [], description: 'Commits, merges and fast-forwards the workspace repo in batches.', note: 'It commits and pushes only in this workspace repo, on a workflow/ branch, and never in a product repository.' }),
   'evolve-workflow': taskProfile({ id: 'evolve-workflow', label: 'Evolve workflow', command: '/evolve-workflow', group: 'workflow', runMode: 'config', writeRoots: CONFIG_ROOTS, description: 'Changes the workflow itself: skills, agents, rules and templates.' }),
 });
 
@@ -356,11 +441,29 @@ export function chatEnv(baseEnv, gitBash, scope = {}) {
   // A headless Claude Code session leaves out the task-list tools (TaskCreate, TaskUpdate) unless this
   // is set, and the panel's todo strip shows them. A planning aid only: it changes no permission.
   env.CLAUDE_CODE_ENABLE_TODO_TOOLS = 'true';
-  // D9: guard-shell answers {} instead of an explicit allow here, so every shell call reaches the panel.
-  env.BROMPTON_CHAT_PANEL = '1';
   if (scope.runMode) env.BROMPTON_RUN_MODE = scope.runMode;
   if (scope.ticket) env.BROMPTON_TICKET = scope.ticket;
   return env;
+}
+
+const BUILTIN_AGENT_TYPES = new Set(Object.keys(BUILTIN_SUBAGENTS).concat('Plan'));
+
+/**
+ * D1: why a panel chat lets an Atlassian read, a Graphify call, a workspace subagent or the Skill tool
+ * through without asking, or null. Not WebFetch, shell or MCP servers the guards have never seen.
+ */
+function generalAllow(toolName, input, root) {
+  const name = String(toolName || '');
+  if (name === 'Skill') return 'Allowed: a skill from this workspace';
+  if (name === 'Agent' || name === 'Task') {
+    const type = String(input?.subagent_type || '');
+    if (!type || BUILTIN_AGENT_TYPES.has(type) || Object.hasOwn(workspaceSubagents(root), type)) return 'Allowed: a subagent from this workspace';
+    return null;
+  }
+  const server = claudeServerOf(name);
+  if (server === 'graphify') return 'Allowed: Graphify code-graph query';
+  if (/atlassian/i.test(server) && assessMcpCall({ toolName: name, input }).decision === 'allow') return 'Allowed: read-only Atlassian call';
+  return null;
 }
 
 /**
@@ -368,11 +471,15 @@ export function chatEnv(baseEnv, gitBash, scope = {}) {
  * The hooks have already run (sdk-notes.md §1), so this only removes a prompt; it never widens access.
  */
 export function profileAutoAllow(profile, toolName, input, opts = {}, { root, permissionMode } = {}) {
-  if (!profile?.runMode) return null; // an ide chat never auto-approves (D5)
   if (permissionMode === 'plan') return null; // Plan sends edits here even under an allow rule (§3)
   if (opts.matchedAskRule || opts.blockedPath) return null; // the developer's own ask rule, or an outside path (§2)
   // A hook, rule or safety-check ask reaches the developer; only a plain prompt can be removed (§9).
   if (opts.decisionReasonType && opts.decisionReasonType !== 'other') return null;
+  // DASH-5 D1: the calls every panel chat may make without a second prompt. The hooks already ran and
+  // still hold their wall (guard-mcp lets only Atlassian reads through; a subagent runs under the same hooks).
+  const general = generalAllow(toolName, input, root);
+  if (general) return general;
+  if (!profile?.runMode) return null; // an ide chat never auto-approves a write or a shell command (D5)
   if (WRITE_TOOLS.includes(toolName)) {
     const raw = String(input?.file_path || input?.notebook_path || '');
     if (!raw || !root) return null;
@@ -420,6 +527,13 @@ export function usageTotals(modelUsage) {
  * D14: the latest cost and tokens per session, for History. File-backed in the dashboard (git-ignored),
  * in memory in tests. A result's totals are cumulative, so each one replaces the last.
  */
+const PROMPTS_KEY = '_prompts';
+/** A local calendar day as YYYY-MM-DD, for the daily prompt count. */
+const localDay = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export function createSessionUsageStore({ file = null } = {}) {
   let records = {};
   if (file) {
@@ -430,20 +544,40 @@ export function createSessionUsageStore({ file = null } = {}) {
       records = {};
     }
   }
+  const save = () => {
+    if (!file) return;
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `${JSON.stringify(records, null, 2)}\n`);
+    } catch {
+      // a lost record only hides a cost or a count in History
+    }
+  };
   return {
     get(sessionId) {
-      const rec = records[sessionId];
+      const rec = sessionId === PROMPTS_KEY ? null : records[sessionId];
       return rec && typeof rec === 'object' ? { costUsd: rec.costUsd ?? null, tokens: rec.tokens ?? null } : null;
     },
     set(sessionId, rec) {
+      if (sessionId === PROMPTS_KEY) return;
       records[sessionId] = { costUsd: rec.costUsd ?? null, tokens: rec.tokens ?? null };
-      if (!file) return;
-      try {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, `${JSON.stringify(records, null, 2)}\n`);
-      } catch {
-        // a lost record only hides a cost in History
-      }
+      save();
+    },
+    /** DASH-5 D9: one approval prompt shown to the developer. A hook's own ask is counted apart from the rest. */
+    countPrompt({ day, tool, reason }) {
+      const days = records[PROMPTS_KEY] && typeof records[PROMPTS_KEY] === 'object' ? records[PROMPTS_KEY] : (records[PROMPTS_KEY] = {});
+      const rec = days[day] || (days[day] = { prompts: 0, hookAsks: 0, byTool: {}, byReason: {} });
+      const why = String(reason || 'other');
+      if (why === 'hook') rec.hookAsks += 1;
+      else rec.prompts += 1;
+      rec.byTool[tool] = (rec.byTool[tool] || 0) + 1;
+      rec.byReason[why] = (rec.byReason[why] || 0) + 1;
+      save();
+    },
+    /** The prompt counts for one day (YYYY-MM-DD, local time); zeros when nothing was asked. */
+    promptsOn(day) {
+      const rec = records[PROMPTS_KEY]?.[day];
+      return { prompts: rec?.prompts || 0, hookAsks: rec?.hookAsks || 0, byTool: { ...(rec?.byTool || {}) }, byReason: { ...(rec?.byReason || {}) } };
     },
   };
 }
@@ -504,8 +638,9 @@ export function buildEngineOptions({ profile, workspaceRoot, gitBash, baseEnv = 
     agentProgressSummaries: true,
     allowDangerouslySkipPermissions: false,
   };
-  // A profile's own subagents, passed afresh on every query, resume and rewind (sdk-notes.md §7).
-  if (profile.agents) options.agents = profile.agents;
+  // Subagents, passed afresh on every query, resume and rewind (sdk-notes.md §7): the workspace ones and the
+  // built-in helpers on Sonnet 5.5 at medium (DASH-5 D4), then the profile's own, which win on a clash.
+  options.agents = { ...officeSubagents(workspaceRoot, LEAD_MODEL_AGENTS[profile.id] || []), ...(profile.agents || {}) };
   if (resume) options.resume = resume;
   // Rewind: resume the session only up to the last entry before the chosen message.
   if (resume && resumeAt) options.resumeSessionAt = resumeAt;
@@ -752,7 +887,8 @@ export function createChatService({
 
   function status() {
     const live = liveCount();
-    return { ready: !blocker(), blocker: blocker(), live, softLimit, overLimit: live > softLimit, gitBash: gitBash || null };
+    const day = localDay(now());
+    return { ready: !blocker(), blocker: blocker(), live, softLimit, overLimit: live > softLimit, gitBash: gitBash || null, promptsToday: { day, ...sessionUsage.promptsOn(day) } };
   }
 
   function summary(chat) {
@@ -850,6 +986,8 @@ export function createChatService({
         if (!isQuestion) {
           event.risk = requestRisk(toolName, input, { root: workspaceRoot, blockedPath: event.blockedPath, decisionReason: event.decisionReason, canAllowForSession: event.canAllowForSession });
           event.canAllowForSession = event.risk.canSession;
+          // DASH-5 D9: the exit test counts the prompts the developer actually sees, by tool and reason.
+          sessionUsage.countPrompt({ day: localDay(now()), tool: toolName, reason: opts.decisionReasonType });
         }
         const timer = setTimeout(() => {
           settle(chat, requestId, { behavior: 'deny', message: 'Nobody answered in time, so the dashboard denied this.' }, 'timeout');
