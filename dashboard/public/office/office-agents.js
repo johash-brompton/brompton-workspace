@@ -32,6 +32,17 @@ export const ROLE_KEY = {
   'colleague-teacher': 'teacher',
 };
 
+// The item a finished helper hands to its lead (DASH-5 D16), typed by subagent type and never by what the helper found,
+// so telemetry stays structural. Any type not listed hands over a plain folder.
+export const HANDOVER_ITEM = {
+  'ba-refinement-analyst': 'brief', // a brief folder
+  'spec-reviewer': 'review', // a review sheet
+  'blast-radius-auditor': 'review',
+  'codebase-navigator': 'map', // a map
+};
+export const HANDOVER_ITEMS = ['brief', 'review', 'map', 'folder'];
+export const handoverItemFor = (subagentType) => (Object.hasOwn(HANDOVER_ITEM, subagentType) ? HANDOVER_ITEM[subagentType] : 'folder');
+
 const ROBOT_STATES = new Set(['idle', 'refining', 'scanning', 'coding', 'reviewing', 'stowing', 'celebrating', 'blocked']);
 const FINISHED = new Set(['done', 'stopped']);
 
@@ -206,4 +217,26 @@ export function agentCard(agent) {
     message: a.message || '',
     file: a.filePath || '',
   };
+}
+
+/**
+ * Whether a helper that just left the cast hands over to its lead. `helper` is the last agent seen for that helper,
+ * `now` the agent list the server sent after it, `leadIds` the leads that still have a Brommie in the office. A
+ * helper that finished (done, or gone from the list) with its lead still at work hands over; a helper whose lead ended
+ * first, or that was stopped, leaves with nothing to hand over.
+ */
+export function handoverFor(helper, now, leadIds) {
+  if (!helper?.parentId) return null;
+  const same = (Array.isArray(now) ? now : []).find((a) => a.id === helper.id);
+  if (same && same.runStatus !== 'done') return null;
+  if (!(leadIds instanceof Set ? leadIds : new Set(leadIds || [])).has(helper.parentId)) return null;
+  return { leadId: helper.parentId, item: handoverItemFor(helper.subagentType) };
+}
+
+// Where the k-th waiting helper stands beside its lead: side by side, then behind.
+const HANDOVER_OFFSETS = [[0.8, 0.6], [-0.8, 0.6], [0, 1.3], [1.5, 1.0], [-1.5, 1.0]];
+export function handoverSpot(room, lead, k) {
+  const [dx, dz] = HANDOVER_OFFSETS[k % HANDOVER_OFFSETS.length];
+  const p = { x: lead.x + dx, z: lead.z + dz };
+  return room ? clampToRoom(room, p) : p;
 }
