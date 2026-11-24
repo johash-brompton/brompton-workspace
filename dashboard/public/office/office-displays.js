@@ -131,3 +131,8 @@ export function regionAt(regions, x, y) {
   }
   return null;
 }
+
+// Ink on the boards. Screens are dark in both themes; paper boards are light.
+export const SCREEN_BG = ['#12161d', '#0b0d11'];
+export const INK = { title: '#b4bac4', strong: '#f2f4f7', soft: '#8b939f', muted: '#8590a0' };
+export const PAPER_INK = { body: '#4b5462', strong: '#12161c', warn: '#8a5a00' };

@@ -3,7 +3,7 @@
 // Phase 3: textured PBR surfaces (office-materials.js), a ceiling light panel per room, a low sun through
 // the back-left windows, contact shadows, window light and screen spill on the floor.
 
-import { FLOOR, CORRIDOR, DOOR_HALF, ROLES } from './office-layout.js';
+import { FLOOR, CORRIDOR, DOOR_HALF, OFFICE_ACCENT } from './office-layout.js';
 import { PITCH_DEFAULT, TARGET_Y, frustumHalf, viewDir, yawForQuarter, wallStands } from './office-camera.js';
 import { frostedBandTexture, softRectTexture } from './office-materials.js';
 import { OFFICE_RENDER, tuneLightsChunk } from './office-quality.js';
@@ -11,17 +11,17 @@ import { OFFICE_RENDER, tuneLightsChunk } from './office-quality.js';
 // Textured surfaces read darker than flat ones, so these bases are tuned for the Phase 3 maps.
 export const PAL = {
   dark: {
-    slab: 0x111317, slabSide: 0x0e1014, floor: 0x1e2127, rug: 0x292e37, corridor: 0x17191e, wall: 0x262a31, wallTop: 0x30353e,
-    metal: 0x8a929e, glass: 0xb4c4ff, glassOpacity: 0.22, furniture: 0x2c3139, furniture2: 0x353b44, top: 0x5d4b3a,
-    fabric: 0x353c4a, screen: 0x0d1014, paper: 0xdfe3ea, wood: 0x5a4636, anodised: 0x2b3038, rubber: 0x1a1d22, leather: 0x4a3328,
-    exposure: 1.2, env: 0.45, hemi: 0.5, key: 2.0, panel: 2.4, panelActive: 6, bg: 0x0f1216,
+    slab: 0x131210, slabSide: 0x100f0d, floor: 0x211f1b, rug: 0x2e2b26, corridor: 0x1a1815, wall: 0x2a2823, wallTop: 0x34312b,
+    metal: 0x8f8b84, glass: 0xb4c4ff, glassOpacity: 0.22, furniture: 0x2f2c27, furniture2: 0x3a3730, top: 0x5d4b3a,
+    fabric: 0x39352f, screen: 0x0e0d0c, paper: 0xdcd7cd, wood: 0x5a4636, anodised: 0x2e2c28, rubber: 0x1c1b19, leather: 0x4a3328,
+    exposure: 1.2, env: 0.45, hemi: 0.5, key: 2.0, panel: 2.4, panelActive: 6, bg: 0x12110f,
     window: 0x2a3a5c, windowOpacity: 0.55, windowGlow: 0x24324f, pool: 0.16, spill: 0.22, contact: 0.5, contactSoft: 0.28,
   },
   light: {
-    slab: 0xe4e7ec, slabSide: 0xcfd4dc, floor: 0xe2e4e8, rug: 0xeceff3, corridor: 0xd8dbe0, wall: 0xe9ebef, wallTop: 0xdfe3e9,
-    metal: 0xc0c6cf, glass: 0x8ea6ff, glassOpacity: 0.28, furniture: 0xe9ecf0, furniture2: 0xdde1e7, top: 0xd9c6aa,
-    fabric: 0xd6dbe3, screen: 0x12161c, paper: 0xffffff, wood: 0xc4a47c, anodised: 0x454c57, rubber: 0x2a2e35, leather: 0x8c6a52,
-    exposure: 0.82, env: 0.45, hemi: 0.55, key: 1.5, panel: 0.9, panelActive: 2.6, bg: 0xeef0f3,
+    slab: 0xe6e2da, slabSide: 0xd2cdc3, floor: 0xe6e2da, rug: 0xefece6, corridor: 0xdad6cd, wall: 0xece8e0, wallTop: 0xe2ded5,
+    metal: 0xc6c2ba, glass: 0x8ea6ff, glassOpacity: 0.28, furniture: 0xece8e0, furniture2: 0xe0dbd1, top: 0xd9c6aa,
+    fabric: 0xdad5cb, screen: 0x15130f, paper: 0xfffdf8, wood: 0xc4a47c, anodised: 0x4a463f, rubber: 0x2c2a26, leather: 0x8c6a52,
+    exposure: 0.82, env: 0.45, hemi: 0.55, key: 1.5, panel: 0.9, panelActive: 2.6, bg: 0xf3f1ec,
     window: 0xcfdcf0, windowOpacity: 0.85, windowGlow: 0x9fb6dc, pool: 0.28, spill: 0.1, contact: 0.3, contactSoft: 0.16,
   },
 };
@@ -105,7 +105,7 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
     camera.updateProjectionMatrix();
   }
 
-  const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1b2330, 0.55);
+  const hemi = new THREE.HemisphereLight(0xfaf8f4, 0x23201b, 0.55);
   const key = new THREE.DirectionalLight(0xfff8ef, 1.6);
   key.position.set(SUN.pos.x, SUN.pos.y, SUN.pos.z);
   key.target.position.set(SUN.target.x, SUN.target.y, SUN.target.z);
@@ -140,7 +140,7 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
     std('furniture', p.furniture, 0.55); std('furniture2', p.furniture2, 0.6); std('top', p.top, 0.4); std('fabric', p.fabric, 0.95);
     std('wood', p.wood, 0.6); std('paper', p.paper, 0.8); std('screen', p.screen, 0.3, 0.2);
     std('anodised', p.anodised, 0.4, 0.6); std('rubber', p.rubber, 0.9); std('leather', p.leather, 0.6);
-    std('brass', 0xb8883a, 0.35, 0.8); std('leaf', 0x3f8f63, 0.7); std('ceramic', ctx.theme === 'dark' ? 0xe9ecf1 : 0xffffff, 0.3);
+    std('brass', 0xa08a5c, 0.35, 0.8); std('leaf', 0x5f6e57, 0.7); std('ceramic', ctx.theme === 'dark' ? 0xe9ecf1 : 0xffffff, 0.3);
     // Glass partitions: clear, with a frosted band at eye height.
     if (!M.glass) {
       M.glass = new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.4, metalness: 0, envMapIntensity: 0.15, depthWrite: false, side: THREE.DoubleSide, alphaMap: FROSTED });
@@ -154,7 +154,7 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
     renderer.toneMappingExposure = p.exposure;
     scene.environmentIntensity = p.env;
     hemi.intensity = p.hemi; key.intensity = p.key;
-    hemi.groundColor.setHex(ctx.theme === 'dark' ? 0x1b2330 : 0xcfd4dc);
+    hemi.groundColor.setHex(ctx.theme === 'dark' ? 0x23201b : 0xd2cdc3);
     // An opaque background in the theme's stage colour.
     scene.background = new THREE.Color(p.bg);
     contactMat.opacity = p.contact; contactSoft.opacity = p.contactSoft;
@@ -257,8 +257,8 @@ function buildShell(ctx) {
     r.floorMesh = add(new THREE.Mesh(new THREE.BoxGeometry(r.x1 - r.x0 - 0.12, 0.02, r.z1 - r.z0 - 0.12), M.floor), r.cx, 0.01, r.cz, { cast: false });
     r.floorMesh.userData.room = r;
     ctx.roomFloors.push(r.floorMesh);
-    r.strip = add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 0.06), glow(ROLES[r.role].accent, 0.4)), r.doorX, 0.03, r.doorZ + (r.door === 'back' ? -0.12 : 0.12), { cast: false });
-    r.heat = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: displays.radial, color: ROLES[r.role].accent, transparent: true, opacity: 0, depthWrite: false }));
+    r.strip = add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 0.06), glow(0xa8a296, 0.4)), r.doorX, 0.03, r.doorZ + (r.door === 'back' ? -0.12 : 0.12), { cast: false });
+    r.heat = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: displays.radial, color: OFFICE_ACCENT, transparent: true, opacity: 0, depthWrite: false }));
     r.heat.rotation.x = -Math.PI / 2;
     add(r.heat, r.cx, 0.03, r.cz, { cast: false, receive: false });
     // A ceiling light panel over each room. It brightens while an agent works there (office-view.js).

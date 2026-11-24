@@ -4,7 +4,7 @@
 // subagent a small helper (Phase 6, office-agents.js). With no live session one Brommie rests in the Lounge.
 // `?officeDemo=1` plays the scripted run from the approved mockup instead, for screenshots and tests.
 
-import { ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
+import { OFFICE_ACCENT, officeRole, ROLES, CORRIDOR, buildRooms, routePoints } from './office-layout.js';
 import { castAgents, castChanged, standPoint, regionAt, laneFor, separation, agentCard, highlightFor } from './office-agents.js';
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 import { createRoomHolograms } from './office-hologram.js';
@@ -196,7 +196,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   const robots = [];
   const ringGeo = new THREE.RingGeometry(0.62, 0.78, 40);
   function makeBrommie(role, scale, detail = 'full') {
-    const rm = createAgentRobotMesh(THREE, { theme: ctx.theme, accent: ROLES[role].accent, prop: ROLES[role].prop, detail });
+    const rm = createAgentRobotMesh(THREE, { theme: ctx.theme, ...officeRole(role), detail });
     const holder = new THREE.Group();
     holder.add(rm.group);
     holder.scale.setScalar(scale);
@@ -206,7 +206,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     shadow.userData.noPick = true;
     holder.add(shadow);
     // Focus ring (DASH-2 Phase 5): shown under the Brommie and helpers of the focused chat panel.
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: ROLES[role].accent, transparent: true, opacity: 0.85, depthWrite: false }));
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: OFFICE_ACCENT, transparent: true, opacity: 0.85, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03 / scale;
     ring.userData.noPick = true;
     ring.visible = false;
@@ -287,7 +287,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   function setRole(role) {
     if (role === currentRole) return;
     currentRole = role;
-    brommie.rm.setRole(ROLES[role]);
+    brommie.rm.setRole(officeRole(role));
     ctx.tuneLights(brommie.holder); // a new role can build a new prop with new materials
   }
 
@@ -372,8 +372,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   function setBotRole(bot, role) {
     if (bot.role === role || !ROLES[role]) return;
     bot.role = role;
-    bot.rm.setRole(ROLES[role]);
-    bot.ring.material.color.set(ROLES[role].accent);
+    bot.rm.setRole(officeRole(role));
     ctx.tuneLights(bot.holder); // a new role can build a new prop with new materials
   }
   function disposeBot(bot) {
@@ -640,7 +639,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     mapBots: () => {
       if (!LIVE) return [];
       const lead = leadBot();
-      return [...crew.values()].filter((b) => b !== lead).map((b) => ({ x: b.holder.position.x, z: b.holder.position.z, accent: ROLES[b.role]?.accent || '#3b82f6', helper: Boolean(b.entry?.helper) }));
+      return [...crew.values()].filter((b) => b !== lead).map((b) => ({ x: b.holder.position.x, z: b.holder.position.z, accent: OFFICE_ACCENT, helper: Boolean(b.entry?.helper) }));
     },
     // A click on a live Brommie follows it and opens the same robot menu as its pod (app.js, robot-pod.js).
     // A Brommie whose chat has a panel opens that panel instead (DASH-2 Phase 5, chat-panels.js).
@@ -668,7 +667,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (bot !== cardBot || card.dataset.sig !== bot.agent.updatedAt) {
       const c = agentCard(bot.agent);
       card.dataset.sig = bot.agent.updatedAt || '';
-      card.style.setProperty('--card-accent', ROLES[bot.role]?.accent || '');
+      card.style.setProperty('--card-accent', OFFICE_ACCENT);
       card.innerHTML = `<b>${esc(c.title)}</b><div class="meta">${esc(c.meta)}</div><div class="status">${esc(c.status)}</div><div>${esc(c.message)}</div><div class="file">${esc(c.file)}</div><div class="hint">Click to follow and open its menu</div>`;
       cardBot = bot;
     }

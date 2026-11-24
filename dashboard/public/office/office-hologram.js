@@ -4,7 +4,7 @@
 // Each room has its own hologram, so moving between rooms cross-fades. Every material here matches a
 // program the scene already compiles (map + transparent + toneMapped off), so hovering never compiles a shader.
 
-import { ROLES } from './office-layout.js';
+import { OFFICE_ACCENT } from './office-layout.js';
 import { F } from './office-displays.js';
 
 export const HOLO = {
@@ -75,7 +75,7 @@ function beamTexture(THREE) {
 
 // The panel: the room's name in capitals with the role colour's glow, inside a framed, scan-lined glass card.
 function paintPanel(r) {
-  const accent = ROLES[r.role].accent;
+  const accent = OFFICE_ACCENT;
   return (g, w, h) => {
     const name = r.name.toUpperCase();
     let size = Math.round(h * 0.4);
@@ -111,7 +111,7 @@ export function createRoomHolograms(THREE, { rooms, displays, parent }) {
   const reducedQuery = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null;
   const beamTex = beamTexture(THREE);
   const holos = Object.values(rooms).map((r) => {
-    const accent = ROLES[r.role].accent;
+    const accent = OFFICE_ACCENT;
     const group = new THREE.Group();
     group.position.set(r.cx, 0, r.cz);
     group.visible = false;
