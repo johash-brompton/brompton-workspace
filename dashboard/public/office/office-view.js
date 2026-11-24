@@ -9,6 +9,7 @@ import { castAgents, castChanged, standPoint, regionAt, laneFor, separation, age
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 import { createRoomHolograms } from './office-hologram.js';
 import { setLocator, coverRects, freeCentreX } from './office-anchors.js';
+import { THREE_D_KEY, readThreeD, bootWithRetry, watchContextLoss, disposeScene } from './office-lifecycle.js';
 
 const panel = document.getElementById('view-office');
 const PARAMS = new URLSearchParams(window.location.search);
@@ -20,14 +21,43 @@ const currentTheme = () => (document.documentElement.getAttribute('data-theme') 
 
 let office = null;
 let booting = null;
+let bootFailed = false; // every retry failed: wait for the next tab visit or the 3D button before trying again
+let live = null; // the scene context a boot or a running office owns, so a failure can free it
 let tabActive = false;
 let shelled = false;
-// The 3D view is off by default: the Office tab is then just the chat panels, and no scene is built or
-// drawn. The choice is kept in the browser. ?officeDemo=1 and ?officeBench=1 always turn it on.
-const THREE_D_KEY = 'office-3d';
-let threeD = DEMO || BENCH;
-if (!threeD) { try { threeD = localStorage.getItem(THREE_D_KEY) === '1'; } catch { /* storage blocked: stays off */ } }
+// The 3D view is on by default (DASH-5 D5). The Off button turns it off: the Office tab is then just the
+// chat panels, and no scene is built or drawn. An explicit choice is kept in the browser (office-lifecycle.js).
+// ?officeDemo=1 and ?officeBench=1 always turn it on.
+let threeD = true;
+try { threeD = readThreeD(window.localStorage, { forced: DEMO || BENCH }); } catch { /* storage blocked: stays on */ }
 const visible = () => tabActive && threeD && !document.hidden;
+
+// The floating robot pods stop while this scene is on screen (robot-pod.js listens), so one WebGL renderer
+// runs on the Office tab. window.__officeSceneActive lets a pod that starts later read the current state.
+let sceneAnnounced = false;
+window.__officeSceneActive = false;
+function announceScene() {
+  const on = tabActive && threeD && !bootFailed;
+  if (on === sceneAnnounced) return;
+  sceneAnnounced = on;
+  window.__officeSceneActive = on;
+  window.dispatchEvent(new CustomEvent('office-scene-state', { detail: { active: on } }));
+}
+
+// The loading line doubles as the status line while the office retries or restores a lost WebGL context.
+function setLoading(text) {
+  const existing = panel.querySelector('#officeLoading');
+  if (text == null) { existing?.remove(); return; }
+  if (existing) { existing.textContent = text; return; }
+  const el = document.createElement('div');
+  el.className = 'office-loading'; el.id = 'officeLoading'; el.textContent = text;
+  panel.insertBefore(el, panel.querySelector('.office-offnote'));
+}
+// Free the GPU side of a failed boot, and take its canvas out of the page, before the next try.
+function discardLive() {
+  if (live) { disposeScene({ renderer: live.renderer, scene: live.scene }); live = null; }
+  panel.querySelector('#officeStage')?.replaceChildren();
+}
 
 function shell() {
   if (shelled) return;
@@ -84,6 +114,7 @@ function paintThreeD() {
 }
 function setThreeD(on) {
   threeD = on;
+  if (on) bootFailed = false;
   try { localStorage.setItem(THREE_D_KEY, on ? '1' : '0'); } catch { /* storage blocked */ }
   paintThreeD();
   sync(); // boots the scene the first time it is turned on; turning it off stops the render loop
@@ -128,6 +159,7 @@ async function boot() {
   const lib = createMaterialLibrary(THREE, { size: 512, anisotropy: 8 });
   const ctx = createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, host, rooms, displays, lib, theme: currentTheme() });
   ctx.displays = displays;
+  live = ctx;
   const anim = buildRoomContents(ctx, data);
   ctx.collectWallMounts();
   lib.worldUV(ctx.world);
@@ -151,7 +183,7 @@ async function boot() {
   await ctx.renderer.compileAsync(ctx.scene, ctx.camera).catch(() => {});
   bootTimes.compileMs = Math.round(performance.now() - tc);
   bootTimes.readyMs = Math.round(performance.now() - t0);
-  panel.querySelector('#officeLoading')?.remove();
+  setLoading(null);
   return o;
 }
 
@@ -705,8 +737,10 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   let shadowSig = '';
   const shadowSignature = () => `${view.quarter}|${ctx.walls.map((w) => w.lift.toFixed(3)).join(',')}`;
   const frameTimes = [];
+  let contextLost = false;
   function frame(now) {
     raf = 0;
+    if (contextLost) { last = now; fresh = true; raf = requestAnimationFrame(frame); return; } // nothing to draw until the context returns
     const interval = now - last;
     const dt = Math.min(0.05, interval / 1000); last = now;
     if (playing) update(dt * speed);
@@ -808,13 +842,41 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     return true;
   }
 
-  return { setActive, applyData: anim.applyData, applyAgents, applyChatWaiting, applyChatFocus, followSession, stop() { alive = false; setLocator(null); setActive(false); } };
+  // A lost WebGL context (GPU reset, driver update, too many contexts) blanks the canvas. Pause, and when
+  // the browser restores it redraw what three.js cannot re-upload by itself: the environment map is a render
+  // target, and the sun shadow map is only drawn on demand. If it never returns, rebuild the whole view.
+  const contextWatch = watchContextLoss(renderer.domElement, {
+    onLost() { contextLost = true; setLoading('The 3D view lost its graphics context. Restoring…'); },
+    onRestored() {
+      try {
+        ctx.rebuildEnvironment();
+        shadowSig = ''; renderer.shadowMap.needsUpdate = true;
+        renderer.compileAsync(scene, camera).catch(() => {});
+      } catch (err) { console.error('[office] restore failed; rebuilding', err); rebuildOffice(); return; }
+      contextLost = false; setLoading(null);
+    },
+    onGaveUp() { console.warn('[office] the graphics context did not come back; rebuilding the view'); rebuildOffice(); },
+  });
+
+  function stop() { alive = false; setLocator(null); setActive(false); }
+  // Leaving the Office for good: stop, then free the renderer, textures, environment and shadow maps.
+  // The 3D Off button only calls setActive(false), so turning it back on resumes at once.
+  function dispose() { stop(); contextWatch.stop(); disposeScene({ renderer, scene }); if (live === ctx) live = null; }
+  return { setActive, applyData: anim.applyData, applyAgents, applyChatWaiting, applyChatFocus, followSession, stop, dispose };
 }
+
+// Tear the office down and boot a fresh one (a context that never returned).
+function rebuildOffice() {
+  office?.dispose();
+  office = null; booting = null; bootFailed = false;
+  setLoading('Rebuilding the 3D view…');
+  sync();
+}
+window.addEventListener('pagehide', (e) => { if (!e.persisted) office?.dispose(); });
 
 function showError(err) {
   console.error('[office]', err);
-  const el = panel.querySelector('#officeLoading');
-  if (el) el.textContent = `The office could not start: ${err?.message || err}`;
+  setLoading(`The office could not start: ${err?.message || err}. Open the Office tab again to retry.`);
 }
 
 // Chats with a parked approval (chat-panels.js), by session id: their Brommies show the amber lamp.
@@ -853,8 +915,18 @@ async function loadAgents() {
 
 function sync() {
   if (tabActive) shell();
-  if (tabActive && threeD && !booting) {
-    booting = boot().then(async (o) => { office = o; o.applyAgents(await loadAgents()); }).catch(showError).finally(sync);
+  announceScene();
+  if (tabActive && threeD && !office && !booting && !bootFailed) {
+    // A failed boot is retried with a short back-off and its half-built renderer removed; the error shows
+    // only when every try failed, and the next visit to the tab (or the 3D button) tries again.
+    booting = bootWithRetry({
+      boot: () => boot(),
+      cleanup: discardLive,
+      onRetry: (err, attempt) => { console.warn(`[office] start ${attempt} failed, retrying`, err); setLoading('The office is retrying…'); },
+    })
+      .then(async (o) => { office = o; o.applyAgents(await loadAgents()); })
+      .catch((err) => { bootFailed = true; showError(err); })
+      .finally(() => { booting = null; sync(); });
     return;
   }
   office?.setActive(visible());
@@ -885,7 +957,9 @@ window.addEventListener('workspace-updated', () => {
 });
 
 window.addEventListener('workspace-view', (e) => {
+  const was = tabActive;
   tabActive = e.detail?.view === 'office';
+  if (tabActive && !was) bootFailed = false; // a new visit gets a fresh try
   sync();
 });
 document.addEventListener('visibilitychange', sync);

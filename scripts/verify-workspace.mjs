@@ -562,6 +562,7 @@ async function runLiveBotChecks() {
     'dashboard/office-data.test.mjs',
     'dashboard/office-camera.test.mjs',
     'dashboard/office-quality.test.mjs',
+    'dashboard/office-lifecycle.test.mjs',
     'dashboard/office-merge.test.mjs',
     'dashboard/office-hologram.test.mjs',
     'dashboard/office-boards.test.mjs',
