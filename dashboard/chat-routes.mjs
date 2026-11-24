@@ -163,7 +163,7 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
   if (method === 'GET' && pathname === '/api/chats/history') {
     try {
       const sessions = await service.history({ query: url.searchParams.get('q') || '', limit: url.searchParams.get('limit') || 50 });
-      sendJson(res, 200, { sessions });
+      sendJson(res, 200, { sessions, promptsToday: service.status().promptsToday });
     } catch (err) {
       sendJson(res, 503, { error: err.message });
     }
@@ -173,7 +173,7 @@ export async function handleChatApi(req, res, { service, url, sendJson, readJson
   const historyMatch = pathname.match(/^\/api\/chats\/history\/([0-9a-fA-F-]{8,64})$/);
   if (method === 'GET' && historyMatch) {
     try {
-      reply(sendJson, res, await service.readHistory(historyMatch[1]));
+      reply(sendJson, res, await service.readHistory(historyMatch[1], { until: url.searchParams.get('until') }));
     } catch (err) {
       sendJson(res, 503, { error: err.message });
     }

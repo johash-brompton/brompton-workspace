@@ -543,6 +543,7 @@ async function runLiveBotChecks() {
     'dashboard/request-guard.test.mjs',
     'dashboard/chat-service.test.mjs',
     'dashboard/chat-panels.test.mjs',
+    'dashboard/chat-continuity.test.mjs',
     'dashboard/robot-render-policy.test.mjs',
     'dashboard/robot-companion.test.mjs',
     'dashboard/three-vendor.test.mjs',

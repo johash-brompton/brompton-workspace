@@ -12,6 +12,8 @@ npm run dashboard
 ```
 On Windows you can also run `.\start-dashboard.ps1` or double-click `start-dashboard.cmd` in Explorer. The server uses built-in Node.js modules. Run `yarn` once so it can serve the pinned Three.js package used by the robot.
 
+**Start the dashboard when Windows signs in (opt-in, off by default).** Nothing here sets it up for you. To turn it on, press Win+R, run `shell:startup`, and drop a shortcut to `start-dashboard.cmd` into the folder that opens. Add `-NoBrowser` to the shortcut's target (after `start-dashboard.cmd`) if you do not want a browser tab at every sign-in. To turn it off, delete the shortcut. It keeps one Node process and its console window open all day. A restart of the server ends the chats that were running in it. Open **History** to resume one, and its panel comes back with its earlier messages and helper tabs.
+
 ---
 
 ## Key architecture

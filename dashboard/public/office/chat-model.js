@@ -1331,3 +1331,72 @@ export function rewoundNote(ev) {
   const files = n == null ? 'Files on disk were not changed.' : n === 0 ? 'No file needed restoring.' : `${n} ${n === 1 ? 'file was' : 'files were'} restored.`;
   return `Rewound to here. The conversation after this point is gone. ${files}`;
 }
+
+// ---------- Chats keep their state (DASH-5 Phase 3) ----------
+
+const finite = (n) => typeof n === 'number' && Number.isFinite(n);
+const validRect = (r) => Boolean(r) && typeof r === 'object' && finite(r.x) && finite(r.y) && finite(r.w) && finite(r.h);
+
+/**
+ * What to keep in this browser so the open panels come back after a reload: each chat's place, size, whether it
+ * was open and its stacking, the tray order and the panel in front. Drafts and History are not chats and are left out.
+ */
+export function serializePanels(state) {
+  const saved = {};
+  for (const id of state.order) {
+    const p = state.panels[id];
+    if (!p || id === 'history' || id.startsWith('draft-')) continue;
+    saved[id] = { rect: { ...p.rect }, open: p.open === true, z: p.z };
+  }
+  const openIds = Object.keys(saved).filter((id) => saved[id].open).sort((a, b) => saved[b].z - saved[a].z);
+  return { v: 1, front: saved[state.front]?.open ? state.front : openIds[0] || null, order: Object.keys(saved), panels: saved };
+}
+
+/**
+ * Puts a saved layout back onto the panels of the chats the server still has. A saved chat that is gone is
+ * dropped, a chat the layout never saw keeps its new panel, a rect is pulled back on screen, and anything that
+ * is not a layout leaves `state` as it was (same object).
+ */
+export function restorePanels(state, saved, viewport) {
+  if (!saved || typeof saved !== 'object' || saved.v !== 1 || !saved.panels || typeof saved.panels !== 'object') return state;
+  const panels = { ...state.panels };
+  let z = state.z;
+  let changed = false;
+  for (const id of Object.keys(panels)) {
+    const s = saved.panels[id];
+    if (!s || !validRect(s.rect)) continue;
+    const zi = finite(s.z) ? s.z : panels[id].z;
+    panels[id] = { ...panels[id], rect: clampRect(s.rect, viewport), open: s.open === true, z: zi };
+    z = Math.max(z, zi);
+    changed = true;
+  }
+  if (!changed) return state;
+  const first = Array.isArray(saved.order) ? saved.order.filter((id) => panels[id]) : [];
+  const order = [...new Set([...first, ...state.order])];
+  const front = panels[saved.front]?.open ? saved.front : panels[state.front]?.open ? state.front : order.find((id) => panels[id].open) || null;
+  return { ...state, panels, order, z, front };
+}
+
+/**
+ * A resumed chat's earlier part is read from disk into its own transcript (`earlier`). Its helpers join the
+ * live chat's tabs here: their entries, and their steps, which are the items that carry a parent. Items are
+ * only appended, so every index the live chat holds stays right (a finished step is never looked up again). Each folds as done once the developer sends
+ * the next message.
+ */
+export function withEarlierHelpers(t, earlier) {
+  const ids = earlier.crewOrder.filter((id) => !t.crew[id]);
+  if (!ids.length) return t;
+  const crew = { ...t.crew };
+  for (const id of ids) crew[id] = { ...earlier.crew[id], turnDone: 0 };
+  const items = [...t.items, ...earlier.items.filter((item) => item.parent)];
+  return { ...t, crew, crewOrder: [...ids, ...t.crewOrder], items, taskIndex: { ...earlier.taskIndex, ...t.taskIndex } };
+}
+
+/** The line History shows under its search box: today's approval prompts, hook asks counted apart. */
+export function promptsLine(today) {
+  if (!today) return '';
+  const n = Number(today.prompts) || 0;
+  const hooks = Number(today.hookAsks) || 0;
+  const main = n ? `${n} approval prompt${n === 1 ? '' : 's'} today` : 'No approval prompts today';
+  return `${main}${hooks ? `, plus ${hooks} from hook asks` : ''}.`;
+}
