@@ -85,6 +85,25 @@ const ACTION_EXPRESSION = {
   replying: 'replying',
 };
 
+// The Agent Office speaks five poses (DASH-5 D15), each drawn by one of the arm poses below, so a Brommie in the
+// Office and a robot pod share one model. `rest` is the hand-on-chin pose for a session that is alive between
+// steps, waiting for the developer or delegating; the amber lamp, not the arm, says it needs the developer.
+export const OFFICE_POSES = ['read', 'write', 'run', 'search', 'rest'];
+export const OFFICE_POSE_ACTION = { read: 'reading', write: 'editing', run: 'terminal', search: 'searching', rest: 'thinking' };
+const OFFICE_POSE_OF_ACTION = {
+  reading: 'read',
+  editing: 'write',
+  terminal: 'run',
+  testing: 'run',
+  searching: 'search',
+  consulting: 'search',
+};
+
+/** The Office pose for a tool action (`session-model.mjs` actionForTool). Anything else, or no action, rests. */
+export function officePoseFor(action) {
+  return OFFICE_POSE_OF_ACTION[action] || 'rest';
+}
+
 /** Actions that run the data ritual: a work packet arrives, is inspected, then filed into the chest. */
 export const RITUAL_ACTIONS = ['reading', 'searching', 'consulting'];
 export const RITUAL_PHASES = ['arrive', 'inspect', 'file', 'rest'];
@@ -509,6 +528,8 @@ export function getRobotPoseContract() {
     statePoses: Object.keys(STATE_POSES),
     actionPoses: Object.keys(ACTION_POSES),
     actionExpressions: { ...ACTION_EXPRESSION },
+    officePoses: [...OFFICE_POSES],
+    officePoseActions: { ...OFFICE_POSE_ACTION },
     expressions: [...HANDLED_EXPRESSIONS],
     actionPoseDetails: poseDetails(ACTION_POSES),
     statePoseDetails: poseDetails(STATE_POSES),

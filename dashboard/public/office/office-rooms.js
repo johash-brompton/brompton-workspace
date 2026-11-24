@@ -1,27 +1,34 @@
 // Agent Office rooms (DASH-1): one builder per room. Each room's boards draw the workspace data.
 // Ported from the approved mockup (.scratch/work/DASH-1/mockup/agent-office.html).
 // Phase 5: every board reads the live data (`ctx.officeData`) when it paints and names the data slices it
-// reads, so `applyData` repaints only what changed. The books, rule slabs and rack LEDs follow the data too.
+// reads, so `applyData` repaints only what changed. The books, rule slabs and case files follow the data too.
+// Phase 6 step 3: each room has four stations (office-layout.js), and `setFocus` makes the boards pick out the ticket
+// or case file a Brommie is working on.
 
 import { OFFICE_ACCENT } from './office-layout.js';
 import { UI, INK, PAPER_INK, F, fit, roundRect, screenBg, ticketChip, badge } from './office-displays.js';
 import { ticketsInStage, changedSlices } from './office-data.js';
+import { caseFileView, sameFocus } from './office-stations.js';
+import { STATION_KINDS } from './office-layout.js';
 
 /**
  * Builds every room's furniture and boards. Returns the animated parts the view loop drives, plus
- * `applyData(next)`: it swaps in new board data, updates the books, slabs and LEDs, repaints the boards
- * whose slices changed, and returns those slice names.
+ * `applyData(next)`: it swaps in new board data, updates the books, slabs and case files, repaints the boards
+ * whose slices changed, and returns those slice names. `setFocus({ tickets, repos })` repaints the ticket boards or
+ * the case files when the tickets or repositories being worked on change, and returns the slices it repainted.
  */
 export function buildRoomContents(ctx, data) {
   ctx.officeData = data;
+  ctx.focus = { tickets: [], repos: [] };
   const D = () => ctx.officeData;
-  const anim = { leds: [] };
+  const anim = {};
   const props = makeProps(ctx);
+  stationProps(ctx);
   const byStage = (s) => ticketsInStage(D(), s);
   const follow = {
     wiki: library(ctx, props, D),
     rules: workflow(ctx, props, D),
-    security: security(ctx, props, D, anim),
+    security: security(ctx, props, D),
   };
   refine(ctx, props, byStage);
   spec(ctx, props, byStage);
@@ -34,6 +41,16 @@ export function buildRoomContents(ctx, data) {
     for (const k of changed) follow[k]?.();
     ctx.displays.redrawSlices(changed);
     return changed;
+  };
+  anim.setFocus = (next) => {
+    const prev = ctx.focus;
+    if (sameFocus(prev, next)) return [];
+    const slices = [];
+    if (!sameFocus(prev.tickets, next.tickets)) slices.push('tickets');
+    if (!sameFocus(prev.repos, next.repos)) slices.push('security');
+    ctx.focus = next;
+    ctx.displays.redrawSlices(slices);
+    return slices;
   };
   return anim;
 }
@@ -196,6 +213,7 @@ function refine(ctx, P, byStage) {
         g.save(); g.translate(cx + nw / 2, cy + nh / 2); g.rotate((((i * 37) % 7) - 3) * 0.006);
         g.shadowColor = 'rgba(0,0,0,.12)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
         g.fillStyle = t.devops ? '#ebe6da' : note; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.shadowColor = 'transparent';
+        if (ctx.focus.tickets.includes(t.id)) { g.strokeStyle = OFFICE_ACCENT; g.lineWidth = Math.max(4, nh * 0.05); g.strokeRect(-nw / 2, -nh / 2, nw, nh); } // a Brommie is working on this ticket
         g.font = F(700, nh * 0.3, true); g.fillStyle = '#12161c'; g.fillText(t.id, -nw / 2 + nh * 0.18, -nh * 0.08);
         g.font = F(400, nh * 0.2); g.fillStyle = '#4b5462'; g.fillText(fit(g, t.title, nw - nh * 0.36), -nw / 2 + nh * 0.18, nh * 0.3);
         if (t.po) badge(g, nw / 2 - nh * 0.12, -nh * 0.14, `${t.po}?`, '#f0b429', Math.round(nh * 0.24));
@@ -229,7 +247,7 @@ function spec(ctx, P, byStage) {
     g.strokeStyle = 'rgba(94,128,255,0.12)'; g.lineWidth = 1;
     for (let x = 0; x < w; x += 28) { g.beginPath(); g.moveTo(x, h * 0.2); g.lineTo(x, h); g.stroke(); }
     for (let y = h * 0.2; y < h; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    queue.slice(0, 4).forEach((t, i) => ticketChip(g, w * 0.045, h * (0.22 + i * 0.19), w * 0.55, h * 0.16, t, { accent: UI.blue, hit }));
+    queue.slice(0, 4).forEach((t, i) => ticketChip(g, w * 0.045, h * (0.22 + i * 0.19), w * 0.55, h * 0.16, t, { accent: UI.blue, hit, focused: ctx.focus.tickets.includes(t.id) }));
     if (!queue.length) { g.font = F(400, h * 0.06); g.fillStyle = INK.muted; g.fillText('Nothing waiting', w * 0.045, h * 0.32); }
     // blueprint sketch on the right
     g.strokeStyle = '#8ea6ff'; g.lineWidth = 3; g.globalAlpha = 0.8;
@@ -314,57 +332,86 @@ function workflow(ctx, P, D) {
 }
 
 // ---------- Security Lab ----------
-function security(ctx, P, D, anim) {
-  const { THREE, M, add, rbox, glow, displays, rooms } = ctx;
-  const r = rooms.security;
-  // One rack per repository sec-baseline knows (a fixed list), so the rack count never changes live.
-  const racks = [];
-  // Red only for a P0 finding (state); every other LED is Brompton Blue or an unlit grey.
-  const ledColour = (k, p0) => (k < Math.min(3, p0) ? 0xf05252 : k % 3 === 0 ? 0x2f5bd8 : 0x4a463c);
+// One case file per repository sec-baseline knows (a fixed list), standing on a counter along the west wall (DASH-5 D14).
+// A file shows a stacked severity bar and its fix-unit count, is dimmed when its scan is stale or missing, shows red only
+// for P0, and opens the Security view on a click. A scan in flight lifts its file open (`ctx.focus.repos`).
+const FOLDER = { paper: '#ece7db', tab: '#d9d2c0', ink: '#12161c', soft: '#5b5448', blue: OFFICE_ACCENT, tier: { P0: UI.red, P1: '#7d8794', P2: '#a3abb7', P3: '#c4c9d1' } };
+function security(ctx, P, D) {
+  const { THREE, M, add, rbox, displays } = ctx;
+  rbox(0.7, 0.95, 4.9, M.furniture, 0.4, 0, 12.7, 0.04);
   D().security.slice(0, 3).forEach((_, i) => {
-    const z = 10.95 + i * 1.6;
-    rbox(0.8, 2.2, 1.35, M.screen, 0.7, 0, z, 0.04);
-    rbox(0.84, 0.04, 1.39, M.metal, 0.7, 2.2, z, 0.01);
+    const z = 11.1 + i * 1.6;
     const tex = displays.display(1.25, 1.1, 500, (g, w, h) => {
-      const s = D().security[i];
-      if (!s) return;
-      const t = s.tiers;
-      screenBg(g, w, h, s.repo.replace('brompton-', '').toUpperCase(), undefined, UI.blue);
-      const rows = [['P0', t.P0 || 0, UI.red], ['P1', t.P1 || 0, UI.amber], ['P2', t.P2 || 0, INK.muted], ['P3', t.P3 || 0, '#4b5462']];
-      const max = Math.max(1, ...rows.map((x) => x[1]));
-      rows.forEach(([k, v, c], j) => {
-        const y = h * (0.3 + j * 0.13);
-        g.font = F(600, h * 0.07, true); g.fillStyle = c; g.fillText(k, w * 0.06, y + h * 0.03);
-        roundRect(g, w * 0.2, y - h * 0.025, w * 0.55 * (v / max) + 4, h * 0.05, 4, c);
-        g.font = F(600, h * 0.075); g.fillStyle = '#f2f4f7'; g.textAlign = 'right'; g.fillText(String(v), w * 0.95, y + h * 0.03); g.textAlign = 'left';
-      });
-      g.font = F(400, h * 0.058); g.fillStyle = '#8b939f';
-      g.fillText(`${s.units} fix units · ${s.scannedAt ? new Date(s.scannedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'not scanned'}`, w * 0.06, h * 0.9);
+      const sec = D().security[i];
+      if (!sec) return;
+      const v = caseFileView(sec);
+      const open = ctx.focus.repos.includes(sec.repo);
+      g.fillStyle = FOLDER.paper; g.fillRect(0, 0, w, h);
+      g.fillStyle = FOLDER.tab; g.fillRect(0, 0, w * 0.4, h * 0.09);
+      g.fillStyle = FOLDER.ink; g.font = F(700, h * 0.065, true); g.fillText(v.repo.toUpperCase(), w * 0.06, h * 0.065);
+      if (v.p0) { g.fillStyle = UI.red; g.beginPath(); g.arc(w * 0.92, h * 0.045, h * 0.03, 0, Math.PI * 2); g.fill(); } // P0 is the only red
+      g.font = F(400, h * 0.06); g.fillStyle = FOLDER.soft; g.fillText(open ? 'Scan running' : v.when, w * 0.06, h * 0.22);
+      // the stacked severity bar, P0 to P3
+      const bx = w * 0.06, bw = w * 0.88, by = h * 0.3, bh = h * 0.1;
+      g.fillStyle = FOLDER.tab; g.fillRect(bx, by, bw, bh);
+      let x = bx;
+      for (const s of v.segments) { g.fillStyle = FOLDER.tier[s.tier]; g.fillRect(x, by, bw * s.frac, bh); x += bw * s.frac; }
+      if (v.dashed) { g.save(); g.strokeStyle = FOLDER.soft; g.lineWidth = 3; g.setLineDash([10, 8]); g.strokeRect(bx, by, bw, bh); g.restore(); }
+      g.font = F(600, h * 0.07, true); g.fillStyle = FOLDER.ink;
+      g.fillText(v.total ? v.segments.map((s) => `${s.tier} ${s.count}`).join('  ') : 'no findings recorded', w * 0.06, h * 0.55);
+      g.font = F(400, h * 0.07); g.fillStyle = FOLDER.soft; g.fillText(v.units ? `${v.units} fix unit${v.units === 1 ? '' : 's'}` : 'no fix units', w * 0.06, h * 0.7);
+      if (open) { g.fillStyle = FOLDER.blue; g.fillRect(0, h * 0.88, w, h * 0.12); g.font = F(600, h * 0.06); g.fillStyle = '#ffffff'; g.fillText('Open on the counter', w * 0.06, h * 0.955); }
+      if (v.dim && !open) { g.fillStyle = 'rgba(236,231,219,0.55)'; g.fillRect(0, 0, w, h); } // stale or never scanned: dimmed
+      g.save();
+      g.strokeStyle = open ? FOLDER.blue : v.dashed ? FOLDER.soft : FOLDER.tab; g.lineWidth = open ? 10 : 4;
+      if (v.dashed) g.setLineDash([14, 10]);
+      g.strokeRect(2, 2, w - 4, h - 4);
+      g.restore();
     }, ['security'], { view: 'security' });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-    scr.rotation.y = Math.PI / 2; ctx.board(add(scr, 1.106, 1.5, z, { cast: false }), tex);
-    ctx.spill(OFFICE_ACCENT, 1.6, 1.6, 1.8, z, 0.8);
-    const leds = [];
-    for (let k = 0; k < 8; k++) {
-      const led = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.07), glow(ledColour(k, D().security[i].tiers?.P0 || 0), 1.5)), 1.11, 0.2 + k * 0.08, z - 0.5 + (k % 2) * 0.12, { cast: false });
-      led.userData.phase = (k * 2.39 + i * 1.7) % 6.28;
-      anim.leds.push(led); leds.push(led);
-    }
-    racks.push(leds);
+    scr.rotation.y = Math.PI / 2; ctx.board(add(scr, 0.78, 1.5, z, { cast: false }), tex);
   });
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 16, 48, Math.PI), M.metal); arch.rotation.y = Math.PI / 2;
-  add(arch, 3.9, 0, 13.0);
-  r.beam = add(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.015, 8, 48, Math.PI), glow(0x2f5bd8, 2)), 3.9, 0, 13.0, { cast: false });
-  r.beam.rotation.y = Math.PI / 2;
+  ctx.spill(OFFICE_ACCENT, 1.6, 4.8, 1.6, 12.7, 0.6);
   // analyst desk with the open SEC tickets
   P.table(1.3, 0.7, 4.6, 15.1);
   P.laptop(4.5, 0.74, 15.05, Math.PI, UI.blue);
   P.chair(4.6, 14.4, 0);
-  // The first LEDs on a rack turn red, one per P0 finding (up to three).
-  return () => racks.forEach((leds, i) => {
-    const p0 = D().security[i]?.tiers?.P0 || 0;
-    leds.forEach((led, k) => { const c = ledColour(k, p0); led.material.color.setHex(c); led.material.emissive.setHex(c); });
+  // A new scan result reaches the case files through the board data, so nothing else follows it.
+  return () => {};
+}
+
+// ---------- Station props: a shelf or a console where a room had no furniture for that station ----------
+// office-layout.js marks the stations that need one (`prop`); the prop's front sits at the station's face point and
+// its body behind it, away from the Brommie. Every console shares one terminal texture.
+function stationProps(ctx) {
+  const { THREE, M, add, rbox, displays, rooms } = ctx;
+  const term = displays.display(0.8, 0.44, 300, (g, w, h) => {
+    screenBg(g, w, h, null, undefined, UI.blue);
+    g.font = F(400, h * 0.075, true);
+    [['>', 'git fetch --all --prune', '#b4bac4'], ['>', 'node scripts/check-contracts.mjs', '#b4bac4'], ['ok', '0 drift', UI.green]].forEach(([p, t, c], i) => {
+      g.fillStyle = UI.blue; g.fillText(p, w * 0.06, h * (0.28 + i * 0.17)); g.fillStyle = c; g.fillText(t, w * 0.14, h * (0.28 + i * 0.17));
+    });
   });
+  const termMat = new THREE.MeshBasicMaterial({ map: term, toneMapped: false });
+  for (const room of Object.values(rooms)) {
+    for (const kind of STATION_KINDS) {
+      const pr = room.stations[kind].prop;
+      if (!pr) continue;
+      const g = new THREE.Group(); g.position.set(pr.x, 0, pr.z); g.rotation.y = pr.ry; ctx.world.add(g);
+      if (pr.kind === 'shelf') {
+        rbox(pr.w, pr.h, 0.04, M.wood, 0, 0, -pr.d / 2 + 0.02, 0.01, { parent: g });
+        for (const sx of [-pr.w / 2 + 0.02, pr.w / 2 - 0.02]) rbox(0.04, pr.h, pr.d, M.wood, sx, 0, 0, 0.01, { parent: g });
+        for (let row = 0; row < 3; row++) {
+          rbox(pr.w - 0.08, 0.03, pr.d - 0.04, M.wood, 0, 0.12 + row * 0.5, 0.02, 0.005, { parent: g });
+          for (let k = 0; k < 7; k++) rbox(0.06 + (k % 3) * 0.02, 0.28 + ((k + row) % 3) * 0.04, 0.2, k % 2 ? M.paper : M.leather, -pr.w / 2 + 0.12 + k * 0.22, 0.15 + row * 0.5, 0.02, 0.005, { parent: g });
+        }
+      } else {
+        rbox(pr.w * 0.9, 0.78, pr.d, M.furniture, 0, 0, 0, 0.04, { parent: g });
+        rbox(pr.w * 0.95, 0.5, 0.06, M.screen, 0, 0.8, pr.d / 2 - 0.1, 0.02, { parent: g });
+        add(new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.85, 0.44), termMat), 0, 1.05, pr.d / 2 - 0.065, { parent: g, cast: false });
+      }
+    }
+  }
 }
 
 // ---------- Workshop ----------
@@ -378,7 +425,7 @@ function workshop(ctx, P, byStage) {
     const cols = 3, cw = (w * 0.91 - (cols - 1) * w * 0.02) / cols, ch = h * 0.115;
     ready.slice(0, 18).forEach((t, i) => {
       const x = w * 0.045 + (i % cols) * (cw + w * 0.02), y = h * 0.21 + Math.floor(i / cols) * (ch + h * 0.018);
-      ticketChip(g, x, y, cw, ch, t, { accent: t.devops ? UI.amber : UI.blue, sub: false, hit });
+      ticketChip(g, x, y, cw, ch, t, { accent: t.devops ? UI.amber : UI.blue, sub: false, hit, focused: ctx.focus.tickets.includes(t.id) });
       if (t.devops) { g.font = F(600, ch * 0.3); g.fillStyle = UI.amber; g.textAlign = 'right'; g.fillText('DevOps', x + cw - ch * 0.2, y + ch * 0.62); g.textAlign = 'left'; }
       else if (t.sp) { g.font = F(400, ch * 0.3); g.fillStyle = '#8b939f'; g.textAlign = 'right'; g.fillText(`${t.sp} SP`, x + cw - ch * 0.2, y + ch * 0.62); g.textAlign = 'left'; }
     });
@@ -435,7 +482,7 @@ function review(ctx, P, byStage) {
     g.globalAlpha = 1;
     g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(w * 0.53, h * 0.2, 2, h * 0.72);
     g.letterSpacing = '2px'; g.font = F(600, h * 0.05); g.fillStyle = '#b4bac4'; g.fillText(`DONE · ${done.length}`, w * 0.57, h * 0.27); g.letterSpacing = '0px';
-    done.slice(0, 3).forEach((t, i) => ticketChip(g, w * 0.57, h * (0.32 + i * 0.16), w * 0.39, h * 0.13, t, { accent: UI.green, hit }));
+    done.slice(0, 3).forEach((t, i) => ticketChip(g, w * 0.57, h * (0.32 + i * 0.16), w * 0.39, h * 0.13, t, { accent: UI.green, hit, focused: ctx.focus.tickets.includes(t.id) }));
     g.font = F(400, h * 0.048); g.fillStyle = INK.muted;
     g.fillText(fit(g, `Closed in Jira: ${closed.map((t) => t.id).join(', ') || 'none'}`, w * 0.4), w * 0.57, h * 0.9);
   }, ['tickets'], { view: 'tickets' });

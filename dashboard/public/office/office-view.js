@@ -5,7 +5,10 @@
 // `?officeDemo=1` plays the scripted run from the approved mockup instead, for screenshots and tests.
 
 import { OFFICE_ACCENT, officeRole, ROLES, CORRIDOR, entrancePoint, buildRooms, routePoints } from './office-layout.js';
-import { castAgents, castChanged, standPoint, regionAt, laneFor, separation, agentCard, highlightFor } from './office-agents.js';
+import { castAgents, castChanged, standPoint, stationOf, regionAt, laneFor, separation, agentCard, highlightFor } from './office-agents.js';
+import { reactionsFor, focusFor } from './office-stations.js';
+import { createStationFx } from './office-station-fx.js';
+import { OFFICE_POSE_ACTION } from '../robot-companion.js';
 import { OFFICE_RENDER, FRAME_BUDGET_MS, percentile } from './office-quality.js';
 import { createRoomHolograms } from './office-hologram.js';
 import { setLocator, coverRects, freeCentreX } from './office-anchors.js';
@@ -166,8 +169,8 @@ async function boot() {
   // Bake everything that never moves into one mesh per room and material. Keep apart what animates,
   // is picked, turns with the camera quarter, or hides with an outer wall.
   const keep = [
-    ...ctx.walls.flatMap((w) => [w.group, ...w.mounts]), ...ctx.roomFloors, ...anim.leds, ...ctx.boards,
-    ...Object.values(rooms).flatMap((r) => [r.strip, r.heat, r.ring, r.beam, r.pad, ...(r.slabs || [])]),
+    ...ctx.walls.flatMap((w) => [w.group, ...w.mounts]), ...ctx.roomFloors, ...ctx.boards,
+    ...Object.values(rooms).flatMap((r) => [r.strip, r.heat, r.ring, r.pad, ...(r.slabs || [])]),
   ];
   ctx.mergeStats = mergeStatic(THREE, mergeGeometries, ctx.world, rooms, keep);
   // Room name holograms on hover (office-hologram.js), added after the merge so they stay apart.
@@ -194,6 +197,8 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
   const R = Object.values(rooms);
   // ---------- Brommie ----------
   const robots = [];
+  // The patches a station shows while a Brommie uses it (office-station-fx.js), added after the static merge.
+  const fx = createStationFx(THREE, { rooms, parent: scene });
   const ringGeo = new THREE.RingGeometry(0.62, 0.78, 40);
   function makeBrommie(role, scale, detail = 'full') {
     const rm = createAgentRobotMesh(THREE, { theme: ctx.theme, ...officeRole(role), detail });
@@ -394,6 +399,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     const i = robots.indexOf(bot); if (i >= 0) robots.splice(i, 1);
     leaving.delete(bot);
     if (followed === bot) followed = null;
+    syncReactions();
   }
   /** Walks a bot to `end` in `toRoom`: straight there inside one room, otherwise by door and corridor lane. */
   function sendTo(bot, end, toRoom) {
@@ -415,8 +421,9 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (samePlace && bot.phase === 'walk') return;
     if (samePlace && bot.phase !== 'leave') { arriveBot(bot, prev); return; }
     const p = bot.holder.position;
-    // Same room and close by: keep working and glide over, so a new action never flickers through a walk pose.
-    const near = Math.hypot(p.x - end.x, p.z - end.z) < 1.2 && roomOf(p) === room && bot.phase !== 'walk';
+    // Same room: keep working and glide over to the next station, so a new tool never flickers through a walk pose
+    // and never leaves the room (DASH-5 D15).
+    const near = roomOf(p) === room;
     if (near) { bot.path = [V(end)]; arriveBot(bot, prev); return; }
     sendTo(bot, end, room);
     bot.phase = 'walk';
@@ -429,13 +436,14 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     bot.phase = 'act';
     bot.rm.setFold(0);
     bot.rm.setState(pose.state);
-    bot.rm.setAction(pose.action, pose.label);
+    bot.rm.setAction(OFFICE_POSE_ACTION[pose.officePose], pose.label); // one of the five Office poses
     bot.rm.setStatus(statusOf(bot, pose));
-    const f = room.face;
+    const f = stationOf(room, pose.at).face;
     const p = bot.holder.position;
     bot.goalYaw = f ? Math.atan2(f.x - p.x, f.z - p.z) : view.yaw;
     if (pose.status === 'waiting' && prev?.pose.status !== 'waiting') bot.rm.wave(); // asks for the developer from its own desk
-    if (pose.at === 'spot' && ['reading', 'editing', 'testing'].includes(pose.action) && prev?.pose.room !== pose.room) room.visits++;
+    if (['reading', 'editing', 'testing'].includes(pose.action) && prev?.pose.room !== pose.room) room.visits++;
+    syncReactions();
   }
   // A new lead appears at the entrance (a lane offset keeps two arrivals apart) and walks to its room; a helper
   // appears beside its lead.
@@ -460,8 +468,17 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (parent) sendTo(bot, { x: parent.holder.position.x + 0.6, z: parent.holder.position.z + 0.5 }, roomOf(parent.holder.position) || rooms.general);
     else bot.path = routePoints(roomOf(bot.holder.position), null, entrancePoint(laneFor(laneSeq++ % 8)), laneFor(laneSeq % 8)).map(V);
     bot.phase = 'leave';
-    bot.rm.setAction(null); bot.rm.setStatus(''); bot.rm.setState('idle');
     leaving.add(bot);
+    syncReactions();
+    bot.rm.setAction(null); bot.rm.setStatus(''); bot.rm.setState('idle');
+  }
+  // What the rooms show now: every Brommie that stands at its station makes that station glow or shows a draft, and the
+  // boards pick out the ticket or case file it works on (office-stations.js). A walker or a leaver shows nothing.
+  function syncReactions() {
+    const working = [...crew.values()].filter((b) => b.phase === 'act' && b.entry && !leaving.has(b));
+    const list = reactionsFor(working.map((b) => b.entry), (ctx.officeData?.security || []).map((r) => r.repo));
+    fx.apply(list);
+    anim.setFocus(focusFor(list));
   }
   function applyAgents(agentState) {
     if (!LIVE || !agentState) return;
@@ -484,6 +501,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     if (cardBot && !crew.has(cardBot.id)) { $('officeAgentCard').classList.add('hidden'); cardBot = null; }
     applyChatFocus();
     paintCaption();
+    syncReactions();
   }
   // The focused chat panel's Brommie and its helpers stand on a ring in their role colour (DASH-2 Phase 5).
   // A leaving Brommie loses its ring. The ring pulses gently on the lead so it reads from the overview.
@@ -588,8 +606,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     }
     const w = rooms.workshop, da = simT - denyT;
     w.doorMat.opacity = da < 3.6 ? Math.min(1, da * 4) * Math.min(1, (3.6 - da) * 2) * (0.35 + 0.15 * Math.sin(simT * 10)) : 0;
-    for (const l of anim.leds) l.material.emissiveIntensity = 0.4 + 1.6 * (Math.sin(simT * 3 + l.userData.phase) > 0.3 ? 1 : 0);
-    rooms.security.beam.position.y = 0.05 + (Math.sin(simT * 1.2) * 0.5 + 0.5) * 0.05;
+    fx.update(simT);
     rooms.workflow.ring.rotation.z += dt * 0.5;
     for (const s of rooms.workflow.slabs) {
       const { n, i } = s.userData;
@@ -814,6 +831,7 @@ function startOffice({ THREE, ctx, rooms, anim, displays, lib, PAL, createAgentR
     get followedId() { return followed?.id || null; },
     get bots() { return robots.map((b) => [b.role, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1), b.stage || b.phase || '']); },
     // Live cast: [agent id, room, at, phase, x, z] per Brommie, and a way to feed a made-up agent list.
+    get fx() { return fx.active; },
     get crew() { return [...crew.values()].map((b) => [b.id, b.entry?.pose.room, b.entry?.pose.at, b.phase, +b.holder.position.x.toFixed(1), +b.holder.position.z.toFixed(1)]); },
     applyAgents,
     get camera() { return camera; },

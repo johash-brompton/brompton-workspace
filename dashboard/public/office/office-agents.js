@@ -3,6 +3,7 @@
 // event) into one Brommie, and this module decides where that Brommie stands and how it looks.
 
 import { CORRIDOR, inRect } from './office-layout.js';
+import { officePoseFor } from '../robot-companion.js';
 
 // The rooms are the session model's zones made visible (dashboard/session-model.mjs SKILL_AGENT_PROFILE and
 // WATCH_ONLY_SKILL_PROFILE). The Codebase Vault has no room of its own: reading code and explaining it
@@ -45,6 +46,14 @@ export function isPresent(agent) {
   return !(status === 'idle' && a.activityState === 'idle') && !(a.primary && a.activityState === 'idle');
 }
 
+// The station each Office pose works at (DASH-5 D15): Read at the shelf, a search at the board, Edit and Write at the
+// main surface, Bash and tests at the console. Rest, waiting and delegating stay at the surface. A tool changes the
+// station inside the room; it never changes the room.
+export const STATION_OF_POSE = { read: 'shelf', search: 'board', write: 'surface', run: 'console', rest: 'surface' };
+
+/** The station a tool action (session-model.mjs actionForTool) works at. */
+export const stationForAction = (action) => STATION_OF_POSE[officePoseFor(action)];
+
 /**
  * Where one agent belongs and how it looks there. It always stands at the room's work spot: a lead that waits for
  * the developer stays at its own desk with the amber lamp, and tool activity never moves it out of its room.
@@ -62,11 +71,12 @@ export function poseForAgent(agent) {
   const room = file.startsWith('.wiki/') && home !== 'general' ? 'library' : home;
   // Helpers never wait for the developer (session-model.mjs), so only a lead shows the waiting pose.
   if (!helper && (status === 'waiting' || a.action === 'waiting')) {
-    return { room, at: 'spot', state: 'blocked', action: 'waiting', label: a.actionLabel || '', status: 'waiting', role };
+    return { room, at: 'surface', officePose: 'rest', state: 'blocked', action: 'waiting', label: a.actionLabel || '', status: 'waiting', role };
   }
   return {
     room,
-    at: 'spot',
+    at: stationForAction(a.action),
+    officePose: officePoseFor(a.action),
     state: activity,
     action: a.action || null,
     label: a.actionLabel || '',
@@ -93,10 +103,15 @@ export function clampToRoom(room, p) {
   };
 }
 
-/** The point an agent stands on for its pose. `k` is its slot among the agents sharing that point. */
+/** The station a pose works at in its room; an unknown station is the main surface. */
+export function stationOf(room, at) {
+  return room.stations[at] || room.stations.surface;
+}
+
+/** The point an agent stands on for its pose. `k` is its slot among the agents sharing that station. */
 export function standPoint(rooms, pose, k) {
   const room = rooms[pose.room] || rooms.general;
-  return slotPoint(room, room.spot, k);
+  return slotPoint(room, stationOf(room, pose.at).stand, k);
 }
 
 /**

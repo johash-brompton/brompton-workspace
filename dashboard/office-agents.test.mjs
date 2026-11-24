@@ -30,7 +30,7 @@ test('the skill rooms the plan names', () => {
 });
 
 test('a running agent works in its skill room; a .wiki file sends it to the Library', () => {
-  assert.deepEqual([poseForAgent(live()).room, poseForAgent(live()).at], ['refine', 'spot']);
+  assert.deepEqual([poseForAgent(live()).room, poseForAgent(live()).at], ['refine', 'shelf']); // a Read stands at the reading shelf
   assert.equal(poseForAgent(live({ filePath: '.wiki/INDEX.md' })).room, 'library');
   assert.equal(poseForAgent(live({ filePath: '.scratch/work/BS-1/brief.md' })).room, 'refine');
   assert.equal(poseForAgent(live({ zone: 'nowhere' })).room, 'general');
@@ -38,16 +38,16 @@ test('a running agent works in its skill room; a .wiki file sends it to the Libr
 
 test('a waiting lead stays at its own desk with the amber lamp; a helper never waits', () => {
   const p = poseForAgent(live({ runStatus: 'waiting', action: 'waiting' }));
-  assert.deepEqual([p.room, p.at, p.status, p.state, p.action], ['refine', 'spot', 'waiting', 'blocked', 'waiting']);
+  assert.deepEqual([p.room, p.at, p.status, p.state, p.action], ['refine', 'surface', 'waiting', 'blocked', 'waiting']);
   assert.equal(poseForAgent(live({ runStatus: 'waiting', parentId: 'c0' })).status, '');
   assert.equal(poseForAgent(live({ runStatus: 'running', action: 'waiting' })).status, 'waiting'); // the tool in flight is a question
   const plain = poseForAgent(live({ runStatus: 'waiting', zone: 'idle-lounge', action: 'waiting' }));
-  assert.deepEqual([plain.room, plain.at, plain.status], ['general', 'spot', 'waiting']);
+  assert.deepEqual([plain.room, plain.at, plain.status], ['general', 'surface', 'waiting']);
 });
 
 test('a chat with no skill works in the General room and stays there whatever file it touches', () => {
   const plain = live({ zone: 'idle-lounge', role: 'lead-liaison', activityState: 'scanning' });
-  assert.deepEqual([poseForAgent(plain).room, poseForAgent(plain).at], ['general', 'spot']);
+  assert.deepEqual([poseForAgent(plain).room, poseForAgent(plain).at], ['general', 'shelf']);
   assert.equal(poseForAgent({ ...plain, filePath: '.wiki/INDEX.md' }).room, 'general');
   assert.equal(poseForAgent({ ...plain, filePath: 'dashboard/server.mjs', action: 'editing' }).room, 'general');
   const daily = live({ zone: 'idle-lounge', slashCommand: '/daily-update' });
@@ -77,7 +77,7 @@ test('no Brommie stands idle: finished, stopped and idle agents are not cast, so
 
 test('the file-watch Brommie walks to the room a workspace change points at', () => {
   const p = poseForAgent({ id: 'agent-lead', primary: true, source: 'fallback', runStatus: 'running', activityState: 'stowing', zone: 'wiki-library', role: 'wiki-cartographer' });
-  assert.deepEqual([p.room, p.at, p.role], ['library', 'spot', 'cartographer']);
+  assert.deepEqual([p.room, p.at, p.role], ['library', 'surface', 'cartographer']);
 });
 
 test('two chats in one room take different slots; helpers follow their parent', () => {
@@ -111,12 +111,16 @@ test('castChanged ignores the message and notices a move or a new action', () =>
   assert.equal(castChanged(a, acted), true);
 });
 
-test('the first slot is the room spot itself', () => {
-  for (const r of Object.values(rooms)) assert.deepEqual(standPoint(rooms, { room: r.id, at: 'spot' }, 0), r.spot);
+test('the first slot is the station stand itself, and the surface stand is the room spot', () => {
+  for (const r of Object.values(rooms)) {
+    for (const [kind, st] of Object.entries(r.stations)) assert.deepEqual(standPoint(rooms, { room: r.id, at: kind }, 0), st.stand);
+    assert.deepEqual(standPoint(rooms, { room: r.id, at: 'surface' }, 0), r.spot);
+    assert.deepEqual(standPoint(rooms, { room: r.id, at: 'spot' }, 0), r.spot); // an unknown station is the main surface
+  }
 });
 
 test('a pose with an unknown room stands in the General room', () => {
-  const p = standPoint(rooms, { room: 'nowhere', at: 'spot' }, 0);
+  const p = standPoint(rooms, { room: 'nowhere', at: 'surface' }, 0);
   assert.equal(regionAt(rooms, p), 'general');
 });
 
