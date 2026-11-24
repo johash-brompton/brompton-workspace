@@ -1,0 +1,35 @@
+{
+  "ticketId": "DASH-5",
+  "parentEpicId": null,
+  "title": "Agent Office as the daily tool: Desktop-level permissions, profiles, smooth Office, immersive panels",
+  "jiraUrl": null,
+  "ticketType": "TASK",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [],
+  "verifiedCommit": "brompton-workspace main @ 3929ccd",
+  "requirementsSummary": {
+    "total": 11,
+    "green": 10,
+    "red": 1
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationPhase": "Paused 2026-11-24: Phases 1 to 4 and Phase 6 steps 1 to 4 merged (PR #98 to #108); next is Phase 6 step 5 and Phase 5, then Phases 7 and 8 (see plan.md)",
+  "lastUpdated": "2026-11-24",
+  "source": ".scratch/work/_discussions/2026-11-24-agent-office-daily-driver/notes.md",
+  "artifacts": {
+    "brief": ".scratch/work/DASH-5/brief.md",
+    "poQuestions": null,
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": null,
+    "prAndQaHandover": null,
+    "reviewFindings": null,
+    "devopsHandoff": null,
+    "postmanCollection": null
+  }
+}

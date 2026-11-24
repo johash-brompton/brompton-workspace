@@ -73,7 +73,7 @@ Decisions: D10, D11 (discussion Q3, Q4). Takes over DASH-3 Phase 4 and D13 d.
 - [ ] **Notifications**: a desktop notification when a chat waits for the developer or finishes, with a tray switch.
 - **Done when**: an `/implement-ticket` chat on a real ticket edits only its target repository without prompts, is refused a write elsewhere, cannot commit, runs the local smoke in its browser tool, and the Changes panel lists every edited file. `npm test` green.
 
-### Phase 6: Office v2 look and Brommies that show the work (status: `in progress`, steps 1 to 3 merged (PR #102, #104, #105), steps 1 to 4 merged (PR #102, #104, #105, #108), step 5 next; Needs: Phase 2 for the build; the mockup is a parallel start)
+### Phase 6: Office v2 look and Brommies that show the work (status: `in progress`, steps 1 to 4 merged (PR #102, #104, #105, #108), step 5 next; Needs: Phase 2 for the build; the mockup is a parallel start)
 Decisions: D12 (discussion Q7, Q17). Takes over DASH-1 Phases 8, 9, 10, 12 and 13; their checklists in `.scratch/work/DASH-1/plan.md:166-225` are the detailed steps.
 - [x] **Mockup (approved 2026-11-24; D13, D14, D15 confirmed; files in `.scratch/work/DASH-5/mockup/`)**, DASH-1 Phase 8: palette, entrance, General room, Security Lab, the pose set (read, write, run, search, rest) and the handover, plus the Brommie step caption. A yes from the developer before any app code; DASH-1 D13, D14 and D15 are confirmed here.
 - [x] **Palette and restyle (DASH-1 Phase 9)**: merged in PR #102 (2026-11-24).
