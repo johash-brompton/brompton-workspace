@@ -38,7 +38,7 @@ export const WATCH_ONLY_SKILL_PROFILE = {
   'security-scan': { zone: 'security-lab', state: 'scanning', role: 'codebase-navigator', needsTicket: false },
   'ship-workspace': { zone: 'workflow-lab', state: 'coding', role: 'lead-liaison', needsTicket: false },
   capture: { zone: 'wiki-library', state: 'stowing', role: 'wiki-cartographer', needsTicket: false },
-  'daily-update': { zone: 'idle-lounge', state: 'scanning', role: 'lead-liaison', needsTicket: false },
+  'daily-update': { zone: 'general', state: 'scanning', role: 'lead-liaison', needsTicket: false },
 };
 
 /** The profile for any skill the dashboard recognises, launchable or not. */
@@ -55,7 +55,7 @@ const ZONE_ROLE = {
   'security-lab': 'codebase-navigator',
   'workflow-lab': 'lead-liaison',
   'wiki-library': 'wiki-cartographer',
-  'idle-lounge': 'lead-liaison',
+  'general': 'lead-liaison',
 };
 
 const ROLE_SHORT = {
@@ -302,7 +302,7 @@ export function activityFromRelativePath(rel, stage = '') {
     const fileName = ticketMatch[2];
     if (fileName === 'manifest.json') {
       const detail = stage ? `stage is now ${stage}` : `updating ${fileName}`;
-      if (stage === 'DONE') return { zone: 'idle-lounge', activityState: 'celebrating', ticketId, detail };
+      if (stage === 'DONE') return { zone: 'general', activityState: 'celebrating', ticketId, detail };
       if (stage === 'BLOCKED_ON_PO') return { zone: 'refinement-studio', activityState: 'blocked', ticketId, detail };
       if (stage === 'READY_TO_IMPLEMENT' || stage === 'IN_REVIEW') {
         return {
@@ -571,7 +571,7 @@ function applyEventToSession(session, event, now) {
       activity = 'idle';
       detail = 'stopped';
       session.runStatus = 'stopped';
-      session.zone = 'idle-lounge';
+      session.zone = 'general';
       session.parkedAt = now;
     } else if (session.activityState === 'blocked' || session.runStatus === 'waiting') {
       activity = 'blocked';
@@ -581,13 +581,13 @@ function applyEventToSession(session, event, now) {
       activity = 'celebrating';
       detail = '';
       session.runStatus = 'done';
-      session.zone = 'idle-lounge';
+      session.zone = 'general';
     }
   } else if (name === 'sessionEnd') {
     activity = 'idle';
     detail = 'session closed';
     session.runStatus = 'done';
-    session.zone = 'idle-lounge';
+    session.zone = 'general';
     session.parkedAt = now;
   } else {
     detail = name || 'working';
@@ -709,7 +709,7 @@ function parkHelper(helper, status, now) {
   if (!helper || FINISHED_STATUSES.has(helper.runStatus)) return false;
   helper.runStatus = status === 'error' ? 'error' : 'done';
   helper.activityState = status === 'error' ? 'blocked' : 'celebrating';
-  helper.zone = 'idle-lounge';
+  helper.zone = 'general';
   helper.parkedAt = now;
   setAction(helper, null, '');
   helper.message = status === 'error' ? 'This helper stopped with an error' : 'Helper finished';
@@ -725,6 +725,71 @@ function parkHelpers(state, parentId, now) {
   for (const [id, slot] of Object.entries(state.subagentSlots || {})) {
     if (slot.parentId === parentId) delete state.subagentSlots[id];
   }
+}
+
+const HELPER_ID_SAFE = /[^A-Za-z0-9_-]/g;
+const HELPER_END = { completed: 'done', failed: 'error', killed: 'stopped', stopped: 'stopped' };
+
+/**
+ * DASH-5 Phase 4: a panel chat's helper, from the chat service's own `subagent` events. Claude Code sends
+ * a subagent's hooks under the lead's session id, so hooks alone never create a child session. `ev` carries
+ * `leadId` (the lead's session id), `taskId` or `toolUseId`, `phase` (started, progress, updated or notification),
+ * `status`, `subagentType`, `description`, `summary` and `lastToolName`. Returns true when the state changed.
+ */
+/**
+ * The bridge from a panel chat's events to the Office: remembers each chat's lead session id from its `init`
+ * event and turns its `subagent` events into helper sessions. `leads` is a Map kept by the caller.
+ * Returns true when the state changed.
+ */
+export function linkChatEvent(state, leads, ev, now = Date.now()) {
+  if (!ev || !ev.chatId) return false;
+  if (ev.type === 'init' && ev.sessionId) leads.set(ev.chatId, ev.sessionId);
+  const leadId = leads.get(ev.chatId);
+  if (ev.type !== 'subagent' || !leadId) return false;
+  return applyChatSubagent(state, { ...ev, leadId }, now);
+}
+
+export function applyChatSubagent(state, ev, now = Date.now()) {
+  const key = String(ev?.taskId || ev?.toolUseId || '').replace(HELPER_ID_SAFE, '');
+  if (!key || ev.parentToolUseId) return false;
+  if (ev.taskType && ev.taskType !== 'local_agent') return false;
+  const parent = state.sessions.find((s) => s.id === ev.leadId || s.chatId === ev.leadId);
+  if (!parent || parent.parentId) return false;
+  const id = `helper-${key}`;
+  let helper = state.sessions.find((s) => s.id === id);
+  if (!helper) {
+    if (ev.phase !== 'started' || !makeRoom(state)) return false;
+    helper = blankSession(id, 'cursor', now);
+    helper.parentId = parent.id;
+    helper.subagentType = String(ev.subagentType || '').slice(0, 100);
+    helper.zone = parent.zone;
+    helper.activityState = parent.activityState === 'blocked' ? 'scanning' : parent.activityState;
+    if (parent.ticketId) {
+      helper.ticketId = parent.ticketId;
+      helper.ticketSource = 'parent';
+    }
+    helper.message = String(ev.description || 'Helper started').slice(0, 160);
+    refreshIdentity(helper);
+    pushTimeline(helper, helper.message, now);
+    state.sessions.push(helper);
+    touch(helper, now);
+    return true;
+  }
+  if (FINISHED_STATUSES.has(helper.runStatus)) return false;
+  const end = HELPER_END[ev.status];
+  if (end && (ev.phase === 'notification' || ev.phase === 'updated')) {
+    parkHelper(helper, end === 'error' ? 'error' : 'done', now);
+    if (end === 'stopped') helper.runStatus = 'stopped';
+    return true;
+  }
+  if (ev.phase === 'progress') {
+    const action = actionForTool(ev.lastToolName, '');
+    setAction(helper, action, ev.lastToolName || '');
+    if (ev.summary) helper.message = String(ev.summary).slice(0, 160);
+    touch(helper, now);
+    return true;
+  }
+  return false;
 }
 
 function openSlotWaiting(state, now) {
@@ -1138,7 +1203,7 @@ export function noteStream(state, sessionId, item, now = Date.now()) {
     } else {
       session.pendingQuestion = null;
       session.activityState = 'celebrating';
-      session.zone = 'idle-lounge';
+      session.zone = 'general';
       session.runStatus = 'done';
       setAction(session, null, '');
       session.message = describe('celebrating', session.ticketId, '');
@@ -1286,7 +1351,7 @@ export function clearFallback(state) {
 
 function parkCelebrating(session, now) {
   session.activityState = 'idle';
-  session.zone = 'idle-lounge';
+  session.zone = 'general';
   if (session.source !== 'bot' && !session.parentId) session.role = 'lead-liaison';
   session.message = session.ticketId ? `Parked after ${session.ticketId}.` : 'Standing by.';
   session.parkedAt = session.parkedAt || now;
@@ -1416,7 +1481,7 @@ function brommie(fallback) {
     ticketId: fallback?.ticketId || null,
     skillId: null,
     slashCommand: null,
-    zone: fallback?.zone || 'idle-lounge',
+    zone: fallback?.zone || 'general',
     activityState: fallback?.activityState || 'idle',
     action: null,
     actionLabel: '',
@@ -1471,7 +1536,10 @@ export function hydrateState(parsed, now = Date.now()) {
   const state = createLiveState();
   if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.sessions)) return state;
   // `test-arena` split into `workshop` and `review-room` (DASH-1 Phase 6); a saved session keeps working.
-  const legacyZone = (session) => (session.zone === 'test-arena' ? { ...session, zone: session.activityState === 'reviewing' ? 'review-room' : 'workshop' } : session);
+  const legacyZone = (session) => {
+    if (session.zone === 'idle-lounge') return { ...session, zone: 'general' }; // renamed in DASH-5 Phase 4
+    return session.zone === 'test-arena' ? { ...session, zone: session.activityState === 'reviewing' ? 'review-room' : 'workshop' } : session;
+  };
   state.sessions = parsed.sessions.map(legacyZone).map((session) => {
     if (session.source !== 'bot') {
       const live = session.runStatus === 'running' || session.runStatus === 'waiting';
@@ -1480,7 +1548,7 @@ export function hydrateState(parsed, now = Date.now()) {
         ...session,
         runStatus: live ? 'done' : session.runStatus,
         activityState: 'idle',
-        zone: 'idle-lounge',
+        zone: 'general',
         action: null,
         actionLabel: '',
         parkedAt: now,

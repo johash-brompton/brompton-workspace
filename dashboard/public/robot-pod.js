@@ -40,7 +40,7 @@ function benchState(count) {
       primary: i === 0,
       parentId: helper ? agents[i - 1].id : null,
       role: roles[i % roles.length].id,
-      zone: 'idle-lounge',
+      zone: 'general',
       activityState: i === 0 ? 'idle' : 'scanning',
       action: null,
       message: 'Bench',
@@ -48,7 +48,7 @@ function benchState(count) {
       runStatus: 'idle',
     });
   }
-  return { agents, roles, zones: [{ id: 'idle-lounge', label: 'Standby Dock' }], skills: [], maxAgents: 8 };
+  return { agents, roles, zones: [{ id: 'general', label: 'General room' }], skills: [], maxAgents: 8 };
 }
 
 export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }) {

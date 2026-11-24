@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { assessWorkspaceWrite, toWorkspaceRelative } from '../scripts/hooks/write-scope.mjs';
 import { assessMcpCall, claudeServerOf } from '../scripts/hooks/mcp-policy.mjs';
+import { SHOW_PANEL_TOOL, checkPanel } from './office-panels.mjs';
 import { findGitBash, hookShellError } from './claude-cli.mjs';
 import { cacheShare, contextSummary, filePreview, hookSaid, requestRisk } from './public/office/chat-model.js';
 
@@ -455,6 +456,7 @@ const BUILTIN_AGENT_TYPES = new Set(Object.keys(BUILTIN_SUBAGENTS).concat('Plan'
 function generalAllow(toolName, input, root) {
   const name = String(toolName || '');
   if (name === 'Skill') return 'Allowed: a skill from this workspace';
+  if (name === SHOW_PANEL_TOOL) return 'Allowed: opens a text panel in the Office'; // DASH-5 D8: saves text under .scratch/office-panels/, nothing else
   if (name === 'Agent' || name === 'Task') {
     const type = String(input?.subagent_type || '');
     if (!type || BUILTIN_AGENT_TYPES.has(type) || Object.hasOwn(workspaceSubagents(root), type)) return 'Allowed: a subagent from this workspace';
@@ -922,6 +924,7 @@ export function createChatService({
   newId = () => `chat-${crypto.randomBytes(6).toString('hex')}`,
   sessionProfiles = createSessionProfileStore(),
   sessionUsage = createSessionUsageStore(),
+  panels = null, // DASH-5 D8: the store `show_panel` saves into; without it the tool is not offered
 } = {}) {
   const chats = new Map();
   const listeners = new Set();
@@ -1145,7 +1148,25 @@ export function createChatService({
    * Opens one engine query for a chat. A rewind opens a new one on the same chat, so each carries a
    * generation and the callbacks of a closed query are ignored (its ending must not stop the chat).
    */
+  /** DASH-5 D8: the `show_panel` tool's handler. Saves the panel, tells every open window, answers the model. */
+  function showPanel(chat, args) {
+    const checked = checkPanel(args);
+    if (checked.error) return { ok: false, text: checked.error };
+    let rec;
+    try {
+      rec = panels.save({ chatId: chat.id, sessionId: chat.sessionId, panel: checked.panel });
+    } catch {
+      return { ok: false, text: 'The panel could not be saved.' };
+    }
+    emit(chat, { type: 'panel', panel: rec });
+    return { ok: true, text: `Opened the panel "${rec.title}" beside the chat.` };
+  }
+
   function openEngine(chat, options) {
+    if (panels && typeof engine.showPanelServer === 'function') {
+      const server = engine.showPanelServer((args) => showPanel(chat, args));
+      if (server) options = { ...options, mcpServers: { ...(options.mcpServers || {}), office: server } };
+    }
     const gen = ++chat.gen;
     chat.handle = engine.open({
       options,

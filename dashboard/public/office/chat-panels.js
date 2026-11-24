@@ -34,11 +34,13 @@ import {
 import { createBubbles } from './chat-bubbles.js';
 import { createDock, dockPlace } from './chat-dock.js';
 import { createCrewTags } from './chat-crew-tags.js';
+import { createKnowledgePanels, KNOWLEDGE_KEY } from './knowledge-panels.js';
 import { setCover } from './office-anchors.js';
 
 const host = document.getElementById('view-office');
 const HISTORY_ID = 'history';
 const SOLID_KEY = 'office-chat-solid';
+const AUTO_KEY = 'office-helper-autoopen'; // DASH-5 D7: the tray switch, on unless set to 0
 const LAYOUT_KEY = 'office-chat-layout'; // DASH-5 Phase 3: where each chat's panel was, kept in this browser
 // Skills with no task profile yet (DASH-3: /refine-story and /teach-me moved into the picker).
 const STARTERS = ['bearings', 'wiki-lint'];
@@ -105,6 +107,8 @@ const layer = h('div', { class: 'chat-layer', 'aria-label': 'Chats' });
 let solid = false;
 try { solid = localStorage.getItem(SOLID_KEY) === '1'; } catch { /* storage blocked */ }
 layer.classList.toggle('chat-solid', solid);
+let autoOpen = true;
+try { autoOpen = localStorage.getItem(AUTO_KEY) !== '0'; } catch { /* storage blocked */ }
 // Keys typed in a panel belong to the panel, not the Office camera.
 layer.addEventListener('keydown', (ev) => ev.stopPropagation());
 
@@ -112,12 +116,22 @@ const tray = h('nav', { class: 'chat-tray', 'aria-label': 'Chats' });
 const trayChips = h('div', { class: 'chat-tray-chips' });
 const trayCount = h('span', { class: 'chat-count', title: 'Live chats against the soft limit' });
 const solidBtn = h('button', { type: 'button', class: 'chat-pill chat-icon-pill', 'aria-pressed': String(solid), title: 'Solid panels (no glass)', onclick: toggleSolid }, '◐');
+const autoBtn = h('button', { type: 'button', class: 'chat-pill', 'aria-pressed': String(autoOpen), title: 'Open each helper\'s panel by itself when it starts (two at most)', onclick: toggleAuto }, 'Open helpers');
 tray.append(
   h('button', { type: 'button', class: 'chat-pill', title: 'New chat', onclick: () => newChat() }, '＋ New chat'),
   h('button', { type: 'button', class: 'chat-pill', title: 'Past chats in this workspace', onclick: () => openHistory() }, '⟲ History'),
-  trayChips, trayCount, solidBtn,
+  trayChips, trayCount, autoBtn, solidBtn,
 );
 layer.append(tray);
+
+// DASH-5 D8: floating panels from the chats' `show_panel` tool, and the saved ones History reopens.
+const knowledge = createKnowledgePanels({
+  h, host: layer, markdown: (text) => renderMarkdown(text), fetchPanel: (id) => api(`/api/chats/panels/${encodeURIComponent(id)}`),
+  store: {
+    read: () => { try { return localStorage.getItem(KNOWLEDGE_KEY); } catch { return null; } },
+    write: (v) => { try { localStorage.setItem(KNOWLEDGE_KEY, v); } catch { /* storage blocked */ } },
+  },
+});
 
 const chipEls = new Map(); // chatId -> tray chip, the bubble's anchor when the Office has no Brommie for the chat
 const bubbles = createBubbles({
@@ -141,6 +155,12 @@ function renderCrewTags() {
   if (key === crewKey) return;
   crewKey = key;
   crewTags.update(list);
+}
+
+function toggleAuto() {
+  autoOpen = !autoOpen;
+  autoBtn.setAttribute('aria-pressed', String(autoOpen));
+  try { localStorage.setItem(AUTO_KEY, autoOpen ? '1' : '0'); } catch { /* storage blocked */ }
 }
 
 function toggleSolid() {
@@ -331,6 +351,7 @@ function schedule(id) {
 }
 function flush() {
   frame = 0;
+  for (const c of chats.values()) for (const p of c.t.panels || []) knowledge.offer(p);
   for (const id of dirty) views.get(id)?.render();
   dirty.clear();
   renderTray();
@@ -568,6 +589,7 @@ async function boot() {
     }
     setPanels(panels);
     layoutReady = true;
+    knowledge.restore();
     for (const id of views.keys()) schedule(id); // a draft opened before the profiles arrived redraws them
   } catch (err) {
     console.warn('[chat] could not list chats', err);
@@ -653,6 +675,7 @@ function buildPanel(id) {
       askNode: (p) => (p.type === 'question' ? questionCard(id, p) : approvalCard(id, p)),
       markdown: (text) => renderMarkdown(text),
       shortPath: (p) => workspaceRelative(p, workspaceRoot) || p,
+      auto: () => autoOpen,
     });
     v.dock.el.addEventListener('pointerdown', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); }, true);
     v.dock.el.addEventListener('focusin', () => { if (panels.front !== id) setPanels(focusPanel(panels, id)); });
@@ -1604,7 +1627,9 @@ function historyBody(body) {
   const listEl = h('div', { class: 'chat-history-list' });
   // DASH-5: the approval prompts that needed the developer today (the exit test's number).
   const prompts = h('div', { class: 'chat-note muted', role: 'status' });
-  body.append(h('div', { class: 'chat-list-view' }, h('label', { class: 'chat-search' }, h('span', { 'aria-hidden': 'true', text: '⌕' }), input), prompts, listEl));
+  // DASH-5 D8: the knowledge panels agents opened, newest first; a click reopens one.
+  const saved = h('div', { class: 'chat-history-panels' });
+  body.append(h('div', { class: 'chat-list-view' }, h('label', { class: 'chat-search' }, h('span', { 'aria-hidden': 'true', text: '⌕' }), input), prompts, saved, listEl));
   let timer = 0;
   let seq = 0;
   const load = async () => {
@@ -1614,6 +1639,11 @@ function historyBody(body) {
       const { sessions, promptsToday } = await api(`/api/chats/history?limit=60&q=${encodeURIComponent(input.value.trim())}`);
       if (mine !== seq) return;
       prompts.textContent = promptsLine(promptsToday || status.promptsToday);
+      api('/api/chats/panels').then(({ panels: list }) => {
+        saved.replaceChildren(...(list.length ? [h('div', { class: 'chat-h-group', text: 'Saved panels' })] : []), ...list.slice(0, 12).map((p) => h('button', {
+          type: 'button', class: 'chat-h-item kp-saved', title: 'Reopen this panel', onclick: () => knowledge.openById(p.id).catch((err) => alertIn(HISTORY_ID, err.message)),
+        }, h('span', { class: 'chat-ttl', text: p.title }), h('span', { class: 'chat-badge', text: p.kind }), h('span', { class: 'chat-when', text: when(p.createdAt) }))));
+      }).catch(() => {});
       listEl.replaceChildren();
       const groups = groupHistory(sessions);
       if (!groups.length) listEl.append(h('div', { class: 'chat-note muted', text: 'No chats match.' }));

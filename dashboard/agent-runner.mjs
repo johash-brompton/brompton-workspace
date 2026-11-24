@@ -288,7 +288,7 @@ export function createAgentRunner({
       markSession(getState(), session.id, {
         runStatus: code === 0 ? 'done' : 'error',
         activityState: code === 0 ? 'celebrating' : 'blocked',
-        zone: code === 0 ? 'idle-lounge' : live.zone,
+        zone: code === 0 ? 'general' : live.zone,
         message:
           code === 0
             ? 'Finished'
@@ -371,7 +371,7 @@ export function createAgentRunner({
         markSession(getState(), id, {
           runStatus: 'stopped',
           activityState: 'idle',
-          zone: 'idle-lounge',
+          zone: 'general',
           message: 'Stopped',
         });
         changed();

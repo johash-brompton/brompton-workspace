@@ -3,12 +3,13 @@
 // Each subagent of a chat is a glass tab joined to the panel's edge by a short filled bridge (the developer's
 // ref-connector-style.png). Clicking a tab grows it, animated, into that helper's own panel: its prompt, every
 // step, the files it touched, its report and its approval asks. Nothing about a helper's work appears in the
-// main panel. One helper is open at a time; the tab header, ✕ or Esc folds it back.
+// main panel. DASH-5 D7: up to two helpers are open at once, a new helper opens by itself (unless the tray switch
+// is off), a finished one folds back 5 s later unless pinned, and the tab header, ✕ or Esc folds one by hand.
 //
 // The geometry is pure and exported for tests. createDock() needs a DOM and takes the panel's own renderers
 // (tool cards, approval cards, markdown), so a helper's steps look exactly like the lead's.
 
-import { dockRows, helperSteps, helperPending, shortDuration } from './chat-model.js';
+import { dockRows, helperSteps, helperPending, shortDuration, autoOpenIds, foldIds, DOCK_OPEN_MAX, FOLD_MS } from './chat-model.js';
 
 export const DOCK = Object.freeze({ bridge: 16, neckY: 22, neck: 12, closedW: 252, openW: 400, openH: 520, rowH: 44, foldH: 28, top: 56, gap: 8 });
 
@@ -50,10 +51,15 @@ export function dockPlace(rect, viewport) {
 
 const STATE_WORDS = { working: 'working', waiting: 'waiting for you', done: 'done', error: 'error', stopped: 'stopped' };
 
-export function createDock({ h, stepNode, stepSig, askNode, markdown, shortPath = (p) => p, onOpen = () => {} }) {
+export function createDock({ h, stepNode, stepSig, askNode, markdown, shortPath = (p) => p, onOpen = () => {}, auto = () => true, now = () => Date.now() }) {
   const el = h('div', { class: 'chat-dock hidden', role: 'group', 'aria-label': 'Subagents of this chat' });
   const rows = new Map(); // helper id -> { el, tab, sig, body }
-  let open = null;
+  let openIds = []; // open helpers, oldest first
+  const pinned = new Set(); // never fold
+  const autoIds = new Set(); // opened by themselves, so they fold when finished
+  const seen = new Set(); // helpers that already had their one automatic open
+  const finishedAt = {};
+  const timers = {};
   let all = false;
   let keepDone = false;
   let last = null; // the latest transcript
@@ -61,10 +67,10 @@ export function createDock({ h, stepNode, stepSig, askNode, markdown, shortPath 
   let folds = { more: null, done: null };
 
   el.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape' || !open) return;
+    if (ev.key !== 'Escape' || !openIds.length) return;
     ev.stopPropagation();
-    const id = open;
-    setOpen(null);
+    const id = ev.target.closest?.('.chat-dock-row')?.dataset.helper || openIds[openIds.length - 1];
+    closeRow(id);
     rows.get(id)?.tab.focus();
   });
 
@@ -74,8 +80,16 @@ export function createDock({ h, stepNode, stepSig, askNode, markdown, shortPath 
     row.style.clipPath = `path('${rowShape(W, H, { flip: place.flip })}')`;
   }
 
+  // Two open helpers share the dock's height; a lone one takes the usual open height.
+  function openHeight() {
+    const n = Math.max(1, openIds.length);
+    const room = place.maxH - (rows.size - openIds.length) * DOCK.rowH - (rows.size + 1) * DOCK.gap;
+    return Math.max(DOCK.rowH * 3, Math.min(place.openH, Math.floor(room / n)));
+  }
+
   function sizeAll() {
-    for (const [id, r] of rows) size(r.el, id === open ? place.openW : DOCK.closedW, id === open ? place.openH : DOCK.rowH);
+    const H = openHeight();
+    for (const [id, r] of rows) size(r.el, openIds.includes(id) ? place.openW : DOCK.closedW, openIds.includes(id) ? H : DOCK.rowH);
     for (const f of Object.values(folds)) if (f) size(f, DOCK.closedW, DOCK.foldH);
   }
 
@@ -151,20 +165,65 @@ export function createDock({ h, stepNode, stepSig, askNode, markdown, shortPath 
     return { el, render };
   }
 
-  function setOpen(id) {
-    if (open === id) return;
-    const was = open;
-    open = id;
+  /** Opens, closes and folds. `redraw` is false when update() is already running. */
+  function openRow(id, { auto: byItself = false, redraw = true } = {}) {
+    if (openIds.includes(id)) return;
+    openIds.push(id);
+    if (byItself) autoIds.add(id); else autoIds.delete(id);
+    while (openIds.length > DOCK_OPEN_MAX) {
+      const out = openIds.find((x) => x !== id && !pinned.has(x)) ?? openIds.find((x) => x !== id);
+      closeRow(out, { redraw: false });
+    }
+    onOpen(id);
+    if (redraw && last) update(last, null);
+  }
+
+  function closeRow(id, { redraw = true } = {}) {
+    if (!openIds.includes(id)) return;
+    openIds = openIds.filter((x) => x !== id);
+    autoIds.delete(id);
+    pinned.delete(id);
+    clearTimeout(timers[id]);
+    delete timers[id];
+    delete finishedAt[id];
+    onOpen(openIds[openIds.length - 1] || null);
+    if (redraw && last) update(last, null);
+  }
+
+  function togglePin(id) {
+    if (pinned.has(id)) {
+      pinned.delete(id);
+      if (finishedAt[id] != null) finishedAt[id] = now(); // folds 5 s after it was unpinned
+    } else pinned.add(id);
+    if (last) update(last, null);
+  }
+
+  function syncOpen() {
     for (const [rid, r] of rows) {
-      const on = rid === open;
+      const on = openIds.includes(rid);
       r.el.classList.toggle('open', on);
       r.tab.setAttribute('aria-expanded', String(on));
+      r.pin.setAttribute('aria-pressed', String(pinned.has(rid)));
+      r.el.classList.toggle('folding', on && autoIds.has(rid) && !pinned.has(rid) && finishedAt[rid] != null);
       if (on && !r.body) { r.body = makeBody(); r.el.append(r.body.el); if (last) r.body.render(last, rid); }
     }
     sizeAll();
-    if (last) update(last, null);
-    if (was && !open) onOpen(null);
-    if (open) onOpen(open);
+  }
+
+  /** Starts the 5 s fold of each finished, self-opened, unpinned helper. */
+  function scheduleFolds(t) {
+    for (const id of openIds) {
+      const k = t.crew[id];
+      if (!k) continue;
+      if (k.status === 'working') { delete finishedAt[id]; clearTimeout(timers[id]); delete timers[id]; continue; }
+      if (finishedAt[id] == null) finishedAt[id] = now();
+      clearTimeout(timers[id]);
+      timers[id] = setTimeout(() => {
+        const due = foldIds({ open: openIds, autoIds: [...autoIds], pinned: [...pinned], finishedAt, now: now() });
+        if (due.includes(id)) closeRow(id);
+        else if (openIds.includes(id) && autoIds.has(id) && !pinned.has(id)) scheduleFolds(last);
+      }, Math.max(0, FOLD_MS - (now() - finishedAt[id])) + 20);
+    }
   }
 
   function foldRow(kind, text, onclick) {
@@ -189,17 +248,21 @@ export function createDock({ h, stepNode, stepSig, askNode, markdown, shortPath 
       el.style.maxHeight = `${place.maxH}px`;
       if (flipChanged) sizeAll();
     }
-    if (open && !t.crew[open]) open = null;
-    const { rows: list, more, done } = dockRows(t, { all, open, keepDone });
+    for (const id of openIds.filter((x) => !t.crew[x])) closeRow(id, { redraw: false });
+    if (auto()) for (const id of autoOpenIds(t, { open: openIds, seen: [...seen] })) { seen.add(id); openRow(id, { auto: true, redraw: false }); }
+    const { rows: list, more, done } = dockRows(t, { all, open: openIds, keepDone });
     el.classList.toggle('hidden', !t.crewOrder.length);
     const order = [];
     for (const k of list) {
       let r = rows.get(k.id);
       if (!r) {
         const tab = h('button', { type: 'button', class: 'chat-dock-tab', 'aria-expanded': 'false' });
-        tab.onclick = () => setOpen(open === k.id ? null : k.id);
-        const row = h('div', { class: 'chat-dock-row', 'data-helper': k.id }, tab);
-        r = { el: row, tab, sig: '', body: null };
+        tab.onclick = () => (openIds.includes(k.id) ? closeRow(k.id) : openRow(k.id));
+        const pin = h('button', { type: 'button', class: 'chat-dock-pin', 'aria-pressed': 'false', title: 'Keep this panel open after the helper finishes', 'aria-label': `Pin the ${k.label} panel`, text: 'Pin' });
+        pin.onclick = () => togglePin(k.id);
+        const bar = h('span', { class: 'chat-dock-countdown', 'aria-hidden': 'true' });
+        const row = h('div', { class: 'chat-dock-row', 'data-helper': k.id }, tab, pin, bar);
+        r = { el: row, tab, pin, sig: '', body: null };
         rows.set(k.id, r);
         size(row, DOCK.closedW, DOCK.rowH);
       }
@@ -209,6 +272,8 @@ export function createDock({ h, stepNode, stepSig, askNode, markdown, shortPath 
       order.push(r.el);
     }
     for (const [id, r] of rows) if (!list.some((k) => k.id === id)) { r.el.remove(); rows.delete(id); }
+    scheduleFolds(t);
+    syncOpen();
     folds.more = more ? foldRow('more', `+${more} more`, () => { all = true; update(last, null); }) : null;
     folds.done = done ? foldRow('done', `${done} done`, () => { keepDone = true; update(last, null); }) : null;
     if (folds.more) { order.push(folds.more); size(folds.more, DOCK.closedW, DOCK.foldH); }
@@ -220,9 +285,11 @@ export function createDock({ h, stepNode, stepSig, askNode, markdown, shortPath 
   return {
     el,
     update,
-    open: (id) => setOpen(id),
-    close: () => setOpen(null),
-    openId: () => open,
+    open: (id) => openRow(id),
+    close: () => { for (const id of [...openIds]) closeRow(id, { redraw: false }); if (last) update(last, null); },
+    openId: () => openIds[openIds.length - 1] || null,
+    openIds: () => [...openIds],
+    pinned: () => [...pinned],
     /** The ask card for a request, if this dock shows it. */
     askCard: (requestId) => el.querySelector(`.chat-ask[data-request="${CSS.escape(requestId)}"]`),
   };

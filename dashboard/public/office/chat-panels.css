@@ -604,3 +604,28 @@
 #view-office .chat-rw-err { font-size: 11.5px; color: var(--red); }
 #view-office .chat-rw-row { display: flex; gap: 6px; align-items: center; }
 #view-office .chat-note.ok { color: var(--green); }
+
+/* DASH-5 Phase 4: pin and fold countdown on an open helper panel */
+#view-office .chat-dock-pin { display: none; position: absolute; top: 12px; right: 40px; z-index: 3; padding: 1px 8px; font-size: 10.5px; border: 1px solid var(--inner-line); border-radius: 999px; background: none; color: var(--text-muted); cursor: pointer; }
+#view-office .chat-dock.flip .chat-dock-pin { right: 24px; }
+#view-office .chat-dock-row.open .chat-dock-pin { display: block; }
+#view-office .chat-dock-pin[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent-text); }
+#view-office .chat-dock-countdown { display: none; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--amber); transform-origin: left; }
+#view-office .chat-dock-row.folding .chat-dock-countdown { display: block; animation: chat-dock-fold 5s linear forwards; }
+@keyframes chat-dock-fold { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { #view-office .chat-dock-row.folding .chat-dock-countdown { animation: none; transform: scaleX(.5); } }
+
+/* DASH-5 Phase 4: knowledge panels (show_panel) */
+#view-office .kp-win {
+  position: absolute; display: flex; flex-direction: column; min-width: 320px; min-height: 200px; resize: both; overflow: hidden; box-sizing: border-box;
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-edge); border-radius: 12px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .35); color: var(--text-primary);
+}
+#view-office .chat-solid .kp-win { background: var(--bg-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#view-office .kp-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--inner-line); cursor: grab; user-select: none; }
+#view-office .kp-title { font-weight: 600; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-office .kp-kind { font: 10.5px var(--font-mono); color: var(--text-muted); border: 1px solid var(--inner-line); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+#view-office .kp-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; font-size: 13px; line-height: 1.55; }
+#view-office .kp-diagram { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+#view-office .kp-code { margin: 0; padding: 10px 12px; background: var(--inner-code); border: 1px solid var(--inner-line); border-radius: 8px; font: 12px/1.5 var(--font-mono); overflow: auto; white-space: pre; }
+#view-office .chat-history-panels { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }

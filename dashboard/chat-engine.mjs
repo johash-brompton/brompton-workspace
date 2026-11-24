@@ -9,7 +9,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PANEL_KINDS, PANEL_LIMIT, SHOW_PANEL_HELP, TITLE_LIMIT } from './office-panels.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ENGINE_DIR = path.join(HERE, 'chat-engine');
@@ -63,9 +65,28 @@ export function userMessage(text, images = [], uuid = null) {
  * Wraps a loaded SDK module as a chat-service engine. Split from the loader so a test can pass a
  * stub with the same `query`, `listSessions` and `getSessionMessages` shape.
  */
-export function engineFromSdk(sdk) {
+export function engineFromSdk(sdk, { z = null } = {}) {
   return {
     unavailable: () => null,
+    // DASH-5 D8: the in-process `show_panel` tool (SDK `createSdkMcpServer`). `handle(args)` returns { ok, text }.
+    showPanelServer: (handle) => {
+      if (!z || typeof sdk.tool !== 'function' || typeof sdk.createSdkMcpServer !== 'function') return null;
+      const show = sdk.tool(
+        'show_panel',
+        SHOW_PANEL_HELP,
+        {
+          title: z.string().max(TITLE_LIMIT).describe('A short title for the panel'),
+          kind: z.enum(PANEL_KINDS).describe('markdown, mermaid or code'),
+          content: z.string().max(PANEL_LIMIT).describe('The Markdown, the Mermaid diagram source, or the code'),
+          language: z.string().max(30).optional().describe('The code language, for kind code'),
+        },
+        async (args) => {
+          const out = await handle(args);
+          return { content: [{ type: 'text', text: out.text }], isError: !out.ok };
+        },
+      );
+      return sdk.createSdkMcpServer({ name: 'office', version: '1.0.0', tools: [show] });
+    },
     open({ options, canUseTool, onMessage, onEnd }) {
       const input = createInputQueue();
       const q = sdk.query({ prompt: input, options: { ...options, canUseTool } });
@@ -126,7 +147,15 @@ export async function loadSdkEngine({ entry = SDK_ENTRY } = {}) {
   };
   if (!fs.existsSync(entry)) return missing;
   try {
-    return engineFromSdk(await import(pathToFileURL(entry).href));
+    // zod comes from the SDK's own install, so the tool's schema and the SDK agree on its version.
+    let z = null;
+    try {
+      const mod = await import(pathToFileURL(createRequire(entry).resolve('zod')).href);
+      z = mod.z || mod.default?.z || mod.default || null;
+    } catch {
+      z = null; // no show_panel without zod; every other tool still loads
+    }
+    return engineFromSdk(await import(pathToFileURL(entry).href), { z });
   } catch (err) {
     return { ...missing, unavailable: () => `The chat engine failed to load: ${err.message}` };
   }
