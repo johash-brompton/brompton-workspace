@@ -29,6 +29,8 @@ import {
 import { createInputQueue, engineFromSdk, loadSdkEngine, NOT_INSTALLED, userMessage } from './chat-engine.mjs';
 import { handleChatApi, listMentionFiles } from './chat-routes.mjs';
 import { TOKEN_HEADER, checkRequest } from './request-guard.mjs';
+import { assessCommand } from '../scripts/hooks/guard-shell.mjs';
+import { assessWorkspaceWrite } from '../scripts/hooks/write-scope.mjs';
 
 const SESSION = '924e1c85-1111-2222-3333-444455556666';
 const BASH = 'C:\\Git\\bin\\bash.exe';
@@ -489,13 +491,16 @@ test('mention files list the workspace and each product checkout, relative and c
 
 test('Default is an ordinary chat', () => {
   // DASH-3 Phase 3 (D1): Default and Scout, then one task profile per scout skill and /evolve-workflow.
-  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default', 'scout', 'refine-story', 'triage-bug', 'technical-analysis', 'teach-me', 'stow-knowledge', 'evolve-workflow']);
+  // DASH-5 D2 added one per daily skill: bearings, daily-update, sparring, senior-review, ship-workspace.
+  assert.deepEqual(Object.keys(CHAT_PROFILES), ['default', 'scout', 'refine-story', 'triage-bug', 'technical-analysis', 'teach-me', 'stow-knowledge', 'bearings', 'daily-update', 'sparring', 'senior-review', 'ship-workspace', 'evolve-workflow']);
   const options = buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: 'C:\\ws', gitBash: BASH, baseEnv: {} });
   // D12 and D13: Sonnet 5.5 at medium, in auto mode.
   assert.equal(options.permissionMode, 'auto');
   assert.equal(options.model, 'claude-sonnet-5-5');
   assert.equal(options.effort, 'medium');
-  assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code' });
+  // Only the delegation rule (DASH-5 D3) is appended; Default has no task text.
+  assert.equal(options.systemPrompt.preset, 'claude_code');
+  assert.match(options.systemPrompt.append, /^Delegation:/);
 });
 
 test('chatEnv strips a parent session and bot-run variables but keeps the rest', () => {
@@ -504,8 +509,8 @@ test('chatEnv strips a parent session and bot-run variables but keeps the rest',
     BASH
   );
   // The task-list tools are switched on so the panel's todo strip has something to show (Phase 6).
-  // BROMPTON_CHAT_PANEL marks a panel chat for guard-shell (DASH-3 D9).
-  assert.deepEqual(env, { PATH: 'p', HOME: 'h', CLAUDE_CODE_GIT_BASH_PATH: BASH, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true', BROMPTON_CHAT_PANEL: '1' });
+  // No panel marker any more: guard-shell treats panel and IDE chats alike (DASH-5 D1).
+  assert.deepEqual(env, { PATH: 'p', HOME: 'h', CLAUDE_CODE_GIT_BASH_PATH: BASH, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' });
 });
 
 test('chatEnv lets the developer turn subagent progress summaries off (DASH-3 D6)', () => {
@@ -929,9 +934,9 @@ const WS = win('C:\\ws');
 const scoutProfile = () => validateProfile({ id: 'notes', label: 'Notes', runMode: 'scout', writeRoots: ['.wiki/', '.scratch/work/'], shellAllow: READ_ONLY_SHELL }).profile;
 const write = (file) => ['Write', { file_path: file, content: 'x' }];
 
-test('every panel chat is marked for the hooks; mode and ticket come only from the chat, never inherited (DASH-3)', () => {
-  const inherited = chatEnv({ PATH: 'p', BROMPTON_RUN_MODE: 'ship', BROMPTON_TICKET: 'BS-9', BROMPTON_CHAT_PANEL: '0' }, BASH);
-  assert.equal(inherited.BROMPTON_CHAT_PANEL, '1');
+test('mode and ticket come only from the chat, never inherited; the old panel marker is dropped (DASH-3, DASH-5 D1)', () => {
+  const inherited = chatEnv({ PATH: 'p', BROMPTON_RUN_MODE: 'ship', BROMPTON_TICKET: 'BS-9', BROMPTON_CHAT_PANEL: '1' }, BASH);
+  assert.equal('BROMPTON_CHAT_PANEL' in inherited, false);
   assert.equal('BROMPTON_RUN_MODE' in inherited, false);
   assert.equal('BROMPTON_TICKET' in inherited, false);
   const scoped = chatEnv({ PATH: 'p' }, BASH, { runMode: 'scout', ticket: 'BS-1' });
@@ -966,9 +971,10 @@ test('profile subagents cannot carry their own permission mode or MCP servers (D
   assert.match(validateProfile({ agents: { 'Bad Name': agent } }).error, /name/);
   const ok = validateProfile({ agents: { reader: { ...agent, model: 'sonnet', tools: ['Read'] } } }).profile;
   const options = buildEngineOptions({ profile: ok, workspaceRoot: WS, gitBash: BASH, baseEnv: {} });
-  assert.deepEqual(options.agents, { reader: { ...agent, model: 'sonnet', tools: ['Read'] } });
+  assert.deepEqual(options.agents.reader, { ...agent, model: 'sonnet', tools: ['Read'] });
   assert.deepEqual(options.allowedTools, []);
-  assert.equal('agents' in buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: WS, gitBash: BASH, baseEnv: {} }), false);
+  // DASH-5 D4: every chat also gets the built-in helpers on Sonnet 5.5 at medium.
+  assert.deepEqual(Object.keys(buildEngineOptions({ profile: validateProfile(CHAT_PROFILES.default).profile, workspaceRoot: WS, gitBash: BASH, baseEnv: {} }).agents).sort(), ['Explore', 'general-purpose']);
 });
 
 test('a write inside a profile root is allowed; one folder outside, a .. path or another drive asks (DASH-3)', () => {
@@ -1355,5 +1361,161 @@ test('D14: the usage store survives a restart through its file', () => {
   createSessionUsageStore({ file }).set('s1', { costUsd: 1.5, tokens: { total: 9 } });
   assert.deepEqual(createSessionUsageStore({ file }).get('s1'), { costUsd: 1.5, tokens: { total: 9 } });
   assert.equal(createSessionUsageStore({ file }).get('nope'), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// ---- DASH-5 Phase 1: Desktop-level permissions, profiles, delegation, subagent model, prompt counter ----
+
+const REAL_ROOT = path.resolve(import.meta.dirname, '..');
+const DASH5_PROFILES = ['bearings', 'daily-update', 'sparring', 'senior-review', 'ship-workspace'];
+const TASK_IDS = [...NOTE_SKILLS, 'evolve-workflow', ...DASH5_PROFILES];
+
+test('panel chats pass Atlassian reads, Graphify, workspace subagents and Skill without asking; writes and strangers still ask (DASH-5 D1)', () => {
+  const ctx = { root: REAL_ROOT, permissionMode: 'default' };
+  const yes = [
+    ['mcp__atlassian__getJiraIssue', {}], ['mcp__atlassian__searchJiraIssuesUsingJql', {}], ['mcp__atlassian__executeRead', {}],
+    ['mcp__claude_ai_Atlassian__getConfluenceContent', {}], ['mcp__graphify__query_graph', {}], ['mcp__graphify__get_pr_impact', {}],
+    ['Skill', { skill: 'refine-story' }], ['Agent', { subagent_type: 'codebase-navigator' }], ['Agent', { subagent_type: 'blast-radius-auditor' }],
+    ['Agent', { subagent_type: 'Explore' }], ['Agent', {}], ['Task', { subagent_type: 'general-purpose' }],
+  ];
+  const no = [
+    ['mcp__atlassian__executeWrite', {}], ['mcp__atlassian__createJiraIssue', {}], ['mcp__atlassian__executeDestructive', {}],
+    ['mcp__github__create_pull_request', {}], ['mcp__unknown__run', {}], ['Agent', { subagent_type: 'not-a-workspace-agent' }],
+    ['WebFetch', { url: 'https://example.com' }], ['Bash', { command: 'curl https://example.com' }],
+  ];
+  for (const profile of [CHAT_PROFILES.default, CHAT_PROFILES.scout, validateProfile(CHAT_PROFILES['refine-story']).profile]) {
+    for (const [tool, input] of yes) assert.ok(profileAutoAllow(profile, tool, input, {}, ctx), `${profile.id} ${tool}`);
+    for (const [tool, input] of no) assert.equal(profileAutoAllow(profile, tool, input, {}, ctx), null, `${profile.id} ${tool}`);
+  }
+  // A hook ask, a rule ask, an outside path and Plan mode still reach the developer.
+  const p = CHAT_PROFILES.default;
+  assert.equal(profileAutoAllow(p, 'Skill', {}, { decisionReasonType: 'hook' }, ctx), null);
+  assert.equal(profileAutoAllow(p, 'Skill', {}, { decisionReasonType: 'rule' }, ctx), null);
+  assert.equal(profileAutoAllow(p, 'Skill', {}, { blockedPath: 'C:\\x' }, ctx), null);
+  assert.equal(profileAutoAllow(p, 'Skill', {}, { matchedAskRule: 'Skill(x)' }, ctx), null);
+  assert.equal(profileAutoAllow(p, 'Skill', {}, {}, { ...ctx, permissionMode: 'plan' }), null);
+  assert.ok(profileAutoAllow(p, 'Skill', {}, { decisionReasonType: 'other' }, ctx));
+});
+
+test('every daily skill has a valid profile in the right run mode with the right roots (DASH-5 D2)', () => {
+  for (const id of DASH5_PROFILES) {
+    const checked = validateProfile(CHAT_PROFILES[id]);
+    assert.equal(checked.error, undefined, id);
+    assert.equal(checked.profile.permissionMode, 'auto', id);
+    assert.equal(CHAT_PROFILES[id].command, `/${id}`, id);
+  }
+  const modes = Object.fromEntries(DASH5_PROFILES.map((id) => [id, CHAT_PROFILES[id].runMode]));
+  // /daily-update writes .scratch/tmp-daily-update*.json, which a scout run refuses, so it runs in config mode.
+  assert.deepEqual(modes, { bearings: 'scout', 'daily-update': 'config', sparring: 'scout', 'senior-review': 'scout', 'ship-workspace': 'config' });
+  assert.deepEqual(CHAT_PROFILES['daily-update'].writeRoots, ['.scratch/']);
+  assert.ok(assessWorkspaceWrite('.scratch/tmp-daily-update-items.json', 'config').allowed);
+  assert.deepEqual(CHAT_PROFILES.sparring.writeRoots, ['.scratch/work/_discussions/']);
+  assert.deepEqual(CHAT_PROFILES['senior-review'].writeRoots, ['.scratch/work/']);
+  assert.deepEqual(CHAT_PROFILES['ship-workspace'].writeRoots, []);
+  assert.match(CHAT_PROFILES['ship-workspace'].appendSystemPrompt, /workspace/i);
+  assert.match(CHAT_PROFILES.sparring.appendSystemPrompt, /web/i);
+});
+
+// What each skill's SKILL.md runs, in the profile's run mode. After D1 the hooks are the only wall,
+// so every one of these must get an allow from guard-shell, or the agent is "blind".
+const SKILL_COMMANDS = {
+  'refine-story': ['cd "C:/ws" && git -C brompton-vsf fetch --all --prune', 'git -C brompton-vsf show origin/dev:package.json', 'node scripts/audit-po-questions.mjs BS-1', 'node scripts/devops-ownership.mjs check brompton-vsf nuxt.config.js', 'node dashboard/jira-sync.mjs check BS-1'],
+  'triage-bug': ['git -C brompton-cornerstone fetch --all --prune', 'node scripts/devops-ownership.mjs check brompton-vsf a.ts'],
+  'technical-analysis': ['git -C brompton-vsf fetch --all --prune', 'node scripts/audit-implementation-blueprint.mjs BS-1', 'node scripts/check-contracts.mjs'],
+  'teach-me': ['git -C brompton-vsf fetch --all --prune', 'git -C brompton-vsf log --oneline -5'],
+  'stow-knowledge': ['npm run wiki:concepts', 'npm run wiki:check', 'gh pr view 12 --json state,mergedAt', 'powershell -File scripts/graphify-sync.ps1'],
+  bearings: ['node scripts/hot-cache.mjs', 'git status -sb', 'node scripts/check-contracts.mjs'],
+  'daily-update': ['node scripts/daily-update-gather.mjs --out .scratch/tmp-daily-update.json', 'node scripts/hot-cache.mjs --facts .scratch/tmp-daily-update.json', 'node scripts/daily-update-note.mjs', 'git log --since=yesterday --oneline', 'gh pr list --author @me'],
+  sparring: ['git -C brompton-vsf fetch --all --prune', 'git -C brompton-vsf show origin/dev:nuxt.config.js'],
+  'senior-review': ['git -C brompton-vsf diff', 'git -C brompton-vsf status', 'node scripts/audit-implementation-blueprint.mjs BS-1', 'node scripts/check-contracts.mjs'],
+  'ship-workspace': ['git rev-parse --abbrev-ref HEAD', 'git fetch --prune origin', 'git status -sb', 'git pull --ff-only', 'node scripts/workspace-batches.mjs', 'git switch -c workflow/workspace-sync-2026-11-24', 'git add -- .wiki/LOG.md .scratch/work/BS-1/brief.md', 'npm test', 'gh pr create --base main --title t --body b', 'gh pr checks 5', 'gh pr merge 5 --squash --delete-branch', 'git switch main'],
+};
+
+test('after D1 no daily skill is blocked from the commands its SKILL.md runs in its own run mode (DASH-5 D2)', () => {
+  for (const [id, commands] of Object.entries(SKILL_COMMANDS)) {
+    const mode = CHAT_PROFILES[id].runMode;
+    for (const command of commands) {
+      const verdict = assessCommand(command, mode, REAL_ROOT);
+      assert.equal(verdict.decision, 'allow', `${id} (${mode}): ${command} -> ${verdict.decision} ${verdict.userMessage}`);
+    }
+  }
+});
+
+test('every profile carries the delegation rule, and each task profile names its skill\'s subagents (DASH-5 D3)', () => {
+  const named = {
+    'refine-story': ['ba-refinement-analyst', 'codebase-navigator'], 'triage-bug': ['ba-refinement-analyst', 'codebase-navigator'],
+    'technical-analysis': ['blast-radius-auditor', 'codebase-navigator'], 'teach-me': ['colleague-teacher', 'codebase-navigator'],
+    'stow-knowledge': ['wiki-cartographer'], sparring: ['sparring-researcher', 'codebase-navigator'], 'senior-review': ['blast-radius-auditor', 'spec-reviewer'],
+  };
+  for (const [id, profile] of Object.entries(CHAT_PROFILES)) {
+    const text = profile.appendSystemPrompt;
+    assert.match(text, /codebase-navigator/, id);
+    assert.match(text, /Explore/, id);
+    assert.match(text, /in parallel/, id);
+    assert.match(text, /blast-radius-auditor/, id);
+    assert.match(text, /colleague-teacher/, id);
+    assert.match(text, /wiki-cartographer/, id);
+    for (const agent of named[id] || []) assert.match(text, new RegExp(`Your skill's own subagents:[^.]*${agent}`), `${id} ${agent}`);
+  }
+});
+
+test('Office chats run every subagent on Sonnet 5.5 at medium, except the two /senior-review reviewers; shared agent files stay inherit (DASH-5 D4)', () => {
+  const agentNames = fs.readdirSync(path.join(REAL_ROOT, '.claude', 'agents')).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''));
+  assert.ok(agentNames.length >= 7);
+  const opts = (id) => buildEngineOptions({ profile: validateProfile(CHAT_PROFILES[id]).profile, workspaceRoot: REAL_ROOT, gitBash: BASH, baseEnv: {} });
+  for (const id of ['default', 'refine-story', 'sparring']) {
+    const { agents } = opts(id);
+    for (const name of [...agentNames, 'Explore', 'general-purpose']) {
+      assert.equal(agents[name]?.model, 'claude-sonnet-5-5', `${id} ${name}`);
+      assert.equal(agents[name]?.effort, 'medium', `${id} ${name}`);
+      assert.ok(agents[name].description && agents[name].prompt, `${id} ${name} has a description and prompt`);
+    }
+  }
+  const review = opts('senior-review').agents;
+  for (const name of ['blast-radius-auditor', 'spec-reviewer']) {
+    assert.equal(review[name].model, 'inherit', name);
+    assert.equal('effort' in review[name], false, name);
+  }
+  assert.equal(review['codebase-navigator'].model, 'claude-sonnet-5-5');
+  // A read-only agent stays without write tools; a tools line is kept; the shared files are untouched.
+  assert.deepEqual(review['spec-reviewer'].disallowedTools, ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+  assert.deepEqual(opts('default').agents['sparring-researcher'].tools, ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'Write']);
+  for (const name of agentNames) assert.doesNotMatch(fs.readFileSync(path.join(REAL_ROOT, '.cursor', 'agents', `${name}.md`), 'utf8'), /effort:/);
+  // A profile's own subagent of the same name wins.
+  const own = validateProfile({ id: 'x', agents: { 'codebase-navigator': { description: 'd', prompt: 'p', model: 'haiku' } } }).profile;
+  assert.equal(buildEngineOptions({ profile: own, workspaceRoot: REAL_ROOT, gitBash: BASH, baseEnv: {} }).agents['codebase-navigator'].model, 'haiku');
+});
+
+test('each approval prompt is counted by tool and reason, hook asks apart; auto-approved calls and questions are not (DASH-5 D9)', async (t) => {
+  const store = createSessionUsageStore();
+  let clock = new Date(2026, 10, 24, 10, 0, 0).getTime();
+  const { service, engine } = makeService({ sessionUsage: store, now: () => clock, workspaceRoot: WS });
+  t.after(() => service.stopAll());
+  service.start({ profile: scoutProfile(), ticket: 'BS-1' });
+  const h = engine.opened[0];
+  h.canUseTool('Write', { file_path: win('C:\\ws\\dashboard\\x.mjs'), content: 'x' }, { requestId: 'p1' }); // outside the roots: asks
+  h.canUseTool('Bash', { command: 'npm install' }, { requestId: 'p2', decisionReasonType: 'other' });
+  h.canUseTool('Bash', { command: 'curl http://127.0.0.1:4321/x' }, { requestId: 'p3', decisionReasonType: 'hook' });
+  h.canUseTool('AskUserQuestion', { questions: [] }, { requestId: 'q1' });
+  await h.canUseTool('Write', { file_path: win('C:\\ws\\.wiki\\x.md'), content: 'x' }, { requestId: 'a1' }); // profile allows: no prompt
+  assert.deepEqual(store.promptsOn('2026-11-24'), { prompts: 2, hookAsks: 1, byTool: { Write: 1, Bash: 2 }, byReason: { other: 2, hook: 1 } });
+  assert.deepEqual(service.status().promptsToday, { day: '2026-11-24', prompts: 2, hookAsks: 1, byTool: { Write: 1, Bash: 2 }, byReason: { other: 2, hook: 1 } });
+  clock = new Date(2026, 10, 25, 9, 0, 0).getTime();
+  assert.equal(service.status().promptsToday.prompts, 0, 'a new day starts at zero');
+  assert.equal(store.promptsOn('2026-11-24').prompts, 2);
+});
+
+test('the prompt counts live in the usage file beside the session records and survive a restart (DASH-5 D9)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prompts-'));
+  const file = path.join(dir, 'u.json');
+  const first = createSessionUsageStore({ file });
+  first.set('s1', { costUsd: 1, tokens: null });
+  first.countPrompt({ day: '2026-11-24', tool: 'Bash', reason: 'other' });
+  first.countPrompt({ day: '2026-11-24', tool: 'Bash', reason: 'hook' });
+  const again = createSessionUsageStore({ file });
+  assert.deepEqual(again.promptsOn('2026-11-24'), { prompts: 1, hookAsks: 1, byTool: { Bash: 2 }, byReason: { other: 1, hook: 1 } });
+  assert.deepEqual(again.get('s1'), { costUsd: 1, tokens: null });
+  assert.equal(again.get('_prompts'), null, 'the counts are not a session record');
+  assert.deepEqual(again.promptsOn('2026-01-01'), { prompts: 0, hookAsks: 0, byTool: {}, byReason: {} });
   fs.rmSync(dir, { recursive: true, force: true });
 });
