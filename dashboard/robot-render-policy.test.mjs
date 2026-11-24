@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  podsShown,
   cappedPixelRatio,
   roleUpdatePlan,
   selectRenderTier,
@@ -56,4 +57,14 @@ test('an unchanged role does not rebuild the prop', () => {
     recolor: false,
     rebuildProp: true,
   });
+});
+
+test('the floating robot pods stop while the 3D Office scene is on screen, so one renderer runs there (DASH-5 D5)', () => {
+  assert.equal(podsShown({ wanted: true, officeSceneActive: false }), true);
+  assert.equal(podsShown({ wanted: true, officeSceneActive: true }), false, 'hidden over the Office scene');
+  assert.equal(podsShown({ wanted: false, officeSceneActive: false }), false, 'the developer\'s own Spawn Bot choice still hides them');
+  assert.equal(podsShown({ wanted: false, officeSceneActive: true }), false);
+  assert.equal(podsShown({ wanted: true }), true, 'no Office signal: shown');
+  assert.equal(podsShown({ officeSceneActive: false }), true, 'wanted defaults to shown');
+  assert.equal(podsShown(), true);
 });

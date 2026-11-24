@@ -71,9 +71,16 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
+  // The environment map is a render target, so a lost WebGL context empties it: rebuildEnvironment()
+  // draws it again after the context comes back (office-view.js).
+  function rebuildEnvironment() {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const old = scene.environment;
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    old?.dispose();
+  }
+  rebuildEnvironment();
 
   // The camera orbits `view.target` at `view.yaw` / `view.pitch`; office-controls.js moves the goals and eases.
   const CENTER = new THREE.Vector3(FLOOR.w / 2, TARGET_Y, FLOOR.d / 2);
@@ -212,7 +219,7 @@ export function createOfficeScene({ THREE, RoundedBoxGeometry, RoomEnvironment, 
 
   Object.assign(ctx, {
     renderer, scene, camera, view, CENTER, CAMERA_YAW: yaw0, key,
-    M, glow, world, add, rbox, cyl, screenMesh, placeCamera, contact, spill, windowPool, decals,
+    M, glow, world, add, rbox, cyl, screenMesh, placeCamera, contact, spill, windowPool, decals, rebuildEnvironment,
     setTheme(t) { ctx.theme = t === 'light' ? 'light' : 'dark'; applyTheme(); displays.redrawAll(); },
     // Lower the outer walls that face the camera (and anything hung on them), raise the others.
     updateWalls(dt, reduced = false) {

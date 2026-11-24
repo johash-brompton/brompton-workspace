@@ -61,3 +61,12 @@ export function roleUpdatePlan(current = {}, role = {}) {
     rebuildProp: Boolean(nextProp) && nextProp !== current.prop,
   };
 }
+
+/**
+ * Whether the floating robot pods draw. `wanted` is the developer's own Agent Bot / Spawn Bot choice;
+ * `officeSceneActive` is true while the Office tab shows its 3D scene (DASH-5 D5, DASH-1 D6). The pods
+ * each own a WebGL renderer, so over the Office they stop and one renderer runs there.
+ */
+export function podsShown({ wanted = true, officeSceneActive = false } = {}) {
+  return Boolean(wanted) && !officeSceneActive;
+}

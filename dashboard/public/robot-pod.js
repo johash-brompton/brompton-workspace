@@ -4,6 +4,7 @@
 // whichever robot is selected.
 
 import { createRobotStage, restingFold, ROBOT_ACTIONS, ROBOT_STATES } from './robot-companion.js';
+import { podsShown } from './robot-render-policy.js';
 
 const VISIBLE_KEY = 'brompton-robot-pod-visible';
 const LEGACY_POSITION_KEY = 'brompton-robot-pod-position';
@@ -97,6 +98,8 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     agentState: null,
     selectedId: PRIMARY_ID,
     visible: localStorage.getItem(VISIBLE_KEY) !== 'false',
+    // True while the Office tab shows its 3D scene (office-view.js): the pods stop so one renderer runs there.
+    officeScene: Boolean(window.__officeSceneActive),
     menuOpen: false,
     hooksSilent: false,
     pods: new Map(),
@@ -104,6 +107,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
     // Robots already on screen at page load stand still; later ones unfold as they arrive.
     initialRenderDone: false,
   };
+  const shown = () => podsShown({ wanted: model.visible, officeSceneActive: model.officeScene });
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   const positions = (() => {
@@ -198,7 +202,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       pod.observer.observe(pod.cloud);
     }
     model.pods.set(agent.id, pod);
-    if (model.visible) ensureStage(pod);
+    if (shown()) ensureStage(pod);
     return pod;
   }
 
@@ -226,7 +230,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       pod.note.textContent = 'Flat mode: the 3D library could not load.';
       pod.note.classList.remove('hidden');
     }
-    stage.setVisible(model.visible);
+    stage.setVisible(shown());
     syncStage(pod);
   }
 
@@ -246,7 +250,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
       pod.stage?.dispose();
       pod.el.remove();
     };
-    if (!pod.stage || !model.visible || motionQuery?.matches) {
+    if (!pod.stage || !shown() || motionQuery?.matches) {
       finish();
       return;
     }
@@ -450,7 +454,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
   /** Opens or closes the controls popover. Closing also folds away the Start a run form. */
   function setMenu(open) {
     const wasOpen = model.menuOpen;
-    model.menuOpen = Boolean(open) && model.visible;
+    model.menuOpen = Boolean(open) && shown();
     const host = selectedPod();
     if (model.menuOpen && host && els.menu.parentElement !== host.el) host.el.appendChild(els.menu);
     els.menu.classList.toggle('hidden', !model.menuOpen);
@@ -512,7 +516,7 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
   function renderPod(pod, agent) {
     const role = roleById(agent.role);
     pod.el.style.setProperty('--robot-accent', role?.accent || FALLBACK_ACCENT);
-    pod.el.classList.toggle('hidden', !model.visible);
+    pod.el.classList.toggle('hidden', !shown());
     pod.el.classList.toggle('is-selected', agent.id === selectedAgent()?.id);
     pod.el.classList.toggle('hooks-silent', Boolean(agent.primary && model.hooksSilent));
     const working = agent.activityState !== 'idle' || agent.runStatus === 'running' || agent.runStatus === 'waiting';
@@ -693,17 +697,18 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
   }
 
   function applyVisibility() {
-    layer.classList.toggle('hidden', !model.visible);
+    const on = shown();
+    layer.classList.toggle('hidden', !on);
     els.toggleBtn.setAttribute('aria-pressed', String(model.visible));
     els.toggleLabel.textContent = model.visible ? 'Agent Bot' : 'Spawn Bot';
     localStorage.setItem(VISIBLE_KEY, String(model.visible));
-    if (!model.visible) setMenu(false);
+    if (!on) setMenu(false);
     for (const pod of model.pods.values()) {
-      pod.el.classList.toggle('hidden', !model.visible);
-      if (model.visible) ensureStage(pod).then(() => pod.stage?.setVisible(true));
+      pod.el.classList.toggle('hidden', !on);
+      if (on) ensureStage(pod).then(() => pod.stage?.setVisible(true));
       else pod.stage?.setVisible(false);
     }
-    if (model.visible) layoutPods();
+    if (on) layoutPods();
   }
 
   // --- Server calls -------------------------------------------------------
@@ -844,6 +849,13 @@ export function initRobotPod({ getTicketIds, openTicket, copy, toast, getTheme }
 
   // --- Events -------------------------------------------------------------
 
+  // The Office tab says when its 3D scene is on screen (office-view.js): the pods stop and hide there.
+  window.addEventListener('office-scene-state', (event) => {
+    const active = Boolean(event.detail?.active);
+    if (active === model.officeScene) return;
+    model.officeScene = active;
+    applyVisibility();
+  });
   els.toggleBtn.addEventListener('click', () => {
     model.visible = !model.visible;
     applyVisibility();
