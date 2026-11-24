@@ -6,7 +6,7 @@ export const FLOOR = { w: 24, d: 16 };
 export const CORRIDOR = { z: 7.75, z0: 6, z1: 9.5, x0: 0, x1: 24 };
 export const DOOR_HALF = 1; // every door is a 2 m gap in the partition
 
-// Role accents and props, from dashboard/public/robot-pod.js.
+// Role accents and props, from dashboard/public/robot-pod.js. The Office uses the props only (officeRole).
 export const ROLES = {
   liaison: { accent: '#3b82f6', prop: 'blueprint-cube' },
   analyst: { accent: '#f59e0b', prop: 'holo-clipboard' },
@@ -75,4 +75,12 @@ export function inRect(r, p, margin = 0) {
 /** True when two rectangles share any area (touching edges do not count). */
 export function rectsOverlap(a, b) {
   return a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
+}
+
+// Brompton Blue is the Office's one identity accent (DASH-1 D9, D13). A Brommie wears it whatever its role and keeps
+// only the role's prop as a small role mark; the dashboard's robot pods keep the role colours above.
+export const OFFICE_ACCENT = '#2f5bd8';
+export function officeRole(key) {
+  const role = ROLES[key] || ROLES.liaison;
+  return { accent: OFFICE_ACCENT, prop: role.prop };
 }

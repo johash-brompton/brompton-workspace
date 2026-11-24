@@ -2,7 +2,7 @@
 // mode, a room switcher with a mini floor plan, a shortcut sheet and a remembered view. All maths lives in
 // office-camera.js; this module only wires input and DOM to it.
 
-import { FLOOR, CORRIDOR, ROLES, ROOM_ORDER } from './office-layout.js';
+import { FLOOR, CORRIDOR, ROOM_ORDER } from './office-layout.js';
 import {
   ZOOM_MIN, ZOOM_MAX, ZOOM_STEP, PITCH_DEFAULT, TARGET_Y,
   normQuarter, yawForQuarter, angleDelta, ease, clampZoom, clampPitch, clampTarget,
@@ -102,7 +102,7 @@ export function createOfficeControls({
     const g = el('g', { class: 'office-map-room', tabindex: '0', role: 'button', 'aria-label': `${r.name} (${i + 1})`, 'data-room': id });
     el('title', {}, g).textContent = `${i + 1} · ${r.name}`;
     el('rect', { x: r.x0 + 0.15, y: r.z0 + 0.15, width: r.x1 - r.x0 - 0.3, height: r.z1 - r.z0 - 0.3, rx: 0.35 }, g);
-    el('rect', { x: r.doorX - 1, y: r.doorZ - 0.12, width: 2, height: 0.24, class: 'office-map-door', fill: ROLES[r.role].accent }, g);
+    el('rect', { x: r.doorX - 1, y: r.doorZ - 0.12, width: 2, height: 0.24, class: 'office-map-door', fill: '#a8a296' }, g);
     const t = el('text', { x: r.cx, y: r.cz + 0.5, 'text-anchor': 'middle' }, g);
     t.textContent = r.short;
     const n = el('text', { x: r.x0 + 0.75, y: r.z0 + 1.45, class: 'office-map-num' }, g);

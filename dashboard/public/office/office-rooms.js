@@ -3,8 +3,8 @@
 // Phase 5: every board reads the live data (`ctx.officeData`) when it paints and names the data slices it
 // reads, so `applyData` repaints only what changed. The books, rule slabs and rack LEDs follow the data too.
 
-import { ROLES } from './office-layout.js';
-import { UI, F, fit, roundRect, screenBg, ticketChip, badge } from './office-displays.js';
+import { OFFICE_ACCENT } from './office-layout.js';
+import { UI, INK, PAPER_INK, F, fit, roundRect, screenBg, ticketChip, badge } from './office-displays.js';
 import { ticketsInStage, changedSlices } from './office-data.js';
 
 /**
@@ -188,18 +188,18 @@ function refine(ctx, P, byStage) {
     cols.forEach(([title, list, note], ci) => {
       g.letterSpacing = '3px'; g.font = F(700, h * 0.05); g.fillStyle = '#4b5462';
       g.fillText(`${title} · ${list.length}`, x0, h * 0.09); g.letterSpacing = '0px';
-      if (ci === 1) { g.font = F(600, h * 0.045); g.fillStyle = '#b7791f'; g.textAlign = 'right'; g.fillText(`${openQ} questions waiting on Product`, x0 + colW[ci] - w * 0.01, h * 0.09); g.textAlign = 'left'; }
+      if (ci === 1) { g.font = F(600, h * 0.045); g.fillStyle = PAPER_INK.warn; g.textAlign = 'right'; g.fillText(`${openQ} questions waiting on Product`, x0 + colW[ci] - w * 0.01, h * 0.09); g.textAlign = 'left'; }
       const per = ci === 0 ? 1 : 3, nw = (colW[ci] - w * 0.02 * per) / per, nh = h * 0.16;
       list.slice(0, ci === 0 ? 5 : 15).forEach((t, i) => {
         const cx = x0 + (i % per) * (nw + w * 0.02), cy = h * 0.14 + Math.floor(i / per) * (nh + h * 0.03);
         hit(cx, cy, nw, nh, { ticket: t.id });
         g.save(); g.translate(cx + nw / 2, cy + nh / 2); g.rotate((((i * 37) % 7) - 3) * 0.006);
         g.shadowColor = 'rgba(0,0,0,.12)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
-        g.fillStyle = t.devops ? '#e3dcff' : note; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.shadowColor = 'transparent';
+        g.fillStyle = t.devops ? '#ebe6da' : note; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.shadowColor = 'transparent';
         g.font = F(700, nh * 0.3, true); g.fillStyle = '#12161c'; g.fillText(t.id, -nw / 2 + nh * 0.18, -nh * 0.08);
         g.font = F(400, nh * 0.2); g.fillStyle = '#4b5462'; g.fillText(fit(g, t.title, nw - nh * 0.36), -nw / 2 + nh * 0.18, nh * 0.3);
         if (t.po) badge(g, nw / 2 - nh * 0.12, -nh * 0.14, `${t.po}?`, '#f0b429', Math.round(nh * 0.24));
-        if (t.devops) { g.font = F(600, nh * 0.18); g.fillStyle = '#6d28d9'; g.textAlign = 'right'; g.fillText('DevOps', nw / 2 - nh * 0.12, nh * 0.34); g.textAlign = 'left'; }
+        if (t.devops) { g.font = F(600, nh * 0.18); g.fillStyle = PAPER_INK.warn; g.textAlign = 'right'; g.fillText('DevOps', nw / 2 - nh * 0.12, nh * 0.34); g.textAlign = 'left'; }
         g.restore();
       });
       x0 += colW[ci] + w * 0.02;
@@ -214,7 +214,7 @@ function refine(ctx, P, byStage) {
   P.rug(2.6, 2.4, 9, 3.9);
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.05, 40), M.top), 9, 0.74, 3.9);
   cyl(0.05, 0.05, 0.72, M.metal, 9, 0, 3.9); cyl(0.4, 0.4, 0.03, M.metal, 9, 0, 3.9, 30);
-  P.laptop(8.7, 0.765, 3.7, 0.4, ROLES.analyst.accent); P.mug(9.4, 0.765, 3.6); P.mug(9.1, 0.765, 4.3);
+  P.laptop(8.7, 0.765, 3.7, 0.4, UI.blue); P.mug(9.4, 0.765, 3.6); P.mug(9.1, 0.765, 4.3);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.01, 0.4), M.paper), 9.5, 0.77, 4.1);
   P.chair(8, 4.6, Math.PI * 0.8); P.chair(10, 4.6, -Math.PI * 0.8); P.chair(9, 5.1, Math.PI);
   P.plant(11.5, 0.6, 0.85);
@@ -225,12 +225,12 @@ function spec(ctx, P, byStage) {
   const { THREE, M, add, rbox, cyl, world, screenMesh, displays } = ctx;
   const wall = displays.display(3.8, 1.9, 300, (g, w, h, hit) => {
     const queue = byStage('READY_FOR_TECH_SPEC');
-    screenBg(g, w, h, 'READY FOR TECH SPEC', queue.length, ROLES.liaison.accent);
+    screenBg(g, w, h, 'READY FOR TECH SPEC', queue.length, UI.blue);
     g.strokeStyle = 'rgba(94,128,255,0.12)'; g.lineWidth = 1;
     for (let x = 0; x < w; x += 28) { g.beginPath(); g.moveTo(x, h * 0.2); g.lineTo(x, h); g.stroke(); }
     for (let y = h * 0.2; y < h; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    queue.slice(0, 4).forEach((t, i) => ticketChip(g, w * 0.045, h * (0.22 + i * 0.19), w * 0.55, h * 0.16, t, { accent: ROLES.liaison.accent, hit }));
-    if (!queue.length) { g.font = F(400, h * 0.06); g.fillStyle = '#6e7681'; g.fillText('Nothing waiting', w * 0.045, h * 0.32); }
+    queue.slice(0, 4).forEach((t, i) => ticketChip(g, w * 0.045, h * (0.22 + i * 0.19), w * 0.55, h * 0.16, t, { accent: UI.blue, hit }));
+    if (!queue.length) { g.font = F(400, h * 0.06); g.fillStyle = INK.muted; g.fillText('Nothing waiting', w * 0.045, h * 0.32); }
     // blueprint sketch on the right
     g.strokeStyle = '#8ea6ff'; g.lineWidth = 3; g.globalAlpha = 0.8;
     g.strokeRect(w * 0.66, h * 0.26, w * 0.14, h * 0.2); g.strokeRect(w * 0.78, h * 0.56, w * 0.17, h * 0.26);
@@ -238,7 +238,7 @@ function spec(ctx, P, byStage) {
     g.font = F(400, h * 0.045, true); g.fillStyle = '#8b939f'; g.fillText('9-point agent spec · blueprint audit', w * 0.62, h * 0.94);
   }, ['tickets'], { view: 'tickets' });
   screenMesh(3.8, 1.9, wall, 15, 2.5, 0.1);
-  ctx.spill(ROLES.liaison.accent, 4.4, 1.8, 15, 0.9);
+  ctx.spill(OFFICE_ACCENT, 4.4, 1.8, 15, 0.9);
   const t = new THREE.Group(); t.position.set(15.6, 0, 3.8); world.add(t);
   cyl(0.05, 0.05, 0.9, M.metal, -0.8, 0, 0, 12, { parent: t }); cyl(0.05, 0.05, 0.9, M.metal, 0.8, 0, 0, 12, { parent: t });
   const top = new THREE.Group(); top.position.set(0, 0.95, 0); top.rotation.x = -0.35; t.add(top);
@@ -282,7 +282,7 @@ function workflow(ctx, P, D) {
       g.font = F(600, h * 0.075, true); g.fillStyle = '#b4bac4'; g.fillText(rule.name.split('-').slice(0, 2).join('-'), w * 0.08, h * 0.16);
       const pct = rule.lines / 75, col = pct > 0.9 ? UI.red : pct > 0.75 ? UI.amber : UI.green;
       g.font = F(700, h * 0.2); g.fillStyle = '#f2f4f7'; g.fillText(String(rule.lines), w * 0.08, h * 0.5);
-      g.font = F(400, h * 0.08); g.fillStyle = '#6e7681'; g.fillText('/ 75 lines', w * 0.08 + g.measureText('00').width * 2.6, h * 0.5);
+      g.font = F(400, h * 0.08); g.fillStyle = INK.muted; g.fillText('/ 75 lines', w * 0.08 + g.measureText('00').width * 2.6, h * 0.5);
       roundRect(g, w * 0.08, h * 0.62, w * 0.84, h * 0.05, h * 0.025, 'rgba(255,255,255,.08)');
       roundRect(g, w * 0.08, h * 0.62, w * 0.84 * Math.min(1, pct), h * 0.05, h * 0.025, col);
       g.font = F(400, h * 0.06); g.fillStyle = '#8b939f'; g.fillText(`${75 - rule.lines} lines of headroom`, w * 0.08, h * 0.82);
@@ -319,7 +319,8 @@ function security(ctx, P, D, anim) {
   const r = rooms.security;
   // One rack per repository sec-baseline knows (a fixed list), so the rack count never changes live.
   const racks = [];
-  const ledColour = (k, p0) => (k < Math.min(3, p0) ? 0xf05252 : k % 3 === 0 ? 0xf0b429 : 0x06b6d4);
+  // Red only for a P0 finding (state); every other LED is Brompton Blue or an unlit grey.
+  const ledColour = (k, p0) => (k < Math.min(3, p0) ? 0xf05252 : k % 3 === 0 ? 0x2f5bd8 : 0x4a463c);
   D().security.slice(0, 3).forEach((_, i) => {
     const z = 10.95 + i * 1.6;
     rbox(0.8, 2.2, 1.35, M.screen, 0.7, 0, z, 0.04);
@@ -328,8 +329,8 @@ function security(ctx, P, D, anim) {
       const s = D().security[i];
       if (!s) return;
       const t = s.tiers;
-      screenBg(g, w, h, s.repo.replace('brompton-', '').toUpperCase(), undefined, ROLES.navigator.accent);
-      const rows = [['P0', t.P0 || 0, UI.red], ['P1', t.P1 || 0, UI.amber], ['P2', t.P2 || 0, '#6e7681'], ['P3', t.P3 || 0, '#4b5462']];
+      screenBg(g, w, h, s.repo.replace('brompton-', '').toUpperCase(), undefined, UI.blue);
+      const rows = [['P0', t.P0 || 0, UI.red], ['P1', t.P1 || 0, UI.amber], ['P2', t.P2 || 0, INK.muted], ['P3', t.P3 || 0, '#4b5462']];
       const max = Math.max(1, ...rows.map((x) => x[1]));
       rows.forEach(([k, v, c], j) => {
         const y = h * (0.3 + j * 0.13);
@@ -342,7 +343,7 @@ function security(ctx, P, D, anim) {
     }, ['security'], { view: 'security' });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     scr.rotation.y = Math.PI / 2; ctx.board(add(scr, 1.106, 1.5, z, { cast: false }), tex);
-    ctx.spill(ROLES.navigator.accent, 1.6, 1.6, 1.8, z, 0.8);
+    ctx.spill(OFFICE_ACCENT, 1.6, 1.6, 1.8, z, 0.8);
     const leds = [];
     for (let k = 0; k < 8; k++) {
       const led = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.07), glow(ledColour(k, D().security[i].tiers?.P0 || 0), 1.5)), 1.11, 0.2 + k * 0.08, z - 0.5 + (k % 2) * 0.12, { cast: false });
@@ -353,11 +354,11 @@ function security(ctx, P, D, anim) {
   });
   const arch = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 16, 48, Math.PI), M.metal); arch.rotation.y = Math.PI / 2;
   add(arch, 3.9, 0, 13.0);
-  r.beam = add(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.015, 8, 48, Math.PI), glow(0x06b6d4, 2)), 3.9, 0, 13.0, { cast: false });
+  r.beam = add(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.015, 8, 48, Math.PI), glow(0x2f5bd8, 2)), 3.9, 0, 13.0, { cast: false });
   r.beam.rotation.y = Math.PI / 2;
   // analyst desk with the open SEC tickets
   P.table(1.3, 0.7, 4.6, 15.1);
-  P.laptop(4.5, 0.74, 15.05, Math.PI, ROLES.navigator.accent);
+  P.laptop(4.5, 0.74, 15.05, Math.PI, UI.blue);
   P.chair(4.6, 14.4, 0);
   // The first LEDs on a rack turn red, one per P0 finding (up to three).
   return () => racks.forEach((leds, i) => {
@@ -373,11 +374,11 @@ function workshop(ctx, P, byStage) {
   // queue board standing against the left partition, facing the room
   const board = displays.display(2.4, 1.45, 340, (g, w, h, hit) => {
     const ready = byStage('READY_TO_IMPLEMENT');
-    screenBg(g, w, h, 'READY TO IMPLEMENT', ready.length, ROLES.auditor.accent);
+    screenBg(g, w, h, 'READY TO IMPLEMENT', ready.length, UI.blue);
     const cols = 3, cw = (w * 0.91 - (cols - 1) * w * 0.02) / cols, ch = h * 0.115;
     ready.slice(0, 18).forEach((t, i) => {
       const x = w * 0.045 + (i % cols) * (cw + w * 0.02), y = h * 0.21 + Math.floor(i / cols) * (ch + h * 0.018);
-      ticketChip(g, x, y, cw, ch, t, { accent: t.devops ? UI.amber : ROLES.auditor.accent, sub: false, hit });
+      ticketChip(g, x, y, cw, ch, t, { accent: t.devops ? UI.amber : UI.blue, sub: false, hit });
       if (t.devops) { g.font = F(600, ch * 0.3); g.fillStyle = UI.amber; g.textAlign = 'right'; g.fillText('DevOps', x + cw - ch * 0.2, y + ch * 0.62); g.textAlign = 'left'; }
       else if (t.sp) { g.font = F(400, ch * 0.3); g.fillStyle = '#8b939f'; g.textAlign = 'right'; g.fillText(`${t.sp} SP`, x + cw - ch * 0.2, y + ch * 0.62); g.textAlign = 'left'; }
     });
@@ -385,7 +386,7 @@ function workshop(ctx, P, byStage) {
   const st = new THREE.Group(); st.position.set(7.55, 0, 9.66); world.add(st);
   for (const dx of [-1.15, 1.15]) add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.3, 0.06), M.metal), dx, 1.15, 0, { parent: st });
   screenMesh(2.4, 1.45, board, 0, 2.3, 0.04, 0, M.screen, st);
-  ctx.spill(ROLES.auditor.accent, 2.8, 1.6, 7.55, 10.5, 0.8);
+  ctx.spill(OFFICE_ACCENT, 2.8, 1.6, 7.55, 10.5, 0.8);
   // workbench with dual monitors
   P.rug(2.6, 2.6, 8.0, 14.4);
   rbox(1.4, 0.06, 2.0, M.top, 7.4, 0.72, 14.4, 0.03);
@@ -399,8 +400,8 @@ function workshop(ctx, P, byStage) {
     }
     g.globalAlpha = 1;
   });
-  screenMesh(0.85, 0.5, code(ROLES.auditor.accent), 7.0, 1.42, 13.93, Math.PI / 2);
-  screenMesh(0.85, 0.5, code('#8ea6ff'), 7.0, 1.42, 14.87, Math.PI / 2);
+  screenMesh(0.85, 0.5, code(UI.blue), 7.0, 1.42, 13.93, Math.PI / 2);
+  screenMesh(0.85, 0.5, code(UI.blue), 7.0, 1.42, 14.87, Math.PI / 2);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.7), M.metal), 7.5, 0.79, 14.4);
   P.mug(7.6, 0.78, 15.15);
   P.chair(8.5, 14.4, -Math.PI / 2);
@@ -424,7 +425,7 @@ function review(ctx, P, byStage) {
   const { THREE, M, add, cyl, screenMesh, displays } = ctx;
   const tex = displays.display(3.0, 1.6, 320, (g, w, h, hit) => {
     const done = byStage('DONE'), closed = byStage('CLOSED');
-    screenBg(g, w, h, 'REVIEW', undefined, ROLES.auditor.accent);
+    screenBg(g, w, h, 'REVIEW', undefined, UI.blue);
     // left: a diff
     for (let i = 0; i < 11; i++) {
       const c = i % 5 === 2 ? UI.red : i % 4 === 1 ? UI.green : '#4b5462';
@@ -435,16 +436,16 @@ function review(ctx, P, byStage) {
     g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(w * 0.53, h * 0.2, 2, h * 0.72);
     g.letterSpacing = '2px'; g.font = F(600, h * 0.05); g.fillStyle = '#b4bac4'; g.fillText(`DONE · ${done.length}`, w * 0.57, h * 0.27); g.letterSpacing = '0px';
     done.slice(0, 3).forEach((t, i) => ticketChip(g, w * 0.57, h * (0.32 + i * 0.16), w * 0.39, h * 0.13, t, { accent: UI.green, hit }));
-    g.font = F(400, h * 0.048); g.fillStyle = '#6e7681';
+    g.font = F(400, h * 0.048); g.fillStyle = INK.muted;
     g.fillText(fit(g, `Closed in Jira: ${closed.map((t) => t.id).join(', ') || 'none'}`, w * 0.4), w * 0.57, h * 0.9);
   }, ['tickets'], { view: 'tickets' });
   add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), M.metal), 14.4, 0.65, 10.4);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), M.metal), 16.0, 0.65, 10.4);
   screenMesh(3.0, 1.6, tex, 15.2, 2.2, 10.45);
-  ctx.spill(ROLES.auditor.accent, 3.4, 1.6, 15.2, 11.2, 0.8);
+  ctx.spill(OFFICE_ACCENT, 3.4, 1.6, 15.2, 11.2, 0.8);
   P.rug(3.6, 2.0, 15.6, 13.4);
   P.table(3.0, 1.0, 15.6, 13.4);
-  P.laptop(15.0, 0.74, 13.25, Math.PI, ROLES.auditor.accent); P.laptop(16.3, 0.74, 13.25, Math.PI, ROLES.liaison.accent);
+  P.laptop(15.0, 0.74, 13.25, Math.PI, UI.blue); P.laptop(16.3, 0.74, 13.25, Math.PI, UI.blue);
   cyl(0.07, 0.06, 0.24, new THREE.MeshPhysicalMaterial({ color: 0xdbe4ff, transparent: true, opacity: 0.4, roughness: 0.05 }), 15.65, 0.74, 13.5, 16);
   P.chair(14.6, 14.3, Math.PI); P.chair(15.6, 14.3, Math.PI); P.chair(16.6, 14.3, Math.PI);
   P.plant(18.5, 15.4, 0.8);
@@ -454,7 +455,7 @@ function review(ctx, P, byStage) {
 function lounge(ctx, P, D, byStage) {
   const { THREE, M, add, rbox, cyl, glow, screenMesh, displays, rooms } = ctx;
   const r = rooms.lounge;
-  const stages = [['Refining', 'REFINING', ROLES.analyst.accent], ['Blocked on PO', 'BLOCKED_ON_PO', UI.amber], ['Tech spec', 'READY_FOR_TECH_SPEC', ROLES.liaison.accent], ['Ready to build', 'READY_TO_IMPLEMENT', ROLES.auditor.accent], ['Done', 'DONE', UI.green], ['Closed', 'CLOSED', '#6e7681']];
+  const stages = [['Refining', 'REFINING', UI.blue], ['Blocked on PO', 'BLOCKED_ON_PO', UI.amber], ['Tech spec', 'READY_FOR_TECH_SPEC', UI.blue], ['Ready to build', 'READY_TO_IMPLEMENT', UI.blue], ['Done', 'DONE', UI.green], ['Closed', 'CLOSED', INK.muted]];
   const tv = displays.display(2.3, 1.3, 320, (g, w, h) => {
     const data = D();
     const counts = stages.map(([, s]) => byStage(s).length);
@@ -467,9 +468,9 @@ function lounge(ctx, P, D, byStage) {
       roundRect(g, w * 0.36, y - h * 0.02, (w * 0.48 * counts[i]) / max + 4, h * 0.042, 4, c);
       g.font = F(600, h * 0.058); g.fillStyle = '#f2f4f7'; g.textAlign = 'right'; g.fillText(String(counts[i]), w * 0.95, y + h * 0.02); g.textAlign = 'left';
     });
-    g.font = F(400, h * 0.05); g.fillStyle = stale ? UI.amber : '#6e7681';
+    g.font = F(400, h * 0.05); g.fillStyle = stale ? UI.amber : INK.muted;
     g.fillText(`Jira drift: ${stale}   ·   Waiting on DevOps: ${devops}`, w * 0.05, h * 0.87);
-    g.font = F(400, h * 0.045, true); g.fillStyle = '#6e7681'; g.fillText(fit(g, data.wiki.recent[0] || '', w * 0.9), w * 0.05, h * 0.95);
+    g.font = F(400, h * 0.045, true); g.fillStyle = INK.muted; g.fillText(fit(g, data.wiki.recent[0] || '', w * 0.9), w * 0.05, h * 0.95);
   }, ['tickets', 'wiki'], { view: 'tickets' });
   rbox(2.4, 0.5, 0.45, M.furniture2, 20.6, 0, 9.85, 0.05);
   screenMesh(2.3, 1.3, tv, 20.6, 1.95, 9.85);
