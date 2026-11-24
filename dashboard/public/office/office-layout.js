@@ -5,6 +5,12 @@ export const FLOOR = { w: 24, d: 16 };
 // The corridor runs the full width between the back row (z 0..6) and the front row (z 9.5..16).
 export const CORRIDOR = { z: 7.75, z0: 6, z1: 9.5, x0: 0, x1: 24 };
 export const DOOR_HALF = 1; // every door is a 2 m gap in the partition
+// The one entrance (DASH-5 D12, DASH-1 D10): at the left end of the corridor, in the outer wall. Brommies arrive and
+// leave here, so an empty office is a quiet corridor.
+export const ENTRANCE = { x: 0.7, z: CORRIDOR.z };
+export const ENTRANCE_HALF = DOOR_HALF; // the gap in the outer wall is as wide as a room door
+/** Where a Brommie appears or disappears; `lane` offsets it so two walkers don't share the corridor line. */
+export const entrancePoint = (lane = 0) => ({ x: ENTRANCE.x, z: CORRIDOR.z + lane });
 
 // Role accents and props, from dashboard/public/robot-pod.js. The Office uses the props only (officeRole).
 export const ROLES = {
@@ -25,7 +31,7 @@ const ROOM_DEFS = [
   { id: 'security', name: 'Security Lab', short: 'Security', skills: '/security-scan', role: 'navigator', x0: 0, x1: 6, z0: 9.5, z1: 16, door: 'front', doorX: 3.6, spot: [2.5, 12.5], face: [1, 12.5] },
   { id: 'workshop', name: 'Workshop', short: 'Workshop', skills: '/implement-ticket', role: 'auditor', x0: 6, x1: 13, z0: 9.5, z1: 16, door: 'front', doorX: 9.8, spot: [8.6, 14.4], face: [7.0, 14.4] },
   { id: 'review', name: 'Review Room', short: 'Review', skills: '/senior-review', role: 'auditor', x0: 13, x1: 19, z0: 9.5, z1: 16, door: 'front', doorX: 17.6, spot: [15.2, 12.1], face: [15.2, 10.4] },
-  { id: 'lounge', name: 'Lounge', short: 'Lounge', skills: '/daily-update', role: 'liaison', x0: 19, x1: 24, z0: 9.5, z1: 16, door: 'front', doorX: 22.9, spot: [21.3, 14.15], face: null, glassSpot: [23.2, 15.2] },
+  { id: 'general', name: 'General room', short: 'General', skills: '/daily-update · any chat without a skill', role: 'liaison', x0: 19, x1: 24, z0: 9.5, z1: 16, door: 'front', doorX: 22.9, spot: [21.3, 14.15], face: [20.6, 9.85] },
 ];
 
 const pt = (a) => (a ? { x: a[0], z: a[1] } : null);
@@ -46,7 +52,7 @@ export function buildRooms() {
       inside: { x: doorX, z: doorZ + (d.door === 'back' ? -1 : 1) },
       spot: pt(d.spot),
       face: pt(d.face),
-      glassSpot: pt(d.glassSpot),
+      glassSpot: null,
     };
   }
   return rooms;

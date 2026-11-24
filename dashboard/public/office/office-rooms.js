@@ -27,7 +27,7 @@ export function buildRoomContents(ctx, data) {
   spec(ctx, props, byStage);
   workshop(ctx, props, byStage);
   review(ctx, props, byStage);
-  lounge(ctx, props, D, byStage);
+  general(ctx, props, D, byStage);
   anim.applyData = (next) => {
     const changed = changedSlices(ctx.officeData, next);
     ctx.officeData = next;
@@ -451,10 +451,9 @@ function review(ctx, P, byStage) {
   P.plant(18.5, 15.4, 0.8);
 }
 
-// ---------- Lounge ----------
-function lounge(ctx, P, D, byStage) {
-  const { THREE, M, add, rbox, cyl, glow, screenMesh, displays, rooms } = ctx;
-  const r = rooms.lounge;
+// ---------- General room (the old Lounge): the ticket pipeline board, a sofa and a coffee counter ----------
+function general(ctx, P, D, byStage) {
+  const { THREE, M, add, rbox, screenMesh, displays } = ctx;
   const stages = [['Refining', 'REFINING', UI.blue], ['Blocked on PO', 'BLOCKED_ON_PO', UI.amber], ['Tech spec', 'READY_FOR_TECH_SPEC', UI.blue], ['Ready to build', 'READY_TO_IMPLEMENT', UI.blue], ['Done', 'DONE', UI.green], ['Closed', 'CLOSED', INK.muted]];
   const tv = displays.display(2.3, 1.3, 320, (g, w, h) => {
     const data = D();
@@ -485,9 +484,4 @@ function lounge(ctx, P, D, byStage) {
   rbox(0.32, 0.38, 0.3, M.metal, 23.55, 0.9, 11.3, 0.05); P.mug(23.5, 0.9, 11.85); P.mug(23.6, 0.9, 12.05);
   P.plant(19.6, 15.4, 0.95);
   P.floorLamp(19.4, 13.7);
-  // charging pad, shaped like a Brompton wheel
-  cyl(0.8, 0.85, 0.06, M.furniture2, r.spot.x, 0, r.spot.z, 48);
-  r.pad = add(new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.035, 10, 64), glow(0x2f5bd8, 0.9)), r.spot.x, 0.07, r.spot.z, { cast: false });
-  r.pad.rotation.x = Math.PI / 2;
-  ctx.spill(0x2f5bd8, 2.2, 2.2, r.spot.x, r.spot.z, 1.0);
 }

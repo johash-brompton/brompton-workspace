@@ -18,7 +18,7 @@ const worldBox = (root) => { root.updateMatrixWorld(true); return new THREE.Box3
 
 test('roomAt places points in the right room and everything else on the shell', () => {
   assert.equal(roomAt(rooms, 3, 3), 'library');
-  assert.equal(roomAt(rooms, 21, 12), 'lounge');
+  assert.equal(roomAt(rooms, 21, 12), 'general');
   assert.equal(roomAt(rooms, 12, (rooms.library.z1 + rooms.security.z0) / 2), 'shell');
 });
 
@@ -28,11 +28,11 @@ test('static meshes merge per room and material, and the merged scene covers the
   for (let i = 0; i < 5; i++) box(wood, 1 + i * 0.8, 2, root);           // library, wood
   for (let i = 0; i < 3; i++) box(metal, 1 + i * 0.8, 4, root);          // library, metal
   const chair = new THREE.Group(); chair.position.set(20, 0, 12); chair.rotation.y = 1.1; root.add(chair);
-  box(wood, 0, 0, chair); box(wood, 0.3, 0, chair);                       // lounge, wood, inside a rotated group
+  box(wood, 0, 0, chair); box(wood, 0.3, 0, chair);                       // general room, wood, inside a rotated group
   const bounds = worldBox(root);
   const r = mergeStatic(THREE, mergeGeometries, root, rooms, []);
   assert.equal(r.before, 10);
-  assert.equal(r.after, 3, 'library wood, library metal, lounge wood');
+  assert.equal(r.after, 3, 'library wood, library metal, general-room wood');
   assert.equal(r.merged, 10);
   assert.equal(chair.parent, null, 'the emptied chair group is pruned');
   const after = worldBox(root);
