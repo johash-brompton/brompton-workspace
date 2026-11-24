@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agent Office v2 mockup</title>
+<style>
+  :root { --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace; --radius: 8px; --radius-lg: 12px; }
+  /* Neutral architectural base. Brompton Blue is the only identity accent. Green, amber and red are state only (D9). */
+  :root, [data-theme="dark"] {
+    --app:#11100e; --surface:#181613; --elev:#201e1a; --line:#35312a; --text:#f1eee8; --text2:#b9b3a7; --muted:#7d776b;
+    --blue:#002fa7; --blue-hi:#1f47bd; --blue-text:#8ea6ff;
+    --green:#22c55e; --amber:#f0b429; --red:#f05252;
+    --hall:#171512; --floor:#201e1a; --wall:#3a352d; --wood:#6b5a45; --furn:#2c2924; --furn2:#3b372f; --front:#1c1a17;
+    --paper:#d8d2c6; --screen:#0c0b0a; --ink:#2a2620; --lamp-off:#4a453b;
+    --sev1:#9a9284; --sev2:#6c665a; --sev3:#4a463c; --shadow:rgba(0,0,0,.45);
+  }
+  [data-theme="light"] {
+    --app:#f3f1ec; --surface:#fbfaf7; --elev:#efece5; --line:#d6d0c4; --text:#1c1a16; --text2:#4f4a40; --muted:#81796b;
+    --blue:#002fa7; --blue-hi:#1f47bd; --blue-text:#002fa7;
+    --green:#16a34a; --amber:#c98a00; --red:#d93636;
+    --hall:#e6e2da; --floor:#ebe7df; --wall:#c4bdae; --wood:#c4a982; --furn:#d9d3c7; --furn2:#c9c2b4; --front:#b9b1a2;
+    --paper:#fffdf8; --screen:#2a2824; --ink:#4a4438; --lamp-off:#bdb5a5;
+    --sev1:#4f4a40; --sev2:#8a8374; --sev3:#bdb5a5; --shadow:rgba(60,50,30,.18);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--app); color:var(--text); font:14px/1.55 var(--font-sans); }
+  header.top { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; padding:10px 20px; background:color-mix(in srgb,var(--surface) 88%,transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  .brand { font-weight:600; display:flex; align-items:center; gap:10px; }
+  .brand i { width:20px; height:20px; border-radius:6px; background:var(--blue); position:relative; display:inline-block; }
+  .brand i::after { content:""; position:absolute; inset:5px; border-radius:50%; border:2px solid #fff; }
+  .brand small { font-weight:400; color:var(--muted); }
+  nav { display:flex; flex-wrap:wrap; gap:2px 14px; flex:1; }
+  nav a { color:var(--text2); text-decoration:none; font-size:13px; padding:2px 0; }
+  nav a:hover { color:var(--text); }
+  button { font:inherit; color:var(--text); background:var(--elev); border:1px solid var(--line); border-radius:var(--radius); padding:5px 12px; cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button[aria-pressed="true"] { background:var(--blue); border-color:var(--blue); color:#fff; }
+  main { max-width:1120px; margin:0 auto; padding:8px 20px 80px; }
+  section { padding-top:36px; }
+  h2 { font-size:19px; margin:0 0 4px; }
+  p.lead { color:var(--text2); margin:0 0 14px; max-width:78ch; }
+  .tag { font:11px var(--font-mono); color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 8px; margin-left:8px; vertical-align:middle; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
+  .frame { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden; }
+  svg { display:block; width:100%; height:auto; }
+  .note { color:var(--muted); font-size:12.5px; margin-top:8px; max-width:90ch; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .grid5 { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
+  @media (max-width:860px) { .grid2 { grid-template-columns:1fr; } .grid5 { grid-template-columns:repeat(2,1fr); } }
+  .pane { background:var(--app); color:var(--text); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden; }
+  .pane h3 { margin:0; padding:8px 12px; font-size:13px; border-bottom:1px solid var(--line); background:var(--surface); display:flex; justify-content:space-between; }
+  .swatches { display:flex; flex-wrap:wrap; gap:8px; padding:10px 12px 12px; background:var(--surface); }
+  .sw { width:68px; font:10.5px var(--font-mono); color:var(--text2); }
+  .sw b { display:block; height:26px; border-radius:6px; border:1px solid var(--line); margin-bottom:3px; }
+  .sw-group { flex-basis:100%; font-size:11px; color:var(--muted); margin-top:2px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden; }
+  .card svg { background:var(--floor); }
+  .card .cap { padding:8px 12px 12px; font-size:12.5px; color:var(--text2); }
+  .card .cap strong { color:var(--text); display:block; font-size:13.5px; }
+  .card .cap code { font:11.5px var(--font-mono); color:var(--blue-text); }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; margin-top:12px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  .decide { display:grid; gap:12px; }
+  .decide .card { padding:14px 16px; }
+  .decide h3 { margin:0 0 4px; font-size:14.5px; }
+  .decide p { margin:4px 0; color:var(--text2); }
+  .decide .q { color:var(--text); font-weight:600; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+
+  /* SVG parts */
+  .arm { stroke:var(--blue-hi); stroke-width:4; stroke-linecap:round; fill:none; }
+  .bodyfill { fill:var(--blue); stroke:var(--blue-text); stroke-width:.8; stroke-opacity:.7; }
+  .headfill { fill:var(--paper); stroke:var(--ink); stroke-width:.6; stroke-opacity:.5; }
+  .visor { fill:var(--screen); } .eye { fill:var(--blue-text); } .eyeline { stroke:var(--blue-text); stroke-width:1.2; stroke-linecap:round; }
+  .foot { fill:var(--front); }
+  .pen { stroke:var(--paper); stroke-width:1.6; stroke-linecap:round; }
+  .lens { fill:none; stroke:var(--paper); stroke-width:1.6; } .lensH { stroke:var(--paper); stroke-width:2; stroke-linecap:round; }
+  .mark { fill:none; stroke:#fff; stroke-width:1.3; stroke-linejoin:round; stroke-linecap:round; } .markf { fill:#fff; }
+  .hl { fill:none; stroke:var(--blue-text); stroke-width:1.6; opacity:0; transition:opacity .25s; }
+  .st.react .hl { opacity:1; }
+  .st.react { filter:drop-shadow(0 0 3px color-mix(in srgb,var(--blue-text) 55%,transparent)); }
+  .draft { fill:none; stroke:var(--blue-text); stroke-width:1; stroke-dasharray:3 2; opacity:0; transition:opacity .25s; }
+  .st.react .draft { opacity:1; }
+  .roomfloor { fill:var(--floor); stroke:var(--wall); stroke-width:3; }
+  .doorgap { fill:var(--hall); }
+  .plate rect { fill:var(--furn); stroke:var(--line); } .plate text { fill:var(--text2); font:10px var(--font-sans); }
+  .capbg { fill:var(--surface); stroke:var(--line); } .captext { fill:var(--text); font:10.5px var(--font-sans); }
+  .capbg.wait { stroke:var(--amber); } .capdot { fill:var(--blue-text); } .capdot.wait { fill:var(--amber); }
+  .mono { font-family:var(--font-mono); }
+  .scanbar { animation:shimmer 1.4s linear infinite; }
+  @keyframes shimmer { 0%{opacity:.35} 50%{opacity:1} 100%{opacity:.35} }
+  .cursor { animation:blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity:0; } }
+  .sheetup { transition:transform .4s; } .cf.open .sheetup { transform:translateY(-16px); }
+  @media (prefers-reduced-motion: reduce) { .scanbar, .cursor { animation:none; } html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i></i>Agent Office v2 <small>DASH-5 Phase 6 mockup</small></div>
+  <nav>
+    <a href="#office">Office</a><a href="#palette">Palette</a><a href="#security">Security Lab</a><a href="#general">General room</a><a href="#poses">Poses</a><a href="#handover">Handover</a><a href="#decide">To confirm</a>
+  </nav>
+  <button id="themeBtn" aria-pressed="false" title="Switch the whole page between dark and light">Light theme</button>
+</header>
+
+<main>
+<section id="office">
+  <h2>The office <span class="tag">oblique sketch, not the 3D scene</span></h2>
+  <p class="lead">One entrance at the left end of the corridor. Brommies walk in, work in their room, and leave by the same door. With nothing running the office is empty. Each Brommie carries a short caption with its current step.</p>
+  <div class="controls" id="scenarios" role="group" aria-label="Scenario">
+    <button data-sc="refine" aria-pressed="true">/refine-story run</button>
+    <button data-sc="plain" aria-pressed="false">Plain chat (no slash skill)</button>
+    <button data-sc="both" aria-pressed="false">Two chats at once</button>
+    <button data-sc="waiting" aria-pressed="false">Waiting for you</button>
+    <button data-sc="empty" aria-pressed="false">Nothing running</button>
+  </div>
+  <div class="frame"><svg id="plan" viewBox="0 0 1000 560" role="img" aria-label="Floor plan of the Agent Office with eight rooms, one entrance and a Brommie at work"></svg></div>
+  <p class="note" id="scNote"></p>
+</section>
+
+<section id="palette">
+  <h2>Neutral palette, dark and light</h2>
+  <p class="lead">Warm greys and light wood for the building. Brompton Blue is the only identity accent and sits on the Brommie and on the highlight a station shows when it is in use. Green, amber and red appear only for state: lamps, the P0 mark and waiting bubbles. No room has its own hue.</p>
+  <div class="grid2">
+    <div class="pane" data-theme="dark"><h3>Dark <span class="mono" style="color:var(--muted)">warm greys</span></h3><svg id="palDark" viewBox="0 0 1000 560" role="img" aria-label="Office in the dark theme"></svg><div class="swatches" id="swDark"></div></div>
+    <div class="pane" data-theme="light"><h3>Light <span class="mono" style="color:var(--muted)">warm greys</span></h3><svg id="palLight" viewBox="0 0 1000 560" role="img" aria-label="Office in the light theme"></svg><div class="swatches" id="swLight"></div></div>
+  </div>
+  <h2 style="margin-top:26px; font-size:15px">Brommie in the Office <span class="tag">D13, to confirm</span></h2>
+  <p class="lead">Brompton Blue body plus a small white role mark on the chest in place of a per-role colour. The dashboard's robot pods keep their role colours; only the Office changes.</p>
+  <div class="frame"><svg id="roleRow" viewBox="0 0 700 150" role="img" aria-label="The five role marks on Brommie"></svg></div>
+</section>
+
+<section id="security">
+  <h2>Security Lab case files <span class="tag">D14, to confirm</span></h2>
+  <p class="lead">One case file per repository on the lab table. The racks, blinking lights and scanner arch are gone. A stacked bar shows the findings by severity and the file says how many fix units it holds. A file is dimmed when its scan is stale or missing. Red appears only for P0. The files open the Security view when clicked in the real Office.</p>
+  <div class="controls"><button id="scanBtn" aria-pressed="false">Show a scan running</button></div>
+  <div class="frame"><svg id="secSvg" viewBox="0 0 700 300" role="img" aria-label="Three case files on the Security Lab table: scanned, stale and never scanned"></svg></div>
+  <p class="note">Numbers are sample data. In the build they come from the Security view's index (<span class="mono">.scratch/work/_security/*.json</span>), read only.</p>
+</section>
+
+<section id="general">
+  <h2>General room <span class="tag">replaces the Lounge</span></h2>
+  <p class="lead">Home for a chat with no slash skill, and for <span class="mono">/daily-update</span>, whose stand-up note shows on the board. A Brommie that waits for you stays at its own desk with an amber lamp and a short bubble. It does not walk to a window and wave.</p>
+  <div class="controls" id="genCtl"><button data-g="work" aria-pressed="true">Working</button><button data-g="wait" aria-pressed="false">Waiting for you</button></div>
+  <div class="frame"><svg id="genSvg" viewBox="0 0 700 260" role="img" aria-label="The General room with a stand-up board and a Brommie at its desk"></svg></div>
+</section>
+
+<section id="poses">
+  <h2>Pose set <span class="tag">D15, to confirm</span></h2>
+  <p class="lead">Five poses at four fixed stations in each room: a reading shelf, a board, a main surface and a console. The tool in flight picks the pose and station. A Brommie never changes room because of a tool. The station it uses lights up in Brompton Blue, and the artifact in the room reacts (D17).</p>
+  <div class="grid5" id="poseCards"></div>
+  <table>
+    <tr><th>Tool in flight</th><th>Pose</th><th>Station</th><th>The room reacts</th></tr>
+    <tr><td>Read</td><td>read</td><td>reading shelf</td><td>the book or sheet being read lights up</td></tr>
+    <tr><td>Grep, Glob, WebSearch</td><td>search</td><td>board</td><td>the board lights up and one card is picked out</td></tr>
+    <tr><td>Edit, Write</td><td>write</td><td>main surface</td><td>the artifact shows a dashed draft outline</td></tr>
+    <tr><td>Bash, scripts</td><td>run</td><td>console</td><td>the console screen lights up</td></tr>
+    <tr><td>Between steps, waiting</td><td>rest</td><td>main surface</td><td>nothing; the lamp turns amber if it needs you</td></tr>
+  </table>
+  <p class="note">The rest pose is only for a session that is alive but between steps or waiting for you. An idle workspace shows an empty office, not a resting Brommie. These poses change the shared Brommie model, so the robot pods change too when this is built.</p>
+</section>
+
+<section id="handover">
+  <h2>Helper handover</h2>
+  <p class="lead">When a helper (a subagent) finishes, it walks to its lead and holds out a small item. The lead takes it, shows a thank-you bubble, reads it and carries on. The helper then leaves by the entrance. The item is chosen by the helper's type, never by what it found, so telemetry stays structural.</p>
+  <div class="controls" id="itemCtl" role="group" aria-label="Helper type">
+    <button data-item="brief" aria-pressed="true">ba-refinement-analyst</button>
+    <button data-item="review" aria-pressed="false">spec-reviewer / blast-radius-auditor</button>
+    <button data-item="map" aria-pressed="false">codebase-navigator</button>
+    <button data-item="folder" aria-pressed="false">any other helper</button>
+    <button id="replay">Replay</button>
+  </div>
+  <div class="frame"><svg id="hoSvg" viewBox="0 0 700 260" role="img" aria-label="A helper Brommie hands an item to its lead"></svg></div>
+  <p class="note">Edge cases for the build: a helper whose lead ended first leaves without a handover; two helpers finishing together queue at the lead; with reduced motion the walk is skipped and only the bubble shows.</p>
+</section>
+
+<section id="decide">
+  <h2>What I need from you</h2>
+  <p class="lead">Approve this mockup, or list changes. Nothing in <span class="mono">dashboard/</span> changes until then. DASH-1 D13, D14 and D15 are confirmed here.</p>
+  <div class="decide">
+    <div class="card"><h3>D13: Brommie look in the Office</h3><p>Brompton Blue plus a small white role mark. See the palette section.</p><p class="q">Confirm, or change the mark shapes or the body colour?</p></div>
+    <div class="card"><h3>D14: Security Lab content</h3><p>One case file per repository with a stacked severity bar and fix-unit count; dimmed when stale or never scanned; red only for P0; no racks, lights or scanner arch.</p><p class="q">Confirm, or change what a file shows?</p></div>
+    <div class="card"><h3>D15: How a Brommie uses a room</h3><p>Five poses (read, write, run, search, rest) at four stations. The tool picks pose and station; the room never changes.</p><p class="q">Confirm the five poses, or add or drop one?</p></div>
+  </div>
+  <h2 style="margin-top:24px; font-size:15px">Choices I made that you may want to change</h2>
+  <table>
+    <tr><th>Choice</th><th>What I did</th></tr>
+    <tr><td>Entrance end (D10 left this open)</td><td>Left end of the corridor, beside the Wiki Library and Security Lab. The right end would sit beside the General room.</td></tr>
+    <tr><td>Form of the mockup</td><td>A flat oblique sketch in one self-contained file, with a drawn Brommie. The real Brommie model and the 3D scene arrive in the build phases; this page judges layout, palette, tone and captions.</td></tr>
+    <tr><td>Room names</td><td>Small neutral plates, since the 2D page has no hover hologram. The build keeps the hover hologram.</td></tr>
+    <tr><td>Jira and GitHub counters</td><td>Not shown: DASH-1 Phase 11 is deferred until after the exit test.</td></tr>
+    <tr><td>Palette values</td><td>Warm greys here replace the cooler greys of the DASH-1 mockup. Brompton Blue stays <span class="mono">#002fa7</span>.</td></tr>
+  </table>
+</section>
+</main>
+
+<script>
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (s, r = document) => r.querySelector(s);
+
+/* ---------- Floor plan data ---------- */
+const RW = 212, RH = 215;
+const ROOMS = [
+  { id: 'library', name: 'Wiki Library', top: true, board: 'lines', desk: 'sheet', shelf: 2 },
+  { id: 'refine', name: 'Refinement Studio', top: true, board: 'stickies', desk: 'sheet', shelf: 1 },
+  { id: 'spec', name: 'Spec Forge', top: true, board: 'blocks', desk: 'sheet', shelf: 1 },
+  { id: 'workflow', name: 'Workflow Lab', top: true, board: 'slabs', desk: 'sheet', shelf: 1 },
+  { id: 'security', name: 'Security Lab', top: false, board: 'lines', desk: 'cases', shelf: 1 },
+  { id: 'workshop', name: 'Workshop', top: false, board: 'lines', desk: 'bins', shelf: 1 },
+  { id: 'review', name: 'Review Room', top: false, board: 'screens', desk: 'stamp', shelf: 1 },
+  { id: 'general', name: 'General', top: false, board: 'standup', desk: 'sheet', shelf: 1 },
+];
+ROOMS.forEach((r, i) => { r.rx = 130 + (i % 4) * RW; r.ry = r.top ? 20 : 325; r.doorY = r.top ? 20 + RH : 325; r.doorX = r.rx + 106; });
+const ROOM = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
+const LANE = 280, ENTRY = [36, 280];
+const S = { board: [46, 84], shelf: [164, 84], desk: [72, 140], console: [152, 146] };
+const POSE_AT = { shelf: 'read', board: 'search', desk: 'write', console: 'run' };
+const stand = (room, st) => [room.rx + S[st][0], room.ry + S[st][1]];
+
+/* ---------- Drawing parts (all strings) ---------- */
+const box = (x, y, w, h, fill, depth = 5, front = 'var(--front)') =>
+  `<rect x="${x}" y="${y + depth}" width="${w}" height="${h}" rx="2" fill="${front}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${fill}" stroke="var(--line)" stroke-width=".6"/>`;
+const lines = (x, y, n, w, gap = 5, fill = 'var(--muted)') => Array.from({ length: n }, (_, i) => `<rect x="${x}" y="${y + i * gap}" width="${w - (i % 3) * 7}" height="1.8" rx=".9" fill="${fill}" opacity=".6"/>`).join('');
+
+function boardArt(kind, x, y) {
+  const w = 70, h = 38;
+  let art = '';
+  if (kind === 'stickies') art = [0, 1, 2].map((i) => `<rect x="${x + 6 + i * 22}" y="${y + 6}" width="18" height="12" fill="var(--paper)" opacity=".85"/>`).join('') + [0, 1].map((i) => `<rect x="${x + 6 + i * 22}" y="${y + 22}" width="18" height="12" fill="var(--paper)" opacity=".55"/>`).join('');
+  else if (kind === 'blocks') art = `<rect x="${x + 6}" y="${y + 8}" width="16" height="10" fill="var(--furn2)" stroke="var(--muted)" stroke-width=".6"/><rect x="${x + 28}" y="${y + 8}" width="16" height="10" fill="var(--furn2)" stroke="var(--muted)" stroke-width=".6"/><rect x="${x + 50}" y="${y + 8}" width="14" height="10" fill="var(--furn2)" stroke="var(--muted)" stroke-width=".6"/><path d="M${x + 22} ${y + 13}H${x + 28}M${x + 44} ${y + 13}H${x + 50}M${x + 36} ${y + 18}V${y + 28}" stroke="var(--muted)" stroke-width=".8"/><rect x="${x + 24}" y="${y + 27}" width="24" height="7" fill="var(--furn2)" stroke="var(--muted)" stroke-width=".6"/>`;
+  else if (kind === 'slabs') art = [0, 1, 2, 3].map((i) => `<rect x="${x + 8}" y="${y + 5 + i * 8}" width="${54 - i * 8}" height="6" rx="1.5" fill="var(--furn2)" stroke="var(--muted)" stroke-width=".5"/>`).join('');
+  else if (kind === 'screens') art = `<rect x="${x + 6}" y="${y + 6}" width="28" height="26" fill="var(--screen)"/><rect x="${x + 38}" y="${y + 6}" width="26" height="26" fill="var(--screen)"/>` + lines(x + 9, y + 11, 4, 20, 5, 'var(--paper)') + lines(x + 41, y + 11, 4, 18, 5, 'var(--paper)');
+  else if (kind === 'standup') art = [0, 1, 2, 3].map((i) => `<rect x="${x + 5 + i * 16}" y="${y + 5}" width="14" height="3" fill="var(--muted)" opacity=".7"/>` + lines(x + 5 + i * 16, y + 13, 4, 12, 5)).join('');
+  else art = lines(x + 8, y + 8, 5, 52, 6);
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="var(--furn)" stroke="var(--wall)" stroke-width="1"/>${art}`;
+}
+function shelfArt(n, x, y) {
+  let s = `<rect x="${x}" y="${y}" width="68" height="40" rx="2" fill="var(--furn)" stroke="var(--wall)"/>`;
+  const rows = n === 2 ? [6, 22] : [14];
+  const cols = ['var(--wood)', 'var(--furn2)', 'var(--paper)', 'var(--wood)', 'var(--muted)', 'var(--furn2)', 'var(--wood)', 'var(--paper)'];
+  rows.forEach((ry, r) => cols.forEach((c, i) => { s += `<rect x="${x + 5 + i * 7.4}" y="${y + ry + (i % 3)}" width="5.4" height="${n === 2 ? 12 - (i % 3) : 22 - (i % 3)}" fill="${c}" opacity="${r ? .75 : .95}"/>`; }));
+  return s;
+}
+function deskArt(kind, x, y) {
+  const w = 100;
+  let s = box(x, y, w, 16, 'var(--furn2)', 6);
+  if (kind === 'cases') {
+    [0, 1, 2].forEach((i) => {
+      const fx = x + 8 + i * 30, dim = i > 0;
+      s += `<g opacity="${dim ? .45 : 1}"><rect x="${fx}" y="${y + 2}" width="26" height="12" rx="1.5" fill="var(--paper)" opacity=".9"/><rect x="${fx}" y="${y + 2}" width="9" height="2.5" fill="var(--sev1)"/>` +
+        (i === 0 ? `<rect x="${fx + 2}" y="${y + 9}" width="22" height="3" fill="var(--sev3)"/><rect x="${fx + 2}" y="${y + 9}" width="3" height="3" fill="var(--red)"/><rect x="${fx + 5}" y="${y + 9}" width="8" height="3" fill="var(--sev1)"/><rect x="${fx + 13}" y="${y + 9}" width="6" height="3" fill="var(--sev2)"/>` : `<rect x="${fx + 2}" y="${y + 9}" width="22" height="3" fill="none" stroke="var(--sev3)" stroke-width=".6" ${i === 2 ? 'stroke-dasharray="2 1.5"' : ''}/>`) + `</g>`;
+    });
+  } else if (kind === 'bins') s += [0, 1, 2].map((i) => `<rect x="${x + 8 + i * 30}" y="${y + 3}" width="22" height="10" rx="1.5" fill="var(--paper)" opacity="${.9 - i * .2}"/>`).join('');
+  else if (kind === 'stamp') s += `<rect x="${x + 10}" y="${y + 2}" width="34" height="12" fill="var(--paper)" opacity=".9"/>${lines(x + 13, y + 5, 3, 26, 3.5, 'var(--ink)')}<circle cx="${x + 70}" cy="${y + 8}" r="5" fill="var(--furn)" stroke="var(--muted)"/><rect x="${x + 68.5}" y="${y - 3}" width="3" height="7" fill="var(--muted)"/>`;
+  else s += `<rect x="${x + 10}" y="${y + 2}" width="40" height="12" fill="var(--paper)" opacity=".92"/>${lines(x + 13, y + 5, 3, 32, 3.5, 'var(--ink)')}<rect class="draft" x="${x + 9}" y="${y + 1}" width="42" height="14"/>`;
+  return s + `<rect class="hl" x="${x - 2}" y="${y - 2}" width="${w + 4}" height="${16 + 10}" rx="3"/>`;
+}
+const consoleArt = (x, y) => box(x, y, 62, 14, 'var(--furn2)', 6) + `<rect x="${x + 38}" y="${y - 32}" width="24" height="28" rx="2" fill="var(--screen)" stroke="var(--wall)"/>` + lines(x + 41, y - 26, 4, 18, 5, 'var(--blue-text)') + `<rect x="${x + 6}" y="${y + 4}" width="26" height="5" rx="1" fill="var(--front)"/><rect class="hl" x="${x - 2}" y="${y - 35}" width="68" height="${14 + 6 + 37 - 2}" rx="3"/>`;
+
+function roomSVG(r, p, opts = {}) {
+  const { rx, ry } = r, st = (name, inner) => `<g class="st" data-st="${p}-${r.id}-${name}">${inner}</g>`;
+  const dg = r.top ? `<rect class="doorgap" x="${rx + 88}" y="${ry + RH - 3}" width="36" height="6"/>` : `<rect class="doorgap" x="${rx + 88}" y="${ry - 3}" width="36" height="6"/>`;
+  return `<g transform="translate(0,0)"><rect class="roomfloor" x="${rx + 3}" y="${ry}" width="${RW - 6}" height="${RH}" rx="3"/>${dg}
+    <g class="plate"><rect x="${rx + 12}" y="${ry + RH - 24}" width="${r.name.length * 5.6 + 14}" height="15" rx="7.5"/><text x="${rx + 19}" y="${(ry + RH - 24) + 10.5}">${r.name}</text></g>
+    ${st('board', boardArt(r.board, rx + 12, ry + 12) + `<rect class="hl" x="${rx + 10}" y="${ry + 10}" width="74" height="42" rx="3"/>`)}
+    ${st('shelf', shelfArt(r.shelf, rx + 130, ry + 12) + `<rect class="hl" x="${rx + 128}" y="${ry + 10}" width="72" height="44" rx="3"/>`)}
+    ${st('desk', deskArt(r.desk, rx + 22, ry + 138))}
+    ${st('console', consoleArt(rx + 138, ry + 144))}</g>`;
+}
+function planSVG(p) {
+  let s = `<rect x="0" y="0" width="1000" height="560" fill="var(--app)"/>
+  <rect x="14" y="14" width="972" height="532" rx="10" fill="var(--hall)" stroke="var(--wall)" stroke-width="3"/>
+  <rect x="14" y="238" width="116" height="84" fill="var(--hall)"/>
+  <rect x="16" y="250" width="110" height="60" rx="4" fill="none" stroke="var(--line)" stroke-dasharray="3 4"/>
+  <rect x="26" y="268" width="26" height="24" rx="3" fill="var(--furn)" stroke="var(--line)"/>
+  <rect x="9" y="262" width="10" height="36" rx="2" fill="var(--wood)"/>
+  <g class="plate"><rect x="58" y="259" width="58" height="15" rx="7.5"/><text x="66" y="269.5">Entrance</text></g>`;
+  ROOMS.forEach((r) => { s += roomSVG(r, p); });
+  return s + `<g id="${p}-bots"></g>`;
+}
+
+/* ---------- Brommie ---------- */
+const ROLE_MARK = {
+  analyst: '<rect class="mark" x="-3" y="-3.5" width="6" height="7" rx="1"/><path class="mark" d="M-1.5 -1H1.5M-1.5 1.2H1"/>',
+  liaison: '<path class="mark" d="M0 -4 L4 0 L0 4 L-4 0Z"/>',
+  navigator: '<circle class="mark" cx="0" cy="0" r="3.6"/><circle class="markf" cx="0" cy="0" r="1"/>',
+  auditor: '<path class="mark" d="M-3.4 -2 L0 -4 L3.4 -2 L3.4 2 L0 4 L-3.4 2Z"/>',
+  cartographer: '<path class="mark" d="M-4 -2.6 L-0.4 -1.6 V3 L-4 2Z M4 -2.6 L0.4 -1.6 V3 L4 2Z"/>',
+};
+function botSVG({ pose = 'stand', role = 'liaison', lamp = 'off', behind = false, item = null }) {
+  const arm = (a, b, c, d) => `<path class="arm" d="M${a} ${b}L${c} ${d}"/>`;
+  let arms, prop = '';
+  switch (pose) {
+    case 'read': arms = arm(-9, -26, -6, -19) + arm(9, -26, 6, -19); prop = '<path d="M-8 -22 L0 -20 L8 -22 L8 -14 L0 -12 L-8 -14Z" fill="var(--paper)" stroke="var(--ink)" stroke-width=".6"/><path d="M0 -20V-12" stroke="var(--ink)" stroke-width=".6"/>'; break;
+    case 'write': arms = arm(-9, -26, -14, -14) + arm(9, -26, 17, -6); prop = '<path class="pen" d="M17 -6 L20 -1"/>'; break;
+    case 'run': arms = arm(-9, -26, -8, -6) + arm(9, -26, 8, -6); break;
+    case 'search': arms = arm(-9, -26, -13, -14) + arm(9, -26, 18, -35); prop = '<circle class="lens" cx="22" cy="-40" r="5"/><path class="lensH" d="M18.5 -36.5 L16 -34"/>'; break;
+    case 'give': arms = arm(-9, -26, -13, -14) + arm(9, -26, 21, -22); break;
+    case 'take': arms = arm(9, -26, 13, -14) + arm(-9, -26, -21, -22); break;
+    case 'readitem': arms = arm(-9, -26, -6, -19) + arm(9, -26, 6, -19); break;
+    case 'walk': arms = arm(-9, -26, -12, -15) + arm(9, -26, 12, -15); break;
+    default: arms = arm(-9, -26, -12, -14) + arm(9, -26, 12, -14);
+  }
+  const lampFill = { off: 'var(--lamp-off)', amber: 'var(--amber)', green: 'var(--green)', red: 'var(--red)' }[lamp];
+  const eyes = pose === 'rest' ? '<path class="eyeline" d="M-5 -37H-2M2 -37H5"/>' : '<circle class="eye" cx="-3.4" cy="-37" r="1.5"/><circle class="eye" cx="3.4" cy="-37" r="1.5"/>';
+  const feet = behind ? '' : '<rect class="foot" x="-8" y="-5" width="6.5" height="5" rx="2"/><rect class="foot" x="1.5" y="-5" width="6.5" height="5" rx="2"/>';
+  const shadow = behind ? '' : '<ellipse cx="0" cy="0" rx="12" ry="3.2" fill="var(--shadow)"/>';
+  return `${shadow}${feet}${arms}<rect class="bodyfill" x="-10" y="-31" width="20" height="23" rx="7"/><g transform="translate(0,-19)">${ROLE_MARK[role]}</g>
+    <path d="M0 -45V-50" stroke="var(--muted)" stroke-width="1"/><circle cx="0" cy="-51" r="2.2" fill="${lampFill}"/>
+    <rect class="headfill" x="-9.5" y="-45" width="19" height="15" rx="6"/><rect class="visor" x="-7" y="-42" width="14" height="9" rx="4"/>${eyes}${prop}${item ? itemSVG(item, pose === 'readitem' ? [0, -17] : [0, -16], .9) : ''}`;
+}
+function itemSVG(type, [x, y], sc = 1) {
+  const g = {
+    brief: '<path d="M-7 -4 H-2 L0 -6 H7 V5 H-7Z" fill="var(--paper)" stroke="var(--ink)" stroke-width=".7"/><path d="M-4 0H4M-4 2.5H2" stroke="var(--ink)" stroke-width=".7"/>',
+    review: '<rect x="-5.5" y="-7" width="11" height="14" rx="1" fill="var(--paper)" stroke="var(--ink)" stroke-width=".7"/><path d="M-3 -2.5 L-1.8 -1.3 L0.5 -4M-3 2.5 L-1.8 3.7 L0.5 1" fill="none" stroke="var(--green)" stroke-width="1"/>',
+    map: '<path d="M-8 -5 L-3 -7 L3 -5 L8 -7 V5 L3 7 L-3 5 L-8 7Z" fill="var(--paper)" stroke="var(--ink)" stroke-width=".7"/><path d="M-3 -7V5M3 -5V7" stroke="var(--ink)" stroke-width=".5"/><circle cx="1" cy="-0.5" r="1.4" fill="var(--blue)"/>',
+    folder: '<path d="M-7 -4 H-2 L0 -6 H7 V5 H-7Z" fill="var(--furn2)" stroke="var(--muted)" stroke-width=".7"/>',
+  }[type];
+  return `<g transform="translate(${x},${y}) scale(${sc})">${g}</g>`;
+}
+function capSVG(text, kind) {
+  const w = Math.max(40, text.length * 5.3 + 22), wait = kind === 'wait';
+  return `<rect class="capbg ${wait ? 'wait' : ''}" x="${-w / 2}" y="-12" width="${w}" height="19" rx="9.5"/><circle class="capdot ${wait ? 'wait' : ''}" cx="${-w / 2 + 10}" cy="-2.5" r="2.6"/><text class="captext" x="${-w / 2 + 18}" y="1">${text}</text><path d="M-4 7 L0 11 L4 7Z" fill="var(--surface)" stroke="var(--line)"/><path d="M-3 6.6H3" stroke="var(--surface)" stroke-width="2"/>`;
+}
+
+/* ---------- Stage engine ---------- */
+function buildKF(sx, sy, ops) {
+  const kf = [{ t: 0, x: sx, y: sy }];
+  for (const op of ops) {
+    const a = kf[kf.length - 1];
+    Object.assign(a, { pose: op.pose || (op.go ? 'walk' : 'rest'), st: op.st || null, cap: op.cap || null, kind: op.kind || null, bubble: op.bubble || null, item: op.item || null, face: op.face || 1 });
+    let [nx, ny] = op.go || [a.x, a.y];
+    const dur = op.dur ?? Math.hypot(nx - a.x, ny - a.y) / 120;
+    kf.push({ t: a.t + dur, x: nx, y: ny });
+  }
+  Object.assign(kf[kf.length - 1], { pose: 'walk' });
+  return kf;
+}
+function sample(kf, t) {
+  const end = kf[kf.length - 1].t;
+  if (t < 0 || t >= end) return null;
+  let i = 0; while (i < kf.length - 2 && kf[i + 1].t <= t) i++;
+  const a = kf[i], b = kf[i + 1], f = b.t === a.t ? 1 : (t - a.t) / (b.t - a.t);
+  return { ...a, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, alpha: Math.min(1, (t) / .45, (end - t) / .45), t };
+}
+class Stage {
+  constructor(svg, p, ents, { loop = 0, dur = 0 } = {}) { Object.assign(this, { svg, p, ents, loop, dur, key: '', visible: true }); this.layer = svg.querySelector(`#${p}-bots`); this.build(); }
+  build() {
+    this.layer.innerHTML = '';
+    this.ents.forEach((e) => { e.g = document.createElementNS(NS, 'g'); e.g.innerHTML = '<g class="b"></g><g class="c"></g>'; e.g.style.opacity = 0; e.k = ''; e.ck = ''; this.layer.appendChild(e.g); });
+  }
+  frame(time) {
+    const react = [];
+    for (const e of this.ents) {
+      const s = sample(e.kf, time - (e.delay || 0));
+      if (!s) { e.g.style.opacity = 0; continue; }
+      const sc = e.scale || 1, bob = s.pose === 'walk' ? -Math.abs(Math.sin(time * 9)) * 1.6 : 0;
+      const behind = s.st === 'desk' || s.st === 'console' || e.behind;
+      const lamp = s.kind === 'wait' ? 'amber' : 'off';
+      const key = [s.pose, e.role, lamp, behind, s.item, s.face].join('|');
+      const b = e.g.firstChild;
+      if (key !== e.k) { b.innerHTML = botSVG({ pose: s.pose, role: e.role, lamp, behind, item: s.item }); e.k = key; }
+      b.setAttribute('transform', `translate(${s.x.toFixed(1)},${(s.y + bob).toFixed(1)}) scale(${s.face * sc},${sc})`);
+      const c = e.g.lastChild, ck = (s.cap || '') + '|' + s.kind;
+      if (ck !== e.ck) { c.innerHTML = s.cap ? capSVG(s.cap, s.kind) : ''; e.ck = ck; }
+      c.setAttribute('transform', `translate(${s.x.toFixed(1)},${(s.y - 62 * sc).toFixed(1)})`);
+      e.g.style.opacity = s.alpha.toFixed(2);
+      if (s.st && e.room) react.push(`${this.p}-${e.room}-${s.st}`);
+    }
+    const rk = react.join();
+    if (rk !== this.key) {
+      this.svg.querySelectorAll('.st.react').forEach((n) => n.classList.remove('react'));
+      react.forEach((id) => this.svg.querySelector(`[data-st="${id}"]`)?.classList.add('react'));
+      this.key = rk;
+    }
+  }
+  tick(now) { const t = this.loop ? ((now / 1000) % (this.dur + this.loop)) : now / 1000; this.frame(t); }
+}
+
+/* ---------- Scenarios in the main plan ---------- */
+function roomJob(room, steps, { delay = 0, role, wait } = {}) {
+  const ops = [{ go: [room.doorX, LANE] }, { go: [room.doorX, room.doorY] }];
+  steps.forEach(([st, cap, dur]) => { ops.push({ go: stand(room, st) }); ops.push({ st, pose: POSE_AT[st], cap, dur }); });
+  if (wait) { ops.push({ go: stand(room, 'desk') }); ops.push({ st: 'desk', pose: 'rest', cap: wait, kind: 'wait', dur: 7 }); }
+  ops.push({ go: [room.doorX, room.doorY] }, { go: [room.doorX, LANE] }, { go: ENTRY });
+  const kf = buildKF(ENTRY[0], ENTRY[1], ops);
+  return { kf, delay, role, room: room.id };
+}
+const REFINE = [['shelf', 'Reading brief.md', 2.3], ['board', 'Searching useStoreFinder', 2.3], ['desk', 'Editing po-questions.md', 2.5], ['console', 'Running git fetch', 2.1], ['desk', 'Writing grill-log.md', 2.2]];
+const PLAIN = [['shelf', 'Reading CLAUDE.md', 2.4], ['console', 'Running git status', 2.2], ['desk', 'Writing reply', 2.6]];
+const SCEN = {
+  refine: { note: 'A /refine-story chat: the Brommie arrives at the door, walks to the Refinement Studio and uses its shelf, board, desk and console in turn. It stays in the room. The station in use lights up, and the desk shows a dashed draft outline while it writes. Afterwards it walks back and leaves by the same door.', ents: () => [roomJob(ROOM.refine, REFINE, { role: 'analyst' })] },
+  plain: { note: 'A chat with no slash skill goes to the General room and stays there. Today it lands in the Wiki Library.', ents: () => [roomJob(ROOM.general, PLAIN, { role: 'liaison' })] },
+  both: { note: 'Two chats at once: each Brommie has its own caption, and each room lights only its own station.', ents: () => [roomJob(ROOM.refine, REFINE, { role: 'analyst' }), roomJob(ROOM.general, PLAIN, { role: 'liaison', delay: 2 })] },
+  waiting: { note: 'A chat that needs you stays at its own desk. The lamp turns amber and the caption becomes a short amber-edged bubble. No walking to a window, no waving.', ents: () => [roomJob(ROOM.refine, REFINE.slice(0, 3), { role: 'analyst', wait: 'Waiting: approve git fetch' })] },
+  empty: { note: 'Nothing running means an empty office. There is no resting Brommie by the door.', ents: () => [] },
+};
+const planSvg = $('#plan'); planSvg.innerHTML = planSVG('m');
+let stage = null;
+function setScenario(id) {
+  document.querySelectorAll('#scenarios button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sc === id));
+  $('#scNote').textContent = SCEN[id].note;
+  const ents = SCEN[id].ents();
+  const dur = Math.max(0, ...ents.map((e) => (e.delay || 0) + e.kf[e.kf.length - 1].t));
+  stage = new Stage(planSvg, 'm', ents, { loop: 1.6, dur });
+  if (reduced || id === 'empty') { stage.frame(id === 'waiting' ? 12 : 16); if (!reduced) stage.loop = 0; stage.static = true; if (id === 'empty') stage.frame(0); }
+  if (id === 'both' && reduced) stage.frame(15);
+  return stage;
+}
+document.getElementById('scenarios').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setScenario(b.dataset.sc); });
+
+/* ---------- Static palette panes ---------- */
+function pinned(room, st, cap, role) { const [x, y] = stand(room, st); return { kf: [{ t: 0, x, y, pose: POSE_AT[st], st, cap, face: 1 }, { t: 100, x, y }], role, room: room.id }; }
+function staticPane(id) {
+  const svg = $(id); svg.innerHTML = planSVG(id.slice(1));
+  const s = new Stage(svg, id.slice(1), [pinned(ROOM.refine, 'desk', 'Editing po-questions.md', 'analyst'), pinned(ROOM.general, 'console', 'Running git status', 'liaison'), pinned(ROOM.security, 'shelf', 'Reading report.json', 'navigator')], {});
+  s.frame(5); return s;
+}
+staticPane('#palDark'); staticPane('#palLight');
+const SW = [['Base', ['--hall', '--floor', '--wall', '--furn', '--wood', '--paper']], ['Identity', ['--blue', '--blue-text']], ['State only', ['--green', '--amber', '--red']], ['Severity, neutral', ['--sev1', '--sev2', '--sev3']]];
+for (const [id, name] of [['#swDark', 'dark'], ['#swLight', 'light']]) {
+  const el = $(id); el.innerHTML = SW.map(([g, vs]) => `<div class="sw-group">${g}</div>` + vs.map((v) => `<div class="sw"><b style="background:var(${v})"></b>${v.slice(2)}</div>`).join('')).join('');
+}
+$('#roleRow').innerHTML = `<rect width="700" height="150" fill="var(--floor)"/>` + [['liaison', 'liaison'], ['analyst', 'analyst'], ['navigator', 'navigator'], ['auditor', 'auditor'], ['cartographer', 'cartographer']].map(([r, n], i) => `<g transform="translate(${70 + i * 140},112) scale(1.7)">${botSVG({ role: r })}</g><text x="${70 + i * 140}" y="142" text-anchor="middle" fill="var(--text2)" font-size="11" font-family="var(--font-sans)">${n}</text>`).join('');
+
+/* ---------- Security Lab detail ---------- */
+function caseFile(x, y, d) {
+  const total = d.p0 + d.p1 + d.p2 + d.p3, W = 188;
+  let bar = `<rect x="${x + 12}" y="${y + 56}" width="${W - 24}" height="11" rx="3" fill="var(--furn)" ${d.state === 'never' ? 'stroke="var(--sev3)" stroke-dasharray="3 2"' : ''}/>`;
+  if (total) { let cx = x + 12; [['p0', 'var(--red)'], ['p1', 'var(--sev1)'], ['p2', 'var(--sev2)'], ['p3', 'var(--sev3)']].forEach(([k, c]) => { const w = (W - 24) * d[k] / total; if (w > 0) { bar += `<rect class="${d.scan && k === 'p1' ? 'scanbar' : ''}" x="${cx}" y="${y + 56}" width="${w}" height="11" fill="${c}"/>`; cx += w; } }); }
+  const dim = d.state !== 'fresh';
+  return `<g class="cf ${d.open ? 'open' : ''}" opacity="${dim ? .5 : 1}">
+    <rect class="sheetup" x="${x + 8}" y="${y + 10}" width="${W - 16}" height="70" rx="3" fill="var(--paper)"/>
+    <path d="M${x} ${y + 22} V${y + 8} Q${x} ${y + 4} ${x + 4} ${y + 4} H${x + 56} L${x + 66} ${y + 14} H${x + W - 4} Q${x + W} ${y + 14} ${x + W} ${y + 18} V${y + 100} Q${x + W} ${y + 104} ${x + W - 4} ${y + 104} H${x + 4} Q${x} ${y + 104} ${x} ${y + 100}Z" fill="var(--furn2)" stroke="${d.state === 'never' ? 'var(--muted)' : 'var(--line)'}" stroke-width="1" ${d.state === 'never' ? 'stroke-dasharray="4 3"' : ''}/>
+    ${d.p0 ? `<circle cx="${x + W - 14}" cy="${y + 26}" r="4.5" fill="var(--red)"/>` : ''}
+    <text x="${x + 12}" y="${y + 33}" fill="var(--text)" font-size="11.5" font-family="var(--font-mono)" font-weight="600">${d.repo}</text>
+    <text x="${x + 12}" y="${y + 48}" fill="var(--text2)" font-size="10.5" font-family="var(--font-sans)">${d.when}</text>${bar}
+    <text x="${x + 12}" y="${y + 84}" fill="var(--text2)" font-size="10.5" font-family="var(--font-mono)">${total ? `P0 ${d.p0}  P1 ${d.p1}  P2 ${d.p2}  P3 ${d.p3}` : 'no findings recorded'}</text>
+    <text x="${x + 12}" y="${y + 98}" fill="var(--muted)" font-size="10.5" font-family="var(--font-sans)">${d.units}</text></g>`;
+}
+function drawSecurity(scan) {
+  const files = [
+    { repo: 'brompton-vsf', when: scan ? 'scan running now' : 'scanned 3 days ago', state: 'fresh', p0: 2, p1: 5, p2: 9, p3: 14, units: '4 fix units', open: scan, scan },
+    { repo: 'brompton-cornerstone', when: 'scanned 38 days ago (stale)', state: 'stale', p0: 0, p1: 3, p2: 6, p3: 8, units: '2 fix units' },
+    { repo: 'brompton-integrations', when: 'never scanned', state: 'never', p0: 0, p1: 0, p2: 0, p3: 0, units: 'no fix units' },
+  ];
+  $('#secSvg').innerHTML = `<rect width="700" height="300" fill="var(--floor)"/><rect x="0" y="0" width="700" height="20" fill="var(--wall)" opacity=".5"/>
+    <g class="plate"><rect x="16" y="30" width="86" height="15" rx="7.5"/><text x="24" y="40.5">Security Lab</text></g>
+    ${box(16, 110, 668, 134, 'var(--furn)', 10)}
+    ${files.map((f, i) => caseFile(30 + i * 222, 126, f)).join('')}
+    <g transform="translate(350,110) scale(1.2)">${scan ? botSVG({ pose: 'run', role: 'navigator', behind: true }) : ''}</g>
+    ${scan ? `<g transform="translate(350,34)">${capSVG('Running sec-baseline', 'step')}</g>` : ''}
+    <g font-size="10.5" font-family="var(--font-sans)" fill="var(--text2)"><rect x="20" y="262" width="10" height="10" fill="var(--red)"/><text x="36" y="271">P0, the only red</text><rect x="150" y="262" width="10" height="10" fill="var(--sev1)"/><rect x="164" y="262" width="10" height="10" fill="var(--sev2)"/><rect x="178" y="262" width="10" height="10" fill="var(--sev3)"/><text x="194" y="271">P1, P2, P3 in neutral greys</text><text x="470" y="271">Dimmed: stale or missing scan.</text></g>`;
+}
+drawSecurity(false);
+$('#scanBtn').addEventListener('click', (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? 'Hide the running scan' : 'Show a scan running'; drawSecurity(on); });
+
+/* ---------- General room detail ---------- */
+function drawGeneral(mode) {
+  const wait = mode === 'wait';
+  const cols = [['Yesterday', ['Refined a story', 'Wrote PO notes', 'Merged a PR']], ['Today', ['Technical analysis', 'Review the PR']], ['Blockers', ['Waiting on PO']], ['Questions', ['Which market?', 'API fallback?']]];
+  const board = cols.map(([h, ls], i) => `<text x="${64 + i * 84}" y="62" fill="var(--text2)" font-size="10.5" font-weight="600" font-family="var(--font-sans)">${h}</text><rect x="${64 + i * 84}" y="67" width="${h === 'Today' ? 34 : 24}" height="1.6" fill="${h === 'Today' ? 'var(--blue-text)' : 'var(--line)'}"/>` + ls.map((l, j) => `<text x="${64 + i * 84}" y="${86 + j * 15}" fill="var(--muted)" font-size="8.5" font-family="var(--font-sans)">${l}</text>`).join('')).join('');
+  $('#genSvg').innerHTML = `<rect width="700" height="260" fill="var(--floor)"/><rect x="0" y="0" width="700" height="14" fill="var(--wall)" opacity=".55"/>
+    <rect x="496" y="0" width="40" height="14" fill="var(--hall)"/>
+    <g class="plate"><rect x="16" y="226" width="62" height="15" rx="7.5"/><text x="24" y="236.5">General</text></g>
+    <rect x="44" y="30" width="352" height="96" rx="3" fill="var(--furn)" stroke="var(--wall)"/><text x="52" y="46" fill="var(--text)" font-size="11" font-weight="600" font-family="var(--font-sans)">Stand-up board</text>${board}
+    ${shelfArt(1, 450, 28).replace(/width="68"/, 'width="68"')}
+    <g transform="translate(0,0)">${box(380, 188, 280, 20, 'var(--furn2)', 8)}${[0, 1].map((i) => `<rect x="${400 + i * 60}" y="${190}" width="40" height="12" fill="var(--paper)" opacity="${.92 - i * .3}"/>`).join('')}</g>
+    <g transform="translate(520,190) scale(1.55)">${botSVG({ pose: wait ? 'rest' : 'write', role: 'liaison', behind: true, lamp: wait ? 'amber' : 'off' })}</g>
+    <g transform="translate(520,${190 - 62 * 1.55})">${capSVG(wait ? 'Waiting: approve git fetch' : 'Writing reply', wait ? 'wait' : 'step')}</g>`;
+}
+drawGeneral('work');
+$('#genCtl').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#genCtl button').forEach((x) => x.setAttribute('aria-pressed', x === b)); drawGeneral(b.dataset.g); });
+
+/* ---------- Pose cards ---------- */
+const POSES = [
+  ['read', 'Read', 'Read tool', 'shelf', ROOM.library, '110 0 110 96', 'Reading brief.md', 'The book being read lights up.'],
+  ['search', 'Search', 'Grep, Glob, WebSearch', 'board', ROOM.refine, '-6 0 110 96', 'Searching useStoreFinder', 'The board lights up.'],
+  ['write', 'Write', 'Edit, Write', 'desk', ROOM.refine, '16 80 110 96', 'Editing po-questions.md', 'The sheet shows a dashed draft outline.'],
+  ['run', 'Run', 'Bash, scripts', 'console', ROOM.workshop, '100 90 110 96', 'Running git fetch', 'The console screen lights up.'],
+  ['rest', 'Rest', 'between steps, waiting', 'desk', ROOM.refine, '16 80 110 96', 'Between steps', 'Lamp stays off; amber only if it needs you.'],
+];
+$('#poseCards').innerHTML = POSES.map(([pose, title, tool, st, room, vb, cap, react], i) => {
+  const [bx, by] = S[st];
+  return `<div class="card"><svg viewBox="${vb}" id="pc${i}"><g id="pcr${i}"></g></svg><div class="cap"><strong>${title}</strong>${tool}<br><code>${st === 'desk' ? 'main surface' : st === 'shelf' ? 'reading shelf' : st}</code><br>${react}</div></div>`;
+}).join('');
+POSES.forEach(([pose, , , st, room, vb, cap], i) => {
+  const r = { ...room, rx: 0, ry: 0 }, host = $(`#pcr${i}`);
+  host.innerHTML = `<rect x="-10" y="-10" width="240" height="240" fill="var(--floor)"/>` + roomSVG(r, `pc${i}`).replace(/<g class="plate">.*?<\/g>/s, '');
+  host.querySelectorAll('.st').forEach((n) => { if (n.dataset.st.endsWith('-' + st) && pose !== 'rest') n.classList.add('react'); });
+  const [x, y] = S[st], lamp = 'off';
+  const g = document.createElementNS(NS, 'g');
+  g.innerHTML = `<g transform="translate(${x},${y})">${botSVG({ pose, role: 'analyst', behind: st === 'desk' || st === 'console', lamp })}</g>`;
+  host.appendChild(g);
+});
+
+/* ---------- Handover ---------- */
+const ITEMS = { brief: ['brief folder', 'Reading brief folder'], review: ['review sheet', 'Reading review sheet'], map: ['map', 'Reading code map'], folder: ['folder', 'Reading result'] };
+let item = 'brief', hoStage = null;
+function buildHandover() {
+  const svg = $('#hoSvg');
+  svg.innerHTML = `<rect width="700" height="260" fill="var(--floor)"/><rect x="0" y="0" width="700" height="14" fill="var(--wall)" opacity=".55"/>
+    <rect x="0" y="198" width="16" height="44" fill="var(--wood)"/><g class="plate"><rect x="22" y="236" width="60" height="15" rx="7.5"/><text x="30" y="246.5">Entrance</text></g>
+    ${box(380, 170, 220, 20, 'var(--furn2)', 8)}<rect x="400" y="172" width="44" height="12" fill="var(--paper)" opacity=".9"/><g id="ho-bots"></g>`;
+  const lead = { x: 470, y: 172 }, hx = 418, hy = 214;
+  const helper = buildKF(30, hy, [
+    { go: [hx, hy], dur: 3 }, { pose: 'give', item, dur: .9, face: 1 }, { pose: 'give', dur: .6 }, { pose: 'stand', bubble: 1, dur: 1.2 }, { go: [30, hy], dur: 3.2 },
+  ]);
+  const leadKF = buildKF(lead.x, lead.y, [
+    { pose: 'write', cap: 'Writing brief.md', dur: 3.9, st: 'desk' }, { pose: 'take', cap: null, dur: .6, face: 1 }, { pose: 'take', cap: 'Thanks!', dur: 1.2, face: 1 }, { pose: 'readitem', item, cap: ITEMS[item][1], dur: 2.3, face: 1 }, { pose: 'write', cap: 'Writing brief.md', dur: 1.6, st: 'desk' },
+  ]);
+  leadKF[leadKF.length - 1].t += 0; // lead stays; fade handled by loop
+  const ents = [
+    { kf: helper, role: 'navigator', scale: 1, behind: false, room: null },
+    { kf: leadKF, role: 'analyst', scale: 1.5, behind: true, room: null },
+  ];
+  // The lead should not fade at the end of its script: extend it so alpha is 1 until the loop restarts.
+  const total = helper[helper.length - 1].t;
+  leadKF.push({ t: total + 1.5, x: lead.x, y: lead.y, pose: 'walk' });
+  hoStage = new Stage(svg, 'ho', ents, { loop: 1.4, dur: total });
+  // flying item layer
+  hoStage.extra = document.createElementNS(NS, 'g'); svg.appendChild(hoStage.extra);
+  hoStage.tick = function (now) {
+    const t = reduced ? 6.2 : (now / 1000) % (this.dur + this.loop);
+    this.frame(t);
+    let it = '';
+    if (t >= 3 && t < 3.9) it = itemSVG(item, [hx + 20, hy - 19], 1.2); // held out by the helper
+    else if (t >= 3.9 && t < 4.5) { const f = (t - 3.9) / .6; it = itemSVG(item, [hx + 20 + (lead.x - 30 - hx - 20) * f, hy - 19 + (lead.y - 33 - hy + 19) * f - Math.sin(f * Math.PI) * 10], 1.2); }
+    this.extra.innerHTML = it;
+  };
+}
+$('#itemCtl').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'replay') { buildHandover(); return; } item = b.dataset.item; document.querySelectorAll('#itemCtl button[data-item]').forEach((x) => x.setAttribute('aria-pressed', x === b)); buildHandover(); });
+buildHandover();
+
+/* ---------- Theme and loop ---------- */
+$('#themeBtn').addEventListener('click', (e) => { const light = document.documentElement.dataset.theme !== 'light'; document.documentElement.dataset.theme = light ? 'light' : 'dark'; e.currentTarget.setAttribute('aria-pressed', light); e.currentTarget.textContent = light ? 'Dark theme' : 'Light theme'; });
+setScenario('refine');
+const live = new Map([[planSvg, () => stage], [$('#hoSvg'), () => hoStage]]);
+const seen = new Map();
+const io = new IntersectionObserver((es) => es.forEach((en) => seen.set(en.target, en.isIntersecting)), { rootMargin: '80px' });
+live.forEach((_, el) => io.observe(el));
+const t0 = performance.now();
+function loop(now) {
+  const el = now - t0;
+  live.forEach((get, node) => { const s = get(); if (s && seen.get(node) !== false) { if (s.static) return; s.tick(el); } });
+  if (!reduced) requestAnimationFrame(loop);
+}
+if (reduced) { stage.frame(16); hoStage.tick(0); } else requestAnimationFrame(loop);
+window.__officeV2 = { setScenario, get stage() { return stage; }, ROOM };
+</script>
+</body>
+</html>
