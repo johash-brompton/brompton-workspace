@@ -1,5 +1,7 @@
 # DASH-1 plan: Agent Office view in the dashboard
 
+> **Moved to DASH-5 (2026-11-24)**: the unbuilt Phases 8, 9, 10, 12 and 13 run as DASH-5 Phase 6, and Phase 7's performance items and decision D6 (robot pods hidden on the Office tab) run as DASH-5 Phase 2. This file stays the detailed checklist for those phases. Phase 11 (Jira and GitHub counters) is deferred until after the DASH-5 exit test. See `.scratch/work/DASH-5/plan.md`.
+
 > **Redesign v2 (agreed 2026-11-13, nothing built yet)**: after using the Phase 6 Office the developer asked for a calmer, more meaningful office: one entrance, no idle Brommie, a General room, neutral colours, Jira and GitHub counters, hands-on room actions and subagent handovers. These are Phases 8 to 13 below. They replace Phase 4, and Phase 7 now runs last. Next: Phase 8 (mockup first). The chat panel overlay is a separate ticket, `DASH-2`.
 > **Status**: Phase 6 done (live agents, approved by the developer 2026-11-13; PR #70): each live chat or bot run is a Brommie in its skill's room, subagents are small helpers, a waiting chat stands at the front glass, and hover and click show and follow a session. The guard-denial spike said no (D8), so there is no red Workshop door. Phase 5 done (PR #67, #68). Phase 3 holds 60 fps; 120 fps is still the developer's call (session log, Phase 3b). Next: Phase 4 (mockup first) or Phase 7; D1 and D6 can be decided now.
 > **Where the work happens**: the workspace repo (`dashboard/`), in IDE chats on a `workflow/dash-1-<phase>` branch cut from an up-to-date `main`, one PR per phase, `npm test` green before merge (AGENTS.md §5, workspace-repo rules). This is not `/implement-ticket` work: that skill is for the product repositories.
@@ -167,7 +169,7 @@ Goal: real sessions walk the office: each live chat is a Brommie, and subagents 
 
 Why: the developer watches the Office most of the day and found the Phase 6 version too playful and not meaningful enough. The rooms were organised by activity with decorative props, every room had its own saturated hue, a stand-in Brommie rested in the Lounge, and a chat with no slash skill always landed in the Library. The agreed direction (decisions D9 to D16 below) is a calm studio where each room shows what it produces. Each phase ships on its own, on a `workflow/dash-1-<phase>` branch, with its own PR. Phases 9 onwards change what a person sees, so each starts from the approved Phase 8 mockup.
 
-### Phase 8: Mockup v2 (status: `todo`; no app code)
+### Phase 8: Mockup v2 (status: `done`; mockup approved by the developer 2026-11-24 at DASH-5/mockup/agent-office-v2.html)
 Goal: settle the look before any code changes, in one mockup the developer can react to.
 - [ ] Copy `mockup/agent-office.html` to `mockup/agent-office-v2.html` and keep the old one as is.
 - [ ] **Palette**: neutral architectural base (warm greys, light wood or stone) in both themes, Brompton Blue as the only identity accent, red, amber and green used only for state (D9). Show dark and light.
@@ -232,9 +234,9 @@ Goal: a helper's finished work is visibly handed to its lead, who acknowledges i
 | D10 | How many entrances, and where? | One, at the end of the corridor. Brommies enter and leave through it. Which end, left or right, is a mockup choice. | decided 2026-11-13; end side open (Phase 8) |
 | D11 | What happens to the Lounge and the idle Brommie? | The Lounge becomes the General room. No idle Brommie; an empty office is fine. A waiting Brommie stays at its desk with the amber lamp. | decided by the developer, 2026-11-13 |
 | D12 | Jira and GitHub: rooms or counters? | Counters in the entrance hall that show only what needs the developer's action, with a "last read at" stamp. Read-only. | decided by the developer, 2026-11-13 |
-| D13 | What does a Brommie look like in the Office once role colours are gone? | Brompton Blue plus a small role mark. The robot pods elsewhere keep their role colours. | proposed; confirm in Phase 8 |
-| D14 | Security Lab content? | One case file per repository with a severity bar; dimmed when stale or never scanned; red only for P0. No racks, LEDs or scanner arch. | proposed; confirm in Phase 8 |
-| D15 | How do Brommies use a room? | A few hand poses (read, write, run, search) at fixed stations, driven by the tool in flight. A Brommie stays in its room; tool activity never moves it. | decided in principle; developer confirms the poses in Phase 8 |
+| D13 | What does a Brommie look like in the Office once role colours are gone? | Brompton Blue plus a small role mark. The robot pods elsewhere keep their role colours. | decided by the developer, 2026-11-24 (mockup approved) |
+| D14 | Security Lab content? | One case file per repository with a severity bar; dimmed when stale or never scanned; red only for P0. No racks, LEDs or scanner arch. | decided by the developer, 2026-11-24 (mockup approved) |
+| D15 | How do Brommies use a room? | A few hand poses (read, write, run, search) at fixed stations, driven by the tool in flight. A Brommie stays in its room; tool activity never moves it. | decided by the developer, 2026-11-24: five poses (read, write, run, search, rest) at four stations (mockup approved) |
 | D16 | How are subagent results handed over? | The helper hands a small item typed by subagent type to its lead, who thanks it, reads and moves on; the helper leaves by the entrance. Never typed by content. | decided by the developer, 2026-11-13 |
 | D17 | Do actions change what the room shows? | Yes: a read highlights what is being read, a write shows the artifact as a draft. Boards to react are listed per room before Phase 12. | decided by the developer, 2026-11-13 |
 
