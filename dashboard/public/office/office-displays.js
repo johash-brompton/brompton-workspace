@@ -41,9 +41,10 @@ export function screenBg(g, w, h, title, count, accent = UI.blue) {
   }
 }
 
-export function ticketChip(g, x, y, w, h, t, { accent = UI.blue, sub = true, hit } = {}) {
+export function ticketChip(g, x, y, w, h, t, { accent = UI.blue, sub = true, hit, focused = false } = {}) {
   hit?.(x, y, w, h, { ticket: t.id });
-  roundRect(g, x, y, w, h, h * 0.18, 'rgba(255,255,255,0.045)', 'rgba(255,255,255,0.08)');
+  roundRect(g, x, y, w, h, h * 0.18, focused ? 'rgba(142,166,255,0.16)' : 'rgba(255,255,255,0.045)', 'rgba(255,255,255,0.08)');
+  if (focused) { g.save(); g.strokeStyle = UI.blue; g.lineWidth = Math.max(3, h * 0.06); g.beginPath(); g.roundRect(x, y, w, h, h * 0.18); g.stroke(); g.restore(); } // a Brommie is working on this ticket
   g.fillStyle = accent; g.fillRect(x, y + h * 0.18, 4, h * 0.64);
   g.font = F(600, h * 0.34, true); g.fillStyle = '#f2f4f7';
   g.fillText(t.id, x + h * 0.25, y + h * (sub ? 0.42 : 0.62));
