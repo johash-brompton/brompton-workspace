@@ -1519,3 +1519,35 @@ test('the prompt counts live in the usage file beside the session records and su
   assert.deepEqual(again.promptsOn('2026-01-01'), { prompts: 0, hookAsks: 0, byTool: {}, byReason: {} });
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('the history route carries today\'s approval prompt count for the History panel', async () => {
+  const usage = createSessionUsageStore();
+  const day = new Date(Date.now()).toLocaleDateString('en-CA');
+  usage.countPrompt({ day, tool: 'Write', reason: 'other' });
+  usage.countPrompt({ day, tool: 'Write', reason: 'hook' });
+  const { service } = makeService({ sessionUsage: usage, now: () => Date.now() });
+  await withServer(service, async ({ base }) => {
+    const res = await fetch(`${base}/api/chats/history`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.promptsToday.day, day);
+    assert.equal(body.promptsToday.prompts, 1);
+    assert.equal(body.promptsToday.hookAsks, 1);
+  });
+});
+
+test('the history route passes `until` on, so a reload reads only the earlier part of a resumed chat', async () => {
+  const first = '11111111-aaaa-bbbb-cccc-000000000001';
+  const engine = fakeEngine({ messages: [
+    { type: 'user', uuid: '00000000-aaaa-bbbb-cccc-000000000000', message: { content: 'old question' } },
+    { type: 'user', uuid: first, message: { content: 'live question' } },
+  ] });
+  const { service } = makeService({ engine });
+  await withServer(service, async ({ base }) => {
+    const whole = await (await fetch(`${base}/api/chats/history/${SESSION}`)).json();
+    assert.deepEqual(whole.events.map((e) => e.text), ['old question', 'live question']);
+    const cut = await (await fetch(`${base}/api/chats/history/${SESSION}?until=${first}`)).json();
+    assert.deepEqual(cut.events.map((e) => e.text), ['old question']);
+    assert.equal((await fetch(`${base}/api/chats/history/${SESSION}?until=bad%20id`)).status, 400);
+  });
+});

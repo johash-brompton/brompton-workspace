@@ -840,6 +840,57 @@ export function historyEvents(messages) {
   return events;
 }
 
+const AGENT_CALLS = new Set(['Agent', 'Task']);
+
+/**
+ * DASH-5 Phase 3: a helper's own steps read from its file on disk. The SDK stores each subagent apart from
+ * the main session and does not mark its messages with the lead's call, so the call id is put back here.
+ * Its first message is the prompt the lead sent, which the lead's Agent card already holds.
+ */
+export function subagentEvents(messages, toolUseId) {
+  const events = [];
+  for (const msg of messages || []) events.push(...mapSdkMessage({ ...msg, parent_tool_use_id: toolUseId }));
+  return events;
+}
+
+const firstPrompt = (messages) => {
+  const first = (messages || []).find((m) => m?.type === 'user');
+  return textOf(first?.message?.content).trim();
+};
+
+const lastWords = (messages) => {
+  for (let i = (messages || []).length - 1; i >= 0; i -= 1) {
+    const m = messages[i];
+    if (m?.type !== 'assistant') continue;
+    const text = textOf(m.message?.content).trim();
+    if (text) return text;
+  }
+  return '';
+};
+
+/**
+ * Adds the helpers to a past session's events. The SDK does not save its `task_*` messages (checked at 0.3.323),
+ * so each helper comes from the lead's Agent call plus the subagent file whose first message is that call's
+ * prompt (each file used once, in order). A past session has no helper still at work, so each one ends here:
+ * its report is its last words when the lead's result only said "Async agent launched".
+ */
+export function historyWithHelpers(events, subagents = []) {
+  const files = subagents.map((s) => ({ messages: s?.messages || [], used: false }));
+  const out = [...events];
+  const ends = [];
+  for (const ev of events) {
+    if (ev.type !== 'tool-use' || !AGENT_CALLS.has(ev.name) || !ev.toolUseId) continue;
+    const prompt = String(ev.input?.prompt || '').trim();
+    const file = files.find((f) => !f.used && firstPrompt(f.messages) === prompt);
+    if (file) {
+      file.used = true;
+      out.push(...subagentEvents(file.messages, ev.toolUseId));
+    }
+    ends.push({ type: 'subagent', phase: 'notification', taskId: null, toolUseId: ev.toolUseId, status: 'completed', report: file ? lastWords(file.messages) : '', parentToolUseId: null });
+  }
+  return [...out, ...ends];
+}
+
 function matchesQuery(info, query) {
   if (!query) return true;
   const hay = [info.summary, info.customTitle, info.firstPrompt, info.gitBranch, info.sessionId].filter(Boolean).join(' ').toLowerCase();
@@ -909,6 +960,10 @@ export function createChatService({
       updatedAt: chat.updatedAt,
       pending: [...chat.pending.values()].map((item) => item.event),
       lastSeq: chat.seq,
+      // DASH-5 Phase 3: the session whose earlier part the panel reads from disk after a reload.
+      resumedFrom: chat.resumedFrom || null,
+      // The uuid of the first message sent in this chat: a resumed chat's earlier part is the file up to it.
+      earlierUntil: chat.turns[0]?.uuid || null,
     };
   }
 
@@ -1446,11 +1501,27 @@ export function createChatService({
       });
   }
 
-  async function readHistory(sessionId) {
+  async function readHistory(sessionId, { until = null } = {}) {
     const id = String(sessionId || '');
     if (!/^[0-9a-f-]{8,64}$/i.test(id)) return { error: 'That session id is not valid.', status: 400 };
-    const messages = await engine.readSession(id, { dir: workspaceRoot });
-    return { sessionId: id, events: historyEvents(messages), status: 200 };
+    if (until && !/^[0-9a-f-]{8,64}$/i.test(String(until))) return { error: 'That message id is not valid.', status: 400 };
+    // A resumed chat carries on in the same file, so its own turns are cut off to show the earlier part alone.
+    const all = await engine.readSession(id, { dir: workspaceRoot });
+    const cut = until ? all.findIndex((m) => m?.uuid === until) : -1;
+    const messages = cut >= 0 ? all.slice(0, cut) : all;
+    const events = historyEvents(messages);
+    // DASH-5 Phase 3: the helpers' steps live in their own files. A file that cannot be read costs the tabs
+    // their steps, never the conversation, and the panel is told why.
+    if (typeof engine.listSubagents !== 'function' || typeof engine.readSubagent !== 'function') return { sessionId: id, events, status: 200 };
+    try {
+      const subagents = [];
+      for (const agentId of await engine.listSubagents(id, { dir: workspaceRoot })) {
+        subagents.push({ messages: await engine.readSubagent(id, agentId, { dir: workspaceRoot }) });
+      }
+      return { sessionId: id, events: historyWithHelpers(events, subagents), status: 200 };
+    } catch (err) {
+      return { sessionId: id, events: historyWithHelpers(events, []), warnings: [`The helpers' steps could not be read: ${err.message}`], status: 200 };
+    }
   }
 
   function stopAll() {

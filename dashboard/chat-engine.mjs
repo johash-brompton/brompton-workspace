@@ -98,6 +98,9 @@ export function engineFromSdk(sdk) {
     },
     listSessions: ({ dir }) => sdk.listSessions({ dir }),
     readSession: (sessionId, { dir }) => sdk.getSessionMessages(sessionId, { dir }),
+    // DASH-5 Phase 3: each subagent is saved apart from its session (agent-<id>.jsonl).
+    listSubagents: (sessionId, { dir }) => sdk.listSubagents(sessionId, { dir }),
+    readSubagent: (sessionId, agentId, { dir }) => sdk.getSubagentMessages(sessionId, agentId, { dir }),
   };
 }
 
@@ -112,6 +115,12 @@ export async function loadSdkEngine({ entry = SDK_ENTRY } = {}) {
       throw new Error(NOT_INSTALLED);
     },
     readSession: async () => {
+      throw new Error(NOT_INSTALLED);
+    },
+    listSubagents: async () => {
+      throw new Error(NOT_INSTALLED);
+    },
+    readSubagent: async () => {
       throw new Error(NOT_INSTALLED);
     },
   };

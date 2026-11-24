@@ -21,6 +21,7 @@ import '/api-token.js'; // signs every POST, whatever order the page loads modul
 import { renderMarkdown, escapeHtml } from './chat-markdown.js';
 import {
   createPanels, openPanel, closePanel, removePanel, focusPanel, movePanel, reorderPanel, renamePanel,
+  serializePanels, restorePanels, withEarlierHelpers, promptsLine,
   createTranscript, applyEvent, viewItems, dotState, toolSummary, toolDiff, diffCounts,
   filterCommands, mergeCommands, groupHistory, PANEL_DEFAULT,
   requestRisk, countdown, approvalKey, bubbleRequest, withSessionId, chatForAgent,
@@ -38,6 +39,7 @@ import { setCover } from './office-anchors.js';
 const host = document.getElementById('view-office');
 const HISTORY_ID = 'history';
 const SOLID_KEY = 'office-chat-solid';
+const LAYOUT_KEY = 'office-chat-layout'; // DASH-5 Phase 3: where each chat's panel was, kept in this browser
 // Skills with no task profile yet (DASH-3: /refine-story and /teach-me moved into the picker).
 const STARTERS = ['bearings', 'wiki-lint'];
 // Picker groups, in order. A profile's `group` picks one.
@@ -203,8 +205,39 @@ function renderTray() {
 
 // ---------- Panel lifecycle ----------
 
+// The layout is written only after boot has put the saved one back, or a reload would save over it.
+let layoutReady = false;
+let layoutTimer = 0;
+function saveLayout() {
+  if (!layoutReady || layoutTimer) return;
+  layoutTimer = setTimeout(() => {
+    layoutTimer = 0;
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(serializePanels(panels))); } catch { /* storage blocked or full */ }
+  }, 250);
+}
+function savedLayout() {
+  try { return JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); } catch { return null; }
+}
+
+/**
+ * A resumed chat's earlier part, read from the session on disk: its messages go above the live ones and its
+ * helpers join the tabs. A helper file that cannot be read still leaves the messages, with a note saying why.
+ */
+async function loadEarlier(c, sessionId, until = null) {
+  try {
+    const res = await api(`/api/chats/history/${sessionId}${until ? `?until=${encodeURIComponent(until)}` : ''}`);
+    c.history = res.events || [];
+    c.earlierWarning = (res.warnings || []).join(' ');
+    c.t = withEarlierHelpers(c.t, c.history.reduce(applyEvent, createTranscript()));
+  } catch (err) {
+    c.history = [];
+    c.earlierWarning = `The earlier messages could not be read: ${err.message}`;
+  }
+}
+
 function setPanels(next) {
   panels = next;
+  saveLayout();
   const drop = (id) => { const v = views.get(id); v.el.remove(); v.dock?.el.remove(); views.delete(id); };
   for (const [id, p] of Object.entries(panels.panels)) {
     if (p.open && !views.has(id)) buildPanel(id);
@@ -525,8 +558,16 @@ async function boot() {
       const c = trackChat(summary, { open: !summary.hidden });
       const { events } = await api(`/api/chats/${summary.id}/events`);
       for (const ev of events) c.t = applyEvent(c.t, ev);
+      if (summary.resumedFrom) await loadEarlier(c, summary.resumedFrom, summary.earlierUntil);
+    }
+    // DASH-5 Phase 3: the panels go back where they were. The server's hidden flag follows what is on screen.
+    panels = restorePanels(panels, savedLayout(), viewport());
+    for (const summary of data.chats || []) {
+      const open = panels.panels[summary.id]?.open;
+      if (summary.state !== 'stopped' && open !== undefined && open === Boolean(summary.hidden)) api(`/api/chats/${summary.id}/${open ? 'show' : 'hide'}`, { method: 'POST' }).catch(() => {});
     }
     setPanels(panels);
+    layoutReady = true;
     for (const id of views.keys()) schedule(id); // a draft opened before the profiles arrived redraws them
   } catch (err) {
     console.warn('[chat] could not list chats', err);
@@ -783,6 +824,7 @@ function chatBody(id, body) {
     if (c.history.length && !earlier) {
       earlier = h('div', { class: 'chat-earlier' });
       for (const item of viewItems(c.history.reduce(applyEvent, createTranscript()))) earlier.append(itemNode(item));
+      if (c.earlierWarning) earlier.append(h('div', { class: 'chat-note error', text: c.earlierWarning }));
       earlier.append(h('div', { class: 'chat-note muted', text: 'Resumed here. Earlier messages are above.' }));
       drawn.before(earlier);
     }
@@ -1560,15 +1602,18 @@ function draftBody(id, body) {
 function historyBody(body) {
   const input = h('input', { type: 'search', placeholder: 'Search past chats', 'aria-label': 'Search past chats' });
   const listEl = h('div', { class: 'chat-history-list' });
-  body.append(h('div', { class: 'chat-list-view' }, h('label', { class: 'chat-search' }, h('span', { 'aria-hidden': 'true', text: '⌕' }), input), listEl));
+  // DASH-5: the approval prompts that needed the developer today (the exit test's number).
+  const prompts = h('div', { class: 'chat-note muted', role: 'status' });
+  body.append(h('div', { class: 'chat-list-view' }, h('label', { class: 'chat-search' }, h('span', { 'aria-hidden': 'true', text: '⌕' }), input), prompts, listEl));
   let timer = 0;
   let seq = 0;
   const load = async () => {
     const mine = ++seq;
     listEl.replaceChildren(h('div', { class: 'chat-note muted', text: 'Loading…' }));
     try {
-      const { sessions } = await api(`/api/chats/history?limit=60&q=${encodeURIComponent(input.value.trim())}`);
+      const { sessions, promptsToday } = await api(`/api/chats/history?limit=60&q=${encodeURIComponent(input.value.trim())}`);
       if (mine !== seq) return;
+      prompts.textContent = promptsLine(promptsToday || status.promptsToday);
       listEl.replaceChildren();
       const groups = groupHistory(sessions);
       if (!groups.length) listEl.append(h('div', { class: 'chat-note muted', text: 'No chats match.' }));
@@ -1637,7 +1682,7 @@ async function resume(s) {
     const summary = res.chat || res.focus;
     const c = trackChat({ ...summary, title: summary.title || s.title }, { open: true });
     if (res.chat) {
-      try { c.history = (await api(`/api/chats/history/${s.sessionId}`)).events || []; } catch { c.history = []; }
+      await loadEarlier(c, s.sessionId);
     }
     if (views.has(summary.id)) { views.get(summary.id).el.remove(); views.delete(summary.id); }
     show(summary.id);
