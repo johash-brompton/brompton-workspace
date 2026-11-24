@@ -149,6 +149,11 @@
   background: var(--bg-surface); border: 1px solid var(--border-color); border-left: 3px solid var(--card-accent, var(--accent-primary));
   border-radius: var(--radius-md, 8px); padding: 8px 10px; box-shadow: var(--shadow-lg); font-size: 12px; color: var(--text-secondary);
 }
+#view-office .office-thanks {
+  position: absolute; z-index: 4; pointer-events: none; transform: translate(-50%, -100%);
+  background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 999px;
+  padding: 3px 10px; font-size: 12px; font-weight: 600; box-shadow: var(--shadow-lg); white-space: nowrap;
+}
 #view-office .office-agent-card b { display: block; color: var(--text-primary); font-size: 13px; }
 #view-office .office-agent-card .meta { font: 11px var(--font-mono); color: var(--text-muted); }
 #view-office .office-agent-card .status { margin-top: 4px; font-weight: 600; color: var(--text-primary); }
