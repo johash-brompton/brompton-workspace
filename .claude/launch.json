@@ -24,12 +24,55 @@
       "url": "http://uk.localhost:3000"
     },
     {
+      "name": "vsf-bs1400-channels",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": ["--cwd", "brompton-vsf-bs1400", "dev"],
+      "env": {
+        "NUXT_ENV_STORE_FINDER_ENABLED": "true",
+        "LOCALHOST_ISO_CODE": "GB",
+        "US_CHANNEL_HOST": "us.localhost:3000",
+        "UK_CHANNEL_HOST": "uk.localhost:3000",
+        "SG_CHANNEL_HOST": "sg.localhost:3000",
+        "FR_CHANNEL_HOST": "fr.localhost:3000",
+        "DE_CHANNEL_HOST": "de.localhost:3000",
+        "ES_CHANNEL_HOST": "es.localhost:3000",
+        "IT_CHANNEL_HOST": "it.localhost:3000",
+        "BE_CHANNEL_HOST": "be.localhost:3000",
+        "NL_CHANNEL_HOST": "nl.localhost:3000",
+        "GLOBAL_CHANNEL_HOST": "global.localhost:3000",
+        "JP_CHANNEL_HOST": "jp.localhost:3000",
+        "MIDDLEWARE_ALLOWED_ORIGINS": "http://localhost:3000,http://us.localhost:3000,http://uk.localhost:3000,http://sg.localhost:3000,http://fr.localhost:3000,http://de.localhost:3000,http://es.localhost:3000,http://it.localhost:3000,http://be.localhost:3000,http://nl.localhost:3000,http://global.localhost:3000,http://jp.localhost:3000"
+      },
+      "port": 3000,
+      "url": "http://uk.localhost:3000"
+    },
+    {
       "name": "vsf-gb",
       "runtimeExecutable": "yarn",
       "runtimeArgs": ["--cwd", "brompton-vsf", "dev"],
       "env": {
         "LOCALHOST_ISO_CODE": "GB",
         "NUXT_ENV_STORE_FINDER_ENABLED": "true"
+      },
+      "port": 3000
+    },
+    {
+      "name": "vsf-us",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": ["--cwd", "brompton-vsf", "dev"],
+      "env": {
+        "LOCALHOST_ISO_CODE": "US",
+        "NUXT_ENV_STORE_FINDER_ENABLED": "true"
+      },
+      "port": 3000
+    },
+    {
+      "name": "vsf-gb-store-finder-off",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": ["--cwd", "brompton-vsf", "dev"],
+      "env": {
+        "LOCALHOST_ISO_CODE": "GB",
+        "NUXT_ENV_STORE_FINDER_ENABLED": "false"
       },
       "port": 3000
     },
