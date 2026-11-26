@@ -4,14 +4,14 @@
   "title": "Request page: /find-a-store/test-ride layout and intro Mobile",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3801",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "DONE",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5ab9b7b6; branch feature/BS-3801-test-ride-page-shell @ aa6f7a5c",
   "requirementsSummary": {
     "total": 3,
     "green": 3,
@@ -19,21 +19,23 @@
   },
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": false,
-  "wikiStowed": false,
+  "wikiStowed": true,
   "implementationOrder": 4,
   "implementationPhase": "Wave 2: Core Request Route & Form Sections",
-  "dependsOn": [
-    "BS-3812"
-  ],
+  "dependsOn": [],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-11-18",
+  "lastUpdated": "2026-11-26",
   "jiraSync": {
-    "issueUpdated": "2026-11-11T07:41:40.656+0000",
+    "issueUpdated": "2026-11-26T04:11:49.994+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 3,
-    "lastCommentId": "471980",
-    "lastCommentAuthor": "David Tidy",
-    "lastCommentUpdated": "2026-11-04T08:36:52.871+0000",
+    "commentCount": 7,
+    "lastCommentId": "475643",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-11-26T04:11:42.499+0000",
+    "epicPrototypeUrls": [
+      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+    ],
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "c8967caedc0c",
@@ -42,8 +44,8 @@
       "storyNotes": "b8c3b02eb28f",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-11T17:13:17.334Z",
-    "lastCheckedAt": "2026-11-17T22:14:05.326Z",
+    "lastSyncedAt": "2026-11-26T08:05:49.736Z",
+    "lastCheckedAt": "2026-11-26T08:05:49.736Z",
     "stale": false,
     "pendingChanges": []
   },
@@ -51,19 +53,21 @@
     "brief": ".scratch/work/BS-3801/brief.md",
     "poQuestions": ".scratch/work/BS-3801/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-3801/jira-tech-analysis.md",
-    "prAndQaHandover": null,
+    "prAndQaHandover": ".scratch/work/BS-3801/pr-and-qa-handover.md",
     "agentTechSpec": ".scratch/work/BS-3801/agent-tech-spec.md",
     "implementationPlan": ".scratch/work/BS-3801/implementation-plan.json",
-    "grillLog": ".scratch/work/BS-3801/grill-log.md"
+    "grillLog": ".scratch/work/BS-3801/grill-log.md",
+    "manualTestChecklist": ".scratch/work/BS-3801/manual-test-checklist.json",
+    "reviewFindings": ".scratch/work/BS-3801/review-findings.md"
   },
   "devStoryPoints": {
-    "total": 3,
+    "total": 3.5,
     "tier": "M",
     "baseScopeSp": 2.5,
-    "uiAndSdkSp": 0,
+    "uiAndSdkSp": 0.5,
     "cmsAndExternalSp": 0.5,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "One new test-ride page, a sibling route, one Bloomreach image field that must bypass the shared sanitizer, and six copy keys read through BS-3812's reader, plus unit tests. Half a point above BS-3662 for that Bloomreach wiring. No Maps SDK and no write to the shared Find a Store results. Rechecked on 11 Nov 2026 when the copy moved to BS-3812's single testRideConfig group; the total stays 3.0.",
+    "rationale": "One new test-ride page, a sibling route, and the testRideFormConfig config group wired by the house pattern (type, store field, loader line with one sanitized field, mock), with six fields read with inline fallbacks and a picture that bypasses the shared sanitizer, plus unit tests. Half a point above BS-3662 for that Bloomreach wiring. No Maps SDK and no write to the shared Find a Store results. Rechecked on 11 Nov 2026 (copy moved to BS-3812) and 18 Nov 2026 (two passes on one draft PR); the total stayed 3.0. Rechecked on 22 Nov 2026 when BS-3812 turned out to be content-system work only: this story now adds the group wiring, and the shared reader, its logging, and the separate picture copy went away, so the total stays 3.0. Rechecked on 23 Nov 2026 after the senior review: the split, the full-width banner, the gutter padding, and four small test fixes add no new file and no new system, so the total stays 3.0. Rechecked on 25 Nov 2026 for the brand text styles (grill D11 to D14): five stylesheet rules restyled, two stylesheet tests with their mutants, and a browser check of fonts and hover at two widths add about two hours, so the styling factor moves to 0.5 and the total to 3.5.",
     "referenceTickets": [
       "BS-3662 (2.5 SP — Convert Login from popup to dedicated page: new page, new route above the catch-all, header change)",
       "BS-3679 (2.5 SP — Convert Account Creation from popup to dedicated page: same page-and-route shape)"
@@ -76,8 +80,8 @@
   "consumes": [
     {
       "contract": "BS-3812#C3",
-      "hash": "ef4fc36eb2bb",
-      "ackedAt": "2026-11-17"
+      "hash": "ee74837e845f",
+      "ackedAt": "2026-11-26"
     }
   ],
   "prototype": {
@@ -92,5 +96,10 @@
     "stale": false,
     "checkedAt": "2026-11-17T22:12:27.311Z",
     "pendingChanges": []
+  },
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-11-26",
+    "blockerCount": 0
   }
 }
