@@ -9,11 +9,11 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 # BS-3622: Change Storefront selector (Colleague Refinement Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **Status**: `BLOCKED_ON_PO` (2 GREEN / 1 RED Requirements)
+> **Status**: `READY_FOR_TECH_SPEC` (3 GREEN / 0 RED Requirements)
 > **Jira**: [`BS-3622`](https://brompton.atlassian.net/browse/BS-3622) | **Parent Epic**: none on the ticket
 > **Verified Codebase**: `brompton-vsf` branch `spike/node-22.23.4-vsf` @ `724f0182`, equal to `origin/dev` @ `724f0182` (`2026-10-27`). The selector files last changed on `2024-05-24` (`f1bfafac`) and `assets/storefronts/index.ts` on `2024-02-01` (`0c3f0f53`), so nothing has drifted.
 
-> **Process note**: Jira now shows BS-3622 as `50. PR Issued/Code Review` (since 4 Nov 2026), 4 SP, Dev Total SPs 2.5, with a Technical Analysis written on 15 Sep 2026. This brief is a late refinement pass. The one open point below has been open since Asitha's comment of 15 Sep 2026. On 4 Nov 2026 Asitha stopped waiting and built the list below without Global, so the open question now decides whether the pull request needs a Global row added.
+> **Process note**: Jira shows BS-3622 as `100. Released/Done` since 25 Nov 2026, in Website v25.43.0, after the pull request (brompton-vsf PR 1826) passed UAT. This brief was a late refinement pass. Its one open point, whether the dropdown lists Global, was answered by David Tidy on 23 Nov 2026: Global belongs in the list, and he will raise it as a separate backlog ticket because the release shipped the ten shopping storefronts without it.
 
 ---
 
@@ -73,7 +73,7 @@ const toggleCountrySelectorModal = () => {
 ### 2.1 Your 30-Second Pitch to the Team
 - **Point 1 (What already exists)**: The flag button, the open/close state in `useUiState`, the row markup, the link pattern, and 62 SVG flags already exist. Only the container changes from a modal to a dropdown.
 - **Point 2 (What we are changing surgically)**: Swap `SfBottomModal` for a positioned panel in `CountrySelector.vue`, add the arrow, drop the `watch` and `customFlags`, and shrink `availableStorefronts`. Everything else stays.
-- **Point 3 (What is blocked or needs PO confirmation)**: Product must confirm the list. The code has 11 storefronts, but Global has no shop and no row today. Asitha asked on 15 Sep 2026 and David Tidy has not replied. On 4 Nov 2026 Asitha went ahead with the 10 shopping storefronts and no Global row.
+- **Point 3 (What is blocked or needs PO confirmation)**: Nothing is blocked. The code has 11 storefronts and Global has no shop. Asitha shipped the 10 shopping storefronts, and on 23 Nov 2026 David Tidy said Global should be added too, through a backlog ticket of its own.
 
 ### 2.2 Why This Design Is the Simplest Surgical Path (Ponytail Ladder)
 - **What we reuse**: `useUiState.toggleCountrySelectorModal`, the existing GTM click event, the existing anchors and flag SVGs, and the `v-click-outside` directive already used in `Header.vue:2`.
@@ -82,7 +82,7 @@ const toggleCountrySelectorModal = () => {
 
 ### 2.3 Likely Questions in Refinement & Your Ready Answers
 1. **Q: *"Which countries stay in the list?"***
-   - **Your Answer**: *"The code has 11 storefronts. I have asked Product whether Global belongs in the list. The developer's pull request currently ships the 10 shopping storefronts with no Global row. Unless Product says otherwise, a visitor on the Global site has no way back to it from the dropdown, so the answer decides whether the pull request needs one more row."*
+   - **Your Answer**: *"The released dropdown lists the 10 storefronts where customers can buy. David Tidy confirmed on 23 Nov that Global should be there as well, with a squared-off globe image, and he is adding that as a separate backlog ticket. Until it ships, a visitor on the Global site has no way back to it from the dropdown."*
 2. **Q: *"Do the e2e tests break?"***
    - **Your Answer**: *"The Jest spec asserts one row per array entry and the circled badges for Hong Kong, Macao and Taiwan, so the badge test goes. The Playwright test `country-selector.spec.ts` is already `test.skip`, but its page objects look for the modal title and need an update when the test is revived."*
 3. **Q: *"Does the dropdown work on mobile and with the menu open?"***
@@ -100,7 +100,7 @@ const toggleCountrySelectorModal = () => {
 | # | Requested Behavior (Literal AC) | Current Codebase Reality | Technical Feasibility | Blast Radius & Shared Callers | Working Fallback / Recommendation | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **AC1** | "When they view the header they can see a flag with a downward facing arrow beside it" (v2 mockup: arrow on the right) | Flag only, no arrow (`CountrySelector.vue:3-14`) | Add an icon inside the existing `SfButton`; the button is fixed at `--brom-spacer-base` width in `CountrySelector.scss`, so widen it | `Header.vue:38` only; header spacing on all 11 storefronts and the mobile header | Add the arrow to the right of the flag and widen the button | `GREEN` |
-| **AC2** | "a finite list of only the current storefronts that are available with their name and flag", not scrolling unless a small mobile screen needs it | 63-entry array inside a full-screen modal (`assets/storefronts/index.ts`) | Easy once the list is known; 62 SVG flags exist under `icons/storefronts`, none named for Global | `availableStorefronts` is imported only by `CountrySelector.vue` and its spec; no other caller found | Show Belgium, France, Germany, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom and United States (the list Asitha chose on 4 Nov 2026). Add a Global row only if Product asks for one | `RED` |
+| **AC2** | "a finite list of only the current storefronts that are available with their name and flag", not scrolling unless a small mobile screen needs it | 63-entry array inside a full-screen modal (`assets/storefronts/index.ts`) | Easy once the list is known; 62 SVG flags exist under `icons/storefronts`, none named for Global | `availableStorefronts` is imported only by `CountrySelector.vue` and its spec; no other caller found | Released with Belgium, France, Germany, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom and United States. David Tidy confirmed Global on 23 Nov 2026 as a separate backlog ticket (decided by developer in sync, 26 Nov 2026) | `GREEN` |
 | **AC3** | "When they click the flag or country name in the drop down then they are taken to that country specific storefront" | Each row is an anchor to `https://<code>.brompton.com/` (UK uses `www`) | Already works; keep the anchors | Link hosts must still match live channel hosts, including the UK `www` host | Keep the existing `code` values for the kept rows | `GREEN` |
 
 ---
@@ -108,6 +108,8 @@ const toggleCountrySelectorModal = () => {
 ## 4. 3-Bucket Scenario Triage Summary
 
 ### Bucket A: Straightforward & Settled
+- **Global option answered (sync 26 Nov 2026)**: David Tidy (reporter) commented on 23 Nov 2026 (comment 474828) that the dropdown should also list Global with a squared-off globe image. He calls it very minor and says he will add a backlog ticket for it. The developer confirmed this answer on 26 Nov 2026 and noted that BS-3622 is already released (`100. Released/Done`, Website v25.43.0, 25 Nov 2026) with the ten shopping storefronts, so the Global row belongs to that follow-up ticket and BS-3622 needs no change.
+- **Acceptance Criteria and Story Notes flagged as edited (23 and 25 Nov 2026)**: The Jira changelog for those days records only status, assignee, label and fix version changes, and the criteria still read as the three scenarios in section 3. The alert came from the stored field fingerprint moving, not from a change to the wording, so no matrix row changes.
 - **Sync 7 Nov 2026 (Jira comments of 4 Nov)**: Asitha Navaratne, the developer and not the Product Owner, wrote that he is proceeding with the current active channels: UK, US, Singapore, France, Germany, Italy, Spain, Netherlands, Belgium and Japan. That is the ten shopping storefronts and leaves out Global. Kamil Stepien said a pull request would follow within minutes, and the ticket moved to `50. PR Issued/Code Review`. David Tidy has not replied, so this is a developer assumption and the Global row stays `RED`.
 - **Arrow position**: The Technical Analysis says "beside" and the 9 Sep 2026 10:12 comment says V2 mockups put the arrow on the right, so use the right.
 - **Blue hover highlight**: Only the Technical Analysis (15 Sep 2026) and the story proposal text mention it, so treat it as a styling detail for the mockup. It is not a question for Product.
@@ -116,16 +118,16 @@ const toggleCountrySelectorModal = () => {
 - **Dropdown stays hidden until the flag is clicked**: AC2 and the Technical Analysis agree.
 
 ### Bucket B: Technical Feasibility Mismatches (Escalated in `po-questions.md`)
-- **Which storefronts are "active"**: The story assumes a known list. The code holds 11 real storefronts, Global among them with the shop switched off, and no Global row exists in the current array. Fallback: the 10 shopping storefronts Asitha listed on 4 Nov 2026, with a Global row added only if Product confirms.
+- None
 
 ### Bucket C: True Business / Customer Contradictions (Escalated in `po-questions.md`)
-- **None**: The AC and the Technical Analysis do not conflict. The list is a gap, not a contradiction.
+- None
 
 ---
 
 ## 5. Internal Notes (Fail Loud)
 
 - **Mockups not inspected**: The two v2 JPEGs are Jira attachments behind login. I did not view them, so the arrow position, row spacing and highlight colour come from comments only. Check them before building.
-- **Global row needs an icon and a link**: `static/icons/storefronts/` has no `global.svg`, and `/icons/flags/global.webp` exists only for the header button. The Global host is an environment variable (`GLOBAL_PUBLIC_CHANNEL_HOST`), not a literal, so the link target must be confirmed with the team.
+- **Global row needs an icon and a link (for the follow-up ticket)**: `static/icons/storefronts/` has no `global.svg`, and `/icons/flags/global.webp` exists only for the header button. The Global host is an environment variable (`GLOBAL_PUBLIC_CHANNEL_HOST`), not a literal, so the link target must be confirmed with the team.
 - **Typo to fix while editing**: `New Zeland` in `assets/storefronts/index.ts` disappears with the trim.
 - **Locking tests**: `CountrySelector.spec.ts` (row count, Hong Kong, Macao and Taiwan badge test) and `e2e/helpers/page-objects/country-selector.ts` (modal title locator).
