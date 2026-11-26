@@ -15,14 +15,14 @@
 - **Specification Basis**: Final Agreed Requirements. The block scenario was struck on 21 Oct 2026, Product chose the Category field the same day, and the market hide was removed on BS-3799 on 3 Nov 2026 (see `brief.md` Bucket A). One layout choice on the phone sticky bar is recorded as an **Assumption** in section 5.
 - **One-sentence outcome**: On every bike product page in every market, a shopper sees a "Test ride a Brompton" link under the purchase actions and in the product sticky bar, and the link opens `/find-a-store/test-ride` with the bike's line pre-selected through `?model=`.
 
-The product page does not search for shops, ask for location, or push a new analytics event. The request page, the model field, and the copy reader belong to BS-3801, BS-3802, and BS-3812, and this story merges after all three.
+The product page does not search for shops, ask for location, or push a new analytics event. The request page and the model field belong to BS-3801 and BS-3802, and this story merges after both. The link text is fixed code text, because BS-3812 found no Bloomreach field for it (BS-3812#C2, 22 Nov 2026).
 
 ```mermaid
 flowchart LR
     Data["BigCommerce product: Category field, name, BRAND__Text"]
     Helper["getTestRideLink (useProduct helpers)"]
     Match["matchModelLineFromText (BS-3802#C1)"]
-    Copy["useTestRideCopy ctaLabel (BS-3812#C2)"]
+    Copy["Code text: Test ride a Brompton (BS-3812#C2)"]
     Page["Product.vue test ride link"]
     Bar["ProductStickyBar test ride link"]
     Form["/find-a-store/test-ride?model=C%20Line (BS-3801)"]
@@ -60,9 +60,9 @@ flowchart LR
 
 | Rung | Finding |
 | :--- | :--- |
-| 1. History & Sibling Check | Block struck 21 Oct 2026 (changelog `1186454`), Category chosen the same day, market hide removed on BS-3799 on 3 Nov 2026. BS-3802 owns the `model` query and the matcher. BS-3812 owns `ctaLabel` ("Test ride a Brompton") and lists BS-3811 as its button. BS-3813 owns the `pdp_link` click event. |
+| 1. History & Sibling Check | Block struck 21 Oct 2026 (changelog `1186454`), Category chosen the same day, market hide removed on BS-3799 on 3 Nov 2026. BS-3802 owns the `model` query and the matcher. BS-3812#C2 says Bloomreach has no label field, so the text stays code text in this story and `useTestRideCopy` is not called. BS-3813 owns the `pdp_link` click event. |
 | 2. Wiki → Graph → Code | Delegated recon re-read every cited file at `dfd7c6d8`. No `.wiki/` claim is used without a re-read. |
-| 3. Existing Composable / Service | Reuse `findCustomField`, `customFieldsMapper`, `getProductParentCategory` (already imported on the page), `BrLink`, and the sticky bar's `CTA` shape. Reuse `matchModelLineFromText` (BS-3802#C1) and `useTestRideCopy().text('ctaLabel')` (BS-3812#C2). |
+| 3. Existing Composable / Service | Reuse `findCustomField`, `customFieldsMapper`, `getProductParentCategory` (already imported on the page), `BrLink`, and the sticky bar's `CTA` shape. Reuse `matchModelLineFromText` (BS-3802#C1). The link text is one constant in `Product.vue`, per BS-3812#C2. |
 | 4. Platform Native | A plain computed on the `useAsync` product, which already includes custom fields (`Product.vue:626-631`), so the link renders in the server HTML with no hydration difference. No `ssrRef`. |
 | 5. Installed Package | None needed. |
 | 6. Minimal Extension | One mapper key, one optional sticky-bar prop, and one pure helper exported from `composables/useProduct/helpers/index.ts`. |
@@ -79,7 +79,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | `helpers/customFieldsMapper.ts` | Add `category: 'Category'` after `productBadgeBackgroundColor` (file is lines 1-15). | Every existing key; `ProductCard.vue` and `SearchProductCard.vue` read keys by name. |
 | `composables/useProduct/helpers/index.ts` | Add the exported `getTestRideLink` after `findCustomField` (`:220-225`). Import `matchModelLineFromText` from BS-3802 and `ATTRIBUTE_META_CONFIG` from `~/composables/useStoreFinder/types`. | `findCustomField` and every existing export. |
-| `pages/Product/Product.vue` | Import `getTestRideLink` in the `~/composables/useProduct/helpers` block (`:520-537`) and `useTestRideCopy`. Add `isBikeProduct`, `testRideLink`, and `testRideCta` computeds after `brandText` (`:802`) and return `testRideCta` (`:1110-1182`). Render a `BrLink` with class `product__test-ride-link` after the payment-widget `</template>` in line 382, before the container `</div>` in line 383. Pass `:test-ride-cta="testRideCta"` to `ProductStickyBar` (`:5-34`). | `storeFinderClickHandler` and `store_finder_click` (`:1006`); the `v-if` / `v-else-if` / `v-else` chain at `:287-349`; both `product__store-finder-cta` links (`:287-293`, `:351-358`); the `element-selector` binding (`:6`); `productCategory` and `jobRadEnabled` (`:818-821`, `:879-884`). |
+| `pages/Product/Product.vue` | Import `getTestRideLink` in the `~/composables/useProduct/helpers` block (`:520-537`). Add `isBikeProduct`, `testRideLink`, and `testRideCta` computeds after `brandText` (`:802`) and return `testRideCta` (`:1110-1182`). Render a `BrLink` with class `product__test-ride-link` after the payment-widget `</template>` in line 382, before the container `</div>` in line 383. Pass `:test-ride-cta="testRideCta"` to `ProductStickyBar` (`:5-34`). | `storeFinderClickHandler` and `store_finder_click` (`:1006`); the `v-if` / `v-else-if` / `v-else` chain at `:287-349`; both `product__store-finder-cta` links (`:287-293`, `:351-358`); the `element-selector` binding (`:6`); `productCategory` and `jobRadEnabled` (`:818-821`, `:879-884`). |
 | `pages/Product/Product.scss` | Add `&__test-ride-link` next to `&__store-finder-cta` (`:352-367`), copying the `--secondary` spacing. | `&__store-finder-cta` rules. |
 | `components/brompton/molecules/ProductStickyBar/ProductStickyBar.vue` | Add prop `testRideCta` (`{ text: string; link: string }`, default `null`) to the props at `:197-238`. On desktop render a `BrLink` with class `product-sticky-bar__test-ride-link` after the primary CTA (`:108-126`) inside `__right-container`. On a phone render the same link in place of the product name (`:14-16`) when `testRideCta` is set. No `@link-click` on either link. | `primaryCta`, `secondaryCta`, `trackClickEvent` (`:261-263`), the scroll listener (`:270-291`), the menu buttons and their `aria-label`s (`:18-55`). |
 | `components/brompton/molecules/ProductStickyBar/ProductStickyBar.scss` | Style `__test-ride-link` for both widths inside the fixed bar height (`:8`, `:16`). | Existing secondary-button `margin-left:auto` (`:129-131`). |
@@ -98,7 +98,7 @@ None. The helper is a new export in an existing `helpers/index.ts`, and its test
 - `CTA` type — `ProductStickyBar.vue:192`
 - `BrLink` internal-link check — `BrLink.vue:43` (a string starting with `/` uses `nuxt-link`)
 - `sf_results` — not written by this story
-- Consumed: `BS-3802#C1` (`matchModelLineFromText` and the `model` query), `BS-3812#C2` (`ctaLabel`)
+- Consumed: `BS-3802#C1` (`matchModelLineFromText` and the `model` query), `BS-3812#C2` (no `testRideFormConfig` label field, so the text is code text here)
 
 Proposed helper (`composables/useProduct/helpers/index.ts`):
 
@@ -124,7 +124,7 @@ export const getTestRideLink = (
 Proposed page wiring (`pages/Product/Product.vue`, after line 802):
 
 ```ts
-const testRideCopy = useTestRideCopy();
+const TEST_RIDE_CTA_TEXT = 'Test ride a Brompton'; // BS-3812#C2: no CMS field for this label yet
 const isBikeProduct = computed(() => Boolean(getProductParentCategory(product.value)?.slug?.includes('bikes')));
 const testRideLink = computed(() => getTestRideLink({
   category: findCustomField(product.value, customFieldsMapper.category)?.value,
@@ -132,7 +132,7 @@ const testRideLink = computed(() => getTestRideLink({
   brandText: brandText.value
 }, isBikeProduct.value));
 const testRideCta = computed(() => (
-  testRideLink.value ? { text: testRideCopy.text('ctaLabel'), link: testRideLink.value } : null
+  testRideLink.value ? { text: TEST_RIDE_CTA_TEXT, link: testRideLink.value } : null
 ));
 ```
 
@@ -161,7 +161,7 @@ Proposed page template (`pages/Product/Product.vue`, between lines 382 and 383):
 | :--- | :--- | :--- |
 | BS-3801#C2 route `/find-a-store/test-ride` | Open (unshipped, `READY_TO_IMPLEMENT`) | Without it the link lands on the catch-all `pages/_.vue` (`nuxt.config.js:230-234`). Merge after BS-3801. |
 | BS-3802#C1 `matchModelLineFromText` | Open (unshipped) | The helper does not compile without it. Merge after BS-3802. |
-| BS-3812#C2 `ctaLabel` | Open (unshipped) | The link text comes from `useTestRideCopy`. Merge after BS-3812. |
+| BS-3812#C2 no CTA label field | Settled 22 Nov 2026 | Bloomreach has no `testRideFormConfig` property for the label, so "Test ride a Brompton" stays code text in this story and it no longer waits for BS-3812. When a field appears, BS-3812's row names it and this story wires it by the house pattern. |
 | Category custom field key | Assumption | No mock or mapper holds a field named `Category`. The spec assumes the BigCommerce key is exactly `Category`. Before coding, the developer reads one live bike's `custom_fields` and corrects the mapper value if the key differs. If no bike has it, the name and `BRAND__Text` fallback still gives the line, so the link still works. |
 | Phone sticky bar layout | Assumption | The phone bar is one fixed-height flex row holding the logo, the name, and the secondary button (`ProductStickyBar.scss:8`, `:16`, `:129-131`). The spec swaps the product name for the test ride link on a phone so the height stays the same; the name is already in the page heading. David Tidy can ask for a different layout at story review. |
 | BS-3813 `pdp_link` event | Does not block | BS-3813 wires its click handler on the C1 links later. Its spec still lists a `pdp_block` source from this story, and the C1 row flags that sibling. |
@@ -173,7 +173,7 @@ Proposed page template (`pages/Product/Product.vue`, between lines 382 and 383):
 - **Shared callers**: `ProductStickyBar` is mounted only from `Product.vue:5-34`, so the new optional prop affects no other caller. `customFieldsMapper` is also read by `ProductCard.vue:105,125-144` and `SearchProductCard.vue:96,116-134`; an added key changes neither. `findCustomField` is called only from `Product.vue:798-812`. The `product__store-finder-cta` class appears only at `Product.vue:288`, `:353`, and `Product.scss:352-367`.
 - **Locking tests**: `ProductStickyBar.spec.ts` has 20 tests. The scroll test at `:146-156` finds `[aria-label="Product details"]`, and the CTA tests select `.product-sticky-bar__primary-button` and `.product-sticky-bar__secondary-button` (`:193`, `:234`, `:264`), so the new link uses neither that label nor those classes. `tests/unit/composables/useProduct/helpers.spec.ts` keeps its existing blocks. `Product.vue` has no spec and the repository has no snapshot tests.
 - **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts`).
-  - Every storefront shows the link on bike pages with the same path, because URLs carry no market prefix. The text is each market's `ctaLabel` from Bloomreach, and BS-3812's reader returns the UK English sentence where a channel leaves it blank. The purchase area differs by market only in which branch renders: the out-of-stock store link depends on the per-market category metafield (`Product.vue:889-893`), and the payment-widget order and JobRad (in practice Germany) come from channel metafields (`:879-886`). The new link sits after all of them, so its position is the same in every branch. Global has commerce switched off, and the link still renders there because the bike check reads categories, not cart state.
+  - Every storefront shows the link on bike pages with the same path, because URLs carry no market prefix. The text is the same English code text "Test ride a Brompton" in every market, because no Bloomreach label field exists (BS-3812#C2). The purchase area differs by market only in which branch renders: the out-of-stock store link depends on the per-market category metafield (`Product.vue:889-893`), and the payment-widget order and JobRad (in practice Germany) come from channel metafields (`:879-886`). The new link sits after all of them, so its position is the same in every branch. Global has commerce switched off, and the link still renders there because the bike check reads categories, not cart state.
 - **Env mapping trap**: None added. `NUXT_ENV_STORE_FINDER_ENABLED` is read only by `nuxt.config.js:238` at build time.
 
 ---
@@ -182,7 +182,7 @@ Proposed page template (`pages/Product/Product.vue`, between lines 382 and 383):
 | Dependency | Owner action | Fallback if missing |
 | :--- | :--- | :--- |
 | BigCommerce `Category` custom field on bike products | Merchandising keeps the line name in it (Product decision, 21 Oct 2026) | Name, then `BRAND__Text`; a bike with no match opens the form on Any model. |
-| Bloomreach `testRideConfig.ctaLabel` | Editors per channel (BS-3812) | UK English "Test ride a Brompton" from BS-3812's catalogue. |
+| Bloomreach label field for the link | None exists (BS-3812#C2) | Code text "Test ride a Brompton" in `Product.vue`. |
 | `NUXT_ENV_STORE_FINDER_ENABLED` | Unchanged | The link shares the same build dependency as Find your nearest store. |
 
 ---
@@ -198,7 +198,7 @@ Proposed page template (`pages/Product/Product.vue`, between lines 382 and 383):
 ## 9. Verifier Loop, Locking Tests & QA Smoke Plan
 
 ### Red-Green Verifier Loop (`/implement-ticket`)
-1. **Baseline Green**: `yarn jest components/brompton/molecules/ProductStickyBar tests/unit/composables/useProduct` on the branch with BS-3801, BS-3802, and BS-3812 merged.
+1. **Baseline Green**: `yarn jest components/brompton/molecules/ProductStickyBar tests/unit/composables/useProduct` on the branch with BS-3801 and BS-3802 merged.
 2. **Red**: Add one case at a time from the table below and confirm it fails.
 3. **Green**: Implement the minimal change until tests and linters pass.
 4. **Regression**: Re-run the 20 sticky-bar tests, `helpers.spec.ts`, `ProductCard.spec.ts`, and `SearchProductCard.spec.ts`.

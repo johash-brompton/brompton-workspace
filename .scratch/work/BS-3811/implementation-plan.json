@@ -32,7 +32,7 @@
         "dependencies": [],
         "decisions": [],
         "tests": [],
-        "markets": "Every storefront shows the link on bike pages with the same path, because URLs carry no market prefix. The text is each market's ctaLabel, with the UK English sentence where a channel leaves it blank. Only the purchase branch above the link changes by market (out-of-stock store link, payment widget order, JobRad in Germany), so the link sits in the same place everywhere.",
+        "markets": "Every storefront shows the link on bike pages with the same path, because URLs carry no market prefix. The text is the same English code text in every market, because Bloomreach has no label field (BS-3812#C2). Only the purchase branch above the link changes by market (out-of-stock store link, payment widget order, JobRad in Germany), so the link sits in the same place everywhere.",
         "security": "",
         "sources": [
           {
@@ -161,7 +161,7 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "The link text is the ctaLabel each market sets in its Bloomreach testRideConfig group, read through BS-3812. Product.vue adds isBikeProduct, testRideLink, and testRideCta after brandText in line 802, renders the link between lines 382 and 383, and passes testRideCta to ProductStickyBar.",
+        "narrative": "The link text is the code constant 'Test ride a Brompton', because BS-3812#C2 found no Bloomreach label field. Product.vue adds isBikeProduct, testRideLink, and testRideCta after brandText in line 802, renders the link between lines 382 and 383, and passes testRideCta to ProductStickyBar.",
         "files": [
           {
             "path": "pages/Product/Product.vue",
@@ -180,7 +180,7 @@
             "kind": "proposed",
             "language": "ts",
             "title": "Product page computeds for the test ride link",
-            "code": "const testRideCopy = useTestRideCopy();\nconst isBikeProduct = computed(() => Boolean(getProductParentCategory(product.value)?.slug?.includes('bikes')));\nconst testRideLink = computed(() => getTestRideLink({\n  category: findCustomField(product.value, customFieldsMapper.category)?.value,\n  name: product.value?.name,\n  brandText: brandText.value\n}, isBikeProduct.value));\nconst testRideCta = computed(() => (\n  testRideLink.value ? { text: testRideCopy.text('ctaLabel'), link: testRideLink.value } : null\n));",
+            "code": "const TEST_RIDE_CTA_TEXT = 'Test ride a Brompton'; // BS-3812#C2: no CMS field for this label yet\nconst isBikeProduct = computed(() => Boolean(getProductParentCategory(product.value)?.slug?.includes('bikes')));\nconst testRideLink = computed(() => getTestRideLink({\n  category: findCustomField(product.value, customFieldsMapper.category)?.value,\n  name: product.value?.name,\n  brandText: brandText.value\n}, isBikeProduct.value));\nconst testRideCta = computed(() => (\n  testRideLink.value ? { text: TEST_RIDE_CTA_TEXT, link: testRideLink.value } : null\n));",
             "sourceSection": "4"
           },
           {
@@ -193,11 +193,11 @@
           }
         ],
         "contracts": [
-          "BS-3812#C2 ctaLabel copy",
+          "BS-3812#C2 no CTA label field, text is code text",
           "BS-3811#C1 bike-page test ride links for BS-3813"
         ],
         "dependencies": [
-          "BS-3812 must merge first for useTestRideCopy."
+          "BS-3801 and BS-3802 must merge first. BS-3812 no longer blocks this story."
         ],
         "decisions": [],
         "tests": [
@@ -207,7 +207,7 @@
             "oracle": "The link sits below the payment widgets on bikes and is absent on the accessory"
           }
         ],
-        "markets": "Every storefront shows the link on bike pages with the same path, because URLs carry no market prefix. The text is each market's ctaLabel, with the UK English sentence where a channel leaves it blank. Only the purchase branch above the link changes by market (out-of-stock store link, payment widget order, JobRad in Germany), so the link sits in the same place everywhere.",
+        "markets": "Every storefront shows the link on bike pages with the same path, because URLs carry no market prefix. The text is the same English code text in every market, because Bloomreach has no label field (BS-3812#C2). Only the purchase branch above the link changes by market (out-of-stock store link, payment widget order, JobRad in Germany), so the link sits in the same place everywhere.",
         "security": "No PII. The link has no click handler, so it pushes no analytics event in this story.",
         "sources": [
           {
@@ -598,8 +598,7 @@
         "snippets": [],
         "contracts": [],
         "dependencies": [
-          "BS-3801",
-          "BS-3812"
+          "BS-3801"
         ],
         "decisions": [],
         "tests": [],

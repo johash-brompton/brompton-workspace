@@ -376,15 +376,15 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "Bloomreach holds each shop's settings. BS-3812's reader returns a filled sentence or the UK English constant and logs the key. This story replaces the first [store] marker with the shop name and does not change the settings loader.",
+        "narrative": "Bloomreach holds each shop's settings. The sheet reads confirmBodyHeading and whatToExpectItems from testRideFormConfig with inline fallbacks, and keeps the other sentences as code text. This story replaces the first [store] marker with the shop name and does not change the settings loader.",
         "files": [],
         "snippets": [],
         "contracts": [
-          "Keys: confirmationHeading, confirmationBody, availabilityMessage, callStoreLabel, emailStoreLabel, directionsLabel, and the three what-to-expect lines.",
+          "Fields read: testRideFormConfig.confirmBodyHeading and whatToExpectItems (BS-3812 C6; the list is sanitized by the loader with sanitize-html defaults, BS-3801 D15, so p and headings can arrive), with inline fallbacks. Code text: confirmationHeading, confirmationBody, availabilityMessage, callStoreLabel, emailStoreLabel, directionsLabel.",
           "showAvailabilityMessage is true only for a non-empty model string other than Any model."
         ],
         "dependencies": [
-          "BS-3812 lands useTestRideCopy before this sheet calls it."
+          "BS-3801 wires testRideFormConfig into the loader before this sheet reads it."
         ],
         "decisions": [],
         "tests": [
@@ -748,7 +748,7 @@
         "snippets": [],
         "contracts": [],
         "dependencies": [
-          "BS-3812 reader, mocked in unit tests until that story has landed."
+          "testRideFormConfig ref, set directly in unit tests until BS-3801 has wired it."
         ],
         "decisions": [],
         "tests": [

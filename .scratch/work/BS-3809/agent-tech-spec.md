@@ -24,8 +24,8 @@
    - Evidence: `` `brompton-vsf` @ `724f0182` `` — no `sessionStorage` anywhere in the repo (`rg sessionStorage` returns nothing); the cart's `localStorage` at `composables/useCart/index.ts:398-407` survives the next visit and must not be copied.
 3. **Chat is a script-injected control**: no Vue chat component exists. The tab must not contain, hide, or move the launcher.
    - Evidence: `` `brompton-vsf` @ `724f0182` `` — `types/index.ts:112` declares `window.embedded_svc`, and nothing reads it.
-4. **Per-market copy goes through `useTestRideCopy`**: the tab text is `minimisedTabLabel` (UK English "Test ride"), created by BS-3812. The reader logs a blank key.
-   - Evidence: `.scratch/work/BS-3812/agent-tech-spec.md` Catalogue table and Reader rules.
+4. **Tab text is code text**: the tab shows the constant "Test ride". BS-3812 contract C7 says Bloomreach has no tab label field and this story does not call `useTestRideCopy`. When a field appears, C7 names it and this story wires it then.
+   - Evidence: `.scratch/work/BS-3812/agent-tech-spec.md` Cross-story contracts row C7.
 5. **No analytics here**: minimise and restore events belong to BS-3813. No `dataLayer` push, and never PII (`01-brompton-architecture.mdc` rule 7).
 6. **Other sticky bars stay as they are**: the content `StickyBanner` (top, `StickyBanner.scss:1-11`) and the bike page bar are different components. The `aria-pressed` toggle at `StickyBanner.vue:23` is not the pattern for this story.
 
@@ -35,9 +35,9 @@
 
 | Rung | Finding |
 | :--- | :--- |
-| 1. History & Sibling Check | Settled: AC edit `1180126` (Home or article), BS-3810 owns the 80% scroll gate, BS-3812 owns `minimisedTabLabel`, BS-3813 owns events. |
+| 1. History & Sibling Check | Settled: AC edit `1180126` (Home or article), BS-3810 owns the 80% scroll gate, BS-3812 C7 keeps the tab text as code text, BS-3813 owns events. |
 | 2. Wiki → Graph → Code | No `sessionStorage`, no `TestRide*Bar` file, no `minimis*` identifier on `dev` @ `724f0182`. The bar file will exist only after BS-3808. |
-| 3. Existing Composable / Service | Reuse `useTestRideCopy().text('minimisedTabLabel')` from BS-3812. No storage composable exists to reuse. |
+| 3. Existing Composable / Service | No copy composable is used: the tab text is the constant "Test ride" (BS-3812 C7). No storage composable exists to reuse. |
 | 4. Platform Native | Browser `sessionStorage` clears when the tab closes, which is exactly "next visit shows the full bar". A real `<button>` with `aria-expanded` gives the screen-reader state. |
 | 5. Installed Package | None needed. Vue i18n is already installed for the one English label. |
 | 6. Minimal Extension | One boolean ref and two handlers inside the BS-3808 bar component. No new module. |
@@ -84,7 +84,7 @@ onMounted(() => {
 ### Modify
 | File | Change | Preserve |
 | :--- | :--- | :--- |
-| `` `components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue` `` | Add the `minimised` ref and handlers from §3, a minimise `<button type="button" aria-expanded="true">` inside the full bar, and a `v-else` tab `<button type="button" aria-expanded="false">` with `minimisedTabLabel` as visible text. | The "Test ride a Brompton" link to `/find-a-store/test-ride`, BS-3808 route rules (absent on `product`, category pages, and `/find-a-store/test-ride`), the cookie banner and Geo Locator stacking, and BS-3810's scroll gate. |
+| `` `components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue` `` | Add the `minimised` ref and handlers from §3, a minimise `<button type="button" aria-expanded="true">` inside the full bar, and a `v-else` tab `<button type="button" aria-expanded="false">` with the constant "Test ride" as visible text. | The "Test ride a Brompton" link to `/find-a-store/test-ride`, BS-3808 route rules (absent on `product`, category pages, and `/find-a-store/test-ride`), the cookie banner and Geo Locator stacking, and BS-3810's scroll gate. |
 | `` `components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.scss` `` | Add a compact tab state and a minimise-button style, using the same fixed-bottom position and stacking level as the bar. | The full-bar layout and the offset BS-3808 adds for WCAG 2.2 SC 2.4.11. |
 | `` `lang/en.js` `` | Add `"Minimise test ride": "Minimise test ride"` (flat keys, 525 lines today). | Other locale files. `i18n.config.ts` sets `fallbackLocale: 'en-GB'`, and `en.js` is the `en-GB` file (`i18n.config.ts:18,43`). |
 
@@ -95,7 +95,7 @@ onMounted(() => {
 
 ### Key contracts
 - `testRideBarMinimised` — `sessionStorage` key, value `'1'` only. Never `localStorage`.
-- `minimisedTabLabel` — BS-3812 reader key, UK English "Test ride".
+- Tab text — constant "Test ride" in the component (BS-3812 C7). No `useTestRideCopy` call.
 - No new `ssrRef`, no new `process.env`, no `nuxt.config.js` change.
 
 ---
@@ -104,7 +104,7 @@ onMounted(() => {
 | Item | Status | Impact |
 | :--- | :--- | :--- |
 | BS-3808 (the bar) | Open, unmerged | Hard dependency. No file to edit until it lands. |
-| BS-3812 (`useTestRideCopy`, `minimisedTabLabel`) | Open, unmerged | Hard dependency for the tab text. If it merges later, use the UK English constant "Test ride" temporarily; do not add a second source. |
+| BS-3812 (contract C7) | Open, unmerged | Not a blocker. C7 keeps the tab text as the code constant "Test ride"; no `useTestRideCopy` call here. |
 | BS-3810 (80% scroll gate on articles) | Open | Not a blocker. This story only supplies the flag. |
 | BS-3813 (events) | Open | Not a blocker. No `dataLayer` push here. |
 | **Assumption** | Component name `TestRideStickyBar` | If BS-3808 chooses another name, only the paths in §4 change. |
@@ -116,7 +116,7 @@ onMounted(() => {
 - **Shared callers**: the bar is mounted from `layouts/default.vue` (BS-3808) and appears on every page the route rule allows. Nothing else imports it. `lang/en.js` is read by every `$t` call; adding one key is additive.
 - **Locking tests**: `StickyBanner.spec.ts` (content banner) and the bike page `ProductStickyBar` spec stay untouched. No layout test exists (`rg` on `tests`), so run the BS-3808 bar spec as the baseline.
 - **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts`).
-  - Every market shares the same flag and the same button. The tab text follows the market's `minimisedTabLabel` and falls back to "Test ride". The minimise button's screen-reader name is English on every market until its translations are added, because only `lang/en.js` gains the key.
+  - Every market shares the same flag and the same button. The tab text is the same English "Test ride" constant on every market until a Bloomreach field exists. The minimise button's screen-reader name is English on every market until its translations are added, because only `lang/en.js` gains the key.
 - **Env mapping trap**: none. No new `NUXT_ENV_*`.
 
 ---
@@ -124,7 +124,7 @@ onMounted(() => {
 ## 7. CMS / Env / Config Dependencies
 | Dependency | Owner action | Fallback if missing |
 | :--- | :--- | :--- |
-| `testRideConfig.minimisedTabLabel` in Bloomreach (per market) | Editors fill it later | "Test ride" constant from BS-3812, with `Logger.error('testRideConfig.minimisedTabLabel')` |
+| Bloomreach tab label field | None exists (BS-3812 C7); Asitha would add one | "Test ride" constant in the component; no logger call |
 | Translations of "Minimise test ride" | Translation owners, optional | English via Vue i18n fallback |
 
 ---
@@ -155,7 +155,7 @@ onMounted(() => {
 | same | Mount with key set to `'0'`. | Full bar renders. | `=== '1'` changed to a truthy check. |
 | same | Minimised, click the tab. | Full bar returns; key removed. | Missing `removeItem`. |
 | same | Full bar state: read the minimise button. | `aria-expanded="true"`, accessible name "Minimise test ride". | Wrong `aria-expanded` value or missing `aria-label`. |
-| same | Tab state: read the tab button. | `aria-expanded="false"`, visible text equals the mocked `minimisedTabLabel`. | Hardcoded text instead of the reader. |
+| same | Tab state: read the tab button. | `aria-expanded="false"`, visible text equals "Test ride". | Wrong or missing tab text. |
 | same | `getItem` throws `SecurityError`, then click minimise. | No exception; tab still shows for this view. | Removed `try/catch`. |
 | same | Set `localStorage` key `testRideBarMinimised` to `'1'`, leave `sessionStorage` empty. | Full bar renders. | Using `localStorage` instead of `sessionStorage`. |
 

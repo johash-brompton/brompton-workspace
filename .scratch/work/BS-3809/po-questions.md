@@ -30,6 +30,6 @@ No product decision is open on BS-3809. On an article, the minimised tab appears
   - **Depends on [BS-3808](https://brompton.atlassian.net/browse/BS-3808)**: add the control to that bar. Do not edit `components/brompton/molecules/StickyBanner/StickyBanner.vue` or `ProductStickyBar`. `StickyBanner.spec.ts` stays green.
   - **State**: `sessionStorage` key `testRideBarMinimised`. Value `1` when minimised. Remove the key on restore. Read it in `onMounted` because `process.client` is required. Do not write `localStorage`.
   - **Article gate**: if the bar from BS-3808 and BS-3810 is hidden before 80% scroll, leave it hidden. When it becomes visible, render the tab if the key is set, otherwise the full bar.
-  - **Control**: one `<button type="button">` with `aria-expanded`. Expanded accessible name `Minimise test ride`. Collapsed accessible name is `minimisedTabLabel`, default `Test ride`. Visible minimise treatment can be an icon.
+  - **Control**: one `<button type="button">` with `aria-expanded`. Expanded accessible name `Minimise test ride`. Collapsed accessible name is the code text `Test ride` (BS-3812 C7). Visible minimise treatment can be an icon.
   - **Chat**: do not wrap or restack an injected launcher. The tab is part of the bar, not of the chat node.
   - **Tests**: a component spec for collapse, restore, the session key surviving a remount, an empty key showing the full bar, and `aria-expanded` in both states. No analytics assertion. That belongs to BS-3813.

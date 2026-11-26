@@ -4,6 +4,7 @@
 > **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier M).
 > **Model Fit**: Tier Standard. Single repository. No checkout or payment change.
 > **Synced**: 4 Nov 2026. Kamil Stepien assigned the start to Asitha Navaratne, and David Tidy confirmed on BS-3798 that Junction pinning is removed. The requirements and implementation contract did not change. The dependency wording did: BS-3799 is not a prerequisite for the Find a Store half (§5). Code evidence was re-checked against `origin/dev` @ `724f0182`; none of the cited files differ from `0a068e28`.
+> **Synced**: 22 Nov 2026. David Tidy crossed out the Junction label scenario (19 Nov), so the label, `getJunctionStoreLabel`, the card edits and contract C2 are withdrawn. He also confirmed the nearest store is pre-selected on the form (AC1 unchanged). Code not re-read in this sync; Verified Against stays `724f0182`. Dev Total SPs left at 2.0 pending the developer (the 0.5 UI line is now unused, see `grill-log.md`).
 > **Earlier sync**: 27 Oct 2026. The Epic named prototype v1.8 as the visual reference, and BS-3800 moved to "Ready for Sprint Planning!".
 
 ---
@@ -14,7 +15,7 @@
 - **Verified Against**: `origin/dev` @ commit `724f0182` (full `724f01820f0c21bedb9158ce753da36927e2abad`). Line numbers first read at `0a068e28` and unchanged.
 - **Dev Total SPs**: `2.0` · **Complexity Tier**: `M`
 - **Specification Basis**: Product confirmed (Dave, 22 Oct 2026). Nearest shops come first on Find a Store and on the form, and equal distances sort alphabetically by `storeName`.
-- **One-sentence outcome**: Find a Store sorts every filter by distance and then shop name with no Junction pin, its result cards show "Brompton Junction Store" on Junction shops, and the "Closest store" section of the request page uses the same compare and pre-selects the nearest participating shop.
+- **One-sentence outcome**: Find a Store sorts every filter by distance and then shop name with no Junction pin, its result cards stay unchanged (no Junction label), and the "Closest store" section of the request page uses the same compare and pre-selects the nearest participating shop.
 
 ---
 
@@ -40,11 +41,11 @@
 | :--- | :--- |
 | 1. History & Sibling Check | Dave confirmed nearest-first on Find a Store (22 Oct 2026), which settles AC2 against the old story note. BS-3803 builds the "Closest store" section, and this story owns the single compare so the form and the finder cannot drift. |
 | 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md` cites the pin. There is one production call: `useStoreFinder()` → `getFilteredStores()` at `index.ts:52`. |
-| 3. Existing Composable / Service | Reuse `getStoreAccreditationLevel` and `storeAccreditations[JUNCTION].marker_image_alt` (`assets/index.ts:184-187`). |
+| 3. Existing Composable / Service | None needed for the label, which Product withdrew on 19 Nov 2026. |
 | 4. Platform Native | `String.prototype.localeCompare` with the storefront locale. `StoreFinder.vue:124` already reads `useContext().i18n.locale`; `useStoreFinder` does not read `i18n` today. |
 | 5. Installed Package | None needed. |
-| 6. Minimal Extension | Add `compareStoresByDistanceThenName` and `getJunctionStoreLabel` in `nearestStoreOrder.ts`, and sort inside `getFilteredStores` for every filter. |
-| 7. New Logic | Only the pure compare module and the card label. The sort is one shared function, not a set of inline sorts. |
+| 6. Minimal Extension | Add `compareStoresByDistanceThenName` in `nearestStoreOrder.ts`, and sort inside `getFilteredStores` for every filter. |
+| 7. New Logic | Only the pure compare module. The sort is one shared function, not a set of inline sorts. |
 
 **Chosen approach**: Replace the All Stores Junction-first sort and the separate Junction-filter sort with one `compareStoresByDistanceThenName` sort after filtering. Add an optional `locale` argument to `getFilteredStores` and pass the storefront locale from `useStoreFinder`. The request page sorts participating shops with the same helper.
 
@@ -56,7 +57,6 @@ flowchart TD
   Nearby --> Participating["BS-3799 participating shops"]
   Participating --> Compare["compareStoresByDistanceThenName"]
   Compare --> Selected["Closest store section selects index 0"]
-  Cards --> Label["getJunctionStoreLabel on Junction row"]
 ```
 
 ### Target signatures
@@ -68,9 +68,6 @@ export const compareStoresByDistanceThenName = (
   storeB: FindNearestStoresResponseItem,
   locale = 'en-GB'
 ): number; // distance ascending; equal distance -> storeName.localeCompare(other, locale); missing name sorts last
-
-export const getJunctionStoreLabel = (location: RandemLocationInformation): string | null;
-// returns storeAccreditations[JUNCTION].marker_image_alt when getStoreAccreditationLevel(location) === JUNCTION, else null
 
 // composables/useStoreFinder/helpers/index.ts
 export const getFilteredStores = (
@@ -90,11 +87,8 @@ export const getFilteredStores = (
 
 | File | Change | Preserve |
 | :--- | :--- | :--- |
-| `composables/useStoreFinder/helpers/index.ts` | Re-export `compareStoresByDistanceThenName` and `getJunctionStoreLabel`. Replace the sort branches at `90-107` with `stores.sort((a, b) => compareStoresByDistanceThenName(a, b, locale))`. Add the trailing optional `locale` parameter (default `en-GB`). Keep `junctionPriorityRadius` on the signature without reading it for order. | Filter logic at `67-88`, the bike-type filter at `109-111`, `DEFAULT_JUNCTION_PRIORITY_RADIUS`, `createStoreMarkerElement`, `checkTestRidesAvailableAtStore`. |
+| `composables/useStoreFinder/helpers/index.ts` | Re-export `compareStoresByDistanceThenName`. Replace the sort branches at `90-107` with `stores.sort((a, b) => compareStoresByDistanceThenName(a, b, locale))`. Add the trailing optional `locale` parameter (default `en-GB`). Keep `junctionPriorityRadius` on the signature without reading it for order. | Filter logic at `67-88`, the bike-type filter at `109-111`, `DEFAULT_JUNCTION_PRIORITY_RADIUS`, `createStoreMarkerElement`, `checkTestRidesAvailableAtStore`. |
 | `composables/useStoreFinder/index.ts` | Destructure `i18n` from `useContext()` at line 10 and pass `i18n?.locale` as the fifth argument at line 52. Read it with optional chaining because the unit test mock has no `i18n`. | Randem call, all `ssrRef` keys, the metafield computed at `15-18`. |
-| `components/brompton/molecules/StoreFinderResults/StoreFinderResults.vue` | Render `getJunctionStoreLabel(store.locationInformation)` under the header at `11-14` when it is not null, and append it to the link `aria-label` at line 8. | Click handler and `cta_click` payload at `48-52`. No email on the card. |
-| `components/brompton/molecules/StoreFinderResults/StoreFinderResults.scss` | One rule for the label line. | Existing header and address styles. |
-| `components/brompton/molecules/StoreFinderResults/StoreFinderResults.spec.ts` | Add a Junction case (label shown) and a Retailer case (no label). | Existing empty and missing-location cases. |
 | `tests/unit/composables/useStoreFinder/helpers.spec.ts` | Rewrite the case at `216-227` to expect distance order with Junction shops at their real position, and add an equal-distance name case. | All filter-membership cases from `229` onward. |
 | `tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts` | Add `i18n: { locale: 'en-GB' }` to the `useContext` mock at `52-60`. Rewrite `222-255` so it no longer asserts metafield-driven Junction-first order. Rewrite `257-289` so an invalid metafield leaves a Junction at 300 after a retailer at 5. | Every other scenario. |
 
@@ -102,25 +96,24 @@ export const getFilteredStores = (
 
 | File | Purpose |
 | :--- | :--- |
-| `composables/useStoreFinder/helpers/nearestStoreOrder.ts` | `compareStoresByDistanceThenName` and `getJunctionStoreLabel` with the signatures in §3. |
+| `composables/useStoreFinder/helpers/nearestStoreOrder.ts` | `compareStoresByDistanceThenName` with the signature in §3. |
 | `tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts` | The compare and label cases listed in §9. |
 
 ### Form card and form sort (when BS-3803 files exist)
 
-When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exist, sort with `compareStoresByDistanceThenName` and render `getJunctionStoreLabel`. Do not call `getFilteredStores` for the form list. Neither file exists on `dev` @ `0a068e28`.
+When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exist, sort with `compareStoresByDistanceThenName` and pre-select the first shop. Do not call `getFilteredStores` for the form list. Neither file exists on `dev` @ `0a068e28`.
 
 ### Key contracts
 
 - `sf_results`: distance then name for every filter after this story.
 - `sf_findNearestStoresResponse`: never sorted in place.
-- `marker_image_alt`: read only; the phrase is `Brompton Junction Store` (`assets/index.ts:186`).
 
 ### Cross-story contracts
 
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
 | C1 | `compareStoresByDistanceThenName(storeA, storeB, locale = 'en-GB')` in `composables/useStoreFinder/helpers/nearestStoreOrder.ts`, re-exported from `helpers/index.ts` | BS-3803 | A pure compare for `Array.prototype.sort` on `FindNearestStoresResponseItem`. Numeric `distance` ascending. Equal distance orders `locationInformation.storeName` with `localeCompare` in `locale`. A missing name sorts last. It reads no Junction priority radius and mutates nothing. |
-| C2 | `getJunctionStoreLabel(location)` in the same file, re-exported from `helpers/index.ts` | BS-3803 | Returns `storeAccreditations[JUNCTION].marker_image_alt` ("Brompton Junction Store") when `getStoreAccreditationLevel(location)` is the Junction level from `Level__c`, otherwise `null`. Pure, no logging. |
+| C2 | Withdrawn 19 Nov 2026 (synced 22 Nov): `getJunctionStoreLabel` is not built | BS-3803 | David Tidy crossed out the Junction label scenario on BS-3800. Nothing is provided. BS-3803 must not render a Junction label from this story and must stop citing `BS-3800#C2`. |
 
 ---
 
@@ -130,7 +123,7 @@ When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exis
 | :--- | :--- | :--- |
 | Find a Store order | **Resolved** (Dave, 22 Oct 2026) | Implement nearest-first in `getFilteredStores` for every filter. |
 | BS-3799 participating shops | **Not a prerequisite for the finder half.** Only the form wiring uses it. `getParticipatingTestRideStores` is on local branch `feature/BS-3799-participating-test-ride-stores` @ `0d0c3677`, not on `origin/dev` @ `724f0182`, and it only filters. | Build and ship the finder sort, the label, and the three locking tests from `origin/dev` now. The form sorts the BS-3799 result with `compareStoresByDistanceThenName` later. Both stories edit `helpers/index.ts` in different hunks (BS-3799 adds an export after `checkTestRidesAvailableAtStore`; this story changes the sort and signature), so expect a trivial merge. Do not branch from or copy the BS-3799 helper. |
-| BS-3803 "Closest store" section | Depends on this story | Export the compare and label for BS-3803; the form wiring lands when that section exists. |
+| BS-3803 "Closest store" section | Depends on this story | Export the compare for BS-3803 (no label, see C2); the form wiring lands when that section exists. |
 | `DEFAULT_JUNCTION_PRIORITY_RADIUS` | Live on `dev` | Leave the constant and the metafield read in place; both stop affecting order. |
 | Jira story text still contradicts | Open in Jira, settled here | The Jira story note still says "This should not change current store finder behaviour", and the Technical Analysis field says TBD. Dave (22 Oct), Asitha (21 Oct comment) and David Tidy (4 Nov, BS-3798) all say Junction pinning goes. Follow AC2 and this spec, not the note. |
 | Jira delta sync (4 Nov) | **Resolved** | Epic Feature Descriptions edited 3 Nov: scope bullet and [A5] still say distance-only on both lists with the Junction label. The edit diff was not read, so no other change is ruled out. Kamil's comment only assigns the start. |
@@ -155,7 +148,6 @@ When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exis
 
 | Dependency | Owner action | Fallback if missing |
 | :--- | :--- | :--- |
-| Phrase "Brompton Junction Store" | None | Read from `assets/index.ts:186`. |
 | `storeJunctionPriorityRadius` | None | Ignored for ordering after this story. |
 | Storefront locale | Passed from `useStoreFinder` | The compare defaults to `en-GB` when `i18n` is absent. |
 
@@ -178,14 +170,12 @@ When `composables/useTestRideLocation/index.ts` and `TestRideStoreList.vue` exis
    - Two shops at equal distance sort `Alpha` before `Beta` in `en-GB`.
    - Equal-distance Japanese names follow `ja-JP` collation.
    - A shop with no `storeName` sorts after a named shop at the same distance.
-   - `getJunctionStoreLabel` returns `Brompton Junction Store` for `Level__c` Junction and `null` for Retailer and for a missing `Level__c`.
-4. **Red**: Add the Junction and Retailer card cases to `StoreFinderResults.spec.ts`.
-5. **Green**: Implement `nearestStoreOrder.ts`, wire `getFilteredStores`, pass the locale, render the card label, and add the mock `i18n`.
-6. **Regression**: Run the full `tests/unit/composables/useStoreFinder` folder and the `StoreFinderResults` spec, then lint.
+4. **Green**: Implement `nearestStoreOrder.ts`, wire `getFilteredStores`, pass the locale, and add the mock `i18n`.
+5. **Regression**: Run the full `tests/unit/composables/useStoreFinder` folder and the `StoreFinderResults` spec (unchanged, as a guard), then lint.
 
 ### QA smoke (human)
 
-- [ ] UK Find a Store, All Stores: a closer independent shop appears above a farther Junction shop, and the Junction card shows Brompton Junction Store.
+- [ ] UK Find a Store, All Stores: a closer independent shop appears above a farther Junction shop.
 - [ ] UK Find a Store, grid view: the order matches the list view.
 - [ ] UK Find a Store, Test Rides or Gold filter: results run closest to farthest.
 - [ ] UK Find a Store: two shops at the same distance follow A to Z name order.

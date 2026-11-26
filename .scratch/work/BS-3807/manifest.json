@@ -74,5 +74,12 @@
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
-  }
+  },
+  "consumes": [
+    {
+      "contract": "BS-3812#C6",
+      "hash": "50f526453d7f",
+      "ackedAt": "2026-11-26"
+    }
+  ]
 }

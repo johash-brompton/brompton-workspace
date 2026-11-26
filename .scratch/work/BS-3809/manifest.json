@@ -26,7 +26,7 @@
     "BS-3808"
   ],
   "umlLayer": "entry-points",
-  "lastUpdated": "2026-11-07",
+  "lastUpdated": "2026-11-26",
   "artifacts": {
     "brief": ".scratch/work/BS-3809/brief.md",
     "poQuestions": ".scratch/work/BS-3809/po-questions.md",
@@ -72,5 +72,12 @@
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
-  }
+  },
+  "consumes": [
+    {
+      "contract": "BS-3812#C7",
+      "hash": "6b2b25964efc",
+      "ackedAt": "2026-11-26"
+    }
+  ]
 }

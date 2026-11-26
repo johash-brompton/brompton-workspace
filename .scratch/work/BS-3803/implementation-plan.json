@@ -30,7 +30,7 @@
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Call useTestRideLocation once, mount the area sentence, place field, and message line above the store row, the map on #test-ride-map, and the cards in #test-ride-store-cards, reading copy through useTestRideCopy."
+            "detail": "Call useTestRideLocation once, mount the area sentence, place field, and message line above the store row, the map on #test-ride-map, and the cards in #test-ride-store-cards, showing the four sentences from English code constants."
           }
         ],
         "snippets": [],
@@ -190,13 +190,13 @@
         "dependencies": [
           "BS-3799 supplies getParticipatingTestRideStores (BS-3799#C1). It is pushed as origin/feature/BS-3799-participating-test-ride-stores @ 0d0c3677 and is not on origin/dev @ 81ca1423.",
           "BS-3799#C2 separates the empty list from a failed request.",
-          "BS-3812 supplies notAvailableMessage through useTestRideCopy (BS-3812#C1)."
+          "The notAvailableMessage sentence is an English code constant, because BS-3812 has no Bloomreach field for it (BS-3812#C1)."
         ],
         "decisions": [
           {
             "id": "request-failure-copy",
             "status": "settled",
-            "summary": "Assumption: no story owns a request-failure sentence, so a failed nearby search shows the existing Something went wrong. translation. A BS-3812 key would replace only that mapping."
+            "summary": "Assumption: no story owns a request-failure sentence, so a failed nearby search shows the existing Something went wrong. translation. A field Asitha adds later would replace only that mapping."
           }
         ],
         "tests": [
@@ -235,7 +235,7 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "The dedicated list shows shop name, address, distance, and the Brompton Junction Store line for a Junction shop. It never links to store details and never shows email or phone.",
+        "narrative": "The dedicated list shows shop name, address, and distance. It shows no Junction line, because BS-3800 withdrew it. It never links to store details and never shows email or phone.",
         "files": [
           {
             "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.vue",
@@ -245,7 +245,7 @@
           {
             "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.scss",
             "change": "create",
-            "detail": "Card, selected card, Junction line, and Load more button styles."
+            "detail": "Card, selected card, and Load more button styles."
           },
           {
             "path": "components/brompton/molecules/TestRideStoreList/index.ts",
@@ -255,27 +255,27 @@
           {
             "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
             "change": "create",
-            "detail": "Lock pagination, reset, in-place selection, the Junction line, and absence of dealer email and phone."
+            "detail": "Lock pagination, reset, in-place selection, and absence of dealer email, phone and a Junction line."
           }
         ],
         "snippets": [],
         "contracts": [
-          "Call getParticipatingTestRideStores (BS-3799#C1), compareStoresByDistanceThenName (BS-3800#C1), and getJunctionStoreLabel (BS-3800#C2) rather than copying their rules.",
+          "Call getParticipatingTestRideStores (BS-3799#C1), and compareStoresByDistanceThenName (BS-3800#C1) rather than copying their rules.",
           "Do not use getFilteredStores or the Junction priority radius.",
           "BS-3803#C1 and #C2: one sorted participatingShops array, passed as the same stores prop to the list and the map."
         ],
         "dependencies": [
           "BS-3799 supplies the participation helper, pushed but not yet on dev.",
-          "BS-3800 (build order 3) supplies the compare and the Junction label.",
+          "BS-3800 (build order 3) supplies the compare. Its Junction label is withdrawn.",
           "BS-3802 narrows the participating shops by model through BS-3803#C1 and #C2.",
-          "BS-3812 supplies loadMoreStoresLabel from each market's Bloomreach vue-storefront/config document through useTestRideCopy."
+          "The Load more label is the English code constant Load more stores, because BS-3812 has no Bloomreach field for it."
         ],
         "decisions": [],
         "tests": [
           {
             "specFile": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
-            "scenario": "Nine shops, Load more, a new array, card click, and Junction versus Retailer",
-            "oracle": "Four cards, then eight, then nine with the button gone. A new array shows four again. A click emits select without routing. Only the Junction card shows the label, and no card shows email or phone."
+            "scenario": "Nine shops, Load more, a new array, card click, and a Junction shop versus a Retailer",
+            "oracle": "Four cards, then eight, then nine with the button gone. A new array shows four again. A click emits select without routing. No card shows a Junction line, email or phone."
           },
           {
             "specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
@@ -283,7 +283,7 @@
             "oracle": "Order is Alpha 2, Zed 2, then 5, and the Randem response keeps its original order."
           }
         ],
-        "markets": "The same list behaviour applies to every storefront. A market with blank BS-3812 keys shows the UK English sentence from that story's reader.",
+        "markets": "The same list behaviour applies to every storefront. Every market shows the English code sentences until a Bloomreach field exists.",
         "security": "No dealer contact detail or customer PII is displayed or tracked.",
         "sources": [
           {
@@ -574,7 +574,7 @@
         ],
         "dependencies": [
           "BS-3799 participation helper (origin/feature/BS-3799-participating-test-ride-stores @ 0d0c3677 must reach dev)",
-          "BS-3800 compare and Junction label",
+          "BS-3800 compare",
           "BS-3801 request page shell (BS-3801#C1)"
         ],
         "decisions": [],
@@ -628,7 +628,7 @@
           {
             "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.scss",
             "change": "create",
-            "detail": "Card, selected card, Junction line, and Load more button styles."
+            "detail": "Card, selected card, and Load more button styles."
           },
           {
             "path": "components/brompton/molecules/TestRideStoreList/index.ts",
@@ -638,7 +638,7 @@
           {
             "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
             "change": "create",
-            "detail": "Lock pagination, reset, in-place selection, the Junction line, and absence of dealer email and phone."
+            "detail": "Lock pagination, reset, in-place selection, and absence of dealer email, phone and a Junction line."
           },
           {
             "path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.vue",
@@ -668,8 +668,7 @@
           "Both components take the same stores array and selectedStoreId and emit select (BS-3803#C2)."
         ],
         "dependencies": [
-          "Existing Google Maps loader options and environment values",
-          "BS-3800 getJunctionStoreLabel"
+          "Existing Google Maps loader options and environment values"
         ],
         "decisions": [
           {
@@ -727,7 +726,7 @@
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Mount the area sentence, place field, message line, map on #test-ride-map, and cards in #test-ride-store-cards, with copy from useTestRideCopy."
+            "detail": "Mount the area sentence, place field, message line, map on #test-ride-map, and cards in #test-ride-store-cards, with English code constants for the four sentences."
           }
         ],
         "snippets": [],
@@ -738,7 +737,7 @@
         "dependencies": [
           "BS-3801 page and route (BS-3801#C1, BS-3801#C2)",
           "BS-3901 card column (BS-3901#C1)",
-          "BS-3812 useTestRideCopy and the four keys (BS-3812#C1)"
+          "BS-3812 states the four sentences stay code text (BS-3812#C1)"
         ],
         "decisions": [
           {
@@ -754,7 +753,7 @@
             "oracle": "The customer can select a nearby participating shop while /find-a-store retains its own list, prompt timing, links, and booking overlay."
           }
         ],
-        "markets": "Check UK allow and deny, US deny, a channel with blank BS-3812 keys, the 1024 pixel two-column row, and the common behaviour across all storefronts.",
+        "markets": "Check UK allow and deny, US deny, a non-English storefront (code text stays English), the 1024 pixel two-column row, and the common behaviour across all storefronts.",
         "security": "Confirm card text has no dealer email and no location or PII reaches dataLayer.",
         "sources": [
           {
