@@ -128,7 +128,7 @@
     {
       "id": "address-rows-computed",
       "title": "addressRows computed builds the address rows",
-      "outcome": "Outside Japan each field is split at its commas, empty parts are dropped, and every row but the last keeps its comma. In Japan the rows are postcode, state and city, street, country.",
+      "outcome": "Outside Japan the street, city, postcode, state and country are each split at their commas, empty parts are dropped, and every row but the last keeps its comma. In Japan the rows are postcode, state and city, street, country.",
       "order": 4,
       "category": "application",
       "status": "ready",
@@ -152,7 +152,7 @@
             "kind": "proposed",
             "language": "ts",
             "title": "Proposed addressRows computed",
-            "code": "const addressRows = computed(() => {\n  const { street, city, state, zipCode, country } = props.selectedStore;\n\n  if (context.i18n.locale === 'ja-JP') {\n    return [zipCode, [state, city].filter(Boolean).join(', '), street, country].filter(Boolean);\n  }\n\n  const parts = [street, city, zipCode, country]\n    .flatMap((field) => (field || '').split(','))\n    .map((part) => part.trim())\n    .filter(Boolean);\n\n  return parts.map((part, index) => (index < parts.length - 1 ? `${part},` : part));\n});",
+            "code": "const addressRows = computed(() => {\n  const { street, city, state, zipCode, country } = props.selectedStore;\n\n  if (context.i18n.locale === 'ja-JP') {\n    return [zipCode, [state, city].filter(Boolean).join(', '), street, country].filter(Boolean);\n  }\n\n  const parts = [street, city, zipCode, state, country]\n    .flatMap((field) => (field || '').split(','))\n    .map((part) => part.trim())\n    .filter(Boolean);\n\n  return parts.map((part, index) => (index < parts.length - 1 ? `${part},` : part));\n});",
             "sourceSection": "4"
           }
         ],
@@ -319,8 +319,8 @@
         "tests": [
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
-            "scenario": "UK locale with the Covent Garden values from the mock-up, where the street holds a comma and the state is Greater London.",
-            "oracle": "Exactly five rows: '69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'United Kingdom', and no state row."
+            "scenario": "UK locale with the Covent Garden values, where the street holds a comma and the state is Greater London.",
+            "oracle": "Exactly six rows: '69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'Greater London,', 'United Kingdom' (state after the postcode, grill-log D3)."
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
@@ -481,8 +481,8 @@
         "tests": [
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
-            "scenario": "UK locale with the Covent Garden values from the mock-up, where the street holds a comma and the state is Greater London.",
-            "oracle": "Exactly five rows: '69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'United Kingdom', and no state row."
+            "scenario": "UK locale with the Covent Garden values, where the street holds a comma and the state is Greater London.",
+            "oracle": "Exactly six rows: '69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'Greater London,', 'United Kingdom' (state after the postcode, grill-log D3)."
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",

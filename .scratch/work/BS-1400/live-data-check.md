@@ -33,3 +33,19 @@
 ## Status
 
 Noted for now; no decision taken. The recommendation is a data clean-up in Salesforce (fill the prefecture, keep only the street in the street field) rather than a code heuristic, and Product should hear about the Japan share (41%) before release. A PO question and a PR/QA note have not been written yet.
+
+## State row check for the defect fix (2026-11-23)
+
+> Read-only, same method as above: public Find a Store pages on the live site, shop records the page had already loaded, and the fixed `addressRows` order (street, city, postcode, state, country, from `grill-log.md` D3) run on them in the browser. The dev dataset was also swept read-only through `GET /distance/nearby` (55 shops).
+
+The fix shows the state on its own row after the postcode. Where Salesforce stores the same name in `city` and `state`, that name now appears twice on the page.
+
+| Live storefront | Shops | Empty state (no row) | State equals city (city shown twice) | Example after the fix |
+| :--- | ---: | ---: | ---: | :--- |
+| UK `www.brompton.com`, `en-GB` | 339 | 40 | **65** (72 shops hold state `London`) | `1 Farringdon St,` / `St Pauls,` / `London,` / `EC4M 7LD,` / `London,` / `United Kingdom` |
+| Germany `de.brompton.com`, `de-DE` | 190 | 51 | **22** (Berlin, Hamburg) | `Große Präsidentenstraße 10,` / `Berlin,` / `10178,` / `Berlin,` / `Germany` |
+| US `us.brompton.com`, `en-US` | 44 | 6 | **4** (New York) | `66 2nd Avenue,` / `NEW YORK,` / `10003,` / `New York,` / `United States` |
+
+Other shapes on live UK: 4 shops hold state `UK` (shown above `United Kingdom`), 5 shops hold the state inside the street (`70 London Road,` … `London,`). Dev data shows the same pattern (UK 8 of 30, Germany 1, Belgium 1, Spain 3) plus test records such as `windy street`.
+
+Japan is not affected by this: its second row already joins state and city.
