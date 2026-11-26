@@ -19,7 +19,7 @@
   - `localStorage` is not used, so the next visit shows the full bar
 - A minimise button can be added inside the bar, with `type="button"`, `aria-expanded="true"` and the accessible name "Minimise test ride" from `$t`
   - Clicking it sets **minimised** to `true` and writes `1` to `testRideBarMinimised`
-- A tab can be added with `v-else`, as a `<button>` with `aria-expanded="false"` and its visible text from `useTestRideCopy().text('minimisedTabLabel')`
+- A tab can be added with `v-else`, as a `<button>` with `aria-expanded="false"` and its visible text as the code constant "Test ride" (BS-3812 contract C7, no Bloomreach field, no `useTestRideCopy` call)
   - Clicking it sets **minimised** to `false` and removes `testRideBarMinimised`
 - The offset BS-3808 adds so a focused control is not hidden behind the bar (WCAG 2.2 SC 2.4.11) should use the tab's height while **minimised** is `true`
 - The chat button, which is not rendered inside this component, the "Test ride a Brompton" link to `/find-a-store/test-ride`, the route rules from BS-3808, the cookie banner and Geo Locator stacking, BS-3810's 80% scroll gate on articles, and any `dataLayer` event (BS-3813) will have to be maintained as-is
@@ -40,7 +40,7 @@
 - A test can be added that checks mounting with the value `0` shows the full bar
 - A test can be added that checks clicking the tab shows the full bar and removes the key
 - A test can be added that checks the minimise button has `aria-expanded="true"` and the name "Minimise test ride"
-- A test can be added that checks the tab has `aria-expanded="false"` and the text from `minimisedTabLabel`
+- A test can be added that checks the tab has `aria-expanded="false"` and the visible text "Test ride"
 - A test can be added that checks a `getItem` that throws does not break rendering or clicking
 - A test can be added that checks a value in `localStorage` alone does not minimise the bar
 - A manual check is needed, because Jest cannot show the first-paint flash after a same-tab reload or the position of the chat button
@@ -54,7 +54,7 @@
 | :--- | :--- | :--- |
 | Base Scope (`baseScopeSp`) | `1.0` | One component with a flag, two buttons, and one locale key, plus the spec. |
 | UI / Styling / SDK (`uiAndSdkSp`) | `0.5` | A new tab state in the bar's SCSS and an offset that follows the tab height. |
-| CMS / External (`cmsAndExternalSp`) | `0.0` | The tab text key is added by BS-3812; this story adds no Bloomreach field. |
+| CMS / External (`cmsAndExternalSp`) | `0.0` | The tab text stays code text (BS-3812 contract C7); this story adds no Bloomreach field. |
 | SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.5` | `sessionStorage` exists only in the browser, so the read is placed in `onMounted` and the first-paint flash is tested and accepted. |
 | **Total → Tier** | **`2.0` → `M`** | |
 

@@ -27,7 +27,7 @@
       "BS-3812"
     ]
   },
-  "lastUpdated": "2026-11-18",
+  "lastUpdated": "2026-11-26",
   "workingFallbackAvailable": false,
   "wikiStowed": false,
   "implementationOrder": 6,
@@ -80,9 +80,45 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-11-17T22:43:54.120Z",
-    "lastCheckedAt": "2026-11-17T22:43:54.120Z",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-11-26T10:03:25.513Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-11-26T09:55:53.191+0000",
+        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-11-26T09:55:53.191+0000",
+      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+      "commentCount": 3,
+      "lastCommentId": "472020",
+      "lastCommentAuthor": "David Tidy",
+      "lastCommentUpdated": "2026-11-04T09:44:07.455+0000",
+      "epicPrototypeUrls": [
+        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+      ],
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "97ce3ca49887",
+        "description": null,
+        "acceptanceCriteria": "832260810560",
+        "storyNotes": "64931af21d58",
+        "epicFeatureDescriptions": "65055dff38be"
+      },
+      "lastSyncedAt": "2026-11-26T10:03:25.513Z",
+      "lastCheckedAt": "2026-11-26T10:03:25.513Z"
+    }
   },
   "consumes": [
     {
@@ -102,13 +138,13 @@
     },
     {
       "contract": "BS-3800#C2",
-      "hash": "653f0d651f16",
-      "ackedAt": "2026-11-05"
+      "hash": "ea8faec793df",
+      "ackedAt": "2026-11-26"
     },
     {
       "contract": "BS-3801#C1",
-      "hash": "dd1d28d1671a",
-      "ackedAt": "2026-11-17"
+      "hash": "1b73d8baae04",
+      "ackedAt": "2026-11-26"
     },
     {
       "contract": "BS-3801#C2",
@@ -117,17 +153,34 @@
     },
     {
       "contract": "BS-3812#C1",
-      "hash": "d625f55d2751",
-      "ackedAt": "2026-11-05"
+      "hash": "d73e2e804b56",
+      "ackedAt": "2026-11-26"
     },
     {
       "contract": "BS-3901#C1",
-      "hash": "c10943197297",
-      "ackedAt": "2026-11-05"
+      "hash": "c0e43de02f68",
+      "ackedAt": "2026-11-26"
     }
   ],
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
+  },
+  "prototypeSync": {
+    "stale": true,
+    "checkedAt": "2026-11-18T10:22:42.474Z",
+    "pendingChanges": [
+      {
+        "type": "PROTOTYPE_NOT_READ",
+        "timestamp": "2026-11-18T10:22:42.474Z",
+        "summary": "The epic links prototype v1.8, and this story has no design inventory for it. Run the design pass before trusting its field list.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "agent-tech-spec.md",
+          "jira-tech-analysis.md"
+        ]
+      }
+    ]
   }
 }

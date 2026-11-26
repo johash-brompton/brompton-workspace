@@ -12,7 +12,7 @@
 
 ````markdown
 ### composables\useUiState\index.ts
-- These changes land once BS-3805 and BS-3812 are merged.
+- These changes land once BS-3805 is merged and BS-3801 has wired `testRideFormConfig` into the loader.
 - **isTestRideConfirmationOpen**, **testRideConfirmation**, and **testRideConfirmationReturnPath** should be added to the `reactive` object between lines 4 and 21, with the sheet starting closed
 - **rememberTestRideConfirmationReturn**, **presentTestRideConfirmation**, and **hideTestRideConfirmation** should be added and returned beside lines 155 to 157
   - **rememberTestRideConfirmationReturn** should store `from.fullPath` only when `from.name` is set and `from.path` is not the form path, and `null` otherwise
@@ -65,12 +65,12 @@
   - Directions uses `test-ride-confirmation__directions` at both widths and opens in a new tab
 - The three links should call **buildCtaClickEvent** with `call store`, `email store`, or `directions` as the only argument, and close should push no click event
 - `no-scroll` should be added on `document.body` while the sheet is open, and removed on close only when **isCountrySelectorModalOpen** is false
-- The shop name, the address line, and the models should be shown, with the title, the contact line, and the preparation lines printed as text and no `v-html`
-- These keys should be read with the *useTestRideCopy* `text` method:
-  - `confirmationHeading`, `confirmationBody`, and `availabilityMessage`
-  - `callStoreLabel`, `emailStoreLabel`, and `directionsLabel`
-  - `whatToExpectStoreWillContact`, `whatToExpectIdAndCard`, and `whatToExpectSecurityHold`
-- `availabilityMessage` should show when **showAvailabilityMessage** is true, and a blank key shows the BS-3812 UK English sentence
+- The shop name, the address line, and the models should be shown, with the title, the contact line, and the button labels printed as text and no `v-html`, and the What to expect list the one place `v-html` is used
+- Currently `testRideFormConfig` is not in the loader on `0a068e28`, so the heading and list should be read from it with optional chaining once BS-3801 adds it:
+  - `confirmBodyHeading` should be the What to expect heading, with `What to expect` as the inline fallback
+  - `whatToExpectItems` should be the sanitized HTML the loader already cleaned with the package defaults (BS-3801 D15, so `<p>` and headings can arrive besides `ul` and `li`), bound with `v-html`, with the three code lines as the inline fallback
+- `confirmationHeading`, `confirmationBody`, `availabilityMessage`, `callStoreLabel`, `emailStoreLabel`, and `directionsLabel` have no Bloomreach field, so they should stay code text
+- `availabilityMessage` should show when **showAvailabilityMessage** is true
 
 ### components\brompton\organisms\TestRideConfirmation\links.spec.ts
 - A test can be added to this new spec that checks **showAvailabilityMessage** is true for `C Line, Electric C Line` and false for `Any model`, a blank string, and an empty string
@@ -117,7 +117,7 @@
 | :--- | :--- | :--- |
 | Base Scope (`baseScopeSp`) | `2.0` | One confirmation sheet, an in-memory flag on the existing UI state, and a short return hook on the request page. That is a few files of moderate logic. The page shell is BS-3801, and the shop email is BS-3805. |
 | UI / Styling / SDK (`uiAndSdkSp`) | `0.5` | The sheet height, the scrolling body, the pinned close control, and the 1024px swap between Call store and Email store. Directions reuse a link. There is no new map SDK. |
-| CMS / External (`cmsAndExternalSp`) | `0.5` | The sheet reads the confirmation sentences BS-3812 already catalogues. This story does not add a settings group. |
+| CMS / External (`cmsAndExternalSp`) | `0.5` | The sheet reads two fields of the `testRideFormConfig` group (`confirmBodyHeading` and `whatToExpectItems`) that BS-3812 delivered and BS-3801 wires. This story does not add a settings group. |
 | SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.0` | The flag lives in the existing in-memory UI state, which a full load rebuilds. The shop-card panel's open and close functions stay as they are. |
 | **Total → Tier** | **`3.0` → `M`** | |
 

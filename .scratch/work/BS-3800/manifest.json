@@ -30,7 +30,7 @@
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-11-04",
+  "lastUpdated": "2026-11-22",
   "artifacts": {
     "brief": ".scratch/work/BS-3800/brief.md",
     "poQuestions": ".scratch/work/BS-3800/po-questions.md",
@@ -46,34 +46,55 @@
     "uiAndSdkSp": 0.5,
     "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0.5,
-    "rationale": "Product confirmed nearest-first on Find a Store (Dave, 22 Oct 2026). One shared distance-then-name compare replaces the Junction pin in getFilteredStores for every filter and serves the Closest store section, plus the Junction Store label on the Find a Store result card. Shared sf_results order changes on all 11 storefronts, so three locking tests are rewritten.",
+    "rationale": "Product confirmed nearest-first on Find a Store (Dave, 22 Oct 2026). One shared distance-then-name compare replaces the Junction pin in getFilteredStores for every filter and serves the Closest store section. The Junction label on the result card was withdrawn by Product on 19 Nov 2026, so the 0.5 UI line is unused pending the developer (grill-log.md P1). Shared sf_results order changes on all 11 storefronts, so three locking tests are rewritten.",
     "referenceTickets": [
       "BS-3431 (2.0 SP — logic for list page component display)",
       "BS-3430 (1.0 SP — grid position for a list-page component)"
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-17T08:29:48.137+0000",
+    "issueUpdated": "2026-11-25T07:39:45.076+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 7,
-    "lastCommentId": "473089",
-    "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-11-11T07:35:27.903+0000",
+    "commentCount": 11,
+    "lastCommentId": "474682",
+    "lastCommentAuthor": "Udana Rathnayaka",
+    "lastCommentUpdated": "2026-11-20T05:21:03.309+0000",
     "fieldsHash": {
       "summary": "c34c73bd67e0",
       "description": null,
-      "acceptanceCriteria": "8b3e66a15718",
+      "acceptanceCriteria": "119c6c768673",
       "storyNotes": "f947edcffa17",
-      "epicFeatureDescriptions": "26e15ebc813b"
+      "epicFeatureDescriptions": "ed6a5c935943"
     },
-    "lastSyncedAt": "2026-11-17T16:37:28.383Z",
-    "lastCheckedAt": "2026-11-17T16:37:09.611Z",
+    "lastSyncedAt": "2026-11-26T03:54:47.300Z",
+    "lastCheckedAt": "2026-11-26T03:54:23.626Z",
     "stale": false,
     "pendingChanges": [],
-    "fieldsHashVersion": 2
+    "fieldsHashVersion": 2,
+    "epicPrototypeUrls": [
+      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+    ]
   },
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
+  },
+  "prototypeSync": {
+    "stale": true,
+    "checkedAt": "2026-11-22T15:15:19.206Z",
+    "pendingChanges": [
+      {
+        "type": "PROTOTYPE_NOT_READ",
+        "timestamp": "2026-11-22T15:15:19.206Z",
+        "summary": "The epic links prototype v1.8, and this story has no design inventory for it. Run the design pass before trusting its field list.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "agent-tech-spec.md",
+          "jira-tech-analysis.md"
+        ]
+      }
+    ]
   }
 }

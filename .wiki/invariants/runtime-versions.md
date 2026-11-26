@@ -9,11 +9,12 @@ verifiedCommit:
   - brompton-vsf@0a068e28
   - brompton-cornerstone@7c4cd041
   - brompton-integrations@edfdf56
-verifiedOn: 2026-11-11
+verifiedOn: 2026-11-22
 status: current
 tickets:
   - "[[BS-3892]]"
   - "[[SEC-CVE-2026-111497]]"
+  - "[[BS-4037]]"
 systems:
   - "[[Algolia]]"
   - "[[BigCommerce]]"
@@ -68,3 +69,17 @@ This page records the Node line each deployed component runs, and every place th
 - No repository has `.github/dependabot.yml`, Renovate, Snyk, CodeQL or an `npm audit` / `yarn audit` step. `brompton-vsf/zap/zap.conf` is an OWASP ZAP baseline rules file, and no workflow runs it.
 - GitHub organisation-level Dependabot alerts were not checked.
 - **Implication for tickets**: Runtime and dependency CVEs reach us through public advisories. A Node or library security release needs a manual scout against this page.
+
+> [!contradicted] brompton-vsf now has a Trivy gate (2026-11-22)
+> `brompton-vsf` `origin/dev` @ `d2a7a8fb` has `.github/workflows/trivy.yml` (added in `c631b231`, 27 Oct 2026). Its header says it scans `yarn.lock` and `integrations/package-lock.json`, gates the deploy pipeline, and halts on HIGH/CRITICAL findings that have a fix. The bullet above is still true for cornerstone and integrations, which were not re-read.
+
+---
+
+## Invariant 4: vsf yarn `resolutions` pins hold transitive packages still (BS-4037)
+Verified on `brompton-vsf` `origin/dev` @ `d2a7a8fb` (lockfile unchanged since the sec-baseline scan at `81ca1423`).
+- **Yarn 1 classic.** `yarn.lock:2` reads `# yarn lockfile v1`. There is no `.yarnrc` and no `packageManager` field, so `package.json:94-114` `resolutions` is the override mechanism.
+- **A resolution freezes the version against any lockfile refresh.** `package.json:110` pins `"elliptic": "6.5.7"` (added in `f8aeb9b9`, BSD-48/BC-383, 23 Sep 2024), which is why the lock header is `elliptic@6.5.7, elliptic@^6.5.3, elliptic@^6.5.4` (`yarn.lock:6534-6535`). Moving elliptic means editing that resolution; deleting the lock entry alone puts 6.5.7 back.
+- **Browser crypto polyfill chain.** Nuxt 2 runs webpack `4.47.0` (`yarn.lock:14910-14911`), whose `node-libs-browser ^2.2.1` (`:14932`) brings `crypto-browserify 3.12.0` (`:5805-5806`) and through it `pbkdf2`, `cipher-base`, `sha.js`, `create-hash`, `browserify-sign` and `elliptic`. Each of those has one lockfile copy today. App code never imports Node `crypto` in client code: `helpers/sha256-browser.ts` uses `window.crypto.subtle`, and the two `import * as crypto from 'crypto'` hits (`integrations/src/auth/utils.ts:1`, `integrations/src/service/northbeamService.ts:3`) are server middleware. Whether a third-party client package makes webpack bundle the polyfill was not checked with a bundle analysis.
+- **Newer patches add packages.** `pbkdf2@3.1.3` declares `ripemd160 =2.0.1` and `create-hash ~1.1.3`, so a refresh adds second copies beside `ripemd160 2.0.2` (`yarn.lock:12760-12761`) and `create-hash 1.2.0` (`:5732-5733`), and `ripemd160 2.0.1` brings `hash-base ^2.0.0`. `sha.js@2.4.12` and `pbkdf2@3.1.3` add `to-buffer ^1.2.0`, which is new to the lockfile and needs `typed-array-buffer ^1.0.3` (the lock has `1.0.2` under `^1.0.1`, `:14208-14209`). Read from the npm registry on 2026-11-22.
+- **CI and the Alokai image do not freeze the lockfile.** `Dockerfile:168` and the Jest, ESLint and middleware workflows run `yarn install --update-checksums` with no `--frozen-lockfile`.
+- **Implication for tickets**: Before calling a transitive CVE fix "a plain lockfile refresh", check `package.json` `resolutions` for the package, and expect new lockfile entries when the patched version adds dependencies.

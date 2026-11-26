@@ -12,14 +12,14 @@
 
 ````markdown
 ### pages\TestRide\TestRide.vue
-- This file is created by BS-3801 and its card column by BS-3901, so these changes land once BS-3799, BS-3800, BS-3801, BS-3812, and BS-3901 are merged
+- This file is created by BS-3801 and its card column by BS-3901, so these changes land once BS-3799, BS-3800, BS-3801, and BS-3901 are merged
 - *useTestRideLocation* should be called once, and the area sentence, the place field, and the message line mounted in `#test-ride-closest-store` above the store row
 - **TestRideStoreMap** should be mounted on the map box and **TestRideStoreList** inside the card column, both given the same `stores` array and `selectedStoreId`
   - `stores` is the participating shops, which BS-3802 later narrows by model before passing them in
   - Both `select` events should call **selectStore**
 - A Google **Loader** should be built with the options from **StoreFinder.vue** in lines 163 to 168 and passed to the map and the composable
-- The four sentences should be read with *useTestRideCopy* `text(key)` from BS-3812: `showingLocationsNear` (with `[area]` replaced), `locationNotFoundMessage`, `loadMoreStoresLabel`, and `notAvailableMessage`
-- **Assumption**: no story owns a request-failure sentence, so a failed nearby search shows the existing `$t('Something went wrong.')`. If BS-3812's field list adds a key, only that mapping changes.
+- The four sentences should be English code constants, because BS-3812 says Bloomreach has no field for them yet: `showingLocationsNear` (with `[area]` replaced), `locationNotFoundMessage`, `loadMoreStoresLabel`, and `notAvailableMessage`
+- **Assumption**: no story owns a request-failure sentence, so a failed nearby search shows the existing `$t('Something went wrong.')`. If Asitha adds a field and BS-3812 names it, only that mapping changes.
 - The hero, heading, intro, model section, contact section, Send Request button, store row classes, and the absence of *useStoreFinder*, **StoreFinderMap**, **StoreFinderResults**, **StoreFinderForm**, and **StoreFinderBTRF** will have to be maintained as-is
 
 ### composables\useTestRideLocation\index.ts
@@ -43,13 +43,13 @@
 
 ### components\brompton\molecules\TestRideStoreList\TestRideStoreList.vue
 - A new component, with an `index.ts` re-export like **StoreFinderResults**, should render four store cards at a time with only `storeName`, **getStoreAddress**, and `distanceText`, so `emailAddress` and `phone` never appear
-- **getJunctionStoreLabel** from BS-3800 should add the Brompton Junction Store line when it returns text
+- No Junction line should be added: BS-3800 withdrew `getJunctionStoreLabel` on 19 Nov 2026
 - Load more should reveal the next four and hide once nothing remains, and a new `stores` array should reset the store cards to four
 - A card click should emit `select` with the `locationId`, highlight that card, and call **scrollIntoView**, without linking to `/find-a-store/stores/:id`
 - **StoreFinderResults.vue** and its card links will have to be maintained as-is
 
 ### components\brompton\molecules\TestRideStoreList\TestRideStoreList.scss
-- Styles can be added for the card, the selected card, the Junction line, and the Load more button, following **StoreFinderResults.scss**
+- Styles can be added for the card, the selected card, and the Load more button, following **StoreFinderResults.scss**
 
 ### components\brompton\molecules\TestRideStoreMap\TestRideStoreMap.vue
 - A new component, with an `index.ts` re-export like **StoreFinderMap**, should bind its own map to the existing map box rather than render a second `#test-ride-map`
@@ -65,7 +65,7 @@
 - The map box can be given `height: 300px`, the prototype's four-card height, plus a selected-pin style
 
 ### tests\unit\composables\useTestRideLocation\useTestRideLocation.spec.ts
-- This new spec should mock *useLogger* and *useTestRideCopy*, following **useStoreFinder.spec.ts**
+- This new spec should mock *useLogger*, following **useStoreFinder.spec.ts**
 - A test can be added that checks an allowed location calls **getCurrentPosition** with the three options, then **findNearestStores** with `measure: 'mi'` and `radius: 300`, and selects the nearest shop
 - A test can be added that checks shops at 5, 2, and 2 miles come out in distance then name order without reordering the Randem response
 - A test can be added that checks each prompt failure shows its `$t` sentence and searches New York on the United States shop and London on the United Kingdom shop
@@ -79,7 +79,7 @@
 - A test can be added that checks nine shops show four store cards, then eight, then nine, after which Load more is hidden
 - A test can be added that checks a new `stores` array shows four store cards again
 - A test can be added that checks a card click emits `select` without calling **router.push**
-- A test can be added that checks a Junction shop shows the Junction line, a Retailer does not, and no card shows `emailAddress` or `phone`
+- A test can be added that checks neither a Junction shop nor a Retailer shows a Junction line, and no card shows `emailAddress` or `phone`
 
 ### components\brompton\molecules\TestRideStoreMap\TestRideStoreMap.spec.ts
 - A test can be added that checks the constructor gets `#test-ride-map`, `scrollwheel: false`, and `gestureHandling: 'greedy'`, and **fitBounds** gets the four pins
@@ -95,9 +95,9 @@
 
 | Factor | Value (SP) | Evidence |
 | :--- | :--- | :--- |
-| Base Scope (`baseScopeSp`) | `3.5` | Vertical slice: new location composable, card list, dedicated map, page-section wiring, and three specs. The page file belongs to BS-3801. Reusing the BS-3800 sort and the BS-3812 copy reader removes two small pieces of logic, and the request-failure state, the Junction line, and the narrowing contract add about the same back. |
+| Base Scope (`baseScopeSp`) | `3.5` | Vertical slice: new location composable, card list, dedicated map, page-section wiring, and three specs. The page file belongs to BS-3801. Reusing the BS-3800 sort removes one small piece of logic, and the request-failure state, the four code-text sentences, and the narrowing contract add about the same back. |
 | UI / Styling / SDK (`uiAndSdkSp`) | `1.0` | Google Maps camera, Advanced Markers, Places autocomplete, Geocoder, and the browser location prompt. |
-| CMS / External (`cmsAndExternalSp`) | `0.5` | Four Bloomreach keys through BS-3812's reader, and the Randem nearby call with its error flag. No new schema and no new API. |
+| CMS / External (`cmsAndExternalSp`) | `0.5` | The Randem nearby call with its error flag. The four sentences are code text, so no Bloomreach read. No new schema and no new API. |
 | SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.0` | Ordinary refs. No `useAsync` / `ssrRef`. Shared finder helpers and `sf_*` keys stay untouched. |
 | **Total → Tier** | **`5.0` → `L`** | `4.0+` selects Tier L. Single repository, so no frontier-model escalation. At `5.0` the rubric asks for a split check (see below). |
 

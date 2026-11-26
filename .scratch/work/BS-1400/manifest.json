@@ -25,7 +25,7 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "devops": null,
-  "lastUpdated": "2026-11-17",
+  "lastUpdated": "2026-11-23",
   "artifacts": {
     "brief": ".scratch/work/BS-1400/brief.md",
     "poQuestions": ".scratch/work/BS-1400/po-questions.md",
@@ -39,12 +39,13 @@
     "liveDataCheck": ".scratch/work/BS-1400/live-data-check.md"
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-13T10:01:43.524+0000",
-    "parentEpicUpdated": "2026-11-03T09:18:49.349+0000",
-    "commentCount": 3,
-    "lastCommentId": "473095",
-    "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-11-11T07:42:51.997+0000",
+    "issueUpdated": "2026-11-22T15:26:25.908+00:00",
+    "parentEpicUpdated": "2026-11-03T09:18:49.349+00:00",
+    "commentCount": 7,
+    "lastCommentId": "474797",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-11-22T15:26:25.908+00:00",
+    "epicPrototypeUrls": [],
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "a4befdb4a8e1",
@@ -53,15 +54,54 @@
       "storyNotes": "1e59ac843392",
       "epicFeatureDescriptions": "a019e5b9058b"
     },
-    "lastSyncedAt": "2026-11-13T11:05:32.646Z",
-    "lastCheckedAt": "2026-11-17T21:02:39.805Z",
+    "lastSyncedAt": "2026-11-22T15:30:50.647Z",
+    "lastCheckedAt": "2026-11-26T06:31:33.258Z",
     "stale": true,
     "pendingChanges": [
       {
         "type": "NEW_COMMENT",
+        "author": "Kamil Stepien",
+        "timestamp": "2026-11-23T10:31:04.752+0000",
+        "summary": "New comment by Kamil Stepien: @Johash Perera finished the work and currently testing.",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
         "author": "Johash Perera",
-        "timestamp": "2026-11-17T16:41:46.024+0000",
-        "summary": "New comment by Johash Perera: PR issued. [BS-1400] - show the store page address one row per comma, postcode first on Japan by johash-brompton · Pull Request #1828 · Bro...",
+        "timestamp": "2026-11-23T10:55:03.921+0000",
+        "summary": "New comment by Johash Perera: PR raised with the fix for dev. [BS-1400] - show the state after the postcode outside Japan unless it repeats the city by johash-brompton ·...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-11-25T06:41:27.020+0000",
+        "summary": "New comment by Johash Perera: PR with the fix merged and deployed to dev. [BS-1400] - show the state after the postcode outside Japan unless it repeats the city · Brompt...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Kamil Stepien",
+        "timestamp": "2026-11-25T07:44:03.806+0000",
+        "summary": "New comment by Kamil Stepien: Udana is currently testing this.",
         "recommendedTargets": [
           "brief.md",
           "jira-tech-analysis.md",
@@ -72,12 +112,12 @@
       }
     ],
     "pendingLive": {
-      "issueUpdated": "2026-11-17T16:42:14.838+0000",
+      "issueUpdated": "2026-11-25T07:44:03.837+0000",
       "parentEpicUpdated": "2026-11-03T09:18:49.349+0000",
-      "commentCount": 4,
-      "lastCommentId": "474181",
-      "lastCommentAuthor": "Johash Perera",
-      "lastCommentUpdated": "2026-11-17T16:41:46.024+0000",
+      "commentCount": 11,
+      "lastCommentId": "475388",
+      "lastCommentAuthor": "Kamil Stepien",
+      "lastCommentUpdated": "2026-11-25T07:44:03.806+0000",
       "epicPrototypeUrls": [],
       "fieldsHashVersion": 2,
       "fieldsHash": {
@@ -87,8 +127,8 @@
         "storyNotes": "1e59ac843392",
         "epicFeatureDescriptions": "a019e5b9058b"
       },
-      "lastSyncedAt": "2026-11-17T21:02:39.805Z",
-      "lastCheckedAt": "2026-11-17T21:02:39.805Z"
+      "lastSyncedAt": "2026-11-26T06:31:33.258Z",
+      "lastCheckedAt": "2026-11-26T06:31:33.258Z"
     }
   },
   "devStoryPoints": {
@@ -108,12 +148,19 @@
     "stale": false,
     "pendingChanges": []
   },
+  "implementation": {
+    "on": "2026-11-23",
+    "kind": "defect fix (QA 2026-11-20)",
+    "branch": "feature/BS-1400-state-row",
+    "worktree": "brompton-vsf-bs1400",
+    "base": "origin/dev @ d2a7a8fb",
+    "status": "COMPLETE",
+    "decisions": "grill-log.md D1-D4",
+    "browserSmoke": "PASS (GB, DE, JP; 375px and 1440px; live data check 573 shops)"
+  },
   "seniorReview": {
     "verdict": "PASSED",
-    "reviewedAt": "2026-11-17",
-    "blockerCount": 0,
-    "acceptedSurvivors": [
-      "StoreFinderDetails.vue:149 .trim() (developer accepted 2026-11-17)"
-    ]
+    "reviewedAt": "2026-11-23",
+    "blockerCount": 0
   }
 }

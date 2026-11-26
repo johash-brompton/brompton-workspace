@@ -1,0 +1,410 @@
+<title>Alokai Exit Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout concept: a road map. Shared road from today, blockers (questions) sitting on the road they affect, forks to each destination. */
+:root{
+  --bg:#f1f4f7; --surface:#ffffff; --fg:#13202c; --muted:#4d5f70; --line:#cfd8e1; --casing:#e4eaf0;
+  --accent:#1c4f8f; --accent-bg:#e2ecf8;
+  --ok:#1b7a4b; --ok-bg:#dff2e8;
+  --warn:#a56a00; --warn-bg:#fbefd2;
+  --bad:#b3322a; --bad-bg:#fbe3e0;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-head:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1721; --surface:#16222f; --fg:#e6edf4; --muted:#9db0c2; --line:#2a3a4a; --casing:#0b121a;
+    --accent:#7db0ee; --accent-bg:#1b2f47;
+    --ok:#5fcf97; --ok-bg:#16332a;
+    --warn:#efb64d; --warn-bg:#3a2d12;
+    --bad:#ff8f86; --bad-bg:#3d1c1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1721; --surface:#16222f; --fg:#e6edf4; --muted:#9db0c2; --line:#2a3a4a; --casing:#0b121a;
+  --accent:#7db0ee; --accent-bg:#1b2f47;
+  --ok:#5fcf97; --ok-bg:#16332a;
+  --warn:#efb64d; --warn-bg:#3a2d12;
+  --bad:#ff8f86; --bad-bg:#3d1c1a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.55;margin:0;
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+h1,h2,h3{font-family:var(--font-head);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(2rem,5vw,2.8rem);font-weight:700;letter-spacing:-0.01em}
+h2{font-size:1.2rem;font-weight:600}
+p{margin:0}
+.eyebrow{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+.lede{max-width:66ch;color:var(--muted);font-size:1.05rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.objective{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;justify-content:space-between}
+.objective .goal{flex:1 1 360px;min-width:0}
+.objective .goal b{font-family:var(--font-head);font-size:1.1rem}
+.facts{display:flex;gap:10px;flex-wrap:wrap}
+.fact{background:var(--accent-bg);border-radius:8px;padding:6px 12px;font-size:.85rem;min-width:0}
+.fact span{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips .lbl{font-size:.85rem;color:var(--muted);margin-right:4px}
+button{font:inherit;color:inherit}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 14px;font-size:.88rem;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] .chip[aria-pressed="true"]{color:#0e1721}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip[aria-pressed="true"]{color:#0e1721}}
+.chip.reset{border-style:dashed}
+.summary{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-left:6px solid var(--muted)}
+.summary.ok{border-left-color:var(--ok)}
+.summary.bad{border-left-color:var(--bad)}
+.summary.warn{border-left-color:var(--warn)}
+.summary.info{border-left-color:var(--accent)}
+.summary p{flex:1 1 320px;min-width:0}
+.finish{font-family:var(--font-head);font-weight:600;padding:6px 14px;border-radius:99px;background:var(--accent-bg);white-space:nowrap}
+.map{padding:10px 8px 6px}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;min-width:900px;width:100%;height:auto}
+.hint{font-size:.82rem;color:var(--muted);padding:2px 10px 8px}
+svg text{fill:currentColor;font-family:var(--font-body)}
+svg .tt{font-size:12px;font-weight:600}
+svg .ts{font-size:11px}
+svg .tm{font-size:11px;fill:var(--muted)}
+svg .lane{transition:opacity .25s}
+svg .lane.dim{opacity:.16}
+svg .lane.faint{opacity:.45}
+svg .lane.idle{opacity:.82}
+svg .casing{fill:none;stroke:var(--casing);stroke-width:15;stroke-linecap:round;stroke-linejoin:round}
+svg .road{fill:none;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+svg .road.shared{stroke:var(--muted)}
+svg .lane-a .road{stroke:var(--ok)}
+svg .lane-b .road{stroke:var(--accent)}
+svg .lane-c .road{stroke:var(--muted);stroke-dasharray:3 12}
+svg .lane-r .road{stroke:var(--warn)}
+svg .lane.lit .road{stroke-width:11}
+svg .lane.blocked .road{stroke-dasharray:14 10}
+svg .flow{fill:none;stroke:#fff;stroke-width:2;stroke-dasharray:2 14;stroke-linecap:round;display:none;opacity:.9}
+svg .lane.lit .flow{display:block;animation:flow 1.2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-16}}
+svg .ground{fill:none;stroke:var(--accent);stroke-width:4;stroke-dasharray:2 7;stroke-linecap:round}
+svg .stn{fill:var(--surface);stroke:var(--fg);stroke-width:2.5}
+svg .flag-pole{stroke:var(--fg);stroke-width:2}
+svg .flag{fill:var(--accent)}
+svg .lane-a .flag{fill:var(--ok)}
+svg .lane-r .flag{fill:var(--warn)}
+svg .lane-c .flag{fill:var(--muted)}
+svg .wall{stroke:var(--bad);stroke-width:3}
+svg .wall.soft{stroke-dasharray:6 8;opacity:.55}
+svg .wall-t{fill:var(--bad);font-weight:600;font-size:12px}
+svg .gate{cursor:pointer;outline:none}
+svg .gate .disc{stroke-width:3;transition:fill .2s}
+svg .gate .ring{fill:none;stroke-width:3;opacity:0}
+svg .gate .gt{font-size:17px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+svg .gate.blocked .disc{fill:var(--bad);stroke:var(--bad)}
+svg .gate.blocked .gt{fill:#fff}
+svg .gate.blocked .ring{stroke:var(--bad);animation:pulse 1.8s ease-out infinite}
+svg .gate.clear .disc{fill:var(--ok);stroke:var(--ok)}
+svg .gate.clear .gt{fill:#fff}
+svg .gate.warn .disc{fill:var(--warn);stroke:var(--warn)}
+svg .gate.warn .gt{fill:#fff}
+svg .gate.bad .disc{fill:var(--bad);stroke:var(--bad)}
+svg .gate.bad .gt{fill:#fff}
+svg .gate.na .disc,svg .gate.pending .disc{fill:var(--surface);stroke:var(--muted);stroke-dasharray:4 4}
+svg .gate.na .gt,svg .gate.pending .gt{fill:var(--muted)}
+svg .gate.optional .disc{fill:var(--surface);stroke:var(--accent);stroke-dasharray:4 3}
+svg .gate.optional .gt{fill:var(--accent);font-size:15px}
+svg .gate.selected .sel{stroke:var(--accent);stroke-width:3;fill:none}
+svg .gate .sel{fill:none;stroke:none}
+svg .gate:focus-visible .sel{stroke:var(--accent);stroke-width:3}
+@keyframes pulse{0%{opacity:.7;r:24}100%{opacity:0;r:38}}
+@media (prefers-reduced-motion: reduce){
+  svg .lane.lit .flow,svg .gate.blocked .ring{animation:none}
+  svg .gate.blocked .ring{opacity:.4}
+}
+.detail{display:flex;flex-direction:column;gap:12px}
+.detail .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tag{font-size:.75rem;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--accent-bg);color:var(--accent)}
+.tag.opt{background:var(--line);color:var(--muted)}
+blockquote{margin:0;padding:12px 16px;background:var(--accent-bg);border-radius:8px;font-size:1.02rem}
+.why{color:var(--muted);max-width:75ch;font-size:.95rem}
+.answers{display:flex;flex-direction:column;gap:8px}
+.answers .row{display:flex;flex-wrap:wrap;gap:8px}
+.ans{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;cursor:pointer;text-align:left;font-size:.92rem}
+.ans:hover{border-color:var(--accent)}
+.ans[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg);font-weight:600}
+.result{font-size:.95rem;padding:10px 14px;border-radius:8px;background:var(--bg);border:1px dashed var(--line)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}
+.legend span{display:flex;gap:6px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.dot.r{background:var(--bad)} .dot.g{background:var(--ok)} .dot.a{background:var(--warn)}
+.dot.n{border:2px dashed var(--muted)} .dot.o{border:2px dashed var(--accent)}
+.note{font-size:.85rem;color:var(--muted);max-width:75ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+
+<main>
+<header>
+  <h1>The road off Alokai Cloud</h1>
+</header>
+
+<section class="card objective" aria-label="Objective">
+  <div class="goal">
+    <b>Objective</b>
+    <p>Run the Brompton online shop on Brompton's own hosting in Azure, Microsoft's cloud, so the shop no longer depends on Alokai Cloud.</p>
+  </div>
+</section>
+
+<section class="chips" aria-label="Try an outcome">
+  <span class="lbl">Try an outcome:</span>
+  <button class="chip" data-sc="yes" aria-pressed="false">Alokai says yes to the theme code</button>
+  <button class="chip" data-sc="nobridge" aria-pressed="false">No, and Alokai agrees a bridge</button>
+  <button class="chip" data-sc="nonebridge" aria-pressed="false">No, and no bridge</button>
+  <button class="chip" data-sc="passed" aria-pressed="false">The cancel date has passed</button>
+  <button class="chip reset" data-sc="reset" aria-pressed="false">Reset</button>
+</section>
+
+<section id="summary" class="card summary info" aria-live="polite"></section>
+
+<section class="card map" aria-label="Road map">
+  <div class="scroll"><div id="mapHost"></div></div>
+  <p class="hint">Select any numbered blocker to read its question and set the answer. On a phone, swipe sideways to follow the whole road.</p>
+</section>
+
+<section id="detail" class="card detail" aria-live="polite"></section>
+
+<section class="legend" aria-label="Legend">
+  <span><i class="dot r"></i> Blocked, needs an answer</span>
+  <span><i class="dot g"></i> Answered</span>
+  <span><i class="dot a"></i> Answered, with a consequence</span>
+  <span><i class="dot n"></i> Not needed on this road</span>
+  <span><i class="dot o"></i> Optional</span>
+</section>
+
+</main>
+
+<script>
+(function(){
+  var state={q1:null,q2:null,q3:null};
+  var selected='q1';
+
+  var GATES={
+    q1:{x:135,y:200,l1:'Q1 · Theme code',l2:'needed by early Dec',
+      title:'Question 1 · Theme code after the contract ends',
+      ask:"Our storefront still contains code that began as Alokai's paid theme. After Brompton's Alokai Cloud contract ends in March 2027, will Alokai let us keep using and changing that code, or would that go against the contract? Or is that still unclear?",
+      why:"The shop began as a copy of a ready-made starter that Alokai sells. About one tenth of today's production code still comes from it. If Brompton may keep it, the current shop can move to Azure unchanged in about 10 to 14 weeks. If not, that code has to be rewritten, which takes 5 to 8 months.",
+      key:'q1',
+      opts:[
+        {v:'yes',t:'Yes, we can keep and change it',r:"Road A opens. The shop can be live on Azure by early March 2027 if work starts in early December. Road B is not needed."},
+        {v:'no',t:'No, it must go',r:"Road B opens. It takes 5 to 8 months, so it runs past 31 March 2027 and needs question 3 answered."},
+        {v:null,t:'Not answered or unclear',r:"Both roads stay shut until this is answered."}
+      ]},
+    q4:{x:250,y:200,l1:'Optional',l2:'rest of clause 2.2',small:true,
+      title:'Optional question · The rest of clause 2.2',
+      ask:'The page you sent us ends after (d) with the word "or". What does the next restriction say?',
+      why:"The page Brompton sent stops in the middle of a list of restrictions. A further rule could affect what may be built or hosted, and the next page may also help answer question 1. This question does not change the road by itself.",
+      key:null,opts:[]},
+    q2:{x:350,y:200,l1:'Q2 · Cancel date',l2:'about 31 Dec',
+      title:'Question 2 · When the contract ends, and the date to cancel it',
+      ask:"(a) When exactly does Brompton's contract with Alokai for Alokai Cloud (the £32,000-a-year subscription) end?\n(b) By what date does Brompton have to tell Alokai that it will not renew that contract, and how must it be done? Has anyone told them yet?",
+      why:"Alokai's standard terms renew the contract for 12 months unless three months' written notice is given before it ends, and email does not count. For an end on 31 March 2027 that points to about 31 December 2026. If the date passes, Brompton could be committed to another £32,000.",
+      key:'q2',
+      opts:[
+        {v:'open',t:'Not passed, we can still cancel',r:"Nothing has renewed. Both roads keep their 31 March 2027 deadline."},
+        {v:'passed',t:'Passed, the contract has renewed',r:"Alokai Cloud probably continues to March 2028 at £32,000. The 31 March 2027 deadline stops being fixed, and the longer road fits inside the new term."},
+        {v:null,t:'Not answered',r:"Cancelling stays blocked. The notice date is the one deadline that does not wait for any other answer."}
+      ]},
+    q3:{x:780,y:320,below:true,l1:'Q3 · Safety net',l2:'needed to cross March',
+      title:'Question 3 · A safety net',
+      ask:"If we can't be ready by 31 March, would Brompton be willing to ask Alokai for a short extension, or for a licence-only arrangement without the cloud hosting?",
+      why:"Road B takes longer than the time left, so the shop would be running on Alokai's code after the contract ends. A short extension is the one way to cover the gap. It is Brompton's commercial decision, and asking tells Alokai that Brompton is considering leaving.",
+      key:'q3',
+      opts:[
+        {v:'agrees',t:'Alokai agrees to a bridge',r:"Alokai covers the gap from 1 April until the new shop is live, about August 2027."},
+        {v:'refuses',t:'Alokai refuses',r:"There is no licensed way across 31 March. Brompton would renew for another year, or could be using Alokai's code after the contract ends without a licence."},
+        {v:null,t:'Not answered',r:"Road B stays blocked at 31 March until this is answered."}
+      ]}
+  };
+
+  var LANES={
+    a:{cls:'lane-a',d:'M420 200 H720',stn:[[480,'above',["Swap Alokai's","paid parts"]],[560,'above',['Test every','storefront']],[640,'above',['Switch','storefronts']]],
+       flag:{x:720,y:200,t:['Live on Azure','by early March 2027']},title:{x:500,y:228,t:'Road A · move today\'s shop as it is'}},
+    b:{cls:'lane-b',d:'M420 200 C455 200 470 320 520 320 H1040',stn:[[580,'above',['Rebuild','shop pages']],[690,'above',['Rebuild','components']],[900,'above',['Test and','switch over']]],
+       flag:{x:1040,y:320,t:['Live on Azure','about August 2027']},title:{x:545,y:350,t:'Road B · rebuild the shop on Nuxt 4'}},
+    c:{cls:'lane-c',d:'M420 200 C455 200 480 410 540 410 H1040',stn:[],
+       flag:{x:1040,y:410,t:['Live on Catalyst','6 to 12 months']},title:{x:560,y:436,t:'Road C · rebuild in React on BigCommerce Catalyst (long route)'}},
+    r:{cls:'lane-r',d:'M378 200 C405 200 405 90 440 90 H1040',stn:[],
+       flag:{x:1040,y:90,t:['Stay on Alokai Cloud','to March 2028, £32,000']},title:{x:455,y:114,t:'Detour · renew Alokai Cloud'}}
+  };
+
+  function lines(x,y,arr,anchor){
+    var s='';
+    for(var i=0;i<arr.length;i++){s+='<text class="'+(i===0?'tt':'ts')+'" x="'+x+'" y="'+(y+i*14)+'" text-anchor="'+(anchor||'middle')+'">'+arr[i]+'</text>';}
+    return s;
+  }
+
+  function build(){
+    var s='<svg viewBox="0 0 1100 460" role="group" aria-label="Road map from today to the objective, with numbered blockers on the roads they affect">';
+    // wall
+    s+='<line id="wall" class="wall" x1="780" y1="52" x2="780" y2="440"/>';
+    s+='<text id="wallT" class="wall-t" x="780" y="42" text-anchor="middle">31 March 2027 · contract ends</text>';
+    // groundwork track
+    s+='<path class="ground" d="M50 250 H440"/>';
+    s+='<text class="tt" x="50" y="238">Groundwork · starts now, needed on every road</text>';
+    var gw=[[110,["Replace Alokai's paid","BigCommerce connection"]],[245,['Set up Azure','hosting']],[375,['Secure the logins and','keys held with Alokai']]];
+    gw.forEach(function(g){s+='<circle class="stn" cx="'+g[0]+'" cy="250" r="6"/>'+lines(g[0],272,g[1]);});
+    // shared road
+    s+='<path class="casing" d="M50 200 H420"/><path class="road shared" d="M50 200 H420"/>';
+    s+='<circle class="stn" cx="50" cy="200" r="8"/>';
+    s+='<text class="tt" x="50" y="176" text-anchor="start">Today</text><text class="tm" x="50" y="190" text-anchor="start">20 Nov</text>';
+    // lanes
+    Object.keys(LANES).forEach(function(k){
+      var L=LANES[k];
+      s+='<g id="lane-'+k+'" class="lane '+L.cls+'">';
+      s+='<path class="casing" d="'+L.d+'"/><path class="road" d="'+L.d+'"/><path class="flow" d="'+L.d+'"/>';
+      L.stn.forEach(function(st){
+        var y=(k==='a'?200:320);
+        s+='<circle class="stn" cx="'+st[0]+'" cy="'+y+'" r="6"/>'+lines(st[0],y-34,st[2]);
+      });
+      var f=L.flag;
+      s+='<line class="flag-pole" x1="'+f.x+'" y1="'+f.y+'" x2="'+f.x+'" y2="'+(f.y-26)+'"/><path class="flag" d="M'+f.x+' '+(f.y-26)+' l20 7 l-20 7z"/>';
+      s+=lines(f.x+(k==='a'?0:-6),f.y-(k==='a'?62:50),f.t,k==='a'?'middle':'end');
+      s+='<text class="tm" x="'+L.title.x+'" y="'+L.title.y+'">'+L.title.t+'</text>';
+      s+='</g>';
+    });
+    // gates
+    Object.keys(GATES).forEach(function(k){
+      var g=GATES[k],r=g.small?15:20,rr=g.small?24:30;
+      s+='<g id="g-'+k+'" class="gate" data-g="'+k+'" tabindex="0" role="button" transform="translate('+g.x+' '+g.y+')" aria-label="'+g.title+'">';
+      s+='<circle class="sel" r="'+(rr+6)+'"/><circle class="ring" r="'+rr+'"/><circle class="disc" r="'+r+'"/><text class="gt">?</text>';
+      s+='</g>';
+      s+=lines(g.x,g.below?g.y+50:g.y-(g.small?36:46),[g.l1,g.l2]);
+    });
+    s+='</svg>';
+    return s;
+  }
+
+  var host=document.getElementById('mapHost');
+  host.innerHTML=build();
+  // fix second label lines to the muted small style for gates
+  var summaryEl=document.getElementById('summary');
+  var detailEl=document.getElementById('detail');
+
+  function gateState(k){
+    var renewed=state.q2==='passed';
+    if(k==='q1') return state.q1?'clear':'blocked';
+    if(k==='q2') return state.q2==='passed'?'warn':(state.q2==='open'?'clear':'blocked');
+    if(k==='q4') return 'optional';
+    if(k==='q3'){
+      if(renewed||state.q1==='yes') return 'na';
+      if(state.q1===null) return 'pending';
+      return state.q3==='agrees'?'clear':(state.q3==='refuses'?'bad':'blocked');
+    }
+  }
+  var SYMBOL={blocked:'?',clear:'✓',warn:'!',bad:'✕',na:'–',pending:'…',optional:'+'};
+
+  function laneState(k){
+    var renewed=state.q2==='passed';
+    if(k==='a') return state.q1==='yes'?'lit':(state.q1==='no'?'dim':'idle');
+    if(k==='b'){
+      if(state.q1==='yes') return 'dim';
+      if(state.q1==='no') return (renewed||state.q3==='agrees')?'lit':'blocked';
+      return 'idle';
+    }
+    if(k==='c') return 'faint';
+    if(k==='r') return renewed?'lit':'faint';
+  }
+
+  function summary(){
+    var renewed=state.q2==='passed', kind='info', text, fin;
+    if(state.q1===null&&state.q2===null){
+      text="Both roads are shut. Brompton's answers to question 1 and question 2 decide which one opens and how much time is left.";fin='Not decided';kind='info';
+    } else if(renewed&&state.q1==='yes'){
+      text="Alokai Cloud probably renews to March 2028. Road A still works and finishes earlier, so Brompton can leave in early March 2027 or stay for the extra year.";fin='Early March 2027';kind='warn';
+    } else if(renewed&&state.q1==='no'){
+      text="The renewed term runs to March 2028, so Road B fits without a bridge. The shop goes live around August 2027, and Brompton pays for Alokai Cloud until then.";fin='About August 2027';kind='warn';
+    } else if(renewed){
+      text="Alokai Cloud probably continues to March 2028 at £32,000. The 31 March 2027 deadline is no longer fixed. Question 1 still decides which road is shorter.";fin='Waiting on Q1';kind='warn';
+    } else if(state.q1==='yes'){
+      text="Road A is open. The shop can be live on Azure by early March 2027 if work starts in early December, ahead of the 31 March deadline.";fin='Early March 2027';kind='ok';
+    } else if(state.q1==='no'){
+      if(state.q3==='agrees'){text="Road B is open with a bridge. Alokai covers April to about August 2027, when the rebuilt shop goes live.";fin='About August 2027';kind='ok';}
+      else if(state.q3==='refuses'){text="Road B has no licensed way across 31 March. Brompton would renew for another year, or could be using Alokai's code after the contract ends without a licence.";fin='Blocked';kind='bad';}
+      else{text="Road B takes 5 to 8 months, so it runs past 31 March 2027. It stays blocked until Alokai agrees to a bridge (question 3).";fin='Blocked at 31 March';kind='bad';}
+    } else {
+      text="Question 2 is answered, but the theme code question is still open. Road A and Road B stay shut until Alokai or Brompton answers question 1.";fin='Waiting on Q1';kind='info';
+    }
+    summaryEl.className='card summary '+kind;
+    summaryEl.innerHTML='<p>'+text+'</p><span class="finish">'+fin+'</span>';
+  }
+
+  function paint(){
+    ['a','b','c','r'].forEach(function(k){
+      var el=document.getElementById('lane-'+k);
+      el.setAttribute('class','lane '+LANES[k].cls+' '+laneState(k));
+    });
+    Object.keys(GATES).forEach(function(k){
+      var el=document.getElementById('g-'+k), st=gateState(k);
+      el.setAttribute('class','gate '+st+(k===selected?' selected':''));
+      el.querySelector('.gt').textContent=SYMBOL[st];
+    });
+    var renewed=state.q2==='passed';
+    document.getElementById('wall').setAttribute('class','wall'+(renewed?' soft':''));
+    document.getElementById('wallT').textContent=renewed?'31 March 2027 · no longer a hard stop':'31 March 2027 · contract ends';
+    summary();
+    renderDetail();
+    var map={yes:{q1:'yes',q2:'open',q3:null},nobridge:{q1:'no',q2:'open',q3:'agrees'},nonebridge:{q1:'no',q2:'open',q3:'refuses'},passed:{q1:null,q2:'passed',q3:null}};
+    document.querySelectorAll('.chip').forEach(function(c){
+      var sc=c.getAttribute('data-sc'),on=false;
+      if(map[sc]){on=(state.q1===map[sc].q1&&state.q2===map[sc].q2&&state.q3===map[sc].q3);}
+      c.setAttribute('aria-pressed',on?'true':'false');
+    });
+  }
+
+  function esc(t){return t.replace(/\n/g,'<br>');}
+
+  function renderDetail(){
+    var g=GATES[selected];
+    var h='<div class="top"><span class="tag'+(g.key?'':' opt')+'">'+(g.key?'Blocker':'Optional')+'</span><h2>'+g.title+'</h2></div>';
+    h+='<blockquote>'+esc(g.ask)+'</blockquote><p class="why">'+g.why+'</p>';
+    if(g.opts.length){
+      h+='<div class="answers"><span class="tt" style="font-weight:600;font-size:.9rem">Set the answer to see the road change</span><div class="row">';
+      g.opts.forEach(function(o,i){
+        var on=state[g.key]===o.v;
+        h+='<button class="ans" data-k="'+g.key+'" data-i="'+i+'" aria-pressed="'+(on?'true':'false')+'">'+o.t+'</button>';
+      });
+      h+='</div>';
+      var cur=g.opts.filter(function(o){return state[g.key]===o.v;})[0]||g.opts[g.opts.length-1];
+      h+='<p class="result"><b>What it does to the road:</b> '+cur.r+'</p></div>';
+    } else {
+      h+='<p class="result">Asking this does not move the road by itself. Treat it as a chance to see the missing page.</p>';
+    }
+    detailEl.innerHTML=h;
+  }
+
+  function select(k){selected=k;paint();}
+
+  host.addEventListener('click',function(e){
+    var g=e.target.closest('.gate'); if(g) select(g.getAttribute('data-g'));
+  });
+  host.addEventListener('keydown',function(e){
+    if(e.key==='Enter'||e.key===' '){var g=e.target.closest('.gate'); if(g){e.preventDefault();select(g.getAttribute('data-g'));}}
+  });
+  detailEl.addEventListener('click',function(e){
+    var b=e.target.closest('.ans'); if(!b) return;
+    var k=b.getAttribute('data-k'), i=+b.getAttribute('data-i');
+    state[k]=GATES[selected].opts[i].v; paint();
+  });
+  document.querySelectorAll('.chip').forEach(function(c){
+    c.addEventListener('click',function(){
+      var sc=c.getAttribute('data-sc');
+      var sets={yes:{q1:'yes',q2:'open',q3:null},nobridge:{q1:'no',q2:'open',q3:'agrees'},nonebridge:{q1:'no',q2:'open',q3:'refuses'},passed:{q1:null,q2:'passed',q3:null},reset:{q1:null,q2:null,q3:null}};
+      state=JSON.parse(JSON.stringify(sets[sc])); paint();
+    });
+  });
+
+  paint();
+})();
+</script>

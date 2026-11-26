@@ -39,7 +39,7 @@
 
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-11-11` (rows vary, see page) | Node line per component and every place compressed HTTP data is decoded (raised by CVE-2026-111497). |
+| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-11-22` (rows vary, see page) | Node line per component, every place compressed HTTP data is decoded, and vsf yarn resolutions and the crypto-browserify chain. |
 | [cross-system-contracts.md](invariants/cross-system-contracts.md) | invariant | `2026-11-11` (vsf `0a068e28`) | Eight cross-system invariants: Randem vs Salesforce, 300-mile radius, store levels, `sf_results`, `NUXT_ENV_*` traps, per-channel config, GTM PII, and the enquiry ceiling. |
 | [devops-ownership.md](invariants/devops-ownership.md) | invariant | `2026-11-11` (**provisional**) | DevOps-owned and shared paths per repo, mirrored by `scripts/devops-ownership.json` and enforced by the write guard. |
 
@@ -51,11 +51,13 @@
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
 | [find-a-store.md](domain/find-a-store.md) | domain | `2026-11-11` (vsf `0a068e28`, parts on `5c262cf7`) | Store locator routes, search, filters, sort, translations, map and list layout, and the booking overlay boundary. |
-| [book-a-test-ride.md](domain/book-a-test-ride.md) | domain | `2026-11-10` (vsf `0a068e28`, integrations `edfdf56`) | Product page to Find a Store to the Book a Test Ride overlay, the dealer email, the enquiry number, and GTM. |
+| [book-a-test-ride.md](domain/book-a-test-ride.md) | domain | `2026-11-10` (vsf `0a068e28`, integrations `edfdf56`) | Product page to Find a Store to the Book a Test Ride overlay, the dealer email, the enquiry number, GTM, and the new test ride request page, its `testRideFormConfig` group, and its phone and desktop layout rules (BS-3801, BS-3901, PRs open). |
 | [page-surfaces.md](domain/page-surfaces.md) | domain | `2026-10-27` (vsf `0a068e28`) | Home, PLP, blog, and article chrome: routes, layouts, hero banner, page-width shells, and bottom-of-page overlays. |
 | [back-in-stock.md](domain/back-in-stock.md) | domain | `2026-11-09` (integrations `a09f3b2b`) | The `backinstock` SAM stack: register, two-hourly stock check, and the Bloomreach Engage email. |
+| [new-integration-and-page-pattern.md](domain/new-integration-and-page-pattern.md) | domain | `2026-11-26` (vsf `5ab9b7b6`, integrations `43eb1f18`, **provisional**) | How a Bloomreach page, vsf config group, middleware integration and Lambda are added today (BS-4055 recon). |
+| [product-indexing.md](domain/product-indexing.md) | domain | `2026-11-18` (integrations `43eb1f1`, stage `004e0e1`, main `6564d40`) | The `product-indexing` SAM stack: resources, event sources, and what blocks a clean decommission (BS-4081). |
 | [GLOSSARY.md](domain/GLOSSARY.md) | domain | `2026-11-10` (**provisional**, seeded from wiki pages) | One name per concept, with names to avoid; artifacts take first-use definitions from here. |
-| [country-selector.md](domain/country-selector.md) | domain | `2026-11-10` (vsf `dfd7c6d8`) | The header country dropdown of ten shopping storefronts, and the open BS-3622 Global question. |
+| [country-selector.md](domain/country-selector.md) | domain | `2026-11-26` (vsf `7d296d1e`) | The header country dropdown of ten shopping storefronts with its chevron (BS-3622, shipped), and the Global row deferred to a follow-up ticket. |
 
 ---
 

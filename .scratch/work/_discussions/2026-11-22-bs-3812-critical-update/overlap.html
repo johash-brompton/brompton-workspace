@@ -1,0 +1,184 @@
+<title>Test Ride Config Overlap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column; a proportion strip, then three bands (both / Bloomreach only / spec only), then what it means. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2026; --muted: #5d6670; --line: #dde1e5;
+  --both: #2f7d5b; --both-soft: #e3f1ea;
+  --cms: #b25d12; --cms-soft: #fbeedd;
+  --spec: #3b5bab; --spec-soft: #e5ebf8;
+  --warn: #9a3b2e; --warn-soft: #f8e6e2;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161a; --surface: #1a1f25; --fg: #e6e9ec; --muted: #9aa4ae; --line: #2c333b;
+  --both: #6cc79d; --both-soft: #1c3329; --cms: #f0a35c; --cms-soft: #3a2a19;
+  --spec: #8fa8ec; --spec-soft: #1f2840; --warn: #f09584; --warn-soft: #3b211d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161a; --surface: #1a1f25; --fg: #e6e9ec; --muted: #9aa4ae; --line: #2c333b;
+  --both: #6cc79d; --both-soft: #1c3329; --cms: #f0a35c; --cms-soft: #3a2a19;
+  --spec: #8fa8ec; --spec-soft: #1f2840; --warn: #f09584; --warn-soft: #3b211d; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: 2rem; }
+h2 { font-size: 1.3rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+p { margin: 0; max-width: 68ch; }
+.lede { display: grid; gap: 12px; }
+.muted { color: var(--muted); }
+code { font-family: var(--mono); font-size: .86em; }
+.eyebrow { font: 500 .75rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.src { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 6px; }
+.src b { font-family: var(--display); font-weight: 600; }
+.src.cms { border-top: 3px solid var(--cms); }
+.src.spec { border-top: 3px solid var(--spec); }
+
+.strip-wrap { display: grid; gap: 10px; }
+.strip { display: flex; height: 44px; border-radius: 6px; overflow: hidden; font: 500 .8rem/1 var(--mono); }
+.strip div { display: flex; align-items: center; justify-content: center; color: #fff; min-width: 0; white-space: nowrap; overflow: hidden; }
+.s-cms { background: var(--cms); } .s-both { background: var(--both); } .s-spec { background: var(--spec); }
+:root:not([data-theme="light"]) .strip div { color: var(--bg); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .strip div { color: #fff; } }
+:root[data-theme="light"] .strip div { color: #fff; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: .88rem; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+
+.pill { font: 500 .72rem/1 var(--mono); padding: 5px 8px; border-radius: 99px; letter-spacing: .03em; }
+.p-both { background: var(--both-soft); color: var(--both); }
+.p-cms { background: var(--cms-soft); color: var(--cms); }
+.p-spec { background: var(--spec-soft); color: var(--spec); }
+.p-warn { background: var(--warn-soft); color: var(--warn); }
+
+section { display: grid; gap: 14px; }
+.table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: .9rem; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+th { font: 500 .72rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td.k { font-weight: 600; white-space: nowrap; }
+td .v { display: block; }
+td .q { color: var(--muted); font-size: .85rem; display: block; margin-top: 4px; }
+
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.group { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; }
+.group h3 { margin: 0; font: 600 .95rem/1.3 var(--display); }
+.group ul { margin: 0; padding-left: 18px; font-size: .86rem; }
+.group li code { font-size: .82rem; }
+
+.takeaways { display: grid; gap: 10px; }
+.take { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 6px; padding: 14px 16px; display: grid; gap: 4px; }
+.take b { font-family: var(--display); }
+footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 4px; }
+</style>
+
+<div class="wrap">
+
+<header class="lede">
+  <span class="eyebrow">BS-3812 · test ride copy · 22 Nov 2026</span>
+  <h1>What Asitha built in Bloomreach versus what BS-3812 planned</h1>
+  <p class="muted">Two lists describe the same thing: the editable words of the new test ride journey. One already exists in the test CMS. The other is our spec, which no code has implemented yet. This page shows where they agree, where they agree only in part, and what each has that the other doesn't.</p>
+</header>
+
+<div class="sources">
+  <div class="src cms">
+    <span class="pill p-cms" style="justify-self:start">Bloomreach (exists)</span>
+    <b>Test Ride Form Config</b>
+    <span class="muted">Field group <code>VueStorefrontTestRideFormConfig</code>, added by Asitha to the <code>VueStorefrontConfig</code> document. 13 fields. Values seen only on <code>en-us-msf_dev</code> (US MSF English DEV) on the test CMS.</span>
+  </div>
+  <div class="src spec">
+    <span class="pill p-spec" style="justify-self:start">BS-3812 spec (planned)</span>
+    <b>testRideConfig catalogue</b>
+    <span class="muted">38 text keys in <code>BS-3812/agent-tech-spec.md:54-99</code>, each with a UK English fallback in code. BS-3801 planned one more, <code>heroImage</code>. Not on any branch of <code>brompton-vsf</code>.</span>
+  </div>
+</div>
+
+<div class="strip-wrap">
+  <span class="eyebrow">Proportion, counted in fields</span>
+  <div class="strip" role="img" aria-label="7 fields only in Bloomreach, 6 Bloomreach fields that cover 8 spec keys, 30 spec keys plus heroImage only in the spec">
+    <div class="s-cms" style="flex:7">7</div>
+    <div class="s-both" style="flex:8">6 ↔ 8</div>
+    <div class="s-spec" style="flex:31">31</div>
+  </div>
+  <div class="legend">
+    <span style="--c:var(--cms)">Only in Bloomreach: 7 fields</span>
+    <span style="--c:var(--both)">Overlap: 6 Bloomreach fields cover 8 spec keys</span>
+    <span style="--c:var(--spec)">Only in the spec: 30 keys + heroImage</span>
+  </div>
+  <p class="muted" style="font-size:.88rem">Correction to the chat: I said 41 spec keys earlier. The catalogue has 38, plus BS-3801's planned image.</p>
+</div>
+
+<section>
+  <h2>The overlap <span class="pill p-both">6 fields ↔ 8 keys</span></h2>
+  <p>Only one of these matches cleanly. The rest are about the same thing but differ in wording, shape, or which screen they serve.</p>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Bloomreach field</th><th>Value on US MSF DEV</th><th>Spec key</th><th>Spec fallback</th><th>How close</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Heading</td><td>Which model(s) do you want to try?</td><td><code>modelSectionHeading</code></td><td>Which model(s) do you want to try?</td><td><span class="pill p-both">Match</span><span class="q">Same words, same place.</span></td></tr>
+      <tr><td class="k">Inline Card Heading</td><td>Try a Brompton</td><td><code>inlineCardHeading</code></td><td>Test ride a Brompton</td><td><span class="pill p-warn">Unclear screen</span><span class="q">Same name, but his value equals our <code>formHeading</code>. It may be the top of the form page, not the BS-3810 article card.</span></td></tr>
+      <tr><td class="k">Inline Card Body</td><td>Take a spin, see the fold, and get all your questions answered.</td><td><code>inlineCardBody</code></td><td>Submit this form and the store will contact you to schedule an appointment.</td><td><span class="pill p-warn">Unclear screen</span><span class="q">His value is prototype v1.8's form intro, which our <code>formIntro</code> was going to show.</span></td></tr>
+      <tr><td class="k">Form Box 1 Heading</td><td>No preference</td><td><code>anyModelLabel</code></td><td>Any model</td><td><span class="pill p-both">Same role</span><span class="q">Different words for the "any bike" choice.</span></td></tr>
+      <tr><td class="k">CRM Signup</td><td>I have read and agree to the test ride terms and conditions.</td><td><code>termsCheckboxLabel</code></td><td>I agree to the test ride terms and conditions</td><td><span class="pill p-warn">Misleading name</span><span class="q">The value is the terms box. "CRM signup" usually means the marketing tick, which already has its own field (<code>marketingSignUpCheckboxLabel</code>).</span></td></tr>
+      <tr><td class="k">What to Expect Items <span class="muted">(list)</span></td><td>The store will contact you to arrange an appointment.<br>Bring a photo ID and credit card<br>Some stores require a security hold for high value bikes. Call for details.</td><td><code>whatToExpectStoreWillContact</code><br><code>whatToExpectIdAndCard</code><br><code>whatToExpectSecurityHold</code></td><td>Three short sentences</td><td><span class="pill p-both">Same content</span><span class="q">One list in Bloomreach, three separate keys in the spec. Same meaning.</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Only in Bloomreach <span class="pill p-cms">7 fields</span></h2>
+  <p>These are new to us. The biggest is that <b>the model choices themselves are editable lists</b>. BS-3802 currently builds those choices in code and matches each one to store data from Randem (the system that knows which stores carry which bikes) by its English name. If an editor renames "C Line" or a market translates it, that match breaks.</p>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Bloomreach field</th><th>Value on US MSF DEV</th><th>Nearest thing in our tickets</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Intro</td><td>Select all that interest you</td><td>Nothing. A hint under the model heading.</td></tr>
+      <tr><td class="k">Form Box 1 Intro</td><td>Try a variety of bikes to see what you like best</td><td>Nothing. Help text for "No preference".</td></tr>
+      <tr><td class="k">Form Box 2 Heading</td><td>Standard</td><td>BS-3802 group label, in code</td></tr>
+      <tr><td class="k">Form Box 2 Multi Select Item <span class="muted">(list)</span></td><td>A Line · C Line · P Line · T Line · G Line</td><td>BS-3802 model labels, in code (<code>ATTRIBUTE_META_CONFIG</code>)</td></tr>
+      <tr><td class="k">Form Box 3 Heading</td><td>Electric</td><td>BS-3802 group label, in code</td></tr>
+      <tr><td class="k">Form Box 3 Multi Select Item <span class="muted">(list)</span></td><td>Electric C Line · Electric P Line · Electric T Line · Electric G Line</td><td>BS-3802 model labels, in code. The nine names match BS-3802's nine flags exactly.</td></tr>
+      <tr><td class="k">Confirm Body Heading</td><td>What to expect</td><td>Nothing. A heading above the what-to-expect list.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Only in the spec <span class="pill p-spec">30 keys + heroImage</span></h2>
+  <p>Without a Bloomreach field, these would show the UK English fallback from code in every market, and editors couldn't change them.</p>
+  <div class="groups">
+    <div class="group"><h3>Bar, tab and buttons</h3><span class="muted" style="font-size:.82rem">BS-3808, BS-3809, BS-3810, BS-3811</span><ul><li><code>ctaLabel</code></li><li><code>minimisedTabLabel</code></li><li><code>barCopy</code></li></ul></div>
+    <div class="group"><h3>Form page top</h3><span class="muted" style="font-size:.82rem">BS-3801</span><ul><li><code>formHeading</code> *</li><li><code>formIntro</code> *</li><li><code>storeSectionHeading</code></li><li><code>contactSectionHeading</code></li><li><code>heroImage</code> (planned)</li></ul></div>
+    <div class="group"><h3>Contact form</h3><span class="muted" style="font-size:.82rem">BS-3802, BS-3804</span><ul><li><code>modelFieldLabel</code></li><li>4 field labels: first name, last name, email, phone</li><li>4 matching error messages</li><li><code>termsSheetBody</code></li><li><code>sendRequestLabel</code></li></ul></div>
+    <div class="group"><h3>Store search</h3><span class="muted" style="font-size:.82rem">BS-3799, BS-3803</span><ul><li><code>showingLocationsNear</code></li><li><code>locationNotFoundMessage</code></li><li><code>loadMoreStoresLabel</code></li><li><code>notAvailableMessage</code></li><li><code>findAStoreLinkLabel</code></li></ul></div>
+    <div class="group"><h3>Confirmation</h3><span class="muted" style="font-size:.82rem">BS-3807</span><ul><li><code>confirmationHeading</code></li><li><code>confirmationBody</code></li><li><code>availabilityMessage</code></li><li><code>callStoreLabel</code></li><li><code>emailStoreLabel</code></li><li><code>directionsLabel</code></li></ul></div>
+    <div class="group"><h3>Email</h3><span class="muted" style="font-size:.82rem">BS-3806</span><ul><li><code>acknowledgementSubject</code></li></ul></div>
+  </div>
+  <p class="muted" style="font-size:.88rem">* If Asitha's "Inline Card" fields are really the form page's heading and intro, these two move into the overlap and the BS-3810 card keys move here instead.</p>
+</section>
+
+<section>
+  <h2>What this means</h2>
+  <div class="takeaways">
+    <div class="take" style="--c:var(--both)"><b>The overlap is small.</b><span>About a fifth of what we planned exists in Bloomreach, and only one field matches cleanly. The two lists were designed separately.</span></div>
+    <div class="take" style="--c:var(--cms)"><b>Bloomreach goes further on the model picker.</b><span>Editable model lists conflict with BS-3802, which ties each choice to Randem store data by its English name. This needs a decision before BS-3802 is built.</span></div>
+    <div class="take" style="--c:var(--spec)"><b>Most screens have no Bloomreach fields yet.</b><span>The bar, contact form, store search, confirmation and hero image have none. Either Asitha adds them, or they stay as code fallbacks that editors can't change.</span></div>
+    <div class="take" style="--c:var(--warn)"><b>We still don't know the field names the website receives.</b><span>The screenshots show captions like "Inline Card Heading", not the property names in the JSON. The code reads the property names, so we need those before BS-3812 can be re-specified.</span></div>
+  </div>
+</section>
+
+<footer>
+  <span>Sources: screenshots of the test CMS (test-brompton.bloomreach.io) shared by the developer on 22 Nov 2026; <code>BS-3812/agent-tech-spec.md:54-99</code>; <code>BS-3802/agent-tech-spec.md:29,74-77</code>; <code>brompton-vsf</code> origin/dev @ <code>d2a7a8fb</code> (no <code>testRideConfig</code> on any branch).</span>
+  <span>Discussion notes: <code>.scratch/work/_discussions/2026-11-22-bs-3812-critical-update/notes.md</code></span>
+</footer>
+
+</div>

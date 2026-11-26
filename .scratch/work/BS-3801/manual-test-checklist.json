@@ -1,0 +1,378 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true.",
+  "ticket": "BS-3801",
+  "generatedOn": "2026-11-25",
+  "items": [
+    {
+      "id": "happy-path",
+      "kind": "happy",
+      "title": "Heading, intro, three sections and Send Request on a phone, from the config group",
+      "steps": [
+        "Store finder flag on, a channel whose testRideFormConfig group is filled (the US test channel en-us-msf_dev today), width below 1024px",
+        "Open /find-a-store/test-ride"
+      ],
+      "expected": "The Bloomreach heading, intro and model heading, then the store and contact headings and Send Request (code sentences until those fields exist), the three empty sections and Send Request in that order, with the header above",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "25 Nov re-run after the whatToExpectItems guard was removed (Asitha's comment fix pass), vsf-channels, US storefront (en-us-msf_dev): heading Try a Brompton, intro from the CMS (Take a spin, see the fold, and get all your questions answered.), three section headings and Send Request shown. The store holds testRideFormConfig with whatToExpectItems sanitized as a ul of three li items. Tab title Try a Brompton | Brompton USA. No useBloomreachVsfConfig/load error in the console or the server log; console errors were only the known IPX 500s and the cart 404.",
+        "ranOn": "2026-11-25"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "hero-picture",
+      "kind": "happy",
+      "title": "Banner picture from the config group (pending in Bloomreach)",
+      "steps": [
+        "Wait until Asitha adds heroImage to testRideFormConfig and an editor fills it on the channel under test",
+        "Open /find-a-store/test-ride below 1024px, then at 1024px or wider"
+      ],
+      "expected": "The picture shows above the heading at both widths with the editor alt text; before the field is filled no banner shows",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "Still pending: Asitha has not added heroImage to testRideFormConfig. On 23 Nov a local store value showed the picture above the heading at 375px (phone slot) and 1280px (wide slot) with its alt text; the real Bloomreach field still needs checking.",
+        "ranOn": "2026-11-22"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "page-end",
+      "kind": "edge",
+      "title": "Nothing after Send Request but the footer",
+      "steps": [
+        "Open /find-a-store/test-ride",
+        "Scroll to Send Request and press it"
+      ],
+      "expected": "Only the site footer follows; the button looks enabled and pressing it does nothing",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "1280x900, US: #test-ride-submit is the last child of .test-ride, type=button, enabled; clicking it changed no URL and fired no request; no br-component inside the page; only the hidden cart sidebar and modal follow the page root, then the site footer.",
+        "ranOn": "2026-11-23"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "tab-title",
+      "kind": "edge",
+      "title": "Browser tab title",
+      "steps": [
+        "Open /find-a-store/test-ride on the UK shop"
+      ],
+      "expected": "Tab reads \"Try a Brompton | Brompton UK\"",
+      "specRef": "agent-tech-spec.md QA smoke, item 4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "US: Try a Brompton | Brompton USA. UK: Try a Brompton | Brompton UK.",
+        "ranOn": "2026-11-22"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "old-page-gone",
+      "kind": "market",
+      "title": "Old US content page no longer shows",
+      "steps": [
+        "Open /find-a-store/test-ride on the US shop"
+      ],
+      "expected": "The old \"Take a test ride\" content page (paragraphs, \"Ideal if you:\" list, FIND A STORE button) does not show",
+      "specRef": "agent-tech-spec.md QA smoke, item 5",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "US",
+        "seen": "Server loaded \"Brompton UK\" with key US: localhost:3000 takes its channel from the LOCALHOST_* block in the developer .env, so the US shop was not loaded"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "wide-window",
+      "kind": "edge",
+      "title": "One column at 1024px and wider",
+      "steps": [
+        "Open /find-a-store/test-ride at 1024px or wider"
+      ],
+      "expected": "The form is still one column; a filled picture shows in the wide banner too",
+      "specRef": "agent-tech-spec.md QA smoke, item 6",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "25 Nov re-run, 1280x900 (page width 1265 after the scrollbar), US: sections stack in one column; heading, intro and sections have 32px side padding, section h2s at x=32; Send Request x=32, width 1201; scrollWidth 1265, no horizontal scroll.",
+        "ranOn": "2026-11-25"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "full-width-banner",
+      "kind": "edge",
+      "title": "Banner runs the full window width",
+      "steps": [
+        "A channel with heroImage filled, or a local store value while heroImage is pending in Bloomreach",
+        "Open /find-a-store/test-ride at 375px, then at 1280px"
+      ],
+      "expected": "At both widths the banner left edge is at x=0 and its width equals the window width",
+      "specRef": "agent-tech-spec.md QA smoke, item 7",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": "US (vsf-channels host)",
+        "seen": "26 Nov re-check after the prototype smoke fix pass: 375px banner x=0, 375px wide, 235px tall; 1280px x=0, 1265px wide (window less scrollbar), 500px tall"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "prototype-column",
+      "kind": "edge",
+      "title": "Below 1024px: 600px column, 16:10 banner, square map (prototype v1.8)",
+      "steps": [
+        "With a banner picture set, open /find-a-store/test-ride at 320, 375, 390, 600, 768 and 1023px",
+        "Then at 1024px"
+      ],
+      "expected": "Up to 600px the banner fills the window at 16:10 and the heading is visible without scrolling on a 375x812 phone; at 768 and 1023px the page is a centred 600px column with a 600x375 banner; the map box is a square as wide as the column with no side gutter; at 1024px the banner, 400px map and 32px gutter are unchanged; no horizontal scroll",
+      "specRef": "agent-tech-spec.md QA smoke, Prototype column, banner and map",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": "US (vsf-channels host)",
+        "seen": "Banner 320x200, 375x235, 390x244, 600x375; 600x375 at x=76 (768) and x=203 (1022). Map 320x320 to 600x600, no gutter. Heading y=409 at 375x812. No horizontal scroll 320-1022. 1024/1280 unchanged. 1023 checked at 1022 (pane DPR 1.5 makes 1023 about 1023.3px, matching neither breakpoint)"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "page-gutter",
+      "kind": "edge",
+      "title": "Text and Send Request sit inside the page gutter",
+      "steps": [
+        "Open /find-a-store/test-ride at 375px, then at 1280px"
+      ],
+      "expected": "At 375px the heading, intro, section headings and Send Request start 16px from the window edge; at 1280px they start 32px from it; no horizontal scroll",
+      "specRef": "agent-tech-spec.md QA smoke, item 8",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "25 Nov re-run after the margin changes. 375x812: section h2s and Send Request at x=16, Send Request 32px from the bottom of its box to the footer; scrollWidth 375. 1280x900: padding 32px on heading, intro and sections, h2s and Send Request at x=32, Send Request 1201 wide; no horizontal scroll.",
+        "ranOn": "2026-11-25"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "brand-text-styles",
+      "kind": "edge",
+      "title": "Brand toolkit fonts, sizes and gaps (D12, D14)",
+      "steps": [
+        "Open /find-a-store/test-ride at 375px, then at 1280px",
+        "Measure the title, intro and section headings, and the gaps between them"
+      ],
+      "expected": "Try a Brompton in Brompton Slab, not bold, 32px (40px at 1280px). Intro in Bilo at 18px. The three section headings in Bilo, not bold, 22px (24px at 1280px). Gaps: 24px above the heading, 8px under it, 24px under the intro and each section, 16px under each section heading.",
+      "specRef": "agent-tech-spec.md QA smoke, item 9 (Brand text styles)",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "Computed styles, US storefront. 375x812: h1 \"Brompton Slab Regular\" 400 32px (line height 42px), margin 24px top 8px bottom; intro Bilo-Regular 400 18px, margin-bottom 24px (intro top 224 = heading bottom 216 + 8); each section margin-bottom 24px (model top 284 = intro bottom 260 + 24); each section h2 Bilo-Regular 400 22px, line height 33px, margin-bottom 16px. 1280x900: h1 40px (line height 70px from the global h1 token), h2s 24px (line height 55px from --h3-line-height), same fonts, weights and gaps. document.fonts reports Brompton Slab Regular, Bilo-Regular and Bilo-Medium loaded. The Slab title draws in capitals although text-transform is none, which looks like the font itself.",
+        "ranOn": "2026-11-25"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "send-request-colour",
+      "kind": "edge",
+      "title": "Send Request in Brompton Blue, unchanged on hover (D11, D13)",
+      "steps": [
+        "Open /find-a-store/test-ride at 375px, then at 1280px",
+        "Rest the pointer on Send Request"
+      ],
+      "expected": "Background #002FA7 with white uppercase Bilo Medium text, not bold, at both widths; hovering changes nothing",
+      "specRef": "agent-tech-spec.md QA smoke, item 10 (Send Request colour)",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "Review fix pass, 800x900, US host on vsf-channels, pane in light colour scheme (prefers-color-scheme: dark false). At rest: background rgb(0, 47, 167), text rgb(255, 255, 255), no background image, ::before shadow opacity 0. Real pointer hover (:hover true): background rgb(0, 47, 167), text white, no underline, ::before opacity 0.25 (the shared light shadow, allowed by discussion Q2). Pressed, emulated by copying the shared .sf-button:active rule and the page's .test-ride__submit:active rule onto a class (the pane cannot hold a mouse button down): background rgb(0, 47, 167), white, background-image none, background-size auto, text-decoration none. Control with only the shared rule: underline and the transparent 40% dark gradient at 100%, so the emulation sees the old press. A real click recorded for 2.5s showed background-size 15000% in every frame after release, no ripple; the pane did not show the ripple in the control either, so no-ripple rests on the pressed state having no gradient. Served CSS holds .test-ride__submit[data-v-a4920c74]:active with --button-text-decoration: none and background: var(--test-ride-submit-blue). Tap highlight not checkable: the pane sends mouse clicks.",
+        "ranOn": "2026-11-25"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "missing-settings",
+      "kind": "market",
+      "title": "Channel without the group shows the code sentences",
+      "steps": [
+        "Open /find-a-store/test-ride on a channel without testRideFormConfig (UK on the test CMS today)"
+      ],
+      "expected": "Try a Brompton, the criteria intro, the three code headings and Send Request show, with no banner and no log",
+      "specRef": "agent-tech-spec.md QA smoke, item 11",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "25 Nov re-run after the whatToExpectItems guard was removed, vsf-channels, UK storefront (en-gb_dev, no group): testRideFormConfig is null, the page shows the code sentences (intro Submit this form and the store will contact you to schedule an appointment.), headerConfig and pdpConfig are loaded, and no load error appears in the console or the server log.",
+        "ranOn": "2026-11-22"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "absent-pieces",
+      "kind": "edge",
+      "title": "No overlay, no sticky bar; Global hides search",
+      "steps": [
+        "Open /find-a-store/test-ride on UK, then on Global"
+      ],
+      "expected": "No booking overlay and no product sticky bar; on Global the search box stays hidden",
+      "specRef": "agent-tech-spec.md QA smoke, item 12",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": null,
+        "seen": "No Book a Test Ride overlay or sticky test ride bar on the page at 375 or 1280. Global storefront search not checked (no global host in vsf-channels).",
+        "ranOn": "2026-11-22"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "regression-store-page",
+      "kind": "regression",
+      "title": "Book a Test Ride on a store page still opens the overlay",
+      "steps": [
+        "Open /find-a-store/stores/:id for a participating store",
+        "Press Book a Test Ride"
+      ],
+      "expected": "The overlay opens on the store page; the URL does not change",
+      "specRef": "agent-tech-spec.md QA smoke, item 13",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": "http://localhost:3000/find-a-store",
+        "localeKey": "GB",
+        "seen": "Local store search returned no stores for New York and Brooklyn, so no store page could be opened. StoreFinderDetails.spec.ts passes and the file is not in the diff"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "flag-off",
+      "kind": "edge",
+      "title": "Store finder flag off hides the page",
+      "steps": [
+        "Build with NUXT_ENV_STORE_FINDER_ENABLED=false",
+        "Open /find-a-store/test-ride"
+      ],
+      "expected": "The URL is not this page",
+      "specRef": "agent-tech-spec.md QA smoke, item 14",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "HTTP 404 with the \"Lost your way?\" page; no store-finder or test-ride-request route registered"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "cache-purge",
+      "kind": "market",
+      "title": "Purge an edge-cached 404 after first deploy",
+      "steps": [
+        "After the first deploy, request /find-a-store/test-ride through the edge"
+      ],
+      "expected": "The new page is served, not a cached 404 or the old page",
+      "specRef": "agent-tech-spec.md QA smoke, item 15",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Deploy step; not on the local site"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    }
+  ]
+}

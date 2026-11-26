@@ -1,9 +1,10 @@
 # BS-3812 — Test ride copy controlled in the VSF config file in Bloomreach (Colleague Refinement Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **Status**: `READY_FOR_TECH_SPEC` (`3` GREEN / `0` RED Requirements)
+> **Status**: `READY_TO_IMPLEMENT` in the workspace, `70. Dev Completed` in Jira (delivered in Bloomreach only, 20 Nov 2026) (`3` GREEN / `0` RED Requirements)
 > **Jira**: [BS-3812](https://brompton.atlassian.net/browse/BS-3812) | **Parent Epic**: [BS-3798](https://brompton.atlassian.net/browse/BS-3798)
-> **Verified Codebase**: `brompton-vsf` branch `dev` @ `0a068e28` (`2026-10-14`)
+> **Verified Codebase**: `brompton-vsf` `origin/dev` @ `d2a7a8fb` (`2026-11-19`; cited lines unchanged since `dev` @ `0a068e28`, `2026-10-14`)
+> **Synced**: 22 Nov 2026, from the sparring record `.scratch/work/_discussions/2026-11-22-bs-3812-critical-update/notes.md`
 
 ---
 
@@ -17,11 +18,13 @@ Vue Storefront, also called Alokai, is the website framework. The VSF config is 
 
 The acceptance criteria ask for three things. When a test ride element renders, its words come from that storefront's config. The editor can change the call-to-action labels (the default quoted in the story is "Test ride a Brompton"), the bar copy, the inline card heading and body, the form heading, intro, and section headings, the field labels and errors, the Send Request label, the terms text, the What to expect items (photo ID, a card, and a security hold), the confirmation copy, the availability message, the "not available in this market" copy, and email copy where that copy is held in config. If a key is missing, the customer sees the UK English default and the missing key is logged.
 
-This story owns the catalogue and the fallback. It does not draw the bar, the card, the form, or the confirmation panel. Those screens are [BS-3801](https://brompton.atlassian.net/browse/BS-3801), [BS-3803](https://brompton.atlassian.net/browse/BS-3803), [BS-3804](https://brompton.atlassian.net/browse/BS-3804), [BS-3807](https://brompton.atlassian.net/browse/BS-3807), [BS-3808](https://brompton.atlassian.net/browse/BS-3808), [BS-3809](https://brompton.atlassian.net/browse/BS-3809), [BS-3810](https://brompton.atlassian.net/browse/BS-3810), and [BS-3811](https://brompton.atlassian.net/browse/BS-3811). The hero image on the request page is [BS-3801](https://brompton.atlassian.net/browse/BS-3801). The moment the not-available sentence appears is [BS-3799](https://brompton.atlassian.net/browse/BS-3799).
+This story owns the Bloomreach fields. It does not draw the bar, the card, the form, or the confirmation panel. Those screens are [BS-3801](https://brompton.atlassian.net/browse/BS-3801), [BS-3803](https://brompton.atlassian.net/browse/BS-3803), [BS-3804](https://brompton.atlassian.net/browse/BS-3804), [BS-3807](https://brompton.atlassian.net/browse/BS-3807), [BS-3808](https://brompton.atlassian.net/browse/BS-3808), [BS-3809](https://brompton.atlassian.net/browse/BS-3809), [BS-3810](https://brompton.atlassian.net/browse/BS-3810), and [BS-3811](https://brompton.atlassian.net/browse/BS-3811). The hero image on the request page is [BS-3801](https://brompton.atlassian.net/browse/BS-3801). The moment the not-available sentence appears is [BS-3799](https://brompton.atlassian.net/browse/BS-3799).
 
 The parent feature's actively edited field is Feature Descriptions, last saved at 16:34 on 9 Oct 2026. That edit kept the scope line "All customer-facing copy controlled per storefront in the VSF config file in Bloomreach." It also kept assumption A1, that the emails go out through Bloomreach Engage templates. Bloomreach Engage is the system that sends campaign and transactional email. The same edit removed assumptions A2, A3, and A7. The epic Story Description is the older snapshot and still lists those three. The out-of-scope list in Feature Descriptions still drops date and time selection.
 
 Asitha Navaratne wrote a Technical Analysis at 07:56 on 15 Oct 2026 and, at 07:43 the same morning, asked David Tidy, Kamil Stepien, and Nicolas Duhem to verify the field list. Kamil Stepien added "just a note here that we need fields" at 09:00 UTC on 3 Nov 2026, and David Tidy replied at 09:41 UTC on 4 Nov that he will provide field names, wording, and translations. The list Asitha posted matches the current Book a Test Ride overlay more closely than the new form. The verification against the sibling stories is in section 4.
+
+Asitha then built the story in Bloomreach. He created the field group `VueStorefrontTestRideFormConfig`, added it to the VSF config document type as "Test Ride Form Config", and moved the ticket to `70. Dev Completed` at 05:34 UTC on 20 Nov 2026. In Teams the same day he said the config is on Bloomreach and not in the codebase. That matches how the team has always worked: the story that shows a config group on a screen writes the website code for it. The developer settled on 22 Nov 2026 that Asitha's group is the field list and that each test ride story wires the fields it shows.
 
 ### 1.2 How the Website Works Today (Codebase Reality)
 
@@ -57,9 +60,8 @@ flowchart LR
   Layout["Default layout"] --> Load["useBloomreachVsfConfig load"]
   Load --> Doc["Current market vue-storefront/config"]
   Doc --> Store["Pinia sections"]
-  Store --> Reader["New test ride reader"]
-  Defaults["UK English constants in code"] --> Reader
-  Reader --> NewSurfaces["Bar, card, new form, confirmation"]
+  Store --> NewSurfaces["Bar, card, new form, confirmation"]
+  Defaults["Inline code sentence in each component"] --> NewSurfaces
   I18n["Translation files, fallback en-GB"] --> Overlay["Existing store-page overlay"]
 ```
 
@@ -90,48 +92,23 @@ export interface VueStorefrontConfigBR {
 }
 ```
 
-### 1.3 Working catalogue (recommendation)
+### 1.3 Delivered field group (replaces the working catalogue)
 
-The strings below are the group to add as `testRideConfig`. Quoted defaults are the words a sibling acceptance criterion already prints. Where a sibling names the element and does not print the sentence, the default is a plain UK English constant so a blank market is not a blank screen. Editors replace either kind in Bloomreach. [BS-3801](https://brompton.atlassian.net/browse/BS-3801) adds the hero image on this same object later. This story does not add the image.
+Asitha's group is the contract (developer decision, 22 Nov 2026). The delivery API returns it as `document.testRideFormConfig`. On 22 Nov 2026 the test CMS had filled it on the US MSF test channel (`en-us-msf_dev`) only, and the other nine test channels omitted it, so the website must treat it as possibly missing.
 
-| Key | UK English constant | Where the words are already written |
-| :--- | :--- | :--- |
-| `ctaLabel` | Test ride a Brompton | BS-3812 default, and the button on BS-3808, BS-3810, and BS-3811 |
-| `minimisedTabLabel` | Test ride | BS-3809 tab |
-| `barCopy` | Test ride a Brompton | BS-3812 "bar copy". No sibling quotes a second sentence on the bar, so the constant matches the button |
-| `inlineCardHeading` | Test ride a Brompton | BS-3810 heading, words not quoted |
-| `inlineCardBody` | Submit this form and the store will contact you to schedule an appointment. | BS-3810 body, using the intro sentence BS-3801 does quote |
-| `formHeading` | Try a Brompton | BS-3801 |
-| `formIntro` | Submit this form and the store will contact you to schedule an appointment. | BS-3801 |
-| `modelSectionHeading` | Which model(s) do you want to try? | BS-3801 section order; wording from prototype v1.8, decided by developer in BS-3801 grill, 2026-11-18 |
-| `storeSectionHeading` | Select your closest store | BS-3801 section order; wording from prototype v1.8, decided by developer in BS-3801 grill, 2026-11-18 |
-| `contactSectionHeading` | Your contact details | BS-3804 section name |
-| `modelFieldLabel` | Model | BS-3802 field |
-| `anyModelLabel` | Any model | BS-3802 |
-| `firstNameLabel` / `firstNameError` | First name / Enter your first name | BS-3804 field. The error sentence is not quoted |
-| `lastNameLabel` / `lastNameError` | Last name / Enter your last name | BS-3804 |
-| `emailLabel` / `emailError` | Email / Enter a valid email address | BS-3804 |
-| `phoneLabel` / `phoneError` | Phone / Enter your phone number | BS-3804 |
-| `termsCheckboxLabel` | I agree to the test ride terms and conditions | BS-3804 checkbox. The legal sentence is not quoted |
-| `termsSheetBody` | Empty until Legal publishes it | BS-3804 sheet, including the security-hold clause and a Privacy Policy link. Story note names Legal as the dependency |
-| `sendRequestLabel` | Send Request | BS-3804 and BS-3812 |
-| `showingLocationsNear` | Showing locations near [area] | BS-3803. The page story substitutes the place name |
-| `locationNotFoundMessage` | We could not find that location. Check it and try again. | BS-3803. The sentence is not quoted |
-| `loadMoreStoresLabel` | Load more stores | BS-3803 |
-| `notAvailableMessage` | No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance | BS-3799 scenario 5 (3 Nov edit). The old whole-market sentence is retired |
-| `findAStoreLinkLabel` | Find a store | BS-3799 link |
-| `whatToExpectStoreWillContact` | The store will contact you. | BS-3806 and BS-3807 list |
-| `whatToExpectIdAndCard` | Bring photo ID and a card. | BS-3806 |
-| `whatToExpectSecurityHold` | Some stores require a security hold. | BS-3806. The story note on BS-3806 says this wording is editable per storefront |
-| `confirmationHeading` | Request sent! | BS-3807 |
-| `confirmationBody` | [store] will contact you shortly. | BS-3807. The panel substitutes the shop name |
-| `availabilityMessage` | Availability may vary. Please call to confirm for specific models. | BS-3807 |
-| `callStoreLabel` | Call store | BS-3807 mobile |
-| `emailStoreLabel` | Email store | BS-3807 desktop |
-| `directionsLabel` | Directions | BS-3807 |
-| `acknowledgementSubject` | Your test ride request | BS-3806 subject |
+| JSON property | Shape | Value on `en-us-msf_dev` | Story that shows it |
+| :--- | :--- | :--- | :--- |
+| `inlineCardHeading` | string | Try a Brompton | [BS-3801](https://brompton.atlassian.net/browse/BS-3801) page heading |
+| `inlineCardBody` | string | Take a spin, see the fold, and get all your questions answered. | BS-3801 intro |
+| `heading` | string | Which model(s) do you want to try? | BS-3801 model section heading |
+| `intro`, `box1Heading`, `box1Intro`, `box2Heading`, `box2MultiSelectItem` (list), `box3Heading`, `box3MultiSelectItem` (list) | string or list of strings | Select all that interest you; No preference; Standard and Electric with the nine line names | [BS-3802](https://brompton.atlassian.net/browse/BS-3802), decided in its refinement |
+| `crmSignup` | string | I have read and agree to the test ride terms and conditions. | [BS-3804](https://brompton.atlassian.net/browse/BS-3804) terms checkbox |
+| `confirmBodyHeading` | string | What to expect | [BS-3807](https://brompton.atlassian.net/browse/BS-3807) |
+| `whatToExpectItems` | rich-text HTML | three list items | BS-3807, sanitized in the loader |
 
-The marketing tick keeps the existing `formConfig.marketingSignUpCheckboxLabel`. Registration, checkout login, and the current overlay already use it. A second marketing sentence would fork that wording.
+The developer agreed four more names with Asitha on 22 Nov 2026, and BS-3801 reads them now with code fallbacks: `storeHeading` (Select your closest store), `contactHeading` (Your contact details), `sendRequestLabel` (Send Request), and `heroImage` (no picture until an editor fills it). Everything else in the old 38-key `testRideConfig` catalogue has no Bloomreach field. It stays a code sentence in the story that shows it until Asitha adds a field.
+
+The marketing tick keeps the existing `formConfig.marketingSignUpCheckboxLabel`. Registration, checkout login, and the current overlay already use it.
 
 ---
 
@@ -139,21 +116,21 @@ The marketing tick keeps the existing `formConfig.marketingSignUpCheckboxLabel`.
 
 ### 2.1 Your 30-Second Pitch to the Team
 - **Point 1 (What already exists)**: Every page on the default layout already loads one Bloomreach document, `vue-storefront/config`, for the market the visitor is on. The marketing tick on today's test ride overlay is the only test ride sentence that comes from that document. The other labels on that overlay come from the translation files, which already fall back to UK English.
-- **Point 2 (What we are changing surgically)**: We add one new group, `testRideConfig`, on that same document, plus a reader used by the new bar, card, form, and confirmation. A blank value shows the UK English constant shipped in the website, and the reader logs the key name with `Logger.error`. The existing overlay on Find a store keeps the translation files.
-- **Point 3 (What is blocked or needs PO confirmation)**: Product can leave this story as written. Asitha's field list from 15 Oct is the list we checked, and David Tidy will provide the final field names, wording, and translations. The sibling stories add the not-available sentence, three section headings, the confirmation lines, and the acknowledgement subject. Date, time, and the free-text message stay off this group.
+- **Point 2 (What was delivered)**: Asitha added the Test Ride Form Config group to that document in Bloomreach and finished the story there on 20 Nov 2026. No website code belongs to this story. The first screen that shows a field, BS-3801, adds the group to the loader and the store, and each later screen reads its own fields with a sentence written in the component for a blank field.
+- **Point 3 (What is blocked or needs PO confirmation)**: Nothing needs Product. Asitha still adds four agreed fields for the request page, editors fill the group on each market, and BS-3802 decides whether the model lists come from Bloomreach.
 
 ### 2.2 Why This Design Is the Simplest Surgical Path (Ponytail Ladder)
-- **What we reuse**: This story reuses `useBloomreachVsfConfig` and the Pinia store it already fills, the marketing checkbox label on `formConfig`, and `Logger.error`, which is the level production still prints.
-- **Alternative we rejected & why**: We rejected a second Bloomreach request for the UK market's document inside the shared load. That load runs for the header and for checkout as well as for test ride. We also rejected pointing the existing store-page overlay at the new group. That overlay already shows German, French, and Japanese from the translation files. A blank key would show UK English there until an editor fills the market.
-- **System invariants protected**: Each market still loads its own `brChannel` document. The other nine config sections stay on their current assignment. Production logging stays at `error`. All 11 storefronts share the new keys. Global keeps its own Bloomreach channel. The old overlay's analytics payload stays on that overlay.
+- **What we reuse**: The existing `useBloomreachVsfConfig` load and the Pinia store it fills, `sanitizeHtmlValue` for the one HTML field, and the house pattern from BS-498, BS-1134, BS-1367, and BS-1519, where the feature story wires its own config group.
+- **Alternative we rejected & why**: We dropped our earlier 38-key `testRideConfig` catalogue and its shared `useTestRideCopy()` reader that logged blank keys. Asitha's content work was already finished under different names, and the codebase has no shared config reader. We still reject a second Bloomreach request for the United Kingdom document inside the shared load, because that load runs for the header and checkout too.
+- **System invariants protected**: Each market still loads its own `brChannel` document in one request. The other nine config sections stay on their current assignment. HTML from Bloomreach is sanitized before it is stored. A channel without the group shows code sentences and the page still loads. Global keeps its own Bloomreach channel.
 
 ### 2.3 Likely Questions in Refinement & Your Ready Answers
-1. **Q: *"Why is the UK English default a sentence in the website, when the editor's job is to avoid a release?"***
-   - **Your Answer**: The editor still changes France, Germany, or any other market in Bloomreach with no release. The constant is only the sentence a customer sees when that market's key is blank. Asitha's Technical Analysis on 15 Oct says a default can be defined in code. The acceptance criterion asks for UK English in that gap. The shared load keeps requesting one document, the current market's.
+1. **Q: *"The ticket is Dev Completed, but no website code exists. Is it really done?"***
+   - **Your Answer**: Yes, by how the team works. Every earlier config group was wired in the story that shows it. Asitha built the Bloomreach half, and BS-3801 wires the group when it builds the request page.
 2. **Q: *"Asitha listed Preferred Date and Time, Message, and Bike Type. Why are those missing?"***
-   - **Your Answer**: Feature Descriptions, saved at 16:34 on 9 Oct, puts date and time out of scope for this phase. BS-3804's contact section is first name, last name, email, phone, the terms checkbox, and the marketing tick. BS-3802 names the model field and the words "Any model". BS-3801, edited at 14:14 on 9 Oct, keeps the current test ride screen on a store page and on Find a store, so that screen keeps the translation files, including its date field.
-3. **Q: *"Will a market that has not been translated see English, and who writes the terms?"***
-   - **Your Answer**: On the new screens, a blank key shows the UK English constant and we log the key name. The terms sheet stays empty until Legal publishes it in Bloomreach, which BS-3804 already names as a dependency. The existing store-page form is unchanged, so its French, German, and Japanese labels stay on the translation files.
+   - **Your Answer**: Feature Descriptions, saved at 16:34 on 9 Oct, puts date and time out of scope for this phase. Asitha's delivered group has no date, time, or message field either. BS-3801, edited at 14:14 on 9 Oct, keeps the current test ride screen on a store page and on Find a store, so that screen keeps the translation files, including its date field.
+3. **Q: *"Will a market that has not been filled see English, and is the missing key logged?"***
+   - **Your Answer**: On the new screens, a blank field shows the sentence written in that component, which is UK English. No log is written, by the house pattern the developer chose on 22 Nov 2026. That leaves the "missing key is logged" clause of the third scenario unmet, and the developer decides whether to tell Product. The existing store-page form is unchanged, so its French, German, and Japanese labels stay on the translation files.
 
 ---
 
@@ -161,14 +138,14 @@ The marketing tick keeps the existing `formConfig.marketingSignUpCheckboxLabel`.
 
 > **Epistemic Separation Rule**:
 > - **Requested Behavior (Literal AC)**: Exact story wording.
-> - **Current Codebase Reality**: Verified behavior at `0a068e28`.
+> - **Current Codebase Reality**: Verified behavior at `0a068e28`, re-checked on `origin/dev` @ `d2a7a8fb`.
 > - **Working Fallback / Colleague Recommendation**: Provisional engineering approach until Product confirms.
 
 | # | Requested Behavior (Literal AC) | Current Codebase Reality | Technical Feasibility | Blast Radius & Shared Callers | Working Fallback / Recommendation | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **AC1** | **Copy from config.** Given the VSF config file for a storefront contains test ride copy, when any test ride element renders, then its copy comes from that storefront's config. | `useBloomreachVsfConfig` loads `vue-storefront/config` for the current `brChannel` only (`index.ts:23-48` and `:53-69`). `VueStorefrontConfigBR` (`VueStorefrontConfigBR.ts:125-135`) has no test ride section. The overlay reads `marketingSignUpCheckboxLabel` and takes every other label from Vue i18n. The bar, card, new form, and confirmation panel do not exist yet. | Feasible. The new surfaces read `testRideConfig` from the market document. The existing overlay is a test ride element too, and BS-3801 says that screen continues with the existing UI. | Add the section beside the current nine. `load.spec.ts` locks the sections that are copied today. Header, PDP, and registration keep reading their own sections. | Copy `testRideConfig` in the existing load, the same way `headerConfig` is copied. Sanitize the long text fields the way `formConfig` already sanitizes the marketing label. Leave `StoreFinderBTRF.vue` on Vue i18n. The new screens, built on the sibling stories, call the reader. | `GREEN` |
-| **AC2** | **Editable elements.** The editor can change CTA labels (default "Test ride a Brompton"), bar copy, inline card heading and body, form heading, intro, and section headings, field labels and errors, the Send Request label, T&Cs text, What to expect items including ID, card, and security hold, confirmation copy, the availability message, the "not available in this market" copy, and email copy where it is held in config. | Asitha's Technical Analysis at 07:56 on 15 Oct lists one section heading, the current overlay's date and message fields, and one What to expect text block. It does not list the not-available sentence, the location sentences, the confirmation actions, or an email subject. His 07:43 comment asks the team to verify that list. David Tidy will supply the final field names, wording, and translations (4 Nov). Assumption A1 in Feature Descriptions at 16:34 still says the emails use Engage templates. BS-3806 says the acknowledgement subject comes from config. | Feasible as one field group. The Engage template body stays in Engage. The subject is the email string this config holds. Three What to expect strings match the list BS-3806 and BS-3807 both print. | New type, new store field, and the reader. Do not change `termsAndConditionsCheckboxLabel`, because registration reads it (`Register.vue` and `RegistrationForm.vue`). The marketing label stays the shared getter. | Use the catalogue in section 1.3. Three section headings, three What to expect strings, and `acknowledgementSubject`. Omit date, message, and a separate bike-type error. [BS-3801](https://brompton.atlassian.net/browse/BS-3801) adds the hero image on this object. Legal fills `termsSheetBody` before the form ships. | `GREEN` |
-| **AC3** | **Fallback.** Given a key is missing for a storefront, when the element renders, then the default UK English copy is shown and the missing key is logged. | The loader assigns the current document and stores `''` for a missing marketing label (`index.ts:10-18` and `:63-66`). It does not read the UK channel. Vue i18n falls back to `en-GB` (`i18n.config.ts:63`). Production verbosity is `error`, so `Logger.warn` and `Logger.info` print nothing (`useLogger/index.ts:56-63`). The 502 and 503 path already uses `Logger.warn` (`index.ts:72-73`), so that warning is dropped in production today. | Feasible in a reader that sits in front of `testRideConfig`. A UK-document fetch inside `load()` would run on every default-layout page. | The reader and a unit test. `load.spec.ts` gains one assertion that the new section is copied. No change to the nine existing assignments. | If the market value is a non-empty string, show it. Otherwise show the UK English constant from section 1.3 and call `Logger.error` with the key name only. Do not log a customer name, email, or phone. An empty `termsSheetBody` stays empty and logs, because Legal has not published a stand-in sentence. | `GREEN` |
+| **AC1** | **Copy from config.** Given the VSF config file for a storefront contains test ride copy, when any test ride element renders, then its copy comes from that storefront's config. | `useBloomreachVsfConfig` loads `vue-storefront/config` for the current `brChannel` only (`index.ts:23-48` and `:53-69`). `VueStorefrontConfigBR` (`VueStorefrontConfigBR.ts:125-135`) has no test ride section. The overlay reads `marketingSignUpCheckboxLabel` and takes every other label from Vue i18n. The bar, card, new form, and confirmation panel do not exist yet. | Delivered in Bloomreach. The document now carries `testRideFormConfig` on `en-us-msf_dev`. The website reads it once a consuming story wires it. | None from this story. The consumer adds one assignment beside the current nine. `load.spec.ts` locks the sections copied today. | Decided by developer in sparring, 2026-11-22 (Q9): BS-3801 adds the interface, store field, `storeToRefs` entry, `load()` line, and mock; each component reads its field with an inline fallback. Leave `StoreFinderBTRF.vue` on Vue i18n. | `GREEN` |
+| **AC2** | **Editable elements.** The editor can change CTA labels (default "Test ride a Brompton"), bar copy, inline card heading and body, form heading, intro, and section headings, field labels and errors, the Send Request label, T&Cs text, What to expect items including ID, card, and security hold, confirmation copy, the availability message, the "not available in this market" copy, and email copy where it is held in config. | Asitha's delivered group has 13 properties (section 1.3): page heading and intro, model heading and lists, the terms checkbox sentence, the What to expect heading, and one What to expect HTML list. It has no field for the CTA label, bar, tab, contact labels and errors, terms sheet, store-search sentences, confirmation actions, or email subject. | Partly editable today. Four more fields are agreed with Asitha. Copy with no field stays code text until a field is added. | None from this story. Do not change `termsAndConditionsCheckboxLabel`, because registration reads it. | Decided by developer in sparring, 2026-11-22 (Q3, Q6): Asitha's group is the contract, plus `storeHeading`, `contactHeading`, `sendRequestLabel`, and `heroImage`. Each consuming story raises its own field gap when refined. The model lists wait for BS-3802 (Q5). | `GREEN` |
+| **AC3** | **Fallback.** Given a key is missing for a storefront, when the element renders, then the default UK English copy is shown and the missing key is logged. | The loader assigns the current document and stores `''` for a missing marketing label (`index.ts:10-18` and `:63-66`). It does not read the UK channel. On 22 Nov 2026 nine of ten test channels omit `testRideFormConfig`. | UK English shows through each component's inline sentence. The log clause is not built. | The consumer's `load()` line must store `null` for a missing group without throwing, because it runs on every default-layout page. | Decided by developer in sparring, 2026-11-22 (Q9): inline fallback in the component, no blank-field log, following the house pattern. The developer decides whether Product hears about the log clause. | `GREEN` |
 
 ---
 
@@ -176,25 +153,26 @@ The marketing tick keeps the existing `formConfig.marketingSignUpCheckboxLabel`.
 
 ### Bucket A — Straightforward & Settled (Silently Resolved — Do Not Ask PO)
 
-- **Field list Asitha asked to verify**: His Technical Analysis at 07:56 on 15 Oct, and his comment at 07:43, asked for verification. Kamil Stepien noted on 3 Nov that the story needs fields, and David Tidy answered on 4 Nov that he will provide field names, wording, and translations. That is an owner and a promise, not a product question, so nothing goes to the PO. The acceptance criteria at 11:45 on 9 Oct name the not-available sentence, plural section headings, and email copy where it is held in config. Sibling stories quote the extra strings in section 1.3. The catalogue is the working set. If David renames a key or rewrites a sentence, only the type, the defaults, and the reader spec change. Re-sync when he posts.
-- **Not-available default**: The earlier default, "Test rides are not available in this market.", came from the whole-market hide. Kamil Stepien removed that rule (AC4) on 3 Nov 2026 and David Tidy struck scenario 4 at 09:44 UTC. BS-3799 scenario 5 now supplies the sentence ("No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance"). BS-3803 shows it when the BS-3799 helper `getParticipatingTestRideStores` returns an empty list after a successful nearby search. The default in section 1.3 follows that sentence. The reader supplies the UK English fallback, and `useBloomreachVsfConfig` still does not fall back.
-- **Epic edit, 4 Nov 08:48 UTC**: Feature Descriptions keeps the scope line "All customer-facing copy controlled per storefront in the VSF config file in Bloomreach", assumption A1, and the A2, A3, A7 removals. Assumption A4 (CTAs show only where a market has a flagged shop) is still there but is stale text, because the story edit of 3 Nov wins. Nothing in this story changes.
-- **Date, time, message, and the old bike-type dropdown**: Feature Descriptions out of scope, 16:34 on 9 Oct, drops date and time. BS-3804 does not collect a message. BS-3801 at 14:14 on 9 Oct keeps the existing store-page and Find a Store UI. The overlay keeps Vue i18n, including Preferred Date and Time and Send Message.
-- **One section heading versus three**: BS-3801 says the form sections are model(s), closest store, then contact details. BS-3804 names the contact section "Your contact details". The group has three heading keys.
-- **What to expect as three strings**: BS-3806 prints three clauses, and its note says the card and security-hold wording is editable per storefront. BS-3807 shows that list on the confirmation panel. One Bloomreach text block would hide which clause an editor changed.
-- **Email body stays in Engage**: Assumption A1 is still in Feature Descriptions at 16:34. BS-3805 and BS-3806 own the sends. This config holds the acknowledgement subject, which BS-3806 says comes from config, plus the confirmation and What to expect sentences the website renders and the email can receive as fields. The template layout stays in Engage.
-- **Marketing tick stays shared**: `marketingSignUpCheckboxLabel` is already per storefront. Registration, checkout login, and the current overlay read it. The new form uses the same getter.
-- **Registration terms stay put**: `termsAndConditionsCheckboxLabel` is the account terms label. The test ride sheet is a new key, `termsSheetBody`, because BS-3804 includes a security-hold clause that the account terms do not.
-- **Hero image**: BS-3801 owns it. This story creates the object. That story adds the image field on the same object.
-- **UK English constant, logged at error**: The acceptance criterion requires UK English and a log. Asitha says the default can live in code. `Logger.error` is the level production still prints. The log line carries the key name only.
-- **Not-available timing**: This story stores the sentence and the Find a store link label. When it shows is settled on BS-3799 and BS-3803: only after a successful search that finds no participating shop within 300 miles. The bar and the card show in every market.
-- **Product line names**: T Line, C Line, and the rest stay the English names BS-3802 already lists. They are not keys in this group. "Any model" is the editable label.
-- **Line 123**: `VueStorefrontHeaderConfigBR` ends at line 123. `VueStorefrontConfigBR` begins at line 125 on `dev` @ `0a068e28`. The new field is added on that interface.
+- **Delivered in Bloomreach, 20 Nov 2026**: Jira moved BS-3812 to `70. Dev Completed` (category Done) at 05:34 UTC on 20 Nov 2026, assigned to Asitha Navaratne. Asitha wrote in Teams that day that the Test Ride Config document is on Bloomreach and not in the codebase. A read-only delivery API check on 22 Nov 2026 found `testRideFormConfig` with 13 properties on `en-us-msf_dev` and no group on the other nine test channels. The live Jira text was re-read on 22 Nov and has no new comment after `474535` and no edit to the acceptance criteria.
+- **Contract source (developer decision, 22 Nov 2026, Q3)**: Asitha's `VueStorefrontTestRideFormConfig` is the contract. The 38-key `testRideConfig` catalogue is retired. Keys without a Bloomreach field fall back to code text in the story that shows them.
+- **Who writes the website code (developer decision, 22 Nov 2026, Q9)**: The house pattern. BS-3801 wires the group first, and each later story reuses it with its own inline fallback. The shared `useTestRideCopy()` reader and its `Logger.error` line are dropped. The cross-story contract rows C1 to C7 in `agent-tech-spec.md` tell BS-3801, BS-3802, BS-3803, BS-3804, BS-3807, BS-3809, and BS-3811 what they may read.
+- **"Inline Card" fields (developer decision, 22 Nov 2026, Q4)**: `inlineCardHeading` and `inlineCardBody` are the BS-3801 request page heading and intro. Their values equal the prototype v1.8 form page's heading and intro word for word. The BS-3810 article card has no field yet. The developer confirms the intent with Asitha.
+- **Four agreed fields (developer decision, 22 Nov 2026, Q6)**: `storeHeading`, `contactHeading`, `sendRequestLabel`, and `heroImage`. Asitha adds them under exactly those names, and BS-3801 reads them now with fallbacks.
+- **Model lists (developer decision, 22 Nov 2026, Q5)**: deferred to BS-3802 refinement, because an edited or translated label would stop matching the English line names BS-3802 uses.
+- **Translations sheet, 18 and 19 Nov 2026**: David Tidy attached `Form translations v1.8.xlsx` (comment `474436`) and an amended copy plus a desktop layout image (comment `474535`). Asitha built the group after those comments, and the developer chose that group as the contract, so grill decision P1 is closed. The Acceptance Criteria and Story Notes hash moves on 19 and 20 Nov match no changelog edit since 9 Oct.
+- **Not-available sentence**: BS-3799 scenario 5 supplies it, and BS-3803 shows it after a successful nearby search finds no participating shop within 300 miles. Bloomreach has no field for it, so it stays code text in BS-3803 (contract C1).
+- **Epic edit, 4 Nov 08:48 UTC**: Feature Descriptions keeps the scope line "All customer-facing copy controlled per storefront in the VSF config file in Bloomreach", assumption A1, and the A2, A3, A7 removals. Assumption A4 is stale text, because the story edit of 3 Nov wins. Nothing in this story changes.
+- **Date, time, message, and the old bike-type dropdown**: Feature Descriptions out of scope, 16:34 on 9 Oct, drops date and time. The delivered group has none of them. The overlay keeps Vue i18n, including Preferred Date and Time and Send Message.
+- **What to expect as one list**: The delivered group holds one HTML list, `whatToExpectItems`, under the heading `confirmBodyHeading`. BS-3807 reads it after the loader sanitizes it (contract C6).
+- **Email body stays in Engage**: Assumption A1 is still in Feature Descriptions at 16:34. The delivered group has no acknowledgement subject, so BS-3806 keeps its subject in code until a field exists.
+- **Marketing tick stays shared**: `marketingSignUpCheckboxLabel` is already per storefront. Registration, checkout login, and the current overlay read it.
+- **Registration terms stay put**: `termsAndConditionsCheckboxLabel` is the account terms label. The test ride checkbox sentence is `crmSignup` (contract C5).
+- **Line 123**: `VueStorefrontHeaderConfigBR` ends at line 123. `VueStorefrontConfigBR` begins at line 125 on `origin/dev` @ `d2a7a8fb`. A consumer adds the new field on that interface.
 
 ### Bucket B — Technical Feasibility Mismatches (Escalated in `po-questions.md`)
 
-- None. The document load, the per-market channel, and `Logger.error` can do what these three scenarios ask. The Engage template body is outside this config because assumption A1 and the words "where held in config" already say so.
+- None. Bloomreach holds the group, and the existing load can read it per market. The Engage template body is outside this config because assumption A1 and the words "where held in config" already say so.
 
 ### Bucket C — True Business / Customer Contradictions (Escalated in `po-questions.md`)
 
-- None. Asitha's field list and the acceptance criteria describe different keys, and the sibling stories plus the feature out-of-scope list pick one catalogue. The customer-facing screens that are still in conflict, such as Find a Store sort order and the article bar timing, belong to BS-3800, BS-3808, and BS-3810.
+- None. The developer settled the field list and the wiring rule. The customer-facing screens that are still in conflict, such as Find a Store sort order and the article bar timing, belong to BS-3800, BS-3808, and BS-3810.

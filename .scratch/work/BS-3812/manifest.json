@@ -11,7 +11,7 @@
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf dev @ 0a068e28",
+  "verifiedCommit": "brompton-vsf origin/dev @ d2a7a8fb",
   "requirementsSummary": {
     "total": 3,
     "green": 3,
@@ -24,7 +24,7 @@
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "analytics-config",
-  "lastUpdated": "2026-11-04",
+  "lastUpdated": "2026-11-22",
   "artifacts": {
     "brief": ".scratch/work/BS-3812/brief.md",
     "poQuestions": ".scratch/work/BS-3812/po-questions.md",
@@ -34,37 +34,41 @@
     "implementationPlan": ".scratch/work/BS-3812/implementation-plan.json"
   },
   "devStoryPoints": {
-    "total": 3.5,
+    "total": 2,
     "tier": "M",
-    "baseScopeSp": 2,
+    "baseScopeSp": 1,
     "uiAndSdkSp": 0,
     "cmsAndExternalSp": 1,
-    "ssrAndBlastRadiusSp": 0.5,
-    "rationale": "The sentence catalogue, a reader with UK English constants, and a guarded assignment on the shared Bloomreach loader. The screens that show the sentences belong to the sibling stories. The extra half point keeps a document that omits the group from disturbing header and checkout.",
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "Delivered scope is Bloomreach only: one field group type with 13 fields on the existing VSF config document type. The website wiring and its loader risk moved to the consuming stories under the house pattern. Jira holds Asitha Navaratne's own 2.5.",
     "referenceTickets": [
       "BS-3431 (2.0 SP — logic for list page component display)",
       "BS-3801 (3.0 SP — test-ride request page shell)"
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-10T09:52:04.891+0000",
+    "issueUpdated": "2026-11-23T10:22:52.119+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 4,
-    "lastCommentId": "472017",
-    "lastCommentAuthor": "David Tidy",
-    "lastCommentUpdated": "2026-11-04T09:41:47.041+0000",
+    "commentCount": 7,
+    "lastCommentId": "474873",
+    "lastCommentAuthor": "Kamil Stepien",
+    "lastCommentUpdated": "2026-11-23T10:22:16.153+0000",
     "fieldsHash": {
       "summary": "58e4827a1337",
       "description": null,
       "acceptanceCriteria": "3f09c8691665",
       "storyNotes": "cb6d2cdd0342",
-      "epicFeatureDescriptions": "65055dff38be"
+      "epicFeatureDescriptions": "ed6a5c935943"
     },
-    "lastSyncedAt": "2026-11-11T04:29:04.707Z",
-    "lastCheckedAt": "2026-11-11T04:29:04.657Z",
+    "lastSyncedAt": "2026-11-26T03:55:08.316Z",
+    "lastCheckedAt": "2026-11-26T03:54:23.638Z",
     "stale": false,
     "pendingChanges": [],
-    "fieldsHashVersion": 2
+    "fieldsHashVersion": 2,
+    "epicPrototypeUrls": [
+      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+    ]
   },
   "consumes": [
     {
@@ -76,5 +80,24 @@
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
-  }
+  },
+  "prototypeSync": {
+    "stale": true,
+    "checkedAt": "2026-11-19T06:51:22.633Z",
+    "pendingChanges": [
+      {
+        "type": "PROTOTYPE_NOT_READ",
+        "timestamp": "2026-11-19T06:51:22.633Z",
+        "summary": "The epic links prototype v1.8, and this story has no design inventory for it. Run the design pass before trusting its field list.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "agent-tech-spec.md",
+          "jira-tech-analysis.md"
+        ]
+      }
+    ]
+  },
+  "jiraStatus": "70. Dev Completed",
+  "deliveredIn": "Bloomreach only (field group VueStorefrontTestRideFormConfig, delivered as testRideFormConfig); no brompton-vsf code. Consumers wire fields by the house pattern (sparring 2026-11-22)."
 }

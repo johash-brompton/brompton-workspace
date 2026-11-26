@@ -1,29 +1,51 @@
 {
   "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true.",
   "ticket": "BS-1400",
-  "generatedOn": "2026-11-17",
+  "generatedOn": "2026-11-23",
   "items": [
     {
-      "id": "happy-path",
+      "id": "state-row-happy-path",
       "kind": "happy",
-      "title": "UK Covent Garden address matches the five-row mock-up",
+      "title": "UK Covent Garden shows the state on its own row after the postcode",
       "steps": [
-        "On the UK dev site open Find a Store and search Covent Garden",
-        "Open Brompton Junction Covent Garden",
-        "Compare the address with the 'future' mock-up and record the Randem street, city, state, zipCode and country"
+        "On the UK dev site open Find a Store and open Brompton Junction Covent Garden",
+        "Read the address rows"
       ],
-      "expected": "Rows 69 Long Acre, / Covent Garden, / London, / WC2E 9JS, / United Kingdom with the pin centred beside them",
-      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "expected": "street, city, postcode, state, country: on dev 69, / Long Acre, / London, / WC2E 9JS, / England, / United Kingdom; on live the state reads Greater London",
+      "specRef": "agent-tech-spec.md QA smoke, item 1; grill-log.md D1-D3",
       "smoke": {
         "status": "PASS",
-        "url": "http://localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31",
+        "url": "http://uk.localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31",
         "localeKey": "GB",
-        "seen": "Local en-GB renders 69, / Long Acre, / London, / WC2E 9JS, / United Kingdom, one row after each comma, because the local Randem dataset stores the street as 69, Long Acre. Live www.brompton.com Covent Garden (8c8ca773-32f2-4116-93b5-1e7b2cee7340) stores 69 Long Acre, Covent Garden, so the same code gives the mock-up rows 69 Long Acre, / Covent Garden, / London, / WC2E 9JS, / United Kingdom (see live-data-check.md)."
+        "seen": "2026-11-23 in-depth smoke (browser-smoke.md). en-GB. 69, / Long Acre, / London, / WC2E 9JS, / England, / United Kingdom, server HTML equal to hydrated; Randem V3 Dev dashboard (store wdpwt5ktxk) shows the same five values. State row also seen on the US, SG, FR, ES, IT and NL picked shops; 53/53 swept shops on 10 channels follow D1-D4."
       },
       "verified": {
-        "checked": true,
-        "by": "Johash Perera",
-        "on": "2026-11-17",
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "state-repeats-city",
+      "kind": "edge",
+      "title": "A state equal to the city is not shown a second time",
+      "steps": [
+        "Open a shop whose Randem state equals its city (dev: Mortimer Street, London/London; de.localhost Hamburg)",
+        "Read the address rows"
+      ],
+      "expected": "The city appears once and no state row follows the postcode",
+      "specRef": "grill-log.md D4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/find-a-store/stores/14bf3144-8590-4fcd-b2a1-ab6be37ca7d7",
+        "localeKey": "GB",
+        "seen": "2026-11-23 in-depth smoke (browser-smoke.md). Mortimer Street (London/London): 62 Mortimer street, / Fitzrovia, / London, / W1W 7RR, / United Kingdom. Also de Hamburg 3261b75e (55, / Mörkenstraße, / Hamburg, / 22767, / Germany), es DemoStore 58c8251c (Madrid/Madrid) and be Velofixer dded24ea (Bruxelles/Bruxelles): the state is left out each time; dashboard values match."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
         "note": ""
       }
     },
@@ -39,9 +61,9 @@
       "specRef": "agent-tech-spec.md QA smoke, item 2",
       "smoke": {
         "status": "PASS",
-        "url": "http://localhost:3000/find-a-store/stores/5b03c0e5-5a01-4a8e-a22a-1afaf56338e8",
+        "url": "http://jp.localhost:3000/find-a-store/stores/5b03c0e5-5a01-4a8e-a22a-1afaf56338e8",
         "localeKey": "JP",
-        "seen": "ja-JP loaded. Rows 194-8589 / Tōkyō, Machida / 3-chōme-4-1 Tsuruma, / Japan. Order correct; the trailing comma on the street row comes from the Randem value '3-chōme-4-1 Tsuruma, '."
+        "seen": "2026-11-23 in-depth smoke (browser-smoke.md). ja-JP. 194-8589 / Tōkyō, Machida / 3-chōme-4-1 Tsuruma,  / Japan; 3/3 JP shops follow postcode / state, city / street / country; dashboard matches. The trailing comma is stored in the dev Randem street."
       },
       "verified": {
         "checked": true,
@@ -53,7 +75,7 @@
     {
       "id": "empty-field",
       "kind": "edge",
-      "title": "A shop with an empty address field shows no blank row or doubled comma",
+      "title": "A shop with an empty address field or empty state shows no blank row or doubled comma",
       "steps": [
         "Open a shop whose postcode or city is empty",
         "Read the address rows"
@@ -62,9 +84,9 @@
       "specRef": "agent-tech-spec.md QA smoke, item 3",
       "smoke": {
         "status": "PASS",
-        "url": "http://localhost:3000/find-a-store/stores/1fa34ee7-3a87-4895-8c77-4952b61bd86f",
-        "localeKey": "GB",
-        "seen": "A read-only Randem nearby scan (55 shops) found none with an empty street, city, postcode or country. '01 - EU non FR' has street 'Greenford UB6 0FZ, ' (trailing comma): en-GB renders Greenford UB6 0FZ, / Greenford, / UB6 0FZ, / United Kingdom with no blank row and no doubled comma. Blanking city and zipCode on the live page (browser console, this tab only) rendered Greenford UB6 0FZ, / United Kingdom. On ja-JP the street is not split, so a stray trailing comma in Randem's street value still shows (Toy Factory Tokyo, Fun Ride Cyclo Yamaguchi)."
+        "url": "http://es.localhost:3000/find-a-store/stores/5c519584-ac9c-43a1-8581-7b08403c6c25",
+        "localeKey": "ES",
+        "seen": "2026-11-23 in-depth smoke (browser-smoke.md). es-ES. Kliqxe Ramzan 1 (state empty in the page record and the dashboard): windy street, / Madrid, / 28012, / Spain; no blank row and no doubled comma. 5 ES dev shops have an empty state and all render 4 rows. No dev shop with an empty postcode or city was found."
       },
       "verified": {
         "checked": false,
@@ -86,9 +108,9 @@
       "specRef": "agent-tech-spec.md QA smoke, item 4",
       "smoke": {
         "status": "PASS",
-        "url": "http://localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31",
+        "url": "http://uk.localhost:3000/find-a-store",
         "localeKey": "GB",
-        "seen": "Result card read '69, Long Acre, London'. Book a Test Ride opened the form. GTM events not checkable locally (window.dataLayer empty); the unit test asserting both pushes passes."
+        "seen": "2026-11-23 in-depth smoke (browser-smoke.md). UK 25/25 and JP 2/2 result cards equal street, city (getStoreAddress). UK Covent Garden and JP Toy Factory Tokyo: phone, Get Directions, Book a Test Ride and Contact Store render and both forms open (not submitted; no request beyond two icon scripts); product and service lists show. DE Hamburg: phone, directions and Contact Store render; no test ride or product lists because its dev record has no attributes. Website row not exercised (no website attribute on these shops). Map popup SKIPPED: Google Maps does not load on localhost. GTM events not re-checked in this run."
       },
       "verified": {
         "checked": true,
@@ -109,14 +131,38 @@
       "specRef": "agent-tech-spec.md QA smoke, item 5",
       "smoke": {
         "status": "PASS",
-        "url": "http://localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31",
+        "url": "http://uk.localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31",
         "localeKey": "GB",
-        "seen": "At 375px and 1024px the rows stack; pin centre and text centre both y=324 at 375px; address and phone font 14px; direct SSR visit logged no hydration warning."
+        "seen": "2026-11-23 in-depth smoke (browser-smoke.md). 375px on one shop per channel (UK, US, SG, FR, DE, ES, IT, BE, NL, JP): rows stack, scrollWidth 375, nothing in .store-details past the viewport; UK six 16px rows, 14px text. All sweeps rendered at 1440px. Global not loadable locally."
       },
       "verified": {
         "checked": true,
         "by": "Johash Perera",
         "on": "2026-11-17",
+        "note": ""
+      }
+    },
+    {
+      "id": "all-channels-field-check",
+      "kind": "market",
+      "title": "Every channel shows each Randem field in the right row, matching the Randem Retail V3 Dev dashboard",
+      "steps": [
+        "For each channel open Find a Store and a picked shop listed in browser-smoke.md",
+        "In BigCommerce store \"Brompton Bicycle Limited EU Sandbox 2\" > Apps > Randem Retail V3 - Dev, search the shop and read Address, City, State, Country and Zip Code",
+        "Compare the rows with grill-log.md D1-D4"
+      ],
+      "expected": "Outside Japan: street, city, postcode, state (left out when it equals the city), country. Japan: postcode / state, city / street / country. Dashboard values equal the page record.",
+      "specRef": "browser-smoke.md; grill-log.md D1-D4",
+      "smoke": {
+        "status": "PASS",
+        "url": ".scratch/work/BS-1400/browser-smoke.md",
+        "localeKey": "ALL",
+        "seen": "2026-11-23. 53/53 shops swept on US, SG, UK, FR, DE, ES, IT, BE, NL and JP; 21 picked shops match the V3 Dev dashboard field by field. Global FAILED TO LOAD locally (no GLOBAL_CHANNEL_ID or GLOBAL_BR_CHANNEL in .env) and was not checked."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
         "note": ""
       }
     }

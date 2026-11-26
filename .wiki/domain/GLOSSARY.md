@@ -9,7 +9,9 @@ verifiedCommit:
 verifiedOn: 2026-11-10
 status: provisional
 tickets:
+  - "[[BS-3622]]"
   - "[[BS-3799]]"
+  - "[[BS-3801]]"
   - "[[BS-3813]]"
 systems:
   - "[[BigCommerce]]"
@@ -64,6 +66,9 @@ _Avoid_: Exponea (the older product name the code still uses in many places)
 
 **Storefront**: One of the eleven market websites (Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, United States), each with its own channel, locale, and Bloomreach configuration. Global has the shop turned off. Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §3.1 (`types/storefront/index.ts:1-13`); [country-selector.md](country-selector.md).
 
+**Country selector**: The flag button in the website header that opens a small dropdown of the ten shopping storefronts, each row linking to that market's website (component `CountrySelector`). Global is not listed yet; David Tidy asked for it on a separate backlog ticket (BS-3622). Source: [country-selector.md](country-selector.md) (`assets/storefronts/index.ts:3-14`).
+_Avoid_: storefront selector (the BS-3622 Jira title), country picker (only the GTM event label), country modal (the full-screen modal it replaced)
+
 ## Shops and test rides
 
 **Store type**: The customer-facing accreditation of a shop, such as `Brompton Junction Store`, `Gold Retailer`, or `Retailer`, read from the Randem attribute `Level__c`. Source: [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 2 (`helpers/index.ts:20-27`).
@@ -74,5 +79,11 @@ _Avoid_: storeType (the numeric Randem field, which the finder ignores)
 **Participating test ride store**: A shop that accepts test ride bookings through the website, because its Randem record has both `Test_Ride__c` and the show-email attribute set to `'true'`. Source: [book-a-test-ride.md](book-a-test-ride.md) (BS-3799, `composables/useStoreFinder/helpers/index.ts:96-104` on `brompton-vsf` `origin/dev` @ `5c262cf7`, was `:116-124` @ `dfd7c6d8`).
 
 **Test ride page type**: The kind of page a test ride analytics event came from: `home`, `article`, `product`, `store_finder`, or `other`. Every test ride analytics event carries it as `page_type`, together with the storefront name. Source: [book-a-test-ride.md](book-a-test-ride.md) 2026-11-10 lint note (BS-3813, `composables/useGTM/helpers/index.ts:169-175` on `brompton-vsf` `origin/dev` @ `dfd7c6d8`).
+
+**Test ride request page**: The website page at `/find-a-store/test-ride` where a customer asks a participating store to contact them about a test ride, with model, closest store and contact details on one form. It is separate from the Book a Test Ride overlay on a store page, which stays. Source: [book-a-test-ride.md](book-a-test-ride.md) 2026-11-25 stow note (BS-3801, `pages/TestRide/TestRide.vue` @ `7bb3969e`, PR #1830 open).
+_Avoid_: `/schedule-test-ride` (the address in prototype v1.8, never a route), booking page (the overlay already books)
+
+**Test ride form config**: The `testRideFormConfig` settings group in each market's Bloomreach `vue-storefront/config` document, holding the request page's heading, intro, section headings, button label and banner picture. Source: [book-a-test-ride.md](book-a-test-ride.md) 2026-11-25 stow note (`types/bloomreach/VueStorefrontConfigBR.ts:125-144` @ `7bb3969e`).
+_Avoid_: `testRideConfig`, `testRidePageConfig` (names from earlier BS-3812 and BS-3801 plans that were never built)
 
 **Enquiry number**: The six-digit reference a test ride booking receives from the `testride` Lambda counter before the dealer email is sent. Source: [brompton-integrations.md](../architecture/brompton-integrations.md) (`testRideService.ts:41-54`).

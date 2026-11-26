@@ -2,11 +2,11 @@
   "version": 2,
   "ticketId": "BS-3801",
   "title": "Create the test-ride request page shell",
-  "summary": "A feature-gated route replaces the catch-all with the standard banner's phone picture, the heading and intro from BS-3812's copy reader, and a stacked form that ends on Send Request.",
+  "summary": "A feature-gated route replaces the catch-all with a stacked phone form that ends on Send Request. The first pass built it with six page-local sentences and no picture. The wiring step adds the Bloomreach testRideFormConfig group by the house pattern, so the page reads each sentence from the market document with its own fallback and shows the standard banner when an editor fills the picture. The review fix pass of 23 Nov 2026 takes BS-3901's wide layout out of the tree, lets the banner run the full window width, and moves the page gutter onto the text and sections. The brand text styles of 25 Nov 2026 set the heading in Brompton Slab, the intro and section headings in Bilo at their brand sizes and normal weight, tighten the gaps, and make Send Request Brompton Blue with white text that does not change on hover. The prototype smoke fix pass of 26 Nov 2026 makes the page below 1024px a centred column of at most 600px with a 16:10 banner and a square map, in the stylesheet only. The sanitizer defaults fix pass of 26 Nov 2026 (grill D15) drops the explicit tag list from the whatToExpectItems sanitize call, so the sanitize-html defaults apply.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5ab9b7b6; branch feature/BS-3801-test-ride-page-shell @ aa6f7a5c",
   "estimate": {
-    "total": 3,
+    "total": 3.5,
     "tier": "M"
   },
   "runtimeNodes": [
@@ -36,7 +36,7 @@
           {
             "id": "replaces-live-content-pages",
             "status": "settled",
-            "summary": "Developer grill, 18 Nov 2026: the route replaces the content pages published at this address in UK, US, DE, FR, NL, IT, ES and JP. No PO question. Tell content editors before release."
+            "summary": "Developer grill, 18 Nov 2026: the route replaces the content pages published at this address in UK, US, DE, FR, NL, IT, ES and JP. Before the release that carries the route, the developer tells those content editors their live page gets replaced."
           }
         ],
         "tests": [],
@@ -121,8 +121,8 @@
     },
     {
       "id": "layout-loads-market-page-settings",
-      "title": "Layout loads each market's test-ride settings group",
-      "outcome": "Bloomreach supplies BS-3812's testRideConfig group through the existing config load, and the loader also keeps this story's picture exactly as editors published it.",
+      "title": "Layout loads each market's test ride config group",
+      "outcome": "The existing config load stores testRideFormConfig for the channel, or null when the channel has none, with whatToExpectItems sanitized (list tags kept) and the picture kept exactly as editors published it.",
       "order": 3,
       "category": "external",
       "status": "ready",
@@ -133,58 +133,92 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "Bloomreach is the content service editors use per market. BS-3812 adds the testRideConfig group and sanitizes its copy keys. This story adds one image field and copies it after that without the sanitizer, because the sanitizer turns & in an image URL into &amp;.",
+        "narrative": "Bloomreach is the content service editors use per market. BS-3812 delivered the testRideFormConfig field group there and wrote no code, so this story wires it the way every earlier config group was wired: type, store field, storeToRefs entry, one load() line, and a mock. The group exists only on the US test channel today, so the load line stores null when a document omits it.",
         "files": [
           {
             "path": "types/bloomreach/VueStorefrontConfigBR.ts",
             "change": "modify",
-            "detail": "Add optional heroImage of type ImageBR to BS-3812's VueStorefrontTestRideConfigBR."
+            "detail": "Add VueStorefrontTestRideFormConfigBR (13 required delivered fields including whatToExpectItems; the four agreed fields optional) and an optional testRideFormConfig on VueStorefrontConfigBR."
+          },
+          {
+            "path": "stores/bloomreachVsfConfig.ts",
+            "change": "modify",
+            "detail": "Add testRideFormConfig to the state interface, initialised to null."
           },
           {
             "path": "composables/useBloomreachVsfConfig/index.ts",
             "change": "modify",
-            "detail": "Copy heroImage as received after BS-3812's testRideConfig assignment."
+            "detail": "Add testRideFormConfig to storeToRefs and the guarded assignment after line 69."
+          },
+          {
+            "path": "tests/__mocks__/bloomreachVsfConfig.mock.ts",
+            "change": "modify",
+            "detail": "Export a separate createTestRideFormConfigMock()."
           },
           {
             "path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
             "change": "modify",
-            "detail": "Prove an image URL with & is stored as received, and an absent group stays null."
+            "detail": "L1 to L3: group stored with the picture unchanged, absent group stored as null, whatToExpectItems keeps its p, ul and li tags and loses a script (D15)."
           }
         ],
         "snippets": [
           {
-            "id": "loader-hero-copy",
+            "id": "form-config-interface",
             "kind": "proposed",
             "language": "typescript",
-            "title": "Copy the picture without the sanitizer",
-            "code": "const heroImage = document.testRideConfig?.heroImage;\nif (testRideConfig.value && heroImage && typeof heroImage === 'object') {\n  testRideConfig.value = { ...testRideConfig.value, heroImage };\n}",
+            "title": "Config group type with the four agreed optional fields",
+            "code": "// types/bloomreach/VueStorefrontConfigBR.ts\nexport interface VueStorefrontTestRideFormConfigBR {\n  inlineCardHeading: string;\n  inlineCardBody: string;\n  heading: string;\n  intro: string;\n  box1Heading: string;\n  box1Intro: string;\n  box2Heading: string;\n  box2MultiSelectItem: string[];\n  box3Heading: string;\n  box3MultiSelectItem: string[];\n  crmSignup: string;\n  confirmBodyHeading: string;\n  whatToExpectItems: RichTextEditorBR;\n  // Agreed with Asitha on 22 Nov 2026; not in Bloomreach yet.\n  storeHeading?: string;\n  contactHeading?: string;\n  sendRequestLabel?: string;\n  heroImage?: ImageBR;\n}",
+            "sourceSection": "4"
+          },
+          {
+            "id": "loader-form-config",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Guarded load() assignment",
+            "code": "// composables/useBloomreachVsfConfig/index.ts, after line 69\ntestRideFormConfig.value = !document.testRideFormConfig ? null : {\n  ...document.testRideFormConfig,\n  whatToExpectItems: {\n    ...document.testRideFormConfig.whatToExpectItems,\n    value: sanitizeHtml(document.testRideFormConfig.whatToExpectItems.value)\n  }\n};",
             "sourceSection": "4"
           }
         ],
         "contracts": [
-          "BS-3812#C3: copy keys come from BS-3812's catalogue and reader.",
+          "BS-3812#C3: testRideFormConfig fields and the four agreed fields; no shared reader and no blank-field log.",
           "BS-3801#C3: heroImage is an optional ImageBR stored unsanitized.",
-          "A missing testRideConfig group stays null."
+          "A channel without the group stores null."
         ],
         "dependencies": [
-          "BS-3812 creates testRideConfig, VueStorefrontTestRideConfigBR, and useTestRideCopy; none is on origin/dev @ 5c262cf7.",
-          "Content editors add heroImage on each channel."
+          "Asitha adds storeHeading, contactHeading, sendRequestLabel, and heroImage to the Bloomreach group under these names.",
+          "Content editors fill the group on each channel."
         ],
-        "decisions": [],
+        "decisions": [
+          {
+            "id": "house-pattern-wiring",
+            "status": "settled",
+            "summary": "Decided by developer, 22 Nov 2026 (Q9): BS-3801 wires testRideFormConfig by the house pattern; there is no shared reader."
+          },
+          {
+            "id": "what-to-expect-list-tags",
+            "status": "settled",
+            "summary": "Decided by developer, 22 Nov 2026 (grill D10, \"Keep list tags\"), revised 26 Nov 2026 (grill D15, requested by SindujanK): whatToExpectItems is sanitized by its own sanitizeHtml call with no options, so the sanitize-html 2.11.0 defaults keep ul, li, p and links and strip scripts, and BS-3807 receives a safe list; sanitizeHtmlValue itself stays unchanged."
+          }
+        ],
         "tests": [
           {
             "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
-            "scenario": "The document's heroImage URL contains &h=2.",
-            "oracle": "The stored heroImage equals the input and the URL still contains &h=2."
+            "scenario": "L1: the document carries the mock group with a picture URL containing &h=2.",
+            "oracle": "The stored group keeps inlineCardHeading, box2MultiSelectItem, and heroImage, and the URL still contains &h=2."
           },
           {
             "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
-            "scenario": "The document has no testRideConfig group.",
-            "oracle": "testRideConfig stays null and the document is requested once."
+            "scenario": "L2: the document has no testRideFormConfig.",
+            "oracle": "testRideFormConfig is null and no error is set."
+          },
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "L3: whatToExpectItems holds a script, a p paragraph, and a ul list whose second item is an allowed link (D15).",
+            "oracle": "The p, ul and li tags and the link are stored, and the script is gone; restoring D10's allow-list strips the p and fails the test."
           }
         ],
-        "markets": "Each storefront reads its own channel document. A market without the group shows BS-3812's UK English sentences and no picture.",
-        "security": "heroImage skips the HTML sanitizer on purpose; PageHero binds it as image attributes, which Vue escapes.",
+        "markets": "Each storefront reads its own channel document. Only the US test channel has the group today; every other channel stores null.",
+        "security": "whatToExpectItems is sanitized with the sanitize-html defaults (D15), which strip scripts, images and event attributes. heroImage skips it on purpose; PageHero binds it as image attributes, which Vue escapes.",
         "sources": [
           {
             "section": "2",
@@ -204,7 +238,7 @@
     {
       "id": "page-resolves-content-and-fallbacks",
       "title": "Request page draws the picture, heading and intro",
-      "outcome": "The page passes the market picture to the banner's phone slot, then shows the heading and intro under it from BS-3812's copy reader, which supplies UK English and the error log when a key is blank.",
+      "outcome": "The page reads six fields from testRideFormConfig, each with its own code sentence when the field is blank, and mounts the standard banner with the same picture in the phone and wide slots only when an editor has filled it.",
       "order": 4,
       "category": "application",
       "status": "ready",
@@ -216,70 +250,108 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "PageHero prints its heading as plain text, so the rich-text heading and intro render under the picture instead of on it. The page logs only a missing picture, because the reader already logs missing copy keys.",
+        "narrative": "PageHero prints its heading as plain text, so the heading and intro render under the picture instead of on it. The fields are plain strings that skip the sanitizer, so the page binds them as text. An empty PageHero is an 80vh block, so the page mounts it only when the picture has a URL. Nothing is logged for a blank field.",
         "files": [
           {
             "path": "pages/TestRide/TestRide.vue",
-            "change": "create",
-            "detail": "Pass the picture to PageHero, render the heading and intro from the copy reader, log a missing picture, and render the stacked shell."
+            "change": "modify",
+            "detail": "Replace the page-local constant with the copy computed over testRideFormConfig, bind the sentences as text, and mount PageHero first when heroImage has a URL."
           },
           {
             "path": "pages/TestRide/TestRide.spec.ts",
-            "change": "create",
-            "detail": "Prove filled, null, and empty-alt states, the page order, and forbidden imports."
+            "change": "modify",
+            "detail": "Mount with a Pinia store; update P1 to P4 and add W1 to W5."
           }
         ],
-        "snippets": [],
-        "contracts": [
-          "BS-3801#C1: PageHero gets the picture only; the heading and intro sit under it.",
-          "BS-3801#C3: an empty picture URL renders no image and logs testRideConfig.heroImage.",
-          "The wide banner image stays empty.",
-          "An empty alt renders alt=\"\" with no log.",
-          "The banner receives no call-to-action props.",
-          "The browser tab title is BS-3812 formHeading with tags stripped, set with useMeta, so it reads \"Try a Brompton | Brompton UK\".",
-          "Heading fallbacks from BS-3812: \"Which model(s) do you want to try?\", \"Select your closest store\", \"Your contact details\"."
+        "snippets": [
+          {
+            "id": "page-copy-fallbacks",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Page fields with inline fallbacks and the picture",
+            "code": "// pages/TestRide/TestRide.vue, setup()\nconst { testRideFormConfig } = storeToRefs(useBloomreachVsfConfigStore());\n\nconst copy = computed(() => ({\n  heading: testRideFormConfig.value?.inlineCardHeading || 'Try a Brompton',\n  intro: testRideFormConfig.value?.inlineCardBody || 'Submit this form and the store will contact you to schedule an appointment.',\n  modelHeading: testRideFormConfig.value?.heading || 'Which model(s) do you want to try?',\n  storeHeading: testRideFormConfig.value?.storeHeading || 'Select your closest store',\n  contactHeading: testRideFormConfig.value?.contactHeading || 'Your contact details',\n  sendRequestLabel: testRideFormConfig.value?.sendRequestLabel || 'Send Request'\n}));\nconst heroImageUrl = computed(() => getImageUrlFromBR(testRideFormConfig.value?.heroImage));\nconst heroImageAlt = computed(() => getImageAltFromBR(testRideFormConfig.value?.heroImage));\n\nuseMeta(() => ({ title: copy.value.heading }));",
+            "sourceSection": "4"
+          }
         ],
-        "dependencies": [],
+        "contracts": [
+          "BS-3801#C1: PageHero gets the picture only and mounts only when it has a URL; the heading and intro sit under it.",
+          "BS-3801#C3: the same picture and alt fill mobileImage and desktopImage; an empty picture mounts no banner and writes no log.",
+          "Fallbacks: \"Try a Brompton\", the criteria intro, \"Which model(s) do you want to try?\", \"Select your closest store\", \"Your contact details\", \"Send Request\".",
+          "The browser tab title is the heading, set with useMeta, so it reads \"Try a Brompton | Brompton UK\".",
+          "The page reads none of intro, the box fields, crmSignup, confirmBodyHeading, or whatToExpectItems."
+        ],
+        "dependencies": [
+          "The picture part of AC1 passes QA only once Asitha adds heroImage and an editor fills it."
+        ],
         "decisions": [
           {
             "id": "heading-under-banner",
             "status": "settled",
-            "summary": "Assumption: the heading and intro sit directly under the picture, because PageHero would print rich-text tags as text."
+            "summary": "Assumption: the heading and intro sit directly under the picture, because PageHero would print markup as text."
           },
           {
-            "id": "bs3812-default-words",
+            "id": "inline-card-fields",
             "status": "settled",
-            "summary": "Assumption: missing copy shows BS-3812's defaults, today Models and Your contact details. David Tidy confirms the final words through BS-3812."
+            "summary": "Decided by developer, 22 Nov 2026 (Q4): inlineCardHeading and inlineCardBody are this page heading and intro. The developer confirms the intent with Asitha; if he meant the article card, only these two bindings move."
+          },
+          {
+            "id": "agreed-fields-with-fallbacks",
+            "status": "settled",
+            "summary": "Decided by developer, 22 Nov 2026 (Q6): storeHeading, contactHeading, sendRequestLabel, and heroImage are read now with code fallbacks and no picture until filled."
           },
           {
             "id": "hero-image-widget",
             "status": "settled",
-            "summary": "Assumption: heroImage uses the ImageBR shape, and getImageUrlFromBR also reads a JSON string or URL. Confirm the widget with the content editor."
+            "summary": "Assumption: heroImage uses the ImageBR shape, and getImageUrlFromBR also reads a JSON string or URL. Confirm the widget with Asitha when he adds the field."
           }
         ],
         "tests": [
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with every copy key and a picture filled.",
-            "oracle": "Only the phone picture renders, the banner has no title, and the heading and intro show the filled sentences under it."
+            "scenario": "P2: mount with no config group.",
+            "oracle": "The three section headings read their code sentences."
           },
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with testRideConfig set to null.",
-            "oracle": "Try a Brompton and Send Request show, no picture renders, and testRideConfig.heroImage is logged once."
+            "scenario": "P3: mount with no config group, useMeta mocked.",
+            "oracle": "The title function returns Try a Brompton."
           },
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with a picture and an empty alt.",
-            "oracle": "The picture has alt=\"\" and no picture log is written."
+            "scenario": "W1: every copy field filled with market text.",
+            "oracle": "The heading, intro, three section headings, and Send Request show that text."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "W2: a picture with an alt.",
+            "oracle": "PageHero is first and both images carry the URL and alt."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "W3: the 13 delivered fields without the four agreed ones.",
+            "oracle": "Market heading, intro, and model heading; code sentences for the rest; no banner."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "W4: a market heading.",
+            "oracle": "The tab title follows it."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "W5: markup in inlineCardHeading.",
+            "oracle": "It renders as text, with no img element."
           }
         ],
-        "markets": "A channel that has not filled the group shows BS-3812's UK English sentences and no picture.",
-        "security": "The heading and intro reach v-html only as BS-3812's sanitized values or constants. Logs name the key only.",
+        "markets": "A channel without the group shows the code sentences and no banner. Only the US test channel has the group today.",
+        "security": "The copy fields are bound as text, never v-html. The page logs nothing.",
         "sources": [
           {
+            "section": "3",
+            "note": "First pass and wiring approach"
+          },
+          {
             "section": "4",
-            "note": "Page content contracts and fallback copy"
+            "note": "Page-local copy, wiring step, and content contracts"
           },
           {
             "section": "8",
@@ -287,7 +359,7 @@
           },
           {
             "section": "9",
-            "note": "Page unit tests"
+            "note": "First-pass and deferred page tests"
           }
         ]
       }
@@ -295,7 +367,7 @@
     {
       "id": "customer-sees-three-empty-sections",
       "title": "Customer sees the stacked form ending on Send Request",
-      "outcome": "The shell shows Model(s), Closest store with a sized map region, and contact details in one column, then a Send Request button, and ends before the layout footer.",
+      "outcome": "The shell shows Model(s), Closest store with a sized map region, and contact details in one column, then a Send Request button, and ends before the layout footer. The banner spans the window and the text sits inside the page gutter. The heading is Brompton Slab, the text is Bilo at normal weight, and Send Request is Brompton Blue with white text.",
       "order": 5,
       "category": "result",
       "status": "ready",
@@ -311,25 +383,57 @@
           {
             "path": "pages/TestRide/TestRide.scss",
             "change": "create",
-            "detail": "Keep one column at every width and a sized placeholder map region inside Closest store."
+            "detail": "One column at every width, a sized placeholder map region inside Closest store, no margin on the page root, and the page gutter as side padding on the heading, intro and sections (16px, 32px from 1024px). Brand text styles (25 Nov 2026): Slab heading, 18px intro, h3-size section headings at normal weight, tighter gaps, and a Brompton Blue Send Request with a fixed hover."
+          },
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "modify",
+            "detail": "Prototype smoke fix pass (26 Nov 2026), all inside for-mobile: a centred column of at most 600px on the root, a 16:10 PageHero banner through ::v-deep, and a square, gutter-cancelling map."
           }
         ],
-        "snippets": [],
+        "snippets": [
+          {
+            "id": "page-gutter-styles",
+            "kind": "proposed",
+            "language": "scss",
+            "title": "Page root without margin, gutter on the children",
+            "code": "// pages/TestRide/TestRide.scss, review fix pass\n.test-ride {\n  display: flex;\n  flex-direction: column;\n\n  &__heading,\n  &__intro,\n  &__section {\n    padding-left: var(--brom-page-gutter);\n    padding-right: var(--brom-page-gutter);\n\n    @include for-desktop {\n      padding-left: var(--brom-page-gutter-lg);\n      padding-right: var(--brom-page-gutter-lg);\n    }\n  }\n\n  &__heading {\n    margin: var(--brom-spacer-lg) 0 var(--brom-spacer-sm);\n  }\n\n  &__intro {\n    margin-bottom: var(--brom-spacer-lg);\n  }\n\n  &__section {\n    margin-bottom: var(--brom-spacer-lg);\n  }\n\n  &__section-heading {\n    margin: 0 0 var(--brom-spacer-base);\n  }\n\n  &__map {\n    width: 100%;\n    min-height: calc(var(--brom-spacer-5xl) + var(--brom-spacer-5xl));\n    background-color: var(--c-grey-1);\n  }\n\n  &__submit {\n    align-self: center;\n    width: calc(100% - 2 * var(--brom-page-gutter));\n    margin-bottom: var(--brom-spacer-lg);\n\n    @include for-desktop {\n      width: calc(100% - 2 * var(--brom-page-gutter-lg));\n    }\n  }\n}",
+            "sourceSection": "4"
+          },
+          {
+            "id": "brand-text-styles",
+            "kind": "proposed",
+            "language": "scss",
+            "title": "Brand fonts, tighter gaps and the Brompton Blue button",
+            "code": "// pages/TestRide/TestRide.scss, brand text styles (rules not shown stay as they are)\n  &__heading {\n    margin: var(--brom-spacer-base) 0 var(--brom-spacer-xs);\n    font-family: var(--font-family--brompton-slab);\n    font-weight: var(--font-weight--normal);\n  }\n\n  &__intro {\n    margin-bottom: var(--brom-spacer-base);\n    font-size: var(--font-size--lg);\n  }\n\n  &__section {\n    margin-bottom: var(--brom-spacer-base);\n  }\n\n  &__section-heading {\n    margin: 0 0 var(--brom-spacer-sm);\n    font-size: var(--h3-font-size);\n    line-height: var(--h3-line-height);\n    font-weight: var(--font-weight--normal);\n  }\n\n  &__submit {\n    --test-ride-submit-blue: #002fa7;\n\n    align-self: center;\n    width: calc(100% - 2 * var(--brom-page-gutter));\n    margin-bottom: var(--brom-spacer-lg);\n    background-color: var(--test-ride-submit-blue);\n    color: var(--c-white);\n    font-family: var(--font-family--bilo-medium);\n    font-weight: var(--font-weight--normal);\n    text-transform: uppercase;\n\n    &:hover {\n      background-color: var(--test-ride-submit-blue);\n      color: var(--c-white);\n    }\n\n    &:active {\n      --button-text-decoration: none;\n\n      background: var(--test-ride-submit-blue);\n      color: var(--c-white);\n    }\n\n    @include for-desktop {\n      width: calc(100% - 2 * var(--brom-page-gutter-lg));\n    }\n  }",
+            "sourceSection": "4"
+          },
+          {
+            "id": "prototype-smoke-styles",
+            "kind": "proposed",
+            "language": "scss",
+            "title": "Centred 600px column, 16:10 banner and square map below 1024px",
+            "code": "// pages/TestRide/TestRide.scss, prototype smoke fix pass (rules not shown stay as they are)\n.test-ride {\n  display: flex;\n  flex-direction: column;\n\n  @include for-mobile {\n    width: 100%;\n    max-width: 600px;\n    margin: 0 auto;\n  }\n\n  ::v-deep .page-hero {\n    @include for-mobile {\n      min-height: 0;\n      aspect-ratio: 16 / 10;\n    }\n  }\n\n  // &__heading ... &__section-heading unchanged\n\n  &__map {\n    width: 100%;\n    min-height: calc(var(--brom-spacer-5xl) + var(--brom-spacer-5xl));\n    background-color: var(--c-grey-1);\n\n    @include for-mobile {\n      width: auto;\n      margin: 0 calc(-1 * var(--brom-page-gutter));\n      min-height: 0;\n      aspect-ratio: 1 / 1;\n    }\n  }",
+            "sourceSection": "4"
+          }
+        ],
         "contracts": [
-          "BS-3801#C1: section ids test-ride-model, test-ride-closest-store, and test-ride-contact, each headed by its BS-3812 key.",
+          "BS-3801#C1: section ids test-ride-model, test-ride-closest-store, and test-ride-contact, each headed from testRideFormConfig with an inline fallback.",
           "The placeholder map id is test-ride-map, inside Closest store.",
           "The submit control id is test-ride-submit, its type is button, and it is the last child.",
           "No br-component appears after the form.",
           "The page does not write sf_results.",
-          "Send Request renders in its normal enabled style with no action; BS-3804 adds the click, its errors, and a disabled state only while a request is in flight, with no greyed-out look.",
+          "Send Request renders enabled with no action, in Brompton Blue #002FA7 with white uppercase Bilo Medium text; hover keeps the blue (the shared light shadow is allowed) and a press stays flat blue with no dark corners, underline or ripple, and BS-3804's later :disabled rule sits after the press rule; BS-3804 adds the click, its errors, and a disabled state only while a request is in flight, styles that disabled state on .test-ride__submit, and adds no greyed-out look.",
           "The model section has no help line; BS-3802 adds \"Select all that interest you.\" with its picker.",
-          "No already-requested or rescheduling notice."
+          "No already-requested or rescheduling notice.",
+          "BS-3801#C1: the page root carries no margin, so PageHero runs the full window width; the heading, intro and sections carry the gutter as side padding and Send Request is inset by the same gutter.",
+          "BS-3801#C1: the heading is Brompton Slab at normal weight, the intro Bilo at 18px, and each section h2 Bilo at normal weight on the h3 size (22px, 24px from 1024px)."
         ],
         "dependencies": [
           "BS-3802 fills Model(s).",
           "BS-3803 fills Closest store and binds its map to #test-ride-map.",
           "BS-3804 fills contact details.",
-          "BS-3901 supplies the wide picture and places the store list beside the map."
+          "BS-3901 places the store list beside the map and caps the content at 1400px inside the gutter, on its own branch cut from the BS-3801 commit; the wide picture comes from this story (BS-3901 grill D2)."
         ],
         "decisions": [
           {
@@ -340,14 +444,69 @@
           {
             "id": "prototype-v18-differences",
             "status": "settled",
-            "summary": "Developer grill, 18 Nov 2026: prototype v1.8 is a guide and the criteria win. The site header, search and footer stay, the banner shows, Send Request keeps its normal look, the only route is /find-a-store/test-ride, and the v1.8 notices are not built."
+            "summary": "Developer grill, 18 Nov 2026: prototype v1.8 is a guide and the criteria win. The site header, search and footer stay, the banner shows, Send Request is enabled with no greyed-out look, the only route is /find-a-store/test-ride, and the v1.8 notices are not built."
+          },
+          {
+            "id": "full-width-banner-and-gutter",
+            "status": "settled",
+            "summary": "Senior review discussion, 23 Nov 2026 (Q2, Q3 part 1): the page root loses its margin so the banner runs edge to edge like CMS banners, and the gutter becomes side padding on the heading, intro and sections, as Order Confirmation does."
+          },
+          {
+            "id": "send-request-gutter",
+            "status": "assumption",
+            "summary": "Send Request takes the gutter as a centred width of the window less two gutters, because padding on a button would widen the button itself. Confirm in the fix pass browser check."
+          },
+          {
+            "id": "brand-text-styles",
+            "status": "settled",
+            "summary": "Developer grill, 25 Nov 2026 (D11 to D14): the Brompton brand toolkit sets the fonts and the button colour, and wins over the prototype's Arial. Send Request is Brompton Blue with white text; hover may show the shared light shadow and a press stays flat blue with no dark corners, underline or ripple (revised 25 Nov, discussion Q2), and each gap drops one step on the spacer scale."
           }
         ],
         "tests": [
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Inspect section order and the last child of the page root.",
-            "oracle": "The map region sits inside Closest store, Send Request is last, and no br-component renders."
+            "scenario": "P1: inspect section order and the last child of the page root.",
+            "oracle": "The map region sits inside Closest store and Send Request is last."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "P1b: mount with no config group.",
+            "oracle": "No PageHero, no img and no br-component element render."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S1: read the page root's base declarations in TestRide.scss, up to its first nested @include or &.",
+            "oracle": "It holds display: flex and no margin declaration."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Full-width banner and page gutter at 375px and 1280px.",
+            "oracle": "The banner starts at x=0 and spans the window; the text starts 16px and 32px from the edge."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S2: read the heading, intro and section heading rules in TestRide.scss.",
+            "oracle": "The heading holds the Brompton Slab family and normal weight, the intro the 18px size, and the section headings the h3 size, h3 line height and normal weight."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S3: read the Send Request rule and its hover rule.",
+            "oracle": "Both hold background #002fa7 and white text; the Send Request rule also holds Bilo Medium, normal weight and uppercase."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Brand text styles and Send Request colour at 375px and 1280px.",
+            "oracle": "The heading shows in Brompton Slab and not bold, the section headings at 22px then 24px, and Send Request stays Brompton Blue with white text when hovered."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S4: read the root's first for-mobile block. S5: read the ::v-deep .page-hero rule. S6: read the &__map rule's for-mobile block.",
+            "oracle": "S4 fails without width: 100%, max-width: 600px or margin: 0 auto; S5 fails without min-height: 0 or aspect-ratio: 16 / 10, outside for-mobile, or without ::v-deep; S6 fails without width: auto, the negative gutter margin, min-height: 0 or aspect-ratio: 1 / 1, or outside for-mobile. S1 fails if margin: 0 auto moves into the root's base declarations."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Prototype column, banner and map at 320, 375, 390, 600, 768, 1022 and 1024px.",
+            "oracle": "Below 1024px the page is a centred column of at most 600px, the banner is 16:10 and the map is a square the column's width with no side gutter; at 1024px both look as before this pass; no horizontal scroll from 320 to 768px."
           }
         ],
         "markets": "The structure is identical across all storefronts; only channel content and existing header search visibility differ.",
@@ -364,6 +523,22 @@
           {
             "section": "5",
             "note": "Sibling stories that fill the shell"
+          },
+          {
+            "section": "9",
+            "note": "Review fix pass tests S1, P1b and the two QA rows"
+          },
+          {
+            "section": "9",
+            "note": "Brand text styles verifier loop, S2, S3 and the two QA rows"
+          },
+          {
+            "section": "4",
+            "note": "Prototype smoke fix pass rows and stylesheet"
+          },
+          {
+            "section": "9",
+            "note": "Prototype smoke fix pass verifier loop, S1 as revised, S4 to S6, QA row"
           }
         ]
       }
@@ -488,7 +663,7 @@
       "id": "resolved-content-builds-sections",
       "from": "page-resolves-content-and-fallbacks",
       "to": "customer-sees-three-empty-sections",
-      "label": "Sanitized content renders the ordered shell",
+      "label": "Config text and fallbacks render the ordered shell",
       "roles": [
         "overview",
         "product",
@@ -573,89 +748,10 @@
       }
     },
     {
-      "id": "step-2-add-market-content-contract",
+      "id": "step-2-build-first-pass-page",
       "number": 2,
-      "title": "Add the picture to BS-3812's settings group",
-      "outcome": "The existing Bloomreach config pipeline keeps the market picture exactly as published, beside BS-3812's sanitized copy.",
-      "status": "ready",
-      "runtimeNodeIds": [
-        "layout-loads-market-page-settings"
-      ],
-      "roles": [
-        "overview",
-        "product",
-        "developer",
-        "qa",
-        "risks"
-      ],
-      "evidence": {
-        "narrative": "Once BS-3812 is merged, extend its interface with one optional image field and copy it in the loader without the sanitizer, with two loader tests.",
-        "files": [
-          {
-            "path": "types/bloomreach/VueStorefrontConfigBR.ts",
-            "change": "modify",
-            "detail": "Add optional heroImage of type ImageBR to BS-3812's VueStorefrontTestRideConfigBR."
-          },
-          {
-            "path": "composables/useBloomreachVsfConfig/index.ts",
-            "change": "modify",
-            "detail": "Copy heroImage as received after BS-3812's testRideConfig assignment."
-          },
-          {
-            "path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
-            "change": "modify",
-            "detail": "Prove an image URL with & is stored as received, and an absent group stays null."
-          }
-        ],
-        "snippets": [
-          {
-            "id": "loader-hero-copy",
-            "kind": "proposed",
-            "language": "typescript",
-            "title": "Copy the picture without the sanitizer",
-            "code": "const heroImage = document.testRideConfig?.heroImage;\nif (testRideConfig.value && heroImage && typeof heroImage === 'object') {\n  testRideConfig.value = { ...testRideConfig.value, heroImage };\n}",
-            "sourceSection": "4"
-          }
-        ],
-        "contracts": [
-          "Do not sanitize heroImage.",
-          "Existing config sections and BS-3812's copy loop keep their current assignments."
-        ],
-        "dependencies": [
-          "BS-3812 merged first (BS-3812#C3)."
-        ],
-        "decisions": [],
-        "tests": [
-          {
-            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
-            "scenario": "The document's heroImage URL contains &h=2.",
-            "oracle": "The stored heroImage equals the input and the URL still contains &h=2."
-          },
-          {
-            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
-            "scenario": "The document has no testRideConfig group.",
-            "oracle": "testRideConfig stays null and the document is requested once."
-          }
-        ],
-        "markets": "Channel documents remain independent; no market inherits another market's values.",
-        "security": "The image field carries content only, and the page binds it as attributes.",
-        "sources": [
-          {
-            "section": "4",
-            "note": "Typed config and loader changes"
-          },
-          {
-            "section": "7",
-            "note": "Content-owner actions"
-          }
-        ]
-      }
-    },
-    {
-      "id": "step-3-build-and-prove-page-shell",
-      "number": 3,
-      "title": "Build and prove the request page shell",
-      "outcome": "The page renders the picture, BS-3812's copy, the stacked sections and Send Request, and preserves every finder and overlay regression.",
+      "title": "Build the first-pass page with its own copy",
+      "outcome": "The page renders six page-local sentences, the stacked sections and Send Request, with no picture, and every finder and overlay regression stays green. Built on the branch on 18 Nov 2026.",
       "status": "ready",
       "runtimeNodeIds": [
         "page-resolves-content-and-fallbacks",
@@ -670,12 +766,12 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "Create the page, the single-column styles, and focused tests; then run the named finder, overlay, map, and config locking suites.",
+        "narrative": "Create the page, the single-column styles, and tests P1 to P4, then run the named finder, overlay, map, and config locking suites. Done; the wiring step replaces the constant.",
         "files": [
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "create",
-            "detail": "Render the phone picture, the heading and intro from the copy reader, the stacked sections, a non-submitting Send Request button in its normal style, and the browser tab title from formHeading with useMeta."
+            "detail": "Page-local copy; heading and intro, the stacked sections, a non-submitting Send Request button, and the tab title with useMeta. No PageHero, store read, or log."
           },
           {
             "path": "pages/TestRide/TestRide.scss",
@@ -685,18 +781,17 @@
           {
             "path": "pages/TestRide/TestRide.spec.ts",
             "change": "create",
-            "detail": "Cover picture, copy defaults, missing alt, structure, tab title, and forbidden imports."
+            "detail": "P1 structure, P2 section headings, P3 tab title, P4 forbidden imports."
           }
         ],
         "snippets": [],
         "contracts": [
-          "Send Request is the page root's final child.",
+          "Send Request is the page root final child.",
           "The page neither searches stores nor submits the form.",
-          "From 1024 pixels wide the banner has no picture."
+          "Agents never run gh pr create in brompton-vsf."
         ],
         "dependencies": [
-          "BS-3812 supplies the copy reader.",
-          "BS-3901 owns the wide picture and the side-by-side store and map.",
+          "BS-3901 owns the side-by-side store and map.",
           "BS-3802, BS-3803, and BS-3804 fill the placeholders."
         ],
         "decisions": [
@@ -709,13 +804,8 @@
         "tests": [
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Filled config, null config, empty alt, structure, tab title, and imports.",
-            "oracle": "Each visible result and forbidden dependency matches section 9."
-          },
-          {
-            "specFile": "tests/unit/composables/useTestRideCopy/read.spec.ts",
-            "scenario": "BS-3812 reader regression.",
-            "oracle": "Filled keys, blank keys, and log-once behaviour remain green."
+            "scenario": "P1 to P4: structure, section headings, tab title, and imports.",
+            "oracle": "Each visible result and forbidden dependency matches the first-pass rows in section 9."
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
@@ -764,16 +854,16 @@
           },
           {
             "specFile": "manual-smoke",
-            "scenario": "UK phone page, a window at least 1024 pixels wide, France with missing settings, Global chrome, the flag switched off, and the existing finder and store paths.",
-            "oracle": "The stacked shell, the phone banner, the absent wide picture, the fallbacks, the market chrome, the route gate, and the untouched journeys match the QA smoke plan."
+            "scenario": "Developer local smoke on the first pass: page end, tab title, absent pieces, and flag off.",
+            "oracle": "The stacked shell, the market chrome, the route gate, and the untouched journeys match the QA smoke plan."
           }
         ],
         "markets": "Smoke UK, a missing-content channel such as France, and Global; the same shell must remain valid on all 11 storefronts.",
-        "security": "No PII collection, no new GTM event, copy sanitized by BS-3812's loader, and no email service call.",
+        "security": "No PII collection, no new GTM event, and no email service call.",
         "sources": [
           {
             "section": "4",
-            "note": "Page and style files"
+            "note": "First-pass page and style files"
           },
           {
             "section": "8",
@@ -781,7 +871,488 @@
           },
           {
             "section": "9",
-            "note": "Verifier loop, locking tests, and QA smoke"
+            "note": "First-pass verifier loop, locking tests, and local smoke"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-wire-picture-into-settings-group",
+      "number": 3,
+      "title": "Wiring step: add testRideFormConfig by the house pattern",
+      "outcome": "The config type, Pinia store, and loader carry the market testRideFormConfig group, or null for a channel without it.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "layout-loads-market-page-settings"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Same branch, now. Add the interface, the optional property, the store field, the storeToRefs entry, the guarded load() line, and the mock factory, with loader tests L1 to L3.",
+        "files": [
+          {
+            "path": "types/bloomreach/VueStorefrontConfigBR.ts",
+            "change": "modify",
+            "detail": "Add VueStorefrontTestRideFormConfigBR (13 delivered fields, four agreed optional fields) and an optional testRideFormConfig on VueStorefrontConfigBR."
+          },
+          {
+            "path": "stores/bloomreachVsfConfig.ts",
+            "change": "modify",
+            "detail": "Add testRideFormConfig to the state interface, initialised to null."
+          },
+          {
+            "path": "composables/useBloomreachVsfConfig/index.ts",
+            "change": "modify",
+            "detail": "Add testRideFormConfig to storeToRefs and the guarded assignment after line 69."
+          },
+          {
+            "path": "tests/__mocks__/bloomreachVsfConfig.mock.ts",
+            "change": "modify",
+            "detail": "Export a separate createTestRideFormConfigMock()."
+          },
+          {
+            "path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "change": "modify",
+            "detail": "L1 to L3: group stored with the picture unchanged, absent group stored as null, whatToExpectItems keeps its p, ul and li tags and loses a script (D15)."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "form-config-interface",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Config group type with the four agreed optional fields",
+            "code": "// types/bloomreach/VueStorefrontConfigBR.ts\nexport interface VueStorefrontTestRideFormConfigBR {\n  inlineCardHeading: string;\n  inlineCardBody: string;\n  heading: string;\n  intro: string;\n  box1Heading: string;\n  box1Intro: string;\n  box2Heading: string;\n  box2MultiSelectItem: string[];\n  box3Heading: string;\n  box3MultiSelectItem: string[];\n  crmSignup: string;\n  confirmBodyHeading: string;\n  whatToExpectItems: RichTextEditorBR;\n  // Agreed with Asitha on 22 Nov 2026; not in Bloomreach yet.\n  storeHeading?: string;\n  contactHeading?: string;\n  sendRequestLabel?: string;\n  heroImage?: ImageBR;\n}",
+            "sourceSection": "4"
+          },
+          {
+            "id": "loader-form-config",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Guarded load() assignment",
+            "code": "// composables/useBloomreachVsfConfig/index.ts, after line 69\ntestRideFormConfig.value = !document.testRideFormConfig ? null : {\n  ...document.testRideFormConfig,\n  whatToExpectItems: {\n    ...document.testRideFormConfig.whatToExpectItems,\n    value: sanitizeHtml(document.testRideFormConfig.whatToExpectItems.value)\n  }\n};",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "Do not sanitize heroImage.",
+          "The nine existing config sections keep their assignments, and createBloomreachVsfConfigMock() keeps its sections."
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "what-to-expect-list-tags",
+            "status": "settled",
+            "summary": "Decided by developer, 22 Nov 2026 (grill D10, \"Keep list tags\"), revised 26 Nov 2026 (grill D15, requested by SindujanK): whatToExpectItems is sanitized by its own sanitizeHtml call with no options, so the sanitize-html 2.11.0 defaults keep ul, li, p and links and strip scripts, and BS-3807 receives a safe list; sanitizeHtmlValue itself stays unchanged."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "L1: the document carries the mock group with a picture URL containing &h=2.",
+            "oracle": "The stored group keeps inlineCardHeading, box2MultiSelectItem, and heroImage, and the URL still contains &h=2."
+          },
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "L2: the document has no testRideFormConfig.",
+            "oracle": "testRideFormConfig is null and no error is set."
+          },
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "L3: whatToExpectItems holds a script, a p paragraph, and a ul list whose second item is an allowed link (D15).",
+            "oracle": "The p, ul and li tags and the link are stored, and the script is gone; restoring D10's allow-list strips the p and fails the test."
+          }
+        ],
+        "markets": "Channel documents remain independent; a channel without the group stores null.",
+        "security": "The image field carries content only, and the page binds it as attributes.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Typed config and loader changes"
+          },
+          {
+            "section": "7",
+            "note": "Content-owner actions"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-wire-page-to-copy-reader-and-banner",
+      "number": 4,
+      "title": "Wiring step: read the page fields and mount the banner",
+      "outcome": "The page reads its six sentences from testRideFormConfig with inline fallbacks and shows the picture in PageHero when it is filled. Then the developer opens the PR and QA tests AC1.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "page-resolves-content-and-fallbacks"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Delete the page-local constant and text(), add the copy, heroImageUrl, and heroImageAlt computeds, bind the sentences as text, and mount PageHero first only when the picture has a URL. Update P1 to P4 and add W1 to W5.",
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "Replace the page-local constant with the copy computed over testRideFormConfig, bind the sentences as text, and mount PageHero first when heroImage has a URL."
+          },
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "modify",
+            "detail": "Mount with a Pinia store; update P1 to P4 and add W1 to W5."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "page-copy-fallbacks",
+            "kind": "proposed",
+            "language": "typescript",
+            "title": "Page fields with inline fallbacks and the picture",
+            "code": "// pages/TestRide/TestRide.vue, setup()\nconst { testRideFormConfig } = storeToRefs(useBloomreachVsfConfigStore());\n\nconst copy = computed(() => ({\n  heading: testRideFormConfig.value?.inlineCardHeading || 'Try a Brompton',\n  intro: testRideFormConfig.value?.inlineCardBody || 'Submit this form and the store will contact you to schedule an appointment.',\n  modelHeading: testRideFormConfig.value?.heading || 'Which model(s) do you want to try?',\n  storeHeading: testRideFormConfig.value?.storeHeading || 'Select your closest store',\n  contactHeading: testRideFormConfig.value?.contactHeading || 'Your contact details',\n  sendRequestLabel: testRideFormConfig.value?.sendRequestLabel || 'Send Request'\n}));\nconst heroImageUrl = computed(() => getImageUrlFromBR(testRideFormConfig.value?.heroImage));\nconst heroImageAlt = computed(() => getImageAltFromBR(testRideFormConfig.value?.heroImage));\n\nuseMeta(() => ({ title: copy.value.heading }));",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-3801#C1 and BS-3801#C3 hold from this step on.",
+          "No log, no useTestRideCopy, and no v-html on the copy fields.",
+          "The same picture fills the phone and wide slots."
+        ],
+        "dependencies": [
+          "The picture part of AC1 passes QA only once Asitha adds heroImage and an editor fills it."
+        ],
+        "decisions": [
+          {
+            "id": "qa-after-wiring",
+            "status": "settled",
+            "summary": "QA tests AC1 after this step. The picture rows pass only on a channel where heroImage is filled; the handover says so."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "P1 to P4 with no config group, and W1 to W5.",
+            "oracle": "Each result matches the page rows in section 9."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Full QA smoke in section 9, including a channel without the group.",
+            "oracle": "Every row passes except the picture rows, which wait for heroImage in Bloomreach."
+          }
+        ],
+        "markets": "A channel without the group shows the code sentences and no banner until editors publish it.",
+        "security": "heroImage skips the sanitizer on purpose; Vue escapes it in :src and :alt. Copy is bound as text.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Wiring after BS-3812"
+          },
+          {
+            "section": "9",
+            "note": "Deferred wiring tests and QA smoke"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-5-review-fix-pass",
+      "number": 5,
+      "title": "Review fix pass: split off BS-3901, full-width banner, page gutter",
+      "outcome": "The tree holds only BS-3801, one column at every width; the banner runs edge to edge and the text sits inside the 16px or 32px gutter. Then the developer commits BS-3801, and BS-3901 branches from that commit.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "customer-sees-three-empty-sections",
+        "page-resolves-content-and-fallbacks",
+        "layout-loads-market-page-settings"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Remove BS-3901's bands, store row, store-card cell, desktop rules and desktop tests from the three TestRide files, whose full copy is in .scratch/work/BS-3901/snapshot-2026-11-23/. Take the margin off the page root and add the gutter padding. Split P1 into P1 and P1b, widen W5 to six fields, add S1, and make whatToExpectItems optional (reversed on 25 Nov 2026).",
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "Drop the band classes, the store-row wrapper and the store-card cell; the map goes back to a direct child of Closest store."
+          },
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "modify",
+            "detail": "Drop the BS-3901 desktop rules, take the margin off the root, and add the gutter padding and the Send Request width."
+          },
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "modify",
+            "detail": "Drop the BS-3901 desktop tests; split P1, widen W5, add S1."
+          },
+          {
+            "path": "types/bloomreach/VueStorefrontConfigBR.ts",
+            "change": "modify",
+            "detail": "Make whatToExpectItems optional at line 138 (reversed on 25 Nov 2026 for Asitha's comment on PR #1831)."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-3801#C1 now states that the page root carries no margin and the gutter sits on its children."
+        ],
+        "dependencies": [
+          "BS-3901 restores its work from the snapshot on its own branch after BS-3801 is committed."
+        ],
+        "decisions": [
+          {
+            "id": "split-bs-3901",
+            "status": "settled",
+            "summary": "Senior review discussion Q1, 23 Nov 2026: split; each ticket ships its own PR."
+          },
+          {
+            "id": "review-nits",
+            "status": "settled",
+            "summary": "Q5: N2, N3, N5 and N6 fixed here; .nvmrc stays out of the commit; the fallback log exception goes to the wiki; image-high-fetch-priority moves to BS-3901."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S1, P1b and the widened W5, each proved by its mutant.",
+            "oracle": "S1 fails when the root margin returns; P1b fails on an added br-component or a removed PageHero v-if; W5 fails when any one of the six fields uses v-html."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Full-width banner and page gutter at 375px and 1280px.",
+            "oracle": "The banner spans the window and the text starts 16px and 32px from the edge."
+          }
+        ],
+        "markets": "The layout change is the same on every storefront.",
+        "security": "W5 now proves all six copy fields render as text.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Review fix pass rows and stylesheet"
+          },
+          {
+            "section": "9",
+            "note": "Review fix pass verifier loop and QA rows"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-6-brand-text-styles",
+      "number": 6,
+      "title": "Brand text styles: Slab heading, Bilo text, Brompton Blue Send Request",
+      "outcome": "The page text follows the Brompton brand toolkit and Send Request is Brompton Blue with white text. The developer commits it on top of 7bb3969e, and BS-3901 rebuilds its stylesheet on that commit.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "customer-sees-three-empty-sections"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Change five rules in TestRide.scss: the heading takes Brompton Slab at normal weight, the intro 18px, the section headings the h3 size at normal weight, every gap drops one step on the spacer scale, and Send Request takes background #002fa7 with white uppercase Bilo Medium text and a hover rule that repeats both colours. Add S2 and S3. TestRide.vue and the shared styles stay unchanged.",
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "modify",
+            "detail": "Fonts, sizes, weights and margins on the heading, intro, sections and section headings; Brompton Blue background, white text and a fixed hover on Send Request."
+          },
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "modify",
+            "detail": "Add S2 and S3 next to S1."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-3801#C1 now states the Send Request colour and fonts, and that BS-3804 styles the in-flight disabled state."
+        ],
+        "dependencies": [
+          "BS-3901 restores its desktop rules onto the new commit by hand, keeping its band rule after the heading margin shorthand."
+        ],
+        "decisions": [
+          {
+            "id": "send-request-hover",
+            "status": "settled",
+            "summary": "Grill D13, 25 Nov 2026, revised the same day by discussion Q2: Send Request keeps Brompton Blue and white text when hovered (the shared light shadow is allowed) and stays flat Brompton Blue with white text while pressed, with no dark corners, underline or ripple."
+          },
+          {
+            "id": "tighter-gaps",
+            "status": "settled",
+            "summary": "Grill D14, 25 Nov 2026: 24px above and 8px under the heading, 24px under the intro and each section, 16px under each section heading, 32px under Send Request."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S2 and S3, each proved by removing each declaration it names.",
+            "oracle": "S2 fails without any of its six font declarations; S3 fails without any of its eleven colour, font, hover and press declarations, or with a tap-highlight-color added to the press rule."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Fonts, gaps and hover in a browser at 375px and 1280px.",
+            "oracle": "Brompton Slab and Bilo Medium load, the gaps match D14, and Send Request stays blue on hover."
+          }
+        ],
+        "markets": "The styles are the same on every storefront. On the Japanese shop, kana and kanji fall back to the browser serif as on every heading there today.",
+        "security": "No data, request or markup changes; white on #002FA7 has a 10.3:1 contrast ratio.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Brand text styles rows and stylesheet"
+          },
+          {
+            "section": "9",
+            "note": "Brand text styles verifier loop and S2, S3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-7-prototype-smoke-fix-pass",
+      "number": 7,
+      "title": "Prototype smoke fix pass: centred column, 16:10 banner, square map below 1024px",
+      "outcome": "Below 1024px the page follows prototype v1.8: a centred column of at most 600px, a 16:10 banner and a square map. From 1024px nothing changes, which keeps BS-3901's range untouched. The developer commits it on top of d43cbe18.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "customer-sees-three-empty-sections"
+      ],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Add three for-mobile rules to TestRide.scss: width 100%, max-width 600px and margin 0 auto on the root; min-height 0 and aspect-ratio 16 / 10 on ::v-deep .page-hero; width auto, a negative gutter margin, min-height 0 and aspect-ratio 1 / 1 on the map. Narrow S1's slice to the root's base declarations and add S4, S5 and S6. TestRide.vue, PageHero and the shared styles stay unchanged. The width of 600px stays a page-local literal because no token holds it.",
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "modify",
+            "detail": "Root column, PageHero 16:10 banner and square map, each inside for-mobile."
+          },
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "modify",
+            "detail": "Revise S1's slice; add S4, S5 and S6."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-3901 owns 1024px and wider, so every new rule stays inside for-mobile and BS-3901's desktop rules are not touched."
+        ],
+        "decisions": [
+          {
+            "id": "smoke-column-banner-map",
+            "status": "settled",
+            "summary": "Prototype smoke decisions, 26 Nov 2026: A3 the banner sits inside the 600px column, A1 the banner is 16:10 (revises D3), A5 D12 and D14 keep fixed sizes below 390px; A2 and A4 needed no decision."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S1 as revised, then S4, S5 and S6.",
+            "oracle": "S4 to S6 fail before the stylesheet change and each fails when one of its declarations is removed or leaves for-mobile."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Prototype column, banner and map at 320 to 1024px; the 1023px row is checked at 1022px because the browser pane runs at device pixel ratio 1.5.",
+            "oracle": "The banner is 16:10, the page is at most 600px wide and the map is square below 1024px."
+          }
+        ],
+        "markets": "The rules are the same on every storefront.",
+        "security": "Stylesheet only: no data, request or markup changes.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Prototype smoke fix pass rows and stylesheet"
+          },
+          {
+            "section": "9",
+            "note": "Prototype smoke fix pass verifier loop, S4 to S6"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-8-sanitizer-defaults-fix-pass",
+      "number": 8,
+      "title": "Sanitizer defaults fix pass: whatToExpectItems uses the sanitize-html defaults (D15)",
+      "outcome": "The whatToExpectItems sanitize call passes no options, so the sanitize-html 2.11.0 defaults keep whatever lists, paragraphs and links the Bloomreach rich text editor writes and still strip scripts. L3 adds a paragraph so putting the old allow-list back fails a test. The developer commits it on top of aa6f7a5c.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "layout-loads-market-page-settings"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Reviewer SindujanK asked to drop allowedTags and allowedAttributes from the whatToExpectItems call, because Product fills the field with the Bloomreach rich text editor (grill D15, 26 Nov 2026, superseding D10's explicit list). Delete the options object from the sanitizeHtml call at composables/useBloomreachVsfConfig/index.ts:76-81 and change L3 in load.spec.ts:88-99 to add <p>Please bring:</p> to the input and the expected value. sanitizeHtmlValue and its callers stay byte-identical. Accepted trade-off: L3 now locks the package defaults, so an upgrade that narrows them fails L3.",
+        "files": [
+          {
+            "path": "composables/useBloomreachVsfConfig/index.ts",
+            "change": "modify",
+            "detail": "Delete the second argument of the whatToExpectItems sanitizeHtml call (lines 76-81 at aa6f7a5c)."
+          },
+          {
+            "path": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "change": "modify",
+            "detail": "L3 adds a p paragraph to its input and expected value and is renamed."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-3812#C3 and #C6: whatToExpectItems is one sanitized HTML list, sanitized with the sanitize-html defaults (D15)."
+        ],
+        "dependencies": [
+          "BS-3807 consumes BS-3812#C6 and is synced separately with /sync-ticket BS-3807."
+        ],
+        "decisions": [
+          {
+            "id": "sanitizer-defaults-d15",
+            "status": "settled",
+            "summary": "Decided by developer, 26 Nov 2026 (grill D15, requested by SindujanK): keep the sanitizeHtml call and drop its options; L3 locks the switch with a p tag."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useBloomreachVsfConfig/load.spec.ts",
+            "scenario": "L3 with <script>, <p>Please bring:</p> and a ul list whose second item is an allowed link.",
+            "oracle": "The stored value keeps the p, ul, li and link and drops the script; it fails when D10's options object is restored and when the sanitize call is removed."
+          }
+        ],
+        "markets": "The loader is shared by every storefront; only channels that have the testRideFormConfig group store the field.",
+        "security": "The sanitize-html defaults still strip script, iframe, img, style and event attributes. They keep more layout tags than D10's list, which is safe for HTML BS-3807 renders with v-html.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Sanitizer defaults fix pass rows"
+          },
+          {
+            "section": "9",
+            "note": "Sanitizer defaults fix pass verifier loop and the L3 row"
           }
         ]
       }

@@ -61,3 +61,31 @@ Commit: feat(BS-1189): add fetchpriority high to checkout header logo
 3. **Regression Check (Untouched Flows)**: The logo still links to the home page and looks the same on mobile and desktop. A channel without a header image still shows the store name as text.
 4. **Note**: The Jira criterion "LCP is under 2.5s" needs a human edit to match the measured before-and-after acceptance.
 ````
+
+---
+
+## 4. Copy-Ready Staging Release PR (base `stage`)
+
+Matches the team's earlier stage PRs (#189, #179, #176, #172): a short description, the Jira link, and a screenshot when one helps.
+
+```text
+Branch: feature/BS-1189-checkout-logo-fetchpriority-stage  (cut from origin/stage)
+Cherry-pick: 8f8f586daba0e2a358149722e82b5335d0156a94
+Title: [BS-1189] - Add fetchpriority high to checkout header logo - Stage
+```
+
+````markdown
+### Description
+
+This PR releases BS-1189 to stage. It adds `fetchpriority="high"` to the checkout header logo (`img#logoImage` in `templates/pages/checkout.html`), so the browser downloads the logo earlier. That logo is the checkout's Largest Contentful Paint element. The logo looks the same, and stores without a header image still show the store name as text.
+
+It is a cherry-pick of #188, which was merged to `dev` and passed QA on the dev store. Nothing else from `dev` is included.
+
+### JIRA
+
+https://brompton.atlassian.net/browse/BS-1189
+
+### Screenshot
+
+<!-- Optional: DevTools Elements or Network panel from the dev store showing fetchpriority="high" / High priority on the logo -->
+````

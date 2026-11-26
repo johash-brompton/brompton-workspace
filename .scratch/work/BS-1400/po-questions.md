@@ -12,7 +12,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-No product decision is open on BS-1400. Engineering still has one check to do before building: reading the stored address of one UK shop and one Japanese shop.
+No product decision is open on BS-1400, because David Tidy confirmed on 20 Nov that city and postcode sit on separate rows with city first.
 ````
 
 ---
@@ -25,13 +25,13 @@ No product decision is open on BS-1400. Engineering still has one check to do be
 - **Rows per comma vs per field**: Literal AC plus the five-row "future" mock-up settle it as split at every comma.
 - **Japan trigger**: Precedent BS-1516 (`52cd2a72`) uses `i18n.locale === 'ja-JP'` (`OrderSummaryAddressField.vue:80-82`).
 - **Japanese order and missing building name**: BS-1516 order minus `buildingName`, which Randem does not provide.
-- **State outside Japan**: The PO mock-up (2026-11-04) shows no county; it outranks the developer-written TA table.
+- **State outside Japan (corrected 2026-11-22)**: First filtered out on the grounds that the one-shop mock-up showed no county. That reading was wrong and never confirmed. Settled in `grill-log.md`: state shown after the postcode when present (Asitha Navaratne, author of the TA table, 2026-11-20), and city before postcode on separate rows (asked by Asitha, answered by David Tidy in Teams, 2026-11-20).
 - **Shared helper with order confirmation**: Already delivered by BS-1516 on a different data shape.
 
 ### Defaults we will use unless Product says otherwise (not a question)
 - The Japanese layout appears whenever the visitor is on the Japan website. A visitor on another storefront who opens a Japanese shop sees the standard comma rows. Switching to "the shop's country is Japan" is a one-line condition change on `selectedStore.country`, so it can be reversed cheaply if David prefers it.
-- Outside Japan the page keeps the four parts it shows today and adds no county or state row.
+- Outside Japan the rows are `street`, `city`, `zipCode`, `state`, `country`, each split at its commas, and an empty `state` is skipped (`grill-log.md` D3).
 
 ### Technical Mapping for Each Open Question
-- None open. Planned change for `/technical-analysis`: `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue` (computed `addressRows` from `selectedStore` and `i18n.locale`, template rows inside `data-testid="store-details-address"`) and a rewrite of `StoreFinderDetails.spec.ts:40-51` with cases for the UK five-row mock-up string, the `ja-JP` order, an empty-field skip, and `state` absent outside Japan. `getStoreAddress` and `tests/unit/composables/useStoreFinder/helpers.spec.ts` stay untouched.
+- None open. Planned change for `/technical-analysis`: `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue` (computed `addressRows` from `selectedStore` and `i18n.locale`, template rows inside `data-testid="store-details-address"`) and a rewrite of `StoreFinderDetails.spec.ts:40-51` with cases for the UK five-row mock-up string, the `ja-JP` order, an empty-field skip, and (since 2026-11-20) `state` after the postcode outside Japan, skipped when empty. `getStoreAddress` and `tests/unit/composables/useStoreFinder/helpers.spec.ts` stay untouched.
 - **Next Verification Step**: read the `GET /location/{id}` response in the browser Network tab on one UK Junction shop page and one Japanese shop page, and record the `street`, `city`, `state`, `zipCode`, and `country` values in `agent-tech-spec.md`.

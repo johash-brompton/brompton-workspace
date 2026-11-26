@@ -9,30 +9,43 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 
 > **Human-Controlled Git Rule**: Agents never run `git commit`, `git push`, or `gh pr create`. Use the copy-ready blocks below when you create your PR and hand the ticket over to QA.
 
-> [!note] Review fix pass applied (2026-11-17)
-> The first local smoke marked the UK mock-up check FAIL because the local Randem dataset (the dealer API that supplies Find a Store's shops) stores Covent Garden as `69, Long Acre`. The live site stores `69 Long Acre, Covent Garden`, the record the spec assumed, so production renders the mock-up's five rows, and the local rows already follow the acceptance criterion of one row after each comma. `/senior-review` blocker B1 is resolved by that live data and B2 is fixed with a new test (see `review-findings.md` Fix Pass Log and `live-data-check.md`). `workflowStage` is `IN_REVIEW`.
+> [!note] Defect fix pass (2026-11-23)
+> This handover replaces the 2026-11-17 one. The first PR (#1828, `d2a7a8fb`) is on `dev`. QA (Udana Rathnayaka) moved the story to "35. Defect" on 2026-11-20 because the state did not show outside Japan. This PR adds it, following `grill-log.md` D1-D4. D4 was decided during this run: the live check found the state equal to the city on 65 of 339 UK shops, 22 of 190 German shops and 4 of 44 US shops, which would have printed the city twice (`live-data-check.md`, "State row check for the defect fix").
 
-**Live Randem records read on the local site (2026-11-17, `brompton-vsf` @ `61bc4263` plus this diff):**
+**Where the code is:** worktree `brompton-vsf-bs1400` on local branch `feature/BS-1400-state-row`, cut from `origin/dev` @ `d2a7a8fb`. Nothing is committed. The main `brompton-vsf` clone and its uncommitted BS-3801/3901 work were not touched. The worktree's `.env` is a copy of the main clone's (git-ignored).
 
-| Shop | `street` | `city` | `state` | `zipCode` | `country` | Rows rendered |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Brompton Junction Covent Garden (`0ebaf12b-…`), `GB` | `69, Long Acre` | `London` | `England` | `WC2E 9JS` | `United Kingdom` | `69,` / `Long Acre,` / `London,` / `WC2E 9JS,` / `United Kingdom` |
-| Toy Factory Tokyo (`5b03c0e5-…`), `JP` | `3-chōme-4-1 Tsuruma, ` | `Machida` | `Tōkyō` | `194-8589` | `Japan` | `194-8589` / `Tōkyō, Machida` / `3-chōme-4-1 Tsuruma, ` / `Japan` |
-| Fun Ride Cyclo Yamaguchi (`77853d69-…`), `JP` | `Japan, ` | `Sendai` | `Miyagi` | `980-0804` | `Japan` | `980-0804` / `Miyagi, Sendai` / `Japan, ` / `Japan` |
+**Stage promotion note:** `stage` takes one cherry-pick PR per ticket. BS-1400's `addressRows` reads `context`, which BS-3813 (`00907fa3`) declared and `stage` does not have yet. The BS-1400 `stage` PR must cherry-pick `d06bc739` and this fix, and add the `useContext` import plus `const context = useContext()` itself (decision Q2 in `.scratch/work/_discussions/2026-11-23-bs-1400-before-bs-3801-bs-3901/notes.md`). BS-3813's own `stage` cherry-pick will then meet a small conflict on that import line.
 
-**Notes:**
-- Live site check (2026-11-17), see `live-data-check.md`. Live Covent Garden is stored as `69 Long Acre, Covent Garden`, so production renders the mock-up's five rows; the table above is the local Randem dataset only. 20 of 339 live UK shops and 40 of 97 live Japan shops hold the whole address in the street field, so their rows repeat. That is a data issue, noted for now and not yet raised with Product.
-- `/senior-review` should know about one extra test beyond the §9 table: *should not render a blank row for an empty postcode on the ja-JP locale*. The Step 4b probe found that removing the Japan branch's outer `.filter(Boolean)` survived the four specified cases. `agent-tech-spec.md` §7 ("An empty field produces no row and no stray comma") and brief R8 ("Skip empty parts in both layouts") require that boundary, so the test asserts it.
-- No `### Cross-story contracts` row changed. `check-contracts.mjs` reports no consumer to sync.
-- `.claude/launch.json` in the workspace gained `vsf-gb` and `vsf-jp` entries that start `yarn --cwd brompton-vsf dev` with `LOCALHOST_ISO_CODE` set in the server's environment. `brompton-vsf/.env` was not edited.
+**Data issues not caused by this change:** on live, 20 UK shops, 3 German shops and 2 US shops repeat a part because the street field already holds the city or postcode (for example `59 Lombard Road, London` then `London`). They repeat on today's page too. 40 UK, 51 German and 6 US shops have no state, so they get no state row.
+
+**New with the state row (Salesforce data, not guarded by D4):** 4 live UK shops hold state `UK`, so their last two rows read `UK,` / `United Kingdom`. D4 compares the state with the city only, so these show. Raise it with Product or the Salesforce data owner if it should be cleaned or guarded.
+
+### Expected data oddities (dev Randem data, from `browser-smoke.md`, 2026-11-23)
+
+Each shop below renders exactly what its Randem record holds, following D1-D4, and the Randem Retail V3 Dev dashboard shows the same values. They look wrong only because the stored data is odd, so QA should expect them and not raise them as defects. Read the dashboard from BigCommerce store **"Brompton Bicycle Limited EU Sandbox 2"** (`wdpwt5ktxk`) > Apps > "Randem Retail V3 - Dev". The same app on the "Brompton Bicycle Sandbox" store (`wmpait84a1`) shows a different dataset, where Covent Garden has a different ID and the state `Greater London`. The dashboard's Address field reads `<street>, <city>, <country>`; it has no separate street field.
+
+- **SG `78be016c-…` DSV - OK1:** the state is the text `N/A`, so the rows end `179105,` / `N/A,` / `Singapore`.
+- **UK `d0c56df3-…` [TEST] Brompton Gold Retailer 1:** the street `59 Lombard Road, London` already holds the city, so `London` shows twice.
+- **UK `1fa34ee7-…` 01 - EU non FR:** the street `Greenford UB6 0FZ, ` holds the city and postcode, so the postcode shows twice. It is a stock location.
+- **FR `a11b9873-…` 01 - EU French stock:** a UK address (`UB6`, London, England) with country `France`, and the postcode shows twice.
+- **FR `f2ea1302-…` France Junction Paris:** the street is stored twice (`Rue Jacques de Boissieu, Rue Jacques de Boissieu`), and the city is Lyon despite the name.
+- **JP `77853d69-…` Fun Ride Cyclo Yamaguchi:** the street is `Japan, `, so `Japan` shows twice, and the city is Sendai despite the name.
+- **JP Toy Factory Tokyo and 1 - JP Ecom stock:** the street ends in `, `, which shows as stored because the Japan layout does not trim.
+- **UK district or county states:** `Fulham`, `Putney`, `East Twickenham`, `Kent`, `Middlesex`, `Sussex` and `Warwickshire` show as the state row.
+- **State left out on purpose (D4):** UK Mortimer Street (London/London), DE Hamburg, ES DemoStore and the Demo Stores (Madrid/Madrid), BE Velofixer (Bruxelles/Bruxelles).
+- **Empty state:** five ES test shops (for example Kliqxe Ramzan 1) render four rows.
+- **Not found in dev data:** a shop with an empty postcode or city. Live data (`live-data-check.md`) adds the 4 UK shops whose state is `UK`.
+- **Global:** not checked locally, because the worktree `.env` has no `GLOBAL_CHANNEL_ID` or `GLOBAL_BR_CHANNEL`. Global uses the `GB` locale, the same path as UK.
+
+**Contracts:** no `### Cross-story contracts` row changed. `check-contracts.mjs` reports no consumer to sync.
 
 ---
 
 ## 1. Suggested Branch & Commit Message
 
 ```text
-Branch: feature/BS-1400-store-address-rows
-Commit: feat(BS-1400): show the store page address one row per comma, postcode first on Japan
+Branch: feature/BS-1400-state-row
+Commit: fix(BS-1400): show the state after the postcode outside Japan unless it repeats the city
 ```
 
 ---
@@ -44,12 +57,10 @@ Commit: feat(BS-1400): show the store page address one row per comma, postcode f
 - **Jira Ticket**: [https://brompton.atlassian.net/browse/BS-1400](https://brompton.atlassian.net/browse/BS-1400)
 - **Parent Epic**: [https://brompton.atlassian.net/browse/BS-1443](https://brompton.atlassian.net/browse/BS-1443)
 - **What Changed**:
-  - The store page used to print the address as one comma-joined line. `StoreFinderDetails.vue` now builds an `addressRows` list and prints each entry as its own block row inside the existing address span, so the map pin stays centred on the whole address.
-  - Outside Japan the street, city, postcode and country are split at every comma, trimmed, and empty parts dropped. Every row except the last keeps its trailing comma.
-  - On the `ja-JP` locale the rows follow the order order-confirmation already uses for Japan (BS-1516): postcode, then prefecture and city, then street, then country. The street is not split there, and empty parts are dropped.
-  - `StoreFinderDetails.scss` adds `.store-details__address-row { display: block; }`.
-  - The address test in `StoreFinderDetails.spec.ts` was replaced by five cases. The `useContext` mock gained an `i18n.locale` that resets to `en-GB` before each test.
-  - The result cards and map popup still use `getStoreAddress` and show `street, city` as before.
+  - Follow-up to #1828 for the QA defect of 20 Nov. Outside Japan the store page address now includes the state, on its own row after the postcode: street, city, postcode, state, country.
+  - When the state matches the city, ignoring case and surrounding spaces, the state row is left out so the city does not appear twice. This covers shops stored as London/London, Berlin/Berlin or New York/New York.
+  - An empty state still adds no row and no stray comma. The Japan layout is unchanged.
+  - `StoreFinderDetails.spec.ts` updates the Covent Garden case and adds three cases: empty state, state equal to city, and the case-and-spaces match.
 
 ## System Invariants & Shared Callers Verified
 - [x] Untouched callers (`/find-a-store`, `StoreFinderDetails.vue`, etc.) verified unbroken.
@@ -57,14 +68,14 @@ Commit: feat(BS-1400): show the store page address one row per comma, postcode f
 - [x] Zero raw or hashed customer PII added to GTM `dataLayer`.
 
 ## Merge Danger
-- **Door**: `Two-way`. A revert of this commit restores the single-line address. No CMS, config, env, data, or external-system change ships with it.
-- **Blast radius**: Only the store page (`pages/StoreFinder/StoreFinder.vue` renders `StoreFinderDetails` on the *store-finder-details* route). Ten storefronts and Global (`en-GB`) get the comma rows; Japan alone gets the Japanese order. The Randem record is read, never changed, so the test ride form still sends the same `country`. Cards and map popups are untouched.
+- **Door**: `Two-way`. A revert restores the #1828 rows without the state. No CMS, config, env, data, or external-system change ships with it.
+- **Blast radius**: Only the store page (`StoreFinderDetails` on the *store-finder-details* route). Every storefront except Japan gets the state row; Japan keeps its own order, which already showed the state. The Randem record is read, not changed. Result cards and map popups still use `getStoreAddress`, untouched.
 
 ## Verifier Loop Results (Unit Tests & Linters)
-- [x] Baseline locking tests passed: `StoreFinderDetails.spec.ts`, `tests/unit/composables/useStoreFinder/helpers.spec.ts`, `StoreFinderResults.spec.ts`, `pages/StoreFinder/StoreFinderUtils.spec.ts` (12 suites, 223 tests before; 227 after; fix pass: Jest `StoreFinder useStoreFinder` 13 suites, 137 tests)
-- [x] New unit tests added & passing: `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` (23/23; 11 of 11 diff mutants killed, plus the `(field || '')` guard mutant killed by the missing-field test)
-- [x] Linter & TypeScript checks passed.
-- [x] Local browser smoke (Step 5b): `PASS` against the acceptance criterion. Local `GB` rows follow each comma; the live Covent Garden record (`69 Long Acre, Covent Garden`) gives the five mock-up rows. `JP` order PASS, and a live check found the stray street comma only on one stock location.
+- [x] Baseline locking tests passed: `StoreFinderDetails.spec.ts`, `tests/unit/composables/useStoreFinder/helpers.spec.ts`, `StoreFinderResults.spec.ts`, `pages/StoreFinder/StoreFinderUtils.spec.ts` (12 suites, 228 tests before any edit)
+- [x] New unit tests added & passing: `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` (26/26). Red confirmed for the state row and for the repeat rule. Mutation probe: removing `state`, moving it before the postcode, and 7 mutants on the repeat check (each `trim`, each `toLowerCase`, `===` flipped, the ternary forced both ways) all killed.
+- [x] Linter & TypeScript checks passed: `yarn lint` (whole repo, `--max-warnings 0`), and a 15-suite, 261-test regression run including `StoreFinderMap`, `StoreFinderBTRF` and `OrderSummaryAddressField`.
+- [x] Local browser smoke (Step 5b): `PASS` on `uk.localhost` (`en-GB`), `de.localhost` (`de-DE`) and `jp.localhost` (`ja-JP`), server render and client render identical, 375px and 1440px. Live data check: across 573 shops on www, de and us brompton.com the state row adds no exact repeated row; 4 UK shops with state `UK` now show `UK,` above `United Kingdom`.
 ````
 
 ---
@@ -75,27 +86,29 @@ Commit: feat(BS-1400): show the store page address one row per comma, postcode f
 ### Ready for QA: BS-1400
 
 **What was built:**
-- The address on a shop page now shows on separate rows, one row after each comma, and each row except the last ends with its comma.
-- On the Japan website the rows read postcode, then prefecture and city, then street, then country, the same order as the Japanese order confirmation page.
-- Shop pages with an empty address field show no blank row and no doubled comma.
-- The result cards and the map popup are unchanged.
+- Outside Japan, the shop page address now shows the state on its own row after the postcode: street, city, postcode, state, country. This fixes the defect raised on 20 Nov.
+- If the state is the same as the city (for example London and London), it is not shown again, so the city appears only once.
+- Shops with no state show no extra row. The Japan layout has not changed.
 
 **Environment / Config / Bloomreach Dependencies:**
 - None. No environment variable, CMS entry, or translation key is added.
-- Find a Store must be on (`NUXT_ENV_STORE_FINDER_ENABLED=true`).
+- The state comes from Salesforce through Randem, and dev and live hold different values for the same shop. Covent Garden is `England` on dev and `Greater London` on live, so compare against the environment you are testing.
 
 **Local browser smoke (dev machine):**
-- `PASS`. URL `http://localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31`. Locale key `GB` (loads `en-GB`). Seen: `69,` / `Long Acre,` / `London,` / `WC2E 9JS,` / `United Kingdom`, one row after each comma. The local dataset stores the street as `69, Long Acre`; live Covent Garden stores `69 Long Acre, Covent Garden`, which gives the mock-up's five rows.
-- `PASS`. Same URL at 375px width, locale key `GB` (loads `en-GB`). Seen: the rows stack, the pin centre and text centre are both at y=324, and the address font is 14px like the phone row. A direct server-rendered visit logged no hydration warning.
-- `PASS`. URL `http://localhost:3000/find-a-store/stores/5b03c0e5-5a01-4a8e-a22a-1afaf56338e8`. Locale key `JP` (loads `ja-JP`). Seen: `194-8589` / `Tōkyō, Machida` / `3-chōme-4-1 Tsuruma, ` / `Japan`. The order is right; the trailing comma on the street comes from the Randem value.
-- `PASS`. Result cards on `/find-a-store` with locale key `GB` (loads `en-GB`) still read `69, Long Acre, London`. Book a Test Ride opens the form.
-- `SKIPPED`. GTM events on Book a Test Ride: `window.dataLayer` is not filled on localhost. The unit test that asserts both pushes passes.
+- `PASS`. URL `http://uk.localhost:3000/find-a-store/stores/0ebaf12b-f777-4d0d-8075-bbd2d7ec7a31`. Locale key `GB` (loads `en-GB`). Seen: `69,` / `Long Acre,` / `London,` / `WC2E 9JS,` / `England,` / `United Kingdom`, identical in the server-rendered HTML and after hydration.
+- `PASS`. URL `http://uk.localhost:3000/find-a-store/stores/14bf3144-8590-4fcd-b2a1-ab6be37ca7d7` (Randem state `London`, city `London`). Locale key `GB` (loads `en-GB`). Seen: `62 Mortimer street,` / `Fitzrovia,` / `London,` / `W1W 7RR,` / `United Kingdom`, with London once.
+- `PASS`. URL `http://de.localhost:3000/find-a-store/stores/3261b75e-7c49-47e9-a8ca-b82cc61db80c` (state and city `Hamburg`). Locale key `DE` (loads `de-DE`). Seen: `55,` / `Mörkenstraße,` / `Hamburg,` / `22767,` / `Germany`, server and client identical.
+- `PASS`. URL `http://jp.localhost:3000/find-a-store/stores/5b03c0e5-5a01-4a8e-a22a-1afaf56338e8`. Locale key `JP` (loads `ja-JP`). Seen: `194-8589` / `Tōkyō, Machida` / `3-chōme-4-1 Tsuruma, ` / `Japan`, unchanged from the first PR. The trailing comma is in the local Randem street value.
+- `PASS`. Layout on Covent Garden at 375px and Mortimer Street at 1440px, locale key `GB` (loads `en-GB`). Seen: one 16px row per part, 14px text, pin centre aligned with the address block centre (offset 0), no horizontal scroll.
+- `PASS`. Regression on `http://uk.localhost:3000/find-a-store`, locale key `GB` (loads `en-GB`). Seen: all 25 result cards still read street and city on one line (`69, Long Acre, London`). Book a Test Ride on Covent Garden pushed `cta_click` (`book test ride`) then `test_ride_cta_click` (`store_finder`, storefront `United Kingdom`), read at `$gtm.push` because localhost does not fill `window.dataLayer`.
+- `SKIPPED`. Map marker popup: Google Maps does not load on localhost ("Oops! Something went wrong"), both with and without this change. `getStoreAddress` and its spec are unchanged.
 
 **How to Test (Step-by-Step Smoke Check):**
-1. **Happy Path**: On the UK dev site open Find a Store, search Covent Garden, open Brompton Junction Covent Garden. The address shows on separate rows with the pin centred beside them. Compare with the "future" mock-up on the ticket.
-2. **Japan**: On the Japan dev site open a Japanese shop, for example Toy Factory Tokyo. Rows read postcode, prefecture and city, street, country.
-3. **Edge Case / Tie-Break / Empty State**: Open a shop with no postcode or no city. No blank row and no doubled comma appear.
-4. **Regression Check (Untouched Flows)**: Verify `/find-a-store` and individual shop pages (`/find-a-store/stores/:id`) behave as before. Result cards and the map popup still show street and city on one line. Book a Test Ride still opens the form and fires both GTM events.
-5. **Layout**: At 375px and desktop width the rows stack and the font size matches the phone row.
-6. **Multi-Market / Cloudflare Note**: Every storefront except Japan shows the comma rows, Global included. Only the Japan storefront shows the Japanese order.
+1. **Happy Path**: On the UK dev site open Brompton Junction Covent Garden. Rows read street, city, postcode, state (`England` on dev, `Greater London` on live), country, with the pin centred beside them.
+2. **State repeats the city**: Open a London shop whose state is London, for example the Mortimer Street shop on dev. London appears once, and there is no state row after the postcode.
+3. **Edge Case / Tie-Break / Empty State**: Open a shop with no state (some Spanish dev shops, or the 40 UK live shops without one). No blank row and no doubled comma appear.
+4. **Japan**: On the Japan dev site open a Japanese shop, for example Toy Factory Tokyo. Rows read postcode, prefecture and city, street, country, unchanged.
+5. **Regression Check (Untouched Flows)**: Verify `/find-a-store` and individual shop pages (`/find-a-store/stores/:id`) behave as before. Result cards and the map popup still show street and city on one line. Book a Test Ride still opens the form and fires both GTM events.
+6. **Layout**: At 375px and desktop width the rows stack and the font size matches the phone row.
+7. **Multi-Market / Cloudflare Note**: Every storefront except Japan shows the state row, Global included. A few shops repeat a part because their street field already contains the city or postcode; today's page repeats it too, so that is a data issue, not this fix. Four UK shops hold the state `UK`, so they now show `UK,` above `United Kingdom`; that is Salesforce data.
 ````

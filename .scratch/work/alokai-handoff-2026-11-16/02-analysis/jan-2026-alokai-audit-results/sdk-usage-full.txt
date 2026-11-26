@@ -1,0 +1,226 @@
+./brompton-vsf/integrations/test/storeContact/storeContactService.spec.ts:45:    expect(metafieldsServiceSpy).toHaveBeenCalledWith(context.bigcommerceClientV3, context.req.headers);
+./brompton-vsf/integrations/test/storeContact/storeContactService.spec.ts:83:    expect(metafieldsServiceSpy).toHaveBeenCalledWith(context.bigcommerceClientV3, context.req.headers);
+./brompton-vsf/integrations/test/jobRad/bigCommerceService.spec.ts:31:      context.bigcommerceClient.put.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/jobRad/bigCommerceService.spec.ts:47:      context.bigcommerceClient.put.mockRejectedValue({});
+./brompton-vsf/integrations/test/jobRad/bigCommerceService.spec.ts:57:      context.bigcommerceClient.get.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/jobRad/bigCommerceService.spec.ts:73:      context.bigcommerceClient.get.mockRejectedValue({});
+./brompton-vsf/integrations/test/jobRad/jobRadService.spec.ts:38:      context.bigcommerceClient.get.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/jobRad/jobRadService.spec.ts:47:      context.bigcommerceClient.put.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/jobRad/jobRadService.spec.ts:71:      context.bigcommerceClient.get.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/jobRad/jobRadService.spec.ts:80:      context.bigcommerceClient.put.mockRejectedValue({});
+./brompton-vsf/integrations/test/jobRad/jobRadService.spec.ts:104:      context.bigcommerceClient.get.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/jobRad/jobRadService.spec.ts:122:      context.bigcommerceClient.get.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:85:      context.bigcommerceClient.put.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:96:      context.bigcommerceClient.put.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:104:      context.bigcommerceClient.put.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:115:      context.bigcommerceClient.put.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:274:      context.bigcommerceClient.put.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:301:      context.bigcommerceClient.put.mockResolvedValueOnce({});
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:381:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCreditCardResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:389:      expect(context.bigcommerceClient.get).toHaveBeenCalledWith(`/orders/${bcOrderUpdateWebhookRequest.data.id}`);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:393:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeAwaitFulfillmentResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:401:      expect(context.bigcommerceClient.get).toHaveBeenCalledWith(`/orders/${bcGetOrderCycleSchemeAwaitFulfillmentResponseMock.data.id}`);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:405:      context.bigcommerceClient.get.mockRejectedValueOnce(undefined);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:416:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:417:      context.bigcommerceClient.get.mockRejectedValueOnce(undefined);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:428:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:429:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:430:      context.bigcommerceClientV3.get.mockResolvedValueOnce(undefined);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:441:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:442:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:443:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:444:      context.bigcommerceClientV3.get.mockResolvedValueOnce(undefined);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:455:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:456:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:457:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:458:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCatalogTreeCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:459:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:460:      context.bigcommerceClientV3.get.mockResolvedValueOnce(undefined);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:461:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:462:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:473:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:486:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:487:      context.bigcommerceClient.put.mockRejectedValueOnce(undefined);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:508:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:509:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:510:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderTaxesCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:511:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:512:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCatalogTreeCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:513:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:514:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:515:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:516:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:517:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:518:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:519:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:520:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:521:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields5CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:522:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields6CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:523:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields7CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:524:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields8CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:525:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields9CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:526:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields10CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:528:      context.bigcommerceClient.put.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:617:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseZeroShippingMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:618:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderProductsNoBikesCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:619:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderTaxesCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:620:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsNoBikesCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:621:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCatalogTreeCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:622:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:623:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:624:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:625:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:626:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields5CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:627:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:628:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields6CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:629:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields7CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:630:      context.bigcommerceClient.put.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:701:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseSingleBikeShippingAndCouponMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:702:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderProductsCycleSchemeResponseSingleBikeShippingAndCouponMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:703:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderTaxesCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:704:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsCycleSchemeResponseSingleBikeShippingAndCouponMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:705:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCatalogTreeCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:706:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:707:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:709:      context.bigcommerceClient.put.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:777:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:778:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:779:      context.bigcommerceClient.get.mockResolvedValueOnce(bcGetOrderTaxesCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:780:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:781:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCatalogTreeCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:782:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:783:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:784:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:785:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:786:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:787:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:788:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:789:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:790:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields5CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:791:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields6CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:792:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields7CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:793:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields8CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:794:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields9CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:795:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields10CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:843:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCheckoutCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:844:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:845:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:846:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:847:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:848:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:849:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCatalogTreeCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:850:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:851:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:852:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:853:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:854:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:855:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:856:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:857:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:858:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields5CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:859:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields6CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:860:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields7CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:861:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields8CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:862:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields9CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:863:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields10CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:874:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCheckoutCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:875:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsFalseCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:876:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:877:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:878:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:879:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:880:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCatalogTreeCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:881:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:882:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:883:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:884:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:885:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:886:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:887:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:888:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:889:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields5CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:890:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields6CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:891:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields7CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:892:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields8CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:893:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields9CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:894:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields10CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:911:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCheckoutCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:912:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:913:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:914:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:915:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductMetafieldsUnsetCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:916:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductsCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:917:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetCatalogTreeCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:918:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:919:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:920:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:921:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategories4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:922:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields1CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:923:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields2CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:924:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields3CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:925:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields4CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:926:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafieldsNotEligibleCycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:927:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields6CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:928:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields7CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:929:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields8CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:930:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields9CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/cycleSchemeService.spec.ts:931:      context.bigcommerceClientV3.get.mockResolvedValueOnce(bcGetProductCategoryMetafields10CycleSchemeResponseMock);
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:41:      context.bigcommerceClient.put.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:59:      context.bigcommerceClient.put.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:69:      context.bigcommerceClient.get.mockResolvedValueOnce({ data: {
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:83:      context.bigcommerceClient.get.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:93:      context.bigcommerceClient.get.mockResolvedValueOnce({ 
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:115:      context.bigcommerceClient.get.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:125:      context.bigcommerceClient.get.mockResolvedValueOnce({ 
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:149:      context.bigcommerceClient.get.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:161:      context.bigcommerceClientV3.get.mockResolvedValueOnce({
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:191:      context.bigcommerceClientV3.get.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:203:      context.bigcommerceClientV3.get.mockResolvedValueOnce({ 
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:223:      context.bigcommerceClientV3.get.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:235:      context.bigcommerceClientV3.get.mockResolvedValueOnce({ 
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:277:      context.bigcommerceClientV3.get.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:289:      context.bigcommerceClientV3.get.mockResolvedValueOnce({ 
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:313:      context.bigcommerceClientV3.get.mockRejectedValue({});
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:356:      context.bigcommerceClientV3.get.mockResolvedValueOnce({ 
+./brompton-vsf/integrations/test/cycleScheme/bigCommerceService.spec.ts:368:      context.bigcommerceClientV3.get.mockRejectedValue({});
+./brompton-vsf/integrations/src/adyen/adyenService.ts:24:      const customerId = this.getCustomerIdFromRequest(context.bigcommerceClientSecret, context.req);
+./brompton-vsf/integrations/src/adyen/adyenService.ts:27:        this.getCustomerSubscriptionMetafields(context.bigcommerceClient, customerId)
+./brompton-vsf/integrations/src/adyen/adyenService.ts:50:      const customerId = this.getCustomerIdFromRequest(context.bigcommerceClientSecret, context.req);
+./brompton-vsf/integrations/src/adyen/adyenService.ts:77:      const customerId = this.getCustomerIdFromRequest(context.bigcommerceClientSecret, context.req);
+./brompton-vsf/integrations/src/adyen/adyenService.ts:78:      const currency = await this.getCurrency(context.bigcommerceClient ,context.req.headers['x-bigcommerce-channel-id']);
+./brompton-vsf/integrations/src/adyen/adyenService.ts:125:      const customerId = this.getCustomerIdFromRequest(context.bigcommerceClientSecret, context.req);
+./brompton-vsf/integrations/src/adyen/adyenService.ts:128:        this.getCustomerSubscriptionMetafields(context.bigcommerceClient, customerId)
+./brompton-vsf/integrations/src/adyen/adyenService.ts:137:      await context.bigcommerceClient.put(`/customers/${customerId}/metafields/${subscriptionMetafield.id}`, {
+./brompton-vsf/integrations/src/subscription/subscriptionService.ts:53:      const bigcommerceClient = context.bigcommerceClient as AxiosInstance;
+./brompton-vsf/integrations/src/subscription/subscriptionService.ts:78:      const bigcommerceClient = context.bigcommerceClient as AxiosInstance;
+./brompton-vsf/integrations/src/subscription/subscriptionService.ts:112:      const bigcommerceClient = context.bigcommerceClient as AxiosInstance;
+./brompton-vsf/integrations/src/subscription/subscriptionService.ts:113:      const bigcommerceClientV2 = context.bigcommerceClientV2 as AxiosInstance;
+./brompton-vsf/integrations/src/subscription/subscriptionService.ts:115:      const decodedToken = verify(jwt, context.bigcommerceClientSecret, { algorithms: ['HS256'] });
+./brompton-vsf/integrations/src/subscription/subscriptionService.ts:156:      const decodedToken = verify(jwt, context.bigcommerceClientSecret, { algorithms: ['HS256'] });
+./brompton-vsf/integrations/src/verification/verificationService.ts:33:      const customerId = this.getCustomerIdFromRequest(context.bigcommerceClientSecret, context.req);
+./brompton-vsf/integrations/src/verification/verificationService.ts:34:      const customerMetafields = await this.getCustomerMetafields(context.bigcommerceClient, customerId);
+./brompton-vsf/integrations/src/verification/verificationService.ts:60:      const customerId = this.getCustomerIdFromRequest(context.bigcommerceClientSecret, context.req);
+./brompton-vsf/integrations/src/verification/verificationService.ts:63:        this.getChannelWorkflowId(context.bigcommerceClient, context.req),
+./brompton-vsf/integrations/src/verification/verificationService.ts:64:        this.getCustomerMetafields(context.bigcommerceClient, customerId)
+./brompton-vsf/integrations/src/verification/verificationService.ts:69:        applicantId = await this.createAndAssignApplicantIdToCustomer(context.bigcommerceClient, context.onfidoClient, customerId);
+./brompton-vsf/integrations/src/verification/verificationService.ts:92:      const customerId = this.getCustomerIdFromRequest(context.bigcommerceClientSecret, context.req);
+./brompton-vsf/integrations/src/verification/verificationService.ts:94:      const customerMetafields= await this.getCustomerMetafields(context.bigcommerceClient, customerId);
+./brompton-vsf/integrations/src/verification/verificationService.ts:98:        await context.bigcommerceClient.post(`/customers/${customerId}/metafields`, {
+./brompton-vsf/integrations/src/verification/verificationService.ts:108:        await this.updateCustomerVerificationStatus(context.bigcommerceClient, customerId, onfido_verification_status_metafield.id, OnfidoVerificationStatus.PENDING);
+./brompton-vsf/integrations/src/verification/verificationService.ts:129:      const customerId = this.getCustomerIdFromRequest(context.bigcommerceClientSecret, context.req);
+./brompton-vsf/integrations/src/verification/verificationService.ts:131:      const customerMetafields= await this.getCustomerMetafields(context.bigcommerceClient, customerId);
+./brompton-vsf/integrations/src/verification/verificationService.ts:135:        await this.updateCustomerVerificationStatus(context.bigcommerceClient, customerId, onfido_verification_status_metafield.id, OnfidoVerificationStatus.NVR);
+./brompton-vsf/integrations/src/storeContact/storeContactService.ts:62:      channelMetafields = await getChannelMetafields(context.bigcommerceClientV3, context.req.headers);
+./brompton-vsf/integrations/src/service/bloomreachEngagementService.ts:15:    const response: any = await getChannelMetafields(context.bigcommerceClient, context.req.headers);
+./brompton-vsf/integrations/src/jobRad/bigCommerceService.ts:6:    bcOrderResponse = await context.bigcommerceClient.put(`/orders/${orderId}`, bcOrderUpdateRequest);
+./brompton-vsf/integrations/src/jobRad/bigCommerceService.ts:16:    bcOrderResponse = await context.bigcommerceClient.get(`/orders/${orderId}`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:6:    bcOrderResponse = await context.bigcommerceClient.put(`/orders/${orderId}`, bcStatusUpdateRequest);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:16:    bcOrderResponse = await context.bigcommerceClient.get(`/orders/${orderId}`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:26:    bcOrderProductsResponse = await context.bigcommerceClient.get(`/orders/${orderId}/products`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:36:    bcOrderTaxesResponse = await context.bigcommerceClient.get(`/orders/${orderId}/taxes`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:46:    bcProductsResponse = await context.bigcommerceClientV3.get(`/catalog/products?id:in=${productIds}`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:56:    bcCatalogTreeResponse = await context.bigcommerceClientV3.get(`/catalog/trees?channel_id:in=${channelId}`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:66:    bcProductCategoriesResponse = await context.bigcommerceClientV3.get(`/catalog/trees/categories?tree_id:in=${treeId}&category_id:in=${categoryIds}`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:76:    bcProductCategoryMetafieldsResponse = await context.bigcommerceClientV3.get(`/catalog/categories/${categoryId}/metafields?namespace=Cyclescheme`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:86:    bcProductMetafieldsResponse = await context.bigcommerceClientV3.get(`/catalog/products/${productId}/metafields?namespace=Cyclescheme`);
+./brompton-vsf/integrations/src/cycleScheme/bigCommerceService.ts:96:    bcCheckoutResponse = await context.bigcommerceClientV3.get(`/checkouts/${cartId}`);

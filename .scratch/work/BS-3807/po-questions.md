@@ -7,7 +7,7 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-No product decision is open on BS-3807. The sentences on the confirmation sheet come from the market copy that BS-3812 catalogues.
+No product decision is open on BS-3807. The What to expect heading and list on the confirmation sheet come from the market copy that BS-3812 catalogues, and the other sentences are code text.
 ````
 
 ---
@@ -22,7 +22,7 @@ No product decision is open on BS-3807. The sentences on the confirmation sheet 
 - **Shop-card overlay**: [`BS-3801`](https://brompton.atlassian.net/browse/BS-3801). Do not edit `StoreFinderBTRF.vue` close behaviour (`:171-184` and `:255`) or `StoreFinderDetails.vue` Book a Test Ride (`:64-71`, `:142-146`).
 - **"Please call" on desktop**: Sentence present at 11:43. The 16:57 edit did not change it. Phone number stays off this sheet. [`BS-3806`](https://brompton.atlassian.net/browse/BS-3806) prints it in the acknowledgement. Hide Call store when `phone` is empty, matching `StoreFinderDetails.vue:27-36`.
 - **Directions**: Reuse `https://www.google.com/maps/dir/?api=1&destination={latitude},{longitude}` (`StoreFinderDetails.vue:132-134`, `StoreFinderDetails.spec.ts:103-112`). If coordinates are missing, put the street address in `destination`. Do not read `mapUrl` (`useRandem/types/index.ts:66`). Address text on the sheet matches `StoreFinderDetails.vue:9-11` (street, city, zip code, country).
-- **Copy and models**: [`BS-3812`](https://brompton.atlassian.net/browse/BS-3812) owns `confirmationHeading`, `confirmationBody`, `availabilityMessage`, `callStoreLabel`, `emailStoreLabel`, `directionsLabel`, and the three What to expect strings. UK English when a market key is missing. [`BS-3802`](https://brompton.atlassian.net/browse/BS-3802) "Any model" hides the availability line. Named lines show it. The BS-3802 stock-filter question does not change this sheet.
+- **Copy and models**: [`BS-3812`](https://brompton.atlassian.net/browse/BS-3812) owns the `confirmBodyHeading` and `whatToExpectItems` fields (C6), with code fallbacks when a market omits them. The confirmation heading, body, availability message, and the three button labels are code text. [`BS-3802`](https://brompton.atlassian.net/browse/BS-3802) "Any model" hides the availability line. Named lines show it. The BS-3802 stock-filter question does not change this sheet.
 - **Failed send and analytics**: Do not open the sheet unless the shop send succeeded ([`BS-3805`](https://brompton.atlassian.net/browse/BS-3805)). [`BS-3813`](https://brompton.atlassian.net/browse/BS-3813) owns the submission event. Sheet buttons may push the existing `cta_click` shape (`composables/useGTM/events/index.ts:304-309`) with a click name only. Do not copy `book_a_test_ride_form` hashed email, hashed phone, or raw `dealer_email` (`StoreFinderBTRF.vue:242-253`).
 - **Breakpoint**: `@include for-desktop` from helpers loaded at `nuxt.config.js:284-289`. Package `@storefront-ui/shared@0.13.5` (`yarn.lock:3034`) sets that mixin at 1024px. The current overlay already switches there (`StoreFinderBTRF.scss:18-29`).
 

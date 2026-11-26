@@ -12,9 +12,10 @@
 
 ````markdown
 ### pages\Product\Product.vue
-- These changes land once BS-3801, BS-3802, and BS-3812 are merged, because the link needs the *find-a-store/test-ride* route, **matchModelLineFromText**, and the `ctaLabel` copy from *useTestRideCopy*
+- These changes land once BS-3801 and BS-3802 are merged, because the link needs the *find-a-store/test-ride* route and **matchModelLineFromText**
 - An **isBikeProduct** computed can be added after **brandText** in line 802, using the same parent-category `bikes` check as **jobRadEnabled** in line 881
-- A **testRideCta** computed can be added next to it, returning `{ text, link }` from **getTestRideLink** and `ctaLabel`, or `null` when **getTestRideLink** returns `null`
+- A **testRideCta** computed can be added next to it, returning `{ text, link }` from **getTestRideLink** and the code text `Test ride a Brompton`, or `null` when **getTestRideLink** returns `null`
+  - Currently Bloomreach has no `testRideFormConfig` property for this label (BS-3812), so the text stays code text and **useTestRideCopy** is not called
   - **productCategory** in line 818 is the channel category name, so the Category field needs its own lookup through **findCustomField**
 - The test ride link can be added as a **BrLink** between lines 382 and 383, after the payment widgets, so one element covers the in-stock, out-of-stock, back-in-stock, and subscription branches
   - The class should be `product__test-ride-link`, never `product__store-finder-cta`, because the sticky bar watches the first element with that class
@@ -69,7 +70,7 @@
 | :--- | :--- | :--- |
 | Base Scope (`baseScopeSp`) | `2.0` | The page, the sticky bar, one pure helper, one mapper key, and two spec files. Moderate logic in one helper, no new file. |
 | UI / Styling / SDK (`uiAndSdkSp`) | `0.5` | SCSS for the page link and both sticky widths, including the phone bar's fixed height. |
-| CMS / External (`cmsAndExternalSp`) | `0.0` | The copy key belongs to BS-3812 and the Category field already exists in BigCommerce data. No Randem call. |
+| CMS / External (`cmsAndExternalSp`) | `0.0` | The link text is code text because Bloomreach has no label field (BS-3812), and the Category field already exists in BigCommerce data. No Randem call. |
 | SSR / Blast Radius (`ssrAndBlastRadiusSp`) | `0.0` | A computed on the existing `useAsync` product. No `ssrRef`, and the sticky bar has one caller. |
 | **Total → Tier** | **`2.5` → `M`** | `2.0–3.5` selects Tier M. Single repository, so no frontier-model escalation. |
 

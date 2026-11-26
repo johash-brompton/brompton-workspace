@@ -77,7 +77,7 @@
                                                             }
                                                         ],
                                             "dependencies":  [
-                                                                 "BS-3808 and BS-3812 merged."
+                                                                 "BS-3808 merged."
                                                              ],
                                             "files":  [
                                                           {
@@ -358,7 +358,7 @@
                              "order":  3,
                              "outcome":  "Tapping minimise stores the flag and replaces the bar with a small tab labelled from the market copy, with aria-expanded false. The chat button is untouched. Bloomreach copy. Bloomreach copy.",
                              "evidence":  {
-                                              "narrative":  "The tab text comes from useTestRideCopy for minimisedTabLabel, UK English Test ride. Chat is script-injected and sits outside the component. Bloomreach supplies the per-market tab text. Bloomreach supplies the per-market tab text.",
+                                              "narrative":  "The tab text is the code constant Test ride (BS-3812 C7); no useTestRideCopy call. Chat is script-injected and sits outside the component.",
                                               "decisions":  [
 
                                                             ],
@@ -378,13 +378,12 @@
                                                               }
                                                           ],
                                               "dependencies":  [
-                                                                   "BS-3812 creates useTestRideCopy.",
-                                                                   "Bloomreach editors fill testRideConfig.minimisedTabLabel per market; a blank value shows the Test ride constant.",
-                                                                   "Bloomreach editors fill testRideConfig.minimisedTabLabel per market; a blank value shows the Test ride constant."
+                                                                   "BS-3812 C7: the tab text stays code text; no copy composable is needed.",
+                                                                   "No Bloomreach tab label field exists; the Test ride constant is the only source until one does."
                                                                ],
                                               "files":  [
                                                             {
-                                                                "detail":  "Add the v-else tab button using useTestRideCopy().text(minimisedTabLabel).",
+                                                                "detail":  "Add the v-else tab button with the constant Test ride as visible text.",
                                                                 "path":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.vue",
                                                                 "change":  "modify"
                                                             },
@@ -400,14 +399,14 @@
                                                             }
                                                         ],
                                               "contracts":  [
-                                                                "minimisedTabLabel from BS-3812.",
+                                                                "Tab text is the constant Test ride (BS-3812 C7).",
                                                                 "No dataLayer event; BS-3813 owns it."
                                                             ],
                                               "tests":  [
                                                             {
                                                                 "scenario":  "Click the minimise button",
                                                                 "specFile":  "components/brompton/molecules/TestRideStickyBar/TestRideStickyBar.spec.ts",
-                                                                "oracle":  "Tab shows the mocked minimisedTabLabel and sessionStorage holds 1."
+                                                                "oracle":  "Tab shows Test ride and sessionStorage holds 1."
                                                             },
                                                             {
                                                                 "scenario":  "Read aria on both buttons",

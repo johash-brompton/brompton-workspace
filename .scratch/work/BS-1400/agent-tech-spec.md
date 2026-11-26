@@ -11,7 +11,8 @@
 - **Target Repository**: `brompton-vsf`
 - **Verified Against**: branch `dev` @ commit `5c262cf7` (local `HEAD` `ba97db51` is behind; files read with `git show origin/dev:<path>`; `5c262cf7` only changes the `getFilteredStores` sort in `helpers/index.ts` below the cited `getStoreAddress` lines 5-13, and no cited component or page file differs from `4b030475`)
 - **Dev Total SPs**: `1.5` · **Complexity Tier**: `S`
-- **Specification Basis**: Final Agreed Requirements (acceptance criteria and mock-ups by David Tidy, 2026-11-04). The Japan trigger is a stated **Assumption** recorded in `po-questions.md`, not an open question.
+- **Specification Basis**: Final Agreed Requirements (acceptance criteria and mock-ups by David Tidy, 2026-11-04), amended on 2026-11-20 by `grill-log.md` D1-D3: outside Japan `state` follows the postcode when present (Asitha Navaratne), and city precedes the postcode on its own row (David Tidy). The Japan trigger is a stated **Assumption** recorded in `po-questions.md`, not an open question.
+- **Follow-up after the PR #1828 merge (`d2a7a8fb`)**: the only code change is the non-Japan field list at `StoreFinderDetails.vue:147`, from `[street, city, zipCode, country]` to `[street, city, zipCode, state, country]`, plus the spec rows in §9. `grill-log.md` D4 (2026-11-23) adds one guard: outside Japan the state is left out when it matches the city ignoring case and surrounding spaces (`const stateRepeatsCity = (state || '').trim().toLowerCase() === (city || '').trim().toLowerCase();`, then `stateRepeatsCity ? '' : state` in the list), because live data holds state = city on 65 UK, 22 German and 4 US shops (`live-data-check.md`).
 - **One-sentence outcome**: On the shop page the address breaks onto a new row after every comma, matching the five-row Covent Garden mock-up, and on the Japan website it follows the postcode-first order already used on order confirmation.
 
 ---
@@ -82,7 +83,7 @@ const addressRows = computed(() => {
     return [zipCode, [state, city].filter(Boolean).join(', '), street, country].filter(Boolean);
   }
 
-  const parts = [street, city, zipCode, country]
+  const parts = [street, city, zipCode, state, country]
     .flatMap((field) => (field || '').split(','))
     .map((part) => part.trim())
     .filter(Boolean);
@@ -186,13 +187,16 @@ None.
 
 | Spec file | Scenario and exact input | Oracle | Target mutant killed |
 | :--- | :--- | :--- | :--- |
-| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Locale `en-GB`. `street` `69 Long Acre, Covent Garden`, `city` `London`, `state` `Greater London`, `zipCode` `WC2E 9JS`, `country` `United Kingdom`. Read the text of every `[data-testid="store-details-address-row"]`. | Exactly `['69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'United Kingdom']` (AC2 and the "future" mock-up; no county in the mock-up). | Removing `.split(',')` (four rows), removing the trailing-comma ternary, or adding `state` to the non-Japan list. |
+| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Locale `en-GB`. `street` `69 Long Acre, Covent Garden`, `city` `London`, `state` `Greater London`, `zipCode` `WC2E 9JS`, `country` `United Kingdom`. Read the text of every `[data-testid="store-details-address-row"]`. | Exactly `['69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'Greater London,', 'United Kingdom']` (AC2, and `grill-log.md` D3: state after the postcode). | Removing `.split(',')`, removing the trailing-comma ternary, removing `state` from the non-Japan list, or moving it before `zipCode`. |
+| same | Locale `en-GB`. Same input with `state` `''`. | Exactly `['69 Long Acre,', 'Covent Garden,', 'London,', 'WC2E 9JS,', 'United Kingdom']` (`grill-log.md` D1: empty state skipped). | Removing `.filter(Boolean)` after the trim (a lone `,` row). |
+| same | Locale `en-GB`. `street` `1 Farringdon St, St Pauls`, `city` `London`, `state` `London`, `zipCode` `EC4M 7LD`, `country` `United Kingdom`. | Exactly `['1 Farringdon St,', 'St Pauls,', 'London,', 'EC4M 7LD,', 'United Kingdom']` (`grill-log.md` D4: state equal to city is left out). | Flipping `===` in `stateRepeatsCity`, or always passing `state`. |
+| same | Locale `en-GB`. `street` `66 2nd Avenue`, `city` `NEW YORK ` (trailing space), `state` ` New York` (leading space), `zipCode` `10003`, `country` `United States`. | Exactly `['66 2nd Avenue,', 'NEW YORK,', '10003,', 'United States']` (D4: match ignores case and surrounding spaces). | Removing either `.trim()` or either `.toLowerCase()` in `stateRepeatsCity`. |
 | same | Locale `en-GB`. `street` `1 Long Acre`, `city` `''`, `zipCode` `WC2E 9LX`, `country` `United Kingdom`. | Exactly `['1 Long Acre,', 'WC2E 9LX,', 'United Kingdom']` (brief R8: skip empty parts). | Removing `.filter(Boolean)` after the trim (blank row with a lone comma). |
 | same | Locale `ja-JP`. `zipCode` `150-0001`, `state` `Tokyo`, `city` `Shibuya`, `street` `1-2-3 Jingumae, Shibuya-ku`, `country` `Japan`. | Exactly `['150-0001', 'Tokyo, Shibuya', '1-2-3 Jingumae, Shibuya-ku', 'Japan']` (AC3 with the BS-1516 order, minus the building row). | Flipping or removing the `'ja-JP'` condition, or splitting `street` in the Japan branch. |
 | same | Locale `ja-JP`. Same input with `state` `''`. | Second row is exactly `Shibuya` and there are four rows. | Removing `.filter(Boolean)` before the `join(', ')`. |
 
 ### QA smoke (human)
-- [ ] Happy path: on the UK dev site open Brompton Junction Covent Garden from Find a Store and compare the address with the "future" mock-up; the pin sits centred beside five rows. Record the `GET /location/{id}` response fields in the PR.
+- [ ] Happy path: on the UK dev site open Brompton Junction Covent Garden from Find a Store; the rows read street, city, postcode, state (`England` on dev, `Greater London` on live), country, and the pin sits centred beside them. Record the `GET /location/{id}` response fields in the PR.
 - [ ] Japan: on the Japan dev site (or localhost with `LOCALHOST_ISO_CODE=JP`) open a Japanese shop; rows read postcode, prefecture and city, street, country. Record the response fields.
 - [ ] Negative / edge: a shop with no postcode shows no blank row or doubled comma.
 - [ ] Untouched regression: the result cards and map popup still show `street, city`; Book a test ride still opens the form and fires both GTM events.

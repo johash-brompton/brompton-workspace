@@ -12,18 +12,7 @@ Dashboard parser contract: do not rename or renumber these headings or reorder t
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-## Questions for Product (BS-3622)
-
-Asitha asked on 15 September for the list of storefronts the new dropdown should show, and the ticket doesn't name them yet. On 4 November he went ahead with the ten shopping storefronts and no Global option, and the pull request is now in review. We found 11 live storefronts: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, the United Kingdom and the United States. Global has its shop switched off, so it is a brochure site and isn't a place customers can buy. Could you confirm whether Global belongs in the list?
-
-### 1. Should the dropdown include a Global option?
-
-- **Option A (Ten shopping storefronts plus Global)**: The dropdown lists Belgium, France, Germany, Italy, Japan, Netherlands, Singapore, Spain, the United Kingdom, the United States and Global. A visitor on any other country's site can still get back to the Global site.
-- **Option B (Ten shopping storefronts only)**: The dropdown lists only the ten countries where customers can buy. A visitor on the Global site sees a flag with no matching row, and has no way back to Global from the dropdown.
-
-**Why we need a decision**: The ticket says to show only the storefronts Brompton ecommerce operates in, and Global has no shop. The legal reason for the change may or may not cover it.
-
-**Recommended fallback if we need to proceed before a decision**: Option B, which is what the pull request already does. Without a Global option, visitors on the Global site cannot get back to it from the dropdown, so please confirm this is acceptable.
+No product decision is open on BS-3622, because David Tidy confirmed on 23 Nov that Global belongs in the dropdown and said he would add it as a separate backlog ticket, since BS-3622 was released without it.
 ````
 
 ---
@@ -35,7 +24,5 @@ Asitha asked on 15 September for the list of storefronts the new dropdown should
 - **Hong Kong, Macao, Taiwan**: Not among the 11 channels in `types/storefront/index.ts`, and the Technical Analysis of 15 Sep 2026 says to drop them.
 - **Hover highlight**: Styling taken from the mockup, not a product choice.
 
-### Technical Mapping for Each Open Question
-- **Question 1 Technical Impact**:
-  - **If Option A is chosen**: Trim `assets/storefronts/index.ts` to 11 rows, add a Global row (its link target and an icon are not in the array today), and update `CountrySelector.spec.ts`.
-  - **If Option B (current fallback, matching Asitha's 4 Nov 2026 list) is chosen**: Same trim with 10 rows. Add no Global row, so no new icon or link is needed.
+### Answered Questions
+- **Question 1 (Global option), answered**: David Tidy (reporter) commented on 23 Nov 2026 (comment 474828) that the dropdown should also list Global with a squared-off globe image, calls it very minor, and says he will add a backlog ticket for it. The developer confirmed this in `/sync-ticket` on 26 Nov 2026 and noted that BS-3622 is already released (`100. Released/Done`, Website v25.43.0, 25 Nov 2026) with the ten shopping storefronts. Adding the Global row is therefore a follow-up ticket, not a change to BS-3622. That follow-up trims nothing: it adds one row to `assets/storefronts/index.ts`, a Global icon (none exists under `static/icons/storefronts/`), a link to the Global host, and an extra row in `CountrySelector.spec.ts`.

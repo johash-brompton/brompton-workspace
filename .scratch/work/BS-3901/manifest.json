@@ -4,29 +4,34 @@
   "title": "Request page: /find-a-store/test-ride layout and intro Desktop",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3901",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "DONE",
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-11-26",
+    "blockerCount": 0
+  },
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7 (re-verified 2026-11-12; first pass b2a1d1b6, layout files unchanged)",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5ab9b7b6 (fetched 2026-11-25); feature/BS-3901-test-ride-desktop-layout @ dd5532ba (reviewed against feature/BS-3801-test-ride-page-shell @ aa6f7a5c)",
   "requirementsSummary": {
     "total": 3,
     "green": 3,
     "red": 0
   },
   "openPoQuestionsCount": 0,
-  "workingFallbackAvailable": false,
-  "wikiStowed": false,
+  "workingFallbackAvailable": true,
+  "wikiStowed": true,
   "implementationOrder": 4,
   "implementationPhase": "Wave 2: Core Request Route & Form Sections",
   "dependsOn": [
     "BS-3801"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-11-18",
+  "lastUpdated": "2026-11-26",
   "devStoryPoints": {
     "total": 1.5,
     "tier": "S",
@@ -34,7 +39,7 @@
     "uiAndSdkSp": 0.5,
     "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "The wide row and the wide banner picture land on the page BS-3801 creates. The half point is the stylesheet, because equal columns, the 1400 pixel cap, and the full-width hero have to be checked at 1023 and 1024 pixels. There is no new page and no second picture field.",
+    "rationale": "Classes, one store-row wrapper, an empty card cell and one PageHero prop on the page BS-3801 committed, with rules in its stylesheet and ten spec cases. The half point is the stylesheet, because the 1024 pixel row, the 1400 pixel content cap with the gutter outside it, the 45rem contact column (grill D5) and Send Request's own cap (D7) have to be checked in a browser at 1023, 1024, 1280 and 1600 pixels. BS-3801 fills both hero slots (grill D2, BS-3801#C3), and the summary box is not built (D1, Product D4). Rechecked on 23 Nov 2026 after the senior review: rule-scoped tests replace three whole-file checks, and the hero prop and Send Request's cap are one line each, so the total stays 1.5.",
     "referenceTickets": [
       "BS-3430 (1.0 SP — grid position for a list-page component)",
       "BS-1461 (1.5 SP — booking option label and English value)"
@@ -46,15 +51,22 @@
     "jiraTechAnalysis": ".scratch/work/BS-3901/jira-tech-analysis.md",
     "agentTechSpec": ".scratch/work/BS-3901/agent-tech-spec.md",
     "implementationPlan": ".scratch/work/BS-3901/implementation-plan.json",
-    "prAndQaHandover": null
+    "prAndQaHandover": ".scratch/work/BS-3901/pr-and-qa-handover.md",
+    "grillLog": ".scratch/work/BS-3901/grill-log.md",
+    "manualTestChecklist": ".scratch/work/BS-3901/manual-test-checklist.json",
+    "reviewFindings": ".scratch/work/BS-3901/review-findings.md"
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-11T07:41:36.159+0000",
+    "issueUpdated": "2026-11-26T04:13:45.361+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 0,
-    "lastCommentId": null,
-    "lastCommentAuthor": null,
-    "lastCommentUpdated": null,
+    "commentCount": 2,
+    "lastCommentId": "475644",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-11-26T04:13:42.734+0000",
+    "epicPrototypeUrls": [
+      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+    ],
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "4a44bf69c83c",
@@ -63,8 +75,8 @@
       "storyNotes": "edcdd0f69c44",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-11T17:08:06.988Z",
-    "lastCheckedAt": "2026-11-17T22:27:49.245Z",
+    "lastSyncedAt": "2026-11-26T09:25:24.901Z",
+    "lastCheckedAt": "2026-11-26T09:25:24.901Z",
     "stale": false,
     "pendingChanges": []
   },
@@ -75,13 +87,33 @@
   "consumes": [
     {
       "contract": "BS-3801#C1",
-      "hash": "dd1d28d1671a",
-      "ackedAt": "2026-11-17"
+      "hash": "1b73d8baae04",
+      "ackedAt": "2026-11-25"
     },
     {
       "contract": "BS-3801#C3",
-      "hash": "176752b0ff27",
-      "ackedAt": "2026-11-11"
+      "hash": "f4adc067411a",
+      "ackedAt": "2026-11-26"
     }
-  ]
+  ],
+  "prototypeSync": {
+    "stale": false,
+    "checkedAt": "2026-11-22T17:02:51.361Z",
+    "pendingChanges": []
+  },
+  "prototype": {
+    "url": "https://bitmassive.github.io/mockups/online-booking-1.8.html",
+    "version": "1.8",
+    "linkedOnEpicAt": "2026-10-27T09:19:00Z",
+    "inventory": ".scratch/work/BS-3798/design-inventory-v1.8.md",
+    "contentHash": "5b1cc6954a9d8be1",
+    "ackedAt": "2026-11-22T17:02:51.361Z"
+  },
+  "implementation": {
+    "on": "2026-11-25",
+    "branch": "feature/BS-3901-test-ride-desktop-layout",
+    "baseCommit": "be19b298",
+    "status": "COMPLETE",
+    "note": "Committed and pushed on feature/BS-3901-test-ride-desktop-layout: 12b0d47e (BS-3901 desktop layout) plus merge commit 1d4a19bb bringing in feature/BS-3801-test-ride-page-shell @ be19b298 (brand text styles and Send Request hover and press rules). PR #1831 targets feature/BS-3801-test-ride-page-shell (Q5). Kept both stories SCSS rules and all 28 TestRide.spec.ts tests (18 BS-3801 + 10 BS-3901); 97/97 across 6 suites pass, ESLint clean. Browser smoke skipped (merge resolution only)."
+  }
 }

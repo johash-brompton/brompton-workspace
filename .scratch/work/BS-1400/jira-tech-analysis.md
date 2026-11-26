@@ -13,9 +13,10 @@
 - Currently line 11 prints `street`, `city`, `zipCode`, and `country` inside one span joined by commas, so that span should hold one **address row** span per entry of a new **addressRows** computed, each with `data-testid="store-details-address-row"`
   - The outer span stays the direct child of the address block, so the small font size from the stylesheet still applies
 - **addressRows** can be added in setup next to the other computeds, reading the locale from the existing `context` in line 123 (`context.i18n.locale`) and returned in line 159
-- Outside Japan, **addressRows** should split `street`, `city`, `zipCode`, and `country` at every comma and add a trailing comma to every row except the last
-  - Each part is trimmed and an empty part is dropped, so a missing field leaves no blank row
-  - The Covent Garden store gives five rows, ending `WC2E 9JS,` and `United Kingdom`
+- Outside Japan, **addressRows** should take `street`, `city`, `zipCode`, `state`, and `country` in that order, split them at every comma, and add a trailing comma to every row except the last
+  - Each part is trimmed and an empty part is dropped, so a missing field, including an empty `state`, leaves no blank row
+  - City comes before the postcode on its own row (David Tidy, 20 Nov), and `state` is shown only when the shop record holds one (agreed with Asitha Navaratne, 20 Nov)
+  - The Covent Garden store gives six rows: `69 Long Acre,`, `Covent Garden,`, `London,`, `WC2E 9JS,`, `Greater London,`, `United Kingdom`
 - When `context.i18n.locale` is `ja-JP`, **addressRows** should return the Japan layout from **OrderSummaryAddressField**, with no trailing commas
   - The rows are `zipCode`, `state, city`, `street` without splitting, and `country`, and an empty value is dropped
   - Randem has no building name field, so the building row of that layout is left out
@@ -30,7 +31,8 @@
 - Currently the **useContext** mock in lines 8 to 20 returns only `$bigcommerce`, so a `mockI18n` object with `locale: 'en-GB'` should be added to it
   - **beforeEach** should reset it to `en-GB`, because every test in the file mounts through this mock
 - Currently the test in lines 41 to 52 expects one comma-joined string, so it should be replaced by the test cases below
-- A test can be added that checks the Covent Garden values from the mock-up, with `state` set to `Greater London`, render exactly the five mock-up rows and no state row
+- A test can be added that checks the Covent Garden values, with `state` set to `Greater London`, render exactly six rows with `Greater London,` between `WC2E 9JS,` and `United Kingdom`
+- A test can be added that checks the same values with an empty `state` render five rows ending `WC2E 9JS,` and `United Kingdom`
 - A test can be added that checks an empty `city` renders three rows with no blank row and no doubled comma
 - A test can be added that checks the `ja-JP` locale renders `150-0001`, `Tokyo, Shibuya`, `1-2-3 Jingumae, Shibuya-ku`, `Japan` in that order
 - A test can be added that checks the `ja-JP` locale with an empty `state` renders `Shibuya` as the second row
