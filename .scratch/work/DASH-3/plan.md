@@ -1,5 +1,7 @@
 # DASH-3 plan: Task profiles in the Agent Office
 
+> **Moved to DASH-5 (2026-11-24)**: Phase 4 (ship profile) and D13 d (Auto for ship) run as DASH-5 Phase 5, and the Phase 6 sparring profile runs in DASH-5 Phase 1. D9 (panel chats get `{}` from guard-shell) is replaced by DASH-5 D1, which gives panel chats the same hook allow as Desktop chats. See `.scratch/work/DASH-5/plan.md`.
+
 > **Status**: Plan written on 2026-11-16, D1 to D9 decided, Phases 1 and 2 merged the same day (#86), Phase 3 merged in #87. The Phase 6 Layer 3 step (`/sparring` skill and `sparring-researcher` subagent) merged in #88. Phase 5 built 2026-11-16 (dock, helper panels, Office tags), PR open.
 
 > **Related**: `DASH-2` (the chat panels; all eight phases merged). This ticket replaces DASH-2 decision E11 ("every write asks") for chats started from a task profile.

@@ -1,5 +1,7 @@
 # DASH-4 plan: Plan limits in the Agent Office tray
 
+> **Scheduled in DASH-5 (2026-11-24)**: this plan runs as DASH-5 Phase 7, after DASH-5 Phase 1. This file stays the checklist and keeps its own session log. See `.scratch/work/DASH-5/plan.md`.
+
 > **Status**: Plan written on 2026-11-16. Next is Phase 1, the spike.
 
 > **Related**: `DASH-2` (chat panels and tray). Independent of `DASH-3`; either can go first.
