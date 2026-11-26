@@ -9,7 +9,14 @@
 
 | ID | Decision | Depends on | Owner |
 | :--- | :--- | :--- | :--- |
-| — | No open decisions (2026-11-18) | | |
+| P1 | Phone dialling-code default | AC edit 18 Nov 2026 | Developer |
+
+## Pending (no developer present)
+
+- **P1 (Phone dialling-code default, raised by unattended sync 2026-11-19)**: David Tidy struck "(with country code, default from storefront)" from the Required fields scenario on 18 Nov 2026 11:35 UTC (changelog `1204124`). The acceptance criteria are the requirement, so the documents now drop `diallingCodes.ts`, its tests, and the storefront prefix wording. The prototype may still draw a code; it is indicative.
+  - Question for the developer: drop the fixed 11-country map, or keep it as a convenience?
+  - Recommended answer: drop it. The criteria no longer ask for it, it costs a file and a test, and a wrong prefix is worse than an empty box.
+  - Not a PO question. Nothing is settled until the developer answers.
 
 ## Settled decisions
 

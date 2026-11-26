@@ -13,26 +13,25 @@
     {
       "id": "customer-enters-contact-details",
       "title": "Customer enters contact and consent details",
-      "outcome": "The request page shows name, email, a storefront dialling-code phone, required terms, optional marketing consent, and browser autofill.",
+      "outcome": "The request page shows name, email, a required phone, required terms, optional marketing consent, and browser autofill.",
       "order": 1,
       "category": "customer",
       "status": "depends_on",
       "roles": ["overview", "product", "developer", "qa", "risks"],
       "evidence": {
-        "narrative": "A new Your contact details section mounts on the BS-3801 page and consumes the bike choice from BS-3802, selected shop from BS-3803, and copy from BS-3812.",
+        "narrative": "A new Your contact details section mounts on the BS-3801 page and consumes the bike choice from BS-3802, selected shop from BS-3803, and the terms sentence from BS-3812.",
         "files": [
           {"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the new contact section inside #test-ride-contact, under the heading the page renders (BS-3801#C1), without altering the model or store-selection controls or the last-child Send Request button."},
-          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue", "change": "create", "detail": "Render contact fields, terms panel, and marketing tick with no heading of its own, and expose the submit handler the page button calls for validation, scrolling, and sending."},
-          {"path": "components/brompton/molecules/TestRideRequestContact/diallingCodes.ts", "change": "create", "detail": "Map each storefront default-country ISO code to its deterministic telephone prefix."}
+          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue", "change": "create", "detail": "Render contact fields, terms panel, and marketing tick with no heading of its own, and expose the submit handler the page button calls for validation, scrolling, and sending."}
         ],
         "snippets": [],
         "contracts": ["Use autocomplete given-name, family-name, email, and tel.", "Reuse marketingSignUpCheckboxLabel but not the account terms label."],
-        "dependencies": ["BS-3801#C1 page shell: the page heads #test-ride-contact and owns the last-child Send Request button", "BS-3802 bike_type string", "BS-3803 selected shop", "BS-3812 labels, phone error, and termsSheetBody"],
-        "decisions": [{"id": "legal-empty-body", "status": "settled", "summary": "An unpublished termsSheetBody opens an empty panel and logs the missing key; it does not block the checkbox interaction."}],
-        "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Dialling prefixes, autofill, and terms panel", "oracle": "Each storefront starts with its specified prefix, inputs expose the four autofill tokens, and the modal opens even when its configured body is empty."}],
-        "markets": "BE +32, FR +33, DE +49, IT +39, JP +81, NL +31, SG +65, ES +34, US +1, and UK or Global +44.",
+        "dependencies": ["BS-3801#C1 page shell: the page heads #test-ride-contact and owns the last-child Send Request button", "BS-3802 bike_type string", "BS-3803 selected shop", "BS-3812 crmSignup only; labels, errors, and the terms body are code text (BS-3812#C5)"],
+        "decisions": [{"id": "legal-empty-body", "status": "open", "summary": "Working Fallback while the AC3 PO question is open: Bloomreach has no terms-body field (BS-3812#C5), so the panel opens empty; it does not block the checkbox interaction."}],
+        "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Empty required phone, autofill, and terms panel", "oracle": "The phone starts empty on every storefront and is marked invalid when empty, inputs expose the four autofill tokens, and the modal opens even when its configured body is empty."}],
+        "markets": "All 11 storefronts show the same empty phone field; the dialling-code default was struck from the criteria on 18 Nov 2026.",
         "security": "The page collects first name, last name, email, and phone through the existing send path; no new storage is added.",
-        "sources": [{"section": "4", "note": "Contact component and dialling-code module"}, {"section": "6", "note": "Eleven-storefront prefixes"}]
+        "sources": [{"section": "4", "note": "Contact component"}, {"section": "6", "note": "Eleven-storefront blast radius"}]
       }
     },
     {
@@ -51,10 +50,10 @@
         ],
         "snippets": [],
         "contracts": ["Use getElementScrollPosition for the first invalid field.", "Terms are required; marketing consent remains optional."],
-        "dependencies": ["BS-3812 provides market labels and UK-English reader fallbacks."],
+        "dependencies": ["BS-3812#C5 provides only crmSignup; labels and errors are code text."],
         "decisions": [{"id":"send-button-wiring","status":"settled","summary":"BS-3801#C1 keeps the Send Request button (#test-ride-submit, type=button) as the last child of the page root, so its click calls the contact section's submit handler through a component ref. Moving the button into the section would break that contract."},{"id":"send-button-state","status":"settled","summary":"Decided by developer in grill, 18 Nov 2026 (D1): BS-3801#C1 gives this story the Send Request state. The button keeps its normal enabled style, so a tap on an incomplete form highlights every field and scrolls, and it is disabled only while a request is in flight. The prototype v1.8 greyed-out look is not built."}],
         "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "Terms unticked or other fields invalid", "oracle": "All invalid fields are marked, the first is the scroll target, and neither send method runs."},{"specFile":"pages/TestRide/TestRide.spec.ts","scenario":"Send Request state (D1)","oracle":"On an empty form #test-ride-submit has no disabled attribute and a click reaches the section handler; while the loading flag is true it has the disabled attribute."}],
-        "markets": "Validation behaviour is common to all 11 storefronts; labels and phone error copy are market-configured with local UK-English fallback.",
+        "markets": "Validation behaviour is common to all 11 storefronts; labels and phone error are code text; only the terms sentence (crmSignup) is market-configured with a code fallback.",
         "security": "Invalid PII remains in the form and is not sent, logged, or added to Google Tag Manager.",
         "sources": [{"section": "4", "note": "Contact validation behaviour"}, {"section": "9", "note": "Invalid-submit verifier cases"}]
       }
@@ -156,7 +155,7 @@
       "id": "step-1-build-contact-section",
       "number": 1,
       "title": "Build the contact and consent section",
-      "outcome": "The page renders autofill-ready contact fields, storefront phone prefixes, a required terms panel, optional marketing consent, and complete invalid-submit feedback.",
+      "outcome": "The page renders autofill-ready contact fields, a required phone, a required terms panel, optional marketing consent, and complete invalid-submit feedback.",
       "status": "depends_on",
       "runtimeNodeIds": ["customer-enters-contact-details", "send-validates-every-field"],
       "roles": ["overview", "product", "developer", "qa", "risks"],
@@ -165,15 +164,14 @@
         "files": [
           {"path": "pages/TestRide/TestRide.vue", "change": "modify", "detail": "Mount the contact section in the request-page layout."},
           {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue", "change": "create", "detail": "Implement fields, terms modal, validation, scrolling, and send orchestration."},
-          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "change": "create", "detail": "Cover prefixes, terms, invalid scrolling, autofill, empty content, and valid send."},
-          {"path": "components/brompton/molecules/TestRideRequestContact/diallingCodes.ts", "change": "create", "detail": "Provide the fixed ISO-country telephone prefixes."}
+          {"path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "change": "create", "detail": "Cover the empty required phone, terms, invalid scrolling, autofill, empty content, and valid send."}
         ],
         "snippets": [],
         "contracts": ["Reuse SfModal, vee-validate, getElementScrollPosition, and the shared marketing label.", "Do not alter BS-3802 or BS-3803 controls."],
         "dependencies": ["BS-3801", "BS-3802", "BS-3803", "BS-3812"],
-        "decisions": [{"id": "legal-empty-body", "status": "settled", "summary": "The terms panel may open empty until Legal publishes termsSheetBody."}],
-        "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "All contact-section behaviours from section 9", "oracle": "Prefixes, autofill, terms, invalid scrolling, no-send, and valid-send behaviour match the final requirements."}],
-        "markets": "Verify all fixed prefixes; UK and Global both use +44.",
+        "decisions": [{"id": "legal-empty-body", "status": "settled", "summary": "The terms panel may open empty until Product and Asitha add a body field and Legal publishes the text."}],
+        "tests": [{"specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts", "scenario": "All contact-section behaviours from section 9", "oracle": "Empty required phone, autofill, terms, invalid scrolling, no-send, and valid-send behaviour match the final requirements."}],
+        "markets": "Verify the phone field is empty and required on every storefront.",
         "security": "Form errors and missing copy logs must not contain field values or PII.",
         "sources": [{"section": "4", "note": "UI files and contracts"}, {"section": "9", "note": "Contact component verifier cases"}]
       }
