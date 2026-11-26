@@ -1,0 +1,390 @@
+<title>Alokai Exit Decisions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout concept: one decision column. Questions first, then the picture of what each answer unlocks, then the evidence. */
+:root{
+  --bg:#f3f6f9; --surface:#ffffff; --fg:#14212e; --muted:#4f6070; --line:#d5dde5;
+  --accent:#1c4f8f; --accent-bg:#e4edf8;
+  --ok:#1b7a4b; --ok-bg:#e1f3ea;
+  --warn:#9a6200; --warn-bg:#fbefd4;
+  --bad:#b3322a; --bad-bg:#fbe5e3;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-head:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1822; --surface:#16222f; --fg:#e6edf4; --muted:#9db0c2; --line:#2a3a4a;
+    --accent:#7db0ee; --accent-bg:#1b2f47;
+    --ok:#5fcf97; --ok-bg:#16332a;
+    --warn:#efb64d; --warn-bg:#3a2d12;
+    --bad:#ff8f86; --bad-bg:#3d1c1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1822; --surface:#16222f; --fg:#e6edf4; --muted:#9db0c2; --line:#2a3a4a;
+  --accent:#7db0ee; --accent-bg:#1b2f47;
+  --ok:#5fcf97; --ok-bg:#16332a;
+  --warn:#efb64d; --warn-bg:#3a2d12;
+  --bad:#ff8f86; --bad-bg:#3d1c1a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.6;margin:0;
+  padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+h1,h2,h3{font-family:var(--font-head);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(2rem,5vw,3rem);font-weight:700;letter-spacing:-0.01em}
+h2{font-size:1.5rem;font-weight:600}
+h3{font-size:1.05rem;font-weight:600}
+p{margin:0}
+.eyebrow{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+.lede{font-size:1.15rem;max-width:62ch;color:var(--muted)}
+.sec{display:flex;flex-direction:column;gap:16px}
+.sec > p.intro{max-width:66ch;color:var(--muted)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card p,.card li{min-width:0}
+.pill{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 10px;border-radius:99px;width:fit-content}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill.info{background:var(--accent-bg);color:var(--accent)}
+blockquote{margin:0;padding:10px 14px;background:var(--accent-bg);border-radius:6px;font-size:.95rem}
+.blocks{font-size:.92rem;color:var(--muted)}
+.blocks strong{color:var(--fg)}
+.terms{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.term{border-left:3px solid var(--accent);padding:2px 0 2px 12px;font-size:.92rem}
+.term b{display:block;font-family:var(--font-head)}
+.term span{color:var(--muted)}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+figcaption{font-size:.9rem;color:var(--muted);margin-top:10px;max-width:70ch}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;min-width:640px;width:100%;height:auto}
+svg text{fill:currentColor;font-family:var(--font-body)}
+svg .h{font-weight:600;font-size:14px}
+svg .s{font-size:12px}
+svg .m{font-size:11px;fill:var(--muted)}
+svg .line{stroke:currentColor;stroke-width:1.5;fill:none}
+svg .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+svg .bx-q{fill:var(--accent-bg);stroke:var(--accent);stroke-width:1.5}
+svg .bx-ok{fill:var(--ok-bg);stroke:var(--ok);stroke-width:1.5}
+svg .bx-warn{fill:var(--warn-bg);stroke:var(--warn);stroke-width:1.5}
+svg .bx-bad{fill:var(--bad-bg);stroke:var(--bad);stroke-width:1.5}
+svg .bx-shared{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
+svg .bar-a{fill:var(--ok)}
+svg .bar-a2{fill:var(--ok);opacity:.35}
+svg .bar-b{fill:var(--accent)}
+svg .bar-b2{fill:var(--accent);opacity:.35}
+svg .after{fill:var(--bad-bg)}
+svg .v-warn{stroke:var(--warn);stroke-width:2;stroke-dasharray:5 4}
+svg .v-bad{stroke:var(--bad);stroke-width:2}
+svg .v-now{stroke:var(--muted);stroke-width:1.5}
+svg .tick{stroke:var(--line);stroke-width:1}
+svg .t-warn{fill:var(--warn);font-weight:600;font-size:12px}
+svg .t-bad{fill:var(--bad);font-weight:600;font-size:12px}
+svg .arrow-fill{fill:currentColor}
+.opt h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.92rem}
+dt{color:var(--muted)}
+dd{margin:0;min-width:0}
+ul.clean{margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:6px;font-size:.95rem}
+.cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.cols h3{font-size:1rem}
+.cols .card.read{border-top:4px solid var(--ok)}
+.cols .card.est{border-top:4px solid var(--accent)}
+.cols .card.unk{border-top:4px solid var(--warn)}
+.note{font-size:.88rem;color:var(--muted);max-width:70ch}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:520px){ dl{grid-template-columns:1fr} dt{margin-top:6px} }
+</style>
+
+<main>
+
+<header class="sec">
+  <p class="eyebrow">Brompton online shop · prepared 20 November 2026</p>
+  <h1>Alokai Exit Decisions</h1>
+  <p class="lede">Brompton pays Alokai £32,000 a year to host its online shop. This page shows the choices for leaving, the questions to put to Brompton today, and what each answer blocks.</p>
+</header>
+
+<section class="sec" aria-labelledby="terms-h">
+  <h2 id="terms-h">The terms, in plain words</h2>
+  <div class="terms">
+    <div class="term"><b>Alokai</b><span>The company that sells the software the Brompton shop is built on. It was called Vue Storefront before.</span></div>
+    <div class="term"><b>Alokai Cloud</b><span>Alokai's hosting service. Its £32,000-a-year subscription runs from April 2026 to March 2027.</span></div>
+    <div class="term"><b>The paid theme</b><span>A ready-made shop starter that Alokai sells. Brompton's shop began as a copy in October 2022. About one tenth of today's production code still comes from it.</span></div>
+    <div class="term"><b>BigCommerce</b><span>The platform that holds Brompton's products, carts, customers and orders.</span></div>
+    <div class="term"><b>Clean-room rewrite</b><span>Rewriting Alokai's paid BigCommerce connection from BigCommerce's public documents, without copying Alokai's code.</span></div>
+    <div class="term"><b>Nuxt 2 and Nuxt 4</b><span>The framework the shop pages are built with. Nuxt 2 has had no security fixes since June 2024. Nuxt 4 is the current version.</span></div>
+    <div class="term"><b>Azure</b><span>Microsoft's cloud, where Brompton would run the shop itself instead of using Alokai Cloud.</span></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="q-h">
+  <h2 id="q-h">Questions for Brompton today</h2>
+  <p class="intro">Brompton's Chief Technology Officer has sent only one page of the Alokai contract so far. These questions ask about Brompton's own risk and money, so answering them means checking the contract without us asking to see it.</p>
+  <div class="grid">
+    <article class="card">
+      <span class="pill info">Question 1</span>
+      <h3>Theme code after the contract ends</h3>
+      <blockquote>Our storefront still contains code that began as Alokai's paid theme. After Brompton's Alokai Cloud contract ends in March 2027, will Alokai let us keep using and changing that code, or would that go against the contract? Or is that still unclear?</blockquote>
+      <p class="blocks"><strong>What it blocks:</strong> the choice between Option A and Option B. A yes means about 10 to 14 weeks. A no means a rebuild of five months or more, which misses March.</p>
+    </article>
+    <article class="card">
+      <span class="pill warn">Question 2</span>
+      <h3>When the contract ends, and the date to cancel it</h3>
+      <blockquote>(a) When exactly does Brompton's contract with Alokai for Alokai Cloud (the £32,000-a-year subscription) end?<br>(b) By what date does Brompton have to tell Alokai that it will not renew that contract, and how must it be done? Has anyone told them yet?</blockquote>
+      <p class="blocks"><strong>What it blocks:</strong> the renewal decision. Alokai's terms renew the contract for 12 months unless three months' written notice is given, and email does not count. If the date has passed, Brompton is probably committed to another £32,000.</p>
+    </article>
+    <article class="card">
+      <span class="pill info">Question 3</span>
+      <h3>A safety net</h3>
+      <blockquote>If we can't be ready by 31 March, would Brompton be willing to ask Alokai for a short extension, or for a licence-only arrangement without the cloud hosting?</blockquote>
+      <p class="blocks"><strong>What it blocks:</strong> Option B only. It matters when the answer to question 1 is no, because it is the one way to cover the gap.</p>
+    </article>
+    <article class="card">
+      <span class="pill">Optional</span>
+      <h3>The rest of clause 2.2</h3>
+      <blockquote>The page you sent us ends after (d) with the word "or". What does the next restriction say?</blockquote>
+      <p class="blocks"><strong>What it blocks:</strong> nothing directly. A further rule could affect what we may build or host, and the next page may help answer question 1.</p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="flow-h">
+  <h2 id="flow-h">How the answer picks the path</h2>
+  <p class="intro">Question 1 is the only answer that changes what we build. Whatever it says, three pieces of work are needed and can start now.</p>
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 760 390" role="img" aria-label="Brompton's answer on theme code leads to Option A if yes, to asking Alokai in writing if unsure, and to Option B if no. Three pieces of shared work are needed on every branch.">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" class="arrow-fill"/>
+          </marker>
+        </defs>
+        <rect class="bx-q" x="10" y="115" width="170" height="90" rx="8"/>
+        <text class="h" x="95" y="147" text-anchor="middle">Brompton's answer</text>
+        <text class="s" x="95" y="167" text-anchor="middle">to question 1:</text>
+        <text class="s" x="95" y="185" text-anchor="middle">the paid theme code</text>
+
+        <path class="line" d="M180 160 H215"/>
+        <path class="line" d="M215 50 V270"/>
+        <path class="line" d="M215 50 H398" marker-end="url(#arr)"/>
+        <path class="line" d="M215 160 H398" marker-end="url(#arr)"/>
+        <path class="line" d="M215 270 H398" marker-end="url(#arr)"/>
+        <text class="s" x="225" y="42">Yes: keep and change it</text>
+        <text class="s" x="225" y="152">Not sure yet</text>
+        <text class="s" x="225" y="262">No: it must go</text>
+
+        <rect class="bx-ok" x="400" y="10" width="350" height="80" rx="8"/>
+        <text class="h" x="416" y="38">Option A: host the current shop ourselves</text>
+        <text class="s" x="416" y="60">10 to 14 weeks, 2 to 3 engineers.</text>
+        <text class="s" x="416" y="78">Can finish before 31 March 2027.</text>
+
+        <rect class="bx-warn" x="400" y="120" width="350" height="80" rx="8"/>
+        <text class="h" x="416" y="148">Ask Alokai in writing</text>
+        <text class="s" x="416" y="170">Start the shared work meanwhile.</text>
+        <text class="s" x="416" y="188">Decide when the answer arrives.</text>
+
+        <rect class="bx-bad" x="400" y="230" width="350" height="80" rx="8"/>
+        <text class="h" x="416" y="258">Option B: rebuild on Nuxt 4</text>
+        <text class="s" x="416" y="280">5 to 8 months, 3 to 4 engineers.</text>
+        <text class="s" x="416" y="298">Misses March, so it needs a bridge from Alokai.</text>
+
+        <rect class="bx-shared" x="10" y="332" width="740" height="50" rx="8"/>
+        <text class="h" x="26" y="353">Needed on every branch, starts now</text>
+        <text class="s" x="26" y="371">Rewrite the BigCommerce connection · set up Azure · replace the Alokai credentials</text>
+      </svg>
+    </div>
+    <figcaption>Option A is the only path that fits before 31 March 2027. It stands only if the contract confirms that Brompton may keep and change the theme code.</figcaption>
+  </figure>
+</section>
+
+<section class="sec" aria-labelledby="time-h">
+  <h2 id="time-h">Does it fit before 31 March 2027?</h2>
+  <p class="intro">Both bars start in early December. The solid part is the shorter estimate and the pale part runs to the longer one. The red band is after the contract ends.</p>
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 820 215" role="img" aria-label="Timeline from 20 November 2026 to September 2027. Option A, 10 to 14 weeks from early December, ends before the contract ends on 31 March 2027. Option B, 5 to 8 months, ends between May and August 2027, after the contract has ended. The notice deadline is about 31 December 2026.">
+        <rect class="after" x="392" y="30" width="366" height="150"/>
+        <g class="tick">
+          <line x1="152" y1="30" x2="152" y2="180"/>
+          <line x1="214" y1="30" x2="214" y2="180"/>
+          <line x1="276" y1="30" x2="276" y2="180"/>
+          <line x1="332" y1="30" x2="332" y2="180"/>
+          <line x1="394" y1="30" x2="394" y2="180"/>
+          <line x1="454" y1="30" x2="454" y2="180"/>
+          <line x1="516" y1="30" x2="516" y2="180"/>
+          <line x1="576" y1="30" x2="576" y2="180"/>
+          <line x1="638" y1="30" x2="638" y2="180"/>
+          <line x1="700" y1="30" x2="700" y2="180"/>
+        </g>
+        <line class="v-now" x1="130" y1="30" x2="130" y2="180"/>
+        <line class="v-warn" x1="212" y1="30" x2="212" y2="180"/>
+        <line class="v-bad" x1="392" y1="30" x2="392" y2="180"/>
+        <text class="s" x="130" y="20" text-anchor="start">Today, 20 Nov</text>
+        <text class="t-warn" x="218" y="20">Notice deadline, about 31 Dec</text>
+        <text class="t-bad" x="398" y="20">31 Mar 2027: contract ends</text>
+
+        <text class="h" x="152" y="60">Option A: host the current shop ourselves</text>
+        <rect class="bar-a" x="152" y="68" width="140" height="26" rx="4"/>
+        <rect class="bar-a2" x="292" y="68" width="56" height="26" rx="4"/>
+        <text class="s" x="358" y="86">10 to 14 weeks, done by early March at the latest</text>
+
+        <text class="h" x="152" y="120">Option B: rebuild on Nuxt 4</text>
+        <rect class="bar-b" x="152" y="128" width="302" height="26" rx="4"/>
+        <rect class="bar-b2" x="454" y="128" width="184" height="26" rx="4"/>
+        <text class="s" x="648" y="146">5 to 8 months</text>
+        <text class="t-bad" x="400" y="172">Contract has ended: a bridge from Alokai is needed</text>
+
+        <line class="line" x1="130" y1="180" x2="758" y2="180"/>
+        <g class="m" text-anchor="middle">
+          <text x="152" y="198">Dec</text><text x="214" y="198">Jan</text><text x="276" y="198">Feb</text><text x="332" y="198">Mar</text>
+          <text x="394" y="198">Apr</text><text x="454" y="198">May</text><text x="516" y="198">Jun</text><text x="576" y="198">Jul</text>
+          <text x="638" y="198">Aug</text><text x="700" y="198">Sep</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>These are the solution architect's estimates, based on code measurements and a three-method prototype. They are not a formal plan. Option B is the weakest estimate: 83 files use a component library that has no version for the newer framework.</figcaption>
+  </figure>
+</section>
+
+<section class="sec" aria-labelledby="opt-h">
+  <h2 id="opt-h">The options side by side</h2>
+  <div class="grid">
+    <article class="card opt">
+      <h3>Renew Alokai Cloud <span class="pill info">Baseline</span></h3>
+      <dl>
+        <dt>What happens</dt><dd>Nothing changes.</dd>
+        <dt>Cost</dt><dd>About £32,000 a year.</dd>
+        <dt>Time</dt><dd>None.</dd>
+        <dt>Depends on</dt><dd>Nothing.</dd>
+        <dt>Main risk</dt><dd>The shop stays on Nuxt 2, which has had no security fixes since June 2024. Moving to Alokai's current stack would be a separate project.</dd>
+      </dl>
+    </article>
+    <article class="card opt">
+      <h3>Option A: host the current shop <span class="pill ok">Fits March</span></h3>
+      <dl>
+        <dt>What happens</dt><dd>Rewrite Alokai's paid BigCommerce connection, replace its types and helpers, and set up Azure.</dd>
+        <dt>Time</dt><dd>10 to 14 weeks, 2 to 3 engineers. Needs to start by early December.</dd>
+        <dt>Depends on</dt><dd>A yes to question 1.</dd>
+        <dt>Main risk</dt><dd>The shop stays on Nuxt 2 while it handles customer logins and card payments. A framework upgrade is still owed in 2027.</dd>
+      </dl>
+    </article>
+    <article class="card opt">
+      <h3>Option B: rebuild on Nuxt 4 <span class="pill bad">Misses March</span></h3>
+      <dl>
+        <dt>What happens</dt><dd>Everything in Option A, plus moving the pages and components to the current framework. The theme code is rewritten on the way.</dd>
+        <dt>Time</dt><dd>5 to 8 months, 3 to 4 engineers.</dd>
+        <dt>Depends on</dt><dd>A bridge from Alokai after 31 March 2027.</dd>
+        <dt>Main risk</dt><dd>The estimate is a rough order of magnitude. A one to two week trial on one page flow would size it properly.</dd>
+      </dl>
+    </article>
+    <article class="card opt">
+      <h3>Option C: rewrite on Catalyst <span class="pill bad">Misses March</span></h3>
+      <dl>
+        <dt>What happens</dt><dd>A new shop on BigCommerce's own storefront, Catalyst, built with React.</dd>
+        <dt>Time</dt><dd>6 to 12 months.</dd>
+        <dt>Depends on</dt><dd>A decision to move the team from Vue to React.</dd>
+        <dt>Main risk</dt><dd>The biggest change, and most of the BigCommerce connection work cannot be reused. Only worth it if React is a goal in itself.</dd>
+      </dl>
+    </article>
+  </div>
+  <p class="note">Hosting on Azure is estimated at £6,000 to £13,000 a year against £32,000, but it has not been priced in the Azure calculator. Brompton would also take over the firewall, attack protection, patching and on-call that Alokai Cloud covers today.</p>
+</section>
+
+<section class="sec" aria-labelledby="ans-h">
+  <h2 id="ans-h">What each answer to question 1 means</h2>
+  <div class="grid">
+    <article class="card">
+      <span class="pill ok">Yes, keep it</span>
+      <h3>Go with Option A</h3>
+      <ul class="clean">
+        <li>Get the yes in writing from Alokai or from the contract. Brompton is not the one who grants the licence.</li>
+        <li>Keep Alokai's notices in the code until it is rewritten (clause 2.2(b)).</li>
+        <li>Check that an agency or hosting provider may run the shop for Brompton (clause 2.2(a)).</li>
+      </ul>
+      <p class="blocks"><strong>Risk:</strong> ten weeks of work built on an answer nobody has confirmed with Alokai.</p>
+    </article>
+    <article class="card">
+      <span class="pill bad">No, it must go</span>
+      <h3>Go with Option B and a bridge</h3>
+      <ul class="clean">
+        <li>Rewrite the 123 theme files on Nuxt 4, not on the old framework.</li>
+        <li>Ask Alokai for a short extension or a licence-only deal before the deadline.</li>
+        <li>Run the one to two week sizing trial on one page flow first.</li>
+      </ul>
+      <p class="blocks"><strong>Risk:</strong> Alokai knows Brompton has few alternatives, so the bridge could cost another £32,000, or Brompton runs the old code unlicensed after March.</p>
+    </article>
+    <article class="card">
+      <span class="pill warn">Not sure (most likely)</span>
+      <h3>Ask Alokai in writing</h3>
+      <ul class="clean">
+        <li>Use the draft wording in the handoff. Brompton's legal team should review it first.</li>
+        <li>Start the shared work now.</li>
+        <li>Asking tells Alokai that Brompton is considering leaving, so Brompton chooses when.</li>
+      </ul>
+      <p class="blocks"><strong>Risk:</strong> waiting. If the notice date is about 31 December and the answer comes in January, the renewal is already decided.</p>
+    </article>
+    <article class="card">
+      <span class="pill info">Yes, with conditions</span>
+      <h3>Follow the conditions, then re-check</h3>
+      <ul class="clean">
+        <li>Write each condition into the plan, for example keeping notices or limiting who may run the shop.</li>
+        <li>Check each one against the effort estimate for Option A.</li>
+      </ul>
+      <p class="blocks"><strong>Risk:</strong> a condition could add work or make Option A unusable.</p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="now-h">
+  <h2 id="now-h">Work that can start now</h2>
+  <p class="intro">Every option needs these, so none of it waits for Brompton's answers.</p>
+  <div class="grid">
+    <article class="card"><h3>Rewrite the BigCommerce connection</h3><p>26 of 29 methods remain. Three are done in an uncommitted prototype that matched the original exactly on a sandbox store.</p><p class="blocks"><strong>Effort:</strong> 3 to 4 engineer-weeks, plus 1 to 2 weeks of testing.</p></article>
+    <article class="card"><h3>Set up Azure</h3><p>Two apps, a secrets store, monitoring, a container registry, a firewall layer in front, and build and deploy pipelines.</p><p class="blocks"><strong>Effort:</strong> 2 to 3 weeks.</p></article>
+    <article class="card"><h3>Replace credentials</h3><p>The Alokai package registry login sits in <code>.npmrc</code> in git history. Production secrets are baked into container images on Alokai's registry.</p><p class="blocks"><strong>Effort:</strong> small, but urgent.</p></article>
+    <article class="card"><h3>Clean up and price</h3><p>Delete the leftover files that break <code>yarn build</code>, and price Azure properly.</p></article>
+  </div>
+  <p class="note"><strong>Open before the 26 methods are written:</strong> who writes them. Alokai's package was read in January 2026 and used as a black box in October 2026. Legal has not ruled on either, so the writers should be people who have not studied that package.</p>
+</section>
+
+<section class="sec" aria-labelledby="know-h">
+  <h2 id="know-h">What we know and what we don't</h2>
+  <div class="cols">
+    <article class="card read">
+      <h3>Read in Brompton's own files</h3>
+      <ul class="clean">
+        <li>Alokai grants use of Alokai Cloud "during the term" and no right to its object code or source code (licence file, line 9).</li>
+        <li>The contract renews for 12 months unless three months' written notice is given. Email does not count (lines 79 and 85).</li>
+        <li>Polish law applies, with Warsaw courts (line 111).</li>
+        <li>Clause 2.2 bans reverse engineering, and bans removing Alokai's notices (screenshot from the Chief Technology Officer).</li>
+      </ul>
+    </article>
+    <article class="card est">
+      <h3>Estimates from the architect's handoff</h3>
+      <ul class="clean">
+        <li>The theme code is about 6,900 production lines in 123 files, about 10% of production code.</li>
+        <li>Effort for Options A, B and C, and the Azure cost range.</li>
+        <li>These come from code measurements as of 28 October 2026, not from a formal plan.</li>
+      </ul>
+    </article>
+    <article class="card unk">
+      <h3>Not known yet</h3>
+      <ul class="clean">
+        <li>The contract end date and the order form, which can override the licence file.</li>
+        <li>What the next restriction after clause 2.2(d) says.</li>
+        <li>Whether theme rights survive the end of the contract.</li>
+        <li>Legal's view on the January and October work.</li>
+      </ul>
+    </article>
+  </div>
+  <p class="note">This page is not legal advice. Sources: the licence file in <code>brompton-vsf/LICENSE</code> and the handoff folder <code>.scratch/work/alokai-handoff-2026-11-16</code>.</p>
+</section>
+
+</main>
