@@ -8,7 +8,9 @@ verifiedOn: 2026-10-27
 status: current
 tickets:
   - "[[BS-1461]]"
+  - "[[BS-3801]]"
   - "[[BS-3811]]"
+  - "[[BS-3622]]"
 systems:
   - "[[Algolia]]"
   - "[[BigCommerce]]"
@@ -37,7 +39,7 @@ The layout folder has two files, `layouts/default.vue` and `layouts/error.vue`. 
 
 ## Banners that already exist
 
-No Vue file hardcodes a test-ride black bar, and none links to `/find-a-store/test-ride`. That path is not a route.
+No Vue file hardcodes a test-ride black bar, and none links to `/find-a-store/test-ride`. That path is not a route on `dev`. BS-3801's PR #1830 (open on 2026-11-25, `brompton-vsf` @ `7bb3969e`) registers it and reuses the `PageHero` organism there with a picture from the `testRideFormConfig` config group instead of a CMS page component ([book-a-test-ride.md](book-a-test-ride.md), 2026-11-25 stow note).
 
 - **USP banner** (`components/cms/page/USPBanner.vue` mapped as `vuestorefront:USPBannerMain` in `RenderContent.vue:54`). The molecule `components/brompton/molecules/USPBanner/USPBanner.vue` is a normal-flow bar. Background colour comes from the CMS document (`USPBanner.vue` passes `backgroundColour`). It is not `position: fixed`. Links are CMS link objects, not a test-ride URL in code.
 - **PLP hero** (`components/cms/page/BannerPLP.vue`, molecule `components/brompton/molecules/BannerPLP`). Image and heading props only. No test-ride link in the component.
@@ -72,6 +74,8 @@ Cookiebot is not a Vue component. End-to-end helpers look for `#CybotCookiebotDi
 
 `CountrySelector` sits in the header (`components/brompton/organisms/Header/Header.vue:38`). Its modal uses `z-index: 2` (`CountrySelector.scss:15-16`). It is a manual storefront list, not an IP lookup. The CMS sticky banner and the product sticky bar also use `z-index: 2`. Nothing in the layout coordinates those layers.
 
+> [!contradicted] Since BS-3622 (brompton-vsf #1815 and #1826) the country selector is a 15rem dropdown panel under the flag, not an `SfBottomModal`, and it no longer covers the viewport; its `z-index: 2` is now at `CountrySelector.scss:37` on `origin/dev` @ `7d296d1e`. See [country-selector.md](country-selector.md). (2026-11-26)
+
 ## Engage weblayer startup and visit memory
 
 Bloomreach Engage is the marketing system (also called Exponea in the code) that can inject a banner, called a weblayer, without a Vue component. `app.html:6-15` loads that snippet on every page and lists `showWebLayer` and `reloadWebLayers` on `window.exponea`. The page config sets `experimental.non_personalized_weblayers: true` (`app.html:8-11`), and the snippet then calls `_preInitialize` before `exponea.start()`.
@@ -89,6 +93,9 @@ These layers cover the bottom of the viewport when they are open:
 - The mobile menu is `position: fixed` on all four edges, `z-index: 1` (`HeaderMenu.scss:8-19`), and it shows when `isMobileMenuOpen` is true (`HeaderMenu.vue:13`).
 - The product-list filter sheet is `position: fixed; top: 0; height: 100vh; z-index: 5` (`FacetsSidebar.scss:1-8`). A `bottom: 0` rule for `facets-sidebar__content__results-button` (`FacetsSidebar.scss:62-66`) is not used by `FacetsSidebar.vue`.
 - The country picker is an `SfBottomModal`. The open flag is `isCountrySelectorModalOpen`, and it starts `false` (`useUiState/index.ts:8` and `:79-84`). The flag button is the only opener (`CountrySelector.vue:16-19` and `:76-78`).
+
+  > [!contradicted] Since BS-3622 (brompton-vsf #1815 and #1826) the country selector is a 15rem dropdown panel under the flag, not an `SfBottomModal`, and it no longer covers the viewport; its `z-index: 2` is now at `CountrySelector.scss:37` on `origin/dev` @ `7d296d1e`. See [country-selector.md](country-selector.md). (2026-11-26)
+
 - On a small screen the store-finder test-ride form and the store contact form are `position: fixed` from the header to the bottom of the viewport, `z-index: 2` (`StoreFinderBTRF.scss:4-16`, `StoreFinderCF.scss:4-16`).
 
 The header is `position: sticky; top: 0; z-index: 3` (`Header.scss:1-7`). The product-list mobile toolbar sticks to the top, `z-index: 2` (`Category.scss:180-187`).

@@ -9,6 +9,7 @@ verifiedCommit:
 verifiedOn: 2026-11-10
 status: current
 tickets:
+  - "[[BS-3622]]"
   - "[[BS-1461]]"
   - "[[BS-3798]]"
   - "[[BS-3799]]"
@@ -24,6 +25,7 @@ tickets:
   - "[[BS-3811]]"
   - "[[BS-3812]]"
   - "[[BS-3813]]"
+  - "[[BS-3901]]"
 systems:
   - "[[BigCommerce]]"
   - "[[Bloomreach CMS]]"
@@ -172,9 +174,11 @@ The shop email is not a `mailto` link. A non-empty `emailAddress` shows Contact 
 
 A successful Book a Test Ride submit closes the overlay when `error.sendBookTestRideEmail` is still null (`StoreFinderBTRF.vue:231-255`). `closeHandler` only clears the fields and calls `hideBookTestRideForm` (`StoreFinderBTRF.vue:171-184`). The repository has no confirmation panel and no "Request sent" or "Test ride requested" string.
 
-`SfBottomModal` from `@storefront-ui/vue` is used by the country picker (`components/brompton/organisms/CountrySelector/CountrySelector.vue:16-51`). `Header.vue:38` mounts that picker, and `layouts/default.vue:4` mounts the header on the default layout. `isBookTestRideFormOpen` is a field on the module-level `reactive` object in `useUiState` (`composables/useUiState/index.ts:4-21` and `:97-99`). A full page load starts with it closed. A client-side route change keeps the object. Leaving the details panel sets the flag back to false (`StoreFinderDetails.vue:152-155`).
+`SfBottomModal` from `@storefront-ui/vue` was used by the country picker (`components/brompton/organisms/CountrySelector/CountrySelector.vue:16-51` at `0a068e28`). `Header.vue:38` mounts that picker, and `layouts/default.vue:4` mounts the header on the default layout. `isBookTestRideFormOpen` is a field on the module-level `reactive` object in `useUiState` (`composables/useUiState/index.ts:4-21` and `:97-99`). A full page load starts with it closed. A client-side route change keeps the object. Leaving the details panel sets the flag back to false (`StoreFinderDetails.vue:152-155`).
 
 The installed sheet component is `@storefront-ui/vue@0.13.6`, which depends on `@storefront-ui/shared@0.13.5` (`yarn.lock:3034-3046`, `node_modules/@storefront-ui/vue/package.json`). Its props are `isOpen`, `title`, and `transition` (`node_modules/@storefront-ui/vue/src/components/molecules/SfBottomModal/SfBottomModal.vue:54-67`). There is no `visible`, `persistent`, or height prop. The overlay click and the Escape key call `close()`, which only emits `click:close` (`SfBottomModal.vue:3-7` and `:82-88`). The country picker binds `:is-open`, fills the `title` slot, and listens for `@click:close` (`CountrySelector.vue:16-23` and `:56`). It leaves the default close slots in place: a cross icon on desktop and a Cancel button on mobile (`SfBottomModal.vue:23-39`, shown by `SfBottomModal.scss:53-68`). On a small screen the picker root is `max-height: 100%` and `overflow-y: auto`. From 1024px it sets `--bottom-modal-height: 100vh` (`CountrySelector.scss:15-25`). The library applies that variable as the container height only inside `for-desktop` (`SfBottomModal.scss:32-33`).
+
+> [!contradicted] The country picker no longer uses `SfBottomModal`: since BS-3622 (brompton-vsf #1815) it renders its own dropdown panel, so this paragraph describes the library, not a live caller in the picker (`CountrySelector.vue:25-50` on `origin/dev` @ `7d296d1e`). See [country-selector.md](country-selector.md). (2026-11-26)
 
 `composables/useUiState/` contains `index.ts` and `types/index.ts` only. No spec imports `layouts/default.vue`. `StoreFinderBTRF.spec.ts:18-29` replaces `useUiState` with a mock. Its `beforeEach` resets that mock flag (`:88-89`). It does not reset the real module-level `reactive` object. `composables/useTestRideCopy` does not exist on this commit. No Vue, TypeScript, or JavaScript file contains `Request sent`, `Test ride requested`, or `mailto:`.
 
@@ -295,6 +299,69 @@ BS-3799 and BS-3813 are now on `dev`. PR #1816 (`f7091394`) merged the participa
 Settled by Jira edit history: Kamil Stepien removed AC4 (country-wide "no participating stores in this market") on 3 Nov 2026, struck in David Tidy's 2026-11-03 AC edit. The 600-mile expanded search is superseded. The market-availability function and any Randem market query are not built. The 300-mile request, the failure state, and the message render stay with BS-3803 and BS-3812. No caller exists yet, so no page changes on this commit.
 
 Placement lesson: the first version was a loose file `useStoreFinder/getParticipatingTestRideStores.ts`, because the spec's "leave unchanged" list named `helpers/index.ts` as a whole file. It was moved into `helpers/index.ts` (a new export, no existing export changed). Pure helpers always go in `helpers/index.ts`. Mutation probes: dropping `item?.` or `?? []` or replacing the check with `true` each fail a test. The old `!!item?.locationInformation &&` guard is an equivalent mutant.
+
+### 2026-11-25 stow note (BS-3801, PR #1830 open, `feature/BS-3801-test-ride-page-shell` @ `7bb3969e`)
+
+Everything in this note is on the BS-3801 branch, which PR #1830 proposes to `dev`. On `origin/dev` @ `d2a7a8fb` the statements above still hold: there is no `/find-a-store/test-ride` route. Re-check `origin/dev` before citing this note as shipped. BS-3901's wide layout is a separate commit (`12b0d47e`) on its own branch and PR #1831, stacked on this one.
+
+**The request page.** `brompton-vsf` @ `7bb3969e` — `nuxt.config.js:251-255` pushes a sibling route `{ name: 'test-ride-request', path: '/find-a-store/test-ride' }` that renders `pages/TestRide/TestRide.vue`, inside the same `NUXT_ENV_STORE_FINDER_ENABLED === 'true'` block as Find a Store and before `sortRoutes`. It is a sibling, not a child, because no page has a `<router-view>` (see [find-a-store.md](find-a-store.md) §7). Registering it takes the path away from the catch-all, so the Bloomreach content pages that a live check on 18 Nov 2026 found at this address in UK, US, DE, FR, NL, IT, ES and JP stop showing once it ships. The developer decided that replacement needs no PO question and tells the market editors before release (BS-3801 grill D8).
+
+The page (`pages/TestRide/TestRide.vue:1-30` @ `7bb3969e`) is one column at every width: an optional `PageHero` banner, an `h1` heading, an intro, three empty sections (`#test-ride-model`, `#test-ride-closest-store` holding the empty `#test-ride-map` region, `#test-ride-contact`), and a Send Request `button` with `type="button"` and no handler. It mounts no `<br-component>`, so the page content ends on that button and the shared layout footer follows. It does not call `useStoreFinder`, so `sf_results` stays the Find a Store list, and it pushes no analytics. BS-3802, BS-3803 and BS-3804 fill the three sections, and BS-3804 owns the greyed-out Send Request look. `useMeta` sets the tab title to the heading (`:59`), and the empty `head: {}` option (`:44`) is what lets `useMeta` work in a `defineComponent` page.
+
+**The `testRideFormConfig` group.** Bloomreach CMS editors built this field group in the per-market `vue-storefront/config` document under BS-3812, which shipped no website code. BS-3801 wired it by the house pattern every earlier group used: the interface `VueStorefrontTestRideFormConfigBR` and an optional root key (`types/bloomreach/VueStorefrontConfigBR.ts:125-144`, `:156`), a `null`-initialised Pinia field (`stores/bloomreachVsfConfig.ts`), a guarded `load()` assignment (`composables/useBloomreachVsfConfig/index.ts:71-82`), and the shared mock. The page reads six fields through `storeToRefs` and a computed `copy` object (`TestRide.vue:48-55`):
+
+| Page text | Field | Code fallback |
+| :--- | :--- | :--- |
+| Heading and tab title | `inlineCardHeading` | Try a Brompton |
+| Intro | `inlineCardBody` | Submit this form and the store will contact you to schedule an appointment. |
+| Model section heading | `heading` | Which model(s) do you want to try? |
+| Store section heading | `storeHeading` | Select your closest store |
+| Contact section heading | `contactHeading` | Your contact details |
+| Button label | `sendRequestLabel` | Send Request |
+
+> [!unverified] The developer still has to confirm with Asitha Navaratne that the "Inline Card" fields mean this page's heading and intro rather than the article card's. If they mean the article card, only those two bindings move, per BS-3801 brief Bucket A (2026-11-25)
+
+> [!unverified] `storeHeading`, `contactHeading`, `sendRequestLabel` and `heroImage` were agreed with Asitha on 22 Nov 2026 but the code comment at `VueStorefrontConfigBR.ts:139` says they are not in Bloomreach yet; the CMS was not re-read for this note (2026-11-25)
+
+A blank or missing field shows its fallback and writes no log, and a market without the group (all except the US test channel on 22 Nov 2026) shows only the code sentences. That follows the house pattern for config groups (inline fallback, no log) and is recorded under the per-channel config rule in [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 7. Later stories that read this group (BS-3802, BS-3804, BS-3807) reuse the interface and write their own fallbacks. All six fields bind as `{{ }}` text, never `v-html`.
+
+Two fields take a different path through `load()`. `heroImage` is copied as given, skipping the shared `sanitizeHtmlValue`, because that sanitizer turns `&` in an image address into `&amp;`. `whatToExpectItems` (the rich-text list BS-3807 shows) gets its own `sanitizeHtml` call with the shared tags plus `ul` and `li` (`index.ts:73-81`), because `sanitizeHtmlValue` (`:10-19`) keeps only `b`, `i`, `em`, `strong` and `a` and would flatten the list (grill D10). `sanitizeHtmlValue` itself is unchanged.
+
+**The banner.** `PageHero` (`components/brompton/organisms/PageHero/PageHero.vue`) mounts only when `getImageUrlFromBR(heroImage)` returns a URL (`TestRide.vue:3-9`, `:56`), because an empty banner is a tall blank block. The same picture and alt text fill both the phone and wide slots. The page does not pass `image-high-fetch-priority`, so both images get `loading="lazy"` (`PageHero.vue:17-18`, `:26-27`) even though the banner is at the top of the page. The senior review (N8) handed that to BS-3901.
+
+**Styles.** The page root has no margin, so the banner runs edge to edge. The heading, intro and sections take the page gutter as side padding (`--brom-page-gutter`, `--brom-page-gutter-lg` from 1024px), and Send Request is narrowed by the gutter instead, because padding on a button widens it (`pages/TestRide/TestRide.scss:5-15`, `:39-47`).
+
+**Delivery lesson.** BS-3901's wide layout was first built in the same uncommitted tree, which broke BS-3801's one-column QA item. The senior review blocked it, the developer chose to split, and each story now ships its own commit and PR. Two stories that share one page file get one branch each, the second cut from the first story's commit.
+
+### 2026-11-26 stow note (BS-3801 phone fix pass, BS-3901 desktop layout; `feature/BS-3901-test-ride-desktop-layout` @ `dd5532ba`)
+
+This note adds to and corrects the 25 Nov note above. Every line below was read with `git show dd5532ba:<path>`. That commit contains BS-3801 @ `aa6f7a5c`, which contains `origin/dev` @ `5ab9b7b6`. `origin/dev` has no `pages/TestRide/` yet: BS-3801's PR #1830 is `OPEN` (base `dev`) and BS-3901's #1831 is stacked on it. Re-check `origin/dev` before citing any of this as shipped.
+
+> [!unverified] Everything in this note sits on unmerged branches (#1830, #1831), not on `origin/dev` @ `5ab9b7b6`. Re-read the cited lines after #1830 merges (2026-11-26)
+
+**Corrections to the 25 Nov note.** The page now passes `image-high-fetch-priority` to `PageHero` (`brompton-vsf` @ `dd5532ba` — `pages/TestRide/TestRide.vue:9`), so both banner pictures load with `fetchpriority="high"` and no `loading="lazy"` (`PageHero.vue:17-18`, `:26-27`). The `load()` assignment is now `composables/useBloomreachVsfConfig/index.ts:72-83`, and the inner `whatToExpectItems &&` guard is gone (see below). BS-3901's wide layout is still its own commit `12b0d47e`; the branch head is `dd5532ba`.
+
+**Below 1024px (BS-3801 prototype smoke fix pass, 26 Nov).** Three rules in `pages/TestRide/TestRide.scss` follow prototype v1.8 (indicative). Each sits inside `for-mobile`, so nothing changes from 1024px.
+- **Centred 600px column** (`TestRide.scss:5-9`): the page root gets `width: 100%`, `max-width: 600px` and `margin: 0 auto`. `width: 100%` is needed because the root's parent in `layouts/default.vue` is a flex column, where `margin: auto` alone shrinks the root to its content (503px at 768px in the browser check). On windows up to 600px the column is the window, so the banner still runs edge to edge. There is no margin outside the block, so from 1024px the banner still spans the window.
+- **16:10 banner** (`:11-16`): `::v-deep .page-hero { min-height: 0; aspect-ratio: 16 / 10 }`. A plain scoped `.page-hero` never matches, because PageHero's root element carries only PageHero's own scope id (checked in the browser). The deep selector compiles to `.test-ride[data-v] .page-hero` and outranks PageHero's own `min-height: 80vh` (`PageHero.scss:9`). The phone picture is absolutely positioned with `object-fit: cover` (`PageHero.scss:13-30`), so it fills the box.
+- **Square map outside the gutter** (`:95-100`): `#test-ride-map` gets `width: auto`, `margin: 0 calc(-1 * var(--brom-page-gutter))`, `min-height: 0` and `aspect-ratio: 1 / 1`, so it cancels the section's 16px side padding and is as wide as the column.
+- Nothing scales below 390px, although prototype v1.8's `fit()` zooms (smoke A5, "Leave fixed", BS-3801 grill).
+
+**The `whatToExpectItems` guard.** `load()` runs on every page from `layouts/default.vue`, and only the US test channel has the `testRideFormConfig` group in the CMS (22 Nov). So the outer guard stays for good: `!document.testRideFormConfig ? null : {...}` (`index.ts:72`). The inner `whatToExpectItems &&` guard (with the optional mark on the type and the test that covered a group without the field) was dropped after Asitha Navaratne's review comment on #1831, because that field feeds BS-3807's confirmation list and is always filled where the group exists, and the other config groups carry no checks either. Accepted risk: if an editor publishes the group without that field, `load()` throws on that channel, logs one error per page render (`index.ts:84-91`), and the page shows the English fallbacks. Source: `.scratch/work/_discussions/2026-11-25-bs-3901-asitha-review-comment/notes.md` Q2 and Q3.
+
+**Send Request look (BS-3801 grill D11 and D13, review B1).** The button is Brompton Blue `#002FA7`, defined once as `--test-ride-submit-blue` on its own rule (`TestRide.scss:103-131`), with white uppercase text. Hover keeps the shared `sf-button` light grey drop shadow and the blue background and text. Press (`:active`) is flat `#002FA7` through the `background` shorthand, which clears the shared gradient so no ripple plays on release, with `--button-text-decoration: none`, so no underline. The phone tap highlight is left alone. The developer decided this on 25 Nov, beyond both options the review offered (`review-findings.md` B1). The shared button's own hover and press rules are at `node_modules/@storefront-ui/shared/styles/components/atoms/SfButton.scss:60-70`, cited from the spec and not re-read for this note.
+
+**From 1024px (BS-3901).** Rules are in `TestRide.scss` and `TestRide.vue` @ `dd5532ba`, inside `for-desktop`.
+- **1400px band** (`scss:36-45`): the heading, intro and each `test-ride__band` section take `width: 100%`, `max-width: calc(1400px + 2 * var(--brom-page-gutter-lg))` and automatic side margins. The 32px gutter padding sits outside the 1400px content cap. The banner is outside the band and keeps the full window width. The heading and intro join the band through the selector list, not a class, so BS-3801's page tests are unchanged (BS-3901 D6).
+- **Store row** (`vue:18-21`, `scss:53-72`): `.test-ride__store-row` holds `#test-ride-map` first in the DOM and an empty `#test-ride-store-cards` second. From 1024px the row is flex with a `--brom-spacer-lg` gap, both cells are `flex: 1 1 0; min-width: 0`, and `order: -1` moves the cards left. Below 1024px the map sits above the card cell. From 1024px the DOM order (map, cards) differs from the screen order (cards, map), which BS-3803 must settle when it fills the cell (WCAG 1.3.2 and 2.4.3).
+- **45rem contact column** (`vue:23`, `scss:47-51`): `#test-ride-contact` carries `test-ride__band--narrow`, with 45rem of content, the gutter outside it, centred (D5).
+- **Send Request cap** (`scss:127-130`): the button has no band class. Its own rule gives `width: calc(100% - 2 * var(--brom-page-gutter-lg))` and `max-width: 45rem`, so it lines up with the contact content (D7).
+- **PageHero eager prop** (`vue:9`): both banner pictures become eager, so the hidden one competes with the visible one. The spec accepts that.
+- **Contracts**: BS-3901#C1 (the store row, consumed by BS-3803) and BS-3901#C2 (contact and Send Request width, consumed by BS-3804), rows C1 and C2 in `.scratch/work/BS-3901/agent-tech-spec.md`. BS-3803 binds its map to `#test-ride-map` and its cards to `#test-ride-store-cards`. BS-3804 lays its fields out inside the 45rem column and sets no width of its own.
+- **Not built**: the prototype's desktop summary box. The developer is raising it with the PO as a possible separate story after BS-3803 (BS-3901 D1 and D4).
+
+**Browser-check traps.** In the browser pane the pixel ratio is 1.5, so "1023px" matches neither breakpoint; check at 1022px for the phone layout and 1024px for the desktop one. At 1024px `.header__icons` runs to 1174px and the page scrolls sideways, on this page and on `/find-a-store` alike. That predates both stories and neither fixes it. On 26 Nov (US shop, `us.localhost:3000`) the 1022, 1024, 1280 and 1600px measurements in `.scratch/work/BS-3901/pr-and-qa-handover.md` matched the CSS; the banner was not seen because no `heroImage` is filled in the CMS.
+
 ## Refinement precedents from the BS-3798 epic
 
 These are Jira facts from the BS-3798 epic, not code claims. They moved here on 2026-10-28 from rule `02`, `.cursor/agents/ba-refinement-analyst.md`, and `/bearings`, which now describe the pattern without names. Re-check the ticket's current Jira history before reusing any of them.

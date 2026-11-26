@@ -9,6 +9,7 @@ status: current
 tickets:
   - "[[BS-1461]]"
   - "[[BS-3800]]"
+  - "[[BS-3801]]"
 systems:
   - "[[Adyen]]"
   - "[[BigCommerce]]"
@@ -99,6 +100,8 @@ Directories under `composables/` on this commit:
 `useAdyen`, `useArticles`, `useAuthRedirect`, `useBackInStock`, `useBikeRegistration`, `useBloomreach`, `useBloomreachVsfConfig`, `useBrand`, `useCart`, `useCategory`, `useChannel`, `useConfiguration`, `useCurrency`, `useCustomSSRRef`, `useExponea`, `useExponeaStartup`, `useFacetsState`, `useFilters`, `useFromText`, `useGTM`, `useGuestWishlist`, `useHostedCheckout`, `useHreflang`, `useInventoryCheck`, `useLogger`, `useMedia`, `useNorthbeamPixel`, `useOrder`, `useOrderProducts`, `usePlpMerchandising`, `useProduct`, `useRandem`, `useResetPassword`, `useReview`, `useSearch`, `useStoreFinder`, `useSubscription`, `useUiHelpers`, `useUiState`, `useUser`, `useUserShipping`, `useVerification`, `useWishlist`.
 
 `useBloomreachVsfConfig` loads the Bloomreach document whose identifier is `vue-storefront/config`, using the current channel's `brChannel` (`composables/useBloomreachVsfConfig/index.ts:23-35`).
+
+Each settings group in that document is wired in the same PR as the feature that shows it: an interface in `types/bloomreach/VueStorefrontConfigBR.ts`, a field on the `bloomreachVsfConfig` Pinia store, a `storeToRefs` entry and a `load()` assignment, a mock in `tests/__mocks__/bloomreachVsfConfig.mock.ts`, and an inline fallback in the component that reads it, with no shared reader and no log (BS-498, BS-1134, BS-1367, BS-1519). BS-3801's PR #1830 (open on 2026-11-25) adds the tenth group, `testRideFormConfig`, this way (`composables/useBloomreachVsfConfig/index.ts:71-82` @ `7bb3969e`); see [book-a-test-ride.md](../domain/book-a-test-ride.md).
 
 `useRandem` calls Randem with `baseURL` `NUXT_ENV_RANDEM_RETAIL_API_URL` and header `x-randem-application-id` from `NUXT_ENV_RANDEM_RETAIL_API_KEY` (`composables/useRandem/index.ts:9-17`). `findNearestStores` is `GET /distance/nearby` (`composables/useRandem/index.ts:81-87`). `findStoreByLocationId` is `GET /location/:id` (`composables/useRandem/index.ts:96-101`).
 
