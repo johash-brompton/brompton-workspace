@@ -2,9 +2,9 @@
   "version": 2,
   "ticketId": "BS-3901",
   "title": "Wide layout for the test-ride request page",
-  "summary": "From 1024 pixels the request page shows one full-width hero and a centred form, with shop cards on the left of the map in two equal columns.",
+  "summary": "From 1024 pixels the request page keeps the hero full width and loading first, centres the form with 1400 pixels of content and BS-3801's gutter outside it, puts the shop cards left of the map in equal columns, and centres contact details and Send Request at 45rem.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7 (re-verified 2026-11-12; first pass b2a1d1b6, layout files unchanged)",
+  "verifiedCommit": "brompton-vsf origin/dev @ 5ab9b7b6 (fetched 2026-11-25); feature/BS-3901-test-ride-desktop-layout @ dd5532ba (reviewed against feature/BS-3801-test-ride-page-shell @ aa6f7a5c)",
   "estimate": {
     "total": 1.5,
     "tier": "S"
@@ -16,21 +16,21 @@
       "outcome": "A customer in a market with participating stores opens /find-a-store/test-ride on a window at least 1024 pixels wide.",
       "order": 1,
       "category": "customer",
-      "status": "depends_on",
+      "status": "ready",
       "roles": [
         "overview",
         "product",
         "qa"
       ],
       "evidence": {
-        "narrative": "The wide row is the 27 October acceptance criteria. The page shell that answers this address is BS-3801, so the layout waits for that file.",
+        "narrative": "The side-by-side store and map is David Tidy's 27 October criteria. BS-3801 committed the page in 7bb3969e and its brand styles in be19b298, and this branch merges them at 1d4a19bb.",
         "files": [],
         "snippets": [],
         "contracts": [
-          "The path is /find-a-store/test-ride on every storefront host."
+          "The path is /find-a-store/test-ride on all 11 storefronts, with no language prefix."
         ],
         "dependencies": [
-          "BS-3801 creates the page, the route, and the stacked phone column."
+          "BS-3801's page and route (BS-3801#C1, BS-3801#C2), committed in 7bb3969e and be19b298 and not yet on dev."
         ],
         "decisions": [
           {
@@ -40,12 +40,12 @@
           }
         ],
         "tests": [],
-        "markets": "Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, the United Kingdom, and the United States share this path. The picture and the sentences still come from each channel.",
+        "markets": "Every storefront gets the same layout; markets differ only in the picture and wording BS-3801 reads.",
         "security": "Opening the page collects no name, email, or phone.",
         "sources": [
           {
             "section": "1",
-            "note": "Customer outcome on a wide window"
+            "note": "Customer outcome"
           },
           {
             "section": "6",
@@ -55,193 +55,195 @@
       }
     },
     {
-      "id": "phone-shell-serves-the-address",
-      "title": "Phone page shell serves the request address",
-      "outcome": "BS-3801 has drawn the banner, the sections, and Send Request. This story edits that page and stops when the file is missing.",
+      "id": "bs3801-shell-renders-the-page",
+      "title": "BS-3801 page renders hero, copy and four blocks",
+      "outcome": "BS-3801 renders the hero when a picture is set, then the heading, intro, model, closest store with its map box, contact details, and Send Request, with no root margin and the page gutter as padding.",
       "order": 2,
       "category": "application",
-      "status": "depends_on",
+      "status": "ready",
       "roles": [
         "overview",
         "developer",
         "risks"
       ],
       "evidence": {
-        "narrative": "pages/TestRide/TestRide.vue is absent on origin/dev @ 5c262cf7. The route, the settings group, and the UK English sentences stay with BS-3801. This story does not call Randem Retail and does not call Salesforce.",
+        "narrative": "This story consumes the page shell, brand text styles, Send Request hover and press rules, and hero picture rule as BS-3801 committed them in 7bb3969e and be19b298. The root carries no margin, so the hero runs edge to edge, and every element is border-box, so a cap on a padded element counts its padding.",
         "files": [
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Exists only after BS-3801. This story adds the band class, the store row, and the wide image binding."
+            "detail": "Created by BS-3801; this story adds classes and the store row."
           }
         ],
         "snippets": [],
         "contracts": [
-          "Do not call useStoreFinder.",
-          "Do not mount StoreFinderMap, StoreFinderBTRF, or ProductStickyBar.",
-          "Randem Retail remains the dealer directory.",
-          "Salesforce is not read or written from this page."
+          "BS-3801#C1: page root order, Send Request last with type button in #002FA7 (base, hover with shared shadow, flat press), brand text styles, no root margin, gutter as side padding (16px, 32px from 1024px).",
+          "BS-3801#C3: one heroImage fills both banner slots; no URL mounts no banner."
         ],
         "dependencies": [
-          "Stop if pages/TestRide/TestRide.vue does not exist."
+          "BS-3801's commits 7bb3969e and be19b298, merged into feature/BS-3901-test-ride-desktop-layout (12b0d47e) at 1d4a19bb."
         ],
         "decisions": [],
-        "tests": [
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Read the page module imports.",
-            "oracle": "The page does not import useStoreFinder, StoreFinderMap, StoreFinderBTRF, StoreFinder.vue, or sendBookTestRideEmail."
-          }
-        ],
+        "tests": [],
         "markets": "",
-        "security": "The page pushes no Google Tag Manager dataLayer event and does not copy the overlay payload that contains hashed contact details.",
+        "security": "No analytics event on this page.",
         "sources": [
           {
             "section": "4",
-            "note": "Files this story may edit"
+            "note": "Consumed contracts"
           },
           {
             "section": "5",
-            "note": "BS-3801 is the prerequisite"
+            "note": "BS-3801 dependency"
           }
         ]
       }
     },
     {
-      "id": "banner-shows-wide-picture",
-      "title": "Banner shows the one hero picture across the page",
-      "outcome": "The picture already stored for the phone banner is also passed into the wide slot, so from 1024 pixels the hero runs the full width of the page.",
+      "id": "hero-keeps-full-width",
+      "title": "Hero spans the window and loads first",
+      "outcome": "The hero stays outside the band, so its picture spans the window from edge to edge, and it loads with high priority because it is the image above the fold. With no picture filled there is no hero at any width.",
       "order": 3,
-      "category": "interface",
-      "status": "depends_on",
+      "category": "result",
+      "status": "ready",
       "roles": [
         "overview",
         "product",
-        "developer",
         "qa"
       ],
       "evidence": {
-        "narrative": "Bloomreach settings keep one hero picture. An empty string draws no image, which is why the phone story left the wide slot blank. Filling that slot with the same address shows the picture on a wide window and keeps the phone picture below 1024 pixels.",
+        "narrative": "The banner belongs to BS-3801, which reads the picture from the Bloomreach settings group and gives the root no margin. This story leaves it without the band class and passes PageHero's existing image-high-fetch-priority prop (review N8, decided by developer, 23 Nov 2026).",
         "files": [
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Pass the getImageUrlFromBR URL to desktopImage as well as mobileImage, and the getImageAltFromBR alt to desktopImageAlt as well as mobileImageAlt. Add test-ride__band to the h1, the intro, and the four section nodes."
+            "detail": "Pass image-high-fetch-priority to PageHero in lines 3 to 9."
           }
         ],
-        "snippets": [
-          {
-            "id": "page-hero-wide-slot",
-            "kind": "verified",
-            "language": "vue",
-            "title": "Wide banner image renders only when desktopImage is set",
-            "code": "      <nuxt-img\n        v-if=\"desktopImage\"\n        :src=\"desktopImage\"\n        :alt=\"desktopImageAlt\"\n        class=\"page-hero__desktop-img desktop-only\"\n        :fetchpriority=\"imageHighFetchPriority ? 'high' : null\"\n        :loading=\"!imageHighFetchPriority ? 'lazy' : null\"\n      />",
-            "sourceSection": "4"
-          }
-        ],
+        "snippets": [],
         "contracts": [
-          "One heroImage field. No heroImageDesktop key and no second error log.",
-          "The banner stays outside test-ride__band.",
-          "PageHero.vue and PageHero.scss stay unchanged."
+          "BS-3801#C3"
         ],
         "dependencies": [
-          "BS-3801#C3 stores testRideConfig.heroImage (ImageBR) and owns the missing-picture log."
+          "Asitha adds the heroImage field and an editor fills it before QA can see a hero."
         ],
         "decisions": [
           {
-            "id": "one-hero-picture",
+            "id": "q6-n8-hero-priority",
             "status": "settled",
-            "summary": "The criteria name one hero image, so the wide slot reuses that picture."
+            "summary": "Decided by developer, 2026-11-23 (review Q6, N8): the banner loads with high fetch priority."
           }
         ],
         "tests": [
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with testRideConfig.heroImage as an ImageBR with URL https://cdn.example/wide-hero.jpg and alt Folding bike.",
-            "oracle": "The wide image and the phone image both use that src and that alt, and the hero is outside the form band."
+            "scenario": "T3: mount with a filled heroImage.",
+            "oracle": "PageHero's root has no band class."
           },
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with testRideConfig set to null.",
-            "oracle": "Neither banner image renders, and the error log does not gain a second picture key."
+            "scenario": "T5: mount with a filled heroImage.",
+            "oracle": "Both hero images have fetchpriority high and no loading attribute."
+          },
+          {
+            "specFile": "manual",
+            "scenario": "Browser at 1024 and 1280 pixels with a filled heroImage.",
+            "oracle": "The banner's left edge is at x=0 and its width equals the window width."
           }
         ],
-        "markets": "A channel with an empty picture shows the heading and no image at either width.",
-        "security": "The banner receives no link, so the existing click handler does not push a new event.",
+        "markets": "A market with no picture filled shows the heading first.",
+        "security": "",
         "sources": [
           {
-            "section": "4",
-            "note": "Banner image contract"
+            "section": "2",
+            "note": "Banner invariant"
           },
           {
             "section": "7",
-            "note": "One picture in the settings group"
+            "note": "Hero field"
           }
         ]
       }
     },
     {
-      "id": "form-caps-at-1400",
-      "title": "Form stays centred and stops at 1400 pixels",
-      "outcome": "Model, Closest store, contact details, and Send Request sit in a centred band no wider than 1400 pixels. The hero is outside that band.",
+      "id": "band-centres-form-at-1400",
+      "title": "Form band centres 1400 pixels of content",
+      "outcome": "From 1024 pixels the heading, intro, model section, and closest store sit in one centred band whose content is at most 1400 pixels wide, with the 32 pixel gutter outside that content.",
       "order": 4,
       "category": "interface",
-      "status": "depends_on",
+      "status": "ready",
       "roles": [
         "overview",
-        "product",
         "developer",
         "qa"
       ],
       "evidence": {
-        "narrative": "The linked prototype centres the form at 1400 pixels and lets the hero run the width of the page. The band class carries that cap from 1024 pixels. Contact details use the full band because the prototype summary column is not in the criteria.",
+        "narrative": "The three sections get the band class; Send Request does not. The heading and intro join the same rule by selector, because a second class on them would break BS-3801's first page test (D6). The cap is calc(1400px + 2 * var(--brom-page-gutter-lg)) because border-box counts BS-3801's gutter padding inside max-width (review Q3, decided by developer, 23 Nov 2026). The band needs width 100% because the page root is a flex column.",
         "files": [
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Add test-ride__band to the model section, the Closest store section, the contact section, and Send Request."
+            "detail": "Add test-ride__band to the three sections; the heading, intro and Send Request keep their classes."
           },
           {
             "path": "pages/TestRide/TestRide.scss",
             "change": "modify",
-            "detail": "Cap the band at 1400 pixels and centre it from the desktop breakpoint."
+            "detail": "After &__heading, one band rule inside for-desktop for &__heading, &__intro and &__band: width 100%, the calc cap, automatic side margins."
           }
         ],
         "snippets": [],
-        "contracts": [
-          "Send Request stays the last child of the page root and keeps type button.",
-          "The request summary beside the contact details is not built."
-        ],
+        "contracts": [],
         "dependencies": [],
         "decisions": [
           {
-            "id": "summary-column-out",
+            "id": "d6-heading-intro-by-selector",
             "status": "settled",
-            "summary": "The prototype summary beside the contact details is not in the 09:09 criteria, so those fields use the full form width."
+            "summary": "Decided by developer, 2026-11-22 (D6, \"Stylesheet selector\"): the heading and intro join the band through the stylesheet selector list, not a class, so BS-3801's P1 stays unchanged."
+          },
+          {
+            "id": "q3-cap-and-gutter",
+            "status": "settled",
+            "summary": "Decided by developer, 2026-11-23 (review Q3): keep the page-local 1400px content cap from the 1.8 design, with the 32px gutter padding outside it."
           }
         ],
-        "tests": [],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "T2: mount the page.",
+            "oracle": "The three sections carry test-ride__band and Send Request does not."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S5: read the stylesheet as text.",
+            "oracle": "The selector list of the rule holding max-width: calc(1400px contains &__heading, &__intro and &__band."
+          },
+          {
+            "specFile": "manual",
+            "scenario": "Browser at 1280 and 1600 pixels.",
+            "oracle": "Content runs the window width less two 32px gutters at 1280, and is 1400 pixels wide and centred at 1600."
+          }
+        ],
         "markets": "",
         "security": "",
         "sources": [
           {
             "section": "3",
-            "note": "1400 pixel cap from the prototype"
+            "note": "Chosen approach"
           },
           {
-            "section": "4",
-            "note": "Band class"
+            "section": "9",
+            "note": "T2, S2 and S5"
           }
         ]
       }
     },
     {
       "id": "cards-sit-left-of-map",
-      "title": "Shop cards sit on the left of the map",
-      "outcome": "From 1024 pixels the Closest store area is two equal columns. The shop cards sit on the left and the map sits on the right, at the same height.",
+      "title": "Shop cards sit left of the map in equal columns",
+      "outcome": "From 1024 pixels the store row puts the card cell on the left and the map box on the right, each half the band.",
       "order": 5,
       "category": "interface",
-      "status": "depends_on",
+      "status": "ready",
       "roles": [
         "overview",
         "product",
@@ -249,114 +251,48 @@
         "qa"
       ],
       "evidence": {
-        "narrative": "The markup keeps the map before the card slot, matching the prototype. From 1024 pixels the cards use order -1 so they sit on the left. Both columns flex equally. Find a Store 25rem list stays on Find a Store. The four-card map height stays with BS-3803.",
+        "narrative": "The map box keeps its id so BS-3803 can bind its map. The card cell is empty until BS-3803 mounts the store list in it. From 1024 pixels the screen shows the cards first while the DOM keeps the map first; BS-3803 settles the reading order (review N4). The row takes the flex default for align-items (review N2).",
         "files": [
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Place test-ride-map and then test-ride-store-cards inside the store row. Move TestRideStoreList into the card slot if BS-3803 has already mounted it."
+            "detail": "Wrap the map box in the store row and add the empty card cell after it."
           },
           {
             "path": "pages/TestRide/TestRide.scss",
             "change": "modify",
-            "detail": "From 1024 pixels the row is horizontal, the children share the width, and the card slot moves left."
-          }
-        ],
-        "snippets": [
-          {
-            "id": "closest-store-row",
-            "kind": "proposed",
-            "language": "vue",
-            "title": "Map first, cards second, inside the Closest store section",
-            "code": "<section id=\"test-ride-closest-store\" class=\"test-ride__band\">\n  <!-- section heading stays here, outside the row -->\n  <div class=\"test-ride__store-row\">\n    <div id=\"test-ride-map\"></div>\n    <div id=\"test-ride-store-cards\" class=\"test-ride__store-cards\"></div>\n  </div>\n</section>",
-            "sourceSection": "4"
-          },
-          {
-            "id": "desktop-row-rules",
-            "kind": "proposed",
-            "language": "scss",
-            "title": "Centred 1400 pixel band and equal columns from 1024 pixels",
-            "code": ".test-ride__band {\n  @include for-desktop {\n    max-width: 1400px;\n    margin-left: auto;\n    margin-right: auto;\n  }\n}\n\n.test-ride__store-row {\n  display: flex;\n  flex-direction: column;\n\n  @include for-desktop {\n    flex-direction: row;\n    align-items: stretch;\n    gap: var(--brom-spacer-lg);\n  }\n\n  > * {\n    @include for-desktop {\n      flex: 1 1 0;\n      min-width: 0;\n    }\n  }\n}\n\n.test-ride__store-cards {\n  @include for-desktop {\n    order: -1;\n  }\n}",
-            "sourceSection": "4"
-          }
-        ],
-        "contracts": [
-          "Section heading stays outside the row.",
-          "Do not set height 300px.",
-          "Do not copy the 25rem finder column.",
-          "BS-3803 fills the card slot and keeps the map id."
-        ],
-        "dependencies": [
-          "BS-3803 later mounts the list inside test-ride-store-cards and its map on test-ride-map."
-        ],
-        "decisions": [
-          {
-            "id": "equal-columns",
-            "status": "settled",
-            "summary": "The prototype equal-column rule wins over the 236 pixel column, and Find a Store keeps its own 25rem list."
-          }
-        ],
-        "tests": [
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount the page shell and inspect the Closest store section.",
-            "oracle": "The map node precedes the card slot inside the row. Model, contact, and Send Request sit outside the row, carry the band class, and Send Request is the last child of the page root."
-          },
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Read pages/TestRide/TestRide.scss as text.",
-            "oracle": "The stylesheet contains the desktop row, the 1400 pixel cap, equal flex, order -1, and the spacer gap, and it does not contain 25rem or height 300px."
-          }
-        ],
-        "markets": "The row uses the same 1024 pixel switch on every shop.",
-        "security": "",
-        "sources": [
-          {
-            "section": "3",
-            "note": "Prototype column order"
-          },
-          {
-            "section": "4",
-            "note": "Row markup and stylesheet"
-          }
-        ]
-      }
-    },
-    {
-      "id": "narrow-window-keeps-the-column",
-      "title": "Narrow window keeps the map above the cards",
-      "outcome": "Below 1024 pixels the store row stays a column, the map stays above the shop cards, and the banner shows the phone picture.",
-      "order": 6,
-      "category": "result",
-      "status": "depends_on",
-      "roles": [
-        "overview",
-        "product",
-        "qa"
-      ],
-      "evidence": {
-        "narrative": "The row defaults to a column, and the card order rule lives only inside the desktop breakpoint. Jest does not apply that breakpoint, so a person checks 1023 pixels in a browser.",
-        "files": [
-          {
-            "path": "pages/TestRide/TestRide.scss",
-            "change": "modify",
-            "detail": "Default flex direction is column. The horizontal row and the card order apply only from for-desktop."
+            "detail": "Store row flex rules, equal cells, and order -1 on the card cell inside for-desktop."
           }
         ],
         "snippets": [],
         "contracts": [
-          "No JavaScript breakpoint.",
-          "BS-3801 phone stack stays the column below 1024 pixels."
+          "BS-3901#C1 for BS-3803: map cell first in the markup, cards on the left from 1024 pixels, no map height set here, reading order left to BS-3803."
         ],
         "dependencies": [
-          "BS-3801 owns the stacked order below 1024 pixels."
+          "BS-3803 fills the card cell and the map later."
         ],
-        "decisions": [],
+        "decisions": [
+          {
+            "id": "q4-lock-contract",
+            "status": "settled",
+            "summary": "Decided by developer, 2026-11-23 (review Q4): only display: flex, min-width: 0 and order: -1 are locked by rule-scoped tests; widths go to the manual checklist."
+          }
+        ],
         "tests": [
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Read the stylesheet and confirm the horizontal rules sit inside for-desktop.",
-            "oracle": "The default row direction is column, and order -1 is inside the desktop include."
+            "scenario": "T1: mount the page.",
+            "oracle": "The store row holds exactly the map box and then the card cell with class test-ride__store-cards, below the section heading."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S1 to S3: read each rule's own for-desktop block.",
+            "oracle": "&__store-row has display: flex, &__store-row > * has min-width: 0, &__store-cards has order: -1."
+          },
+          {
+            "specFile": "manual",
+            "scenario": "Browser at 1024 and 1280 pixels.",
+            "oracle": "Cards left, map right, equal widths, 2rem gap."
           }
         ],
         "markets": "",
@@ -364,105 +300,196 @@
         "sources": [
           {
             "section": "4",
-            "note": "Default column and desktop order"
+            "note": "Cross-story contract C1"
           },
           {
             "section": "9",
-            "note": "Browser check at 1023 pixels"
+            "note": "T1 and S1"
           }
         ]
       }
     },
     {
-      "id": "finder-and-store-page-stay",
-      "title": "Find a Store and the store page keep current screens",
-      "outcome": "Book a Test Ride on a store page still opens the overlay, and Find a Store keeps its own list width and its own map.",
+      "id": "contact-centres-in-narrow-column",
+      "title": "Contact details and Send Request centre in a narrow column",
+      "outcome": "From 1024 pixels contact details sit in a centred column with 45rem of content, and Send Request below them is 45rem wide and lines up with it.",
+      "order": 6,
+      "category": "decision",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Product dropped the summary box and the developer chose 45rem (D5). Send Request carries no band class and gets max-width 45rem in its own desktop rule, because the band's width 100% would replace BS-3801's inset width (D7).",
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "Add test-ride__band--narrow to contact details only."
+          },
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "modify",
+            "detail": "Narrow rule inside for-desktop: max-width calc(45rem + 2 * var(--brom-page-gutter-lg)); max-width 45rem in &__submit's desktop block."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-3901#C2 for BS-3804: contact fields lay out inside 45rem of content; Send Request is capped by its own rule."
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d5-contact-width",
+            "status": "settled",
+            "summary": "Decided by developer in grill, 2026-11-22 (D5): from 1024 pixels contact details and Send Request are capped at 45rem and centred; the model and store sections keep the 1400 pixel band."
+          },
+          {
+            "id": "d7-send-request-width",
+            "status": "settled",
+            "summary": "Decided by developer in grill, 2026-11-23 (D7, \"Own rule, no band\"): Send Request drops the band classes and gets max-width 45rem in its own rule."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "T4: mount the page.",
+            "oracle": "Only contact details carry the narrow class; the model section, the store section and Send Request do not."
+          },
+          {
+            "specFile": "manual",
+            "scenario": "Browser at 1280 pixels.",
+            "oracle": "Contact content and Send Request are both 45rem wide and aligned."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Decided by developer in grill, 2026-11-22 (D5)"
+          },
+          {
+            "section": "9",
+            "note": "T4 and S3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "narrow-window-keeps-the-column",
+      "title": "Narrow window keeps the single column",
+      "outcome": "Below 1024 pixels every rule in this story is off, so the page stays one column with the map box above the card cell.",
       "order": 7,
       "category": "result",
       "status": "ready",
       "roles": [
         "overview",
-        "product",
-        "qa",
-        "risks"
+        "qa"
       ],
       "evidence": {
-        "narrative": "This story does not edit the finder stylesheet, the store-page button, or the shared search. The finder list stays 25rem from 1024 pixels and 30rem from 1200 pixels.",
-        "files": [
-          {
-            "path": "pages/StoreFinder/StoreFinder.vue",
-            "change": "unchanged",
-            "detail": "Still the only production caller of useStoreFinder, and still the only mount of StoreFinderBTRF."
-          },
-          {
-            "path": "pages/StoreFinder/StoreFinder.scss",
-            "change": "unchanged",
-            "detail": "The 25rem and 30rem list widths stay on Find a Store."
-          },
-          {
-            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue",
-            "change": "unchanged",
-            "detail": "The test-ride button still opens the overlay on the store page."
-          },
-          {
-            "path": "components/brompton/organisms/PageHero/PageHero.vue",
-            "change": "unchanged",
-            "detail": "The organism still swaps the wide and phone pictures at 1024 pixels for every hero."
-          }
-        ],
+        "narrative": "Every new rule sits inside the for-desktop mixin, and the store row is a plain block below that width.",
+        "files": [],
         "snippets": [],
-        "contracts": [
-          "sf_results stays the Find a Store list.",
-          "Global still hides the search box because commerce is off."
-        ],
+        "contracts": [],
         "dependencies": [],
         "decisions": [],
         "tests": [
           {
+            "specFile": "manual",
+            "scenario": "Browser at 1023 and 1024 pixels.",
+            "oracle": "One column with a 16px gutter at 1023 pixels; the row and the bands appear at 1024 pixels."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "9",
+            "note": "QA smoke breakpoint"
+          }
+        ]
+      }
+    },
+    {
+      "id": "finder-and-store-page-unchanged",
+      "title": "Find a Store and the store page keep their screens",
+      "outcome": "Find a Store keeps its 25rem and 30rem list, the store-page button still opens its overlay, and the request page has no tray or sticky bar.",
+      "order": 8,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "No shared file changes. The stylesheet test fails if Find a Store's widths or the map height are copied in.",
+        "files": [
+          {
+            "path": "pages/StoreFinder/StoreFinder.scss",
+            "change": "unchanged",
+            "detail": "List width 25rem, then 30rem from 1200 pixels."
+          },
+          {
+            "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue",
+            "change": "unchanged",
+            "detail": "Book a Test Ride overlay and its two analytics pushes."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Read the stylesheet as text.",
+            "oracle": "It contains none of 25rem, 30rem, or height: 300px."
+          },
+          {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
-            "scenario": "Render a shop with both test-ride flags true, then with one flag missing.",
-            "oracle": "The Book a Test Ride button is present only when both flags are true."
+            "scenario": "Locking test, unchanged.",
+            "oracle": "Book a Test Ride button and its cta_click then test_ride_cta_click pushes still pass."
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts",
-            "scenario": "Open and close the booking overlay.",
-            "oracle": "Overlay visibility and close actions stay as they are today."
+            "scenario": "Locking test, unchanged.",
+            "oracle": "Overlay visibility and close actions still pass."
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts",
-            "scenario": "Mount the Find a Store map.",
-            "oracle": "The map element id and the constructor stay on the finder."
+            "scenario": "Locking test, unchanged.",
+            "oracle": "The Find a Store map element and constructor still pass."
           },
           {
             "specFile": "components/brompton/organisms/PageHero/PageHero.spec.ts",
-            "scenario": "Mount the shared hero with a mobile button bar.",
-            "oracle": "Heading, marketing text, and the desktop-only controls stay as they are today."
+            "scenario": "Locking test, unchanged.",
+            "oracle": "Heading, marketing text, and desktop-only controls still pass."
           },
           {
             "specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts",
-            "scenario": "Load nearby shops for the active storefront.",
-            "oracle": "The search still uses miles and a 300 mile radius, and the cached response stays on the finder."
-          },
-          {
-            "specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
-            "scenario": "Filter the dealer list and read accreditation.",
-            "oracle": "The dealer-locator filter and the accreditation label stay on their current helper."
+            "scenario": "Locking test, unchanged.",
+            "oracle": "Miles, the 300-mile radius, and the cached nearby response still pass."
           }
         ],
-        "markets": "Global keeps the search box hidden. The other shops keep it. This stylesheet does not change that.",
-        "security": "Dealer email stays off this page. The store-page overlay keeps its existing analytics on that page.",
+        "markets": "",
+        "security": "The page writes no shared store list and pushes no Google Tag Manager event.",
         "sources": [
           {
             "section": "2",
-            "note": "Shared callers that stay put"
+            "note": "Invariants"
           },
           {
             "section": "6",
-            "note": "Locking tests and storefront chrome"
+            "note": "Blast radius"
           },
           {
-            "section": "8",
-            "note": "No new analytics event"
+            "section": "9",
+            "note": "S4 and locking tests"
           }
         ]
       }
@@ -472,7 +499,7 @@
     {
       "id": "open-to-shell",
       "from": "customer-opens-wide-request-page",
-      "to": "phone-shell-serves-the-address",
+      "to": "bs3801-shell-renders-the-page",
       "label": "BS-3801 page answers the address",
       "roles": [
         "overview",
@@ -480,31 +507,30 @@
       ]
     },
     {
-      "id": "shell-to-banner",
-      "from": "phone-shell-serves-the-address",
-      "to": "banner-shows-wide-picture",
-      "label": "Same hero picture fills the wide slot",
-      "roles": [
-        "overview",
-        "product",
-        "developer"
-      ]
-    },
-    {
-      "id": "banner-to-form",
-      "from": "banner-shows-wide-picture",
-      "to": "form-caps-at-1400",
-      "label": "Hero stays outside the centred form",
+      "id": "shell-to-hero",
+      "from": "bs3801-shell-renders-the-page",
+      "to": "hero-keeps-full-width",
+      "label": "Hero runs edge to edge",
       "roles": [
         "overview",
         "product"
       ]
     },
     {
-      "id": "form-to-row",
-      "from": "form-caps-at-1400",
+      "id": "hero-to-band",
+      "from": "hero-keeps-full-width",
+      "to": "band-centres-form-at-1400",
+      "label": "Form starts in the centred band",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "band-to-row",
+      "from": "band-centres-form-at-1400",
       "to": "cards-sit-left-of-map",
-      "label": "Closest store becomes two equal columns",
+      "label": "Closest store splits into two columns",
       "roles": [
         "overview",
         "product",
@@ -512,22 +538,31 @@
       ]
     },
     {
-      "id": "row-to-narrow",
+      "id": "row-to-contact",
       "from": "cards-sit-left-of-map",
+      "to": "contact-centres-in-narrow-column",
+      "label": "Contact details follow in a narrower column",
+      "roles": [
+        "overview",
+        "product"
+      ]
+    },
+    {
+      "id": "contact-to-narrow",
+      "from": "contact-centres-in-narrow-column",
       "to": "narrow-window-keeps-the-column",
-      "label": "Window narrows below 1024 pixels",
+      "label": "Below 1024 pixels the rules switch off",
       "roles": [
         "overview",
         "qa"
       ]
     },
     {
-      "id": "shell-to-finder",
-      "from": "phone-shell-serves-the-address",
-      "to": "finder-and-store-page-stay",
-      "label": "Finder and store page receive no edit",
+      "id": "narrow-to-regression",
+      "from": "narrow-window-keeps-the-column",
+      "to": "finder-and-store-page-unchanged",
+      "label": "Other test-ride screens stay as they are",
       "roles": [
-        "overview",
         "qa",
         "risks"
       ]
@@ -535,214 +570,227 @@
   ],
   "buildSteps": [
     {
-      "id": "step-1-pass-wide-hero-picture",
+      "id": "step-1-add-band-and-store-row",
       "number": 1,
-      "title": "Pass the hero picture into the wide banner slot",
-      "outcome": "The request page passes the stored picture and its alt text into both banner slots and leaves the banner outside the form band.",
-      "status": "depends_on",
+      "title": "Rebuild the band, store row and hero prop",
+      "outcome": "On BS-3801's commit the page gets the band classes, the store row around the map box, the card cell, the hero priority prop, and the wide-window rules for them.",
+      "status": "ready",
       "runtimeNodeIds": [
-        "phone-shell-serves-the-address",
-        "banner-shows-wide-picture"
+        "bs3801-shell-renders-the-page",
+        "hero-keeps-full-width",
+        "band-centres-form-at-1400",
+        "cards-sit-left-of-map",
+        "narrow-window-keeps-the-column"
       ],
       "roles": [
         "overview",
         "developer"
       ],
       "evidence": {
-        "narrative": "Wait until BS-3801 has created the page. Then pass the parsed picture into desktopImage as well as mobileImage. A missing picture still logs the existing key once.",
+        "narrative": "Work on feature/BS-3901-test-ride-desktop-layout (12b0d47e, merged with BS-3801's be19b298 at 1d4a19bb). Keep BS-3801's brand text styles, gutter padding, and Send Request hover and press rules, and place the band rules after &__heading.",
         "files": [
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Bind both image props and both alt props to the picture BS-3801 already parses."
-          }
-        ],
-        "snippets": [
-          {
-            "id": "page-hero-wide-slot-step",
-            "kind": "verified",
-            "language": "vue",
-            "title": "Wide banner image renders only when desktopImage is set",
-            "code": "      <nuxt-img\n        v-if=\"desktopImage\"\n        :src=\"desktopImage\"\n        :alt=\"desktopImageAlt\"\n        class=\"page-hero__desktop-img desktop-only\"\n        :fetchpriority=\"imageHighFetchPriority ? 'high' : null\"\n        :loading=\"!imageHighFetchPriority ? 'lazy' : null\"\n      />",
-            "sourceSection": "4"
-          }
-        ],
-        "contracts": [
-          "No new settings field.",
-          "No banner link props."
-        ],
-        "dependencies": [
-          "BS-3801 must create pages/TestRide/TestRide.vue and read testRideConfig.heroImage (BS-3801#C1, #C3)."
-        ],
-        "decisions": [],
-        "tests": [
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with a populated hero picture.",
-            "oracle": "Wide and phone images share that src and alt, and the hero sits outside the band."
-          },
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Mount with the settings group null.",
-            "oracle": "No banner image renders and no second picture key is logged."
-          }
-        ],
-        "markets": "",
-        "security": "No new Google Tag Manager event.",
-        "sources": [
-          {
-            "section": "4",
-            "note": "Image binding"
-          },
-          {
-            "section": "9",
-            "note": "Wide-image test"
-          }
-        ]
-      }
-    },
-    {
-      "id": "step-2-add-equal-store-row",
-      "number": 2,
-      "title": "Add the equal card and map row",
-      "outcome": "From 1024 pixels the form caps at 1400 pixels and the shop cards sit on the left of the map. Below that width the map stays on top.",
-      "status": "depends_on",
-      "runtimeNodeIds": [
-        "form-caps-at-1400",
-        "cards-sit-left-of-map",
-        "narrow-window-keeps-the-column"
-      ],
-      "roles": [
-        "overview",
-        "developer",
-        "qa"
-      ],
-      "evidence": {
-        "narrative": "Add the band and the store row on the existing page, then add the stylesheet rules. Keep the section heading outside the row. If the store list is already mounted, move it into the card slot.",
-        "files": [
-          {
-            "path": "pages/TestRide/TestRide.vue",
-            "change": "modify",
-            "detail": "Add the band class and the store row around the map and the card slot."
+            "detail": "Band classes on three sections, store row, card cell, image-high-fetch-priority on PageHero."
           },
           {
             "path": "pages/TestRide/TestRide.scss",
             "change": "modify",
-            "detail": "Centre a 1400 pixel band and lay the row out as equal columns from 1024 pixels."
+            "detail": "Band, store row, equal cells, and card order rules inside for-desktop."
           }
         ],
         "snippets": [
           {
-            "id": "closest-store-row-step",
+            "id": "test-ride-band-and-row-markup",
             "kind": "proposed",
             "language": "vue",
-            "title": "Map first, cards second, inside the Closest store section",
-            "code": "<section id=\"test-ride-closest-store\" class=\"test-ride__band\">\n  <!-- section heading stays here, outside the row -->\n  <div class=\"test-ride__store-row\">\n    <div id=\"test-ride-map\"></div>\n    <div id=\"test-ride-store-cards\" class=\"test-ride__store-cards\"></div>\n  </div>\n</section>",
+            "title": "Band classes, store row, card cell and hero prop on the BS-3801 page",
+            "code": "<!-- pages/TestRide/TestRide.vue: what this story adds; everything else is BS-3801#C1 -->\n<PageHero\n  v-if=\"heroImageUrl\"\n  :mobile-image=\"heroImageUrl\"\n  :desktop-image=\"heroImageUrl\"\n  :mobile-image-alt=\"heroImageAlt\"\n  :desktop-image-alt=\"heroImageAlt\"\n  image-high-fetch-priority\n/>\n<h1 class=\"test-ride__heading\">…</h1>   <!-- unchanged: joins the band by selector (D6) -->\n<div class=\"test-ride__intro\">…</div>   <!-- unchanged: joins the band by selector (D6) -->\n<section id=\"test-ride-model\" class=\"test-ride__section test-ride__band\">…</section>\n<section id=\"test-ride-closest-store\" class=\"test-ride__section test-ride__band\">\n  <h2 class=\"test-ride__section-heading\">…</h2>\n  <div class=\"test-ride__store-row\">\n    <div id=\"test-ride-map\" class=\"test-ride__map\" />\n    <div id=\"test-ride-store-cards\" class=\"test-ride__store-cards\" />\n  </div>\n</section>\n<section id=\"test-ride-contact\" class=\"test-ride__section test-ride__band test-ride__band--narrow\">…</section>\n<button id=\"test-ride-submit\" type=\"button\" class=\"sf-button test-ride__submit\">…</button>   <!-- unchanged (D7) -->",
             "sourceSection": "4"
           },
           {
-            "id": "desktop-row-rules-step",
+            "id": "test-ride-wide-layout-rules",
             "kind": "proposed",
             "language": "scss",
-            "title": "Centred 1400 pixel band and equal columns from 1024 pixels",
-            "code": ".test-ride__band {\n  @include for-desktop {\n    max-width: 1400px;\n    margin-left: auto;\n    margin-right: auto;\n  }\n}\n\n.test-ride__store-row {\n  display: flex;\n  flex-direction: column;\n\n  @include for-desktop {\n    flex-direction: row;\n    align-items: stretch;\n    gap: var(--brom-spacer-lg);\n  }\n\n  > * {\n    @include for-desktop {\n      flex: 1 1 0;\n      min-width: 0;\n    }\n  }\n}\n\n.test-ride__store-cards {\n  @include for-desktop {\n    order: -1;\n  }\n}",
+            "title": "Wide-window band, narrow column, store row and Send Request rules",
+            "code": "// pages/TestRide/TestRide.scss, inside .test-ride { … }, after &__heading\n  &__heading,\n  &__intro,\n  &__band {\n    @include for-desktop {\n      width: 100%;\n      max-width: calc(1400px + 2 * var(--brom-page-gutter-lg));\n      margin-left: auto;\n      margin-right: auto;\n    }\n  }\n\n  &__band--narrow {\n    @include for-desktop {\n      max-width: calc(45rem + 2 * var(--brom-page-gutter-lg));\n    }\n  }\n\n  &__store-row {\n    @include for-desktop {\n      display: flex;\n      flex-direction: row;\n      gap: var(--brom-spacer-lg);\n    }\n  }\n\n  &__store-row > * {\n    @include for-desktop {\n      flex: 1 1 0;\n      min-width: 0;\n    }\n  }\n\n  &__store-cards {\n    @include for-desktop {\n      order: -1;\n    }\n  }\n\n// BS-3801's &__submit, desktop block (lines 69-71) gains one line (D7)\n    @include for-desktop {\n      width: calc(100% - 2 * var(--brom-page-gutter-lg));\n      max-width: 45rem;\n    }",
             "sourceSection": "4"
           }
         ],
         "contracts": [
-          "Equal columns. No 25rem finder width. No 300 pixel map height."
+          "BS-3801#C1",
+          "BS-3801#C3",
+          "BS-3901#C1"
         ],
         "dependencies": [
-          "BS-3803 should later render its list inside the card slot."
+          "BS-3801's commits 7bb3969e and be19b298 on this branch (merged at 1d4a19bb)."
         ],
         "decisions": [],
-        "tests": [
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Inspect section order after mount.",
-            "oracle": "Map precedes cards inside the row, and Send Request is the last child of the page root."
-          },
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Read the page stylesheet.",
-            "oracle": "Desktop rules include the cap, the equal columns, and order -1, without the finder width or a 300 pixel map height."
-          }
-        ],
-        "markets": "Same CSS on every storefront.",
+        "tests": [],
+        "markets": "",
         "security": "",
         "sources": [
           {
             "section": "4",
-            "note": "Row markup and stylesheet"
-          },
-          {
-            "section": "9",
-            "note": "DOM and stylesheet tests"
+            "note": "Files and code"
           }
         ]
       }
     },
     {
-      "id": "step-3-lock-the-wide-row",
-      "number": 3,
-      "title": "Lock the wide row in the page spec",
-      "outcome": "The page spec fails while the wide picture is empty or the card slot is missing, then passes when the row and the picture are in place.",
-      "status": "depends_on",
+      "id": "step-2-centre-contact-column",
+      "number": 2,
+      "title": "Centre contact details and Send Request",
+      "outcome": "Contact details carry the narrow class and its rule, and Send Request gets its own 45rem cap, as the developer decided in D5 and D7.",
+      "status": "ready",
       "runtimeNodeIds": [
-        "banner-shows-wide-picture",
-        "cards-sit-left-of-map",
-        "finder-and-store-page-stay"
+        "contact-centres-in-narrow-column"
       ],
       "roles": [
         "overview",
         "developer",
-        "qa"
+        "product"
       ],
       "evidence": {
-        "narrative": "Update the phone story spec that expects no wide image. Add the row, stylesheet, missing-picture, and import cases. Re-run the finder, overlay, map, hero, and search specs, which stay green because those files are untouched.",
+        "narrative": "One class on one element and two rules. Send Request keeps BS-3801's classes, so the band's width cannot override its inset.",
         "files": [
           {
-            "path": "pages/TestRide/TestRide.spec.ts",
+            "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Replace the empty wide-image expectation and add the row, stylesheet, and import cases."
+            "detail": "test-ride__band--narrow on contact details."
+          },
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "modify",
+            "detail": "Narrow cap with the gutter outside it, and max-width 45rem in &__submit's desktop block."
           }
         ],
         "snippets": [],
         "contracts": [
-          "Jest does not apply the media query. Browser smoke still checks 1023 and 1024 pixels."
+          "BS-3901#C2"
         ],
-        "dependencies": [
-          "The spec file exists only after BS-3801."
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d5-contact-width",
+            "status": "settled",
+            "summary": "Decided by developer in grill, 2026-11-22 (D5): from 1024 pixels contact details and Send Request are capped at 45rem and centred; the model and store sections keep the 1400 pixel band."
+          },
+          {
+            "id": "d7-send-request-width",
+            "status": "settled",
+            "summary": "Decided by developer in grill, 2026-11-23 (D7, \"Own rule, no band\"): Send Request drops the band classes and gets max-width 45rem in its own rule."
+          }
         ],
+        "tests": [],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Decided by developer in grill, 2026-11-22 (D5)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-lock-layout-in-page-spec",
+      "number": 3,
+      "title": "Lock the layout in the page spec",
+      "outcome": "Ten page-spec cases fail on BS-3801's markup and stylesheet and pass once the band, the row, the hero prop, and the contract rules are in place.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "hero-keeps-full-width",
+        "band-centres-form-at-1400",
+        "cards-sit-left-of-map",
+        "contact-centres-in-narrow-column",
+        "finder-and-store-page-unchanged"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Five mount tests cover structure, classes and the hero prop; three rule-scoped tests lock the row's contract declarations inside their own for-desktop blocks; two text tests guard the band selector list and the copied widths. A person checks the widths at 1023, 1024, 1280 and 1600 pixels.",
+        "files": [
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "modify",
+            "detail": "Add T1 to T5 and S1 to S5 in a desktop layout block after BS-3801's cases."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "test-ride-desktop-rule-helper",
+            "kind": "proposed",
+            "language": "ts",
+            "title": "Rule-scoped for-desktop declaration helper",
+            "code": "const desktopDeclarationsOf = (selector: string) => {\n  const scss = readFileSync(resolve(__dirname, 'TestRide.scss'), 'utf8');\n  const ruleStart = scss.indexOf(`${selector} {`);\n  const desktopStart = scss.indexOf('@include for-desktop {', ruleStart);\n\n  expect(ruleStart).toBeGreaterThan(-1);\n  expect(scss.slice(ruleStart, desktopStart)).not.toContain('}');\n  return scss.slice(desktopStart, scss.indexOf('}', desktopStart));\n};",
+            "sourceSection": "9"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
         "decisions": [],
         "tests": [
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "Run the new page cases, then the locking specs.",
-            "oracle": "The wide picture, the row order, the stylesheet text, and the import refusal pass, and the finder specs stay green."
+            "scenario": "T1: mount the page.",
+            "oracle": "Store row holds the map box then the card cell, which has class test-ride__store-cards."
           },
           {
-            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
-            "scenario": "Re-run the store-page button spec.",
-            "oracle": "The button still follows the two shop flags."
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "T2: mount the page.",
+            "oracle": "The three sections carry the band class; Send Request does not."
           },
           {
-            "specFile": "components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts",
-            "scenario": "Re-run the finder map spec.",
-            "oracle": "The finder map element and constructor stay unchanged."
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "T3: mount with a filled heroImage.",
+            "oracle": "PageHero's root has no band class."
           },
           {
-            "specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts",
-            "scenario": "Re-run the nearby search spec.",
-            "oracle": "The shared search still uses miles and a 300 mile radius."
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "T4: mount the page.",
+            "oracle": "Narrow class only on contact details."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "T5: mount with a filled heroImage.",
+            "oracle": "Both hero images have fetchpriority high and no loading attribute."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S1: store row desktop block.",
+            "oracle": "Contains display: flex."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S2: store row cells desktop block.",
+            "oracle": "Contains min-width: 0."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S3: card cell desktop block.",
+            "oracle": "Contains order: -1."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S4: read the stylesheet.",
+            "oracle": "25rem, 30rem, and height: 300px are absent."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "S5: read the stylesheet.",
+            "oracle": "The heading and intro are in the band rule's selector list."
           }
         ],
         "markets": "",
-        "security": "Confirm the page spec does not expect a new analytics payload.",
+        "security": "",
         "sources": [
           {
             "section": "9",
-            "note": "Red-green cases and locking specs"
+            "note": "Test table"
           }
         ]
       }

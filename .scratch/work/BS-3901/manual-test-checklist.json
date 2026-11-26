@@ -1,0 +1,157 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true.",
+  "ticket": "BS-3901",
+  "generatedOn": "2026-11-23",
+  "items": [
+    {
+      "id": "happy-path",
+      "kind": "happy",
+      "title": "Store row with cards on the left, 32px gutter, 45rem contact column and Send Request lined up at 1280px",
+      "steps": [
+        "Open /find-a-store/test-ride on the UK shop at 1280 pixels",
+        "Check the heading, intro, model section and store row run the window width with a 32px gutter each side",
+        "Check the empty card cell is left of the grey map box at equal widths",
+        "Check contact details sit in a centred 45rem column and Send Request below them has the same width and left edge",
+        "Confirm Send Request is last and click nothing that sends"
+      ],
+      "expected": "Cards left and map right at equal widths; contact content 720px and centred; Send Request 720px on the same left edge; Send Request last.",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": "US (vsf-channels host)",
+        "ranOn": "2026-11-26",
+        "seen": "Re-run on merged dd5532ba (BS-3801 aa6f7a5c inside). 1022 (1023 stands in, pane DPR 1.5): row display block, root 600px column at x=203, map 600x600 at x=203 above the empty card cell, contact and Send Request in the column. 1024: row flex, cards x=32 w=456, map x=520 w=456, contact 784 at x=112, Send Request 720 at x=144. 1280: cards x=32 w=584, map x=648 w=584, contact 784 at x=240, Send Request 720 at x=272, no horizontal scroll. 1600: heading and model content 1400 at x=92, cards and map 684, contact content 720 at x=432, Send Request 720 at x=432, no horizontal scroll. Values match the 23 Nov run. At 1024 the page scrolls sideways because .header__icons ends at 1174px; /find-a-store shows the same, so it predates this work."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "wide-window",
+      "kind": "edge",
+      "title": "Content capped at 1400px and centred at 1600px",
+      "steps": [
+        "Open /find-a-store/test-ride at 1600 pixels",
+        "Measure the content width and left edge of the heading, intro, model section and store row"
+      ],
+      "expected": "Each content box is 1400px wide and centred in the window.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": "US (vsf-channels host)",
+        "ranOn": "2026-11-26",
+        "seen": "Re-run on merged dd5532ba (BS-3801 aa6f7a5c inside). 1022 (1023 stands in, pane DPR 1.5): row display block, root 600px column at x=203, map 600x600 at x=203 above the empty card cell, contact and Send Request in the column. 1024: row flex, cards x=32 w=456, map x=520 w=456, contact 784 at x=112, Send Request 720 at x=144. 1280: cards x=32 w=584, map x=648 w=584, contact 784 at x=240, Send Request 720 at x=272, no horizontal scroll. 1600: heading and model content 1400 at x=92, cards and map 684, contact content 720 at x=432, Send Request 720 at x=432, no horizontal scroll. Values match the 23 Nov run. At 1024 the page scrolls sideways because .header__icons ends at 1174px; /find-a-store shows the same, so it predates this work."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "breakpoint-1023-1024",
+      "kind": "edge",
+      "title": "One column at 1023px, row from 1024px",
+      "steps": [
+        "Open /find-a-store/test-ride at 1023 pixels",
+        "Check the page is one column with a 16px gutter and the map box sits above the card cell",
+        "Resize to 1024 pixels and check the row appears"
+      ],
+      "expected": "At 1023 one column, 16px gutter, map above the card cell. At 1024 the row appears with the cards on the left.",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": "US (vsf-channels host)",
+        "ranOn": "2026-11-26",
+        "seen": "Re-run on merged dd5532ba (BS-3801 aa6f7a5c inside). 1022 (1023 stands in, pane DPR 1.5): row display block, root 600px column at x=203, map 600x600 at x=203 above the empty card cell, contact and Send Request in the column. 1024: row flex, cards x=32 w=456, map x=520 w=456, contact 784 at x=112, Send Request 720 at x=144. 1280: cards x=32 w=584, map x=648 w=584, contact 784 at x=240, Send Request 720 at x=272, no horizontal scroll. 1600: heading and model content 1400 at x=92, cards and map 684, contact content 720 at x=432, Send Request 720 at x=432, no horizontal scroll. Values match the 23 Nov run. At 1024 the page scrolls sideways because .header__icons ends at 1174px; /find-a-store shows the same, so it predates this work."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "hero-full-width",
+      "kind": "edge",
+      "title": "Banner full window width and high-priority load from 1024px",
+      "steps": [
+        "On a test channel where an editor filled testRideFormConfig.heroImage, open /find-a-store/test-ride at 1024 and 1280 pixels",
+        "Measure the banner's left edge and width",
+        "In the network panel, check the wide image is requested with high priority"
+      ],
+      "expected": "Banner left edge at x=0 and width equal to the window width; the wide image is fetched with high priority. With no heroImage there is no banner (BS-3801).",
+      "specRef": "agent-tech-spec.md QA smoke, item 4",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "The UK channel has no heroImage, so no PageHero renders. fetchpriority='high' and no loading attribute on both pictures are covered by unit test T5.",
+        "ranOn": "2026-11-23"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "regression-find-a-store",
+      "kind": "regression",
+      "title": "Find a Store list width, store-page overlay, no tray or sticky bar on the request page",
+      "steps": [
+        "Open /find-a-store at 1024 to 1199 and at 1200+ pixels and measure the list column",
+        "Open a store page and click Book a Test Ride",
+        "Open /find-a-store/test-ride and look for a sticky bar or booking tray"
+      ],
+      "expected": "List is 25rem from 1024px and 30rem from 1200px; the overlay opens on the store page; the request page has no sticky bar and no booking tray.",
+      "specRef": "agent-tech-spec.md QA smoke, item 5",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store",
+        "localeKey": "GB",
+        "seen": "Sidebar 400px (25rem) at 1100 and 480px (30rem) at 1280. Request page has no sticky bar or BTRF tray. Store-page overlay not clicked in the browser; StoreFinderDetails and StoreFinderBTRF specs green.",
+        "ranOn": "2026-11-23"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "heading-intro-band",
+      "kind": "edge",
+      "title": "Heading and intro line up with the band",
+      "steps": [
+        "Open /find-a-store/test-ride at 1600 pixels",
+        "Compare the left edge and width of the heading and intro with #test-ride-model"
+      ],
+      "expected": "Heading and intro share the band's left edge and content width, because TestRide.scss gives them the band rule by selector (D6).",
+      "specRef": "agent-tech-spec.md section 9, S5",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://us.localhost:3000/find-a-store/test-ride",
+        "localeKey": "US (vsf-channels host)",
+        "ranOn": "2026-11-26",
+        "seen": "Re-run on merged dd5532ba (BS-3801 aa6f7a5c inside). 1022 (1023 stands in, pane DPR 1.5): row display block, root 600px column at x=203, map 600x600 at x=203 above the empty card cell, contact and Send Request in the column. 1024: row flex, cards x=32 w=456, map x=520 w=456, contact 784 at x=112, Send Request 720 at x=144. 1280: cards x=32 w=584, map x=648 w=584, contact 784 at x=240, Send Request 720 at x=272, no horizontal scroll. 1600: heading and model content 1400 at x=92, cards and map 684, contact content 720 at x=432, Send Request 720 at x=432, no horizontal scroll. Values match the 23 Nov run. At 1024 the page scrolls sideways because .header__icons ends at 1174px; /find-a-store shows the same, so it predates this work."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    }
+  ]
+}

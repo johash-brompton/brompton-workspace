@@ -1,46 +1,44 @@
 # BS-3901 — 9-Point AI-Agent Technical Spec (`agent-tech-spec.md`)
 
-> **🎯 Model Fit**: Tier Standard | **Operating Mode**: Scout (Read-Only Product Code)
+> **🎯 Model Fit**: Tier Standard | **Operating Mode**: Scout (Read-Only Product Code; developer grill before the spec)
 > **Audience**: AI agents (`/implement-ticket`, `/senior-review`) and developers who need exact file paths, line ranges, interfaces, and Red-Green verifier steps.
-> **Not for Jira paste**: Human-facing Three-Amigos copy lives in `jira-tech-analysis.md` (Tier S).
-> **Specification Basis**: Final Agreed Requirements (3 GREEN / 0 RED, no open product questions)
+> **Not for Jira paste**: The Jira field copy lives in `jira-tech-analysis.md` (one section per file, with "Currently ..., so ..." pairs and modal change bullets).
+> **Specification Basis**: Final Agreed Requirements (3 GREEN / 0 RED, no open PO question). The senior-review decisions of 23 Nov 2026 (`.scratch/work/_discussions/2026-11-23-bs-3801-bs-3901-review-findings/notes.md` Q1 to Q4 and Q6, and `review-findings.md` B2) are applied here, plus grill D7 (Send Request width) asked in this run.
 
-Verified against `brompton-vsf` `origin/dev` @ `5c262cf7` (fetched 2026-11-12; local `HEAD` `0a068e28`, read with `git show origin/dev:<path>`). The first pass on 2026-10-27 read `feature/BS-1461-find-a-store-translations` @ `b2a1d1b6`, whose finder layout matched `dev` @ `0a068e28`. Between `0a068e28` and `5c262cf7`, `git diff --quiet` is clean for both PageHero files, `StoreFinder.vue`, `StoreFinder.scss`, `StoreFinderMap.vue`, `RenderContent.vue`, Bloomreach config and types, `layouts/default.vue`, `nuxt.config.js`, `storefronts.config.ts`, `i18n.config.ts`, `_layout.scss`, and `types/storefront/index.ts`. `useStoreFinder/index.ts` and `StoreFinderDetails.vue` moved, and their citations below are re-read at `5c262cf7`.
+Verified against `brompton-vsf` `origin/dev` @ `5ab9b7b6` (fetched 2026-11-25) and BS-3801's base commit `be19b298` on `feature/BS-3801-test-ride-page-shell` (merged into `feature/BS-3901-test-ride-desktop-layout` @ `12b0d47e` at `1d4a19bb`). `7bb3969e` is BS-3801's first commit ("feat(BS-3801): add /find-a-store/test-ride page and wire the testRideFormConfig Bloomreach group") and `be19b298` adds the brand text styles and Send Request hover and press rules (25 Nov 2026). Every line number below is a line of `pages/TestRide/` at `be19b298` (`TestRide.vue` is unchanged since `7bb3969e`). BS-3901's earlier hunks are kept at `.scratch/work/BS-3901/snapshot-2026-11-23/`.
 
-The prototype `https://bitmassive.github.io/mockups/online-booking-1.8.html#future/testride` was read on 27 Oct 2026. Prototype measurements below are that file. Code measurements are the commit above.
+Prototype v1.8 (`online-booking-1.8.html`, content hash `5b1cc6954a9d8be1`) is indicative. Its desktop layout is `.scratch/work/BS-3798/design-inventory-v1.8.md` section 1.9 and section 3 rows 268-270.
 
 ---
 
 ## 1. Executive Summary
 - **Ticket**: `BS-3901` — Request page: `/find-a-store/test-ride` layout and intro Desktop
 - **Target Repository**: `brompton-vsf`
-- **Verified Against**: `origin/dev` @ `5c262cf7` (first pass `b2a1d1b6`, layout files unchanged since)
+- **Verified Against**: branch `dev` @ commit `5ab9b7b6`; BS-3801 base `be19b298`, merged into `feature/BS-3901-test-ride-desktop-layout` (`12b0d47e`) at `1d4a19bb`
 - **Dev Total SPs**: `1.5` · **Complexity Tier**: `S`
 - **Specification Basis**: Final Agreed Requirements
-- **One-sentence outcome**: From 1024 pixels, the test-ride request page shows the hero at full width and a centred form no wider than 1400 pixels, with shop cards on the left of the map in two equal columns, while the model section, contact details, and Send Request stay stacked.
+- **One-sentence outcome**: From 1024 pixels the test-ride request page keeps the hero at full width, centres the heading, intro, model section, and store row in a band whose content is at most 1400 pixels wide, puts the shop cards on the left of the map in two equal columns, and centres the contact section and Send Request in a 45rem column.
 
-`brompton-cornerstone` and `brompton-integrations` stay untouched. This story does not create the route, does not submit the form, and does not draw shop cards or a live map. BS-3801 creates `pages/TestRide/TestRide.vue`. BS-3802 fills the model section. BS-3803 fills the cards and the map. BS-3804 fills contact details.
+`brompton-cornerstone` and `brompton-integrations` stay untouched. This story does not create the route, the page, the Bloomreach settings group, the hero binding, or the page gutter: those are BS-3801 (`7bb3969e`). It does not draw shop cards or a live map (BS-3803), the model picker (BS-3802), or the contact fields (BS-3804).
 
-David Tidy's acceptance criteria saved at 09:09 UTC on 27 Oct 2026 are the requirements. The closest store and the map are aligned beside each other and are not stacked. The hero image, heading, and intro come from the market settings. The page has no sticky bar and no booking tray. A test-ride action on a store page or on Find a Store keeps today's screen. The Technical Analysis field links the 1.8 prototype. The "Your test ride request" summary on that prototype is not in the criteria.
+David Tidy's acceptance criteria saved at 09:09 UTC on 27 Oct 2026 are the requirement: the closest store and the map sit beside each other and are not stacked, the model section, contact details and the submit button keep the stacked order, and the page has no sticky bar and no booking tray. The criteria are silent on widths, so the prototype (indicative) gives the equal columns, the 1400 pixel content cap, and the full-width hero. The developer kept the 1400 pixel cap on 23 Nov 2026 (review Q3 part 2) because 1.8 is the desktop design Product linked (Asitha 21 Oct, David 27 Oct). Product said on 19 Nov 2026, through the developer, that the prototype's "Your test ride request" summary box is not wanted (grill D4).
 
 ---
 
 ## 2. System Invariants & Cross-System Contracts
 
-1. **Find a Store's shared list stays on Find a Store**: `useStoreFinder` writes the filtered list to `ssrRef` key `sf_results`. `ssrRef` is the Nuxt 2 value carried from the server render into the browser. The only production caller is `StoreFinder.vue`. This page must not call `useStoreFinder()`.
-   - Evidence: `brompton-vsf` @ `5c262cf7` — `composables/useStoreFinder/index.ts:13-19` and `:56-69`; `pages/StoreFinder/StoreFinder.vue:134`
-2. **Randem Retail stays the dealer directory, and this page does not search it**: Store lists come from `GET /distance/nearby` with `radius: 300` and `measure: 'mi'`. Salesforce in this repository only logs in and reads knowledge articles. This layout does not read or write a shop.
-   - Evidence: `brompton-vsf` @ `5c262cf7` — `composables/useStoreFinder/index.ts:37-42`; `.wiki/invariants/cross-system-contracts.md`
-3. **The Find a Store map click stays on Find a Store**: A popup click calls `router.push` to `/find-a-store/stores/${locationId}` when the route name is not `store-finder-details`. This page must not mount `StoreFinderMap`.
-   - Evidence: `brompton-vsf` @ `5c262cf7` — `components/brompton/molecules/StoreFinderMap/StoreFinderMap.vue:52-55` and `:117-120`
-4. **The store-page test-ride button stays on the overlay**: The click opens the overlay on that page and pushes `cta_click`, then `test_ride_cta_click` (added by BS-3813). It does not change the route.
-   - Evidence: `brompton-vsf` @ `5c262cf7` — `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:143-148`
-5. **The wide and phone pictures swap at 1024 pixels inside the existing banner**: `desktopImage` renders `.page-hero__desktop-img.desktop-only` only when the string is non-empty. `mobileImage` renders `.page-hero__mobile-img.smartphone-only`. Storefront UI hides `.smartphone-only` from 1024 pixels and hides `.desktop-only` below that. This story does not edit that component.
-   - Evidence: `brompton-vsf` @ `5c262cf7` — `components/brompton/organisms/PageHero/PageHero.vue:12-25`; `node_modules/@storefront-ui/shared/styles/helpers/_breakpoints.scss:16-29`
-6. **Find a Store's column width stays on Find a Store**: From `for-desktop` the finder is a row whose list is 25rem, then 30rem from 1200 pixels. `$desktop-min` is 1024 pixels. This story does not edit `StoreFinder.scss`.
-   - Evidence: `brompton-vsf` @ `5c262cf7` — `pages/StoreFinder/StoreFinder.scss:11-38`; `_breakpoints.scss:4` and `:16-18`
-7. **Bloomreach settings have no UK English fallback in the loader**: A missing key stays missing. The phone story owns the fallback sentences on the page. This story adds no key.
-   - Evidence: `brompton-vsf` @ `5c262cf7` — `composables/useBloomreachVsfConfig/index.ts:35-76`; `types/bloomreach/VueStorefrontConfigBR.ts:125-135` has no test-ride section on this commit
+1. **Find a Store's shared list stays on Find a Store**: `useStoreFinder` writes the filtered list to the `ssrRef` key `sf_results`, the Nuxt 2 value carried from the server render into the browser. Its only page caller is `StoreFinder.vue`. This page must not call `useStoreFinder()`; BS-3801's import test already refuses it.
+   - Evidence: `brompton-vsf` @ `d2a7a8fb` — `composables/useStoreFinder/index.ts:18`; `pages/StoreFinder/StoreFinder.vue:134`
+2. **The store-page test-ride button stays on its overlay**: the click opens the overlay on that store page and pushes `cta_click`, then `test_ride_cta_click`. It does not change the route.
+   - Evidence: `brompton-vsf` @ `d2a7a8fb` — `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.vue:76` and `:165-170`
+3. **Find a Store's booking tray stays in its map column**: `StoreFinderBTRF` is mounted only inside Find a Store. This page mounts no tray and no sticky bar.
+   - Evidence: `brompton-vsf` @ `d2a7a8fb` — `pages/StoreFinder/StoreFinder.vue:80`
+4. **Find a Store keeps its own column width**: from `for-desktop` the finder is a row whose list is 25rem, then 30rem from 1200 pixels. `$desktop-min` is 1024 pixels. This story does not edit `StoreFinder.scss` and does not copy its widths.
+   - Evidence: `brompton-vsf` @ `d2a7a8fb` — `pages/StoreFinder/StoreFinder.scss:11-37`; `node_modules/@storefront-ui/shared/styles/helpers/_breakpoints.scss:4` and `:16`
+5. **The banner swaps its two pictures at 1024 pixels by itself**: PageHero renders `.page-hero__desktop-img.desktop-only` when `desktopImage` is set and `.page-hero__mobile-img.smartphone-only` when `mobileImage` is set. Both images load lazily unless `imageHighFetchPriority` is true, which sets `fetchpriority="high"` and drops `loading="lazy"`. BS-3801 fills both slots from one picture and mounts the banner only when that picture has a URL (`BS-3801#C3`).
+   - Evidence: `brompton-vsf` @ `7bb3969e` — `components/brompton/organisms/PageHero/PageHero.vue:12-28`; `pages/TestRide/TestRide.vue:3-9`
+6. **The page root carries no margin and the gutter is padding**: BS-3801 gives the root no margin so PageHero runs edge to edge, and pads the heading, intro, and sections with `--brom-page-gutter` (16px), switching to `--brom-page-gutter-lg` (32px) inside `@include for-desktop`. BS-3801 also sets the brand text styles (`&__heading`, `&__intro`, `&__section-heading`) and styles Send Request in Brompton Blue (`#002FA7`, held once in `--test-ride-submit-blue`) with white uppercase Bilo Medium text, keeping blue on hover with the shared light grey shadow and flat blue on press with no underline or ripple, centred by `align-self: center` at the window width less two gutters. Every element is `box-sizing: border-box`, so a `max-width` on a padded element includes its padding.
+   - Evidence: `brompton-vsf` @ `be19b298` — `pages/TestRide/TestRide.scss:1-15`, `:17-37`, and `:45-72`; `pages/TestRide/TestRide.spec.ts:198-251`; `assets/styles/_global-styles.scss:1-3` (imported by `assets/styles/_main.scss:4` from `layouts/default.vue:244`); `BS-3801#C1`
 
 ---
 
@@ -48,194 +46,232 @@ David Tidy's acceptance criteria saved at 09:09 UTC on 27 Oct 2026 are the requi
 
 | Rung | Finding |
 | :--- | :--- |
-| 1. History & Sibling Check | David Tidy, 27 Oct 2026 09:09 UTC, put the closest store and the map beside each other. BS-3801, saved 09:21 UTC, still stacks them and names the hero a standard Bloomreach hero banner. Asitha Navaratne, 21 Oct 10:21, said desktop designs would follow. David linked prototype 1.8 on this story at 09:07 UTC. The summary column, the optional message, and the reschedule line are not in the 09:09 criteria. |
-| 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md` and `.wiki/domain/page-surfaces.md` already record the missing route, the 1024 pixel row on Find a Store, and the hero's two image slots. Re-read on `b2a1d1b6`. `pages/TestRide/` is not on disk. |
-| 3. Existing Composable / Service | Reuse the PageHero organism BS-3801 mounts. Pass the same parsed picture into `desktopImage` and `mobileImage`. Do not mount `components/cms/page/PageHero.vue`. Do not call `useStoreFinder` or `StoreFinderMap`. |
-| 4. Platform Native | `@include for-desktop` is `min-width: 1024px`. `.desktop-only` and `.smartphone-only` already hide the unused picture. No JavaScript breakpoint. |
-| 5. Installed Package | No new package. The map SDK stays with BS-3803. |
-| 6. Minimal Extension | Classes on the page BS-3801 creates, plus one `order: -1` inside `for-desktop` so the cards move to the left while the phone column keeps the map above the cards. |
-| 7. New Logic (only if needed) | No new module. Stop if `pages/TestRide/TestRide.vue` is absent. |
+| 1. History & Sibling Check | David Tidy, 27 Oct 2026 09:09 UTC, put the closest store and the map beside each other. `BS-3801#C1` (as changed on 25 Nov 2026) fixes the page root order, the empty `#test-ride-map` inside `#test-ride-closest-store`, the margin-free root, the gutter padding, the brand text styles, and Send Request's `#002FA7` base, hover, and press rules (`be19b298`). `BS-3801#C3` fills both banner slots from `testRideFormConfig.heroImage` (grill D2). Grill D1 and Product (D4) drop the summary box. Review Q1 to Q4 and Q6 (23 Nov 2026) settle the split, the full-bleed hero, the gutter, the 1400 pixel cap, and the tests. |
+| 2. Wiki → Graph → Code | `.wiki/domain/find-a-store.md` and `.wiki/domain/page-surfaces.md` record the 1024 pixel row on Find a Store and the banner's two picture slots. Re-read at `7bb3969e`: `pages/TestRide/` is BS-3801's commit, and the Find a Store files are unchanged from `d2a7a8fb`. |
+| 3. Existing Composable / Service | None needed. The page is layout only; BS-3801 owns every read. |
+| 4. Platform Native | `@include for-desktop` is `min-width: 1024px`, the same switch Find a Store and PageHero use. No JavaScript breakpoint. PageHero's existing `imageHighFetchPriority` prop gives the eager banner load. |
+| 5. Installed Package | No new package. `sass` and `postcss` are not in `package.json`, so the stylesheet tests read the SCSS as text (review Q4). |
+| 6. Minimal Extension | Classes on the page BS-3801 created, one wrapper `div` around `#test-ride-map`, one empty card cell, one prop on PageHero, and rules in the page's own stylesheet. |
+| 7. New Logic (only if needed) | None. |
 
-**Chosen approach**: BS-3801 contract C3 passes `testRideConfig.heroImage` only into `mobileImage` and `mobileImageAlt` with `desktopImage=""`, so from 1024 pixels the phone picture is hidden and the wide window has no hero picture. The criteria name one hero image. Pass that same URL from `getImageUrlFromBR` into `desktopImage` and the same alt text from `getImageAltFromBR` into `desktopImageAlt`. The banner then shows the wide picture from 1024 pixels and the phone picture below it. Wrap the model section, the Closest store section, the contact section, and Send Request in the class `test-ride__band`, and leave the banner outside that class. From 1024 pixels the band is `max-width: 1400px` and centred. Inside Closest store, a row holds `#test-ride-map` and then `#test-ride-store-cards`. The row is a column by default, so the map stays above the cards. From 1024 pixels the row is horizontal, both children share the width equally, and `order: -1` on the cards places them on the left. The prototype's request summary stays out, so contact details use the full band.
+**Chosen approach**: add the class `test-ride__band` to the three sections, and leave the banner and Send Request without it. The heading and intro join the band through the stylesheet instead of a class (Decided by developer, 2026-11-22 (D6, "Stylesheet selector")): the band rule's selector list is `&__heading, &__intro, &__band`. A class on the heading or intro would turn BS-3801's first page test red, because it builds its expected list from each child's full `className` (`pages/TestRide/TestRide.spec.ts:50`). From 1024 pixels the band is `width: 100%`, `max-width: calc(1400px + 2 * var(--brom-page-gutter-lg))`, and centred with automatic side margins. The `calc` keeps the content at 1400 pixels with BS-3801's 32 pixel gutter padding outside it (review Q3, decided by developer, 23 Nov 2026), because `border-box` would otherwise count the padding inside the cap. The `width: 100%` matters: the page root is a flex column, and a flex item with automatic cross-axis margins shrinks to its content unless it has a width. Below 1400 pixels plus two gutters the band fills the window and the gutter padding still insets the content. The band rules go after `&__heading` in the file, so their automatic side margins win over the heading's `margin` shorthand at `TestRide.scss:18`.
 
-Prototype evidence for the numbers, read 27 Oct 2026 from `online-booking-1.8.html`: the 1024 pixel comment says the hero runs the full width and the form is centred up to 1400 pixels, with the cards in the left half. `.screen .bk` sets the two columns equal, and that selector beats a later `.bk` rule that sets the second column to 236 pixels. The markup places the map cell before the card cell. `.bk-cardcell { order: -1 }` sits in the 1024 pixel block, and the comment above that block says the cards stay under the map below 1024 pixels. The four-card map height in that file belongs to BS-3803. This stylesheet does not set it.
+Inside `#test-ride-closest-store`, below its `h2`, wrap `#test-ride-map` in `.test-ride__store-row` and add `#test-ride-store-cards.test-ride__store-cards` after it. Below 1024 pixels the row is a plain block, so the map sits above the empty card cell. From 1024 pixels the row is a flex row with equal `flex: 1 1 0` children, `min-width: 0`, a `2rem` gap, and `order: -1` on the card cell, so the cards sit on the left. The row takes the flex default `align-items: stretch` without writing it (review N2). The map element keeps BS-3801's class and id, so BS-3803 still binds its map to `#test-ride-map`.
+
+**Contact and Send Request width (D5, D7)**: Product dropped the summary box, so from 1024 pixels `#test-ride-contact` also carries `test-ride__band--narrow`, whose `max-width` is `calc(45rem + 2 * var(--brom-page-gutter-lg))`, so its fields have 45rem of content (Decided by developer in grill, 2026-11-22 (D5)). Send Request carries neither band class (Decided by developer in grill, 2026-11-23 (D7, "Own rule, no band")): BS-3801's `&__submit` desktop block gains `max-width: 45rem`, so the button stays centred by `align-self: center` and lines up with the 45rem contact content. If it kept the band classes, the band's `width: 100%` would replace BS-3801's inset width and the button would run 64 pixels wider than the contact fields.
+
+**Banner load (review N8, Decided by developer, 2026-11-23 (Q6))**: pass `image-high-fetch-priority` to PageHero in `TestRide.vue`. From 1024 pixels the banner is the full-width image above the fold, so it should load eagerly with high priority rather than lazily.
 
 ---
 
 ## 4. Exact Files to Modify & Create
 
+All three files were created by BS-3801 in `7bb3969e` and styled in `be19b298` (`BS-3801#C1`). `feature/BS-3901-test-ride-desktop-layout` carries BS-3901's commit `12b0d47e` and merges `be19b298` at `1d4a19bb`.
+
 ### Modify
 | File | Change | Preserve |
 | :--- | :--- | :--- |
-| `pages/TestRide/TestRide.vue` | Only after BS-3801 has created this file. BS-3801 C3 already reads `testRideConfig.heroImage` with `getImageUrlFromBR` and `getImageAltFromBR`. Pass the same URL to `desktopImage` as well as `mobileImage`, and the same alt to `desktopImageAlt` as well as `mobileImageAlt`. Per BS-3801 C1 the page root order is PageHero, `h1.test-ride__heading`, `div.test-ride__intro`, then the sections, and the heading and intro are not passed into PageHero. Add `test-ride__band` to `h1.test-ride__heading`, `div.test-ride__intro`, `#test-ride-model`, `#test-ride-closest-store`, `#test-ride-contact`, and `#test-ride-submit`. Do not add that class to the banner. Inside `#test-ride-closest-store`, keep the section heading where BS-3801 put it, then add `.test-ride__store-row` containing `#test-ride-map` and then `#test-ride-store-cards`. If BS-3803 has already mounted `TestRideStoreList` in the section, move that component into `#test-ride-store-cards` and leave its props. Keep `#test-ride-submit` as the last child of the page root. Pass no banner link props. | Route, config group, UK English sentences, sanitising, missing-key logs, and the button type `button`. Do not create the file in this story. |
-| `pages/TestRide/TestRide.scss` | Add the band, the row, and the desktop `order` rule below. Do not set `height: 300px`. Do not copy `25rem` or `30rem` from Find a Store. Do not edit `PageHero.scss`. | BS-3801's one-column rules below 1024 pixels. The row's default direction is `column`. |
-| `pages/TestRide/TestRide.spec.ts` | Update the populated-config case that expects no `.page-hero__desktop-img`. Add the cases in section 9. | UK English fallback, sanitising, and the import refusal BS-3801 added. |
-
-### Create (if any)
-| File | Purpose |
-| :--- | :--- |
-| None | The page, the stylesheet, and the spec are created by BS-3801. |
-
-Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `pages/StoreFinder/StoreFinder.scss`, `StoreFinderDetails.vue`, `StoreFinderMap.vue`, `StoreFinderBTRF.vue`, `composables/useStoreFinder/**`, `components/brompton/organisms/PageHero/PageHero.vue`, `components/brompton/organisms/PageHero/PageHero.scss`, `components/cms/page/PageHero.vue`, `nuxt.config.js`, `types/bloomreach/VueStorefrontConfigBR.ts`, `layouts/default.vue`, and `lang/*.json`.
-
-### Key contracts (interfaces, `ssrRef` keys, env mappings)
-- One picture — `testRideConfig.heroImage` (`ImageBR`, optional), stored unsanitized by BS-3801's `load()` (BS-3801#C3). The page already reads it with `getImageUrlFromBR` and `getImageAltFromBR`. That URL goes to both `desktopImage` and `mobileImage`, and that alt to both alt props. When the URL is empty, no picture renders and BS-3801's existing `Logger.error('testRideConfig.heroImage')` fires once. An empty alt renders `alt=""` with no log. Do not add `heroImageDesktop` and do not log a second key.
-- Banner contract — an empty string fails `v-if`, so no wide image renders. The classes that swap at 1024 pixels are already on the organism:
+| `pages/TestRide/TestRide.vue` | Pass `image-high-fetch-priority` to PageHero at lines `3-9` (review N8). Add `test-ride__band` to `section#test-ride-model` (line `12`), `section#test-ride-closest-store` (line `15`), and `section#test-ride-contact` (line `19`), and `test-ride__band--narrow` to `#test-ride-contact` (D5). The heading and intro get no new class (D6). Send Request (lines `22-28`) gets no new class (D7). Inside `#test-ride-closest-store`, below its `h2`, wrap `#test-ride-map` (line `17`) in `div.test-ride__store-row` and add `div#test-ride-store-cards.test-ride__store-cards` after it. | `BS-3801#C1` as written: PageHero first, its `v-if` and four image props, the order of the page root, each section's `h2`, `#test-ride-submit` with `type="button"` and class `sf-button test-ride__submit` as the last child. The `copy`, `heroImageUrl`, and `heroImageAlt` computeds and the `useMeta` call. `#test-ride-map`'s id and `test-ride__map` class. |
+| `pages/TestRide/TestRide.scss` | Add `max-width: 45rem` inside `&__submit`'s existing `@include for-desktop` block (lines `69-71`, D7). After the `&__heading` rule, add the `&__heading, &__intro, &__band` band rule, `&__band--narrow`, `&__store-row`, `&__store-row > *`, and `&__store-cards`, each inside `@include for-desktop`. | BS-3801's margin-free `.test-ride` root (lines `1-3`), the gutter padding rule (lines `5-15`), brand text styles on `&__heading`, `&__intro`, `&__section`, and `&__section-heading` (lines `17-37`), `&__map` (`width`, `min-height`, background), and `&__submit`'s `--test-ride-submit-blue`, `align-self`, `width`, `margin-bottom`, base colour, `&:hover`, and `&:active` rules (lines `45-67`). No `height: 300px`, `25rem`, or `30rem`. |
+| `pages/TestRide/TestRide.spec.ts` | Add a `describe('desktop layout (BS-3901)')` block with T1 to T5 and S1 to S5 (section 9) after the last test, reusing `mountTestRide` and `createTestRideFormConfigMock()`. | BS-3801's 18 tests at lines `46-251`, including the root-margin, brand text style, and Send Request base, hover, and press stylesheet tests. |
 
 ```vue
-      <nuxt-img
-        v-if="desktopImage"
-        :src="desktopImage"
-        :alt="desktopImageAlt"
-        class="page-hero__desktop-img desktop-only"
-        :fetchpriority="imageHighFetchPriority ? 'high' : null"
-        :loading="!imageHighFetchPriority ? 'lazy' : null"
-      />
-```
-
-- Page structure this story adds — heading stays outside the row. The card slot is empty until BS-3803 fills it.
-
-```vue
-<section id="test-ride-closest-store" class="test-ride__band">
-  <!-- section heading stays here, outside the row -->
+<!-- pages/TestRide/TestRide.vue: what this story adds; everything else is BS-3801#C1 -->
+<PageHero
+  v-if="heroImageUrl"
+  :mobile-image="heroImageUrl"
+  :desktop-image="heroImageUrl"
+  :mobile-image-alt="heroImageAlt"
+  :desktop-image-alt="heroImageAlt"
+  image-high-fetch-priority
+/>
+<h1 class="test-ride__heading">…</h1>   <!-- unchanged: joins the band by selector (D6) -->
+<div class="test-ride__intro">…</div>   <!-- unchanged: joins the band by selector (D6) -->
+<section id="test-ride-model" class="test-ride__section test-ride__band">…</section>
+<section id="test-ride-closest-store" class="test-ride__section test-ride__band">
+  <h2 class="test-ride__section-heading">…</h2>
   <div class="test-ride__store-row">
-    <div id="test-ride-map"></div>
-    <div id="test-ride-store-cards" class="test-ride__store-cards"></div>
+    <div id="test-ride-map" class="test-ride__map" />
+    <div id="test-ride-store-cards" class="test-ride__store-cards" />
   </div>
 </section>
+<section id="test-ride-contact" class="test-ride__section test-ride__band test-ride__band--narrow">…</section>
+<button id="test-ride-submit" type="button" class="sf-button test-ride__submit">…</button>   <!-- unchanged (D7) -->
 ```
 
-- Wide row — `for-desktop` is min-width 1024 pixels. `--brom-spacer-lg` is `2rem` (`assets/styles/variables/_layout.scss:8`). Both row children use `flex: 1 1 0`, so a later 1200 pixel window does not grow one column the way Find a Store grows its list to 30rem.
-
 ```scss
-.test-ride__band {
-  @include for-desktop {
-    max-width: 1400px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-
-.test-ride__store-row {
-  display: flex;
-  flex-direction: column;
-
-  @include for-desktop {
-    flex-direction: row;
-    align-items: stretch;
-    gap: var(--brom-spacer-lg);
+// pages/TestRide/TestRide.scss, inside .test-ride { … }, after &__heading
+  &__heading,
+  &__intro,
+  &__band {
+    @include for-desktop {
+      width: 100%;
+      max-width: calc(1400px + 2 * var(--brom-page-gutter-lg));
+      margin-left: auto;
+      margin-right: auto;
+    }
   }
 
-  > * {
+  &__band--narrow {
+    @include for-desktop {
+      max-width: calc(45rem + 2 * var(--brom-page-gutter-lg));
+    }
+  }
+
+  &__store-row {
+    @include for-desktop {
+      display: flex;
+      flex-direction: row;
+      gap: var(--brom-spacer-lg);
+    }
+  }
+
+  &__store-row > * {
     @include for-desktop {
       flex: 1 1 0;
       min-width: 0;
     }
   }
-}
 
-.test-ride__store-cards {
-  @include for-desktop {
-    order: -1;
+  &__store-cards {
+    @include for-desktop {
+      order: -1;
+    }
   }
-}
+
+// BS-3801's &__submit, desktop block (lines 69-71) gains one line (D7)
+    @include for-desktop {
+      width: calc(100% - 2 * var(--brom-page-gutter-lg));
+      max-width: 45rem;
+    }
 ```
 
-- `sf_results` — `composables/useStoreFinder/index.ts:18`. This page does not write it.
-- `#test-ride-submit` — remains `type="button"` and the last child of the page root. The banner is the first content child and has no `test-ride__band` class.
-- `NUXT_ENV_STORE_FINDER_ENABLED` — still read only while BS-3801 builds the route. This story adds no `process.env` read.
+`--brom-spacer-lg` is `2rem` and `--brom-page-gutter-lg` is 32px (`assets/styles/variables/_layout.scss:8,17`). `flex: 1 1 0` sets a zero basis, which overrides `&__map`'s `width: 100%`, so the two cells stay equal at every width from 1024 pixels.
+
+### Create (if any)
+| File | Purpose | Follows |
+| :--- | :--- | :--- |
+| None | The page, its stylesheet, and its spec are created by BS-3801. | Not applicable |
+
+Leave these files unchanged: `pages/StoreFinder/StoreFinder.vue`, `pages/StoreFinder/StoreFinder.scss`, `StoreFinderDetails.vue`, `StoreFinderMap.vue`, `StoreFinderBTRF.vue`, `composables/useStoreFinder/index.ts`, `components/brompton/organisms/PageHero/PageHero.vue`, `components/brompton/organisms/PageHero/PageHero.scss`, `components/cms/page/PageHero.vue`, `nuxt.config.js`, `types/bloomreach/VueStorefrontConfigBR.ts`, `stores/bloomreachVsfConfig.ts`, `composables/useBloomreachVsfConfig/index.ts`, and `layouts/default.vue`.
+
+### Key contracts (interfaces, `ssrRef` keys, env mappings)
+- Page shell: consumed as `BS-3801#C1`, including the margin-free root, the gutter padding, the brand text styles, and Send Request's `#002FA7` base, hover, and press rules (`be19b298`). This story adds classes, one wrapper, and one PageHero prop; it moves no element and adds no read.
+- Below-1024px rules (`BS-3801#C1` as changed on 26 Nov 2026, `54241cd7` on `origin/feature/BS-3801-test-ride-page-shell`; this branch does not yet contain `d43cbe18` or `54241cd7`): all of them sit inside `for-mobile` (`max-width: 1023px`, storefront-ui `_breakpoints.scss:11-15`), while every rule this story adds sits inside `for-desktop` (`min-width: 1024px`, `:16-20`). The two media queries cannot match together, so they never meet at 1023 or 1024 pixels. The root's `width: 100%; max-width: 600px; margin: 0 auto`, the `::v-deep .page-hero` 16:10 box, and the map's `width: auto`, negative gutter margin, `min-height: 0` and `aspect-ratio: 1 / 1` stop at 1023 pixels. From 1024 pixels the root has no width cap and no margin, so this story's `__band` 1400 pixel cap, the store row, the 45rem contact column, and Send Request's `max-width: 45rem` are unchanged, and the map keeps `width: 100%` and its 400 pixel minimum height as a flex cell. Below 1024 pixels this story adds no rule, the store row is a plain block, and the map's negative margin sits inside the row's wrapper, which is a block child of the section padding, so the map still reaches the column edges. Checked by reading both stylesheets with `git show` on 25 Nov 2026 (`1d4a19bb` and `54241cd7`); no clash and no change to this story's spec. Merge note: BS-3801's change touches the first lines of `.test-ride`, a new block after the root, and `&__map`, and this story edits after `&__heading` and in `&__submit`, so the hunks are separate; both specs append cases to `TestRide.spec.ts`, which is the likely textual conflict when #1831 merges.
+- Hero picture: consumed as `BS-3801#C3`. The banner stays outside the band so it runs the full window width.
+- `sf_results` (`composables/useStoreFinder/index.ts:18`): not written by this page.
+- `NUXT_ENV_STORE_FINDER_ENABLED`: no new read. The route stays `BS-3801#C2`.
 
 ### Cross-story contracts
 
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
-| C1 | `.test-ride__store-row` containing `#test-ride-map` and then `#test-ride-store-cards`, inside `#test-ride-closest-store` in `pages/TestRide/TestRide.vue` | BS-3803 | The section heading stays outside the row. The map cell comes first in the markup. Below 1024 pixels the cards sit under the map. From 1024 pixels the two cells share the width equally and `order: -1` puts the cards on the left. The card cell is empty until BS-3803 mounts `TestRideStoreList` in it. This story sets no map height and no zoom. |
+| C1 | `.test-ride__store-row` containing `#test-ride-map` and then `#test-ride-store-cards`, inside `#test-ride-closest-store` in `pages/TestRide/TestRide.vue` | BS-3803 | The section heading stays outside the row. The map cell comes first in the markup. Below 1024 pixels the cards sit under the map. From 1024 pixels the two cells share the width equally and `order: -1` puts the cards on the left. The card cell is empty until BS-3803 mounts `TestRideStoreList` in it. This story sets no map height and no zoom. Note for BS-3803 (review N4, 23 Nov 2026): from 1024 pixels the DOM order (map, then cards) differs from the screen order (cards, then map), so keyboard and screen-reader order differ from what is seen (WCAG 1.3.2 and 2.4.3); BS-3803 settles that when it fills the card cell, and this story changes no DOM order. |
+| C2 | Width of `#test-ride-contact` and `#test-ride-submit` from 1024 pixels in `pages/TestRide/TestRide.vue` | BS-3804 | `#test-ride-contact` carries `test-ride__band test-ride__band--narrow`: 45rem of content, BS-3801's 32 pixel gutter padding outside it, centred (D5). Send Request carries no band class and is capped at `max-width: 45rem` by its own `&__submit` rule, so it lines up with the contact content (Decided by developer in grill, 2026-11-23 (D7)). `TestRideRequestContact` lays out its own field rows inside that width (BS-3901 grill D3) and sets no width of its own. Below 1024 pixels both are full width less BS-3801's gutter. |
 
 ---
 
 ## 5. Technical Blockers & Story Dependencies
 | Item | Status | Impact |
 | :--- | :--- | :--- |
-| Open product questions | Resolved | None. The 27 Oct 2026 09:09 UTC criteria and the 1.8 prototype row are the build. |
-| `pages/TestRide/TestRide.vue` | Depends on BS-3801 | The file is absent on `origin/dev` @ `5c262cf7`, and no remote branch carries it. Stop if it is missing. Do not create the route or the settings group here. |
-| BS-3803 cards and map | Later fill | That story mounts the list and its own map on `#test-ride-map`. It should render the list inside `#test-ride-store-cards` so this row can place it. The four-card height and the zoom stay in that story. Do not mount `StoreFinderMap`. |
-| BS-3802 and BS-3804 | Later fill | They fill `#test-ride-model` and `#test-ride-contact`. Those sections keep `test-ride__band` and stay outside the row. |
-| Request summary on the prototype | Out of this story | `#bkrider > .bk-nudge` is not in the criteria. Contact details stay full width of the band. |
-| BS-3799 empty-market message | Does not block | This story's given is a market that has participating stores. |
-| BS-3808 Test ride bar | Already kept off this address | Do not mount it. `StoreFinderBTRF` stays at `StoreFinder.vue:80`. `ProductStickyBar` stays on `pages/Product/Product.vue:5`. |
+| Open product questions | Resolved | Product dropped the summary box on 19 Nov 2026 (D4, relayed by the developer). |
+| Review decisions (23 Nov 2026) | Resolved | Q1 split, Q2 full-bleed hero and Q3 gutter landed in BS-3801's `7bb3969e`; Q3 cap, Q4 tests, Q6 nits, and B2 are this spec. D7 settled Send Request's width. |
+| `pages/TestRide/` base | Delivered in `7bb3969e` and `be19b298` (`BS-3801#C1`, `#C3`) | BS-3801 is pushed on `feature/BS-3801-test-ride-page-shell` (PR #1830) and merged into `feature/BS-3901-test-ride-desktop-layout` (`12b0d47e`) at `1d4a19bb`. PR #1831 targets `feature/BS-3801-test-ride-page-shell` (Q5) and retargets to `dev` once PR #1830 merges. |
+| Hero picture in Bloomreach | Asitha adds `heroImage` (BS-3801 section 5) | Until the field exists and an editor fills it, BS-3801 mounts no banner, so QA sees no hero at any width. This story's layout is unaffected. |
+| BS-3803 cards and map | Later fill (`BS-3901#C1`) | **Assumption**: if this story merges first, the card cell is empty from 1024 pixels and the grey map box takes the right half of the row. |
+| BS-3802 and BS-3804 | Later fill | They fill `#test-ride-model` and `#test-ride-contact`, which keep their band classes and stay outside the row. |
+| BS-3808 Test ride bar | Already kept off this address | Nothing to mount or hide here. |
 
 ---
 
 ## 6. Blast Radius & 11 Storefronts
-- **Shared callers**: `PageHero.vue` is mounted by `components/cms/page/PageHero.vue:3` and by every Bloomreach page that uses `vuestorefront:PageHero` (`components/cms/page/RenderContent.vue:40`). Editing the organism would change those heroes. This story only passes props from the test-ride page. `StoreFinder.scss` is scoped to `StoreFinder.vue:198-199`, which serves both `/find-a-store` and `/find-a-store/stores/:id`. `useStoreFinder()` is called from `StoreFinder.vue:134` only.
-- **Locking tests**: See section 9. No current spec asserts the finder column width. `PageHero.spec.ts` mounts with a desktop image and does not assert that image's `src`. Leave it green by not editing the organism.
-- **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts:1-13`).
-  - The row is the same CSS on every host. The path stays `/find-a-store/test-ride` with `nuxt-i18n` strategy `no_prefix` (`i18n.config.ts:4`). Each channel still supplies its own picture and sentences through the settings group BS-3801 adds. A missing picture draws no banner image on a wide window or a narrow one. Global keeps the search box hidden because `eCommDisabled` is true (`storefronts.config.ts:178-185`, `Header.vue:22-27`). This stylesheet does not change that.
-- **Env mapping trap**: No new `NUXT_ENV_*` key. `nuxt.config.js` has no `env` block (`publicRuntimeConfig` starts at `291`).
+- **Shared callers**: none. Every edit is in `pages/TestRide/`, which only the `test-ride-request` route renders (`BS-3801#C2`). The styles are scoped to the page component. PageHero's file is untouched; this page only passes an existing prop. Find a Store and the store page are untouched.
+- **Locking tests**: see section 9. BS-3801's page tests stay green because this story moves no element, changes no text, and adds no margin to the root.
+- **11 storefronts**: Belgium, France, Germany, Global, Italy, Japan, Netherlands, Singapore, Spain, United Kingdom, and United States (`types/storefront/index.ts:1-13`). The layout is the same CSS on every host, on the unprefixed path (`i18n.config.ts:4`, `strategy: 'no_prefix'`). Markets differ only in what BS-3801 reads: a market whose editor has not filled `heroImage` has no banner, so the heading is the first thing under the header at every width.
+- **Env mapping trap**: no new `NUXT_ENV_*` key.
 
 ---
 
 ## 7. CMS / Env / Config Dependencies
 | Dependency | Owner action | Fallback if missing |
 | :--- | :--- | :--- |
-| `testRideConfig.heroImage` (`ImageBR`, BS-3801#C3) | Editors keep the one picture the phone story already asked for. This story shows it in the wide slot from 1024 pixels. | Both image props are empty. BS-3801's `Logger.error('testRideConfig.heroImage')` still fires once. No second log. |
-| Alt text on that `ImageBR` | Editors keep the alt text beside that picture. | Both images use `alt=""`. That absence is not a new error log. |
-| Heading and intro | Unchanged. Per BS-3801#C1 they render as `h1.test-ride__heading` and `div.test-ride__intro` below the banner, not inside it. This story only adds `test-ride__band` to them. | UK English sentences from BS-3801. |
-| Page document at this path | None. Do not mount a Bloomreach page hero, because that wrapper reads a page component rather than the settings group. | Not applicable. |
-| `NUXT_ENV_STORE_FINDER_ENABLED` | Owned by BS-3801. No new variable. | The route is absent and this layout is not served. |
+| `testRideFormConfig.heroImage` (`BS-3801#C3`) | Asitha adds the field; editors fill it per market. | No banner at any width; the band starts at the heading. |
+| Heading, intro, section headings, Send Request label | BS-3801 reads them with inline fallbacks. | BS-3801's code fallbacks. This story adds no copy. |
+| `NUXT_ENV_STORE_FINDER_ENABLED` | Owned by BS-3801. | The route is absent and this layout is not served. |
 
 ---
 
 ## 8. Security / PII / GDPR
-- **PII touched?** No. The layout collects no name, email, or phone, and it does not render a dealer email.
-- **GTM / analytics**: This story pushes no `dataLayer` event. PageHero pushes `cta_click` only from `linkClickHandler` when a banner link is clicked (`PageHero.vue:216-221`). This page still passes no banner link. The layout's existing `customer` event stays as BS-3801 left it (`layouts/default.vue:108-118` and `:175-189`). Do not copy `book_a_test_ride_form`.
-- **Cookies / consent**: No new cookie.
-- **Secrets**: No new credential and no new public endpoint.
+- **PII touched?** No. The layout collects no name, email, or phone and renders no dealer email.
+- **GTM / analytics**: no `dataLayer` push. BS-3801's banner has no link props, so PageHero's `cta_click` cannot fire here.
+- **Cookies / consent**: no new cookie.
+- **Secrets**: no new credential or endpoint.
 
 ---
 
 ## 9. Verifier Loop, Locking Tests & QA Smoke Plan
 
 ### Red-Green Verifier Loop (`/implement-ticket`)
-1. **Baseline Green**: Run the locking specs in the table below before editing. They pass on `5c262cf7`. `pages/TestRide/TestRide.spec.ts` does not exist until BS-3801 lands. If that file is missing, stop.
-2. **Red**: Update `pages/TestRide/TestRide.spec.ts` with the cases below. The populated-config case fails while `desktopImage` is still `""`. The row case fails while `#test-ride-store-cards` is absent.
-3. **Green**: Pass the picture into both image props and add the band, the row, and the stylesheet until the spec and the linter pass.
-4. **Regression**: Re-run the locking specs. Finder, overlay, map, and PageHero stay green because those files are untouched.
+1. **Baseline Green**: on `feature/BS-3901-test-ride-desktop-layout` at `7bb3969e`, run `pages/TestRide/TestRide.spec.ts` and the locking specs below.
+2. **Red**: add T1 to T5 and S1 to S5. Each fails on BS-3801's markup and stylesheet, which have no band, row, card cell, priority prop, or desktop row rules.
+3. **Green**: add the classes, the row, the prop, and the SCSS until the spec and the linter pass.
+4. **Mutation check**: revert each added class, the prop, and each contract declaration (`display: flex`, `min-width: 0`, `order: -1`) in turn; the test named in the table must fail. These have no Jest oracle and are covered by the manual checklist rows at 1024 and 1280 pixels instead (review Q4, decided by developer, 23 Nov 2026): the band's `width: 100%`, both `max-width` caps on the band and the narrow column, the automatic side margins, `&__submit`'s `max-width: 45rem`, `flex-direction: row`, `gap`, and `flex: 1 1 0`. Jest applies no layout or media query, and no `sass` or `postcss` dependency is added to compile the stylesheet.
+5. **Regression**: re-run the locking specs.
 
-Jest does not apply the Storefront UI media queries. Both images can be in the DOM together. The stylesheet source test locks the rules. A person still checks 1023 and 1024 pixels in a browser.
+Stylesheet tests S1 to S3 scope each declaration to its own rule and its `for-desktop` block (review Q4). A proposed helper for the `describe` block:
+
+```ts
+const desktopDeclarationsOf = (selector: string) => {
+  const scss = readFileSync(resolve(__dirname, 'TestRide.scss'), 'utf8');
+  const ruleStart = scss.indexOf(`${selector} {`);
+  const desktopStart = scss.indexOf('@include for-desktop {', ruleStart);
+
+  expect(ruleStart).toBeGreaterThan(-1);
+  expect(scss.slice(ruleStart, desktopStart)).not.toContain('}');
+  return scss.slice(desktopStart, scss.indexOf('}', desktopStart));
+};
+```
+
+The `not.toContain('}')` line fails if the rule has no `for-desktop` block of its own, so a declaration moved out of the block, or into another selector's block, turns the test red.
 
 ### Unit test cases to add or update
 
-| Spec file | Scenario and exact input | Oracle | Target mutant killed |
-| :--- | :--- | :--- | :--- |
-| `pages/TestRide/TestRide.spec.ts` | Mount with `testRideConfig.heroImage` as an `ImageBR` whose URL is `https://cdn.example/wide-hero.jpg` and alt `Folding bike` | `.page-hero__desktop-img.desktop-only` and `.page-hero__mobile-img.smartphone-only` both have that `src` and that `alt`. `.page-hero` is not inside `.test-ride__band`, and `h1.test-ride__heading` and `div.test-ride__intro` carry it. | `desktopImage=""` left from BS-3801, or the banner given `test-ride__band`. |
-| `pages/TestRide/TestRide.spec.ts` | Mount the page shell | `#test-ride-map` and `#test-ride-store-cards` are inside `.test-ride__store-row` inside `#test-ride-closest-store`. The map node precedes the cards node. `#test-ride-model`, `#test-ride-contact`, and `#test-ride-submit` are outside the row and carry `test-ride__band`. `#test-ride-submit` is the last child of the page root, with `type` `button`. | Cards placed before the map in the DOM, the row class removed, contact moved into the row, or the button wrapped so it is no longer the last child. |
-| `pages/TestRide/TestRide.spec.ts` | Read `pages/TestRide/TestRide.scss` as text | The file contains `@include for-desktop`, `max-width: 1400px`, `flex-direction: row`, `flex: 1 1 0`, `order: -1`, and `gap: var(--brom-spacer-lg)`. It does not contain `25rem` or `height: 300px`. | The desktop row removed, the finder `25rem` column copied in, or the prototype's four-card `height: 300px` added. |
-| `pages/TestRide/TestRide.spec.ts` | `testRideConfig` null | No `.page-hero__desktop-img` and no `.page-hero__mobile-img`. `Logger.error` is not called with a second picture key. Mock `useLogger`. | A new required desktop picture field that logs when the one `heroImage` is already missing. |
-| `pages/TestRide/TestRide.spec.ts` | Module imports | The page module does not import `useStoreFinder`, `StoreFinderMap`, `StoreFinderBTRF`, `StoreFinder.vue`, or `sendBookTestRideEmail`. | A later edit that reuses the Find a Store map to paint the right-hand column. |
+| ID | Spec file | Scenario and exact input | Oracle | Target mutant killed |
+| :--- | :--- | :--- | :--- | :--- |
+| T1 | `pages/TestRide/TestRide.spec.ts` | Mount with `testRideFormConfig: null` | `#test-ride-closest-store` contains its `h2`, then `.test-ride__store-row`; the row has exactly two children, `#test-ride-map` then `#test-ride-store-cards`, and `row.children[1].classList.contains('test-ride__store-cards')` is `true` (review B2) | Row wrapper removed, card cell removed, cards placed before the map, another section moved into the row, or `test-ride__store-cards` removed from the card cell |
+| T2 | `pages/TestRide/TestRide.spec.ts` | Mount with `testRideFormConfig: null` | `#test-ride-model`, `#test-ride-closest-store`, and `#test-ride-contact` each have class `test-ride__band`; `#test-ride-submit` does not (D7). The heading and intro join the band by selector, and S5 checks them (D6) | `test-ride__band` removed from any one of the three sections, or added to Send Request |
+| T3 | `pages/TestRide/TestRide.spec.ts` | Mount with `createTestRideFormConfigMock()` (`heroImage.cdnImage` `https://cdn.example/hero.jpg?w=1&h=2`, `imageAlt` `Folding bike`) | PageHero's root, the first child of the page root (BS-3801's banner test), has no `test-ride__band` class (review N1, N5) | Banner given the band class, so the hero stops at the band width |
+| T4 | `pages/TestRide/TestRide.spec.ts` | Mount with `testRideFormConfig: null` | `#test-ride-contact` has `test-ride__band--narrow`; `#test-ride-model`, `#test-ride-closest-store`, and `#test-ride-submit` do not (D5, D7) | Narrow modifier removed from contact, or added to the model section, the store section, or Send Request |
+| T5 | `pages/TestRide/TestRide.spec.ts` | Mount with `createTestRideFormConfigMock()` | `.page-hero__desktop-img` and `.page-hero__mobile-img` each have `fetchpriority="high"` and no `loading` attribute (review N8) | `image-high-fetch-priority` removed from PageHero in `TestRide.vue` |
+| S1 | `pages/TestRide/TestRide.spec.ts` | `desktopDeclarationsOf('&__store-row')` | Contains `display: flex` | `display: flex` deleted from `&__store-row`, or moved out of its `for-desktop` block, so the map and the card cell stack at every width |
+| S2 | `pages/TestRide/TestRide.spec.ts` | `desktopDeclarationsOf('&__store-row > *')` | Contains `min-width: 0` | `min-width: 0` deleted, so BS-3803's content can push the columns off equal widths |
+| S3 | `pages/TestRide/TestRide.spec.ts` | `desktopDeclarationsOf('&__store-cards')` | Contains `order: -1` | `order: -1` deleted or moved into `&__map`, so the cards sit right of the map |
+| S4 | `pages/TestRide/TestRide.spec.ts` | Read the stylesheet as text | Contains none of `25rem`, `30rem`, or `height: 300px` | Find a Store's list width or BS-3803's map height copied in |
+| S5 | `pages/TestRide/TestRide.spec.ts` | Read the stylesheet as text; take the selector list of the rule that holds `max-width: calc(1400px` | The list contains `&__heading`, `&__intro`, and `&__band` (D6) | `&__heading` or `&__intro` removed from the band rule, so the heading and intro run wider than the band |
 
 ### Locking tests (must stay green)
 | Spec file | What it asserts today |
 | :--- | :--- |
-| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Book a Test Ride button when both attributes are `TRUE`, its absence when either attribute is missing, and the `cta_click` then `test_ride_cta_click` pushes from BS-3813. |
-| `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts` | Overlay visibility and close actions. |
-| `components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts` | Element `#store-finder-map` and the map constructor. |
-| `components/brompton/organisms/PageHero/PageHero.spec.ts` | Heading, marketing text, and `desktop-only` on the controls when the mobile button position is `bar`. |
-| `tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts` | `measure: 'mi'`, `radius: 300`, and the cached nearby response. |
-| `tests/unit/composables/useStoreFinder/helpers.spec.ts` | Dealer-locator filter, `Level__c` accreditation, and plain distance order since #1821 removed Junction pinning. |
+| `pages/TestRide/TestRide.spec.ts` (BS-3801, lines `46-251`) | Page root order with Send Request last, section headings and fallbacks, the tab title, the forbidden imports, the banner filled from `heroImage`, markup rendered as text, the margin-free root, the brand text styles, and Send Request's `#002FA7` base, hover, and press rules |
+| `components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts` | Book a Test Ride button and its `cta_click` then `test_ride_cta_click` pushes |
+| `components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts` | Overlay visibility and close actions |
+| `components/brompton/molecules/StoreFinderMap/StoreFinderMap.spec.ts` | `#store-finder-map` and the map constructor |
+| `components/brompton/organisms/PageHero/PageHero.spec.ts` | Heading, marketing text, and `desktop-only` controls |
+| `tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts` | `measure: 'mi'`, `radius: 300`, and the cached nearby response |
 
 ### QA smoke (human)
-- [ ] Happy path: With Find a Store switched on, open `/find-a-store/test-ride` on the UK shop at 1024 pixels. The hero picture runs the width of the window, the form is centred and no wider than 1400 pixels, and the shop-card column and the map column are equal, with the cards on the left. Model, contact details, and Send Request stay stacked. Send Request is last and does not email a shop.
-- [ ] Narrow window: At 1023 pixels the sections are one column, the map is above the shop cards, and the banner shows the phone picture.
-- [ ] Missing picture: On France, while that channel's picture is empty, neither the wide slot nor the phone slot shows an image, and the heading still uses the UK English sentence from BS-3801.
-- [ ] Untouched regression: On a store page, Book a Test Ride still opens the overlay. `/find-a-store` still uses its own list width, 25rem from 1024 pixels and 30rem from 1200 pixels. The request summary from the prototype is absent, and there is no sticky bar and no booking tray.
+- [ ] Happy path: with Find a Store switched on, open `/find-a-store/test-ride` on the UK shop at 1280 pixels. The heading, intro, model section, and store row run the window width with a 32 pixel gutter each side, with the empty card cell on the left and the grey map box on the right at equal widths. Contact details sit in a centred column 45rem wide, and Send Request below them is the same width and lines up with them. Send Request is last and sends nothing.
+- [ ] Wide window: at 1600 pixels the content of the heading, intro, model section, and store row is 1400 pixels wide and centred.
+- [ ] Breakpoint: at 1023 pixels the page is one column with a 16 pixel gutter and the map box is above the card cell; at 1024 pixels the row appears Once the BS-3801 column change is merged in, at 1023 pixels the page is also a centred column at most 600 pixels wide with a square map, and at 1024 pixels the column cap, the square map and the 16:10 banner are gone.
+- [ ] Hero: once an editor has filled `heroImage` on a test channel, the banner's left edge is at x=0 and its width equals the window width at 1024 and 1280 pixels, and the browser's network panel shows the wide image requested with high priority. Without it there is no hero, which is BS-3801's behaviour.
+- [ ] Untouched regression: `/find-a-store` keeps its 25rem list from 1024 pixels and 30rem from 1200 pixels, Book a Test Ride on a store page still opens the overlay, and the request page has no sticky bar and no booking tray.
 
 ### Postman (if API/payload changes)
-- No API or payload change. Do not add a Postman request.
+- No API or payload change.
 
 ---
 
 ## How to Defend This in Refinement
-- **Why this approach**: The phone story already draws the banner and the column. From 1024 pixels this story shows that same hero picture in the wide slot and places the shop cards beside the map, because David wrote that pair into the criteria on 27 October and Find a Store already switches at that width.
-- **Alternatives rejected**: Find a Store's 25rem list would leave a narrow column beside a wide map, and the prototype David linked uses two equal columns inside a form of 1400 pixels. The criteria name one picture, so the wide slot uses that file. Mounting the content-page banner would read a published page and could bring other blocks onto this address. The criteria name the store, the map, the heading, and the intro, so the request summary beside the contact details waits for its own scenario.
-- **Invariants protected**: Find a Store keeps its search, its list width, and its map. The store-page booking panel stays on that page. The shared store list stays on Find a Store. Dealer email and any new analytics event stay off this page.
+- **Why this approach**: BS-3801 already builds the page, the copy, the hero, and the page gutter. This story only decides how those blocks sit on a wide window, using the 1024 pixel switch Find a Store already uses, so it is classes, one prop, and one stylesheet.
+- **Alternatives rejected**: copying Find a Store's 25rem list would leave a narrow card column beside a wide map, and the prototype David linked shows two equal columns. Putting the hero inside the band would stop the picture short of the window edge. A plain `max-width: 1400px` on a padded element would shrink the content to 1336 pixels, because every element is `border-box`. Giving Send Request the band classes would let the band's width override BS-3801's inset, and the button would overhang the contact fields. Compiling the SCSS in Jest would add a dependency for three checks, so only the contract declarations are locked and the widths are checked by hand.
+- **Invariants protected**: Find a Store keeps its search, its list width, and its map. The store-page booking overlay stays on the store page. The shared store list is never written from this page, the page pushes no analytics event, and the root keeps no margin so the hero stays full-bleed.
