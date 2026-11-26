@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLEANUP-1 Jira Paste</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#666; --line:#ddd; --accent:#0b5cad; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1b1a; --card:#262624; --ink:#eee; --muted:#aaa; --line:#444; --accent:#6aa8ff; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .note { color:var(--muted); margin:0 0 24px; }
+  section.field { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px; }
+  .label { font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 14px; font:inherit; cursor:pointer; }
+  button.done { background:#2e7d32; }
+  .content table { border-collapse:collapse; width:100%; }
+  .content th, .content td { border:1px solid var(--line); padding:4px 8px; text-align:left; vertical-align:top; }
+  .content h2 { font-size:17px; margin:18px 0 6px; }
+  .content h2:first-child { margin-top:0; }
+  .plain { font-family:ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main>
+<h1>CLEANUP-1: Jira ticket, ready to paste</h1>
+<p class="note">Each button copies one field as formatted text. Paste it straight into the matching Jira field (Ctrl+V). Project BS, issue type Task.</p>
+
+<section class="field"><div class="head"><span class="label">Summary</span><button data-copy="summary">Copy</button></div>
+<div class="content plain" id="summary">Decommission the product-indexing Lambda stack in UAT and Production</div></section>
+
+<section class="field"><div class="head"><span class="label">Other fields (set by hand)</span></div>
+<div class="content"><table>
+<tr><th>Priority</th><td>Must</td></tr>
+<tr><th>Labels</th><td>IT_Security_Board</td></tr>
+<tr><th>Links</th><td>relates to BS-3892 (Node.js 22 upgrade for the same functions, archived)<br>relates to BS-1907 (removal of the same stack from the development environment)</td></tr>
+<tr><th>Attachment</th><td>devops-lead-brief.md (already cleaned of account IDs)</td></tr>
+</table></div></section>
+
+<section class="field"><div class="head"><span class="label">Description</span><button data-copy="description">Copy</button></div>
+<div class="content" id="description">
+<h2>Summary</h2>
+<p>Decommission the product-indexing serverless stack (brompton-integrations/indexing) in UAT and Production. The stack supported the former Algolia product search, which the website no longer uses. It still runs on an end-of-life Node.js runtime and fails on almost every run.</p>
+
+<h2>Background</h2>
+<ul>
+<li>The product-indexing stack kept the Algolia product search index up to date.</li>
+<li>The website stopped using Algolia in Production on 10 Feb 2026 (brompton-vsf release v25.21.0), when product listing moved to BigCommerce.</li>
+<li>BS-1907 removed the stack from the development environment in Nov 2025. Removal from UAT and Production was deferred until after the migration and was not done.</li>
+<li>On 12 Nov 2026 Asitha Navaratne, who removed the stack from development, confirmed that the same removal was meant to happen in UAT and Production and was missed. The BigCommerce webhooks were disconnected, but the Lambdas in UAT and Production were never disabled, so the scheduled functions still run and throw errors. Asitha asked for them to be switched off as part of this work.</li>
+<li>Merging the BS-1907 change to stage and main would not switch them off, because that change only removes resources in development. UAT and Production need either a new template change or a stack deletion by DevOps.</li></ul>
+
+<h2>Problem</h2>
+<ul>
+<li>Six Lambda functions remain deployed in UAT and Production on Node.js 18, which is end-of-life. Some of them were flagged in the IT report of 11 Nov 2026 on Lambda functions with no runs in 90 days.</li>
+<li>ProductUpdateFunction ran about 24.6M times in the last 90 days in Production, and 99.85% of those runs failed.</li>
+<li>The stack keeps writing to an Algolia index that nothing reads, which may use up the Algolia allowance.</li>
+<li>Promoting the BS-1907 change to UAT or Production does not remove the stack, because its template condition removes resources from development only.</li>
+</ul>
+
+<h2>Functions in scope</h2>
+<table>
+<tr><th>Function</th><th>Current state (Production)</th></tr>
+<tr><td>ProductUpdateFunction</td><td>Active, about 99.85% failure rate</td></tr>
+<tr><td>ProductDocumentLoader</td><td>Active, daily</td></tr>
+<tr><td>ScheduledProductSyncFunction</td><td>Active, daily schedule, erroring</td></tr>
+<tr><td>InventoryUpdateFunction</td><td>Inactive since 9 Feb 2026 (replaced by the inventory stack)</td></tr>
+<tr><td>InventoryDocumentLoader</td><td>Inactive since 9 Feb 2026</td></tr>
+<tr><td>OutOfStockFunction</td><td>Never run in Production</td></tr>
+</table>
+<p>The stack also contains the product-indexing API, its API key and usage plan, an SQS queue with its dead-letter queue, an S3 document bucket, and two Lambda layers. All of these are removed with the stack.</p>
+
+<h2>Approach</h2>
+<ol>
+<li><strong>Switch off</strong>: set reserved concurrency to 0 on all six functions in UAT, then in Production. No deployment is needed. Add throttle alarms to catch any remaining caller.</li>
+<li><strong>Observe</strong>: monitor for 30 days.</li>
+<li><strong>Delete</strong>: disable the deploy workflow, confirm the document bucket is empty, then delete the stack in UAT, then in Production.</li>
+<li><strong>Clean up the code</strong>: remove indexing/, its deploy workflow, and the related CloudWatch dashboard widgets from brompton-integrations.</li>
+</ol>
+
+<h2>Out of scope</h2>
+<ul>
+<li>The inventory stack (Product Change API and its functions). It handles stock updates today and must not change.</li>
+<li>The BigCommerce webhooks that target the inventory stack.</li>
+<li>The Algolia account, index and credentials. Raise a separate ticket with the Algolia contract owner.</li>
+<li>Unused Algolia configuration in brompton-vsf. Raise a separate front-end ticket.</li>
+</ul>
+
+<h2>Ownership and dependencies</h2>
+<ul>
+<li>The deploy configuration, deploy workflow and Terraform dashboard are owned by DevOps, and the SAM template is shared. DevOps approval is needed before any change, and DevOps makes the AWS changes.</li>
+<li>Engineering raises the repository pull request after DevOps approval.</li>
+</ul>
+
+<h2>Risks</h2>
+<ul>
+<li><strong>An unknown caller</strong>: the product-indexing API still receives about 3,000 requests an hour from a BigCommerce webhook that has not been found. This does not block removal. Once the API is removed, those requests fail, and BigCommerce disables webhooks that fail repeatedly. The 30-day switch-off and its alarms give advance warning of any other caller.</li>
+<li><strong>Rollback</strong>: during the switch-off period, removing the concurrency setting restores the functions immediately. After deletion, the stack can be redeployed from source control.</li>
+</ul>
+
+</div></section>
+
+<section class="field"><div class="head"><span class="label">Acceptance criteria</span><button data-copy="ac">Copy</button></div>
+<div class="content" id="ac">
+<ol>
+<li><strong>DevOps approval</strong>: DevOps has approved this plan, and the approval is recorded on this ticket, before anything changes in UAT or Production.</li>
+<li><strong>Switched off in UAT</strong>: all six functions listed above are switched off in UAT (reserved concurrency set to 0).<br>Check: each function shows a concurrency of 0, and none of them runs in the following 24 hours.</li>
+<li><strong>Switched off in Production</strong>: the same six functions are switched off in Production, only after the UAT step has passed.<br>Check: as for UAT.</li>
+<li><strong>Alarms during the 30 days</strong>: in Production, an alarm fires if anything tries to call InventoryUpdateFunction or OutOfStockFunction while they are switched off. These two should receive no calls, so any call means an unknown caller.</li>
+<li><strong>30-day observation passed</strong>: for 30 days after the Production switch-off, no alarm has fired without an explanation, and nobody has reported a problem with site search, product listing pages or stock levels.</li>
+<li><strong>Removed from UAT and Production</strong>: after the 30 days, the product-indexing stack is deleted in UAT, then in Production.<br>Check: none of the six functions, the product-indexing API, its queues, its S3 bucket or its Lambda layers remain in either account.</li>
+<li><strong>Code removed</strong>: the indexing/ folder, its deploy workflow and its CloudWatch dashboard widgets are removed from brompton-integrations and merged through dev, stage and main.<br>Check: none of these merges deploys or recreates the stack.</li>
+<li><strong>Stock updates unaffected</strong>: after every step above, the inventory stack still processes BigCommerce and Randem Retail product changes in UAT and Production.<br>Check: its run count and error rate are in line with the week before the step.</li>
+</ol>
+</div></section>
+
+<section class="field"><div class="head"><span class="label">Technical analysis (optional)</span><button data-copy="ta">Copy</button></div>
+<div class="content" id="ta">
+<ul>
+<li><strong>Switch-off</strong>: DevOps runs <code>aws lambda put-function-concurrency --reserved-concurrent-executions 0</code> on each of the six functions. No pipeline reverts this, because main and stage have not changed indexing/ since March 2025.</li>
+<li><strong>Deletion</strong>: disable the indexing workflow, let the document bucket's 7-day lifecycle empty it, then run <code>sam delete</code> on the stack. UAT first, Production a few days later.</li>
+<li><strong>Code</strong>: delete indexing/ and the workflow in one pull request, so the merge does not start a deployment. Remove the product-indexing widgets from terraform/dev/cloudwatch/cloudwatch.tf.</li>
+<li><strong>Risk</strong>: low. No code in brompton-vsf or brompton-cornerstone reads the Algolia index. The only live traffic is a failing webhook.</li>
+<li><strong>Rollback</strong>: remove the concurrency setting during the observation period. After deletion, redeploy from source control.</li>
+</ul>
+</div></section>
+</main>
+<script>
+document.querySelectorAll('button[data-copy]').forEach(function (btn) {
+  btn.addEventListener('click', async function () {
+    var el = document.getElementById(btn.dataset.copy);
+    var ok = false;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([el.innerHTML], { type: 'text/html' }),
+        'text/plain': new Blob([el.innerText], { type: 'text/plain' })
+      })]);
+      ok = true;
+    } catch (e) {
+      var range = document.createRange(); range.selectNodeContents(el);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      try { ok = document.execCommand('copy'); } catch (e2) {}
+      sel.removeAllRanges();
+    }
+    btn.textContent = ok ? 'Copied' : 'Select and copy by hand';
+    if (ok) btn.classList.add('done');
+    setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 2000);
+  });
+});
+</script>
+</body>
+</html>
