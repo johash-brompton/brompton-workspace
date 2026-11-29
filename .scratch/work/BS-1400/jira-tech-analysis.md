@@ -17,8 +17,9 @@
   - Each part is trimmed and an empty part is dropped, so a missing field, including an empty `state`, leaves no blank row
   - City comes before the postcode on its own row (David Tidy, 20 Nov), and `state` is shown only when the shop record holds one (agreed with Asitha Navaratne, 20 Nov)
   - The Covent Garden store gives six rows: `69 Long Acre,`, `Covent Garden,`, `London,`, `WC2E 9JS,`, `Greater London,`, `United Kingdom`
-- When `context.i18n.locale` is `ja-JP`, **addressRows** should return the Japan layout from **OrderSummaryAddressField**, with no trailing commas
-  - The rows are `zipCode`, `state, city`, `street` without splitting, and `country`, and an empty value is dropped
+- When `context.i18n.locale` is `ja-JP`, **addressRows** should return the Japan layout, with no trailing commas
+  - The rows are `zipCode`, `city, state`, `street` without splitting, and `country`, and an empty value is dropped
+  - Currently line 144 builds the second row as `[state, city]`, so the prefecture prints before the city; QA asked for the city first (Jira comment 475712, 26 Nov, confirmed by David Tidy at stand-up), so the array becomes `[city, state]`. **OrderSummaryAddressField** keeps prefecture first and is not touched
   - Randem has no building name field, so the building row of that layout is left out
 - **Assumption**: the Japan layout follows the Japan website locale, not the shop's country, matching **OrderSummaryAddressField**. A Japanese shop opened from the UK site shows the comma rows. If Product prefers the shop's country, only the condition changes, to `selectedStore.country`
 - The `data-testid="store-details-address"` wrapper, the pin icon, **getStoreAddress**, every click handler, and both **dataLayerPush** calls in **bookTestRideClickHandler** will have to be maintained as-is
@@ -34,7 +35,7 @@
 - A test can be added that checks the Covent Garden values, with `state` set to `Greater London`, render exactly six rows with `Greater London,` between `WC2E 9JS,` and `United Kingdom`
 - A test can be added that checks the same values with an empty `state` render five rows ending `WC2E 9JS,` and `United Kingdom`
 - A test can be added that checks an empty `city` renders three rows with no blank row and no doubled comma
-- A test can be added that checks the `ja-JP` locale renders `150-0001`, `Tokyo, Shibuya`, `1-2-3 Jingumae, Shibuya-ku`, `Japan` in that order
+- A test can be added that checks the `ja-JP` locale renders `150-0001`, `Shibuya, Tokyo`, `1-2-3 Jingumae, Shibuya-ku`, `Japan` in that order
 - A test can be added that checks the `ja-JP` locale with an empty `state` renders `Shibuya` as the second row
 - A manual check on one UK shop page and one Japanese shop page on dev is needed, because the repository holds no real Randem address and the Network response shows what Salesforce puts in `street` and `state`
 ````

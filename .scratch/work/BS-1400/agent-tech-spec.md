@@ -9,11 +9,12 @@
 ## 1. Executive Summary
 - **Ticket**: `BS-1400` — `Change Address format on Store Page`
 - **Target Repository**: `brompton-vsf`
-- **Verified Against**: branch `dev` @ commit `5c262cf7` (local `HEAD` `ba97db51` is behind; files read with `git show origin/dev:<path>`; `5c262cf7` only changes the `getFilteredStores` sort in `helpers/index.ts` below the cited `getStoreAddress` lines 5-13, and no cited component or page file differs from `4b030475`)
+- **Verified Against**: branch `dev` @ commit `7d296d1e` for the Japan row at `StoreFinderDetails.vue:143-144` (re-read 2026-11-26 with `git show origin/dev:<path>`); the rest of this spec was read at `5c262cf7` (local `HEAD` `ba97db51` is behind; files read with `git show origin/dev:<path>`; `5c262cf7` only changes the `getFilteredStores` sort in `helpers/index.ts` below the cited `getStoreAddress` lines 5-13, and no cited component or page file differs from `4b030475`)
 - **Dev Total SPs**: `1.5` · **Complexity Tier**: `S`
 - **Specification Basis**: Final Agreed Requirements (acceptance criteria and mock-ups by David Tidy, 2026-11-04), amended on 2026-11-20 by `grill-log.md` D1-D3: outside Japan `state` follows the postcode when present (Asitha Navaratne), and city precedes the postcode on its own row (David Tidy). The Japan trigger is a stated **Assumption** recorded in `po-questions.md`, not an open question.
 - **Follow-up after the PR #1828 merge (`d2a7a8fb`)**: the only code change is the non-Japan field list at `StoreFinderDetails.vue:147`, from `[street, city, zipCode, country]` to `[street, city, zipCode, state, country]`, plus the spec rows in §9. `grill-log.md` D4 (2026-11-23) adds one guard: outside Japan the state is left out when it matches the city ignoring case and surrounding spaces (`const stateRepeatsCity = (state || '').trim().toLowerCase() === (city || '').trim().toLowerCase();`, then `stateRepeatsCity ? '' : state` in the list), because live data holds state = city on 65 UK, 22 German and 4 US shops (`live-data-check.md`).
-- **One-sentence outcome**: On the shop page the address breaks onto a new row after every comma, matching the five-row Covent Garden mock-up, and on the Japan website it follows the postcode-first order already used on order confirmation.
+- **Follow-up 2026-11-26 (QA comment 475712, `grill-log.md` D5)**: on the Japan website (`ja-JP`) only, row 2 of the shop page address reads "city, prefecture" instead of "prefecture, city". The only code change is `StoreFinderDetails.vue:144` (@ `7d296d1e`, `origin/dev`), from `[state, city]` to `[city, state]`, plus the two Japan rows in §9. Postcode stays first, street and country do not move, an empty prefecture still leaves the city alone, and every other storefront is unchanged. Order confirmation (`OrderSummaryAddressField.vue:11,25`, BS-1516) is out of scope and keeps prefecture first on purpose. David Tidy (PO) confirmed it verbally at the 2026-11-26 stand-up, Japanese-script records included; there is no Jira trace.
+- **One-sentence outcome**: On the shop page the address breaks onto a new row after every comma, matching the five-row Covent Garden mock-up, and on the Japan website it reads postcode, city and prefecture, street, country (city before prefecture, by QA's request of 2026-11-26).
 
 ---
 
@@ -44,7 +45,7 @@
 | 6. Minimal Extension | One computed in the component, one SCSS rule. No helper export, because no second caller exists. |
 | 7. New Logic (only if needed) | None beyond the computed. |
 
-**Chosen approach**: The address is glued together in the template, not in Randem, so the fix stays in `StoreFinderDetails`. A computed called `addressRows` turns the four displayed fields into a list. Outside Japan it splits every field at its commas, which is what turns the Covent Garden street value `69 Long Acre, Covent Garden` into two rows and gives the five rows in the mock-up. On the Japan website it returns postcode, prefecture and city, street, and country, which is the order BS-1516 uses for Japanese delivery addresses. The template renders one block-level span per row inside the existing span, so the pin stays centred on the whole address as it is in the mock-up and the QA selector on the wrapper keeps working.
+**Chosen approach**: The address is glued together in the template, not in Randem, so the fix stays in `StoreFinderDetails`. A computed called `addressRows` turns the four displayed fields into a list. Outside Japan it splits every field at its commas, which is what turns the Covent Garden street value `69 Long Acre, Covent Garden` into two rows and gives the five rows in the mock-up. On the Japan website it returns postcode, city and prefecture, street, and country. Order confirmation (BS-1516) shows prefecture first, and the shop page now deliberately differs (`grill-log.md` D5). The template renders one block-level span per row inside the existing span, so the pin stays centred on the whole address as it is in the mock-up and the QA selector on the wrapper keeps working.
 
 ---
 
@@ -80,7 +81,7 @@ const addressRows = computed(() => {
   const { street, city, state, zipCode, country } = props.selectedStore;
 
   if (context.i18n.locale === 'ja-JP') {
-    return [zipCode, [state, city].filter(Boolean).join(', '), street, country].filter(Boolean);
+    return [zipCode, [city, state].filter(Boolean).join(', '), street, country].filter(Boolean);
   }
 
   const parts = [street, city, zipCode, state, country]
@@ -144,6 +145,7 @@ None.
 | :--- | :--- | :--- |
 | Jira status "Refinement Blocked" | Out of date | David's 2026-11-04 edits answer Asitha's three questions. A person moves the status; it does not block coding. |
 | Real Randem address sample | Open (verification, not a blocker) | No real address is in the repository (`tests/__mocks__/randem/nearest-stores.mock.ts:15-19` placeholders). Before the PR, read the `GET /location/{id}` response on one UK Junction and one Japanese shop page on dev and record `street`, `state`, and `city`. The design gives the mock-up result whether or not `street` holds a comma. |
+| Japan row order (D5) | Confirmed verbally by David Tidy, 2026-11-26 | No Jira trace. If challenged, ask David for a one-line Jira comment. |
 | Japan trigger | **Assumption** | The `ja-JP` locale, as BS-1516. Switching to `selectedStore.country` changes only the condition. |
 | BS-3813 (2.0 SP — test ride analytics events) | Already on `dev` for this file (`00907fa3`) | Same component and spec. This story must keep the second push and the `storefront: 'Spain'` assertion. No contract row needed. |
 
@@ -192,12 +194,12 @@ None.
 | same | Locale `en-GB`. `street` `1 Farringdon St, St Pauls`, `city` `London`, `state` `London`, `zipCode` `EC4M 7LD`, `country` `United Kingdom`. | Exactly `['1 Farringdon St,', 'St Pauls,', 'London,', 'EC4M 7LD,', 'United Kingdom']` (`grill-log.md` D4: state equal to city is left out). | Flipping `===` in `stateRepeatsCity`, or always passing `state`. |
 | same | Locale `en-GB`. `street` `66 2nd Avenue`, `city` `NEW YORK ` (trailing space), `state` ` New York` (leading space), `zipCode` `10003`, `country` `United States`. | Exactly `['66 2nd Avenue,', 'NEW YORK,', '10003,', 'United States']` (D4: match ignores case and surrounding spaces). | Removing either `.trim()` or either `.toLowerCase()` in `stateRepeatsCity`. |
 | same | Locale `en-GB`. `street` `1 Long Acre`, `city` `''`, `zipCode` `WC2E 9LX`, `country` `United Kingdom`. | Exactly `['1 Long Acre,', 'WC2E 9LX,', 'United Kingdom']` (brief R8: skip empty parts). | Removing `.filter(Boolean)` after the trim (blank row with a lone comma). |
-| same | Locale `ja-JP`. `zipCode` `150-0001`, `state` `Tokyo`, `city` `Shibuya`, `street` `1-2-3 Jingumae, Shibuya-ku`, `country` `Japan`. | Exactly `['150-0001', 'Tokyo, Shibuya', '1-2-3 Jingumae, Shibuya-ku', 'Japan']` (AC3 with the BS-1516 order, minus the building row). | Flipping or removing the `'ja-JP'` condition, or splitting `street` in the Japan branch. |
+| same | Locale `ja-JP`. `zipCode` `150-0001`, `state` `Tokyo`, `city` `Shibuya`, `street` `1-2-3 Jingumae, Shibuya-ku`, `country` `Japan`. | Exactly `['150-0001', 'Shibuya, Tokyo', '1-2-3 Jingumae, Shibuya-ku', 'Japan']` (AC3 with the city-before-prefecture order of `grill-log.md` D5, no building row). | Flipping or removing the `'ja-JP'` condition, or splitting `street` in the Japan branch. |
 | same | Locale `ja-JP`. Same input with `state` `''`. | Second row is exactly `Shibuya` and there are four rows. | Removing `.filter(Boolean)` before the `join(', ')`. |
 
 ### QA smoke (human)
 - [ ] Happy path: on the UK dev site open Brompton Junction Covent Garden from Find a Store; the rows read street, city, postcode, state (`England` on dev, `Greater London` on live), country, and the pin sits centred beside them. Record the `GET /location/{id}` response fields in the PR.
-- [ ] Japan: on the Japan dev site (or localhost with `LOCALHOST_ISO_CODE=JP`) open a Japanese shop; rows read postcode, prefecture and city, street, country. Record the response fields.
+- [ ] Japan: on the Japan dev site (or localhost with `LOCALHOST_ISO_CODE=JP`) open a Japanese shop; rows read postcode, city and prefecture, street, country (for Blue Lug Kamiuma: `154-0011` / `世田谷区, 東京都` / `上馬2丁目38-5` / `Japan`). Record the response fields.
 - [ ] Negative / edge: a shop with no postcode shows no blank row or doubled comma.
 - [ ] Untouched regression: the result cards and map popup still show `street, city`; Book a test ride still opens the form and fires both GTM events.
 - [ ] Layout: check at 375px and desktop width that the rows stack and the font size matches the phone row.
@@ -213,5 +215,5 @@ None.
 - **Invariants protected**:
   - The Randem record is read, not changed, so the test ride form still sends the same country (§2.1).
   - `getStoreAddress` and its spec are untouched, so cards and map popups look the same (§2.2).
-  - Japan detection uses the same `ja-JP` check as order confirmation and renders identically on server and browser (§2.3, §2.4).
+  - Japan detection uses the same `ja-JP` check as order confirmation and renders identically on server and browser (§2.3, §2.4). Only the field order differs from BS-1516, on purpose (`grill-log.md` D5).
   - Both GTM pushes from BS-3813 and their test stay as they are (§2.5).
