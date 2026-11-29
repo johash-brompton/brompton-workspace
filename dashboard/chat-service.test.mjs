@@ -1478,7 +1478,9 @@ test('Office chats run every subagent on Sonnet 5.5 at medium, except the two /s
   }
   assert.equal(review['codebase-navigator'].model, 'claude-sonnet-5-5');
   // A read-only agent stays without write tools; a tools line is kept; the shared files are untouched.
-  assert.deepEqual(review['spec-reviewer'].disallowedTools, ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+  // spec-reviewer and blast-radius-auditor carry a read-only `tools` allowlist, which the loader prefers over `readonly`.
+  for (const name of ['spec-reviewer', 'blast-radius-auditor']) assert.deepEqual(review[name].tools, ['Read', 'Grep', 'Glob', 'Bash'], name);
+  assert.deepEqual(review['ba-refinement-analyst'].disallowedTools, ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
   assert.deepEqual(opts('default').agents['sparring-researcher'].tools, ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'Write']);
   for (const name of agentNames) assert.doesNotMatch(fs.readFileSync(path.join(REAL_ROOT, '.cursor', 'agents', `${name}.md`), 'utf8'), /effort:/);
   // A profile's own subagent of the same name wins.

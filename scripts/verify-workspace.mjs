@@ -380,6 +380,19 @@ if (tellAudit.status === 0) {
   fail(`audit-prose-tells.mjs exited with ${tellAudit.status}: ${tellAudit.stderr || tellSummary} Run \`npm run prose:audit\` for details.`);
 }
 
+// 4c2. Pending grill items: a ticket past BLOCKED_ON_PO with a pending grill item is a warning for real data ---
+console.log('\n== 4c2. Checking pending grill items (scripts/audit-pending-grill.mjs, warnings only)');
+{
+  const { auditTickets: auditPendingGrill } = await import(
+    pathToFileURL(path.join(WORKSPACE, 'scripts', 'audit-pending-grill.mjs')).href
+  );
+  const flagged = auditPendingGrill(['--all'], workDir).filter((result) => result.errors.length || result.warnings.length);
+  for (const result of flagged) {
+    for (const issue of [...result.errors, ...result.warnings]) console.log(`  [WARN] ${result.ticketId}: ${issue.code} ${issue.message}`);
+  }
+  pass(`pending grill audit ran (${flagged.length} ticket(s) flagged; warnings only, never a failure)`);
+}
+
 // 4d. Cross-story contracts: bad tables and references fail, sibling changes print -----
 console.log('\n== 4d. Checking cross-story contracts (scripts/check-contracts.mjs)');
 const { computeContractState, siblingSyncFor } = await import(
@@ -528,6 +541,7 @@ async function runLiveBotChecks() {
     'scripts/implementation-plan.test.mjs',
     'scripts/audit-po-questions.test.mjs',
     'scripts/audit-ac-deviations.test.mjs',
+    'scripts/audit-pending-grill.test.mjs',
     'scripts/audit-prose-tells.test.mjs',
     'scripts/check-contracts.test.mjs',
     'scripts/check-prototype.test.mjs',
