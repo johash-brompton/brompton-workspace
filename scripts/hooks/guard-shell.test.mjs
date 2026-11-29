@@ -49,10 +49,11 @@ test('a scout run can fetch and read origin/dev but cannot pull or switch branch
 
 // Workflow-repo exemption. These run against this workspace checkout and a throwaway
 // repo standing in for a product repository.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { WORKSPACE_ROOT } from './workflow-git.mjs';
 
 const productRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'brompton-vsf-'));
@@ -395,4 +396,40 @@ test('a panel chat gets the same explicit allow as an IDE chat, and every deny a
   const panel = { BROMPTON_CHAT_PANEL: '1' };
   assert.equal(runGuardCli('terraform apply', panel).hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(runGuardCli('curl http://127.0.0.1:4321/api/chats', panel).hookSpecificOutput.permissionDecision, 'ask');
+});
+
+// A Claude Code session rooted in a product repo runs this script from a user-level hook
+// (absolute path), so the repo must come from the payload cwd, never from CLAUDE_PROJECT_DIR
+// or the script's own folder.
+const hookScript = fileURLToPath(new URL('./guard-shell.mjs', import.meta.url));
+
+function runHook(command, cwd, env = {}) {
+  const run = spawnSync(process.execPath, [hookScript], {
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', cwd, tool_input: { command } }),
+    encoding: 'utf8',
+    env: { ...process.env, BROMPTON_RUN_MODE: '', CLAUDE_PROJECT_DIR: '', ...env },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const out = JSON.parse(run.stdout.trim());
+  return out.hookSpecificOutput?.permissionDecision;
+}
+
+test('a session rooted in a product repo is guarded from the payload cwd', () => {
+  for (const env of [{ CLAUDE_PROJECT_DIR: productRepo }, { CLAUDE_PROJECT_DIR: '' }]) {
+    // Mutant: resolving the repo from CLAUDE_PROJECT_DIR or the script folder would treat these as workspace calls.
+    for (const cmd of ['git commit --allow-empty -m test', 'git push', 'git push origin HEAD', 'gh pr create --title x --body y']) {
+      assert.equal(runHook(cmd, productRepo, env), 'deny', `${cmd} (${JSON.stringify(env)})`);
+    }
+    assert.equal(runHook('git status', productRepo, env), 'allow');
+  }
+  // Same product repo reached from the workspace with git -C.
+  assert.equal(runHook(`git -C "${productRepo}" commit -m x`, WORKSPACE_ROOT, { CLAUDE_PROJECT_DIR: WORKSPACE_ROOT }), 'deny');
+});
+
+test('workspace-root behaviour is unchanged when run through the hook entry point', () => {
+  const env = { CLAUDE_PROJECT_DIR: WORKSPACE_ROOT };
+  assert.equal(runHook('git status', WORKSPACE_ROOT, env), 'allow');
+  assert.equal(runHook('git switch main && git commit -m x', WORKSPACE_ROOT, env), 'deny');
+  assert.equal(runHook('git push origin main', WORKSPACE_ROOT, env), 'deny');
+  assert.equal(runHook('gh pr create -R Brompton-Bicycle/brompton-vsf --title x --body y', WORKSPACE_ROOT, env), 'deny');
 });

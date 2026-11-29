@@ -4,8 +4,8 @@
 // as Claude's hookSpecificOutput when the payload's event is "PreToolUse".
 //
 // BROMPTON_RUN_MODE=scout|config|ship is set by the dashboard runner. A normal
-// Cursor chat has no such variable and is treated as "ide": product edits stay
-// allowed, and .wiki/raw stays blocked. In every mode, a write to a path the
+// Cursor chat has no such variable and is treated as "ide": a product edit asks
+// unless the repo is on a feature/BS-<n>-* branch, and .wiki/raw stays blocked. In every mode, a write to a path the
 // DevOps ownership map owns is denied until the ticket's manifest records
 // approval, and a shared path asks first (devops-scope.mjs). A parsed payload always gets a
 // JSON answer and exit 0; a missing or unparseable payload exits 2 (blockUnreadablePayload).
@@ -17,7 +17,7 @@ import { decodeHookStdin } from './hook-stdin.mjs';
 import { blockUnreadablePayload, formatDecision, isClaudePayload } from './hook-output.mjs';
 import { assessMcpCall } from './mcp-policy.mjs';
 import { assessWorkspaceWrite, toWorkspaceRelative } from './write-scope.mjs';
-import { assessDevopsWrite } from './devops-scope.mjs';
+import { assessDevopsWrite, assessProductBranch } from './devops-scope.mjs';
 
 const WORKSPACE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Cursor: Write, StrReplace, EditNotebook, Delete, ApplyPatch. Claude Code: Write, Edit, MultiEdit, NotebookEdit.
@@ -81,6 +81,8 @@ export function decideScope(payload, env = process.env) {
   if (devops?.permission === 'deny') return deny(devops.reason);
   if (devops?.permission === 'ask') return { permission: 'ask', user_message: devops.reason, agent_message: devops.reason };
   if (devops?.warning) return { permission: 'allow', agent_message: devops.warning };
+  const branch = assessProductBranch(path.resolve(root, raw), { mode });
+  if (branch) return { permission: 'ask', user_message: branch.reason, agent_message: branch.reason };
   return { permission: 'allow' };
 }
 
