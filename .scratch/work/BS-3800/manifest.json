@@ -53,7 +53,7 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-25T07:39:45.076+0000",
+    "issueUpdated": "2026-11-26T10:13:07.160+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
     "commentCount": 11,
     "lastCommentId": "474682",
@@ -64,10 +64,10 @@
       "description": null,
       "acceptanceCriteria": "119c6c768673",
       "storyNotes": "f947edcffa17",
-      "epicFeatureDescriptions": "ed6a5c935943"
+      "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-26T03:54:47.300Z",
-    "lastCheckedAt": "2026-11-26T03:54:23.626Z",
+    "lastSyncedAt": "2026-11-27T05:07:21.416Z",
+    "lastCheckedAt": "2026-11-27T05:07:20.087Z",
     "stale": false,
     "pendingChanges": [],
     "fieldsHashVersion": 2,
