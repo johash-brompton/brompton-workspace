@@ -1,20 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, openEvents, routes } from '@/lib/api';
 import { normaliseAgentState, type AgentState } from './model';
 
-const EMPTY: AgentState = { agents: [], roles: [] };
+const EMPTY: AgentState = { agents: [], roles: [], zones: [] };
 
-/** Loads /api/agents, then follows `agent-state-updated` events. Closes the stream on unmount. */
-export function useAgentState(): AgentState {
+/**
+ * Loads /api/agents, then follows `agent-state-updated` events. Closes the stream on unmount.
+ * `enabled: false` (bench mode) makes no request at all.
+ */
+export function useAgentState(enabled = true): AgentState & { loaded: boolean } {
   const [state, setState] = useState<AgentState>(EMPTY);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     const load = () =>
       api
         .get<unknown>(routes.agents)
         .then((d) => alive && setState(normaliseAgentState(d)))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => alive && setLoaded(true));
     load();
     const sse = openEvents({
       onMessage: (data) => {
@@ -28,9 +34,9 @@ export function useAgentState(): AgentState {
       alive = false;
       sse.close();
     };
-  }, []);
+  }, [enabled]);
 
-  return state;
+  return useMemo(() => ({ ...state, loaded }), [state, loaded]);
 }
 
 /** True while the tab is hidden. */
@@ -54,4 +60,22 @@ export function useReducedMotion(): boolean {
     return () => mq.removeEventListener('change', on);
   }, []);
   return reduced;
+}
+
+/** Viewport size in CSS pixels, updated on resize. */
+export function useViewport(): { w: number; h: number } {
+  const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  useEffect(() => {
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setSize({ w: window.innerWidth, h: window.innerHeight }));
+    };
+    window.addEventListener('resize', on);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', on);
+    };
+  }, []);
+  return size;
 }
