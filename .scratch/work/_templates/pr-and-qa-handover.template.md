@@ -28,6 +28,7 @@ Commit: feat(<TICKET-ID>): <concise summary of surgical change>
 - **Parent Epic**: [https://brompton.atlassian.net/browse/<EPIC-ID>](https://brompton.atlassian.net/browse/<EPIC-ID>)
 - **What Changed**:
   - ...
+- **AC deviations**: <None, or the ids (V1, V2) listed with their Product status in the QA comment below. Fill from manifest.json acDeviations.>
 
 ## System Invariants & Shared Callers Verified
 - [ ] Untouched callers (`/find-a-store`, `StoreFinderDetails.vue`, etc.) verified unbroken.
@@ -51,6 +52,11 @@ Commit: feat(<TICKET-ID>): <concise summary of surgical change>
 
 ````markdown
 ### Ready for QA: <TICKET-ID>
+
+**Where this build differs from the acceptance criteria (please test against this):**
+<One bullet per manifest.json acDeviations item, or the None line. Delete this note.>
+- V<n>: AC<k> says "<quote>". Built: <what>. Agreed by <name> in <Jira comment link> | NOT CONFIRMED BY PRODUCT.
+None. The build follows every acceptance criterion as written.
 
 **What was built:**
 - ...
