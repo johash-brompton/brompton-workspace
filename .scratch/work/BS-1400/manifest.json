@@ -4,14 +4,14 @@
   "title": "Change Address format on Store Page",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-1400",
   "ticketType": "STORY",
-  "workflowStage": "DONE",
+  "workflowStage": "IN_REVIEW",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
+  "verifiedCommit": "brompton-vsf origin/dev @ 7d296d1e",
   "requirementsSummary": {
     "total": 8,
     "green": 8,
@@ -25,7 +25,7 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "devops": null,
-  "lastUpdated": "2026-11-23",
+  "lastUpdated": "2026-11-27",
   "artifacts": {
     "brief": ".scratch/work/BS-1400/brief.md",
     "poQuestions": ".scratch/work/BS-1400/po-questions.md",
@@ -39,97 +39,25 @@
     "liveDataCheck": ".scratch/work/BS-1400/live-data-check.md"
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-22T15:26:25.908+00:00",
-    "parentEpicUpdated": "2026-11-03T09:18:49.349+00:00",
-    "commentCount": 7,
-    "lastCommentId": "474797",
-    "lastCommentAuthor": "Johash Perera",
-    "lastCommentUpdated": "2026-11-22T15:26:25.908+00:00",
+    "issueUpdated": "2026-11-26T10:17:25.741+0000",
+    "parentEpicUpdated": "2026-11-03T09:18:49.349+0000",
+    "commentCount": 12,
+    "lastCommentId": "475712",
+    "lastCommentAuthor": "Udana Rathnayaka",
+    "lastCommentUpdated": "2026-11-26T10:17:25.741+0000",
     "epicPrototypeUrls": [],
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "a4befdb4a8e1",
       "description": null,
-      "acceptanceCriteria": "ff4230f203a0",
-      "storyNotes": "1e59ac843392",
+      "acceptanceCriteria": "d18f7d47d90d",
+      "storyNotes": "c6d84268b05d",
       "epicFeatureDescriptions": "a019e5b9058b"
     },
-    "lastSyncedAt": "2026-11-22T15:30:50.647Z",
-    "lastCheckedAt": "2026-11-26T06:31:33.258Z",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NEW_COMMENT",
-        "author": "Kamil Stepien",
-        "timestamp": "2026-11-23T10:31:04.752+0000",
-        "summary": "New comment by Kamil Stepien: @Johash Perera finished the work and currently testing.",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Johash Perera",
-        "timestamp": "2026-11-23T10:55:03.921+0000",
-        "summary": "New comment by Johash Perera: PR raised with the fix for dev. [BS-1400] - show the state after the postcode outside Japan unless it repeats the city by johash-brompton ·...",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Johash Perera",
-        "timestamp": "2026-11-25T06:41:27.020+0000",
-        "summary": "New comment by Johash Perera: PR with the fix merged and deployed to dev. [BS-1400] - show the state after the postcode outside Japan unless it repeats the city · Brompt...",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Kamil Stepien",
-        "timestamp": "2026-11-25T07:44:03.806+0000",
-        "summary": "New comment by Kamil Stepien: Udana is currently testing this.",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      }
-    ],
-    "pendingLive": {
-      "issueUpdated": "2026-11-25T07:44:03.837+0000",
-      "parentEpicUpdated": "2026-11-03T09:18:49.349+0000",
-      "commentCount": 11,
-      "lastCommentId": "475388",
-      "lastCommentAuthor": "Kamil Stepien",
-      "lastCommentUpdated": "2026-11-25T07:44:03.806+0000",
-      "epicPrototypeUrls": [],
-      "fieldsHashVersion": 2,
-      "fieldsHash": {
-        "summary": "a4befdb4a8e1",
-        "description": null,
-        "acceptanceCriteria": "ff4230f203a0",
-        "storyNotes": "1e59ac843392",
-        "epicFeatureDescriptions": "a019e5b9058b"
-      },
-      "lastSyncedAt": "2026-11-26T06:31:33.258Z",
-      "lastCheckedAt": "2026-11-26T06:31:33.258Z"
-    }
+    "lastSyncedAt": "2026-11-26T11:39:46.230Z",
+    "lastCheckedAt": "2026-11-26T11:39:46.230Z",
+    "stale": false,
+    "pendingChanges": []
   },
   "devStoryPoints": {
     "total": 1.5,
@@ -154,13 +82,21 @@
     "branch": "feature/BS-1400-state-row",
     "worktree": "brompton-vsf-bs1400",
     "base": "origin/dev @ d2a7a8fb",
-    "status": "COMPLETE",
-    "decisions": "grill-log.md D1-D4",
-    "browserSmoke": "PASS (GB, DE, JP; 375px and 1440px; live data check 573 shops)"
-  },
-  "seniorReview": {
-    "verdict": "PASSED",
-    "reviewedAt": "2026-11-23",
-    "blockerCount": 0
+    "status": "IN_REVIEW",
+    "decisions": "grill-log.md D1-D5",
+    "browserSmoke": "PASS (GB, DE, JP; 375px and 1440px; live data check 573 shops) (first and second PR); Japan row order re-smoked 2026-11-27 on jp.localhost",
+    "rework": {
+      "on": "2026-11-26",
+      "kind": "QA request: Japan city before prefecture (Jira comment 475712)",
+      "decisions": "grill-log.md D5",
+      "change": "StoreFinderDetails.vue:144 [state, city] -> [city, state] on ja-JP only",
+      "poConfirmation": "verbal, stand-up 2026-11-26, no Jira trace",
+      "branch": "feature/BS-1400-japan-city-first",
+      "worktree": "brompton-vsf-bs1400",
+      "base": "origin/dev @ 7d296d1e",
+      "implementedOn": "2026-11-27",
+      "tests": "StoreFinderDetails.spec.ts 26/26; Red 2 failed; mutant killed; eslint clean",
+      "browserSmoke": "PASS jp.localhost (Toy Factory Tokyo: Machida, Tōkyō) and uk.localhost; Japanese-script record not available on dev"
+    }
   }
 }

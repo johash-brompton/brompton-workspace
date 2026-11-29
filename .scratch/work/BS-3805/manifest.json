@@ -53,7 +53,7 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-25T07:46:05.943+0000",
+    "issueUpdated": "2026-11-26T10:13:08.595+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
     "commentCount": 3,
     "lastCommentId": "475391",
@@ -64,10 +64,10 @@
       "description": null,
       "acceptanceCriteria": "f6dfcf88f396",
       "storyNotes": "6f3120891bdf",
-      "epicFeatureDescriptions": "ed6a5c935943"
+      "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-26T04:00:28.469Z",
-    "lastCheckedAt": "2026-11-26T03:54:23.634Z",
+    "lastSyncedAt": "2026-11-27T05:07:21.428Z",
+    "lastCheckedAt": "2026-11-27T05:07:20.107Z",
     "stale": false,
     "pendingChanges": [],
     "fieldsHashVersion": 2,

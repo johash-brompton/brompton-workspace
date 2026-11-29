@@ -1,7 +1,7 @@
 {
   "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true.",
   "ticket": "BS-1400",
-  "generatedOn": "2026-11-23",
+  "generatedOn": "2026-11-27",
   "items": [
     {
       "id": "state-row-happy-path",
@@ -52,23 +52,46 @@
     {
       "id": "japan-order",
       "kind": "market",
-      "title": "Japan shop rows read postcode, prefecture and city, street, country",
+      "title": "Japan shop rows read postcode, city and prefecture, street, country",
       "steps": [
         "On the Japan dev site (or localhost with LOCALHOST_ISO_CODE=JP) open a Japanese shop such as Toy Factory Tokyo",
         "Read the address rows and record the Randem fields"
       ],
-      "expected": "194-8589 / Tōkyō, Machida / street / Japan",
-      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "expected": "194-8589 / Machida, Tōkyō / street / Japan (city before prefecture)",
+      "specRef": "agent-tech-spec.md QA smoke, item 2; grill-log.md D5",
       "smoke": {
         "status": "PASS",
         "url": "http://jp.localhost:3000/find-a-store/stores/5b03c0e5-5a01-4a8e-a22a-1afaf56338e8",
         "localeKey": "JP",
-        "seen": "2026-11-23 in-depth smoke (browser-smoke.md). ja-JP. 194-8589 / Tōkyō, Machida / 3-chōme-4-1 Tsuruma,  / Japan; 3/3 JP shops follow postcode / state, city / street / country; dashboard matches. The trailing comma is stored in the dev Randem street."
+        "seen": "2026-11-27 local smoke on feature/BS-1400-japan-city-first. ja-JP. 194-8589 / Machida, Tōkyō / 3-chōme-4-1 Tsuruma, / Japan, server-rendered and hydrated."
       },
       "verified": {
-        "checked": true,
-        "by": "Johash Perera",
-        "on": "2026-11-17",
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": "Ticked 2026-11-17 for the old prefecture-first order. Reset 2026-11-27 because the order changed (D5); tick again after checking."
+      }
+    },
+    {
+      "id": "japan-script-city-first",
+      "kind": "market",
+      "title": "A Japanese-script Japan shop reads city before prefecture",
+      "steps": [
+        "On live or a Japan environment holding Japanese-script data, open Blue Lug Kamiuma",
+        "Read row 2"
+      ],
+      "expected": "154-0011 / 世田谷区, 東京都 / 上馬2丁目38-5 / Japan (before the change row 2 read 東京都, 世田谷区)",
+      "specRef": "grill-log.md D5",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": "JP",
+        "seen": "2026-11-27: no Japanese-script prefecture among the Japan shops the dev Randem search returned, so it was not seen on screen. The unit test covers the order."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
         "note": ""
       }
     },

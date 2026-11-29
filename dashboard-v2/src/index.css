@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =====================================================================================
+   Tokens copied from .scratch/work/DASH-6/mockup/dashboard-v2.html (both :root theme blocks,
+   "Apple look" and "Liquid Glass option"). Do not re-derive them.
+   ===================================================================================== */
+:root {
+  --bg: #161617; --surface: #232325; --surface-2: #2c2c2e; --surface-3: #3a3a3c;
+  --line: rgba(255,255,255,.08); --line-strong: rgba(255,255,255,.16);
+  --text: #f5f5f7; --muted: #a1a1a6; --faint: #86868b;
+  --accent: #0a84ff; --accent-ink: #ffffff; --accent-text: #2997ff;
+  --green: #30d158; --amber: #ff9f0a; --red: #ff453a; --blue: #64d2ff; --violet: #bf5af2; --grey: #98989d;
+  --fill: rgba(120,120,128,.24); --fill-strong: rgba(120,120,128,.36); --seg-on: #636366;
+  --shadow: 0 18px 50px rgba(0,0,0,.45);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, "Cascadia Code", Consolas, monospace;
+  color-scheme: dark;
+}
+html[data-theme="light"] {
+  --bg: #f5f5f7; --surface: #ffffff; --surface-2: #f5f5f7; --surface-3: #e5e5ea;
+  --line: rgba(0,0,0,.08); --line-strong: rgba(0,0,0,.15);
+  --text: #1d1d1f; --muted: #6e6e73; --faint: #7c7c80;
+  --accent: #007aff; --accent-ink: #ffffff; --accent-text: #0066cc;
+  --green: #248a3d; --amber: #b35c00; --red: #d70015; --blue: #0071a4; --violet: #8944ab; --grey: #6e6e73;
+  --fill: rgba(120,120,128,.14); --fill-strong: rgba(120,120,128,.24); --seg-on: #ffffff;
+  --shadow: 0 18px 50px rgba(40,40,20,.16);
+  color-scheme: light;
+}
+
+/* ---- Liquid Glass: --glass (0 solid .. 1 full glass) drives every panel token below ---- */
+:root {
+  --glass: 0;
+  --wall-o: .62;
+  /* Shared panel backgrounds. Lanes use these (bg-panel, bg-panel-2, bg-pane, bg-sidebar, bg-toolbar), never a hard-coded colour. */
+  --panel: color-mix(in srgb, var(--surface) calc(100% - var(--glass) * 64%), transparent);
+  --pane: var(--panel);
+  --panel-2: color-mix(in srgb, var(--surface-2) calc(100% - var(--glass) * 62%), transparent);
+  --sidebar: color-mix(in srgb, var(--surface) calc(58% - var(--glass) * 32%), transparent);
+  --toolbar: color-mix(in srgb, var(--surface) calc(var(--glass) * 34%), transparent);
+  --popover: color-mix(in srgb, var(--surface-3) 78%, transparent);
+  --glass-blur: blur(calc(var(--glass) * 34px)) saturate(calc(100% + var(--glass) * 80%));
+  --glass-edge: 0 0 0 .5px var(--line-strong), 0 6px 22px rgba(0,0,0,.10),
+    inset 0 1px 0 rgba(255,255,255,calc(var(--glass) * .32)), inset 0 0 0 1px rgba(255,255,255,calc(var(--glass) * .10));
+}
+html[data-theme="light"] { --wall-o: .55; }
+
+@layer base {
+  * { @apply border-line; box-sizing: border-box; }
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 13.5px/1.5 var(--sans); letter-spacing: -.006em; -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p { margin: 0; }
+  code, .mono { font-family: var(--mono); font-size: .92em; }
+  .num { font-variant-numeric: tabular-nums; }
+  button:focus-visible, input:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px;
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+
+  /* "Apple look" colour wash behind the window */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    background: radial-gradient(55% 50% at 0% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
+                radial-gradient(40% 45% at 0% 100%, color-mix(in srgb, var(--violet) 20%, transparent), transparent 70%);
+  }
+  /* Liquid Glass wallpaper: fades in with --glass */
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: calc(var(--glass) * var(--wall-o));
+    background: radial-gradient(46% 56% at 14% 8%, #0a5cff, transparent 70%), radial-gradient(40% 50% at 90% 10%, #7a2cf5, transparent 70%),
+                radial-gradient(48% 55% at 72% 98%, #ff2d78, transparent 70%), radial-gradient(44% 50% at 22% 94%, #00b3a4, transparent 70%);
+  }
+}
+
+@layer components {
+  /* Glass surfaces. <Panel>/<Pane>/<Card> use these; so can plain markup. */
+  .glass-panel {
+    background: var(--panel); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-edge);
+  }
+  .glass-inset { background: var(--panel-2); } /* tiles / stage cards / rows sitting inside a panel */
+  .glass-sidebar {
+    background: var(--sidebar); -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%);
+    box-shadow: inset -1px 0 0 rgba(255,255,255,calc(var(--glass) * .10));
+  }
+  .glass-toolbar {
+    background: var(--toolbar); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,calc(var(--glass) * .28)), 0 0 0 .5px rgba(255,255,255,calc(var(--glass) * .14));
+  }
+  .glass-popover {
+    background: var(--popover); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+    box-shadow: 0 0 0 .5px var(--line-strong), var(--shadow);
+  }
+  .pill {
+    @apply inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-panel px-3 text-[12.5px] text-muted;
+  }
+  button.pill:hover { @apply border-line-strong text-fg; }
+  .pill b { @apply font-semibold text-fg; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--grey)); flex: none; }
+}

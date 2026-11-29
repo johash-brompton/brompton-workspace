@@ -1672,3 +1672,11 @@
 - **Pages Updated**: `domain/country-selector.md` (re-verified at vsf `origin/dev` @ `7d296d1e`), `domain/GLOSSARY.md` (new "Country selector" entry), `domain/page-surfaces.md` and `domain/book-a-test-ride.md` (`[!contradicted]` callouts on the old `SfBottomModal` description), `INDEX.md`.
 - **Key Knowledge Compounded**: BS-3622 shipped in two PRs: #1815 (`81ca1423`, dropdown and ten-row list) and #1826 (`61bc4263`, chevron via `vue-inline-svg`, auto-width button, tighter mobile header gap). The Global question is settled: David Tidy (23 Nov 2026) wants Global listed with a squared-off globe image, on a separate backlog ticket; it needs a new icon and a link built from `GLOBAL_PUBLIC_CHANNEL_HOST`. Line citations for the selector moved (panel `CountrySelector.vue:25-50`, Escape `:87-98`, toggle `useUiState/index.ts:86-92`) and a route change also closes it (`Header.vue:204-211`). No ADR: the ten-row list is a one-line revert and fails the admission test. No new cross-system invariant.
 - **Shipped**: `shippedTo` set to `dev @ 61bc4263 (vsf #1826)`; Jira shows `100. Released/Done`, Website v25.43.0.
+
+## [2026-11-27] sync | Auto-sync run: BS-3801, BS-3803
+- **Actor**: auto-sync lead (`ticket-syncer` subagents)
+- **Result**: Both tickets were Jira chatter and status or sprint moves only, with no acceptance-criteria text change. Only the Jira baselines were reset (`ack-local`). No wiki pages changed.
+- **Still open**: BS-3803 `prototypeSync` shows `PROTOTYPE_NOT_READ` for epic prototype v1.8. It needs a manual `/sync-ticket` with the design pass and developer grill.
+
+## [2026-11-29] evolve | Harness Phase 1 "tell, don't just ask" (workspace PR #111)
+- Manifest `acDeviations`, `scripts/audit-ac-deviations.mjs` (+test, `ac:audit`), `decisions-fyi` template (added to the Humanizer scope table), QA handover deviation block, rule 02 ask-vs-tell, wired into refine-story, technical-analysis, implement-ticket and senior-review. Backfill for BS-1461 and BS-1400 (BS-1400 now V1-V4, D2 and D3 included) proposed in `_evolve/harness-phase-1-backfill.md`, not applied. Audit stays out of the CI sweep for now.

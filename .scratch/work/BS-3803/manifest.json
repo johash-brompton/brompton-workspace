@@ -61,12 +61,12 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-10T08:48:52.037+00:00",
-    "parentEpicUpdated": "2026-11-04T08:48:22.575+00:00",
+    "issueUpdated": "2026-11-26T10:13:08.774+0000",
+    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
     "commentCount": 3,
     "lastCommentId": "472020",
     "lastCommentAuthor": "David Tidy",
-    "lastCommentUpdated": "2026-11-04T09:44:07.455+00:00",
+    "lastCommentUpdated": "2026-11-04T09:44:07.455+0000",
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -75,50 +75,14 @@
     "fieldsHash": {
       "summary": "97ce3ca49887",
       "description": null,
-      "acceptanceCriteria": "832260810560",
-      "storyNotes": "64931af21d58",
+      "acceptanceCriteria": "3ab904680b57",
+      "storyNotes": "cbad91ab2e88",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-17T22:43:54.120Z",
-    "lastCheckedAt": "2026-11-26T10:03:25.513Z",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "ISSUE_UPDATED",
-        "author": null,
-        "timestamp": "2026-11-26T09:55:53.191+0000",
-        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      }
-    ],
-    "pendingLive": {
-      "issueUpdated": "2026-11-26T09:55:53.191+0000",
-      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-      "commentCount": 3,
-      "lastCommentId": "472020",
-      "lastCommentAuthor": "David Tidy",
-      "lastCommentUpdated": "2026-11-04T09:44:07.455+0000",
-      "epicPrototypeUrls": [
-        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
-        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-      ],
-      "fieldsHashVersion": 2,
-      "fieldsHash": {
-        "summary": "97ce3ca49887",
-        "description": null,
-        "acceptanceCriteria": "832260810560",
-        "storyNotes": "64931af21d58",
-        "epicFeatureDescriptions": "65055dff38be"
-      },
-      "lastSyncedAt": "2026-11-26T10:03:25.513Z",
-      "lastCheckedAt": "2026-11-26T10:03:25.513Z"
-    }
+    "lastSyncedAt": "2026-11-27T05:08:03.081Z",
+    "lastCheckedAt": "2026-11-27T05:07:20.103Z",
+    "stale": false,
+    "pendingChanges": []
   },
   "consumes": [
     {

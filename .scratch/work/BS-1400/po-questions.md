@@ -24,7 +24,7 @@ No product decision is open on BS-1400, because David Tidy confirmed on 20 Nov t
 - **Single concatenated Randem field**: Contradicted by `RandemLocationInformation` (`brompton-vsf` @ `4b030475`, `composables/useRandem/types/index.ts:52-56`) and the template join at `StoreFinderDetails.vue:11`.
 - **Rows per comma vs per field**: Literal AC plus the five-row "future" mock-up settle it as split at every comma.
 - **Japan trigger**: Precedent BS-1516 (`52cd2a72`) uses `i18n.locale === 'ja-JP'` (`OrderSummaryAddressField.vue:80-82`).
-- **Japanese order and missing building name**: BS-1516 order minus `buildingName`, which Randem does not provide.
+- **Japanese order and missing building name**: BS-1516 order minus `buildingName`, which Randem does not provide. Amended 2026-11-26 (`grill-log.md` D5): city comes before prefecture on the shop page, as QA asked in Jira comment 475712. David Tidy confirmed this verbally at stand-up, Japanese-script records included; there is no Jira trace, so no Product question is open and order confirmation keeps prefecture first.
 - **State outside Japan (corrected 2026-11-22)**: First filtered out on the grounds that the one-shop mock-up showed no county. That reading was wrong and never confirmed. Settled in `grill-log.md`: state shown after the postcode when present (Asitha Navaratne, author of the TA table, 2026-11-20), and city before postcode on separate rows (asked by Asitha, answered by David Tidy in Teams, 2026-11-20).
 - **Shared helper with order confirmation**: Already delivered by BS-1516 on a different data shape.
 

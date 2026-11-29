@@ -2,9 +2,9 @@
   "version": 2,
   "ticketId": "BS-1400",
   "title": "Change Address format on Store Page",
-  "summary": "The shop page address stops being one wrapped line. Outside Japan it breaks onto a new row after every comma, matching the five-row Covent Garden mock-up. On the Japan website it reads postcode, prefecture and city, street, then country, the order that order confirmation already uses.",
+  "summary": "The shop page address stops being one wrapped line. Outside Japan it breaks onto a new row after every comma, matching the five-row Covent Garden mock-up. On the Japan website it reads postcode, city and prefecture, street, then country: city comes before prefecture on the shop page (QA, 2026-11-26), which order confirmation does not copy.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
+  "verifiedCommit": "brompton-vsf origin/dev @ 7d296d1e",
   "estimate": {
     "total": 1.5,
     "tier": "S"
@@ -107,7 +107,7 @@
           {
             "id": "japan-trigger",
             "status": "settled",
-            "summary": "The Japan layout follows the Japan website locale ja-JP, as order confirmation does since BS-1516. A Japanese shop opened from another storefront shows the comma rows. Recorded as an Assumption; switching to the shop country changes only the condition."
+            "summary": "The Japan layout follows the Japan website locale ja-JP, as order confirmation does since BS-1516 (the locale check only; the field order differs, see grill-log D5). A Japanese shop opened from another storefront shows the comma rows. Recorded as an Assumption; switching to the shop country changes only the condition."
           }
         ],
         "tests": [],
@@ -128,7 +128,7 @@
     {
       "id": "address-rows-computed",
       "title": "addressRows computed builds the address rows",
-      "outcome": "Outside Japan the street, city, postcode, state and country are each split at their commas, empty parts are dropped, and every row but the last keeps its comma. In Japan the rows are postcode, state and city, street, country.",
+      "outcome": "Outside Japan the street, city, postcode, state and country are each split at their commas, empty parts are dropped, and every row but the last keeps its comma. In Japan the rows are postcode, city and state, street, country.",
       "order": 4,
       "category": "application",
       "status": "ready",
@@ -152,7 +152,7 @@
             "kind": "proposed",
             "language": "ts",
             "title": "Proposed addressRows computed",
-            "code": "const addressRows = computed(() => {\n  const { street, city, state, zipCode, country } = props.selectedStore;\n\n  if (context.i18n.locale === 'ja-JP') {\n    return [zipCode, [state, city].filter(Boolean).join(', '), street, country].filter(Boolean);\n  }\n\n  const parts = [street, city, zipCode, state, country]\n    .flatMap((field) => (field || '').split(','))\n    .map((part) => part.trim())\n    .filter(Boolean);\n\n  return parts.map((part, index) => (index < parts.length - 1 ? `${part},` : part));\n});",
+            "code": "const addressRows = computed(() => {\n  const { street, city, state, zipCode, country } = props.selectedStore;\n\n  if (context.i18n.locale === 'ja-JP') {\n    return [zipCode, [city, state].filter(Boolean).join(', '), street, country].filter(Boolean);\n  }\n\n  const parts = [street, city, zipCode, state, country]\n    .flatMap((field) => (field || '').split(','))\n    .map((part) => part.trim())\n    .filter(Boolean);\n\n  return parts.map((part, index) => (index < parts.length - 1 ? `${part},` : part));\n});",
             "sourceSection": "4"
           }
         ],
@@ -329,8 +329,8 @@
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
-            "scenario": "Japan locale with postcode 150-0001, Tokyo, Shibuya, a street holding a comma, and Japan.",
-            "oracle": "Rows in order: '150-0001', 'Tokyo, Shibuya', '1-2-3 Jingumae, Shibuya-ku', 'Japan'."
+            "scenario": "Japan locale with postcode 150-0001, state Tokyo, city Shibuya, a street holding a comma, and Japan.",
+            "oracle": "Rows in order: '150-0001', 'Shibuya, Tokyo', '1-2-3 Jingumae, Shibuya-ku', 'Japan'."
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
@@ -466,7 +466,7 @@
         "qa"
       ],
       "evidence": {
-        "narrative": "Each expected value comes from the mock-up or the BS-1516 Japan order, not from the code about to be written.",
+        "narrative": "Each expected value comes from the mock-up or the Japan order QA set on 2026-11-26 (city before prefecture), not from the code about to be written.",
         "files": [
           {
             "path": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
@@ -491,8 +491,8 @@
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
-            "scenario": "Japan locale with postcode 150-0001, Tokyo, Shibuya, a street holding a comma, and Japan.",
-            "oracle": "Rows in order: '150-0001', 'Tokyo, Shibuya', '1-2-3 Jingumae, Shibuya-ku', 'Japan'."
+            "scenario": "Japan locale with postcode 150-0001, state Tokyo, city Shibuya, a street holding a comma, and Japan.",
+            "oracle": "Rows in order: '150-0001', 'Shibuya, Tokyo', '1-2-3 Jingumae, Shibuya-ku', 'Japan'."
           },
           {
             "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
@@ -545,7 +545,7 @@
           {
             "id": "japan-trigger",
             "status": "settled",
-            "summary": "The Japan layout follows the Japan website locale ja-JP, as order confirmation does since BS-1516. A Japanese shop opened from another storefront shows the comma rows. Recorded as an Assumption; switching to the shop country changes only the condition."
+            "summary": "The Japan layout follows the Japan website locale ja-JP, as order confirmation does since BS-1516 (the locale check only; the field order differs, see grill-log D5). A Japanese shop opened from another storefront shows the comma rows. Recorded as an Assumption; switching to the shop country changes only the condition."
           }
         ],
         "tests": [],
