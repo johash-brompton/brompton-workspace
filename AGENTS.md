@@ -112,6 +112,8 @@ Apply this ladder ("Lazy About Solutions, Never About Reading") to **both** BA Q
 | **6. Minimal Extension** | Can a minor ambiguity be handled via a safe, reversible default in Bloomreach config? | Can we add an optional parameter or small helper without breaking shared callers? |
 | **7. Escalate / New Logic** | **Only if Rungs 1–6 fail** to resolve a true business conflict or API feasibility gap: draft a sharp, plain-English PO question with a recommended fallback. | **Only if Rungs 1–6 fail**: write a minimal, surgical new function backed by a dedicated unit test. |
 
+A rung that settles something the acceptance criteria do not literally say (rung 6 defaults and code conventions included) saves the Product Owner a question, but it never settles silently: record it as an `acDeviations` row and a `decisions-fyi.md` line, as rule 02 (`.cursor/rules/02-ba-triage-discipline.mdc`, section 2) sets out. Asking is optional, telling is not.
+
 ---
 
 ## 4. The 3-Layer Karpathy LLM Wiki Schema (`.wiki/`)

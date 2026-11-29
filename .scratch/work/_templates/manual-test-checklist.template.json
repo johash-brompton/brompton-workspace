@@ -1,11 +1,13 @@
 {
-  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true.",
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
   "ticket": "<TICKET-ID>",
   "generatedOn": "YYYY-MM-DD",
   "items": [
     {
       "id": "happy-path",
       "kind": "happy | edge | regression | market",
+      "source": "ac | spec | edge",
+      "acQuote": "<only when source is ac: the acceptance criterion quoted verbatim with its label>",
       "title": "<one line: what the person checks>",
       "steps": ["<step 1>", "<step 2>"],
       "expected": "<what the person should see>",

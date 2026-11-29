@@ -21,6 +21,8 @@
     "test:jira-prose-audit": "node --test scripts/audit-jira-prose.test.mjs",
     "prose:audit": "node scripts/audit-prose-tells.mjs --all",
     "test:prose-tells": "node --test scripts/audit-prose-tells.test.mjs",
+    "ac:audit": "node scripts/audit-ac-deviations.mjs --all",
+    "test:ac-audit": "node --test scripts/audit-ac-deviations.test.mjs",
     "po:audit": "node scripts/audit-po-questions.mjs --all",
     "test:po-audit": "node --test scripts/audit-po-questions.test.mjs",
     "brief:audit": "node scripts/audit-implementation-blueprint.mjs --all",

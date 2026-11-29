@@ -1,0 +1,35 @@
+{
+  "ticketId": "BS-9003",
+  "title": "Fixture BS-9003",
+  "workflowStage": "IN_REVIEW",
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "AC2: \"the address fields are displayed on separate rows after each comma\"",
+      "built": "The state row is left out when it repeats the city",
+      "direction": "narrower",
+      "decidedBy": "developer",
+      "decidedOn": "2026-11-23",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    },
+    {
+      "id": "V2",
+      "ac": "AC3: \"the format matches the JP specific layout when in Japan\"",
+      "built": "On the Japan website the city comes before the prefecture",
+      "direction": "different",
+      "decidedBy": "developer",
+      "decidedOn": "2026-11-26",
+      "productConfirmation": {
+        "ref": null,
+        "by": "David Tidy (verbal, stand-up)",
+        "on": "2026-11-26"
+      },
+      "riskAcceptedBy": null
+    }
+  ]
+}

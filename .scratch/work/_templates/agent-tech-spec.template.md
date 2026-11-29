@@ -14,6 +14,11 @@
 - **Specification Basis**: `<Final Agreed Requirements | Working Fallback pending PO reply>`
 - **One-sentence outcome**: <What ships for the customer or editor>
 
+### AC deviations
+Carried from the brief and `manifest.json` `acDeviations`. One line per item: `V<n>`, the AC line quoted, what this spec builds instead, and whether Product has confirmed it. Write `None. The build follows every acceptance criterion as written.` when the array is empty. Any new difference this spec introduces becomes a new `V<n>` row there and a line in `decisions-fyi.md`.
+
+- `V1`: AC<k> says "<quote>". This spec builds <what>. <Confirmed by <name> in <Jira comment> | Not confirmed by Product.>
+
 ---
 
 ## 2. System Invariants & Cross-System Contracts
@@ -122,7 +127,10 @@ Each row is one behavior. The oracle comes from the acceptance criteria or the a
 | `` `<path>.spec.ts` `` | <One behavior. Include the boundary value when the code compares one.> | <Expected result from the AC or the approved fallback> | <The line or binding this test fails on if reverted, for example a missing `:value`> |
 
 ### QA smoke (human)
-- [ ] Happy path: <steps>
+The first items are one per acceptance-criteria line, each quoted verbatim (`source: ac`), so QA tests the literal criterion. The spec-derived items follow (`source: spec`).
+- [ ] AC1 (`source: ac`): "<the acceptance criterion, verbatim>". <steps and expected result>
+- [ ] AC2 (`source: ac`): "<verbatim>". <steps and expected result>
+- [ ] Happy path (`source: spec`): <steps>
 - [ ] Negative / edge: <steps>
 - [ ] Untouched regression: <e.g. Find a Store without Test Ride filters>
 

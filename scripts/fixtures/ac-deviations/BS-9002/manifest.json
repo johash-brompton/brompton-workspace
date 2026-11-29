@@ -1,0 +1,21 @@
+{
+  "ticketId": "BS-9002",
+  "title": "Fixture BS-9002",
+  "workflowStage": "IN_REVIEW",
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "AC1: \"the copy is entirely in German\"",
+      "built": "The store-type dropdown stays in English",
+      "direction": "narrower",
+      "decidedBy": "developer",
+      "decidedOn": "2026-10-26",
+      "productConfirmation": {
+        "ref": "473999",
+        "by": "David Tidy",
+        "on": "2026-11-13"
+      },
+      "riskAcceptedBy": null
+    }
+  ]
+}
