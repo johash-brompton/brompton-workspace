@@ -3,6 +3,7 @@ name: blast-radius-auditor
 description: Senior architectural blast-radius, multi-market, security/PII, and regression-lock auditor for Brompton tickets. Traces shared callers, cross-system invariants, 11 storefronts, env var mappings, and locking unit tests.
 model: inherit
 readonly: true
+tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, MultiEdit, NotebookEdit
 ---
 

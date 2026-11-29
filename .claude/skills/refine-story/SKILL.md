@@ -67,7 +67,7 @@ Always read the templates in `.scratch/work/_templates/` first and generate:
    - A fenced `markdown` copy-paste block containing **only** Bucket B and Bucket C questions written in clear, customer-focused plain English (zero code filenames or internal jargon).
    - A separate **Internal Engineering Notes & Recommended Fallbacks (Do Not Copy to Jira)** section below the fenced block.
 3. **`manifest.json`**:
-   - Valid JSON matching `.scratch/work/_templates/manifest.schema.json` with `workflowStage` (`BLOCKED_ON_PO` if any row is `RED`, or `READY_FOR_TECH_SPEC` if all rows are `GREEN`). If Jira already shows the ticket archived, closed as Won't Do, or resolved without delivery, use `CLOSED` with `closed` (`on`, `by`, `reason`) per `AGENTS.md` §5.
+   - Valid JSON matching `.scratch/work/_templates/manifest.schema.json` with `workflowStage` (`BLOCKED_ON_PO` if any row is `RED`, or `READY_FOR_TECH_SPEC` if all rows are `GREEN`). Before setting `READY_FOR_TECH_SPEC`, run `node scripts/audit-pending-grill.mjs <TICKET-ID> --stage=READY_FOR_TECH_SPEC`. It fails while `grill-log.md` holds a pending item (a headless run's undecided grill questions), so set `BLOCKED_ON_PO` instead and name the pending items in the reply and `brief.md`. If Jira already shows the ticket archived, closed as Won't Do, or resolved without delivery, use `CLOSED` with `closed` (`on`, `by`, `reason`) per `AGENTS.md` §5.
    - For **child stories** under an Epic, also populate chronological hierarchy fields used by the dashboard Ticket Panel tree and Epic/UML Map:
      - `implementationOrder` (1-based build step within the parent Epic)
      - `implementationPhase` (human-readable wave label, e.g. `Wave 1: Foundation, Config & Store Feed`)
