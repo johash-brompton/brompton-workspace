@@ -101,3 +101,22 @@ export function assessDevopsWrite(absPath, { mode = 'ide', env = process.env, wo
   if (mode === 'ide') return { permission: 'ask', reason: shared };
   return { permission: 'allow', warning: shared };
 }
+
+const IMPLEMENT_BRANCH = /^feature\/BS-\d+(?:-|$)/;
+
+/**
+ * An IDE chat writing product code off a feature/BS-<n>-* branch is probably a scout
+ * skill drifting into Ship Mode, so it asks. Bot modes are ruled by write-scope.mjs and
+ * the DevOps check; the scanner folder is not a product repo.
+ * @returns {{ permission: 'ask', reason: string } | null}
+ */
+export function assessProductBranch(absPath, { mode = 'ide', home } = {}) {
+  if (mode !== 'ide') return null;
+  const where = locateProductPath(absPath, home === undefined ? {} : { home });
+  if (!where || where.repo === 'sec-baseline') return null;
+  if (IMPLEMENT_BRANCH.test(branchOf(where.repoRoot))) return null;
+  return {
+    permission: 'ask',
+    reason: 'Product edit outside a feature/BS-* branch. Scout mode is read-only. Is this /implement-ticket?',
+  };
+}

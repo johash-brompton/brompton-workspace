@@ -6,6 +6,7 @@ import test from 'node:test';
 import { assessDevopsWrite, ticketFor } from './devops-scope.mjs';
 import { decideScope } from './guard-scope.mjs';
 import { loadOwnershipMap } from '../devops-ownership.mjs';
+import { WORKSPACE_ROOT } from './workflow-git.mjs';
 
 const map = loadOwnershipMap();
 
@@ -104,5 +105,39 @@ test('guard-scope applies the DevOps rule to Claude and Cursor writes in IDE mod
     { hook_event_name: 'preToolUse', tool_name: 'Write', cwd: path.dirname(repo), tool_input: { path: 'brompton-integrations/seo/functions/x.ts' } },
     {}
   );
-  assert.equal(plain.permission, 'allow');
+  // The repo is on dev, so the product-branch ask fires (not a DevOps verdict).
+  assert.equal(plain.permission, 'ask');
+  const { repo: onFeature } = fixture('feature/BS-1400-x');
+  const ok = decideScope(
+    { hook_event_name: 'preToolUse', tool_name: 'Write', cwd: path.dirname(onFeature), tool_input: { path: 'brompton-integrations/seo/functions/x.ts' } },
+    {}
+  );
+  assert.equal(ok.permission, 'allow');
+});
+
+function productWrite(branch, env = {}, file = 'src/a.ts') {
+  const { repo } = fixture(branch);
+  return decideScope({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(repo, file) } }, { CLAUDE_PROJECT_DIR: path.dirname(repo), ...env });
+}
+
+test('ide product write on dev asks; on feature/BS-1400-x it passes', () => {
+  // Mutant: dropping the branch test would ask on both (or neither).
+  const onDev = productWrite('dev');
+  assert.equal(onDev.permission, 'ask');
+  assert.match(onDev.user_message, /feature\/BS-\* branch/);
+  assert.equal(productWrite('feature/BS-1400-x').permission, 'allow');
+  assert.equal(productWrite('feature/OTHER-9-x').permission, 'ask');
+});
+
+test('the product-branch ask never loosens a DevOps deny, and scout still denies', () => {
+  // Mutant: returning the branch verdict before the DevOps check would turn this deny into an ask.
+  assert.equal(productWrite('dev', {}, TF).permission, 'deny');
+  // Scout mode is unchanged: write-scope denies product code.
+  assert.equal(productWrite('feature/BS-1400-x', { BROMPTON_RUN_MODE: 'scout' }).permission, 'deny');
+  assert.equal(productWrite('dev', { BROMPTON_RUN_MODE: 'scout' }).permission, 'deny');
+});
+
+test('ide workspace paths are unaffected by the product-branch ask', () => {
+  const v = decideScope({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(WORKSPACE_ROOT, '.wiki', 'INDEX.md') } }, { CLAUDE_PROJECT_DIR: WORKSPACE_ROOT });
+  assert.equal(v.permission, 'allow');
 });
