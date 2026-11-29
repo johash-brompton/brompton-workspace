@@ -75,3 +75,35 @@ Draw-call budget after the 29 Oct visual upgrade (branch `robot-visual-upgrade`,
 - Every state and action draws at most 89 calls (`blocked`, with both brow shutters showing). Idle with the blueprint cube in hand is 87. The budget is 90.
 - Full robots use 15 shader programs and helpers 11; triangles stay under 47,000.
 - Frame time was not measured. Chrome throttled the automated tab to about 2 fps while its window was behind other windows, so `frameMsP95` samples from that session are not meaningful. Re-run the frame check on a foreground window.
+
+## Dashboard V2 Brommie (`dashboard-v2/src/brommie/`, 30 Nov 2026)
+
+Everything above describes the V1 robot in `dashboard/public/`, which is unchanged. Dashboard V2 has its own Brommie, written with React Three Fiber. It keeps the V1 behaviour contract (tiers, status lamp, fold, data ritual, holstered prop) and has a different look, made for the V2 glass dashboard. Verified in the working tree on 30 Nov 2026; the files were not committed at that time.
+
+| File | What it holds |
+| :--- | :--- |
+| `model.ts` | Pure logic: tiers, lamp, ritual, poses, `EXPRESSIONS` and `expressionFor()`, and the dock (`dockLayout()`, `dockOrder()`). |
+| `face.ts` | `drawFace()` paints the visor on a 256×160 canvas. `faceKey()` says when to repaint. |
+| `holograms.ts` | `drawScreen()` (doc, code, tests, terminal) and `drawDeck()` (the key deck). |
+| `RobotMesh.tsx` | The character and its frame loop. Reads the shared `Control` object every frame. |
+| `Stage.tsx` | One transparent canvas per robot, the frame driver, and a flat fallback behind an error boundary. |
+| `Pod.tsx` | One robot on the page: gestures, the speech bubble, the hit area. |
+| `Hud.tsx` | The speech bubble and the control card. |
+| `index.tsx` | The squad: who is shown, where each stands, selection, tethers. |
+| `preview.ts` | `?robotPreview=`, `?robotBench=`, `?robotFrozen=1`. |
+
+**Look.** The shell is glossy ceramic: pearl on the dark theme (`PALETTE.dark.shell` `#e6e9ef`), a cooler satin on the light theme (`#cdd3dd`). The torso is one lathe shell, the head a rounded box, the arms capsules with ball joints and mitten hands. There is no brass. The role colour sits on the eyes, the ear rings, the wrist cuffs, the hover light ring, the prop and the holograms. The status colour sits on the chest core, the antenna bead and the pool of light under the robot. The hover base is one flat Brompton wheel; V1 has two.
+
+**The visor is a display.** The eyes, mouth and glyphs are painted on a canvas texture, so an expression is a table row in `EXPRESSIONS` (eye shape, openness, tilt, mouth, glyph, saccade, scan beam). Gestures win over the run, and the run status wins over the activity (`expressionFor()`). The visor glass is `MeshPhongMaterial` on purpose. A physical material mirrors the bright ceiling of the studio environment and turns grey when the head tilts up, even at a low `envMapIntensity`. Its sheen is painted on the face canvas instead.
+
+**Gestures.** The DOM writes a `Control` object and the frame loop reads it, so a pointer move never re-renders React. Click opens the card and waves (or pulses the lamp during a ritual). Double-click plays a trick, alternating a backflip and a twirl. Drag moves the robot; it banks into the move and glides to a stop, and the spot is saved in `localStorage` key `dash.brommie.spots` as distances from the right and bottom edges. Shift-drag or right-drag spins it, and about one and a half turns makes it dizzy. Rubbing the pointer over it (four direction changes in 1.1 s) pets it. Arrow keys nudge it. An idle robot dozes off after 75 s (`DOZE_AFTER`) and wakes when the pointer comes near.
+
+**Rules that are easy to break.**
+
+- The detail level follows the helper flag, not the tier. A hidden tab switches the tier to `static`, and rebuilding the geometry on every tab switch would be wasted work.
+- `useDisposable()` disposes a three.js resource when it is replaced or the robot unmounts. React StrictMode disposes once in development and three.js uploads the resource again, which is harmless.
+- The hit area is a button over the robot, smaller than the canvas, and the canvas has `pointer-events: none`. The page under the canvas corners stays clickable.
+- The control card calls only routes the server already has: `/api/fallback/clear`, `/api/runs/:id/park`, `/api/runs/:id/stop`, `/api/runs/:id/message` and `DELETE /api/runs/:id`. Stop and remove need a second click. A run that edits code cannot be answered from V2, because `/api/runs/authorise` needs the ship secret that only the page on port 4321 carries.
+- A WebGL failure in one robot shows the flat robot for that pod and leaves the dashboard running (`StageBoundary`).
+
+Checked in the Cursor browser on 30 Nov 2026 at `http://127.0.0.1:5173`: every action, state and mood through `?robotPreview=`, both themes, the frozen still frame, the card on a live Cursor session, and Agent Bot off and on (no canvas left behind). The gestures (click, double-click, drag with a saved spot, shift-drag spin, petting, arrow keys, Esc) were driven with simulated pointer and key events, not a real mouse. Four animated robots held 16.7 ms per frame (p95 16.8 ms) on a foreground tab. `npm run build` in `dashboard-v2/` passes. The stop, remove, answer and reply calls were not exercised against a live bot run.

@@ -1680,3 +1680,8 @@
 
 ## [2026-11-29] evolve | Harness Phase 1 "tell, don't just ask" (workspace PR #111)
 - Manifest `acDeviations`, `scripts/audit-ac-deviations.mjs` (+test, `ac:audit`), `decisions-fyi` template (added to the Humanizer scope table), QA handover deviation block, rule 02 ask-vs-tell, wired into refine-story, technical-analysis, implement-ticket and senior-review. Backfill for BS-1461 and BS-1400 (BS-1400 now V1-V4, D2 and D3 included) proposed in `_evolve/harness-phase-1-backfill.md`, not applied. Audit stays out of the CI sweep for now.
+
+## [2026-11-30] query-fileback | Dashboard V2 Brommie rebuilt (`dashboard-v2/src/brommie/`)
+- **Actor**: IDE chat, at the developer's request. Only `dashboard-v2/src/brommie/` changed; `dashboard/` (V1), the shell, and `package.json` are untouched. Not committed.
+- **Pages Updated**: `architecture/dashboard-robot.md` (new section "Dashboard V2 Brommie": file map, look, the visor as a canvas display, gestures, and the rules that are easy to break).
+- **Not verified**: the card's stop, remove, answer and reply calls against a live bot run.
