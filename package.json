@@ -11,6 +11,7 @@
     "setup": "node scripts/setup-workspace.mjs",
     "update": "node scripts/update-workspace.mjs",
     "dashboard": "node dashboard/server.mjs",
+    "dashboard:v2": "node dashboard-v2/dev.mjs",
     "chat:install": "npm ci --prefix dashboard/chat-engine --no-audit --no-fund",
     "graph": "node scripts/graphify-sync.mjs",
     "galaxy": "node scripts/galaxy-build.mjs",
