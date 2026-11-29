@@ -1,0 +1,35 @@
+{
+  "ticketId": "DASH-6",
+  "parentEpicId": null,
+  "title": "Dashboard V2: React app for the whole local dashboard",
+  "jiraUrl": null,
+  "ticketType": "TASK",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [],
+  "verifiedCommit": "brompton-workspace main @ 7363796",
+  "requirementsSummary": {
+    "total": 9,
+    "green": 9,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationPhase": "Not started. Design confirmed 2026-11-30 (mockup/dashboard-v2.html, with a Liquid Glass setting). A swarm may build the lanes in plan.md together.",
+  "lastUpdated": "2026-11-30",
+  "source": ".scratch/work/_discussions/2026-11-29-dashboard-react/notes.md",
+  "artifacts": {
+    "brief": ".scratch/work/DASH-6/brief.md",
+    "poQuestions": null,
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": ".scratch/work/DASH-6/plan.md",
+    "prAndQaHandover": null,
+    "reviewFindings": null,
+    "devopsHandoff": null,
+    "postmanCollection": null
+  }
+}
