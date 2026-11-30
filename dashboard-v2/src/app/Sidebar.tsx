@@ -4,9 +4,19 @@ import { cn } from '@/lib/utils';
 import { navSections } from './nav';
 import { useShell } from './shell-state';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { isoDate, leftToday } from '@/todos/model';
+import { useNow, useTodos } from '@/todos/useTodos';
+
+/** Tasks left today, beside "To do". Empty until the list has loaded. */
+function useNavCounts(): Record<string, number | undefined> {
+  const { tasks, loading } = useTodos();
+  const now = useNow(60_000);
+  return { '/todos': loading ? undefined : leftToday(tasks, isoDate(now)) };
+}
 
 export function Sidebar() {
   const { sidebarOpen, setSidebarOpen } = useShell();
+  const counts = useNavCounts();
   return (
     <aside
       aria-label="Workspace views"
@@ -34,12 +44,14 @@ export function Sidebar() {
             <div className="my-2 h-px w-6 bg-line" />
           )}
           {sec.items.map(({ to, label, icon: Icon, end }) => {
+            const count = counts[to];
+            const name = count != null ? `${label}, ${count} left today` : label;
             const link = (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
-                aria-label={label}
+                aria-label={name}
                 className={({ isActive }) =>
                   cn(
                     'flex h-[30px] items-center gap-2.5 rounded-[7px] text-[13.5px] text-fg transition-colors hover:bg-fill',
@@ -50,6 +62,7 @@ export function Sidebar() {
               >
                 <Icon className="size-4 flex-none text-accent-text" />
                 {sidebarOpen && <span className="flex-1 truncate">{label}</span>}
+                {sidebarOpen && count != null ? <em className="num text-[11.5px] not-italic text-muted">{count}</em> : null}
               </NavLink>
             );
             return sidebarOpen ? (
@@ -57,7 +70,7 @@ export function Sidebar() {
             ) : (
               <Tooltip key={to}>
                 <TooltipTrigger asChild>{link}</TooltipTrigger>
-                <TooltipContent side="right">{label}</TooltipContent>
+                <TooltipContent side="right">{count != null ? `${label} · ${count}` : label}</TooltipContent>
               </Tooltip>
             );
           })}

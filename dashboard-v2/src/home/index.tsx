@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Check, Copy, Eye, ImageIcon, ListChecks, GitPullRequest, RefreshCw, Shield, ShieldCheck, HelpCircle } from 'lucide-react';
+import { BookOpen, Check, Copy, Eye, ImageIcon, GitPullRequest, RefreshCw, Shield, ShieldCheck, HelpCircle } from 'lucide-react';
 import { Card, CardHeader, Inset, Pane } from '@/components/shell';
 import { Button } from '@/components/ui/button';
 import { api, openEvents, routes } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { dayState } from '@/todos/model';
+import { useNow, useTodos } from '@/todos/useTodos';
+import { TodayCard } from './TodayCard';
 import {
   PIPELINE,
   STAGE_COLOR,
@@ -107,14 +110,46 @@ function useOverview() {
 /** Counts for the Elsewhere tiles. Each call is independent, so one slow or failed route only blanks its own tile. */
 function useElsewhere() {
   const opts = { retry: false, refetchOnWindowFocus: false, staleTime: 60_000 } as const;
-  const todos = useQuery({ queryKey: ['home', 'todos'], queryFn: () => api.get<{ tasks?: { status?: string }[] }>(routes.todos), ...opts });
   const prs = useQuery({ queryKey: ['home', 'prs'], queryFn: () => api.get<{ needsReview?: unknown[] }>(routes.prs), ...opts });
   const sec = useQuery({
     queryKey: ['home', 'security'],
     queryFn: () => api.get<{ repos?: { tiers?: { P0?: number; P1?: number } }[] }>(routes.security),
     ...opts,
   });
-  return { todos, prs, sec };
+  return { prs, sec };
+}
+
+/** Home is one column below 1280px (the xl grid). */
+function useWide() {
+  const query = '(min-width: 1280px)';
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+/** "Monday 30 November · 5 left today · Dev Refinement at 14:00" */
+function DayLine({ live }: { live: boolean }) {
+  const { tasks, loading } = useTodos();
+  const now = useNow();
+  const [left, ...rest] = loading ? [] : dayState(tasks, now);
+  return (
+    <p className="mt-0.5 text-muted">
+      {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+      {left ? (
+        <>
+          {' · '}
+          <b className="font-medium text-fg">{left}</b>
+        </>
+      ) : null}
+      {rest.map((part) => ` · ${part}`).join('')}
+      {live ? '' : ' · live updates paused'}
+    </p>
+  );
 }
 
 export default function HomeView() {
@@ -122,6 +157,8 @@ export default function HomeView() {
   const ov = useOverview();
   const rows = useMemo(() => (ov.data ? toRows(ov.data) : []), [ov.data]);
   const openTicket = (id: string) => nav(`/tickets/${encodeURIComponent(id)}`);
+  const openTask = (taskId?: string) => nav(taskId ? `/todos?task=${encodeURIComponent(taskId)}` : '/todos');
+  const wide = useWide();
 
   if (ov.isLoading) {
     return (
@@ -147,14 +184,12 @@ export default function HomeView() {
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <div className="grid items-start gap-3 p-1 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid min-w-0 gap-3">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           <div className="px-1.5 pb-0.5 pt-1.5">
             <h1 className="text-[25px] font-semibold tracking-[-.02em]">{greeting()}</h1>
-            <p className="mt-0.5 text-muted">
-              {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {rows.length} tickets in the workspace
-              {ov.live ? '' : ' · live updates paused'}
-            </p>
+            <DayLine live={ov.live} />
           </div>
+          {wide ? null : <TodayCard onOpen={openTask} />}
           <NeedsCard rows={rows} onOpen={openTicket} onTickets={() => nav('/tickets')} />
           <PipelineCard rows={rows} onStage={(s) => nav(s === 'READY_TO_IMPLEMENT' ? '/tickets?seg=READY' : s === 'BLOCKED_ON_PO' ? '/tickets?seg=BLOCKED' : '/tickets')} />
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
@@ -162,7 +197,8 @@ export default function HomeView() {
             <EpicCard overview={ov.data} rows={rows} onOpen={openTicket} />
           </div>
         </div>
-        <div className="grid min-w-0 gap-3">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+          {wide ? <TodayCard onOpen={openTask} /> : null}
           <LeftOffCard rows={rows} onOpen={openTicket} />
           <AgentsCard state={ov.agents} onOffice={() => nav('/office')} />
           <ElsewhereCard overview={ov.data} nav={nav} />
@@ -453,23 +489,15 @@ function AgentsCard({ state, onOffice }: { state?: RawAgentState; onOffice: () =
 
 /* ---------------------------------------------------------------- Elsewhere */
 function ElsewhereCard({ overview, nav }: { overview: RawOverview; nav: (to: string) => void }) {
-  const { todos, prs, sec } = useElsewhere();
+  const { prs, sec } = useElsewhere();
   const drifted = (overview.wiki?.files || []).filter((f) => f.status === 'drifted').length;
   const tiles: { key: string; label: string; icon: typeof BookOpen; value: string; sub: string; to: string }[] = [
-    {
-      key: 'todos',
-      label: 'To do',
-      icon: ListChecks,
-      value: todos.data ? String((todos.data.tasks || []).filter((t) => t.status !== 'done').length) : todos.isError ? '–' : '…',
-      sub: todos.isError ? 'could not load' : 'open items',
-      to: '/todos',
-    },
     {
       key: 'prs',
       label: 'PRs',
       icon: GitPullRequest,
       value: prs.data ? String((prs.data.needsReview || []).length) : prs.isError ? '–' : '…',
-      sub: prs.isError ? 'could not load' : 'waiting on your review',
+      sub: prs.isError ? 'could not load' : 'to review',
       to: '/prs',
     },
     {
@@ -477,28 +505,28 @@ function ElsewhereCard({ overview, nav }: { overview: RawOverview; nav: (to: str
       label: 'Security',
       icon: sec.data && !(sec.data.repos || []).some((r) => (r.tiers?.P0 || 0) + (r.tiers?.P1 || 0) > 0) ? ShieldCheck : Shield,
       value: sec.data ? String((sec.data.repos || []).reduce((a, r) => a + (r.tiers?.P0 || 0) + (r.tiers?.P1 || 0), 0)) : sec.isError ? '–' : '…',
-      sub: sec.isError ? 'could not load' : 'P0 and P1 findings',
+      sub: sec.isError ? 'could not load' : 'P0 and P1',
       to: '/security',
     },
-    { key: 'wiki', label: 'Knowledge base', icon: BookOpen, value: String(drifted), sub: 'pages drifted', to: '/wiki' },
+    { key: 'wiki', label: 'Wiki', icon: BookOpen, value: String(drifted), sub: 'drifted', to: '/wiki' },
   ];
   return (
     <Card>
       <CardHeader title="Elsewhere" />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {tiles.map((t) => (
-          <Inset key={t.key} className="p-0">
+          <Inset key={t.key} className="min-w-0 overflow-hidden p-0">
             <button
               type="button"
               onClick={() => nav(t.to)}
               className="block w-full rounded-[14px] border border-transparent px-3 py-3 text-left hover:border-line-strong"
             >
-              <span className="flex items-center gap-1.5 text-xs text-muted">
-                <t.icon className="size-3.5" />
-                {t.label}
+              <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">
+                <t.icon className="size-3.5 flex-none" />
+                <span className="truncate">{t.label}</span>
               </span>
               <div className="num mt-0.5 text-xl font-semibold">{t.value}</div>
-              <span className="text-[11.5px] text-faint">{t.sub}</span>
+              <span className="block truncate text-[11.5px] text-faint">{t.sub}</span>
             </button>
           </Inset>
         ))}

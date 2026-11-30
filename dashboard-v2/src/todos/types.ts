@@ -10,15 +10,18 @@ export interface Task {
   createdAt?: string;
   updatedAt?: string;
   completedAt?: string | null;
+  /** HH:MM start time. A task with a time is a meeting or a fixed appointment. */
+  time?: string;
+  durationMin?: number | null;
+  nextStep?: string;
+  order?: number | null;
+  /** Set by the store when the status becomes doing. */
+  startedAt?: string | null;
 }
 
-/** The editable fields sent in a PATCH. */
-export interface TaskDraft {
-  title: string;
-  notes: string;
-  status: TaskStatus;
-  plannedFor: string;
-}
+/** The fields a client may send in a PATCH or POST. */
+export type EditableField = 'title' | 'notes' | 'status' | 'plannedFor' | 'time' | 'durationMin' | 'nextStep' | 'order';
+export type TaskPatch = Partial<Pick<Task, EditableField>>;
 
 export interface LinkedTicket {
   ticketId: string;

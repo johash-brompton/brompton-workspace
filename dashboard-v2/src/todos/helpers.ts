@@ -1,15 +1,5 @@
-import type { LinkedTicket, Task, TaskDraft, TaskStatus } from './types';
+import type { LinkedTicket } from './types';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-export const STATUS_OPTIONS: Array<{ value: TaskStatus; label: string }> = [
-  { value: 'todo', label: 'To do' },
-  { value: 'doing', label: 'Doing' },
-  { value: 'done', label: 'Done' },
-];
-
-export const TICKET_STATE_ORDER = ['done', 'ready', 'progress', 'blocked', 'todo', 'draft'] as const;
 export const TICKET_STATE_LABELS: Record<string, string> = {
   done: 'Done',
   closed: 'Closed in Jira',
@@ -29,96 +19,6 @@ export const TICKET_STATE_COLOR: Record<string, string> = {
   todo: 'var(--amber)',
   draft: 'var(--grey)',
 };
-
-export function isoDate(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-export function offsetIso(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return isoDate(date);
-}
-
-export function nextMondayIso() {
-  const date = new Date();
-  const ahead = (8 - date.getDay()) % 7 || 7;
-  date.setDate(date.getDate() + ahead);
-  return isoDate(date);
-}
-
-export function endOfWeekIso() {
-  const date = new Date();
-  date.setDate(date.getDate() + ((7 - date.getDay()) % 7));
-  return isoDate(date);
-}
-
-function localDate(iso: string) {
-  const [y, m, d] = String(iso).split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-export function todayLabel() {
-  const now = new Date();
-  return `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
-}
-
-export function plannedLabel(iso?: string | null) {
-  if (!iso) return '';
-  if (iso === offsetIso(0)) return 'Today';
-  if (iso === offsetIso(1)) return 'Tomorrow';
-  if (iso === offsetIso(-1)) return 'Yesterday';
-  const date = localDate(iso);
-  const base = `${DAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
-  return date.getFullYear() === new Date().getFullYear() ? base : `${base} ${date.getFullYear()}`;
-}
-
-export function stampLabel(iso?: string | null) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-  if (isoDate(date) === offsetIso(0)) return `Today at ${time}`;
-  if (isoDate(date) === offsetIso(-1)) return `Yesterday at ${time}`;
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${time}`;
-}
-
-export function savedLabel(iso?: string | null) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return `Saved ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-}
-
-export function linkedTicketIds(task: Pick<Task, 'title' | 'notes'>) {
-  const text = `${task.title || ''}\n${task.notes || ''}`;
-  return [...new Set((text.match(/\bBS-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
-}
-
-export function snapshot(task: Task): TaskDraft {
-  return {
-    title: (task.title || '').trim(),
-    notes: task.notes || '',
-    status: task.status || 'todo',
-    plannedFor: task.plannedFor || '',
-  };
-}
-
-export function comparePlanned(a: Task, b: Task) {
-  if (!a.plannedFor && !b.plannedFor) return String(a.createdAt).localeCompare(String(b.createdAt));
-  if (!a.plannedFor) return 1;
-  if (!b.plannedFor) return -1;
-  if (a.plannedFor !== b.plannedFor) return a.plannedFor < b.plannedFor ? -1 : 1;
-  return String(a.createdAt).localeCompare(String(b.createdAt));
-}
-
-export function compareDone(a: Task, b: Task) {
-  if (!a.completedAt && !b.completedAt) return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
-  if (!a.completedAt) return 1;
-  if (!b.completedAt) return -1;
-  if (a.completedAt === b.completedAt) return 0;
-  return a.completedAt < b.completedAt ? 1 : -1;
-}
 
 /** Same state rules as dashboard/public/app.js rowStateKey, on a loose manifest. */
 export function ticketStateKey(item: Record<string, any>): string {

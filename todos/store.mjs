@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const STATUSES = new Set(['todo', 'doing', 'done']);
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MIN_DURATION = 5;
+const MAX_DURATION = 480;
 
 export class TodoError extends Error {
   constructor(message, status = 400) {
@@ -61,6 +64,40 @@ function normalizeOrigin(value) {
   throw new TodoError('Origin must be manual or agent.', 400);
 }
 
+function normalizeTime(value) {
+  if (value == null) return '';
+  if (typeof value !== 'string') throw new TodoError('Use a time as HH:MM, or leave it empty.', 400);
+  const time = value.trim();
+  if (!time) return '';
+  if (!TIME_PATTERN.test(time)) throw new TodoError('Use a time as HH:MM, or leave it empty.', 400);
+  return time;
+}
+
+function isDuration(value) {
+  return Number.isInteger(value) && value >= MIN_DURATION && value <= MAX_DURATION;
+}
+
+function normalizeDuration(value) {
+  if (value == null) return null;
+  if (!isDuration(value)) {
+    throw new TodoError(`Use a length in whole minutes from ${MIN_DURATION} to ${MAX_DURATION}, or leave it empty.`, 400);
+  }
+  return value;
+}
+
+function normalizeNextStep(value) {
+  if (value == null) return '';
+  if (typeof value !== 'string') throw new TodoError('The next step has to be plain text.', 400);
+  if (value.length > 200) throw new TodoError('Keep the next step to 200 characters or fewer.', 400);
+  return value;
+}
+
+function normalizeOrder(value) {
+  if (value == null) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TodoError('The order has to be a number.', 400);
+  return value;
+}
+
 function present(task) {
   if (!task || typeof task !== 'object' || typeof task.id !== 'string' || !task.id) {
     throw new TodoError('The task file could not be read.', 500);
@@ -78,6 +115,11 @@ function present(task) {
     updatedAt: typeof task.updatedAt === 'string' ? task.updatedAt : '',
     completedAt: typeof task.completedAt === 'string' ? task.completedAt : null,
     origin: task.origin === 'agent' ? 'agent' : 'manual',
+    time: typeof task.time === 'string' && TIME_PATTERN.test(task.time) ? task.time : '',
+    durationMin: isDuration(task.durationMin) ? task.durationMin : null,
+    nextStep: typeof task.nextStep === 'string' ? task.nextStep : '',
+    order: typeof task.order === 'number' && Number.isFinite(task.order) ? task.order : null,
+    startedAt: typeof task.startedAt === 'string' ? task.startedAt : null,
   };
 }
 
@@ -161,6 +203,11 @@ export function createTodoStore(directory) {
         updatedAt: now,
         completedAt: status === 'done' ? now : null,
         origin: hasOwn(input, 'origin') ? normalizeOrigin(input.origin) : 'manual',
+        time: hasOwn(input, 'time') ? normalizeTime(input.time) : '',
+        durationMin: hasOwn(input, 'durationMin') ? normalizeDuration(input.durationMin) : null,
+        nextStep: hasOwn(input, 'nextStep') ? normalizeNextStep(input.nextStep) : '',
+        order: hasOwn(input, 'order') ? normalizeOrder(input.order) : null,
+        startedAt: status === 'doing' ? now : null,
       });
       const tasks = await readTasks();
       tasks.push(stored);
@@ -184,8 +231,14 @@ export function createTodoStore(directory) {
       if (hasOwn(patch, 'notes')) next.notes = normalizeNotes(patch.notes);
       if (hasOwn(patch, 'status')) next.status = normalizeStatus(patch.status);
       if (hasOwn(patch, 'plannedFor')) next.plannedFor = normalizeDate(patch.plannedFor);
+      if (hasOwn(patch, 'time')) next.time = normalizeTime(patch.time);
+      if (hasOwn(patch, 'durationMin')) next.durationMin = normalizeDuration(patch.durationMin);
+      if (hasOwn(patch, 'nextStep')) next.nextStep = normalizeNextStep(patch.nextStep);
+      if (hasOwn(patch, 'order')) next.order = normalizeOrder(patch.order);
       if (next.status === 'done' && current.status !== 'done') next.completedAt = next.updatedAt;
       else if (next.status !== 'done') next.completedAt = null;
+      if (next.status === 'doing' && current.status !== 'doing') next.startedAt = next.updatedAt;
+      else if (next.status !== 'doing') next.startedAt = null;
       const stored = present(next);
       tasks[index] = stored;
       await writeTasks(tasks);
