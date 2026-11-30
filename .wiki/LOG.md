@@ -1685,3 +1685,6 @@
 - **Actor**: IDE chat, at the developer's request. Only `dashboard-v2/src/brommie/` changed; `dashboard/` (V1), the shell, and `package.json` are untouched. Not committed.
 - **Pages Updated**: `architecture/dashboard-robot.md` (new section "Dashboard V2 Brommie": file map, look, the visor as a canvas display, gestures, and the rules that are easy to break).
 - **Not verified**: the card's stop, remove, answer and reply calls against a live bot run.
+
+## [2026-11-30] sync | Auto-sync run, BS-1400
+- **Actor**: dashboard auto-sync lead, one `ticket-syncer` subagent. BS-1400 synced: the new Jira comment is the developer's own note that PR #1834 handles Japan city before prefecture, already recorded as D5 in the brief and specs. The acceptance-criteria hash change was formatting only. No ticket document changed; the Jira and contract baselines were reset in `manifest.json`. No wiki pages changed and there were no proposed answers.

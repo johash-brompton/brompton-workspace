@@ -76,7 +76,7 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-11-26T09:25:24.901Z",
-    "lastCheckedAt": "2026-11-29T21:42:22.497Z",
+    "lastCheckedAt": "2026-11-30T15:03:16.210Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -136,10 +136,10 @@
         "description": null,
         "acceptanceCriteria": "4b848fcea025",
         "storyNotes": "edcdd0f69c44",
-        "epicFeatureDescriptions": "e32bae941427"
+        "epicFeatureDescriptions": "65055dff38be"
       },
-      "lastSyncedAt": "2026-11-29T21:42:22.497Z",
-      "lastCheckedAt": "2026-11-29T21:42:22.497Z"
+      "lastSyncedAt": "2026-11-30T15:03:16.210Z",
+      "lastCheckedAt": "2026-11-30T15:03:16.210Z"
     }
   },
   "siblingSync": {

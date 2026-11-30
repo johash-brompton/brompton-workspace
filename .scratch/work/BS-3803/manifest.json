@@ -61,7 +61,7 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-26T10:13:08.774+0000",
+    "issueUpdated": "2026-11-30T05:33:47.131+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
     "commentCount": 3,
     "lastCommentId": "472020",
@@ -79,8 +79,8 @@
       "storyNotes": "cbad91ab2e88",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-27T05:08:03.081Z",
-    "lastCheckedAt": "2026-11-27T05:07:20.103Z",
+    "lastSyncedAt": "2026-11-30T15:03:17.336Z",
+    "lastCheckedAt": "2026-11-30T15:03:16.209Z",
     "stale": false,
     "pendingChanges": []
   },
