@@ -113,6 +113,19 @@
       "port": 4399
     },
     {
+      "name": "dashboard-v2",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "dashboard-v2/dev.mjs"
+      ],
+      "env": {
+        "JIRA_AUTO_SYNC": "off",
+        "DASH_SERVER_PORT": "4321",
+        "DASH_VITE_PORT": "5173"
+      },
+      "port": 5173
+    },
+    {
       "name": "dashboard-preview",
       "runtimeExecutable": "node",
       "runtimeArgs": [
