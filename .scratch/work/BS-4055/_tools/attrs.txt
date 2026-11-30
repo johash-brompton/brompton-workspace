@@ -1,0 +1,92 @@
+1 3 public (M) Yes Static | DPP Schema version | Need to check with Brompton IT to see which standard is refe  
+2 4 public (M) Yes Static | DPP Status | - Active: current version of the battery passport - Archived  
+3 5 public (M) Yes Static | DPP Granularity | Each  
+4 6 public (M) Yes Dynamic | Date-time of latest update of DPP | Dynamic data from BMS  
+5 7 public M Yes Dynamic | Unique battery passport identifier / unique DPP identifier | Dynamic data from BMS  
+6 8 public M Yes Static | Unique battery identifier / unique product identifier | Serial number of the battery  
+7 9 authority (M) Yes Static | Unique economic operator identifier | Brompton Bicycle Ltd., GLN: 5053099000005  
+8 10 authority V Yes Static | Unique facility identifier | Guangdong Greenway Technology Co., Ltd.  
+9 11 public V Yes Static | Content specification Ids | Defined by Brompton (New Voluntary attribute)  
+10 12 public M Yes Static | Battery model identifier | DZ-ZZ1481002  
+11 13 public M Yes Static | Battery serial number | Serial number of the battery  
+12 14 authority M Yes Static | Unique manufacturer identifier | 6980494050016  
+13 15 authority (M) No Static | Third party service provider | No 3rd party service provider  
+14 16 public M Yes Static | Economic operator information | Brompton Bicycle Ltd. Unit 1, Greenford Park, Ockham Drive,   
+15 17 public M Yes Static | Manufacturer information | Guangdong Greenway Technology Co., Ltd. No. 6 Tongsha Tonghu  
+16 18 public M Yes Static | Manufacturing place | "6980494050016" confirmed by Greenway (preferred) - or - oth  
+17 19 public M Yes Static | Manufacturing date | YY-MM(2604) at label  
+18 20 public V Yes Static | Date of putting the battery into service | Date to put the battery in use. (Voluntary Attribute)  
+19 21 public C Yes Static | Warranty period of the battery | P3Y - The Brompton Electric Battery is covered by a 3-year o  
+20 22 public M Yes Static | Battery category | Light Means of Transport battery (LMT)  
+21 23 public M Yes Static | Battery mass | 2.4 kg  
+22 24 legit M Yes Dynamic | Battery status | Dynamic data from BMS  
+23 25 public M Yes Static | Separate collection symbol | Crossed-out wheeled bin: collect separately, do not put in h  [IMG]
+24 26 public C Yes Static | Symbols for cadmium and lead | Null  
+25 27 public M Yes Static | Carbon footprint label | EU will publish a delagated act on 18 Aug 2027 for the metho  
+26 28 public M Yes Static | Extinguishing agent | Document for attributes (26_27,54-56) [LINK] 
+27 29 public M Yes Static | Meaning of labels and symbols | Document for attributes (26_27,54-56) [LINK] 
+28 30 public M Yes Static | EU declaration of conformity | Brompton DoC [LINK] 
+29 31 authority M Yes Static | Results of test reports proving compliance | Battery Test Reports [LINK] 
+30 32 public M Yes Static | Battery carbon footprint per Functional Unit | EU will publish a delagated act on 18 Aug 2027 for the metho  
+31 33 public M Yes Static | Contribution of raw material acquisition and pre-processing lifecycle stage | EU will publish a delagated act on 18 Aug 2027 for the metho  
+32 34 public M Yes Static | Contribution of main product production lifecycle stage | EU will publish a delagated act on 18 Aug 2027 for the metho  
+33 35 public M Yes Static | Contribution of distribution lifecycle stage | EU will publish a delagated act on 18 Aug 2027 for the metho  
+34 36 public M Yes Static | Contribution of end of life and recycling lifecycle stage | EU will publish a delagated act on 18 Aug 2027 for the metho  
+35 37 public M Yes Static | Carbon footprint performance class | EU will publish a delagated act on 18 Aug 2027 for the metho  
+36 38 public M Yes Static | Web link to public carbon footprint study | EU will publish a delagated act on 18 Aug 2027 for the metho  
+37 39 public V Yes Static | Absolute battery carbon footprint | EU will publish a delagated act on 18 Aug 2027 for the metho  
+38 40 public M Yes Static | Information of due diligence report | Rasied this request to GW and request GW to start the conver  
+39 41 public V Yes Static | Third party assurances of recognised schemes | Rasied this request to GW and request GW to start the conver  
+40 42 public V Yes Static | Supply chain indices | Rasied this request to GW and request GW to start the conver  
+41 43 public M Yes Static | Battery chemistry | Lithium-ion – Nickel Manganese Cobalt (NMC)  
+42 44 public M Yes Static | Critical raw materials | Lithium (CAS: 7439-93-2) Manganess (CAS:7439-96-5) Cobalt (C  
+43 45 legit M Yes Static | Materials used in cathode, anode and electrolyte | Cathode: Aluminum Foil (CAS: 7429-90-5) Nickel (CAS: 7440-02  
+44 46 public M Yes Static | Hazardous substances and their impact | "None"  
+45 47 legit M Yes Static | Dismantling information: Manuals for the removal and the disassembly of the battery pack | Dismantling Manual [LINK] 
+46 48 legit M Yes Static | Part numbers for components | Spare Part Number [LINK] 
+47 49 legit M Yes Static | Information on sources of spare parts | Spare Part Number [LINK] 
+48 50 legit M Yes Static | Safety measures | Safety Measures [LINK] 
+49 51 public C Yes Static | Nickel recycled content share | EU will publish a delagated act on 18 Aug 2026 for the metho  
+50 52 public C Yes Static | Cobalt recycled content share | EU will publish a delagated act on 18 Aug 2026 for the metho  
+51 53 public C Yes Static | Lithium recycled content share | EU will publish a delagated act on 18 Aug 2026 for the metho  
+52 54 public C Yes Static | Lead recycled content share | EU will publish a delagated act on 18 Aug 2026 for the metho  
+53 55 public M Yes Static | Renewable content share | EU will publish a delagated act on 18 Aug 2026 for the metho  
+54 56 public M Yes Static | Information on the role of end-users in contributing to waste prevention | Document for attributes (26_27,54-56) [LINK] 
+55 57 public M Yes Static | Information on the role of end-users in contributing to the separate collection of waste batteries | Document for attributes (26_27,54-56) [LINK] 
+56 58 public M Yes Static | Information on battery collection, preparation for second life and on treatment at end of life | Document for attributes (26_27,54-56) [LINK] 
+57 59 public M Yes Static | Rated capacity | 9600 mAh  
+58 60 legit M Yes Dynamic | Remaining capacity | Dynamic data from BMS  
+59 61 legit M Yes Static | Capacity fade | 20%  
+60 62 public - Yes Static | Certified usable battery energy | This Value is for EV battery, not for LMT battery  
+61 63 legit - No Dynamic | Remaining usable battery energy | Dynamic data from BMS  
+62 64 legit - No Dynamic | State of certified energy (SOCE) | Dynamic data from BMS  
+63 65 legit M Yes Dynamic | State of Charge (SoC) | Dynamic data from BMS  
+64 66 public M Yes Static | Minimum voltage | 27 V  
+65 67 public M Yes Static | Maximum voltage | 42 V  
+66 68 public M Yes Static | Nominal voltage | 36 V  
+67 69 public M Yes Static | Original power capability | 702 W  
+68 70 legit M Yes Dynamic | Remaining power capability | Dynamic data from BMS  
+69 71 legit M Yes Static | Power fade | 10%  
+70 72 public M Yes Static | Maximum permitted battery power | 798 W  
+71 73 public M Yes Static | Initial round trip energy efficiency | 99%  
+72 74 public M Yes Static | Round trip energy efficiency at 50% of cycle life | 98%  
+73 75 legit C Yes Dynamic | Remaining round trip energy efficiency | Dynamic data from BMS  
+74 76 legit M Yes Static | Energy round trip efficiency fade | 2%  
+75 77 public V Yes Static | Initial self-discharge rate | 2 %/month  
+76 78 legit V Yes Dynamic | Current self-discharge rate | Dynamic data from BMS  
+77 79 legit C Yes Dynamic | Evolution of self-discharge rates | Dynamic data from BMS  
+78 80 public M Yes Static | Initial internal resistance of battery cell and pack (module recommended) | 178 mOhm  
+79 81 legit M  Static | Internal resistance increase of pack (cell and module recommended) | 10%  
+80 82 legit C Yes Dynamic | Present internal resistance of pack | Dynamic data from BMS  
+81 83 legit M Yes Static | Expected lifetime in calendar years | 3 years  
+82 84 public M Yes Static | Expected lifetime - Number of charge-discharge cycles | 500  
+83 85 legit M Yes Dynamic | Number of full charging and discharging cycles | Dynamic data from BMS  
+84 86 public M Yes Static | Cycle-life reference test | Charge (CC/CV): 1/3C, 42 V, 0.05C cut-off at 25 °C Discharge  
+85 87 public M Yes Static | C-rate of relevant cycle-life test | 3.2 A  
+86 88 public - Yes Static | Capacity threshold for exhaustion | 0.8  
+87 89 legit M Yes Dynamic | Temperature information | Dynamic data from BMS  
+88 90 public M Yes Static | Temperature range idle state, lower boundary | -20 °C  
+89 91 public M Yes Static | Temperature range idle state, upper boundary | 55 °C  
+90 92 legit V Yes Dynamic | Number of deep discharge events | Dynamic data from BMS  
+91 93 legit V Yes Dynamic | Number of overcharge events | Dynamic data from BMS  
+92 94 legit M Yes Dynamic | Information on accidents | Dynamic data from BMS  

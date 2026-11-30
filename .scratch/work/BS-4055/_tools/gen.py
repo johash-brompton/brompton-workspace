@@ -1,0 +1,52 @@
+import json,sys,collections
+d=json.load(open('_tools/xl.json',encoding='utf-8'))
+s=d['Passport Attributes v2.0']
+rows=[(int(k),v) for k,v in s.items() if int(k)>=3]; rows.sort(key=lambda x:x[0])
+def acc(v):
+    n=v.get('N','').strip().lower()
+    return 'Public' if n=='public' else 'Legit' if n.startswith('persons') else 'Authority' if n.startswith('notified') else '?'
+def E(v): return v.get('E','(blank)')
+def num(r,v): return v.get('A','').strip() or '(blank; row %d = #%d by position)'%(r,r-2)
+L=[]
+w=L.append
+w('# BS-4055 Battery Passport Attributes v2: sheet summary\n')
+w('> **Source**: `_source/passport-attributes-v2.xlsx` ("Battery Passport Attributes v2 DT.xlsx", attached 2026-11-17T17:30:54Z) | **Read on**: 2026-11-26 | **Read with**: Python standard library (zipfile + XML); openpyxl not installed. Scratch scripts in `_tools/`.')
+w('> **Sheet used**: `Passport Attributes v2.0` (header row 2, attribute rows 3-94, 92 rows). Other sheets: `Cover` (empty), `Disclaimer`, `Instructions`, `Maximum permitted battery power` (the BatteryPass-Ready longlist banner, rows 2-99; sheet name looks like a rename accident), `Technical references`, `Change log_v2.0`. These look like the upstream BatteryPass-Ready longlist and were not counted.\n')
+w('## Column headers (row 2)\n')
+w('| Col | Header |\n| :-- | :-- |')
+for c,h in s['2'].items(): w('| %s | %s |'%(c,h.strip() or '(blank)'))
+w('\nRow 1 holds only `D1` = "BBL Specific". The task text said "column E Stored in" and "column N access group": both confirmed (E2 "Stored in", N2 "Access group"). No column holds the epic prose value "SharePoint to BDAM": column E only ever contains `CSI`, `EDI` or blank.\n')
+w('## Counts\n')
+w('Attribute rows: **%d** (rows 3-94). The `#` column (A) is numbered 1-92 and equals row minus 2, except `A37` (attribute 35, "Carbon footprint performance class") which holds a single space; no other number is missing or duplicated.\n'%len(rows))
+def table(title,fn):
+    c=collections.Counter(fn(v) for _,v in rows)
+    w('### %s\n\n| Value | Count |\n| :-- | --: |'%title)
+    for k,n in sorted(c.items(),key=lambda x:-x[1]): w('| %s | %d |'%(k,n))
+    w('| **Total** | **%d** |\n'%sum(c.values()))
+table('Stored in (column E)',E)
+table('Access group (column N), as typed (case-sensitive)',lambda v:v.get('N','(blank)'))
+table('Access group (column N), normalised',acc)
+table('Model vs Individual (column P)',lambda v:v.get('P','(blank)'))
+table('Static vs Dynamic (column J, header typo "Dymanic")',lambda v:v.get('J','(blank)'))
+table('Status (column H)',lambda v:v.get('H','(blank)'))
+table('Stored in x normalised access group',lambda v:E(v)+' / '+acc(v))
+table('Stored in x Model vs Individual',lambda v:E(v)+' / '+v.get('P','(blank)'))
+w('Per-model vs per-battery: column P ("Model vs Individual") says **Model** for 65 attributes, **Individual** for 26 and is blank for 1 (row 11, attribute 9 "Content specification Ids"). All 17 EDI attributes are Individual; 8 CSI attributes are Individual too. Column J gives Static 75 and Dynamic 17.\n')
+w('## Mismatches with the epic\n')
+w('| Epic says | Sheet says (cell evidence) | Result |\n| :-- | :-- | :-- |')
+c=collections.Counter(E(v) for _,v in rows)
+w('| 92 attributes | %d rows 3-94 on `Passport Attributes v2.0` | Match |'%len(rows))
+w('| Epic table: 62 CSI | Column E: CSI %d, EDI %d, blank %d | Mismatch: the table figure does not match the sheet; 62 is the Public access count, not a CSI count |'%(c['CSI'],c['EDI'],c['(blank)']))
+w('| Epic prose: "74 in CSI and 17 in EDI" | CSI %d, EDI %d (74 + 17 = 91), plus one blank cell E15 (attribute 13 "Third party service provider") = 92 | Match, but the prose leaves one attribute with no store (E15 is blank) |'%(c['CSI'],c['EDI']))
+a=collections.Counter(acc(v) for _,v in rows)
+w('| Access split 62 / 25 / 5 | Public %d, Legitimate interest %d, Authority %d (after normalising case) | Match. Two rows are typed lowercase `public` (N20 attribute 18, N77 attribute 75), so a case-sensitive filter finds only 60 Public; a code mapping must lower-case this column. |'%(a['Public'],a['Legit'],a['Authority']))
+w('')
+w('Other data-quality notes: two rows have Status `Duplicate` (rows 7 and 8, attributes 5 and 6, "Unique battery passport identifier" and "Unique battery identifier"); attributes 13, 60 and 86 have a blank Status; column R "Date required" mixes Excel serial numbers (46436 = 2027-02-18 for 65 rows, 46983, 46617, 48809), the text "Voluntary" (10), "N/A" (1) and blanks (2).\n')
+w('## Attributes by access group (`#`, name, Stored in, row)\n')
+for g,lab in (('Public','Public (62)'),('Legit','Persons with a legitimate interest (25)'),('Authority','Notified bodies, market surveillance authorities and the Commission (5)')):
+    w('### %s\n'%lab)
+    for r,v in rows:
+        if acc(v)==g: w('- #%s %s [%s, %s, row %d]'%(str(r-2),v.get('C','').strip(),E(v),v.get('P','-'),r))
+    w('')
+open('attribute-sheet-summary.md','w',encoding='utf-8').write('\n'.join(L))
+print(a,c)
