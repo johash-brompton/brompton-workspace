@@ -36,7 +36,7 @@ Commit: fix(BS-1400): show the city before the prefecture on the Japan store pag
 - **Jira Ticket**: [https://brompton.atlassian.net/browse/BS-1400](https://brompton.atlassian.net/browse/BS-1400)
 - **Parent Epic**: [https://brompton.atlassian.net/browse/BS-1443](https://brompton.atlassian.net/browse/BS-1443)
 - **What Changed**:
-  - Follow-up to #1828 and the state-row fix. On the Japan website (`ja-JP`) the store page address now reads city before prefecture on its second row, as QA asked in the Jira comment of 26 Nov. The Product Owner confirmed it at stand-up.
+  - Follow-up to #1828 and #1829. On the Japan website (`ja-JP`) the store page address now reads city before prefecture on its second row.
   - One line changes in `StoreFinderDetails.vue`: `[state, city]` becomes `[city, state]`. Postcode, street and country keep their rows, and a shop with no prefecture still shows the city alone.
   - `StoreFinderDetails.spec.ts` flips the two Japan cases that expected `Tokyo, Shibuya`.
   - Example, Blue Lug Kamiuma: row 2 was `東京都, 世田谷区` and is now `世田谷区, 東京都`.
