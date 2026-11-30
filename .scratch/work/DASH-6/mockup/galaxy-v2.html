@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxy V2 mockup (sample data)</title>
+<style>
+/* Tokens copied from dashboard-v2/src/index.css. The stage keeps the dark set in both themes. */
+:root, .stage {
+  --bg:#161617; --surface:#232325; --surface-2:#2c2c2e; --surface-3:#3a3a3c;
+  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
+  --text:#f5f5f7; --muted:#a1a1a6; --faint:#86868b;
+  --accent:#0a84ff; --accent-text:#2997ff;
+  --green:#30d158; --amber:#ff9f0a; --red:#ff453a; --blue:#64d2ff; --violet:#bf5af2;
+  --fill:rgba(120,120,128,.24); --seg-on:#636366; --shadow:0 18px 50px rgba(0,0,0,.45);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,"Cascadia Code",Consolas,monospace;
+}
+html[data-theme="light"] {
+  --bg:#f5f5f7; --surface:#fff; --surface-2:#f5f5f7; --surface-3:#e5e5ea;
+  --line:rgba(0,0,0,.08); --line-strong:rgba(0,0,0,.15);
+  --text:#1d1d1f; --muted:#6e6e73; --faint:#7c7c80; --accent:#007aff; --accent-text:#0066cc;
+  --fill:rgba(120,120,128,.14); --seg-on:#fff;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:13.5px/1.5 var(--sans);letter-spacing:-.006em;-webkit-font-smoothing:antialiased;display:flex;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(55% 50% at 0% 0%,color-mix(in srgb,var(--accent) 26%,transparent),transparent 70%),
+             radial-gradient(40% 45% at 0% 100%,color-mix(in srgb,var(--violet) 20%,transparent),transparent 70%)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+.mono{font-family:var(--mono);font-size:.92em}
+
+/* ---- App shell (indicative of V2 Sidebar) ---- */
+.side{width:212px;flex:none;padding:14px 10px;display:flex;flex-direction:column;gap:2px;
+  background:color-mix(in srgb,var(--surface) 58%,transparent);backdrop-filter:blur(40px) saturate(180%);border-right:.5px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;padding:4px 8px 14px;font-weight:600;font-size:13px}
+.brand i{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,#0a84ff,#bf5af2);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.nav{display:flex;align-items:center;gap:9px;height:30px;padding:0 9px;border-radius:8px;color:var(--muted);font-size:13px}
+.nav i{width:15px;height:15px;border-radius:4.5px;border:1.5px solid currentColor;opacity:.75}
+.nav.on{background:var(--fill);color:var(--text);font-weight:500}
+.nav.on i{border-color:var(--accent-text);background:color-mix(in srgb,var(--accent) 30%,transparent);opacity:1}
+.side .grow{flex:1}
+.side small{color:var(--faint);padding:0 9px;font-size:11px}
+.themebtn{margin:8px 4px 0;height:28px;border-radius:8px;background:var(--fill);font-size:12px;color:var(--muted)}
+
+/* ---- Stage ---- */
+.main{flex:1;min-width:0;padding:10px;display:flex}
+.stage{position:relative;flex:1;border-radius:16px;overflow:hidden;background:#07080c;color:var(--text);
+  box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 18px 50px rgba(0,0,0,.35);user-select:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.glass{background:rgba(30,30,34,.55);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);
+  box-shadow:0 0 0 .5px rgba(255,255,255,.16),0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14)}
+.hud{position:absolute;display:flex;align-items:center;gap:8px;z-index:3}
+.tl{top:14px;left:14px}.tc{top:14px;left:calc((100% - var(--pw))/2);transform:translateX(-50%)}
+.tr{top:14px;right:calc(var(--pw) + 14px)}
+.bl{bottom:14px;left:14px}.bc{bottom:14px;left:calc((100% - var(--pw))/2);transform:translateX(-50%);flex-direction:column}
+.br{bottom:14px;right:calc(var(--pw) + 14px)}
+.stage{--pw:372px}
+@media (max-width:1180px){.tl .crumbs{max-width:200px}.search input{width:110px}}
+
+.pill{height:32px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+button.pill:hover{color:var(--text)}
+.pill b{color:var(--text);font-weight:600}
+.pill.on{color:#fff;background:color-mix(in srgb,var(--accent) 55%,rgba(30,30,34,.5))}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--c,var(--faint));flex:none}
+.crumbs{overflow:hidden;text-overflow:ellipsis}
+.crumbs button{color:var(--muted)}.crumbs button:hover{color:var(--text)}
+.crumbs span{color:var(--faint);margin:0 5px}.crumbs b{font-weight:600}
+.seg{display:inline-flex;padding:2px;border-radius:10px;height:32px}
+.seg button{padding:0 14px;border-radius:8px;font-size:12.5px;color:var(--muted);font-weight:500;transition:.2s}
+.seg button.on{background:rgba(120,120,128,.55);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3),inset 0 .5px 0 rgba(255,255,255,.2)}
+.search input{all:unset;width:150px;font-size:12.5px;color:var(--text)}
+.search input::placeholder{color:var(--faint)}
+kbd{font:10.5px var(--mono);color:var(--faint);border:.5px solid var(--line-strong);border-radius:4px;padding:0 4px}
+.pop{position:absolute;top:40px;right:0;min-width:250px;border-radius:14px;padding:6px;display:none;z-index:5}
+.pop.open{display:block;animation:pop .16s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.pop button{display:flex;width:100%;gap:9px;align-items:center;text-align:left;padding:7px 9px;border-radius:9px;font-size:12.5px}
+.pop button:hover{background:rgba(255,255,255,.09)}
+.pop button small{color:var(--faint);margin-left:auto;font-size:11px}
+.pop h6{margin:6px 9px 3px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.rel{position:relative}
+.icon{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;color:var(--muted)}
+.icon:hover{color:var(--text)}
+.legend{border-radius:12px;padding:8px 12px;display:flex;gap:14px;font-size:11.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:0;border-top:1.5px solid var(--c)}
+.legend i.dash{border-top-style:dashed}
+.legend i.ring{width:9px;height:9px;border:1.5px solid var(--c);border-radius:50%}
+
+/* ---- Tour card ---- */
+.tour{width:440px;border-radius:18px;padding:14px 16px;display:none}
+.tour.open{display:block;animation:pop .2s ease-out}
+.tour .eyebrow{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+.tour h3{margin:4px 0 4px;font-size:16px;letter-spacing:-.015em}
+.tour p{margin:0;color:var(--muted);font-size:12.5px}
+.tour .bar{height:3px;border-radius:3px;background:rgba(255,255,255,.1);margin:12px 0 10px;overflow:hidden}
+.tour .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .4s}
+.tour .row{display:flex;gap:8px;align-items:center}
+.btn{height:28px;padding:0 12px;border-radius:8px;background:rgba(120,120,128,.3);font-size:12.5px;font-weight:500}
+.btn:hover{background:rgba(120,120,128,.45)}
+.btn.pri{background:var(--accent);color:#fff}
+.btn.ghost{background:none;color:var(--muted)}
+
+/* ---- Inspector ---- */
+.insp{position:absolute;top:10px;right:10px;bottom:10px;width:352px;border-radius:18px;z-index:4;display:flex;flex-direction:column;overflow:hidden}
+.insp .scroll{overflow:auto;padding:18px 18px 14px;flex:1}
+.insp .scroll::-webkit-scrollbar{width:8px}.insp .scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px}
+.eyebrow{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.insp h2{margin:4px 0 6px;font-size:22px;letter-spacing:-.022em;line-height:1.15;font-weight:650}
+.insp p{margin:0 0 12px;color:var(--muted);font-size:13px}
+.insp h5{margin:16px 0 7px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);font-weight:600;display:flex;justify-content:space-between}
+.badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;
+  color:var(--c,var(--muted));background:color-mix(in srgb,var(--c,#888) 16%,transparent)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 2px}
+.tile{border-radius:12px;background:rgba(255,255,255,.055);padding:9px 11px}
+.tile b{display:block;font-size:19px;letter-spacing:-.02em;font-weight:600;font-variant-numeric:tabular-nums}
+.tile span{font-size:11px;color:var(--faint)}
+.rowi{display:block;width:100%;text-align:left;border-radius:11px;background:rgba(255,255,255,.055);padding:8px 11px;margin-bottom:6px;font-size:12.5px;transition:.15s}
+button.rowi:hover{background:rgba(255,255,255,.1)}
+.rowi .t{display:flex;align-items:center;gap:7px;font-weight:500}
+.rowi .t em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:600}
+.rowi .d{color:var(--muted);margin-top:2px;font-size:12px}
+.rowi .c{color:var(--faint);font:10.5px var(--mono);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:26px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.07);font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.chip:hover{background:rgba(255,255,255,.14)}
+.cmd{display:flex;align-items:center;gap:8px;border-radius:11px;background:rgba(0,0,0,.3);padding:8px 10px;font:12px var(--mono);color:var(--accent-text);margin-bottom:8px}
+.cmd button{margin-left:auto;font:11px var(--sans);color:var(--muted)}
+.foot{padding:10px 14px;display:flex;gap:8px;border-top:.5px solid rgba(255,255,255,.09)}
+.foot .btn{flex:1}
+.note{font-size:11px;color:var(--faint)}
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="brand"><i></i>Brompton Workspace</div>
+  <div class="nav"><i></i>Home</div><div class="nav"><i></i>Tickets</div><div class="nav"><i></i>To-dos</div>
+  <div class="nav"><i></i>Chat</div><div class="nav"><i></i>Office</div><div class="nav on"><i></i>Galaxy</div>
+  <div class="nav"><i></i>Wiki</div><div class="nav"><i></i>Pull requests</div><div class="nav"><i></i>Security</div>
+  <div class="grow"></div>
+  <small>Mockup, sample data. Shell is indicative.</small>
+  <button class="themebtn" id="theme">Switch to light chrome</button>
+</aside>
+
+<main class="main">
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+
+  <div class="hud tl"><div class="seg glass" id="modeSeg">
+    <button data-mode="sys" class="on">System</button><button data-mode="wf">Workflow</button></div>
+    <div class="pill glass crumbs" id="crumbs"></div></div>
+
+  <div class="hud tr">
+    <div class="rel"><label class="pill glass search"><span style="opacity:.6">⌕</span><input id="q" placeholder="Jump to…" autocomplete="off"><kbd>/</kbd></label>
+      <div class="pop glass" id="qPop"></div></div>
+    <div class="rel"><button class="pill glass" id="toursBtn">Tours</button><div class="pop glass" id="toursPop"></div></div>
+    <div class="rel" id="ovWrap"><button class="pill glass" id="ovBtn">Ticket overlay</button><div class="pop glass" id="ovPop"></div></div>
+    <button class="pill glass" id="cometBtn" style="display:none"><span class="dot" style="--c:var(--amber)"></span>Tickets</button>
+  </div>
+
+  <div class="hud bl"><div class="legend glass" id="legend"></div></div>
+
+  <div class="hud bc">
+    <div class="tour glass" id="tour"></div>
+    <div class="seg glass" id="layerSeg" style="display:none">
+      <button data-layer="journey" class="on">Journey</button><button data-layer="data">Data</button><button data-layer="safety">Safety</button></div>
+  </div>
+
+  <div class="hud br">
+    <div class="pill glass" id="health"></div>
+    <button class="icon glass" id="zin" title="Zoom in">+</button>
+    <button class="icon glass" id="zout" title="Zoom out">−</button>
+    <button class="icon glass" id="home" title="Back to the overview (Esc)">⌂</button>
+  </div>
+
+  <aside class="insp glass"><div class="scroll" id="insp"></div>
+    <div class="foot" id="foot"></div></aside>
+</div>
+</main>
+
+<script>
+/* =========================================================================
+   Galaxy V2 mockup. One canvas-2D renderer, two scenes (System, Workflow).
+   No dependencies, so it opens from the file system. The data below is a
+   SAMPLE shaped like galaxy.json and /api/galaxy/workflow; names come from
+   .wiki/systems.json and .wiki/workflow.json, file lists and ticket stages
+   are illustrative.
+   ========================================================================= */
+const $ = s => document.querySelector(s), TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hex = (h, a = 1) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+const mix = (h, t, w) => { const n = parseInt(h.slice(1), 16); return `rgb(${[n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v + (t - v) * w))})`; };
+let seed = 7; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------------- scene model ---------------- */
+function newScene(home) { return { nodes: {}, list: [], edges: [], home, adj: {} }; }
+function mk(sc, o) {
+  const n = Object.assign({ children: [], vis: 0, dim: 1, wp: [0, 0, 0], sp: null, level: 0, sr: 0 }, o);
+  if (n.parent) { n.parent.children.push(n); n.level = n.parent.level + 1; }
+  sc.nodes[n.id] = n; sc.list.push(n); return n;
+}
+function link(sc, a, b, o = {}) {
+  const e = Object.assign({ a: sc.nodes[a], b: sc.nodes[b], al: 0, ph: rnd(), lift: .2, bend: .08 }, o);
+  sc.edges.push(e); (sc.adj[a] ||= new Set()).add(b); (sc.adj[b] ||= new Set()).add(a); return e;
+}
+function finish(sc) {
+  for (const n of sc.list) n.children.forEach((c, i) => {
+    c.idx = i; c.phase = i / n.children.length * TAU + n.level;
+    c.ring = c.level === 1 ? n.ringR : n.ringR * (i % 2 ? 1.45 : 1);
+    c.speed = c.level === 1 ? .012 : (i % 2 ? -.035 : .05);
+  });
+}
+
+/* ---------------- System scene ---------------- */
+const SYS = newScene({ yaw: .55, pitch: .34, dist: 1020 });
+const ABOUT = {
+  visitor: 'A customer\'s browser. It loads pages from the storefront and is redirected to the hosted checkout.',
+  vsf: 'The customer-facing headless storefront (Alokai / Vue Storefront 2 on Nuxt 2 SSR): browsing, PDPs, PLPs, Store Finder and Test Ride, with its own server middleware.',
+  cornerstone: 'The BigCommerce Stencil theme that renders checkout, cart and payment steps, bike financing and checkout tracking.',
+  integrations: 'AWS Lambda microservices for indexing, emails, back-in-stock, sync, SEO, redirects and verification.',
+  randem: 'Randem Retail supplies every store list through GET /distance/nearby, a 300-mile circle around one coordinate.',
+  salesforce: 'Salesforce Knowledge. The storefront only logs in and fetches knowledge articles.',
+  bigcommerce: 'Catalog, cart, login, orders and the hosted checkout.',
+};
+[['visitor', 'Visitor browser', 'client', '#f5f5f7', 11, [210, 95, 330]],
+ ['vsf', 'brompton-vsf', 'repo', '#0a84ff', 30, [0, 0, 0], 95],
+ ['cornerstone', 'brompton-cornerstone', 'repo', '#bf5af2', 22, [310, -20, 150], 68],
+ ['integrations', 'brompton-integrations', 'repo', '#30d158', 22, [-260, 30, -240], 70],
+ ['bigcommerce', 'BigCommerce', 'external', '#ff9f0a', 13, [340, 45, -190]],
+ ['bloomreach-cms', 'Bloomreach CMS', 'external', '#ff375f', 11, [-330, -60, 130]],
+ ['bloomreach-engage', 'Bloomreach Engage', 'external', '#ff6482', 10, [-170, -95, 280]],
+ ['randem', 'Randem Retail', 'external', '#64d2ff', 13, [-50, -85, -310]],
+ ['salesforce', 'Salesforce Knowledge', 'external', '#5ac8fa', 10, [-380, 85, 10]],
+ ['adyen', 'Adyen', 'external', '#5e5ce6', 11, [150, -115, -250]],
+ ['algolia', 'Algolia', 'external', '#7d7aff', 10, [-450, -40, -350]],
+ ['onfido', 'Onfido', 'external', '#ac8e68', 9, [-500, 45, -160]],
+ ['northbeam', 'Northbeam', 'external', '#98989d', 9, [-300, 125, -440]],
+ ['cyclescheme', 'CycleScheme', 'external', '#ffd60a', 10, [440, -95, -20]],
+ ['jobrad', 'JobRad', 'external', '#ff9f0a', 10, [530, 30, 210]],
+].forEach(([id, name, kind, color, r, pos, ringR]) => mk(SYS, { id, name, kind, color, r, pos, ringR, star: kind === 'repo', tilt: .32, about: ABOUT[id] || 'External service the platform talks to.' }));
+
+const FILES = {
+  'vsf.storefinder': ['composables/useStoreFinder/index.ts', 'composables/useStoreFinder/helpers/index.ts', 'composables/useStoreFinder/types/index.ts', 'composables/useRandem/index.ts', 'components/StoreFinder/StoreFinderMap.vue', 'components/StoreFinder/StoreFinderDetails.vue', 'components/StoreFinder/StoreFinderList.vue', 'components/StoreFinder/StoreFinderSearch.vue', 'pages/find-a-store/index.vue', 'pages/find-a-store/_slug.vue'],
+  'vsf.testride': ['pages/find-a-store/test-ride.vue', 'components/StoreFinder/StoreFinderBTRF.vue', 'integrations/src/testRide/testRideService.ts', 'composables/useTestRide/index.ts', 'composables/useTestRide/helpers/index.ts', 'components/TestRide/TestRideForm.vue', 'components/TestRide/TestRideStores.vue', 'components/TestRide/TestRideConfirmation.vue', 'composables/useTestRide/types/index.ts'],
+};
+[['vsf', 'vsf.storefinder', 'Store Finder'], ['vsf', 'vsf.testride', 'Book a Test Ride'], ['vsf', 'vsf.cms', 'CMS pages'], ['vsf', 'vsf.storefronts', '11 storefronts'], ['vsf', 'vsf.account', 'Cart & account'], ['vsf', 'vsf.catalog', 'Catalog & search'], ['vsf', 'vsf.checkout', 'Checkout hand-off'], ['vsf', 'vsf.schemes', 'Cycle to Work & leasing'], ['vsf', 'vsf.subscriptions', 'Subscriptions & verification'], ['vsf', 'vsf.registration', 'Bike registration & alerts'], ['vsf', 'vsf.marketing', 'Marketing & analytics'], ['vsf', 'vsf.middleware', 'Server middleware'], ['vsf', 'vsf.shell', 'App shell & config'], ['vsf', 'vsf.shared', 'Shared UI & helpers'],
+ ['cornerstone', 'cs.checkout', 'Checkout page'], ['cornerstone', 'cs.cyclescheme', 'CycleScheme'], ['cornerstone', 'cs.jobrad', 'JobRad'], ['cornerstone', 'cs.randem', 'Randem pickup copy'], ['cornerstone', 'cs.address', 'Address autocomplete'], ['cornerstone', 'cs.analytics', 'Checkout analytics'], ['cornerstone', 'cs.storefront', 'Classic storefront pages'], ['cornerstone', 'cs.shared', 'Theme shared code'],
+ ['integrations', 'int.indexing', 'indexing'], ['integrations', 'int.testride', 'testride'], ['integrations', 'int.verification', 'verification'], ['integrations', 'int.sync', 'sync'], ['integrations', 'int.inventory', 'inventory'], ['integrations', 'int.backinstock', 'backinstock'], ['integrations', 'int.emails', 'transactionalemails'], ['integrations', 'int.seo', 'seo'], ['integrations', 'int.redirect', 'redirect'], ['integrations', 'int.infra', 'Terraform & utilities'],
+].forEach(([sys, id, name]) => {
+  const p = SYS.nodes[sys];
+  const d = mk(SYS, { id, name, kind: 'domain', parent: p, color: mix(p.color, 255, .28 + rnd() * .2), hexc: p.color, r: 6.5, ringR: 11, min: 2, stale: id === 'vsf.cms',
+    about: `A hand-curated domain of ${p.name}. Its files are claimed by path globs in .wiki/systems.json.` });
+  const files = FILES[id] || Array.from({ length: 7 + Math.floor(rnd() * 10) }, (_, i) => `${id.split('.')[1]}/module-${String(i + 1).padStart(2, '0')}.${rnd() > .5 ? 'ts' : sys === 'cornerstone' ? 'js' : 'vue'}`);
+  files.forEach(path => mk(SYS, { id: `${id}:${path}`, path, name: path.split('/').slice(-2).join('/'), kind: 'file', parent: d, color: '#e8ecf5', hexc: p.color, r: 1.1, min: 1.1,
+    ghost: path === 'composables/useTestRide/types/index.ts', fns: 2 + Math.floor(rnd() * 9) }));
+});
+[['visitor', 'vsf', 'Browses pages rendered by Nuxt, which call the middleware'],
+ ['vsf', 'randem', 'GET /distance/nearby and /location/:id for Store Finder', { cite: 'brompton-vsf/composables/useRandem/index.ts' }],
+ ['vsf', 'bloomreach-cms', 'Loads the vue-storefront/config document for the current channel'],
+ ['vsf', 'bloomreach-engage', 'Sends the test-ride dealer email campaign', { stale: true }],
+ ['vsf', 'salesforce', 'Logs in and fetches knowledge articles', { cite: 'brompton-vsf/integrations/src/salesforce/salesforceService.ts' }],
+ ['vsf', 'bigcommerce', 'Catalog, cart, login and orders through GraphQL and hosted checkout'],
+ ['vsf', 'adyen', 'Reads payment methods, tokenises cards and submits payment details'],
+ ['vsf', 'algolia', 'vue-instantsearch is registered, but no code creates a search client', { verified: false }],
+ ['vsf', 'integrations', 'POST test-ride/enquiry for the next enquiry number'],
+ ['visitor', 'cornerstone', 'The browser goes to the BigCommerce checkout that Cornerstone renders'],
+ ['vsf', 'cyclescheme', 'Validates eligibility and redeems Cycle to Work certificates'],
+ ['cornerstone', 'vsf', 'middlewareFetch: /bigcommerce/config, /cycleScheme/*, /subscription/*', { bend: -.14 }],
+ ['cornerstone', 'bigcommerce', 'GET /api/storefront/checkout/:cartId'],
+ ['cornerstone', 'jobrad', 'Adds a JobRad leasing payment option (no API call found)', { verified: false }],
+ ['integrations', 'algolia', 'Lambdas re-index products'],
+ ['integrations', 'northbeam', 'Hourly order-sync Lambda pushes orders'],
+ ['integrations', 'onfido', 'Identity verification plus a scheduled status check'],
+ ['bigcommerce', 'integrations', 'POST /product-change queues a product change (sender assumed)', { verified: false }],
+ ['randem', 'integrations', 'POST /inventory-update queues a stock change (sender assumed)', { verified: false }],
+].forEach(([a, b, label, o]) => link(SYS, a, b, Object.assign({ label }, o)));
+finish(SYS);
+
+/* ---------------- Workflow scene ---------------- */
+const WF = newScene({ yaw: 0, pitch: 1.24, dist: 1180 });
+const SKILLS = { orient: ['bearings', 'daily-update', 'teach-me', 'extract-architecture', 'sparring'], refine: ['grill-ticket', 'refine-story', 'triage-bug', 'security-scan', 'sync-ticket'], design: ['technical-analysis'], build: ['implement-ticket'], review: ['senior-review'], compound: ['stow-knowledge', 'capture', 'wiki-lint', 'evolve-workflow', 'ship-workspace'] };
+[['orient', 'Orient & learn', '/bearings', 'where your tickets stand', 'scout', '#64d2ff'],
+ ['refine', 'Refine & triage', '/refine-story', 'brief.md + PO questions', 'scout', '#30d158'],
+ ['design', 'Design', '/technical-analysis', 'agent-tech-spec.md', 'scout', '#bf5af2'],
+ ['build', 'Build', '/implement-ticket', 'code on a local branch', 'ship', '#ffd60a'],
+ ['review', 'Review', '/senior-review', 'review-findings.md', 'scout', '#ff9f0a'],
+ ['compound', 'Compound', '/stow-knowledge', 'wiki pages and ADRs', 'scout', '#ff6482'],
+].forEach(([id, name, command, produces, runMode, color], i) => {
+  const st = mk(WF, { id, name: `${i + 1}  ${name}`, plain: name, kind: 'stage', star: true, color, r: 19, pos: [(i - 2.5) * 190, 0, 0], ringR: 56, tilt: 0, command, produces, runMode,
+    about: `Stage ${i + 1} of a ticket's journey. Run ${command} to produce ${produces}.` });
+  SKILLS[id].forEach(s => {
+    const sk = mk(WF, { id: `skill.${s}`, name: `/${s}`, kind: 'skill', parent: st, color: mix(color, 255, .3), hexc: color, r: 5.5, ringR: 10, min: 2, about: 'A skill. Its checklist steps orbit it; each step cites its own line in the skill file.' });
+    const k = 5 + Math.floor(rnd() * 5);
+    for (let j = 1; j <= k; j++) mk(WF, { id: `skill.${s}#step-${j}`, name: `Step ${j}`, kind: 'step', parent: sk, color: '#e8ecf5', hexc: color, r: 1, min: 1.1 });
+  });
+});
+[['developer', 'You', '#bf5af2', -380, -235], ['dashboard', 'Dashboard', '#98989d', -190, -235], ['rules', 'Always-on rules', '#c7c7cc', 0, -235], ['guardrails', 'Guardrails', '#ff453a', 190, -235], ['subagents', 'Subagents', '#5e9eff', 380, -235],
+ ['jira', 'Jira', '#64d2ff', -285, 320, 'read-only'], ['artifacts', 'Ticket artifacts', '#d9c7a1', -95, 320], ['repos', 'Product repos', '#ffe9b0', 95, 320, 'you commit'], ['wiki', '.wiki', '#a0e8c8', 285, 320],
+].forEach(([id, name, color, x, z, fence]) => mk(WF, { id, name, kind: 'station', color, r: 11, pos: [x, 0, z], fence, about: 'A station: something a run starts from, is governed by, reads or writes.' }));
+const KIND = { road: '#f5f5f7', handoff: '#f5f5f7', start: '#ff9f0a', reads: '#64d2ff', writes: '#30d158', blocked: '#ff453a', you: '#bf5af2', governs: '#c7c7cc', delegates: '#5e9eff' };
+const stageIds = ['orient', 'refine', 'design', 'build', 'review', 'compound'];
+stageIds.slice(0, -1).forEach((s, i) => link(WF, s, stageIds[i + 1], { kind: 'road', layer: 'journey', lift: 0, bend: 0, label: 'hand-off' }));
+[['review', 'build', 'handoff', 'journey', 'fix findings', .55], ['compound', 'orient', 'handoff', 'journey', 'next ticket', .14], ['developer', 'orient', 'start', 'journey', 'you start a run', .1], ['dashboard', 'refine', 'start', 'journey', 'auto-sync', .1],
+ ['jira', 'refine', 'reads', 'data', 'reads the story', .1], ['refine', 'artifacts', 'writes', 'data', 'brief.md', .1], ['design', 'artifacts', 'writes', 'data', 'tech spec', -.1], ['artifacts', 'build', 'reads', 'data', 'spec', .1], ['build', 'repos', 'writes', 'data', 'code', .1], ['repos', 'refine', 'reads', 'data', 'origin/dev', .12], ['review', 'artifacts', 'writes', 'data', 'findings', .1], ['compound', 'wiki', 'writes', 'data', 'pages, ADRs', .1], ['wiki', 'orient', 'reads', 'data', 'INDEX.md', .08], ['refine', 'subagents', 'delegates', 'data', 'delegates', .1],
+ ['guardrails', 'jira', 'blocked', 'safety', 'no writes', .1], ['guardrails', 'repos', 'blocked', 'safety', 'no commit or push', -.1], ['guardrails', 'build', 'blocked', 'safety', 'DevOps paths', .1], ['rules', 'refine', 'governs', 'safety', 'triage rules', .1], ['rules', 'design', 'governs', 'safety', 'architecture', -.1], ['developer', 'repos', 'you', 'safety', 'you commit and open the PR', .16], ['developer', 'jira', 'you', 'safety', 'you paste into Jira', -.1],
+].forEach(([a, b, kind, layer, label, bend]) => link(WF, a, b, { kind, layer, label, bend, lift: .04 }));
+const TICKETS = [['BS-3803', 'refine', 'REFINING'], ['BS-1400', 'refine', 'BLOCKED_ON_PO', 'po'], ['SEC-4', 'refine', 'REFINING'], ['BS-3812', 'design', 'READY_FOR_TECH_SPEC'], ['BS-3892', 'design', 'READY_FOR_TECH_SPEC', 'ahead'], ['BS-3801', 'build', 'READY_TO_IMPLEMENT'], ['BS-3813', 'build', 'READY_TO_IMPLEMENT'], ['BS-3901', 'review', 'IN_REVIEW'], ['BS-3799', 'compound', 'DONE']];
+const perStage = {};
+TICKETS.forEach(([id, stage, status, flag]) => {
+  const st = WF.nodes[stage], i = perStage[stage] = (perStage[stage] || 0) + 1;
+  mk(WF, { id, name: id, kind: 'comet', color: st.color, r: 2.6, min: 3.2, pos: [st.pos[0] - 62 + (i - 1) * 62, 0, 150], stage: st, status, flag });
+});
+finish(WF);
+
+const TOURS = {
+  sys: [{ name: 'Find a store', stops: [
+      { node: 'visitor', title: 'A visitor opens /find-a-store', cap: 'The journey starts in the customer\'s browser, which asks the storefront for the Store Finder page.' },
+      { node: 'vsf', edge: ['visitor', 'vsf'], title: 'Nuxt renders the page on the server', cap: 'brompton-vsf renders the page with Nuxt 2 SSR and hands its state to the browser through ssrRef.' },
+      { node: 'vsf.storefinder', title: 'The Store Finder domain', cap: 'useStoreFinder keeps the raw nearby response and exposes the filtered list the map and list both read.' },
+      { node: 'vsf.storefinder:composables/useRandem/index.ts', title: 'useRandem.findNearestStores', cap: 'One composable owns the call. Every store list on the site comes through here.' },
+      { node: 'randem', edge: ['vsf', 'randem'], title: 'Randem Retail answers', cap: 'GET /distance/nearby searches a 300-mile circle around one coordinate. It cannot answer a whole-country question.' }] },
+    { name: 'Checkout hand-off', stops: [
+      { node: 'vsf.checkout', title: 'The storefront prepares the hand-off', cap: 'useHostedCheckout asks BigCommerce for a checkoutLogin redirect URL.' },
+      { node: 'bigcommerce', edge: ['vsf', 'bigcommerce'], title: 'BigCommerce issues the redirect', cap: 'Catalog, cart and orders live here, and so does the hosted checkout.' },
+      { node: 'cornerstone', edge: ['visitor', 'cornerstone'], title: 'The browser lands on Cornerstone', cap: 'The Stencil theme renders the checkout, payment steps and financing options.' },
+      { node: 'cs.checkout', title: 'Checkout page', cap: 'checkout.js and api.js drive the steps, and call back into the storefront middleware.' }] }],
+  wf: [{ name: 'A ticket\'s journey', stops: stageIds.map((s, i) => ({ node: s, edge: i ? [stageIds[i - 1], s] : null, title: WF.nodes[s].plain, cap: `Run ${WF.nodes[s].command}. This stage produces ${WF.nodes[s].produces}${WF.nodes[s].runMode === 'ship' ? ', and it is the only stage that edits product code.' : ', and leaves product code untouched.'}` })) }],
+};
+const OVERLAY = { id: 'BS-3801', title: 'Sample overlay from agent-tech-spec.md section 4',
+  modify: ['vsf.storefinder:composables/useStoreFinder/helpers/index.ts', 'vsf.testride:components/StoreFinder/StoreFinderBTRF.vue', 'vsf.testride:pages/find-a-store/test-ride.vue'],
+  create: ['vsf.testride:composables/useTestRide/types/index.ts'],
+  leave: ['vsf.storefinder:components/StoreFinder/StoreFinderMap.vue', 'vsf.storefinder:components/StoreFinder/StoreFinderDetails.vue'] };
+OVERLAY.touch = new Set(['vsf', 'vsf.storefinder', 'vsf.testride', ...OVERLAY.modify, ...OVERLAY.create, ...OVERLAY.leave]);
+const markOf = id => OVERLAY.modify.includes(id) ? 'modify' : OVERLAY.create.includes(id) ? 'create' : OVERLAY.leave.includes(id) ? 'leave' : null;
+
+/* ---------------- state ---------------- */
+const SC = { sys: SYS, wf: WF };
+let mode = 'sys', S = SYS, focus = { top: null, mid: null }, sel = null, hover = null, tour = null, overlay = false, layer = 'journey', showComets = true, camPair = null;
+const cam = { yaw: -.4, pitch: .7, dist: 2600, t: [0, 0, 0] }, goal = { yaw: .55, pitch: .34, dist: 1020 };
+let W = 0, H = 0, DPR = 1, cx = 0, cy = 0, F = 800, idle = 0, B = null;
+const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
+const fit = () => clamp(Math.max(1250 / (W - (W > 900 ? 372 : 0)), 760 / H), 1, 1.9);
+
+function goHome() { focus = { top: null, mid: null }; sel = null; camPair = null; Object.assign(goal, S.home, { dist: S.home.dist * fit() }); ui(); }
+function select(n, fly = true) {
+  if (typeof n === 'string') n = S.nodes[n];
+  if (!n) return; sel = n; camPair = null;
+  if (n.kind === 'comet') { ui(); return; }
+  focus = n.level === 0 ? { top: n, mid: null } : n.level === 1 ? { top: n.parent, mid: n } : { top: n.parent.parent, mid: n.parent };
+  if (fly) {
+    const f = focus.mid || focus.top;
+    goal.dist = f.level === 0 ? (f.children.length ? f.ringR * 5 : f.r * 11) : f.ringR * 11;
+    goal.pitch = mode === 'wf' ? .8 : .36;
+  }
+  ui();
+}
+function setMode(m) {
+  mode = m; S = SC[m]; tour = null; overlay = false; hover = null; goHome();
+  cam.dist = goal.dist * 1.9; cam.pitch = goal.pitch + .25; cam.yaw = goal.yaw - .5; cam.t = [0, 0, 0];
+  ui();
+}
+
+/* ---------------- frame ---------------- */
+function resize() { const r = stage.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * DPR; cv.height = H * DPR; if (!focus.top && !camPair) goal.dist = S.home.dist * fit(); }
+function basis() {
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const pos = [cam.t[0] + cam.dist * cp * Math.sin(cam.yaw), cam.t[1] + cam.dist * sp, cam.t[2] + cam.dist * cp * Math.cos(cam.yaw)];
+  const f = [cam.t[0] - pos[0], cam.t[1] - pos[1], cam.t[2] - pos[2]].map(v => v / cam.dist);
+  const rl = Math.hypot(f[2], f[0]) || 1, r = [-f[2] / rl, 0, f[0] / rl];
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  B = { pos, f, r, u };
+}
+function proj(p) {
+  const d = [p[0] - B.pos[0], p[1] - B.pos[1], p[2] - B.pos[2]];
+  const z = d[0] * B.f[0] + d[1] * B.f[1] + d[2] * B.f[2]; if (z < 8) return null;
+  const s = F / z;
+  return { x: cx + (d[0] * B.r[0] + d[2] * B.r[2]) * s, y: cy - (d[0] * B.u[0] + d[1] * B.u[1] + d[2] * B.u[2]) * s, s, z };
+}
+const rootOf = n => n.level === 0 ? n : n.level === 1 ? n.parent : n.parent.parent;
+function targets(n) {
+  let v = 1, d = 1;
+  if (n.level === 1) v = focus.top === n.parent ? 1 : .3;
+  if (n.level === 2) v = focus.mid === n.parent ? 1 : focus.top === n.parent.parent ? .32 : 0;
+  if (n.ghost && !overlay) v = 0;
+  if (n.kind === 'comet') { v = showComets && !focus.top && !tour ? 1 : 0; if (sel && sel.kind === 'comet' && sel !== n) d = .3; }
+  else if (sel && sel.kind === 'comet' && n.level === 0 && n !== sel.stage) d = .4;
+  if (focus.top) {
+    const root = rootOf(n);
+    if (root !== focus.top) d = n.level === 0 && S.adj[root.id]?.has(focus.top.id) ? .75 : .2;
+    if (focus.mid && n.level === 1 && n !== focus.mid) d = .5;
+    if (focus.mid && n === focus.top) d = .3;
+    if (focus.mid && n.level === 2 && n.parent !== focus.mid) d = .35;
+  }
+  if (camPair && n.level === 0 && n !== camPair[0] && n !== camPair[1]) d = .25;
+  if (overlay && mode === 'sys' && !OVERLAY.touch.has(n.id)) d *= n.level === 2 && OVERLAY.touch.has(n.parent.id) ? .55 : .3;
+  return [v, d];
+}
+function edgeTarget(e) {
+  const hl = (hover && (e.a === hover || e.b === hover)) || (sel && (e.a === sel || e.b === sel));
+  if (mode === 'wf' && e.kind !== 'road' && e.layer !== layer && !hl) return 0;
+  let al = e.kind === 'road' ? .6 : .34;
+  if (focus.top) al = e.a === focus.top || e.b === focus.top ? .6 : .04;
+  if (hl) al = .95;
+  if (tour) { const st = tour.def.stops[tour.i]; al = st.edge && e.a.id === st.edge[0] && e.b.id === st.edge[1] ? 1 : e.kind === 'road' ? .2 : .05; }
+  if (sel && sel.kind === 'comet' && e.kind === 'road') al = stageIds.indexOf(e.b.id) <= stageIds.indexOf(sel.stage.id) ? .7 : .12;
+  if (overlay && mode === 'sys' && !(OVERLAY.touch.has(e.a.id) || OVERLAY.touch.has(e.b.id))) al *= .25;
+  return al;
+}
+let last = 0;
+function frame(ts) {
+  const t = ts / 1000, dt = Math.min(.05, t - last || .016); last = t;
+  const k = 1 - Math.exp(-dt * 3.4), k2 = 1 - Math.exp(-dt * 6);
+  // world positions
+  for (const n of S.list) {
+    if (!n.parent) { n.wp = n.pos; continue; }
+    const a = n.phase + t * n.speed, lx = Math.cos(a) * n.ring, lz = Math.sin(a) * n.ring, tilt = rootOf(n).tilt || 0, p = n.parent.wp;
+    n.wp = [p[0] + lx, p[1] - Math.sin(tilt) * lz, p[2] + Math.cos(tilt) * lz];
+  }
+  for (const n of S.list) { const [v, d] = targets(n); n.vis += (v - n.vis) * k2; n.dim += (d - n.dim) * k2; }
+  for (const e of S.edges) e.al += (edgeTarget(e) - e.al) * k2;
+  // camera
+  idle += dt;
+  if (mode === 'sys' && !focus.top && !camPair && !tour && idle > 3) goal.yaw += dt * .025;
+  const tg = camPair ? camPair[0].wp.map((v, i) => (v + camPair[1].wp[i]) / 2) : (focus.mid || focus.top)?.wp || [0, 0, 0];
+  for (let i = 0; i < 3; i++) cam.t[i] += (tg[i] - cam.t[i]) * k;
+  cam.yaw += (goal.yaw - cam.yaw) * k; cam.pitch += (goal.pitch - cam.pitch) * k; cam.dist += (goal.dist - cam.dist) * k;
+  cx += ((W - (W > 900 ? 372 : 0)) / 2 - cx) * (cx ? k : 1); cy = H / 2 + (mode === 'wf' && !focus.top ? -8 : 0); F = H * 1.15;
+  basis();
+  for (const n of S.list) n.sp = n.vis > .01 ? proj(n.wp) : null;
+  draw(t); requestAnimationFrame(frame);
+}
+
+/* ---------------- drawing ---------------- */
+const STARS = Array.from({ length: 620 }, () => { const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u); return { d: [s * Math.cos(a), u, s * Math.sin(a)], m: rnd() ** 3, tw: rnd() * TAU }; });
+const FONT = '-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif', MONO = '"SF Mono",ui-monospace,Menlo,"Cascadia Code",Consolas,monospace';
+function glowDot(x, y, r, color, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hex(color, a)); g.addColorStop(1, hex(color, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+function ringPath(center, R, tilt) { ctx.beginPath(); let on = false; for (let i = 0; i <= 72; i++) { const a = i / 72 * TAU, lz = Math.sin(a) * R, p = proj([center[0] + Math.cos(a) * R, center[1] - Math.sin(tilt) * lz, center[2] + Math.cos(tilt) * lz]); if (!p) { on = false; continue; } on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } }
+function curve(e) {
+  const a = e.a.wp, b = e.b.wp, dx = b[0] - a[0], dz = b[2] - a[2], len = Math.hypot(dx, b[1] - a[1], dz), hl = Math.hypot(dx, dz) || 1;
+  const c = [(a[0] + b[0]) / 2 - dz / hl * len * e.bend, (a[1] + b[1]) / 2 + len * e.lift, (a[2] + b[2]) / 2 + dx / hl * len * e.bend];
+  return t => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1], u * u * a[2] + 2 * u * t * c[2] + t * t * b[2]]; };
+}
+function draw(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0; ctx.setLineDash([]);
+  ctx.fillStyle = '#06070b'; ctx.fillRect(0, 0, W, H);
+  // nebula wash
+  const ox = Math.sin(cam.yaw) * 70, neb = (x, y, r, c) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
+  neb(W * .2 + ox, H * .18, W * .6, 'rgba(10,92,255,.20)'); neb(W * .78 - ox, H * .9, W * .55, 'rgba(122,44,245,.17)'); neb(W * .62 + ox * .5, H * .05, W * .4, 'rgba(255,45,120,.06)');
+  // stars
+  ctx.fillStyle = '#fff';
+  for (const s of STARS) { const z = s.d[0] * B.f[0] + s.d[1] * B.f[1] + s.d[2] * B.f[2]; if (z < .15) continue; const x = cx + (s.d[0] * B.r[0] + s.d[2] * B.r[2]) / z * F, y = cy - (s.d[0] * B.u[0] + s.d[1] * B.u[1] + s.d[2] * B.u[2]) / z * F; if (x < 0 || x > W || y < 0 || y > H) continue; ctx.globalAlpha = (.12 + s.m * .7) * (.75 + .25 * Math.sin(t * 1.3 + s.tw)); const r = .5 + s.m * 1.1; ctx.fillRect(x, y, r, r); }
+  ctx.globalAlpha = 1;
+  // workflow lanes
+  if (mode === 'wf') {
+    const la = clamp(1 - (focus.top ? 1 : 0), 0, 1) * .9; ctx.font = `600 10px ${FONT}`; ctx.textAlign = 'left';
+    [[-235, 'WHO STARTS AND GOVERNS A RUN'], [0, 'A TICKET\'S JOURNEY'], [320, 'WHAT A RUN READS AND WRITES']].forEach(([z, text]) => {
+      const a = proj([-590, 0, z]), b = proj([590, 0, z]); if (!a || !b || !la) return;
+      if (z) { const g = ctx.createLinearGradient(a.x, 0, b.x, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = g; ctx.lineWidth = 46 * a.s; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      const l = proj([-590, 0, z - 52]); if (l) { ctx.fillStyle = `rgba(134,134,139,${la})`; ctx.fillText(text, l.x, l.y); }
+    });
+  }
+  // orbit rings
+  ctx.lineWidth = 1;
+  for (const n of S.list) { if (!n.children.length || !n.sp) continue; const on = n === focus.top || n === focus.mid, a = (on ? .26 : n.level === 0 ? .07 : .05) * n.vis * n.dim; if (a < .01) continue;
+    ctx.strokeStyle = hex(n.hexc || n.color, a); const tilt = rootOf(n).tilt || 0;
+    if (n.level === 0) { ringPath(n.wp, n.ringR, tilt); ctx.stroke(); } else if (on) { ringPath(n.wp, n.ringR, tilt); ctx.stroke(); ringPath(n.wp, n.ringR * 1.45, tilt); ctx.stroke(); } }
+  // edges
+  ctx.globalCompositeOperation = 'lighter';
+  for (const e of S.edges) {
+    if (e.al < .015 || !e.a.sp || !e.b.sp) continue;
+    const at = curve(e), road = e.kind === 'road', col = e.stale ? '#ff9f0a' : null, pts = [];
+    for (let i = 0; i <= 24; i++) { const p = proj(at(i / 24)); if (p) pts.push(p); }
+    if (pts.length < 2) continue;
+    const g = ctx.createLinearGradient(pts[0].x, pts[0].y, pts.at(-1).x, pts.at(-1).y), ca = col || (e.kind && !road ? KIND[e.kind] : e.a.color), cb = col || (e.kind && !road ? KIND[e.kind] : e.b.color);
+    g.addColorStop(0, hex(ca, e.al)); g.addColorStop(1, hex(cb, e.al));
+    ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineWidth = road ? Math.max(2.5, 7 * pts[12].s) : e.al > .8 ? 1.6 : 1; ctx.setLineDash(e.verified === false ? [4, 5] : []);
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.setLineDash([]);
+    if (road) { ctx.globalAlpha = e.al * .25; ctx.lineWidth = Math.max(8, 26 * pts[12].s); ctx.stroke(); ctx.globalAlpha = 1; }
+    if (e.kind === 'blocked') { const p = proj(at(.82)); if (p) { ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = hex('#ff453a', Math.min(1, e.al * 1.6)); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, TAU); ctx.moveTo(p.x - 4, p.y + 4); ctx.lineTo(p.x + 4, p.y - 4); ctx.stroke(); ctx.globalCompositeOperation = 'lighter'; } }
+    else for (let i = 0; i < (road ? 2 : 3); i++) { const tt = (t * (road ? .22 : .16) + e.ph + i / (road ? 2 : 3)) % 1; for (let j = 0; j < 6; j++) { const p = proj(at(Math.max(0, tt - j * .012))); if (p) glowDot(p.x, p.y, (road ? 7 : 4.5) * (1 - j / 7), col || (e.kind ? KIND[e.kind] : '#ffffff'), e.al * (1 - j / 6) * .9); } }
+    if (e.label && (e.al > .9 && (tour || mode === 'wf') || (mode === 'wf' && e.kind !== 'road' && e.al > .3 && !focus.top))) { const p = proj(at(.5)); if (p) { ctx.globalCompositeOperation = 'source-over'; ctx.font = `500 10.5px ${FONT}`; ctx.textAlign = 'center'; const w = ctx.measureText(e.label).width + 14; ctx.fillStyle = 'rgba(12,13,18,.78)'; ctx.beginPath(); ctx.roundRect(p.x - w / 2, p.y - 9, w, 18, 9); ctx.fill(); ctx.fillStyle = hex(e.kind ? KIND[e.kind] : '#f5f5f7', Math.min(1, e.al * 1.6)); ctx.fillText(e.label, p.x, p.y + 3.5); ctx.globalCompositeOperation = 'lighter'; } }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // nodes, far to near
+  const order = S.list.filter(n => n.sp && n.vis * n.dim > .02).sort((a, b) => b.sp.z - a.sp.z);
+  for (const n of order) drawNode(n, t);
+  for (const n of order) drawLabel(n);
+  // vignette
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, Math.max(W, H) * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)');
+  ctx.globalAlpha = 1; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+}
+function drawNode(n, t) {
+  const p = n.sp, a = n.vis * n.dim, c = n.color, r = n.sr = Math.max(n.min || 1.5, n.r * p.s * (n.level ? .45 + .55 * n.vis : 1)), mark = overlay && mode === 'sys' ? markOf(n.id) : null;
+  ctx.globalAlpha = a;
+  if (n.kind === 'comet') {
+    const tail = proj([n.wp[0] - 26, n.wp[1], n.wp[2]]); if (tail) { const g = ctx.createLinearGradient(p.x, p.y, tail.x, tail.y); g.addColorStop(0, hex(c, .9)); g.addColorStop(1, hex(c, 0)); ctx.strokeStyle = g; ctx.lineWidth = r * 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tail.x, tail.y); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'lighter'; glowDot(p.x, p.y, r * 4, c, .5); ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+    if (n.flag) { ctx.strokeStyle = n.flag === 'po' ? '#ff9f0a' : '#bf5af2'; ctx.lineWidth = 1.5; ctx.setLineDash(n.flag === 'ahead' ? [3, 3] : []); ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+  } else if (mark === 'create') {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.setLineDash([2.5, 2.5]); ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  } else if (r < 2.6) {
+    ctx.fillStyle = hex(n.hexc || c, .9); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+  } else if (n.kind === 'client') {
+    ctx.globalCompositeOperation = 'lighter'; glowDot(p.x, p.y, r * 3, c, .22); ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.stroke(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p.x, p.y, r * .38, 0, TAU); ctx.fill();
+  } else {
+    ctx.globalCompositeOperation = 'lighter';
+    if (n.star) { const pulse = 1 + .04 * Math.sin(t * 1.4 + n.pos[0]), g = ctx.createRadialGradient(p.x, p.y, r * .5, p.x, p.y, r * 4.4 * pulse); g.addColorStop(0, hex(c, .6)); g.addColorStop(.3, hex(c, .16)); g.addColorStop(1, hex(c, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 4.4 * pulse, 0, TAU); ctx.fill(); }
+    else glowDot(p.x, p.y, r * 2.3, n.hexc || c, mark === 'modify' ? .7 : .28);
+    ctx.globalCompositeOperation = 'source-over';
+    const g = ctx.createRadialGradient(p.x - r * .32, p.y - r * .36, r * .05, p.x, p.y, r);
+    if (n.star) { g.addColorStop(0, '#fff'); g.addColorStop(.4, mix(c, 255, .5)); g.addColorStop(1, c); }
+    else { g.addColorStop(0, mix(c, 255, .6)); g.addColorStop(.55, c); g.addColorStop(1, mix(c, 0, .62)); }
+    ctx.fillStyle = mark === 'modify' ? '#fff' : g; ctx.beginPath(); ctx.arc(p.x, p.y, mark === 'modify' ? r * 1.25 : r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = .6; ctx.stroke();
+  }
+  const ring = (rr, col, w, dash, rot) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.lineDashOffset = rot || 0; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]); };
+  if (mark === 'leave') ring(r + 3, '#fff', 1);
+  if (n.stale) ring(r + 5, hex('#ff9f0a', .9), 1.2, [3, 4]);
+  if (overlay && mode === 'sys' && n.level < 2 && OVERLAY.touch.has(n.id)) ring(r + 9, 'rgba(255,255,255,.85)', 1.2);
+  if (n.fence && mode === 'wf' && layer === 'safety') ring(r + 13, hex('#ff453a', .9), 1.3, [5, 5], -t * 6);
+  if (n.runMode === 'ship' && !focus.top) ring(r + 9, hex('#ffd60a', .8), 1.2, [4, 5], t * 5);
+  if (n === sel) { ring(r + 6, 'rgba(255,255,255,.95)', 1.4); ring(r + 11, 'rgba(255,255,255,.3)', 1, [2, 6], -t * 10); }
+  else if (n === hover) ring(r + 5, 'rgba(255,255,255,.55)', 1);
+}
+function drawLabel(n) {
+  const p = n.sp, hot = n === hover || n === sel; let a = n.vis * n.dim;
+  let show = n.level === 0 ? true : n.level === 1 ? n.vis > .75 : (n.vis > .75 && (hot || n.parent.children.length <= 18));
+  if (n.kind === 'comet') show = a > .4;
+  if (!show && !hot) return;
+  ctx.globalAlpha = hot ? 1 : Math.min(1, a * (n.level === 2 ? .8 : 1)); ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 8;
+  let y = n.level === 2 && n.idx % 2 ? p.y - n.sr - 7 : p.y + n.sr + (n.star ? 20 : 14);
+  ctx.font = n.level === 0 && n.kind !== 'comet' ? `600 ${n.star ? 13.5 : 12}px ${FONT}` : n.level === 1 ? `500 11.5px ${FONT}` : `500 10px ${MONO}`;
+  ctx.fillStyle = n.level === 0 && n.kind !== 'comet' ? '#f5f5f7' : n.kind === 'comet' ? 'rgba(235,235,245,.75)' : 'rgba(235,235,245,.9)';
+  ctx.fillText(n.name, p.x, y);
+  if (n.kind === 'stage' && !focus.top) { ctx.font = `500 11px ${MONO}`; ctx.fillStyle = hex(n.color, .95); ctx.fillText(n.command, p.x, y += 17); ctx.font = `400 10.5px ${FONT}`; ctx.fillStyle = 'rgba(161,161,166,.95)'; ctx.fillText(n.produces, p.x, y += 15); }
+  if (n.fence && layer === 'safety' && mode === 'wf') { ctx.font = `600 10px ${FONT}`; ctx.fillStyle = '#ff6961'; ctx.fillText(n.fence.toUpperCase(), p.x, y + 15); }
+  if (n.level === 0 && n.kind === 'repo' && !focus.top) { ctx.font = `400 10.5px ${FONT}`; ctx.fillStyle = 'rgba(161,161,166,.9)'; ctx.fillText(`${n.children.length} domains`, p.x, y + 15); }
+  ctx.shadowBlur = 0;
+}
+
+/* ---------------- input ---------------- */
+function pick(mx, my) {
+  let best = null, bd = 1e9;
+  for (const n of S.list) { if (!n.sp || n.vis < .6 || n.vis * n.dim < .15) continue; const d = Math.hypot(n.sp.x - mx, n.sp.y - my), hit = Math.max(n.sr + 6, 11); if (d < hit && d - n.level * 4 < bd) { bd = d - n.level * 4; best = n; } }
+  return best;
+}
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; cv.setPointerCapture(e.pointerId); closePops(); });
+cv.addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect(); idle = 0;
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 4) { drag.moved = true; goal.yaw -= dx * .005; goal.pitch = clamp(goal.pitch + dy * .005, -.15, 1.5); drag.x = e.clientX; drag.y = e.clientY; } return; }
+  hover = pick(e.clientX - r.left, e.clientY - r.top); cv.style.cursor = hover ? 'pointer' : 'grab';
+});
+cv.addEventListener('pointerup', e => { const r = cv.getBoundingClientRect(); if (drag && !drag.moved) { const n = pick(e.clientX - r.left, e.clientY - r.top); if (n) { if (tour) tour = null; select(n); } } drag = null; });
+cv.addEventListener('wheel', e => { e.preventDefault(); idle = 0; goal.dist = clamp(goal.dist * Math.exp(e.deltaY * .0012), 45, 3200); }, { passive: false });
+addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement !== $('#q')) { e.preventDefault(); $('#q').focus(); return; }
+  if (e.key === 'Escape') { closePops(); $('#q').blur(); if (tour) { tour = null; goHome(); } else if (sel && sel.kind === 'comet') { sel = null; ui(); } else if (focus.mid) select(focus.top); else if (overlay && !focus.top) { overlay = false; ui(); } else goHome(); }
+  if (tour && e.key === 'ArrowRight') tourStep(1); if (tour && e.key === 'ArrowLeft') tourStep(-1);
+});
+
+/* ---------------- tours ---------------- */
+function tourStep(d) {
+  const i = tour.i + d; if (i < 0) return; if (i >= tour.def.stops.length) { tour = null; goHome(); return; }
+  tour.i = i; const st = tour.def.stops[i], n = S.nodes[st.node];
+  if (st.edge) { sel = n; focus = { top: null, mid: null }; camPair = [S.nodes[st.edge[0]], S.nodes[st.edge[1]]]; const a = camPair[0].wp, b = camPair[1].wp; goal.dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * 1.25 + 260; goal.pitch = mode === 'wf' ? .95 : .4; ui(); }
+  else select(n);
+}
+function startTour(def) { overlay = false; tour = { def, i: -1 }; closePops(); tourStep(1); }
+
+/* ---------------- UI ---------------- */
+const KLABEL = { repo: 'Repository', external: 'External service', client: 'Client', domain: 'Domain', file: 'File', stage: 'Lifecycle stage', station: 'Station', skill: 'Skill', step: 'Checklist step', comet: 'Ticket' };
+const KCOL = { repo: 'var(--accent-text)', external: 'var(--violet)', client: 'var(--blue)', stage: 'var(--blue)', station: 'var(--muted)' };
+function closePops() { document.querySelectorAll('.pop').forEach(p => p.classList.remove('open')); }
+function crumbs() {
+  const parts = [`<button data-act="home">Overview</button>`];
+  if (focus.top) parts.push(`<button data-go="${focus.top.id}">${esc(focus.top.plain || focus.top.name)}</button>`);
+  if (focus.mid) parts.push(`<button data-go="${focus.mid.id}">${esc(focus.mid.name)}</button>`);
+  if (sel && sel.level === 2) parts.push(`<b>${esc(sel.name)}</b>`);
+  if (sel && sel.kind === 'comet') parts.push(`<b>${sel.id}</b>`);
+  return parts.join('<span>›</span>');
+}
+function edgeRows(n) {
+  return S.edges.filter(e => (e.a === n || e.b === n) && e.kind !== 'road').map(e => { const out = e.a === n, o = out ? e.b : e.a;
+    return `<button class="rowi" data-go="${o.id}"><div class="t"><span class="dot" style="--c:${o.color}"></span>${out ? '→' : '←'} ${esc(o.plain || o.name)}${e.stale ? '<em style="color:var(--amber)">Stale cite</em>' : e.verified === false ? '<em style="color:var(--faint)">Unverified</em>' : e.kind ? `<em style="color:${KIND[e.kind]}">${e.kind}</em>` : ''}</div><div class="d">${esc(e.label)}</div>${e.cite ? `<div class="c">${esc(e.cite)}</div>` : ''}</button>`; }).join('');
+}
+function inspector() {
+  const n = sel;
+  if (overlay && mode === 'sys' && (!n || n.level < 2)) {
+    const grp = (title, ids, col) => `<h5>${title}<span>${ids.length}</span></h5>` + ids.map(id => `<button class="rowi" data-go="${id}"><div class="t"><span class="dot" style="--c:${col}"></span>${esc(S.nodes[id].name)}</div><div class="c">${esc(S.nodes[id].path)}</div></button>`).join('');
+    return `<div class="eyebrow">Ticket overlay</div><h2>${OVERLAY.id}</h2><p>${OVERLAY.title}. Files to modify glow white, a new file is a dashed ghost, and files to leave unchanged wear an outline.</p>
+      <div class="tiles"><div class="tile"><b>${OVERLAY.modify.length}</b><span>Modify</span></div><div class="tile"><b>${OVERLAY.create.length}</b><span>Create</span></div><div class="tile"><b>${OVERLAY.leave.length}</b><span>Leave</span></div></div>
+      ${grp('Modify', OVERLAY.modify, '#fff')}${grp('Create', OVERLAY.create, 'var(--blue)')}${grp('Leave unchanged', OVERLAY.leave, 'var(--faint)')}<h5>Touched domains</h5><div class="chips"><button class="chip" data-go="vsf.storefinder">Store Finder</button><button class="chip" data-go="vsf.testride">Book a Test Ride</button></div>`;
+  }
+  if (!n) {
+    const tours = TOURS[mode].map((t, i) => `<button class="rowi" data-tour="${i}"><div class="t">▶ ${esc(t.name)}<em style="color:var(--faint)">${t.stops.length} stops</em></div></button>`).join('');
+    if (mode === 'sys') { const tops = S.list.filter(x => x.level === 0), doms = S.list.filter(x => x.level === 1), files = S.list.filter(x => x.level === 2);
+      return `<div class="eyebrow">Galaxy</div><h2>The Brompton platform</h2><p>Three repositories, the visitor and the services they talk to. Every line is a data flow cited to a file and a commit. Click a star to fly in.</p>
+      <div class="tiles"><div class="tile"><b>${tops.length}</b><span>Systems</span></div><div class="tile"><b>${doms.length}</b><span>Domains</span></div><div class="tile"><b>${files.length}</b><span>Files</span></div></div>
+      <h5>Repositories</h5>${tops.filter(x => x.kind === 'repo').map(x => `<button class="rowi" data-go="${x.id}"><div class="t"><span class="dot" style="--c:${x.color}"></span>${x.name}<em style="color:var(--faint)">${x.children.length} domains</em></div></button>`).join('')}
+      <h5>Guided tours</h5>${tours}<h5>Health</h5><div class="rowi"><div class="t"><span class="dot" style="--c:var(--amber)"></span>1 stale cite, 1 stale domain</div><div class="d">Amber marks a cite behind origin/dev whose file changed since.</div></div>
+      <div class="rowi"><div class="t"><span class="dot" style="--c:var(--faint)"></span>4 unverified flows</div><div class="d">Dashed lines: the sender or the call was assumed, not read.</div></div>`; }
+    return `<div class="eyebrow">Galaxy</div><h2>How a ticket moves</h2><p>Six stages left to right. Above the road: who starts and governs a run. Below it: what a run reads and writes. Comets are your tickets.</p>
+      <h5>Tickets<span>${TICKETS.length}</span></h5>${S.list.filter(x => x.kind === 'comet').map(x => `<button class="rowi" data-go="${x.id}"><div class="t"><span class="dot" style="--c:${x.color}"></span>${x.id}<em style="color:${x.flag === 'po' ? 'var(--amber)' : x.flag === 'ahead' ? 'var(--violet)' : 'var(--faint)'}">${x.flag === 'po' ? 'Waiting on PO' : x.flag === 'ahead' ? 'Folder ahead' : x.stage.plain}</em></div></button>`).join('')}
+      <h5>Guided tours</h5>${tours}`;
+  }
+  if (n.kind === 'comet') return `<div class="eyebrow">Ticket in ${esc(n.stage.plain)}</div><h2>${n.id}</h2><span class="badge" style="--c:${n.color}">${n.status}</span>
+    ${n.flag === 'po' ? '<p style="margin-top:10px">Amber ring: this ticket is waiting on the Product Owner.</p>' : n.flag === 'ahead' ? '<p style="margin-top:10px">Violet dashed ring: the folder already holds the output of a later stage than its status says.</p>' : '<p style="margin-top:10px"></p>'}
+    <h5>Next command</h5><div class="cmd">${n.stage.command} ${n.id}<button data-copy="${n.stage.command} ${n.id}">Copy</button></div>
+    <h5>Evidence in the folder</h5>${['manifest.json', 'brief.md', 'po-questions.md', 'agent-tech-spec.md', 'pr-and-qa-handover.md'].slice(0, 2 + stageIds.indexOf(n.stage.id)).map(f => `<div class="rowi"><div class="t"><span class="dot" style="--c:var(--green)"></span><span class="mono">${f}</span></div></div>`).join('')}`;
+  const kids = n.children.filter(c => !c.ghost || overlay), files = n.level === 0 ? n.children.reduce((s, d) => s + d.children.length, 0) : 0, edges = S.edges.filter(e => (e.a === n || e.b === n) && e.kind !== 'road').length;
+  let h = `<div class="eyebrow">${KLABEL[n.kind]}${n.parent ? ' in ' + esc(n.parent.plain || n.parent.name) : ''}</div><h2>${esc(n.plain || n.name)}</h2>
+    <span class="badge" style="--c:${KCOL[n.kind] || n.hexc || 'var(--muted)'}">${KLABEL[n.kind]}</span>${n.stale ? ' <span class="badge" style="--c:var(--amber)">Stale</span>' : ''}${n.runMode ? ` <span class="badge" style="--c:${n.runMode === 'ship' ? 'var(--amber)' : 'var(--green)'}">${n.runMode === 'ship' ? 'Ship mode' : 'Scout mode'}</span>` : ''}${n.fence ? ` <span class="badge" style="--c:var(--red)">${n.fence}</span>` : ''}
+    <p style="margin-top:10px">${esc(n.about || (n.kind === 'file' ? 'A source file in this domain. Functions, imports and callers come from the Graphify graph.' : 'One step of the skill checklist, cited to its own line in the skill file.'))}</p>`;
+  if (n.command) h += `<div class="cmd">${n.command}<button data-copy="${n.command}">Copy</button></div>`;
+  if (n.kind === 'file') h += `<div class="cmd" style="color:var(--muted)">${esc(n.path)}</div><div class="tiles"><div class="tile"><b>${n.fns}</b><span>Functions</span></div><div class="tile"><b>${n.fns % 5 + 1}</b><span>Imports</span></div><div class="tile"><b>${n.fns % 4 + 2}</b><span>Callers</span></div></div><h5>Functions</h5>${Array.from({ length: Math.min(5, n.fns) }, (_, i) => `<div class="rowi"><div class="t mono">${['get', 'use', 'map', 'filter', 'build'][i]}${n.name.split('/')[0].replace(/[^a-z]/gi, '').slice(0, 14)}()</div></div>`).join('')}`;
+  if (n.level === 0 && n.kind !== 'station') h += `<div class="tiles"><div class="tile"><b>${kids.length}</b><span>${mode === 'sys' ? 'Domains' : 'Skills'}</span></div><div class="tile"><b>${mode === 'sys' ? files : kids.reduce((s, k) => s + k.children.length, 0)}</b><span>${mode === 'sys' ? 'Files' : 'Steps'}</span></div><div class="tile"><b>${edges}</b><span>Flows</span></div></div>`;
+  if (n.level < 2 && kids.length) h += n.level === 0 ? `<h5>${mode === 'sys' ? 'Domains' : 'Skills'}<span>${kids.length}</span></h5><div class="chips">${kids.map(c => `<button class="chip" data-go="${c.id}"><span class="dot" style="--c:${c.stale ? 'var(--amber)' : n.color}"></span>${esc(c.name)}</button>`).join('')}</div>`
+    : `<h5>${mode === 'sys' ? 'Files' : 'Checklist'}<span>${kids.length}</span></h5>${kids.map(c => `<button class="rowi" data-go="${c.id}"><div class="t ${mode === 'sys' ? 'mono' : ''}">${esc(c.name)}${c.fns ? `<em style="color:var(--faint)">${c.fns} fn</em>` : ''}</div></button>`).join('')}`;
+  if (n.level === 0 && edges) h += `<h5>${mode === 'sys' ? 'Data flows' : 'Lines'}<span>${edges}</span></h5>${edgeRows(n)}`;
+  return h;
+}
+function ui() {
+  $('#crumbs').innerHTML = crumbs(); $('#insp').innerHTML = inspector(); $('#insp').scrollTop = 0;
+  $('#foot').innerHTML = sel && sel.kind === 'comet' ? '<button class="btn pri">Open in Tickets</button><button class="btn" data-act="clearsel">All tickets</button>'
+    : sel ? `<button class="btn">Open wiki page</button><button class="btn">${sel.kind === 'file' || sel.kind === 'step' || sel.kind === 'skill' ? 'Open in editor' : 'Show citations'}</button>` : overlay ? '<button class="btn" data-act="ovoff">Clear overlay</button>' : '<span class="note">Drag to orbit · scroll to zoom · Esc goes up a level</span>';
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  document.querySelectorAll('#layerSeg button').forEach(b => b.classList.toggle('on', b.dataset.layer === layer));
+  $('#layerSeg').style.display = mode === 'wf' && !tour ? '' : 'none';
+  $('#ovWrap').style.display = mode === 'sys' ? '' : 'none'; $('#cometBtn').style.display = mode === 'wf' ? '' : 'none';
+  $('#ovBtn').classList.toggle('on', overlay); $('#ovBtn').innerHTML = overlay ? `<b style="color:#fff">${OVERLAY.id}</b> overlay` : 'Ticket overlay';
+  $('#cometBtn').classList.toggle('on', showComets);
+  $('#health').innerHTML = mode === 'sys' ? '<span class="dot" style="--c:var(--amber)"></span>2 stale · graph 3 commits behind' : '<span class="dot" style="--c:var(--green)"></span>Map matches the working tree';
+  const L = mode === 'sys' ? [['Data flow', '#64d2ff'], ['Unverified', '#98989d', 'dash'], ['Stale cite', '#ff9f0a'], ['Selected', '#fff', 'ring']]
+    : layer === 'journey' ? [['Road', '#f5f5f7'], ['Starts a run', KIND.start], ['Ship mode', '#ffd60a', 'ring'], ['Waiting on PO', '#ff9f0a', 'ring']]
+    : layer === 'data' ? [['Reads', KIND.reads], ['Writes', KIND.writes], ['Delegates', KIND.delegates]] : [['Blocked', KIND.blocked], ['Governs', KIND.governs], ['You do this', KIND.you], ['Fence', '#ff453a', 'ring']];
+  $('#legend').innerHTML = L.map(([t, c, k]) => `<span><i class="${k || ''}" style="--c:${c}"></i>${t}</span>`).join('');
+  const T = $('#tour'); T.classList.toggle('open', !!tour);
+  if (tour) { const st = tour.def.stops[tour.i], N = tour.def.stops.length; T.innerHTML = `<div class="eyebrow"><span>${esc(tour.def.name)}</span><span>Stop ${tour.i + 1} of ${N}</span></div><h3>${esc(st.title)}</h3><p>${esc(st.cap)}</p><div class="bar"><i style="width:${(tour.i + 1) / N * 100}%"></i></div><div class="row"><button class="btn ghost" data-act="tourexit">Exit</button><span style="flex:1"></span><button class="btn" data-act="tourback" ${tour.i ? '' : 'disabled style="opacity:.4"'}>Back</button><button class="btn pri" data-act="tournext">${tour.i === N - 1 ? 'Finish' : 'Next'}</button></div>`; }
+  $('#toursPop').innerHTML = '<h6>Guided tours</h6>' + TOURS[mode].map((t, i) => `<button data-tour="${i}">▶ ${esc(t.name)}<small>${t.stops.length} stops</small></button>`).join('');
+  $('#ovPop').innerHTML = '<h6>Tickets with a tech spec</h6><button data-act="ovon">BS-3801<small>6 files</small></button><button disabled style="opacity:.45">BS-3812<small>sample</small></button><button disabled style="opacity:.45">BS-3901<small>sample</small></button>';
+}
+stage.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.go) { if (tour) tour = null; select(b.dataset.go); closePops(); $('#q').value = ''; }
+  else if (b.dataset.tour) startTour(TOURS[mode][+b.dataset.tour]);
+  else if (b.dataset.mode) setMode(b.dataset.mode);
+  else if (b.dataset.layer) { layer = b.dataset.layer; ui(); }
+  else if (b.dataset.copy) { navigator.clipboard?.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+  else if (b.id === 'toursBtn' || b.id === 'ovBtn') { if (b.id === 'ovBtn' && overlay) { overlay = false; ui(); return; } const p = b.nextElementSibling, o = p.classList.contains('open'); closePops(); p.classList.toggle('open', !o); }
+  else if (b.id === 'cometBtn') { showComets = !showComets; if (!showComets && sel?.kind === 'comet') sel = null; ui(); }
+  else if (b.id === 'home' || b.dataset.act === 'home') { tour = null; goHome(); }
+  else if (b.id === 'zin') goal.dist = clamp(goal.dist * .72, 45, 3200); else if (b.id === 'zout') goal.dist = clamp(goal.dist * 1.38, 45, 3200);
+  else if (b.dataset.act === 'ovon') { overlay = true; tour = null; closePops(); select('vsf'); }
+  else if (b.dataset.act === 'ovoff') { overlay = false; ui(); }
+  else if (b.dataset.act === 'clearsel') { sel = null; ui(); }
+  else if (b.dataset.act === 'tournext') tourStep(1); else if (b.dataset.act === 'tourback') tourStep(-1); else if (b.dataset.act === 'tourexit') { tour = null; goHome(); }
+});
+$('#q').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase(), P = $('#qPop'); if (!q) return P.classList.remove('open');
+  const hits = S.list.filter(n => !n.ghost && (n.name.toLowerCase().includes(q) || (n.path || '').toLowerCase().includes(q))).sort((a, b) => a.level - b.level).slice(0, 8);
+  P.innerHTML = hits.length ? hits.map(n => `<button data-go="${n.id}"><span class="dot" style="--c:${n.hexc || n.color}"></span>${esc(n.name)}<small>${KLABEL[n.kind]}</small></button>`).join('') : '<h6>No match</h6>'; P.classList.add('open');
+});
+$('#theme').onclick = e => { const l = document.documentElement.dataset.theme === 'light'; document.documentElement.dataset.theme = l ? 'dark' : 'light'; e.target.textContent = l ? 'Switch to light chrome' : 'Switch to dark chrome'; };
+
+new ResizeObserver(resize).observe(stage); resize(); goHome(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
