@@ -1,6 +1,8 @@
 import { createTask, deleteTask, listTasks, updateTask } from './store.mjs';
 
 const MAX_BODY = 300000;
+// startedAt, completedAt and the timestamps are set by the store, so a client cannot send them.
+const EDITABLE_FIELDS = ['title', 'notes', 'status', 'plannedFor', 'time', 'durationMin', 'nextStep', 'order'];
 
 function hasOwn(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key);
@@ -83,10 +85,9 @@ export async function handleTodoApi(req, res, pathname) {
     if (req.method === 'POST' && isList) {
       const body = await readBody(req);
       const input = { origin: 'manual' };
-      if (hasOwn(body, 'title')) input.title = body.title;
-      if (hasOwn(body, 'notes')) input.notes = body.notes;
-      if (hasOwn(body, 'status')) input.status = body.status;
-      if (hasOwn(body, 'plannedFor')) input.plannedFor = body.plannedFor;
+      for (const field of EDITABLE_FIELDS) {
+        if (hasOwn(body, field)) input[field] = body[field];
+      }
       sendJson(res, 201, { task: await createTask(input) });
       return true;
     }
@@ -100,10 +101,9 @@ export async function handleTodoApi(req, res, pathname) {
       }
       const body = await readBody(req);
       const patch = {};
-      if (hasOwn(body, 'title')) patch.title = body.title;
-      if (hasOwn(body, 'notes')) patch.notes = body.notes;
-      if (hasOwn(body, 'status')) patch.status = body.status;
-      if (hasOwn(body, 'plannedFor')) patch.plannedFor = body.plannedFor;
+      for (const field of EDITABLE_FIELDS) {
+        if (hasOwn(body, field)) patch[field] = body[field];
+      }
       sendJson(res, 200, { task: await updateTask(id, patch) });
       return true;
     }
