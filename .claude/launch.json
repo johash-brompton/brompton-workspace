@@ -47,6 +47,36 @@
       "url": "http://uk.localhost:3000"
     },
     {
+      "name": "vsf-bs4037-built",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": ["--cwd", "brompton-vsf-bs4037", "concurrently", "nuxt start --modern=client", "node middleware.js"],
+      "env": {
+        "NUXT_ENV_STORE_FINDER_ENABLED": "true",
+        "LOCALHOST_ISO_CODE": "GB",
+        "US_CHANNEL_HOST": "us.localhost:3000",
+        "UK_CHANNEL_HOST": "uk.localhost:3000",
+        "DE_CHANNEL_HOST": "de.localhost:3000",
+        "MIDDLEWARE_ALLOWED_ORIGINS": "http://localhost:3000,http://us.localhost:3000,http://uk.localhost:3000,http://de.localhost:3000"
+      },
+      "port": 3000,
+      "url": "http://uk.localhost:3000"
+    },
+    {
+      "name": "vsf-bs4037-base-built",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": ["--cwd", "brompton-vsf-bs4037-base", "concurrently", "nuxt start --modern=client", "node middleware.js"],
+      "env": {
+        "NUXT_ENV_STORE_FINDER_ENABLED": "true",
+        "LOCALHOST_ISO_CODE": "GB",
+        "US_CHANNEL_HOST": "us.localhost:3000",
+        "UK_CHANNEL_HOST": "uk.localhost:3000",
+        "DE_CHANNEL_HOST": "de.localhost:3000",
+        "MIDDLEWARE_ALLOWED_ORIGINS": "http://localhost:3000,http://us.localhost:3000,http://uk.localhost:3000,http://de.localhost:3000"
+      },
+      "port": 3000,
+      "url": "http://uk.localhost:3000"
+    },
+    {
       "name": "vsf-gb",
       "runtimeExecutable": "yarn",
       "runtimeArgs": ["--cwd", "brompton-vsf", "dev"],

@@ -39,8 +39,8 @@
 
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-11-22` (rows vary, see page) | Node line per component, every place compressed HTTP data is decoded, and vsf yarn resolutions and the crypto-browserify chain. |
-| [cross-system-contracts.md](invariants/cross-system-contracts.md) | invariant | `2026-11-11` (vsf `0a068e28`) | Eight cross-system invariants: Randem vs Salesforce, 300-mile radius, store levels, `sf_results`, `NUXT_ENV_*` traps, per-channel config, GTM PII, and the enquiry ceiling. |
+| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-12-01` (rows vary, see page) | Node line per component, every place compressed HTTP data is decoded, vsf yarn resolutions, the crypto-browserify chain in the client bundle, and the Windows install trap. |
+| [cross-system-contracts.md](invariants/cross-system-contracts.md) | invariant | `2026-11-11` (vsf `0a068e28`) | Nine cross-system invariants: Randem vs Salesforce, 300-mile radius, store levels, `sf_results`, `NUXT_ENV_*` traps, per-channel config, GTM PII, the enquiry ceiling, and BigCommerce SDK value imports bundling crypto into the browser. |
 | [devops-ownership.md](invariants/devops-ownership.md) | invariant | `2026-11-11` (**provisional**) | DevOps-owned and shared paths per repo, mirrored by `scripts/devops-ownership.json` and enforced by the write guard. |
 
 ---

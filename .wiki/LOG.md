@@ -1688,3 +1688,18 @@
 
 ## [2026-11-30] sync | Auto-sync run, BS-1400
 - **Actor**: dashboard auto-sync lead, one `ticket-syncer` subagent. BS-1400 synced: the new Jira comment is the developer's own note that PR #1834 handles Japan city before prefecture, already recorded as D5 in the brief and specs. The acceptance-criteria hash change was formatting only. No ticket document changed; the Jira and contract baselines were reset in `manifest.json`. No wiki pages changed and there were no proposed answers.
+
+## [2026-11-30] sync | Auto-sync BS-3802
+One comment (Asitha Navaratne, id 476167: work started, diverted to other tickets) and a Story Notes edit were chatter already covered by `brief.md`. No documents changed; Jira and sibling baselines reset. Jira status is now "In Dev" while the manifest stage is still READY_TO_IMPLEMENT (left for the developer). Prototype v1.8 heads-up remains open.
+
+## [2026-12-01] refine | BS-4037 crypto-browserify upgrades
+- **BS-4037** refined to `READY_FOR_TECH_SPEC` with zero PO questions (`brompton-vsf` `origin/dev` @ `0a1b0d17`). Grill D1 to D7 settled: elliptic pin to 6.6.1, latest in range for pbkdf2 (3.1.7), cipher-base (1.0.7) and sha.js (2.4.12), CVE-2025-14505 kept as residual risk, six sandbox gates before the PR, Severity MEDIUM, 2 SP. Two AC deviations (V1, V2) await Product's reply through `decisions-fyi.md`.
+- Added three bullets to Invariant 4 of `invariants/runtime-versions.md`: pbkdf2 3.1.4+ reuses existing copies, static evidence that the crypto polyfill is not in the client bundle (with an `[!unverified]` callout until gate 4 runs), and the unfixed elliptic advisory.
+
+## [2026-12-01] tech-spec | BS-4037 crypto-browserify upgrades
+- **BS-4037** moved to `READY_TO_IMPLEMENT` at 2.0 SP, tier M (`brompton-vsf` `origin/dev` @ `0a1b0d17`). Grill D8: delete the elliptic, pbkdf2, cipher-base, sha.js, ripemd160, hash-base and typed-array-buffer lock entries before `yarn install`, so each package keeps one entry. Grill D9: contract C1 tells BS-4055 to keep the patched versions in the vsf lockfile.
+- Corrected the Dockerfile citation in Invariant 4 of `invariants/runtime-versions.md` to `.vuestorefrontcloud/docker/Dockerfile:168` and `api.Dockerfile:134` (there is no root Dockerfile at `0a1b0d17`).
+
+## [2026-12-01] stow | BS-4037 — crypto-browserify ships in the client bundle
+- **Pages Updated**: `invariants/runtime-versions.md` (invariant 4), `invariants/cross-system-contracts.md` (new invariant 9), `domain/GLOSSARY.md` (new `crypto-browserify` entry), `INDEX.md`.
+- **Key Knowledge Compounded**: Gate 4 contradicted the static "build-time only" reading: untouched `brompton-vsf` `0a1b0d17` bundles the whole crypto-browserify stack into the shared client vendor chunk, because `composables/useCart` value-imports `COOKIE_KEY_CART_ID` and `CartIncludeEnum` from `@vsf-enterprise/bigcommerce-api`, whose `jsonwebtoken` → `jws` → `jwa` chain requires Node `crypto` (re-read at `0a1b0d17`). The `[!unverified]` callout is replaced by the finding, with a new callout that the browser never calling those functions is inferred only. Also recorded: Yarn 1 needs old lock entries deleted for a newest-in-range refresh, the `to-buffer` helper fan-out (grill D10), the Windows `deasync`/`sharp` install workaround, contract C1 with BS-4055, and the 11 new node-forge/basic-ftp findings in the re-scan. The change is commit `7e1a70d2`, PR #1835 **open**, so `shippedTo` is not set. No ADR: the version choices are a two-way door and fail the "hard to reverse" test.

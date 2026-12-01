@@ -12,6 +12,7 @@ tickets:
   - "[[BS-3799]]"
   - "[[BS-3801]]"
   - "[[BS-3813]]"
+  - "[[BS-4037]]"
 systems:
   - "[[BigCommerce]]"
   - "[[Bloomreach CMS]]"
@@ -112,6 +113,19 @@ Restored from the parallel Tier B extract in [book-a-test-ride.md](../domain/boo
   - This path does not write the enquiry to Salesforce.
 - **Implication for Tickets**:
   - A story that wants the product page itself to book a ride, or the website to write the enquiry back to Salesforce, is a new contract. The full call list is in the book-a-test-ride domain page.
+
+---
+
+## Invariant 9: BigCommerce SDK Value Imports Ship the Server Client to the Browser (BS-4037)
+
+Re-read on `brompton-vsf` `origin/dev` @ `0a1b0d17` on `2026-12-01`.
+
+- **Contract**:
+  - `@vsf-enterprise/bigcommerce-api` (the private Alokai package for BigCommerce) is a server-side API client, but client code imports runtime values from it: `COOKIE_KEY_CART_ID` in `composables/useCart/index.ts:2-6` and `CartIncludeEnum` in `composables/useCart/helpers/index.ts:2-8`. A type-only import is erased at build time, but a value import makes webpack 4 bundle the whole package for the browser.
+  - The package's `lib/index.es.js:1` imports `jsonwebtoken` for customer-cookie signing. `jsonwebtoken` → `jws` → `jwa` requires Node `crypto`, so webpack 4 bundles `crypto-browserify` (with `elliptic`, `pbkdf2`, `sha.js` and `cipher-base`) into the shared client vendor chunk of every page. BS-4037 gate 4 found it in both the legacy and modern builds of untouched `0a1b0d17`.
+- **Implication for Tickets**:
+  - A CVE in any package under `jsonwebtoken` or `crypto-browserify` reaches customers' browsers on all 11 storefronts, so rate its severity as client-side code, not build-time tooling. Details and versions: [runtime-versions.md](runtime-versions.md) invariant 4.
+  - New client code should import only types from `@vsf-enterprise/bigcommerce-api`, or copy the constant it needs. Moving the two existing values out would drop the crypto stack from the browser bundle; that is a separate, unticketed change.
 
 ---
 

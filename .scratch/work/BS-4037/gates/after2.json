@@ -1,0 +1,1406 @@
+{
+  "label": "after2",
+  "capturedAt": "2026-12-01T08:32:10.451Z",
+  "pages": [
+    {
+      "market": "UK",
+      "page": "/",
+      "url": "http://uk.localhost:3000/",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/2/4_d913bb8d3a8895f/424_595d37da5c4dd9b.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/7/0/4_38640e7432c6c8b/407_449155252939cc4.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3_f66277a073d8ff4/3_af1f44c2d1eebe8.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/9/8/3_d4c9f6f3f71aef4/389_2b8dcf0fffdcc0d.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/6_1dcd04a9780494b/6_0630c3ab6a3aeed.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/9/2/4_84debb0dfb283d2/429_254bf00c6c08456.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/0/4_5d06aaee7b27724/404_50172bae7ad9339.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/1/1/4_806c2efb059b609/411_f9b719b4e3e8c8a.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/9/3_d3da90402b0e652/394_3b8c58311ecd9e8.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3/5/8/5_1f9091a05bca095/5853_5f4d54ca26cc479.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2/0/4_57ff91ff00d906c/402_ffd0d679ed49a58.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3/0/4_f96180a15675c22/403_81de3a5293eb503.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/5/0/4_e0e99c930f81d5d/405_a7d8a215116a3ce.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/8/2/4_78b780c28ba41c8/428_2fe429de90b217f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/1/5/1/6_6e67d74bba76828/6151_14bc3539f117acf.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/9/8/3_d4c9f6f3f71aef4/389_2b8dcf0fffdcc0d.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/2/4_d913bb8d3a8895f/424_595d37da5c4dd9b.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/0/4_5d06aaee7b27724/404_50172bae7ad9339.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3/0/4_f96180a15675c22/403_81de3a5293eb503.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/5/0/4_e0e99c930f81d5d/405_a7d8a215116a3ce.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/6_1dcd04a9780494b/6_0630c3ab6a3aeed.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2/0/4_57ff91ff00d906c/402_ffd0d679ed49a58.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/6/9/3_633aadb43cc56d1/396_6417ef2e5b25528.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/1/5/1/6_6e67d74bba76828/6151_14bc3539f117acf.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3/5/8/5_1f9091a05bca095/5853_5f4d54ca26cc479.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3_f66277a073d8ff4/3_af1f44c2d1eebe8.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/5/9/3_edfeec10df68158/395_ffce1f9ea55b289.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/6/0/4_3d78d5b3c7d8c81/406_62772aa0b89b6be.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/8/0/4_eaa54c18285867e/408_661df59b0dc3bcd.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3/6/5/4_4b8e60672d23081/4563_7eedc4a781ab9b3.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/7_c5225c04478aa45/7_88b157bdb05f885.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/9/3_d3da90402b0e652/394_3b8c58311ecd9e8.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/1/1/4_806c2efb059b609/411_f9b719b4e3e8c8a.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/8/2/4_78b780c28ba41c8/428_2fe429de90b217f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/7/0/4_38640e7432c6c8b/407_449155252939cc4.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/9/2/4_84debb0dfb283d2/429_254bf00c6c08456.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://uk.localhost:3000/",
+      "title": "Brompton Bikes - Home | Brompton UK",
+      "h1": "Checkerboard - Dark - test",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 5807,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://uk.localhost:3000/",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/1/1/4_806c2efb059b609/411_f9b719b4e3e8c8a.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/1/5/1/6_6e67d74bba76828/6151_14bc3539f117acf.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2/0/4_57ff91ff00d906c/402_ffd0d679ed49a58.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/3/0/4_f96180a15675c22/403_81de3a5293eb503.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/3/5/8/5_1f9091a05bca095/5853_5f4d54ca26cc479.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/3/6/5/4_4b8e60672d23081/4563_7eedc4a781ab9b3.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/3_f66277a073d8ff4/3_af1f44c2d1eebe8.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/4/0/4_5d06aaee7b27724/404_50172bae7ad9339.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/4/2/4_d913bb8d3a8895f/424_595d37da5c4dd9b.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/4/9/3_d3da90402b0e652/394_3b8c58311ecd9e8.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/5/0/4_e0e99c930f81d5d/405_a7d8a215116a3ce.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/5/9/3_edfeec10df68158/395_ffce1f9ea55b289.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/6/0/4_3d78d5b3c7d8c81/406_62772aa0b89b6be.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/6/9/3_633aadb43cc56d1/396_6417ef2e5b25528.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/6_1dcd04a9780494b/6_0630c3ab6a3aeed.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/7/0/4_38640e7432c6c8b/407_449155252939cc4.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/7_c5225c04478aa45/7_88b157bdb05f885.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/8/0/4_eaa54c18285867e/408_661df59b0dc3bcd.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/8/2/4_78b780c28ba41c8/428_2fe429de90b217f.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/9/2/4_84debb0dfb283d2/429_254bf00c6c08456.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/9/8/3_d4c9f6f3f71aef4/389_2b8dcf0fffdcc0d.jpg net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "UK",
+      "page": "/p/843/basket-bag-small/",
+      "url": "http://uk.localhost:3000/p/843/basket-bag-small/",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://uk.localhost:3000/p/843/basket-bag-small"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/p/843/basket-bag-small"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/p/843/basket-bag-small"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "http://uk.localhost:3000/p/843/basket-bag-small",
+          "status": 404
+        },
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 404,
+      "finalUrl": "http://uk.localhost:3000/p/843/basket-bag-small",
+      "title": "Folding Bikes, Fold Up City Bicycles, Mens & Ladies Folding Road Bikes | Brompton UK",
+      "h1": "",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 864,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://uk.localhost:3000/p/843/basket-bag-small",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "console: Failed to load resource: the server responded with a status of 404 (Not Found) @ http://uk.localhost:3000/p/843/basket-bag-small",
+        "http404: http://uk.localhost:3000/p/843/basket-bag-small",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "UK",
+      "page": "/c/parts-and-accessories",
+      "url": "http://uk.localhost:3000/c/parts-and-accessories",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/c/parts-and-accessories"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/c/parts-and-accessories"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/6/9/3_633aadb43cc56d1/396_6417ef2e5b25528.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/7/9/3_f79b3fc30033359/397_be5a009a43eed68.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://uk.localhost:3000/c/parts-and-accessories",
+      "title": "Parts and accessories | Brompton UK",
+      "h1": "Brompton Parts and Accessories",
+      "hydrated": true,
+      "productCards": 10,
+      "bodyTextLength": 1758,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://uk.localhost:3000/c/parts-and-accessories",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/6/9/3_633aadb43cc56d1/396_6417ef2e5b25528.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/7/9/3_f79b3fc30033359/397_be5a009a43eed68.jpg net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "UK",
+      "page": "/checkout-login",
+      "url": "http://uk.localhost:3000/checkout-login",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/checkout-login"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/checkout-login"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://uk.localhost:3000/checkout-login",
+      "title": "Checkout login | Brompton UK",
+      "h1": "",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 1046,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://uk.localhost:3000/checkout-login",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "UK",
+      "page": "/find-a-store",
+      "url": "http://uk.localhost:3000/find-a-store",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Google Maps JavaScript API error: RefererNotAllowedMapError https://developers.google.com/maps/documentation/javascript/error-messages#referer-not-allowed-map-error Your site URL to be authorized: http://uk.localhost:3000/find-a-store",
+          "url": "https://maps.googleapis.com/maps-api-v3/api/js/67/1d/main.js"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/find-a-store"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/find-a-store"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3/1/4_298c1649b86124b/413_579e9f6df041af2.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/1/4_ffe32b036e27280/414_a5cd907074f3bd1.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/9/1/4_371c883f8c06fed/419_d968ef48e8164f8.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3/1/4_298c1649b86124b/413_579e9f6df041af2.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/2/4_0212a1017335c02/420_9f74bd6d12e2394.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/9/1/4_371c883f8c06fed/419_d968ef48e8164f8.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/1/4_ffe32b036e27280/414_a5cd907074f3bd1.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://cdn.bfldr.com/XM1XF37H/at/bhmc2bxz7x9jvcs67ffs4sg/Brompton_MY22_00055.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://uk.localhost:3000/find-a-store",
+      "title": "| Brompton UK",
+      "h1": "Find a Store",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 4625,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://uk.localhost:3000/find-a-store",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "console: Google Maps JavaScript API error: RefererNotAllowedMapError https://developers.google.com/maps/documentation/javascript/error-messages#referer-not-allowed-map-error Your site URL to be authorized: http://uk.localhost:3000/find-a-store @ https://maps.googleapis.com/maps-api-v3/api/js/67/1d/main.js",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://cdn.bfldr.com/XM1XF37H/at/bhmc2bxz7x9jvcs67ffs4sg/Brompton_MY22_00055.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/2/4_0212a1017335c02/420_9f74bd6d12e2394.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/3/1/4_298c1649b86124b/413_579e9f6df041af2.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/4/1/4_ffe32b036e27280/414_a5cd907074f3bd1.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/9/1/4_371c883f8c06fed/419_d968ef48e8164f8.jpg net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "UK",
+      "page": "/find-a-store/test-ride",
+      "url": "http://uk.localhost:3000/find-a-store/test-ride",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/find-a-store/test-ride"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/find-a-store/test-ride"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://uk.localhost:3000/find-a-store/test-ride",
+      "title": "Try a Brompton | Brompton UK",
+      "h1": "Try a Brompton",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 948,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://uk.localhost:3000/find-a-store/test-ride",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "UK",
+      "page": "cart-panel",
+      "url": "http://uk.localhost:3000/p/843/basket-bag-small/",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/p/843/basket-bag-small"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://uk.localhost:3000/p/843/basket-bag-small"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://uk.localhost:3000/p/843/basket-bag-small",
+      "title": "Basket Bag Small | Brompton UK",
+      "h1": "Basket Bag Small",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 2517,
+      "cartPanel": {
+        "opened": true,
+        "text": "Your cart is empty"
+      },
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://uk.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://uk.localhost:3000/p/843/basket-bag-small",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/6/8/2_6f5ec1ce0d7ce29/2860_e88d7eb2032863f.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "DE",
+      "page": "/",
+      "url": "http://de.localhost:3000/",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/8_091af39b7117e27/8_4d3b577790528ea.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/7/8/3_e14a4c9d35ceafa/387_40d1d54ec08e49a.png",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/9/9/8/2_aff4594a5757ad1/2899_0a1417e0e10013a.png",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/4/9/8/2_3a141c12801ac11/2894_2d8793573db9740.png",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/6/9/3_633aadb43cc56d1/396_6417ef2e5b25528.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/3/3/4_4d4851290dbc3cf/433_b8213576ae67bd5.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2/3/4_05c081364848b6d/432_b5b76de0dcd7e59.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/0/3/4_72a3341e44dd4f8/430_d6e333316e24dfa.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/1/3/4_6d29b330b0859db/431_5d6b0521a20e98a.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/7_c5225c04478aa45/7_88b157bdb05f885.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://cdn.bfldr.com/XM1XF37H/at/8h37mvjzfhttqrsf95466g9r/Edited_DSC_1937.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://cdn.bfldr.com/XM1XF37H/at/pr9hj7b64hjr2tfzbbhz2zpj/Edited_DSC_2925.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://cdn.bfldr.com/XM1XF37H/at/m59b4vt3f2z6vx5ttmwrrr8/Edited_DSC_2314.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://cdn.bfldr.com/XM1XF37H/at/stvxmz7mhjhn3f3gnqnh36n/brompton_SS22_BONN-13.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://cdn.bfldr.com/XM1XF37H/at/j6n89shgvtvjkpvx35k3fgt7/brompton_SS22_BONN-1.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://de.localhost:3000/",
+      "title": "Brompton Bikes - Home | Brompton Deutschland",
+      "h1": "Germany DEV",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 3430,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://de.localhost:3000/",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://cdn.bfldr.com/XM1XF37H/at/8h37mvjzfhttqrsf95466g9r/Edited_DSC_1937.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://cdn.bfldr.com/XM1XF37H/at/j6n89shgvtvjkpvx35k3fgt7/brompton_SS22_BONN-1.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://cdn.bfldr.com/XM1XF37H/at/m59b4vt3f2z6vx5ttmwrrr8/Edited_DSC_2314.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://cdn.bfldr.com/XM1XF37H/at/pr9hj7b64hjr2tfzbbhz2zpj/Edited_DSC_2925.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://cdn.bfldr.com/XM1XF37H/at/stvxmz7mhjhn3f3gnqnh36n/brompton_SS22_BONN-13.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/0/3/4_72a3341e44dd4f8/430_d6e333316e24dfa.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/1/3/4_6d29b330b0859db/431_5d6b0521a20e98a.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2/3/4_05c081364848b6d/432_b5b76de0dcd7e59.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/2_3bde2359856e8fc/2_1933fa1413fa785.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/3/3/4_4d4851290dbc3cf/433_b8213576ae67bd5.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/4/9/8/2_3a141c12801ac11/2894_2d8793573db9740.png net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/6/9/3_633aadb43cc56d1/396_6417ef2e5b25528.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/7/8/3_e14a4c9d35ceafa/387_40d1d54ec08e49a.png net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/7_c5225c04478aa45/7_88b157bdb05f885.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/8_091af39b7117e27/8_4d3b577790528ea.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/9/9/8/2_aff4594a5757ad1/2899_0a1417e0e10013a.png net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "DE",
+      "page": "/p/699/borough-waterproof-bag-small-in-navy/",
+      "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy/",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy",
+          "status": 404
+        },
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 404,
+      "finalUrl": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy",
+      "title": "Folding Bikes, Fold Up City Bicycles, Mens & Ladies Folding Road Bikes | Brompton Deutschland",
+      "h1": "",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 870,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "console: Failed to load resource: the server responded with a status of 404 (Not Found) @ http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy",
+        "http404: http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED"
+      ]
+    },
+    {
+      "market": "DE",
+      "page": "/c/parts-and-accessories",
+      "url": "http://de.localhost:3000/c/parts-and-accessories",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/c/parts-and-accessories"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/c/parts-and-accessories"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://dam-dev.brompton.com/filestore/6/9/3_633aadb43cc56d1/396_6417ef2e5b25528.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://dam-dev.brompton.com/filestore/7/9/3_f79b3fc30033359/397_be5a009a43eed68.jpg",
+          "failure": "net::ERR_BLOCKED_BY_ORB"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://de.localhost:3000/c/parts-and-accessories",
+      "title": "Parts and accessories | Brompton Deutschland",
+      "h1": "Brompton Parts and Accessories",
+      "hydrated": true,
+      "productCards": 12,
+      "bodyTextLength": 2077,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://de.localhost:3000/c/parts-and-accessories",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED",
+        "requestfailed: https://dam-dev.brompton.com/filestore/6/9/3_633aadb43cc56d1/396_6417ef2e5b25528.jpg net::ERR_BLOCKED_BY_ORB",
+        "requestfailed: https://dam-dev.brompton.com/filestore/7/9/3_f79b3fc30033359/397_be5a009a43eed68.jpg net::ERR_BLOCKED_BY_ORB"
+      ]
+    },
+    {
+      "market": "DE",
+      "page": "/checkout-login",
+      "url": "http://de.localhost:3000/checkout-login",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/checkout-login"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/checkout-login"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://de.localhost:3000/checkout-login",
+      "title": "Checkout login | Brompton Deutschland",
+      "h1": "",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 1126,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://de.localhost:3000/checkout-login",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED"
+      ]
+    },
+    {
+      "market": "DE",
+      "page": "/find-a-store",
+      "url": "http://de.localhost:3000/find-a-store",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Google Maps JavaScript API error: RefererNotAllowedMapError https://developers.google.com/maps/documentation/javascript/error-messages#referer-not-allowed-map-error Your site URL to be authorized: http://de.localhost:3000/find-a-store",
+          "url": "https://maps.googleapis.com/maps-api-v3/api/js/67/1d/intl/de_ALL/main.js"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/find-a-store"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/find-a-store"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://de.localhost:3000/find-a-store",
+      "title": "Find a Store | Brompton Deutschland",
+      "h1": "Finde ein Geschäft",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 1962,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://de.localhost:3000/find-a-store",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "console: Google Maps JavaScript API error: RefererNotAllowedMapError https://developers.google.com/maps/documentation/javascript/error-messages#referer-not-allowed-map-error Your site URL to be authorized: http://de.localhost:3000/find-a-store @ https://maps.googleapis.com/maps-api-v3/api/js/67/1d/intl/de_ALL/main.js",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED"
+      ]
+    },
+    {
+      "market": "DE",
+      "page": "/find-a-store/test-ride",
+      "url": "http://de.localhost:3000/find-a-store/test-ride",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/find-a-store/test-ride"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/find-a-store/test-ride"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://de.localhost:3000/find-a-store/test-ride",
+      "title": "Try a Brompton | Brompton Deutschland",
+      "h1": "Try a Brompton",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 924,
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://de.localhost:3000/find-a-store/test-ride",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED"
+      ]
+    },
+    {
+      "market": "DE",
+      "page": "cart-panel",
+      "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy/",
+      "error": null,
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        },
+        {
+          "text": "Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+          "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy"
+        },
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config"
+        }
+      ],
+      "pageErrors": [
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        },
+        {
+          "message": "Unable to load Embedded Messaging configuration.",
+          "stack": "at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)"
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        },
+        {
+          "url": "https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+          "failure": "net::ERR_FAILED"
+        }
+      ],
+      "badResponses": [
+        {
+          "url": "https://consentcdn.cookiebot.com/consentconfig//settings.json",
+          "status": 404
+        }
+      ],
+      "status": 200,
+      "finalUrl": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy",
+      "title": "Borough Waterproof Bag Small in Navy | Brompton Deutschland",
+      "h1": "Borough Waterproof Bag Small in Navy",
+      "hydrated": true,
+      "productCards": 0,
+      "bodyTextLength": 3320,
+      "cartPanel": {
+        "opened": true,
+        "text": "Ihr Warenkorb ist leer"
+      },
+      "signature": [
+        "console: Access to XMLHttpRequest at 'https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config' from origin 'http://de.localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy",
+        "console: Failed to load resource: net::ERR_FAILED @ https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config",
+        "console: Failed to load resource: the server responded with a status of 404 () @ https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "http404: https://consentcdn.cookiebot.com/consentconfig//settings.json",
+        "pageerror: Unable to load Embedded Messaging configuration. @ at <anonymous> (https://bromptonbikesdealers--uat.sandbox.my.site.com/ESWTestSFBotAJ1754364953586/assets/js/bootstrap.min.js:169:424)",
+        "requestfailed: https://bromptonbikesdealers--uat.sandbox.my.salesforce-scrt.com/embeddedservice/v1/embedded-service-config net::ERR_FAILED"
+      ]
+    }
+  ]
+}

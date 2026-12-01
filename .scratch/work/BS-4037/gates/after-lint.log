@@ -1,0 +1,3 @@
+yarn run v1.22.22
+$ eslint . --ext .ts,.vue --max-warnings 0
+Done in 16.64s.

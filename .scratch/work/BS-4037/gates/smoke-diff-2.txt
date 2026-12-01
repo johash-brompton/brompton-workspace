@@ -1,0 +1,19 @@
+UK /: 
+  title: "Brompton Bikes - Home | Brompton Bicycle" -> "Brompton Bikes - Home | Brompton UK"
+  only in base: console: %c[VSF][error]%c: background:#d12727; padding: 2px; border-radius: 0 2px 2px 0; color: #fff background: transparent; useCart/loadGuestCart o @ http://uk.localhost:3000/_nuxt/*.modern.js
+  only in base: console: Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://localhost:8181/bigcommerce/createCart
+  only in base: http400: http://localhost:8181/bigcommerce/createCart
+UK /p/843/basket-bag-small/: ok
+UK /c/parts-and-accessories: ok
+UK /checkout-login: ok
+UK /find-a-store: ok
+UK /find-a-store/test-ride: ok
+UK cart-panel: ok
+DE /: ok
+DE /p/699/borough-waterproof-bag-small-in-navy/: ok
+DE /c/parts-and-accessories: ok
+DE /checkout-login: ok
+DE /find-a-store: ok
+DE /find-a-store/test-ride: ok
+DE cart-panel: ok
+DIFFERENCES: 4

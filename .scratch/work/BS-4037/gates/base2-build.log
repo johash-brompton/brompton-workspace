@@ -1,0 +1,757 @@
+yarn run v1.22.22
+$ cd integrations && yarn build
+warning package.json: No license field
+$ ttsc --build
+$ nuxt build --modern=client
+i VSF Starting Vue Storefront Nuxt Module
+√ VSF Installed Vue Storefront Context plugin
+√ VSF Installed Vue Storefront SSR plugin
+√ VSF Installed VSF Logger plugin
+√ VSF Installed Vue Storefront E2E testing plugin
+√ VSF Installed StorefrontUI Module
+√ VSF Installed Performance Module
+i VSF Using raw source/ESM for @vue-storefront/core
+i VSF Using raw source/ESM for @storefront-ui/vue
+i VSF Using raw source/ESM for @storefront-ui/shared
+[36mℹ[39m Production build
+[36mℹ[39m Bundling for server and client side
+[36mℹ[39m Target: server
+[36mℹ[39m Using components loader to optimize imports
+[36mℹ[39m Discovered Components: .nuxt/components/readme.md
+[32m✔[39m Builder initialized
+[32m✔[39m Nuxt files generated
+
+[43m[30m WARN [39m[49m Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+[90m[[90mwebpackbar[90m][39m [36mℹ[39m Compiling Client
+[90m[[90mwebpackbar[90m][39m [32m✔[39m Client: Compiled successfully in 2.13m
+[90m[[90mwebpackbar[90m][39m [36mℹ[39m Compiling Modern
+[90m[[90mwebpackbar[90m][39m [32m✔[39m Modern: Compiled successfully in 1.18m
+[90m[[90mwebpackbar[90m][39m [36mℹ[39m Compiling Server
+[90m[[90mwebpackbar[90m][39m [32m✔[39m Server: Compiled successfully in 28.54s
+
+Hash: [1m8f0bdb5325327c4a2bff[39m[22m
+Version: webpack [1m4.47.0[39m[22m
+Time: [1m127591[39m[22mms
+Built at: 12/01/2026 [1m1:55:58 PM[39m[22m
+                                                    [1mAsset[39m[22m       [1mSize[39m[22m      [1mChunks[39m[22m  [1m[39m[22m                       [1m[39m[22m       [1mChunk Names[39m[22m
+                           [1m[32m../server/client.manifest.json[39m[22m    214 KiB            [1m[39m[22m  [1m[32m[emitted][39m[22m                     
+                                               [1m[32m000728a.js[39m[22m   9.53 KiB          [1m76[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/hero
+                                               [1m[32m002235b.js[39m[22m   4.33 KiB          [1m62[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/banner-p-l-p
+                                               [1m[32m00f60d3.js[39m[22m   12.4 KiB           [1m2[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m029f6d2.js[39m[22m   21.8 KiB         [1m115[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m043ab97.js[39m[22m   26.8 KiB           [1m1[39m[22m  [1m[32m[emitted] [immutable][39m[22m         vendors/components/carousel/components/gallery/components/hero/components/product-slider
+                                               [1m[32m04a4713.js[39m[22m   5.17 KiB          [1m71[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/f-a-qs
+                                               [1m[32m0a52b5f.js[39m[22m   1.99 KiB          [1m73[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/grid
+                                               [1m[32m0c0c19f.js[39m[22m   3.12 KiB          [1m89[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/steps
+                                               [1m[32m0c91715.js[39m[22m  192 bytes          [1m11[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-chevron_down
+                                               [1m[32m0e6d0e8.js[39m[22m   6.01 KiB          [1m87[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/scrolling-layer
+                                               [1m[32m0f6c0ad.js[39m[22m  531 bytes          [1m25[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-heart_fill
+                                               [1m[33m11069b4.js[39m[22m    [1m[33m390 KiB[39m[22m          [1m57[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  app
+                                               [1m[32m114de7c.js[39m[22m   24.6 KiB         [1m103[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-fr.js
+                                               [1m[32m12be664.js[39m[22m   27.9 KiB         [1m122[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m14ceae1.js[39m[22m   13.6 KiB          [1m74[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/h-t-m-l
+                                               [1m[32m176c0ac.js[39m[22m  546 bytes          [1m80[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/list
+                                               [1m[32m1862c3b.js[39m[22m  415 bytes          [1m36[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-marker_fill
+                                               [1m[32m1e0ea0b.js[39m[22m  520 bytes          [1m79[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/link
+                                               [1m[32m21efb39.js[39m[22m    2.2 KiB          [1m22[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-filter2
+                                               [1m[32m221e135.js[39m[22m  207 bytes          [1m31[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-list
+                                               [1m[32m25a5fed.js[39m[22m   3.02 KiB         [1m124[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m26700f4.js[39m[22m   4.57 KiB          [1m93[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/tabs
+                                               [1m[32m270bb05.js[39m[22m   1.24 KiB          [1m48[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-rewards
+                                               [1m[32m2d0a28f.js[39m[22m  194 bytes          [1m14[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-chevron_up
+                                               [1m[32m2e54164.js[39m[22m    102 KiB         [1m109[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m2f3d336.js[39m[22m   2.32 KiB          [1m32[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-login
+                                               [1m[32m2ff57d7.js[39m[22m   1.49 KiB          [1m92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/table
+                                               [1m[32m3083999.js[39m[22m   8.14 KiB         [1m126[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m35f772c.js[39m[22m  870 bytes          [1m52[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-show_password
+                                               [1m[32m395b2d5.js[39m[22m   13.5 KiB          [1m96[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/video-banner
+                                               [1m[32m3d303b8.js[39m[22m   7.16 KiB         [1m131[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m434b4ab.js[39m[22m   1.02 KiB          [1m42[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-phone
+                                               [1m[32m4d717be.js[39m[22m   15.5 KiB          [1m67[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/checkerboard-vertical
+                                               [1m[32m4fc1892.js[39m[22m   1.97 KiB          [1m46[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-question_mark
+                                               [1m[32m50dfada.js[39m[22m   94.3 KiB           [1m0[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m51dba96.js[39m[22m  898 bytes          [1m47[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-return
+                                               [1m[32m52cbc9e.js[39m[22m    1.7 KiB          [1m16[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-credits
+                                               [1m[32m52f163d.js[39m[22m  126 bytes          [1m97[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-empty_cart-svg
+                                               [1m[32m53caea7.js[39m[22m  192 bytes          [1m13[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-chevron_right
+                                               [1m[32m5412469.js[39m[22m   4.92 KiB         [1m125[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m55a2e10.js[39m[22m  606 bytes          [1m34[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-mail
+                                               [1m[32m579b5b2.js[39m[22m  121 bytes          [1m98[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-error-svg
+                                               [1m[32m585bac5.js[39m[22m    1.8 KiB          [1m28[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-info
+                                               [1m[32m5a238ad.js[39m[22m   2.08 KiB          [1m55[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-store
+                                               [1m[32m5c0af74.js[39m[22m    1.4 KiB         [1m129[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m5ec2a45.js[39m[22m   2.77 KiB          [1m26[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-home
+                                               [1m[32m6386e03.js[39m[22m  194 bytes          [1m12[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-chevron_left
+                                               [1m[32m653952b.js[39m[22m   4.91 KiB          [1m59[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/accordion
+                                               [1m[32m6587135.js[39m[22m  384 bytes          [1m45[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-profile_fill
+                                               [1m[32m663cda5.js[39m[22m   1.06 KiB          [1m18[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-drag
+                                               [1m[32m68aa28b.js[39m[22m  498 bytes          [1m10[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-check
+                                               [1m[32m6b48b19.js[39m[22m   4.38 KiB          [1m61[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/banner
+                                               [1m[32m6eadd26.js[39m[22m   2.76 KiB          [1m35[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-marker
+                                               [1m[32m6eb9c93.js[39m[22m  735 bytes          [1m37[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-menu
+                                               [1m[32m7057af4.js[39m[22m   10.7 KiB          [1m66[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/checkerboard
+                                               [1m[32m7063510.js[39m[22m   1.51 KiB          [1m20[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-error
+                                               [1m[32m709ed17.js[39m[22m  443 bytes          [1m69[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/editorial
+                                               [1m[32m7167768.js[39m[22m   28.4 KiB         [1m121[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m735679e.js[39m[22m   11.7 KiB         [1m118[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m73844e3.js[39m[22m   25.5 KiB          [1m99[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-de.js
+                                               [1m[32m7465022.js[39m[22m   4.58 KiB         [1m123[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m7834906.js[39m[22m  969 bytes          [1m19[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-empty_cart
+                                               [1m[32m789d259.js[39m[22m   24.3 KiB         [1m102[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-es.js
+                                               [1m[32m78a6385.js[39m[22m  257 bytes           [1m6[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-arrow_down
+                                               [1m[32m7b217c1.js[39m[22m  871 bytes          [1m24[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-heart
+                                               [1m[32m7fa11bc.js[39m[22m  375 bytes          [1m17[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-cross
+                                               [1m[32m80db4f1.js[39m[22m  321 bytes         [1m128[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m839ca00.js[39m[22m  255 bytes           [1m7[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-arrow_left
+                                               [1m[32m8437f9b.js[39m[22m   15.9 KiB      [1m77, 82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/hero-banner-carousel
+                                               [1m[32m8440731.js[39m[22m   22.1 KiB         [1m104[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-it.js
+                                               [1m[32m85116e9.js[39m[22m  239 bytes          [1m54[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-star
+                                               [1m[32m8804e79.js[39m[22m   70.3 KiB         [1m111[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m886a82d.js[39m[22m   5.17 KiB          [1m85[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/product-slider
+                                               [1m[32m8ad3802.js[39m[22m   42.4 KiB     [1m112, 84[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32m8b9a5aa.js[39m[22m   1.83 KiB          [1m33[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-logout
+                                               [1m[32m8c2c800.js[39m[22m   8.31 KiB          [1m91[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/support-grid
+                                               [1m[32m8c6d86a.js[39m[22m  606 bytes           [1m3[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-account
+                                               [1m[32m8cf43c3.js[39m[22m   21.4 KiB         [1m106[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-nl.js
+                                               [1m[32m8d4ad20.js[39m[22m  843 bytes          [1m41[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-newsletter
+                                               [1m[32m8ee20e1.js[39m[22m   13.9 KiB         [1m113[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[33m911ef95.js[39m[22m   [1m[33m1.75 MiB[39m[22m         [1m108[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  vendors/app
+                                               [1m[32m92b842b.js[39m[22m   15.3 KiB          [1m94[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/tall-image-title-tiles
+                                               [1m[32m939b44c.js[39m[22m   4.63 KiB          [1m65[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/carousel
+                                               [1m[32m9493030.js[39m[22m   10.4 KiB          [1m63[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/brompton-lines
+                                               [1m[32m95b262f.js[39m[22m   5.56 KiB          [1m90[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/sticky-banner
+                                               [1m[32m993910b.js[39m[22m  638 bytes          [1m43[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-plus
+                                               [1m[32m9994e87.js[39m[22m  526 bytes          [1m40[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-more
+                                               [1m[32m9dd8fe4.js[39m[22m   11.5 KiB         [1m120[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                                 [1m[32mLICENSES[39m[22m   3.83 KiB            [1m[39m[22m  [1m[32m[emitted][39m[22m                     
+                                               [1m[32ma1fcd22.js[39m[22m  916 bytes           [1m5[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-added_to_cart
+                                               [1m[32ma8ba1be.js[39m[22m  403 bytes          [1m30[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-info_shield
+                                               [1m[32ma991170.js[39m[22m   23.5 KiB         [1m100[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-en-SG.js
+                                               [1m[32mad5585a.js[39m[22m   4.05 KiB         [1m130[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32mb17f2a9.js[39m[22m  426 bytes          [1m51[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-shipping
+                                               [1m[32mb3a3ad6.js[39m[22m   1.44 KiB           [1m4[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-add_to_cart
+                                               [1m[32mb634323.js[39m[22m   8.63 KiB         [1m107[39m[22m  [1m[32m[emitted] [immutable][39m[22m         runtime
+                                               [1m[32mb6526d5.js[39m[22m   8.79 KiB          [1m81[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/marketing-sign-up
+                                               [1m[33mb6a331a.js[39m[22m   [1m[33m1.21 MiB[39m[22m         [1m114[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  
+                                               [1m[32mbcb1c15.js[39m[22m   2.68 KiB          [1m27[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-home_fill
+                                               [1m[32mbd44462.js[39m[22m   1.26 KiB          [1m23[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-gift
+                                               [1m[32mbda2368.js[39m[22m  906 bytes          [1m53[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-sort
+                                               [1m[32mbf17aa4.js[39m[22m  630 bytes          [1m44[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-profile
+                                               [1m[32mbf20935.js[39m[22m   28.4 KiB     [1m116, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32mc064dae.js[39m[22m   7.18 KiB          [1m72[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/gallery
+                                               [1m[32mc075ec7.js[39m[22m   19.6 KiB  [1m70, 59, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/explore-lines
+                                               [1m[32mc0cd8b5.js[39m[22m  458 bytes          [1m15[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-clock
+                                               [1m[32mc13a77b.js[39m[22m  256 bytes           [1m9[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-arrow_top
+                                               [1m[32mc894cd7.js[39m[22m   5.72 KiB      [1m88, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/specs-at-a-glance
+                                               [1m[32mc94dbd2.js[39m[22m  264 bytes          [1m39[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-minus
+                                               [1m[32mce8f1e3.js[39m[22m   87.3 KiB     [1m110, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/0436676.css[39m[22m   10.9 KiB          [1m63[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/brompton-lines
+                                          [1m[32mcss/0e1448d.css[39m[22m   5.52 KiB         [1m113[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/0f78bb3.css[39m[22m   4.08 KiB          [1m66[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/checkerboard
+                                          [1m[32mcss/1831db5.css[39m[22m   3.56 KiB          [1m93[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/tabs
+                                          [1m[32mcss/1b2fb3a.css[39m[22m   2.37 KiB          [1m89[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/steps
+                                          [1m[32mcss/1f14a8b.css[39m[22m   2.72 KiB          [1m59[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/accordion
+                                          [1m[32mcss/1f3ead4.css[39m[22m   14.7 KiB         [1m114[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/21ae997.css[39m[22m   5.73 KiB          [1m82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/page-hero
+                                          [1m[32mcss/2858726.css[39m[22m   5.29 KiB          [1m61[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/banner
+                                          [1m[32mcss/2d9d002.css[39m[22m   93 bytes          [1m83[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/plp-merchandising-cards
+                                          [1m[32mcss/3370b56.css[39m[22m   90.1 KiB          [1m57[39m[22m  [1m[32m[emitted] [immutable][39m[22m         app
+                                          [1m[32mcss/3618ea1.css[39m[22m   66.8 KiB         [1m108[39m[22m  [1m[32m[emitted] [immutable][39m[22m         vendors/app
+                                          [1m[32mcss/44561e2.css[39m[22m   7.58 KiB  [1m70, 59, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/explore-lines
+                                          [1m[32mcss/4720b76.css[39m[22m   31.9 KiB     [1m112, 84[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/48b2c5d.css[39m[22m     13 KiB           [1m2[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/58fabc9.css[39m[22m   13.1 KiB      [1m77, 82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/hero-banner-carousel
+                                          [1m[32mcss/58fcc45.css[39m[22m   1.88 KiB          [1m72[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/gallery
+                                          [1m[32mcss/594e613.css[39m[22m   1.84 KiB         [1m126[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/5ac09a2.css[39m[22m   1.75 KiB         [1m124[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/61370db.css[39m[22m   6.99 KiB          [1m76[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/hero
+                                          [1m[32mcss/62ef762.css[39m[22m   28.7 KiB         [1m111[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/67643d7.css[39m[22m   26.3 KiB          [1m94[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/tall-image-title-tiles
+                                          [1m[32mcss/6cf8c7b.css[39m[22m   26.4 KiB          [1m78[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/image-title-tiles
+                                          [1m[32mcss/6ed2fe7.css[39m[22m   7.75 KiB          [1m68[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/duo-hero-banner
+                                          [1m[32mcss/72286bb.css[39m[22m   1.36 KiB     [1m60, 115[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/alert
+                                          [1m[32mcss/76a901d.css[39m[22m   55.5 KiB         [1m109[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/78fd95e.css[39m[22m   10.5 KiB          [1m67[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/checkerboard-vertical
+                                          [1m[32mcss/828b452.css[39m[22m   2.79 KiB          [1m81[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/marketing-sign-up
+                                          [1m[32mcss/867edab.css[39m[22m    7.5 KiB          [1m96[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/video-banner
+                                          [1m[32mcss/8ac075a.css[39m[22m   6.69 KiB         [1m118[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/8e6a5b6.css[39m[22m   3.29 KiB          [1m64[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/call-to-action
+                                          [1m[32mcss/8ffa070.css[39m[22m   2.47 KiB          [1m95[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/u-s-p-banner
+                                          [1m[32mcss/9500ef5.css[39m[22m   2.38 KiB         [1m125[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/9a85663.css[39m[22m  308 bytes          [1m86[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/salesforce-article
+                                          [1m[32mcss/ad860ed.css[39m[22m   3.32 KiB         [1m117[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/b08f0af.css[39m[22m   12.2 KiB     [1m116, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/b0ca6f4.css[39m[22m   2.82 KiB      [1m88, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/specs-at-a-glance
+                                          [1m[32mcss/b82310b.css[39m[22m   2.62 KiB      [1m65, 85[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/carousel, components/product-slider
+                                          [1m[32mcss/bb3825c.css[39m[22m  904 bytes         [1m123[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/bfc179a.css[39m[22m   5.55 KiB         [1m122[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/c00c062.css[39m[22m   1.08 KiB          [1m62[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/banner-p-l-p
+                                          [1m[32mcss/c1e1215.css[39m[22m    126 KiB     [1m110, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/c910c3e.css[39m[22m    8.4 KiB     [1m119, 82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/ca62fed.css[39m[22m   1.44 KiB          [1m71[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/f-a-qs
+                                          [1m[32mcss/e504d33.css[39m[22m   7.88 KiB         [1m121[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/e6e8bd1.css[39m[22m   10.7 KiB          [1m91[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/support-grid
+                                          [1m[32mcss/ede6473.css[39m[22m   3.95 KiB          [1m90[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/sticky-banner
+                                          [1m[32mcss/f20dc68.css[39m[22m   7.91 KiB         [1m120[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/f4094c9.css[39m[22m   4.16 KiB          [1m87[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/scrolling-layer
+                                          [1m[32mcss/f55fd54.css[39m[22m   1.41 KiB          [1m74[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/h-t-m-l
+                                          [1m[32mcss/f665364.css[39m[22m   91 bytes          [1m73[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/grid
+                                          [1m[32mcss/fd22183.css[39m[22m  911 bytes          [1m92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/table
+                                               [1m[32md5e303a.js[39m[22m  699 bytes          [1m50[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-search
+                                               [1m[32md79f207.js[39m[22m   6.25 KiB          [1m95[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/u-s-p-banner
+                                               [1m[32mdca23e6.js[39m[22m   2.33 KiB          [1m64[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/call-to-action
+                                               [1m[32me0bdda0.js[39m[22m   1.12 KiB          [1m38[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-message
+                                               [1m[33me204fc2.js[39m[22m    [1m[33m304 KiB[39m[22m          [1m58[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  commons/app
+                                               [1m[32me30ff11.js[39m[22m   24.8 KiB         [1m105[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-ja.js
+                                               [1m[32me5e5faf.js[39m[22m   14.5 KiB          [1m78[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/image-title-tiles
+                                               [1m[32me78adb2.js[39m[22m   13.7 KiB          [1m68[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/duo-hero-banner
+                                               [1m[32me972906.js[39m[22m   12.2 KiB     [1m119, 82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32me99b021.js[39m[22m  258 bytes           [1m8[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-arrow_right
+                                               [1m[32mea1eaa7.js[39m[22m  893 bytes          [1m84[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/product-card
+                                               [1m[32meba4809.js[39m[22m  604 bytes          [1m49[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-safety
+                                               [1m[32meca35da.js[39m[22m   2.55 KiB          [1m86[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/salesforce-article
+                                               [1m[32mf2bf426.js[39m[22m  552 bytes          [1m75[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/heading
+                                               [1m[32mf45d2a4.js[39m[22m  794 bytes          [1m83[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/plp-merchandising-cards
+                                               [1m[32mf4dd2ad.js[39m[22m   2.14 KiB          [1m21[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-filter
+                                               [1m[32mf51853f.js[39m[22m   23.5 KiB         [1m101[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-en-US.js
+                                               [1m[32mf5acc54.js[39m[22m   9.29 KiB          [1m82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/page-hero
+                                               [1m[32mf729dfe.js[39m[22m   10.7 KiB         [1m117[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32mf75449a.js[39m[22m   5.13 KiB         [1m132[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                               [1m[32mfc7f31e.js[39m[22m  262 bytes          [1m56[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-tiles
+                                               [1m[32mfe235a8.js[39m[22m  515 bytes          [1m29[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-info_circle
+                                               [1m[32mfe33882.js[39m[22m   1.67 KiB          [1m60[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/alert
+                                               [1m[32mff64326.js[39m[22m   1.14 KiB         [1m127[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                   [1m[32mimg/a-line.ac86923.svg[39m[22m   1.62 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                        [1m[32mimg/bg-end-arrow-left.81eaf7f.svg[39m[22m   1.28 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                       [1m[32mimg/bg-end-arrow-right.29eff5d.svg[39m[22m   1.27 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+[1m[33mimg/bike-registration-confirmation-background.73fea13.jpg[39m[22m   [1m[33m1.08 MiB[39m[22m            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  
+                               [1m[32mimg/bike-white.2148b1f.svg[39m[22m   3.47 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                   [1m[32mimg/c-line.56bee3f.svg[39m[22m   2.27 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                              [1m[32mimg/credit-card.d964543.svg[39m[22m   2.53 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-a-line.cc20a24.svg[39m[22m   1.92 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-c-line.40184da.svg[39m[22m   2.57 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-g-line.6670574.svg[39m[22m    2.7 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-p-line.f3c124c.svg[39m[22m   1.85 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-t-line.8ea9283.svg[39m[22m   1.17 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                               [1m[32mimg/empty_cart.a9cf18c.svg[39m[22m   15.4 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                    [1m[32mimg/error.f6bfce7.svg[39m[22m   9.47 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                   [1m[32mimg/g-line.7621af5.svg[39m[22m   2.41 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                     [1m[32mimg/gear.d075c21.svg[39m[22m   1.66 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                    [1m[32mimg/globe.aafd4bd.svg[39m[22m   5.98 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                [1m[32mimg/layers-2x.8f2c4d1.png[39m[22m   1.23 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                           [1m[32mimg/marker-icon-2x.680f69f.png[39m[22m   2.41 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                              [1m[32mimg/marker-icon.2b3e1fa.png[39m[22m   1.43 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                 [1m[32mimg/material.e12eca3.svg[39m[22m   1.14 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                   [1m[32mimg/p-line.20fe7a8.svg[39m[22m   1.55 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                      [1m[32mimg/product_placeholder.6d9cbdf.svg[39m[22m   1.54 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+ + 2 hidden assets
+Entrypoint [1mapp[39m[22m [1m[33m[big][39m[22m = [1m[32mb634323.js[39m[22m [1m[32me204fc2.js[39m[22m [1m[32mcss/3618ea1.css[39m[22m [1m[32m911ef95.js[39m[22m [1m[32mcss/3370b56.css[39m[22m [1m[32m11069b4.js[39m[22m
+
+[1m[33mWARNING in asset size limit: The following asset(s) exceed the recommended size limit (244 KiB).
+This can impact web performance.
+Assets: 
+  img/bike-registration-confirmation-background.73fea13.jpg (1.08 MiB)
+  11069b4.js (390 KiB)
+  e204fc2.js (304 KiB)
+  911ef95.js (1.75 MiB)
+  b6a331a.js (1.21 MiB)[39m[22m
+
+[1m[33mWARNING in entrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (1000 KiB). This can impact web performance.
+Entrypoints:
+  app (2.59 MiB)
+      b634323.js
+      e204fc2.js
+      css/3618ea1.css
+      911ef95.js
+      css/3370b56.css
+      11069b4.js
+[39m[22m
+
+Hash: [1m2f4e9da0785efef01792[39m[22m
+Version: webpack [1m4.47.0[39m[22m
+Time: [1m70915[39m[22mms
+Built at: 12/01/2026 [1m1:57:09 PM[39m[22m
+                                                    [1mAsset[39m[22m       [1mSize[39m[22m      [1mChunks[39m[22m  [1m[39m[22m                       [1m[39m[22m       [1mChunk Names[39m[22m
+                           [1m[32m../server/modern.manifest.json[39m[22m    212 KiB            [1m[39m[22m  [1m[32m[emitted][39m[22m                     
+                                        [1m[32m05cf89b.modern.js[39m[22m  887 bytes          [1m84[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/product-card
+                                        [1m[32m0677ad2.modern.js[39m[22m  375 bytes          [1m17[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-cross
+                                        [1m[32m068a188.modern.js[39m[22m   1.51 KiB          [1m20[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-error
+                                        [1m[32m0ad3dd7.modern.js[39m[22m  630 bytes          [1m44[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-profile
+                                        [1m[32m0c9a600.modern.js[39m[22m   9.83 KiB          [1m63[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/brompton-lines
+                                        [1m[32m0fb02c9.modern.js[39m[22m    1.7 KiB          [1m16[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-credits
+                                        [1m[33m13c7217.modern.js[39m[22m   [1m[33m1.21 MiB[39m[22m         [1m114[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  
+                                        [1m[32m1634ad7.modern.js[39m[22m  870 bytes          [1m52[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-show_password
+                                        [1m[32m18727e1.modern.js[39m[22m   10.6 KiB         [1m117[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m1d9dac2.modern.js[39m[22m   14.8 KiB          [1m94[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/tall-image-title-tiles
+                                        [1m[32m203d1a2.modern.js[39m[22m  546 bytes          [1m75[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/heading
+                                        [1m[32m228ac37.modern.js[39m[22m    4.9 KiB          [1m85[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/product-slider
+                                        [1m[32m25e951a.modern.js[39m[22m   13.4 KiB          [1m96[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/video-banner
+                                        [1m[32m263b4d7.modern.js[39m[22m  194 bytes          [1m12[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-chevron_left
+                                        [1m[32m26ac554.modern.js[39m[22m   1.02 KiB          [1m42[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-phone
+                                        [1m[32m2894fbb.modern.js[39m[22m  239 bytes          [1m54[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-star
+                                        [1m[32m290efc0.modern.js[39m[22m  606 bytes          [1m34[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-mail
+                                        [1m[32m2919138.modern.js[39m[22m   24.8 KiB         [1m105[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-ja.js
+                                        [1m[32m304c4a8.modern.js[39m[22m   2.81 KiB         [1m124[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m3068bfd.modern.js[39m[22m   9.19 KiB          [1m82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/page-hero
+                                        [1m[32m3093568.modern.js[39m[22m  638 bytes          [1m43[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-plus
+                                        [1m[32m32b1a0a.modern.js[39m[22m   81.1 KiB     [1m110, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m3458d83.modern.js[39m[22m   39.5 KiB     [1m112, 84[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m38948e3.modern.js[39m[22m   13.5 KiB          [1m68[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/duo-hero-banner
+                                        [1m[32m39aaf29.modern.js[39m[22m   1.86 KiB          [1m73[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/grid
+                                        [1m[32m3eb2127.modern.js[39m[22m  415 bytes          [1m36[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-marker_fill
+                                        [1m[32m415121f.modern.js[39m[22m   8.55 KiB         [1m107[39m[22m  [1m[32m[emitted] [immutable][39m[22m         runtime
+                                        [1m[32m43887f2.modern.js[39m[22m  264 bytes          [1m39[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-minus
+                                        [1m[32m45b4a5e.modern.js[39m[22m  458 bytes          [1m15[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-clock
+                                        [1m[32m467b1a5.modern.js[39m[22m  126 bytes          [1m97[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-empty_cart-svg
+                                        [1m[32m470d364.modern.js[39m[22m   1.44 KiB           [1m4[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-add_to_cart
+                                        [1m[32m4bd12f1.modern.js[39m[22m   6.75 KiB          [1m72[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/gallery
+                                        [1m[32m4d58113.modern.js[39m[22m  604 bytes          [1m49[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-safety
+                                        [1m[32m533a1bd.modern.js[39m[22m   26.6 KiB     [1m116, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m5675587.modern.js[39m[22m   5.91 KiB          [1m87[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/scrolling-layer
+                                        [1m[32m58603ae.modern.js[39m[22m     19 KiB  [1m70, 59, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/explore-lines
+                                        [1m[32m5b66776.modern.js[39m[22m   1.83 KiB          [1m33[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-logout
+                                        [1m[32m5c0470b.modern.js[39m[22m   1.49 KiB          [1m92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/table
+                                        [1m[32m5eaa1df.modern.js[39m[22m   10.4 KiB          [1m66[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/checkerboard
+                                        [1m[32m605fc03.modern.js[39m[22m   1.97 KiB          [1m46[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-question_mark
+                                        [1m[32m61a4fe2.modern.js[39m[22m  321 bytes         [1m128[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m61c166d.modern.js[39m[22m   2.14 KiB          [1m21[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-filter
+                                        [1m[32m651186c.modern.js[39m[22m  255 bytes           [1m7[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-arrow_left
+                                        [1m[32m65662e9.modern.js[39m[22m  192 bytes          [1m11[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-chevron_down
+                                        [1m[32m6663faa.modern.js[39m[22m   20.8 KiB         [1m115[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m66d0006.modern.js[39m[22m   5.64 KiB      [1m88, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/specs-at-a-glance
+                                        [1m[32m6749e0b.modern.js[39m[22m  426 bytes          [1m51[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-shipping
+                                        [1m[32m6757dde.modern.js[39m[22m   20.1 KiB         [1m106[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-nl.js
+                                        [1m[32m6d8da9b.modern.js[39m[22m  194 bytes          [1m14[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-chevron_up
+                                        [1m[32m6fa63a8.modern.js[39m[22m  262 bytes          [1m56[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-tiles
+                                        [1m[32m6fd4e5d.modern.js[39m[22m  532 bytes          [1m80[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/list
+                                        [1m[32m70248f3.modern.js[39m[22m  403 bytes          [1m30[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-info_shield
+                                        [1m[33m70ecab8.modern.js[39m[22m    [1m[33m268 KiB[39m[22m          [1m58[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  commons/app
+                                        [1m[32m71b913e.modern.js[39m[22m  969 bytes          [1m19[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-empty_cart
+                                        [1m[32m7966172.modern.js[39m[22m   23.1 KiB         [1m103[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-fr.js
+                                        [1m[32m79e640b.modern.js[39m[22m   1.06 KiB          [1m18[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-drag
+                                        [1m[32m7c4dfb2.modern.js[39m[22m   15.6 KiB      [1m77, 82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/hero-banner-carousel
+                                        [1m[32m7cb13c6.modern.js[39m[22m   20.9 KiB         [1m104[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-it.js
+                                        [1m[32m80c8f7c.modern.js[39m[22m  520 bytes          [1m79[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/link
+                                        [1m[32m831d062.modern.js[39m[22m   27.9 KiB         [1m122[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m884aeec.modern.js[39m[22m    4.6 KiB          [1m59[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/accordion
+                                        [1m[32m8b309e5.modern.js[39m[22m  735 bytes          [1m37[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-menu
+                                        [1m[32m8f7ee7e.modern.js[39m[22m    9.3 KiB          [1m76[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/hero
+                                        [1m[32m914cf46.modern.js[39m[22m   1.11 KiB         [1m127[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m9290b63.modern.js[39m[22m   96.9 KiB         [1m109[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m9348cc0.modern.js[39m[22m   21.6 KiB         [1m100[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-en-SG.js
+                                        [1m[32m960215d.modern.js[39m[22m   10.7 KiB         [1m120[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m966c154.modern.js[39m[22m   26.8 KiB           [1m1[39m[22m  [1m[32m[emitted] [immutable][39m[22m         vendors/components/carousel/components/gallery/components/hero/components/product-slider
+                                        [1m[32m97932d8.modern.js[39m[22m  526 bytes          [1m40[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-more
+                                        [1m[32m97f7d31.modern.js[39m[22m   1.34 KiB         [1m129[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m986d82d.modern.js[39m[22m  443 bytes          [1m69[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/editorial
+                                        [1m[32m98bb836.modern.js[39m[22m  515 bytes          [1m29[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-info_circle
+                                        [1m[32m9a43b28.modern.js[39m[22m  192 bytes          [1m13[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-chevron_right
+                                        [1m[32m9cad688.modern.js[39m[22m    1.8 KiB          [1m28[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-info
+                                        [1m[32m9ccc957.modern.js[39m[22m   4.57 KiB         [1m125[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32m9e74370.modern.js[39m[22m      8 KiB          [1m81[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/marketing-sign-up
+                                                 [1m[32mLICENSES[39m[22m   3.71 KiB            [1m[39m[22m  [1m[32m[emitted][39m[22m                     
+                                        [1m[32ma04d862.modern.js[39m[22m   1.65 KiB          [1m60[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/alert
+                                        [1m[32ma2533f8.modern.js[39m[22m   2.77 KiB          [1m26[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-home
+                                        [1m[32ma2829e6.modern.js[39m[22m  256 bytes           [1m9[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-arrow_top
+                                        [1m[32ma2897d0.modern.js[39m[22m  752 bytes          [1m83[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/plp-merchandising-cards
+                                        [1m[32ma3d9e35.modern.js[39m[22m  699 bytes          [1m50[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-search
+                                        [1m[32ma3f96c1.modern.js[39m[22m  498 bytes          [1m10[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-check
+                                        [1m[32ma784151.modern.js[39m[22m   4.51 KiB          [1m65[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/carousel
+                                        [1m[32ma7caf7f.modern.js[39m[22m   23.6 KiB          [1m99[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-de.js
+                                        [1m[32mabdc9fd.modern.js[39m[22m   2.76 KiB          [1m35[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-marker
+                                        [1m[32mad8065d.modern.js[39m[22m   1.24 KiB          [1m48[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-rewards
+                                        [1m[32mb00109f.modern.js[39m[22m   4.33 KiB          [1m61[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/banner
+                                        [1m[32mb18b004.modern.js[39m[22m    2.2 KiB          [1m22[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-filter2
+                                        [1m[32mb2cba1d.modern.js[39m[22m   94.3 KiB           [1m0[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32mb43b455.modern.js[39m[22m   5.13 KiB         [1m130[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32mb4bac8d.modern.js[39m[22m   2.31 KiB          [1m64[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/call-to-action
+                                        [1m[32mb5a36d2.modern.js[39m[22m   13.6 KiB         [1m113[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32mb66e9be.modern.js[39m[22m  606 bytes           [1m3[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-account
+                                        [1m[32mbc2c85e.modern.js[39m[22m   12.1 KiB           [1m2[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32mbcf0a49.modern.js[39m[22m  898 bytes          [1m47[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-return
+                                        [1m[33mbe20fc9.modern.js[39m[22m   [1m[33m1.73 MiB[39m[22m         [1m108[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  vendors/app
+                                        [1m[32mbfe5b81.modern.js[39m[22m   2.08 KiB          [1m55[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-store
+                                        [1m[32mc0cb529.modern.js[39m[22m   4.07 KiB         [1m123[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[33mc361616.modern.js[39m[22m    [1m[33m324 KiB[39m[22m          [1m57[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  app
+                                        [1m[32mc6d1598.modern.js[39m[22m  258 bytes           [1m8[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-arrow_right
+                                        [1m[32mc7b1c41.modern.js[39m[22m   10.8 KiB         [1m118[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32mcd0be6d.modern.js[39m[22m  906 bytes          [1m53[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-sort
+                                        [1m[32mceeab20.modern.js[39m[22m   4.24 KiB          [1m62[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/banner-p-l-p
+                                          [1m[32mcss/0436676.css[39m[22m   10.9 KiB          [1m63[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/brompton-lines
+                                          [1m[32mcss/0e1448d.css[39m[22m   5.52 KiB         [1m113[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/0f78bb3.css[39m[22m   4.08 KiB          [1m66[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/checkerboard
+                                          [1m[32mcss/1831db5.css[39m[22m   3.56 KiB          [1m93[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/tabs
+                                          [1m[32mcss/1b2fb3a.css[39m[22m   2.37 KiB          [1m89[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/steps
+                                          [1m[32mcss/1f14a8b.css[39m[22m   2.72 KiB          [1m59[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/accordion
+                                          [1m[32mcss/1f3ead4.css[39m[22m   14.7 KiB         [1m114[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/21ae997.css[39m[22m   5.73 KiB          [1m82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/page-hero
+                                          [1m[32mcss/2858726.css[39m[22m   5.29 KiB          [1m61[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/banner
+                                          [1m[32mcss/2d9d002.css[39m[22m   93 bytes          [1m83[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/plp-merchandising-cards
+                                          [1m[32mcss/3370b56.css[39m[22m   90.1 KiB          [1m57[39m[22m  [1m[32m[emitted] [immutable][39m[22m         app
+                                          [1m[32mcss/3618ea1.css[39m[22m   66.8 KiB         [1m108[39m[22m  [1m[32m[emitted] [immutable][39m[22m         vendors/app
+                                          [1m[32mcss/44561e2.css[39m[22m   7.58 KiB  [1m70, 59, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/explore-lines
+                                          [1m[32mcss/4720b76.css[39m[22m   31.9 KiB     [1m112, 84[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/48b2c5d.css[39m[22m     13 KiB           [1m2[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/58fabc9.css[39m[22m   13.1 KiB      [1m77, 82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/hero-banner-carousel
+                                          [1m[32mcss/58fcc45.css[39m[22m   1.88 KiB          [1m72[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/gallery
+                                          [1m[32mcss/594e613.css[39m[22m   1.84 KiB         [1m126[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/5ac09a2.css[39m[22m   1.75 KiB         [1m124[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/61370db.css[39m[22m   6.99 KiB          [1m76[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/hero
+                                          [1m[32mcss/62ef762.css[39m[22m   28.7 KiB         [1m111[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/67643d7.css[39m[22m   26.3 KiB          [1m94[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/tall-image-title-tiles
+                                          [1m[32mcss/6cf8c7b.css[39m[22m   26.4 KiB          [1m78[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/image-title-tiles
+                                          [1m[32mcss/6ed2fe7.css[39m[22m   7.75 KiB          [1m68[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/duo-hero-banner
+                                          [1m[32mcss/72286bb.css[39m[22m   1.36 KiB     [1m60, 115[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/alert
+                                          [1m[32mcss/76a901d.css[39m[22m   55.5 KiB         [1m109[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/78fd95e.css[39m[22m   10.5 KiB          [1m67[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/checkerboard-vertical
+                                          [1m[32mcss/828b452.css[39m[22m   2.79 KiB          [1m81[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/marketing-sign-up
+                                          [1m[32mcss/867edab.css[39m[22m    7.5 KiB          [1m96[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/video-banner
+                                          [1m[32mcss/8ac075a.css[39m[22m   6.69 KiB         [1m118[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/8e6a5b6.css[39m[22m   3.29 KiB          [1m64[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/call-to-action
+                                          [1m[32mcss/8ffa070.css[39m[22m   2.47 KiB          [1m95[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/u-s-p-banner
+                                          [1m[32mcss/9500ef5.css[39m[22m   2.38 KiB         [1m125[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/9a85663.css[39m[22m  308 bytes          [1m86[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/salesforce-article
+                                          [1m[32mcss/ad860ed.css[39m[22m   3.32 KiB         [1m117[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/b08f0af.css[39m[22m   12.2 KiB     [1m116, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/b0ca6f4.css[39m[22m   2.82 KiB      [1m88, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/specs-at-a-glance
+                                          [1m[32mcss/b82310b.css[39m[22m   2.62 KiB      [1m65, 85[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/carousel, components/product-slider
+                                          [1m[32mcss/bb3825c.css[39m[22m  904 bytes         [1m123[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/bfc179a.css[39m[22m   5.55 KiB         [1m122[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/c00c062.css[39m[22m   1.08 KiB          [1m62[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/banner-p-l-p
+                                          [1m[32mcss/c1e1215.css[39m[22m    126 KiB     [1m110, 92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/c910c3e.css[39m[22m    8.4 KiB     [1m119, 82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/ca62fed.css[39m[22m   1.44 KiB          [1m71[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/f-a-qs
+                                          [1m[32mcss/e504d33.css[39m[22m   7.88 KiB         [1m121[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/e6e8bd1.css[39m[22m   10.7 KiB          [1m91[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/support-grid
+                                          [1m[32mcss/ede6473.css[39m[22m   3.95 KiB          [1m90[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/sticky-banner
+                                          [1m[32mcss/f20dc68.css[39m[22m   7.91 KiB         [1m120[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                          [1m[32mcss/f4094c9.css[39m[22m   4.16 KiB          [1m87[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/scrolling-layer
+                                          [1m[32mcss/f55fd54.css[39m[22m   1.41 KiB          [1m74[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/h-t-m-l
+                                          [1m[32mcss/f665364.css[39m[22m   91 bytes          [1m73[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/grid
+                                          [1m[32mcss/fd22183.css[39m[22m  911 bytes          [1m92[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/table
+                                        [1m[32md2003a0.modern.js[39m[22m   7.85 KiB          [1m91[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/support-grid
+                                        [1m[32md223f42.modern.js[39m[22m  384 bytes          [1m45[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-profile_fill
+                                        [1m[32md34186a.modern.js[39m[22m     14 KiB          [1m78[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/image-title-tiles
+                                        [1m[32md47f374.modern.js[39m[22m   2.68 KiB          [1m27[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-home_fill
+                                        [1m[32md490244.modern.js[39m[22m   5.48 KiB          [1m90[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/sticky-banner
+                                        [1m[32md65c591.modern.js[39m[22m   4.35 KiB          [1m93[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/tabs
+                                        [1m[32md85380b.modern.js[39m[22m   7.43 KiB         [1m126[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32mdced74e.modern.js[39m[22m   12.1 KiB     [1m119, 82[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32mdec5509.modern.js[39m[22m   2.33 KiB          [1m86[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/salesforce-article
+                                        [1m[32mdf9ea6e.modern.js[39m[22m   21.6 KiB         [1m101[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-en-US.js
+                                        [1m[32me0ea5d7.modern.js[39m[22m   5.11 KiB          [1m71[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/f-a-qs
+                                        [1m[32me14b5e5.modern.js[39m[22m  531 bytes          [1m25[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-heart_fill
+                                        [1m[32me18b398.modern.js[39m[22m     15 KiB          [1m67[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/checkerboard-vertical
+                                        [1m[32me1b8e02.modern.js[39m[22m  257 bytes           [1m6[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-arrow_down
+                                        [1m[32me2abef3.modern.js[39m[22m   1.26 KiB          [1m23[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-gift
+                                        [1m[32me363afa.modern.js[39m[22m  207 bytes          [1m31[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-list
+                                        [1m[32me48e7df.modern.js[39m[22m  121 bytes          [1m98[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-error-svg
+                                        [1m[32me6c86bd.modern.js[39m[22m     66 KiB         [1m111[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32me74b891.modern.js[39m[22m  916 bytes           [1m5[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-added_to_cart
+                                        [1m[32me8ebbf3.modern.js[39m[22m   22.8 KiB         [1m102[39m[22m  [1m[32m[emitted] [immutable][39m[22m         lang-es.js
+                                        [1m[32meac7bd3.modern.js[39m[22m   13.4 KiB          [1m74[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/h-t-m-l
+                                        [1m[32mec1ff94.modern.js[39m[22m   2.95 KiB          [1m89[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/steps
+                                        [1m[32mefa46c3.modern.js[39m[22m   1.12 KiB          [1m38[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-message
+                                        [1m[32mf40de15.modern.js[39m[22m  843 bytes          [1m41[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-newsletter
+                                        [1m[32mf5275ac.modern.js[39m[22m   27.3 KiB         [1m121[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                        [1m[32mfa7be06.modern.js[39m[22m  871 bytes          [1m24[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-heart
+                                        [1m[32mfc14e7c.modern.js[39m[22m   2.32 KiB          [1m32[39m[22m  [1m[32m[emitted] [immutable][39m[22m         icon-login
+                                        [1m[32mfc86399.modern.js[39m[22m   5.78 KiB          [1m95[39m[22m  [1m[32m[emitted] [immutable][39m[22m         components/u-s-p-banner
+                                   [1m[32mimg/a-line.ac86923.svg[39m[22m   1.62 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                        [1m[32mimg/bg-end-arrow-left.81eaf7f.svg[39m[22m   1.28 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                       [1m[32mimg/bg-end-arrow-right.29eff5d.svg[39m[22m   1.27 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+[1m[33mimg/bike-registration-confirmation-background.73fea13.jpg[39m[22m   [1m[33m1.08 MiB[39m[22m            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m  [1m[33m[big][39m[22m  
+                               [1m[32mimg/bike-white.2148b1f.svg[39m[22m   3.47 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                   [1m[32mimg/c-line.56bee3f.svg[39m[22m   2.27 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                              [1m[32mimg/credit-card.d964543.svg[39m[22m   2.53 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-a-line.cc20a24.svg[39m[22m   1.92 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-c-line.40184da.svg[39m[22m   2.57 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-g-line.6670574.svg[39m[22m    2.7 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-p-line.f3c124c.svg[39m[22m   1.85 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                          [1m[32mimg/electric-t-line.8ea9283.svg[39m[22m   1.17 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                               [1m[32mimg/empty_cart.a9cf18c.svg[39m[22m   15.4 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                    [1m[32mimg/error.f6bfce7.svg[39m[22m   9.47 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                   [1m[32mimg/g-line.7621af5.svg[39m[22m   2.41 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                     [1m[32mimg/gear.d075c21.svg[39m[22m   1.66 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                    [1m[32mimg/globe.aafd4bd.svg[39m[22m   5.98 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                [1m[32mimg/layers-2x.8f2c4d1.png[39m[22m   1.23 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                           [1m[32mimg/marker-icon-2x.680f69f.png[39m[22m   2.41 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                              [1m[32mimg/marker-icon.2b3e1fa.png[39m[22m   1.43 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                 [1m[32mimg/material.e12eca3.svg[39m[22m   1.14 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                                   [1m[32mimg/p-line.20fe7a8.svg[39m[22m   1.55 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+                      [1m[32mimg/product_placeholder.6d9cbdf.svg[39m[22m   1.54 KiB            [1m[39m[22m  [1m[32m[emitted] [immutable][39m[22m         
+ + 2 hidden assets
+Entrypoint [1mapp[39m[22m [1m[33m[big][39m[22m = [1m[32m415121f.modern.js[39m[22m [1m[32m70ecab8.modern.js[39m[22m [1m[32mcss/3618ea1.css[39m[22m [1m[32mbe20fc9.modern.js[39m[22m [1m[32mcss/3370b56.css[39m[22m [1m[32mc361616.modern.js[39m[22m
+
+[1m[33mWARNING in asset size limit: The following asset(s) exceed the recommended size limit (244 KiB).
+This can impact web performance.
+Assets: 
+  img/bike-registration-confirmation-background.73fea13.jpg (1.08 MiB)
+  c361616.modern.js (324 KiB)
+  70ecab8.modern.js (268 KiB)
+  be20fc9.modern.js (1.73 MiB)
+  13c7217.modern.js (1.21 MiB)[39m[22m
+
+[1m[33mWARNING in entrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (1000 KiB). This can impact web performance.
+Entrypoints:
+  app (2.47 MiB)
+      415121f.modern.js
+      70ecab8.modern.js
+      css/3618ea1.css
+      be20fc9.modern.js
+      css/3370b56.css
+      c361616.modern.js
+[39m[22m
+
+Hash: [1m8be9132b1e93dffbf2ed[39m[22m
+Version: webpack [1m4.47.0[39m[22m
+Time: [1m28537[39m[22mms
+Built at: 12/01/2026 [1m1:57:37 PM[39m[22m
+                                [1mAsset[39m[22m       [1mSize[39m[22m      [1mChunks[39m[22m  [1m[39m[22m           [1m[39m[22m[1mChunk Names[39m[22m
+                               [1m[32m103.js[39m[22m    289 KiB     [1m103, 88[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m104.js[39m[22m    268 KiB         [1m104[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m105.js[39m[22m    186 KiB         [1m105[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m106.js[39m[22m    163 KiB     [1m106, 80[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m107.js[39m[22m   50.6 KiB         [1m107[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m108.js[39m[22m   37.2 KiB         [1m108[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m109.js[39m[22m   70.7 KiB     [1m109, 88[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m110.js[39m[22m   27.9 KiB         [1m110[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m111.js[39m[22m   32.7 KiB     [1m111, 78[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m112.js[39m[22m   22.6 KiB         [1m112[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m113.js[39m[22m   43.6 KiB         [1m113[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m114.js[39m[22m   12.3 KiB         [1m114[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m115.js[39m[22m   10.2 KiB         [1m115[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m116.js[39m[22m   13.3 KiB         [1m116[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m117.js[39m[22m   17.2 KiB         [1m117[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m118.js[39m[22m   3.69 KiB         [1m118[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m119.js[39m[22m    2.1 KiB         [1m119[39m[22m  [1m[32m[emitted][39m[22m  
+                               [1m[32m120.js[39m[22m   3.71 KiB         [1m120[39m[22m  [1m[32m[emitted][39m[22m  
+              [1m[32mcomponents/accordion.js[39m[22m     17 KiB          [1m55[39m[22m  [1m[32m[emitted][39m[22m  components/accordion
+                  [1m[32mcomponents/alert.js[39m[22m   8.48 KiB          [1m56[39m[22m  [1m[32m[emitted][39m[22m  components/alert
+           [1m[32mcomponents/banner-p-l-p.js[39m[22m   13.8 KiB          [1m58[39m[22m  [1m[32m[emitted][39m[22m  components/banner-p-l-p
+                 [1m[32mcomponents/banner.js[39m[22m   15.5 KiB          [1m57[39m[22m  [1m[32m[emitted][39m[22m  components/banner
+         [1m[32mcomponents/brompton-lines.js[39m[22m   33.2 KiB          [1m59[39m[22m  [1m[32m[emitted][39m[22m  components/brompton-lines
+         [1m[32mcomponents/call-to-action.js[39m[22m   9.49 KiB          [1m60[39m[22m  [1m[32m[emitted][39m[22m  components/call-to-action
+               [1m[32mcomponents/carousel.js[39m[22m   18.9 KiB          [1m61[39m[22m  [1m[32m[emitted][39m[22m  components/carousel
+  [1m[32mcomponents/checkerboard-vertical.js[39m[22m   46.2 KiB          [1m63[39m[22m  [1m[32m[emitted][39m[22m  components/checkerboard-vertical
+           [1m[32mcomponents/checkerboard.js[39m[22m   35.6 KiB          [1m62[39m[22m  [1m[32m[emitted][39m[22m  components/checkerboard
+        [1m[32mcomponents/duo-hero-banner.js[39m[22m   34.8 KiB          [1m64[39m[22m  [1m[32m[emitted][39m[22m  components/duo-hero-banner
+              [1m[32mcomponents/editorial.js[39m[22m   2.37 KiB          [1m65[39m[22m  [1m[32m[emitted][39m[22m  components/editorial
+          [1m[32mcomponents/explore-lines.js[39m[22m     60 KiB  [1m66, 55, 88[39m[22m  [1m[32m[emitted][39m[22m  components/explore-lines
+                 [1m[32mcomponents/f-a-qs.js[39m[22m   19.6 KiB          [1m67[39m[22m  [1m[32m[emitted][39m[22m  components/f-a-qs
+                [1m[32mcomponents/gallery.js[39m[22m   15.9 KiB          [1m68[39m[22m  [1m[32m[emitted][39m[22m  components/gallery
+                   [1m[32mcomponents/grid.js[39m[22m   7.86 KiB          [1m69[39m[22m  [1m[32m[emitted][39m[22m  components/grid
+                [1m[32mcomponents/h-t-m-l.js[39m[22m   71.1 KiB          [1m70[39m[22m  [1m[32m[emitted][39m[22m  components/h-t-m-l
+                [1m[32mcomponents/heading.js[39m[22m   2.67 KiB          [1m71[39m[22m  [1m[32m[emitted][39m[22m  components/heading
+   [1m[32mcomponents/hero-banner-carousel.js[39m[22m     45 KiB      [1m73, 78[39m[22m  [1m[32m[emitted][39m[22m  components/hero-banner-carousel
+                   [1m[32mcomponents/hero.js[39m[22m   32.4 KiB          [1m72[39m[22m  [1m[32m[emitted][39m[22m  components/hero
+      [1m[32mcomponents/image-title-tiles.js[39m[22m     46 KiB          [1m74[39m[22m  [1m[32m[emitted][39m[22m  components/image-title-tiles
+                   [1m[32mcomponents/link.js[39m[22m   2.65 KiB          [1m75[39m[22m  [1m[32m[emitted][39m[22m  components/link
+                   [1m[32mcomponents/list.js[39m[22m   2.58 KiB          [1m76[39m[22m  [1m[32m[emitted][39m[22m  components/list
+      [1m[32mcomponents/marketing-sign-up.js[39m[22m   19.2 KiB          [1m77[39m[22m  [1m[32m[emitted][39m[22m  components/marketing-sign-up
+              [1m[32mcomponents/page-hero.js[39m[22m   22.5 KiB          [1m78[39m[22m  [1m[32m[emitted][39m[22m  components/page-hero
+[1m[32mcomponents/plp-merchandising-cards.js[39m[22m   6.81 KiB          [1m79[39m[22m  [1m[32m[emitted][39m[22m  components/plp-merchandising-cards
+           [1m[32mcomponents/product-card.js[39m[22m   42.6 KiB          [1m80[39m[22m  [1m[32m[emitted][39m[22m  components/product-card
+         [1m[32mcomponents/product-slider.js[39m[22m     59 KiB          [1m81[39m[22m  [1m[32m[emitted][39m[22m  components/product-slider
+     [1m[32mcomponents/salesforce-article.js[39m[22m   11.6 KiB          [1m82[39m[22m  [1m[32m[emitted][39m[22m  components/salesforce-article
+        [1m[32mcomponents/scrolling-layer.js[39m[22m   17.5 KiB          [1m83[39m[22m  [1m[32m[emitted][39m[22m  components/scrolling-layer
+      [1m[32mcomponents/specs-at-a-glance.js[39m[22m   24.4 KiB      [1m84, 88[39m[22m  [1m[32m[emitted][39m[22m  components/specs-at-a-glance
+                  [1m[32mcomponents/steps.js[39m[22m   11.9 KiB          [1m85[39m[22m  [1m[32m[emitted][39m[22m  components/steps
+          [1m[32mcomponents/sticky-banner.js[39m[22m   17.3 KiB          [1m86[39m[22m  [1m[32m[emitted][39m[22m  components/sticky-banner
+           [1m[32mcomponents/support-grid.js[39m[22m   29.3 KiB          [1m87[39m[22m  [1m[32m[emitted][39m[22m  components/support-grid
+                  [1m[32mcomponents/table.js[39m[22m   9.42 KiB          [1m88[39m[22m  [1m[32m[emitted][39m[22m  components/table
+                   [1m[32mcomponents/tabs.js[39m[22m   18.4 KiB          [1m89[39m[22m  [1m[32m[emitted][39m[22m  components/tabs
+ [1m[32mcomponents/tall-image-title-tiles.js[39m[22m   47.3 KiB          [1m90[39m[22m  [1m[32m[emitted][39m[22m  components/tall-image-title-tiles
+           [1m[32mcomponents/u-s-p-banner.js[39m[22m   18.2 KiB          [1m91[39m[22m  [1m[32m[emitted][39m[22m  components/u-s-p-banner
+           [1m[32mcomponents/video-banner.js[39m[22m   33.8 KiB          [1m92[39m[22m  [1m[32m[emitted][39m[22m  components/video-banner
+                      [1m[32micon-account.js[39m[22m  802 bytes           [1m0[39m[22m  [1m[32m[emitted][39m[22m  icon-account
+                  [1m[32micon-add_to_cart.js[39m[22m   1.63 KiB           [1m1[39m[22m  [1m[32m[emitted][39m[22m  icon-add_to_cart
+                [1m[32micon-added_to_cart.js[39m[22m   1.09 KiB           [1m2[39m[22m  [1m[32m[emitted][39m[22m  icon-added_to_cart
+                   [1m[32micon-arrow_down.js[39m[22m  457 bytes           [1m3[39m[22m  [1m[32m[emitted][39m[22m  icon-arrow_down
+                   [1m[32micon-arrow_left.js[39m[22m  455 bytes           [1m4[39m[22m  [1m[32m[emitted][39m[22m  icon-arrow_left
+                  [1m[32micon-arrow_right.js[39m[22m  459 bytes           [1m5[39m[22m  [1m[32m[emitted][39m[22m  icon-arrow_right
+                    [1m[32micon-arrow_top.js[39m[22m  455 bytes           [1m6[39m[22m  [1m[32m[emitted][39m[22m  icon-arrow_top
+                        [1m[32micon-check.js[39m[22m  712 bytes           [1m7[39m[22m  [1m[32m[emitted][39m[22m  icon-check
+                 [1m[32micon-chevron_down.js[39m[22m  392 bytes           [1m8[39m[22m  [1m[32m[emitted][39m[22m  icon-chevron_down
+                 [1m[32micon-chevron_left.js[39m[22m  394 bytes           [1m9[39m[22m  [1m[32m[emitted][39m[22m  icon-chevron_left
+                [1m[32micon-chevron_right.js[39m[22m  394 bytes          [1m10[39m[22m  [1m[32m[emitted][39m[22m  icon-chevron_right
+                   [1m[32micon-chevron_up.js[39m[22m  393 bytes          [1m11[39m[22m  [1m[32m[emitted][39m[22m  icon-chevron_up
+                        [1m[32micon-clock.js[39m[22m  652 bytes          [1m12[39m[22m  [1m[32m[emitted][39m[22m  icon-clock
+                      [1m[32micon-credits.js[39m[22m   1.89 KiB          [1m13[39m[22m  [1m[32m[emitted][39m[22m  icon-credits
+                        [1m[32micon-cross.js[39m[22m  569 bytes          [1m14[39m[22m  [1m[32m[emitted][39m[22m  icon-cross
+                         [1m[32micon-drag.js[39m[22m   1.25 KiB          [1m15[39m[22m  [1m[32m[emitted][39m[22m  icon-drag
+               [1m[32micon-empty_cart-svg.js[39m[22m  242 bytes          [1m93[39m[22m  [1m[32m[emitted][39m[22m  icon-empty_cart-svg
+                   [1m[32micon-empty_cart.js[39m[22m   1.14 KiB          [1m16[39m[22m  [1m[32m[emitted][39m[22m  icon-empty_cart
+                    [1m[32micon-error-svg.js[39m[22m  232 bytes          [1m94[39m[22m  [1m[32m[emitted][39m[22m  icon-error-svg
+                        [1m[32micon-error.js[39m[22m    1.7 KiB          [1m17[39m[22m  [1m[32m[emitted][39m[22m  icon-error
+                       [1m[32micon-filter.js[39m[22m   2.33 KiB          [1m18[39m[22m  [1m[32m[emitted][39m[22m  icon-filter
+                      [1m[32micon-filter2.js[39m[22m   2.39 KiB          [1m19[39m[22m  [1m[32m[emitted][39m[22m  icon-filter2
+                         [1m[32micon-gift.js[39m[22m   1.45 KiB          [1m20[39m[22m  [1m[32m[emitted][39m[22m  icon-gift
+                        [1m[32micon-heart.js[39m[22m   1.04 KiB          [1m21[39m[22m  [1m[32m[emitted][39m[22m  icon-heart
+                   [1m[32micon-heart_fill.js[39m[22m  730 bytes          [1m22[39m[22m  [1m[32m[emitted][39m[22m  icon-heart_fill
+                         [1m[32micon-home.js[39m[22m   2.96 KiB          [1m23[39m[22m  [1m[32m[emitted][39m[22m  icon-home
+                    [1m[32micon-home_fill.js[39m[22m   2.88 KiB          [1m24[39m[22m  [1m[32m[emitted][39m[22m  icon-home_fill
+                         [1m[32micon-info.js[39m[22m   1.99 KiB          [1m25[39m[22m  [1m[32m[emitted][39m[22m  icon-info
+                  [1m[32micon-info_circle.js[39m[22m  715 bytes          [1m26[39m[22m  [1m[32m[emitted][39m[22m  icon-info_circle
+                  [1m[32micon-info_shield.js[39m[22m  603 bytes          [1m27[39m[22m  [1m[32m[emitted][39m[22m  icon-info_shield
+                         [1m[32micon-list.js[39m[22m  400 bytes          [1m28[39m[22m  [1m[32m[emitted][39m[22m  icon-list
+                        [1m[32micon-login.js[39m[22m   2.51 KiB          [1m29[39m[22m  [1m[32m[emitted][39m[22m  icon-login
+                       [1m[32micon-logout.js[39m[22m   2.03 KiB          [1m30[39m[22m  [1m[32m[emitted][39m[22m  icon-logout
+                         [1m[32micon-mail.js[39m[22m  800 bytes          [1m31[39m[22m  [1m[32m[emitted][39m[22m  icon-mail
+                       [1m[32micon-marker.js[39m[22m   2.96 KiB          [1m32[39m[22m  [1m[32m[emitted][39m[22m  icon-marker
+                  [1m[32micon-marker_fill.js[39m[22m  615 bytes          [1m33[39m[22m  [1m[32m[emitted][39m[22m  icon-marker_fill
+                         [1m[32micon-menu.js[39m[22m  928 bytes          [1m34[39m[22m  [1m[32m[emitted][39m[22m  icon-menu
+                      [1m[32micon-message.js[39m[22m   1.31 KiB          [1m35[39m[22m  [1m[32m[emitted][39m[22m  icon-message
+                        [1m[32micon-minus.js[39m[22m  458 bytes          [1m36[39m[22m  [1m[32m[emitted][39m[22m  icon-minus
+                         [1m[32micon-more.js[39m[22m  719 bytes          [1m37[39m[22m  [1m[32m[emitted][39m[22m  icon-more
+                   [1m[32micon-newsletter.js[39m[22m   1.02 KiB          [1m38[39m[22m  [1m[32m[emitted][39m[22m  icon-newsletter
+                        [1m[32micon-phone.js[39m[22m   1.21 KiB          [1m39[39m[22m  [1m[32m[emitted][39m[22m  icon-phone
+                         [1m[32micon-plus.js[39m[22m  832 bytes          [1m40[39m[22m  [1m[32m[emitted][39m[22m  icon-plus
+                      [1m[32micon-profile.js[39m[22m  826 bytes          [1m41[39m[22m  [1m[32m[emitted][39m[22m  icon-profile
+                 [1m[32micon-profile_fill.js[39m[22m  585 bytes          [1m42[39m[22m  [1m[32m[emitted][39m[22m  icon-profile_fill
+                [1m[32micon-question_mark.js[39m[22m   2.17 KiB          [1m43[39m[22m  [1m[32m[emitted][39m[22m  icon-question_mark
+                       [1m[32micon-return.js[39m[22m   1.07 KiB          [1m44[39m[22m  [1m[32m[emitted][39m[22m  icon-return
+                      [1m[32micon-rewards.js[39m[22m   1.43 KiB          [1m45[39m[22m  [1m[32m[emitted][39m[22m  icon-rewards
+                       [1m[32micon-safety.js[39m[22m  800 bytes          [1m46[39m[22m  [1m[32m[emitted][39m[22m  icon-safety
+                       [1m[32micon-search.js[39m[22m  894 bytes          [1m47[39m[22m  [1m[32m[emitted][39m[22m  icon-search
+                     [1m[32micon-shipping.js[39m[22m  623 bytes          [1m48[39m[22m  [1m[32m[emitted][39m[22m  icon-shipping
+                [1m[32micon-show_password.js[39m[22m   1.05 KiB          [1m49[39m[22m  [1m[32m[emitted][39m[22m  icon-show_password
+                         [1m[32micon-sort.js[39m[22m   1.07 KiB          [1m50[39m[22m  [1m[32m[emitted][39m[22m  icon-sort
+                         [1m[32micon-star.js[39m[22m  432 bytes          [1m51[39m[22m  [1m[32m[emitted][39m[22m  icon-star
+                        [1m[32micon-store.js[39m[22m   2.27 KiB          [1m52[39m[22m  [1m[32m[emitted][39m[22m  icon-store
+                        [1m[32micon-tiles.js[39m[22m  456 bytes          [1m53[39m[22m  [1m[32m[emitted][39m[22m  icon-tiles
+                        [1m[32mlang-de.js.js[39m[22m   26.2 KiB          [1m95[39m[22m  [1m[32m[emitted][39m[22m  lang-de.js
+                     [1m[32mlang-en-SG.js.js[39m[22m   24.2 KiB          [1m96[39m[22m  [1m[32m[emitted][39m[22m  lang-en-SG.js
+                     [1m[32mlang-en-US.js.js[39m[22m   24.2 KiB          [1m97[39m[22m  [1m[32m[emitted][39m[22m  lang-en-US.js
+                        [1m[32mlang-es.js.js[39m[22m   25.2 KiB          [1m98[39m[22m  [1m[32m[emitted][39m[22m  lang-es.js
+                        [1m[32mlang-fr.js.js[39m[22m   25.5 KiB          [1m99[39m[22m  [1m[32m[emitted][39m[22m  lang-fr.js
+                        [1m[32mlang-it.js.js[39m[22m   23.2 KiB         [1m100[39m[22m  [1m[32m[emitted][39m[22m  lang-it.js
+                        [1m[32mlang-ja.js.js[39m[22m   27.4 KiB         [1m101[39m[22m  [1m[32m[emitted][39m[22m  lang-ja.js
+                        [1m[32mlang-nl.js.js[39m[22m   22.4 KiB         [1m102[39m[22m  [1m[32m[emitted][39m[22m  lang-nl.js
+                            [1m[32mserver.js[39m[22m    1.5 MiB          [1m54[39m[22m  [1m[32m[emitted][39m[22m  app
+                 [1m[32mserver.manifest.json[39m[22m   11.4 KiB            [1m[39m[22m  [1m[32m[emitted][39m[22m  
+ + 121 hidden assets
+Entrypoint [1mapp[39m[22m = [1m[32mserver.js[39m[22m [1m[32mserver.js.map[39m[22m
+
+[1m[33mWARNING in ./components/brompton/molecules/ProductTechSpecs/ProductTechSpecs.vue?vue&type=style&index=0&id=7717500e&prod&lang=scss&scoped=true (./node_modules/css-loader/dist/cjs.js??ref--8-oneOf-1-0!./node_modules/vue-loader/lib/loaders/stylePostLoader.js!./node_modules/postcss-loader/dist/cjs.js??ref--8-oneOf-1-1!./node_modules/sass-loader/dist/cjs.js??ref--8-oneOf-1-2!./node_modules/sass-resources-loader/lib/loader.js??ref--8-oneOf-1-3!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./components/brompton/molecules/ProductTechSpecs/ProductTechSpecs.vue?vue&type=style&index=0&id=7717500e&prod&lang=scss&scoped=true)
+Module Warning (from ./node_modules/postcss-loader/dist/cjs.js):
+Warning
+
+(1:1185) autoprefixer: start value has mixed support, consider using flex-start instead
+ @ ./components/brompton/molecules/ProductTechSpecs/ProductTechSpecs.vue?vue&type=style&index=0&id=7717500e&prod&lang=scss&scoped=true 1:0-731 1:0-731
+ @ ./components/brompton/molecules/ProductTechSpecs/ProductTechSpecs.vue
+ @ ./components/brompton/molecules/ProductTechSpecs/index.ts
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/Product/Product.vue?vue&type=script&lang=ts
+ @ ./pages/Product/Product.vue?vue&type=script&lang=ts
+ @ ./pages/Product/Product.vue
+ @ ./.nuxt/router.js
+ @ ./.nuxt/index.js
+ @ ./.nuxt/server.js
+ @ multi ./node_modules/@nuxt/components/lib/installComponents.js ./.nuxt/composition-api/register.js ./.nuxt/server.js[39m[22m
+
+[1m[33mWARNING in ./components/brompton/organisms/BikeCard/BikeCard.vue?vue&type=style&index=0&id=0c8c9b2c&prod&lang=scss&scoped=true (./node_modules/css-loader/dist/cjs.js??ref--8-oneOf-1-0!./node_modules/vue-loader/lib/loaders/stylePostLoader.js!./node_modules/postcss-loader/dist/cjs.js??ref--8-oneOf-1-1!./node_modules/sass-loader/dist/cjs.js??ref--8-oneOf-1-2!./node_modules/sass-resources-loader/lib/loader.js??ref--8-oneOf-1-3!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./components/brompton/organisms/BikeCard/BikeCard.vue?vue&type=style&index=0&id=0c8c9b2c&prod&lang=scss&scoped=true)
+Module Warning (from ./node_modules/postcss-loader/dist/cjs.js):
+Warning
+
+(1:1566) autoprefixer: end value has mixed support, consider using flex-end instead
+ @ ./components/brompton/organisms/BikeCard/BikeCard.vue?vue&type=style&index=0&id=0c8c9b2c&prod&lang=scss&scoped=true 1:0-723 1:0-723
+ @ ./components/brompton/organisms/BikeCard/BikeCard.vue
+ @ ./components/brompton/organisms/BikeCard/index.ts
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/MyAccount.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount.vue
+ @ ./.nuxt/router.js
+ @ ./.nuxt/index.js
+ @ ./.nuxt/server.js
+ @ multi ./node_modules/@nuxt/components/lib/installComponents.js ./.nuxt/composition-api/register.js ./.nuxt/server.js[39m[22m
+
+[1m[33mWARNING in ./components/brompton/organisms/BikeCard/BikeCard.vue?vue&type=style&index=0&id=0c8c9b2c&prod&lang=scss&scoped=true (./node_modules/css-loader/dist/cjs.js??ref--8-oneOf-1-0!./node_modules/vue-loader/lib/loaders/stylePostLoader.js!./node_modules/postcss-loader/dist/cjs.js??ref--8-oneOf-1-1!./node_modules/sass-loader/dist/cjs.js??ref--8-oneOf-1-2!./node_modules/sass-resources-loader/lib/loader.js??ref--8-oneOf-1-3!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./components/brompton/organisms/BikeCard/BikeCard.vue?vue&type=style&index=0&id=0c8c9b2c&prod&lang=scss&scoped=true)
+Module Warning (from ./node_modules/postcss-loader/dist/cjs.js):
+Warning
+
+(1:1582) autoprefixer: end value has mixed support, consider using flex-end instead
+ @ ./components/brompton/organisms/BikeCard/BikeCard.vue?vue&type=style&index=0&id=0c8c9b2c&prod&lang=scss&scoped=true 1:0-723 1:0-723
+ @ ./components/brompton/organisms/BikeCard/BikeCard.vue
+ @ ./components/brompton/organisms/BikeCard/index.ts
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/MyAccount.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount.vue
+ @ ./.nuxt/router.js
+ @ ./.nuxt/index.js
+ @ ./.nuxt/server.js
+ @ multi ./node_modules/@nuxt/components/lib/installComponents.js ./.nuxt/composition-api/register.js ./.nuxt/server.js[39m[22m
+
+[1m[33mWARNING in ./components/cms/layout/HeaderMenu/HeaderMenu.vue?vue&type=style&index=0&id=6bb5747e&prod&lang=scss&scoped=true (./node_modules/css-loader/dist/cjs.js??ref--8-oneOf-1-0!./node_modules/vue-loader/lib/loaders/stylePostLoader.js!./node_modules/postcss-loader/dist/cjs.js??ref--8-oneOf-1-1!./node_modules/sass-loader/dist/cjs.js??ref--8-oneOf-1-2!./node_modules/sass-resources-loader/lib/loader.js??ref--8-oneOf-1-3!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./components/cms/layout/HeaderMenu/HeaderMenu.vue?vue&type=style&index=0&id=6bb5747e&prod&lang=scss&scoped=true)
+Module Warning (from ./node_modules/postcss-loader/dist/cjs.js):
+Warning
+
+(1:253) autoprefixer: start value has mixed support, consider using flex-start instead
+ @ ./components/cms/layout/HeaderMenu/HeaderMenu.vue?vue&type=style&index=0&id=6bb5747e&prod&lang=scss&scoped=true 1:0-725 1:0-725
+ @ ./components/cms/layout/HeaderMenu/HeaderMenu.vue
+ @ ./components/cms/layout/HeaderMenu/index.ts
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./layouts/default.vue?vue&type=script&lang=ts
+ @ ./layouts/default.vue?vue&type=script&lang=ts
+ @ ./layouts/default.vue
+ @ ./.nuxt/App.js
+ @ ./.nuxt/index.js
+ @ ./.nuxt/server.js
+ @ multi ./node_modules/@nuxt/components/lib/installComponents.js ./.nuxt/composition-api/register.js ./.nuxt/server.js[39m[22m
+
+[1m[33mWARNING in ./components/brompton/organisms/FrequentlyBoughtTogether/FrequentlyBoughtTogether.vue?vue&type=style&index=0&id=6fbcea82&prod&lang=scss&scoped=true (./node_modules/css-loader/dist/cjs.js??ref--8-oneOf-1-0!./node_modules/vue-loader/lib/loaders/stylePostLoader.js!./node_modules/postcss-loader/dist/cjs.js??ref--8-oneOf-1-1!./node_modules/sass-loader/dist/cjs.js??ref--8-oneOf-1-2!./node_modules/sass-resources-loader/lib/loader.js??ref--8-oneOf-1-3!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./components/brompton/organisms/FrequentlyBoughtTogether/FrequentlyBoughtTogether.vue?vue&type=style&index=0&id=6fbcea82&prod&lang=scss&scoped=true)
+Module Warning (from ./node_modules/postcss-loader/dist/cjs.js):
+Warning
+
+(1:3099) autoprefixer: start value has mixed support, consider using flex-start instead
+ @ ./components/brompton/organisms/FrequentlyBoughtTogether/FrequentlyBoughtTogether.vue?vue&type=style&index=0&id=6fbcea82&prod&lang=scss&scoped=true 1:0-739 1:0-739
+ @ ./components/brompton/organisms/FrequentlyBoughtTogether/FrequentlyBoughtTogether.vue
+ @ ./components/brompton/organisms/FrequentlyBoughtTogether/index.ts
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/Product/Product.vue?vue&type=script&lang=ts
+ @ ./pages/Product/Product.vue?vue&type=script&lang=ts
+ @ ./pages/Product/Product.vue
+ @ ./.nuxt/router.js
+ @ ./.nuxt/index.js
+ @ ./.nuxt/server.js
+ @ multi ./node_modules/@nuxt/components/lib/installComponents.js ./.nuxt/composition-api/register.js ./.nuxt/server.js[39m[22m
+
+[1m[33mWARNING in ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=style&index=0&id=3ea422fc&prod&lang=scss&scoped=true (./node_modules/css-loader/dist/cjs.js??ref--8-oneOf-1-0!./node_modules/vue-loader/lib/loaders/stylePostLoader.js!./node_modules/postcss-loader/dist/cjs.js??ref--8-oneOf-1-1!./node_modules/sass-loader/dist/cjs.js??ref--8-oneOf-1-2!./node_modules/sass-resources-loader/lib/loader.js??ref--8-oneOf-1-3!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=style&index=0&id=3ea422fc&prod&lang=scss&scoped=true)
+Module Warning (from ./node_modules/postcss-loader/dist/cjs.js):
+Warning
+
+(1:674) autoprefixer: end value has mixed support, consider using flex-end instead
+ @ ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=style&index=0&id=3ea422fc&prod&lang=scss&scoped=true 1:0-705 1:0-705
+ @ ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/MyAccount.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount.vue
+ @ ./.nuxt/router.js
+ @ ./.nuxt/index.js
+ @ ./.nuxt/server.js
+ @ multi ./node_modules/@nuxt/components/lib/installComponents.js ./.nuxt/composition-api/register.js ./.nuxt/server.js[39m[22m
+
+[1m[33mWARNING in ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=style&index=0&id=3ea422fc&prod&lang=scss&scoped=true (./node_modules/css-loader/dist/cjs.js??ref--8-oneOf-1-0!./node_modules/vue-loader/lib/loaders/stylePostLoader.js!./node_modules/postcss-loader/dist/cjs.js??ref--8-oneOf-1-1!./node_modules/sass-loader/dist/cjs.js??ref--8-oneOf-1-2!./node_modules/sass-resources-loader/lib/loader.js??ref--8-oneOf-1-3!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=style&index=0&id=3ea422fc&prod&lang=scss&scoped=true)
+Module Warning (from ./node_modules/postcss-loader/dist/cjs.js):
+Warning
+
+(1:690) autoprefixer: end value has mixed support, consider using flex-end instead
+ @ ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue?vue&type=style&index=0&id=3ea422fc&prod&lang=scss&scoped=true 1:0-705 1:0-705
+ @ ./pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue
+ @ ./node_modules/babel-loader/lib??ref--13-0!./node_modules/ts-loader??ref--13-1!./node_modules/@nuxt/components/dist/loader.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./node_modules/string-replace-loader??ref--15!./node_modules/unplugin/dist/webpack/loaders/transform.js??ref--16-0!./pages/MyAccount.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount.vue?vue&type=script&lang=ts
+ @ ./pages/MyAccount.vue
+ @ ./.nuxt/router.js
+ @ ./.nuxt/index.js
+ @ ./.nuxt/server.js
+ @ multi ./node_modules/@nuxt/components/lib/installComponents.js ./.nuxt/composition-api/register.js ./.nuxt/server.js[39m[22m
+[36mℹ[39m [36mNuxt Bridge has now been released in beta.[39m It has full composition API support and it's strongly recommended to migrate from [36m@nuxtjs/composition-api[39m, if possible, by following the steps at [36mhttps://v3.nuxtjs.org/getting-started/bridge[39m. Feedback welcome at [36mhttps://github.com/nuxt-community/composition-api/discussions/585[39m.
+
+[36mℹ[39m Ready to run [36mnuxt start[39m
+Done in 269.84s.
