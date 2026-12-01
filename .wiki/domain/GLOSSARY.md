@@ -13,6 +13,7 @@ tickets:
   - "[[BS-3799]]"
   - "[[BS-3801]]"
   - "[[BS-3813]]"
+  - "[[BS-4037]]"
 systems:
   - "[[BigCommerce]]"
   - "[[Bloomreach CMS]]"
@@ -61,6 +62,8 @@ _Avoid_: Exponea (the older product name the code still uses in many places)
 **`useAsync`**: A Nuxt composition helper that runs a function during the first server render and reuses the result in the browser, so the page does not fetch the same data twice. Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §1.
 
 **`ssrRef`**: A reactive value whose contents are written into the server-rendered HTML and restored in the browser, so the visitor works with the same object the server computed. Each one is identified by a string key such as `sf_results`. Source: [brompton-vsf.md](../architecture/brompton-vsf.md) §1; [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 4.
+
+**crypto-browserify**: The browser stand-in for Node's `crypto` module that webpack 4, Nuxt 2's bundler, swaps in when browser code requires `crypto`. It carries the small cryptography libraries `elliptic`, `pbkdf2`, `sha.js` and `cipher-base`, and on the Brompton website it ships in every page's client bundle because the BigCommerce SDK is imported into client code. Wiki pages also call it "the browser crypto polyfill"; both names mean this package. Source: [runtime-versions.md](../invariants/runtime-versions.md) invariant 4; [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 9 (BS-4037, `brompton-vsf` `origin/dev` @ `0a1b0d17`).
 
 ## Markets
 
