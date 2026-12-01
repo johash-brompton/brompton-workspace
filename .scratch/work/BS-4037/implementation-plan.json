@@ -1,0 +1,501 @@
+{
+  "version": 2,
+  "ticketId": "BS-4037",
+  "title": "Upgrade pbkdf2, cipher-base, elliptic and sha.js under crypto-browserify",
+  "summary": "The storefront build pulls four old cryptography libraries through webpack 4's stand-in for Node crypto. Moving the elliptic pin to 6.6.1 and deleting seven lock entries lets Yarn install the patched releases, so the scan clears four P0 fix units and no page changes.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ 0a1b0d17",
+  "estimate": {
+    "total": 2,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "nuxt-build-loads-crypto-chain",
+      "title": "Nuxt build pulls crypto libraries through webpack 4",
+      "outcome": "Every storefront build runs webpack 4, whose Node stand-ins bring crypto-browserify and through it pbkdf2, cipher-base, sha.js and elliptic.",
+      "order": 1,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Nuxt 2 runs webpack 4.47.0, which ships node-libs-browser 2.2.1. Its stand-in for Node crypto is crypto-browserify 3.12.0, which depends on pbkdf2, create-hash, create-hmac and browserify-sign, and browserify-sign depends on elliptic. No application file imports any of them.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "node-libs-browser at line 10647 brings crypto-browserify at line 5805."
+          },
+          {
+            "path": "nuxt.config.js",
+            "change": "unchanged",
+            "detail": "build.extend at lines 305-308 sets only the ~ alias, with no crypto alias or node option."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, so the change is the same in every market.",
+        "security": "The only crypto imports in app code are Node's built-in module in server middleware (integrations/src/auth/utils.ts:1, integrations/src/service/northbeamService.ts:3).",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 3: no application code imports these packages."
+          },
+          {
+            "section": "8",
+            "note": "Exposure at 0a1b0d17."
+          }
+        ]
+      }
+    },
+    {
+      "id": "elliptic-pin-holds-old-version",
+      "title": "elliptic pin in package.json holds version 6.5.7",
+      "outcome": "The resolutions pin writes elliptic 6.5.7 back on every refresh, so it moves to 6.6.1, the release that fixes GHSA-vjh7-7g9h-fjfh.",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Yarn 1 uses package.json resolutions as its override. The pin at line 110 is also the key of the elliptic lock entry, so deleting that entry alone puts 6.5.7 back.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "modify",
+            "detail": "Change \"elliptic\": \"6.5.7\" at line 110 to \"elliptic\": \"6.6.1\". Keep every other resolutions entry, engines, scripts and dependencies."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "elliptic-pin",
+            "kind": "verified",
+            "language": "json",
+            "title": "Current resolutions block in package.json",
+            "code": "\"resolutions\": {\n    ...\n    \"braces\": \"3.0.3\",\n    \"elliptic\": \"6.5.7\",\n    \"body-parser\": \"1.20.3\",\n    \"axios\": \"0.28.0\",\n    \"micromatch\": \"4.0.8\"\n  },",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d1-elliptic-pin",
+            "status": "settled",
+            "summary": "Move the pin to 6.6.1 rather than remove it, and move it again when elliptic fixes CVE-2025-14505."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, so the change is the same in every market.",
+        "security": "Closes GHSA-vjh7-7g9h-fjfh and CVE-2024-48948. CVE-2025-14505 has no fixed release and stays as residual risk.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 1: the resolution freezes elliptic."
+          },
+          {
+            "section": "4",
+            "note": "package.json Modify row."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lock-entries-hold-flagged-versions",
+      "title": "Seven lock entries hold the flagged and duplicate-prone versions",
+      "outcome": "Deleting the seven entries makes Yarn pick one patched version each inside the ranges the parents already declare, with no older second copy.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "pbkdf2, cipher-base and sha.js are old only because their lock entries were never refreshed. pbkdf2 3.1.7 asks for ripemd160 ^2.0.3 and to-buffer asks for typed-array-buffer ^1.0.3, so ripemd160, hash-base and typed-array-buffer are deleted too.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Delete the entries at lines 6534, 11224, 5214, 13098, 12760, 7812 and 14208, then run yarn install. Every other lock entry stays."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "lock-entries",
+            "kind": "verified",
+            "language": "text",
+            "title": "Current lock entries and versions",
+            "code": "5214  cipher-base@^1.0.0, cipher-base@^1.0.1, cipher-base@^1.0.3:   version \"1.0.4\"\n6534  elliptic (pin key 6.5.7), elliptic@^6.5.3, elliptic@^6.5.4:   version \"6.5.7\"\n7812  hash-base@^3.0.0:                                               version \"3.1.0\"\n11224 pbkdf2@^3.0.3:                                                  version \"3.1.2\"\n12760 ripemd160@^2.0.0, ripemd160@^2.0.1:                             version \"2.0.2\"\n13098 sha.js@^2.4.0, sha.js@^2.4.8:                                   version \"2.4.11\"\n14208 typed-array-buffer@^1.0.1:                                      version \"1.0.2\"",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-4037#C1: later changes to brompton-vsf yarn.lock keep elliptic at 6.6.1 or later, pbkdf2 at 3.1.7 or later, cipher-base at 1.0.7 or later and sha.js at 2.4.12 or later, each with one lock entry (consumer BS-4055)."
+        ],
+        "dependencies": [
+          "registry.yarnpkg.com"
+        ],
+        "decisions": [
+          {
+            "id": "d2-latest-in-range",
+            "status": "settled",
+            "summary": "Install pbkdf2 3.1.7 and cipher-base 1.0.7, not the 3.1.3 and 1.0.5 the ticket names (deviation V1)."
+          },
+          {
+            "id": "d8-refresh-method",
+            "status": "settled",
+            "summary": "Delete the seven entries and run yarn install, so each package keeps one lock entry."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, so the change is the same in every market.",
+        "security": "Every changed and new entry stays on registry.yarnpkg.com, so DevOps is told, not asked.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 2, 4 and 5."
+          },
+          {
+            "section": "4",
+            "note": "yarn.lock Modify row and contract C1."
+          }
+        ]
+      }
+    },
+    {
+      "id": "shopper-loads-unchanged-pages",
+      "title": "Shopper loads storefront pages on UK and DE",
+      "outcome": "Home, a product page, cart, checkout start, store finder and the test ride form load as before, because the crypto libraries are expected to stay out of the client bundle.",
+      "order": 4,
+      "category": "customer",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Static evidence says webpack does not bundle crypto-browserify for the browser. A search of .nuxt/dist/client before and after the change proves it on a real build.",
+        "files": [],
+        "snippets": [
+          {
+            "id": "bundle-search",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Client bundle search for gate 4",
+            "code": "# gate 4: run after each yarn build (legacy and modern client bundles)\ngrep -rlE \"elliptic|pbkdf2|browserify-sign\" .nuxt/dist/client/ || echo \"no match\"",
+            "sourceSection": "9"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d5-severity",
+            "status": "settled",
+            "summary": "Severity stays MEDIUM, and moves to HIGH if the bundle search finds elliptic, pbkdf2 or browserify-sign."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "Runtime smoke (gate 5)",
+            "scenario": "Load home, a product page, cart, checkout start, store finder and the test ride form on UK and DE",
+            "oracle": "Each page loads with no new browser console or server-log errors"
+          }
+        ],
+        "markets": "UK and DE are sampled because all 11 markets share the same bundle.",
+        "security": "No PII, analytics or consent change.",
+        "sources": [
+          {
+            "section": "8",
+            "note": "Exposure and bundle claim."
+          },
+          {
+            "section": "9",
+            "note": "Gates 4 and 5."
+          }
+        ]
+      }
+    },
+    {
+      "id": "scan-reports-units-fixed",
+      "title": "Rescan reports the four P0 fix units fixed",
+      "outcome": "sec-baseline lists every finding in dep:pbkdf2, dep:cipher-base, dep:sha.js and dep:elliptic as fixed, and CVE-2025-14505 is the only elliptic finding left.",
+      "order": 5,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "No unit test can fail on a lockfile change, so the scan plays Red and Green. The build and Jest runs prove the toolchain still works on Node 22.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d3-residual-risk",
+            "status": "settled",
+            "summary": "CVE-2025-14505 has no fixed elliptic release, so it is recorded as residual risk."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "sec-baseline scan --target brompton-vsf",
+            "scenario": "Scan the worktree after the change",
+            "oracle": "Every finding in the four P0 fix units is fixed; CVE-2025-14505 remains (deviation V2)"
+          },
+          {
+            "specFile": "yarn build and yarn test",
+            "scenario": "Run on Node 22 after the change",
+            "oracle": "Build passes with no new warnings and the Jest pass count equals the baseline"
+          }
+        ],
+        "markets": "All 11 storefronts share one install and one build, so the change is the same in every market.",
+        "security": "A failed scan after a merge means another branch brought the old lock entries back (contract C1).",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Verifier loop, gates and checks table."
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "build-reads-pin",
+      "from": "nuxt-build-loads-crypto-chain",
+      "to": "elliptic-pin-holds-old-version",
+      "label": "Yarn applies the elliptic pin before the build",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "build-reads-lock",
+      "from": "nuxt-build-loads-crypto-chain",
+      "to": "lock-entries-hold-flagged-versions",
+      "label": "yarn install reads the lock entries",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "build-produces-bundle",
+      "from": "nuxt-build-loads-crypto-chain",
+      "to": "shopper-loads-unchanged-pages",
+      "label": "Build writes the client bundle shoppers load",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ]
+    },
+    {
+      "id": "lock-checked-by-scan",
+      "from": "lock-entries-hold-flagged-versions",
+      "to": "scan-reports-units-fixed",
+      "label": "Rescan reads the installed versions",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "pin-checked-by-scan",
+      "from": "elliptic-pin-holds-old-version",
+      "to": "scan-reports-units-fixed",
+      "label": "Rescan confirms elliptic 6.6.1",
+      "roles": [
+        "overview",
+        "qa"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-baseline-worktree",
+      "number": 1,
+      "title": "Create the worktree and record a baseline on dev",
+      "outcome": "A separate worktree on feature/BS-4037 holds its own install, and the baseline build warnings, Jest pass count and bundle search result are recorded.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "nuxt-build-loads-crypto-chain",
+        "shopper-loads-unchanged-pages"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The developer's other checkouts stay untouched and the agent commits nothing (grill D7).",
+        "files": [],
+        "snippets": [
+          {
+            "id": "worktree-baseline",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Worktree and baseline commands",
+            "code": "# from the brompton-vsf clone; the agent creates the branch and commits nothing\ngit fetch --all --prune\ngit worktree add ../brompton-vsf-bs4037 -b feature/BS-4037-crypto-browserify-upgrade origin/dev\ncd ../brompton-vsf-bs4037\nyarn install            # baseline install on untouched origin/dev\nyarn build && yarn test # baseline: record warnings and the Jest pass count",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d7-sandbox-gates",
+            "status": "settled",
+            "summary": "Work in a separate git worktree and pass six gates before the developer opens the PR."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, so the change is the same in every market.",
+        "security": "No product-repo commit or push by the agent.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach and worktree commands."
+          },
+          {
+            "section": "9",
+            "note": "Baseline Green."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-pin-and-refresh",
+      "number": 2,
+      "title": "Move the elliptic pin and refresh the seven lock entries",
+      "outcome": "package.json pins elliptic 6.6.1, and yarn.lock holds one entry each for the seven packages at their patched versions plus new to-buffer and isarray entries.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "elliptic-pin-holds-old-version",
+        "lock-entries-hold-flagged-versions"
+      ],
+      "roles": [
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Gate 1 rejects a diff that moves any package outside the allowed list.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "modify",
+            "detail": "Line 110: elliptic 6.5.7 to 6.6.1."
+          },
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Delete seven entries, run yarn install, review the diff."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "pin-and-refresh",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Pin change, entry deletion and install",
+            "code": "# 1. package.json:110  \"elliptic\": \"6.5.7\"  ->  \"elliptic\": \"6.6.1\"\n# 2. delete these seven yarn.lock entries (header line plus its indented block):\n#    elliptic (pin key 6.5.7), elliptic@^6.5.3, elliptic@^6.5.4   (:6534)\n#    pbkdf2@^3.0.3                                       (:11224)\n#    cipher-base@^1.0.0, cipher-base@^1.0.1, cipher-base@^1.0.3 (:5214)\n#    sha.js@^2.4.0, sha.js@^2.4.8                        (:13098)\n#    ripemd160@^2.0.0, ripemd160@^2.0.1                  (:12760)\n#    hash-base@^3.0.0                                    (:7812)\n#    typed-array-buffer@^1.0.1                           (:14208)\nyarn install\ngit diff --stat\ngit diff yarn.lock",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [
+          "BS-4037#C1 (consumer BS-4055)."
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d8-refresh-method",
+            "status": "settled",
+            "summary": "Delete the seven entries before yarn install."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, so the change is the same in every market.",
+        "security": "DevOps is told about the shared yarn.lock when the PR opens.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Change commands."
+          },
+          {
+            "section": "4",
+            "note": "Modify rows."
+          },
+          {
+            "section": "9",
+            "note": "Gate 1."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-run-gates",
+      "number": 3,
+      "title": "Run build, Jest, bundle search, smoke and rescan gates",
+      "outcome": "The build passes on Node 22, Jest matches the baseline, the client bundle holds none of the libraries, UK and DE pages load cleanly, and the scan clears the four fix units.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "shopper-loads-unchanged-pages",
+        "scan-reports-units-fixed"
+      ],
+      "roles": [
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Any failure stops the work before a PR exists. A UAT deploy follows the PR as the developer's step.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "yarn build and yarn test",
+            "scenario": "Gates 2 and 3 after the change",
+            "oracle": "No new build warnings; Jest pass count equals the baseline"
+          },
+          {
+            "specFile": "sec-baseline scan --target brompton-vsf",
+            "scenario": "Gate 6",
+            "oracle": "Four P0 fix units fixed; CVE-2025-14505 remains"
+          }
+        ],
+        "markets": "UK and DE smoke covers the shared bundle.",
+        "security": "The bundle search result decides whether Severity moves to HIGH.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates 2 to 6 and QA smoke."
+          }
+        ]
+      }
+    }
+  ]
+}

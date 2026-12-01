@@ -1,0 +1,55 @@
+UK /: 
+  title: "Brompton Bikes - Home | Brompton Bicycle" -> "Brompton Bikes - Home | Brompton UK"
+  only in base: console: %c[VSF][error]%c: background:#d12727; padding: 2px; border-radius: 0 2px 2px 0; color: #fff background: transparent; useCart/loadGuestCart o @ http://uk.localhost:3000/_nuxt/*.modern.js
+  only in base: console: Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://localhost:8181/bigcommerce/createCart
+  only in base: http400: http://localhost:8181/bigcommerce/createCart
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+  only in after: http500: http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+UK /p/843/basket-bag-small/: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/_/404-mobile.jpg
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/_/404.jpg
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+  only in after: http500: http://uk.localhost:3000/_ipx/_/404-mobile.jpg
+  only in after: http500: http://uk.localhost:3000/_ipx/_/404.jpg
+  only in after: http500: http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+UK /c/parts-and-accessories: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+  only in after: http500: http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+UK /checkout-login: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+  only in after: http500: http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+UK /find-a-store: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+  only in after: http500: http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+UK /find-a-store/test-ride: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+  only in after: http500: http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+UK cart-panel: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+  only in after: http500: http://uk.localhost:3000/_ipx/s_24x24/icons/flags/united-kingdom.webp
+DE /: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+  only in after: http500: http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+DE /p/699/borough-waterproof-bag-small-in-navy/: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/_/404-mobile.jpg
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/_/404.jpg
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+  only in after: http500: http://de.localhost:3000/_ipx/_/404-mobile.jpg
+  only in after: http500: http://de.localhost:3000/_ipx/_/404.jpg
+  only in after: http500: http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+DE /c/parts-and-accessories: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+  only in after: http500: http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+DE /checkout-login: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+  only in after: http500: http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+DE /find-a-store: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+  only in after: http500: http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+DE /find-a-store/test-ride: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+  only in after: http500: http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+DE cart-panel: 
+  only in after: console: Failed to load resource: the server responded with a status of 500 (IPX Error (500)) @ http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+  only in after: http500: http://de.localhost:3000/_ipx/s_24x24/icons/flags/germany.webp
+DIFFERENCES: 40

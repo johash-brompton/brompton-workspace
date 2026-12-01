@@ -1,0 +1,2 @@
+after server log ERROR lines during scripted smoke:
+2x [VSF][error] useProduct/getProductById Request failed with status code 500

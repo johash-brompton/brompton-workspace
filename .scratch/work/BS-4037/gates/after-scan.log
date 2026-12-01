@@ -1,0 +1,28 @@
+[sec-baseline] No plan yet; planning with defaults (--yes)
+[sec-baseline] Database: NVD database (Dependency-Check)    missing   not downloaded yet. The first download can take an hour or more without an NVD API key (sec-baseline config nvd-key).
+[sec-baseline] Database: Trivy vulnerability DB             ready     updated 32774m22s ago
+[sec-baseline] Run directory: C:\Users\johash.perera\Brompton Workspace\brompton-vsf-bs4037\.sec-baseline\runs\20261201T071428Z
+[sec-baseline] [1/1] Running trivy (native) ...
+[sec-baseline] Running Trivy (native)
+[sec-baseline]   trivy still running (30s): 02 MiB / 139.92 MiB [------------------------------------->_________] 79.35% 8.19 MiB p/s ETA 3s114.52 MiB / …
+[sec-baseline] [1/1] trivy: ok in 36s (exit 0)
+[sec-baseline]   found 415 (raw, before de-duplication): 59 CRITICAL, 175 HIGH, 132 MEDIUM, 49 LOW
+[sec-baseline]   by type: 358 vulnerable dependencies, 56 misconfigurations, 1 secrets
+[sec-baseline] report: 333 findings (0 P0): C:\Users\johash.perera\Brompton Workspace\brompton-vsf-bs4037\.sec-baseline\runs\20261201T071428Z\report.md
+[sec-baseline] Result after de-duplication and verification: P0 0, P1 58, P2 136, P3 139
+[sec-baseline] Report: C:\Users\johash.perera\Brompton Workspace\brompton-vsf-bs4037\.sec-baseline\runs\20261201T071428Z\report.md
+[sec-baseline] Remediation tasks: C:\Users\johash.perera\Brompton Workspace\brompton-vsf-bs4037\.sec-baseline\runs\20261201T071428Z\remediation.md
+Scanner           Status          Backend   Detail
+trivy             ok              native    exit 0
+semgrep           installable     -         cannot run here yet: Docker is installed but not running; semgrep at C:\Users\johash.perera\.local\bin\semgrep.EXE cannot run: timed out after 15s: C:\Users\johash.perera\.local\bin\semgrep.EXE. Run `sec-baseline install semgrep` (uv tool install semgrep), or start Docker.
+dependency-check  unavailable     -         cannot run here: Docker is installed but not running; native binary not installed in the cache. Install Java 11+ per-user (Adoptium JDK zip) to run Dependency-Check without Docker, or start Docker.
+sonar             unavailable     -         Docker is installed but not running. SonarQube needs Docker running with at least 4 GB of memory. Docker Desktop needs IT.
+npm-audit         skipped         host      not selected with --only
+yarn-audit        skipped         host      not selected with --only
+composer-audit    not-applicable  -         no composer.lock found in the target
+pip-audit         not-applicable  -         no requirements.txt found in the target
+live              skipped         builtin   not selected with --only
+
+Report: C:\Users\johash.perera\Brompton Workspace\brompton-vsf-bs4037\.sec-baseline\runs\20261201T071428Z\report.md
+Remediation: C:\Users\johash.perera\Brompton Workspace\brompton-vsf-bs4037\.sec-baseline\runs\20261201T071428Z\remediation.md
+Exit code: 0

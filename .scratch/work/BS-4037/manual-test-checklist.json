@@ -1,0 +1,121 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
+  "ticket": "BS-4037",
+  "generatedOn": "2026-12-01",
+  "items": [
+    {
+      "id": "ac1-scan-fixed",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "AC1: \"`sec-baseline scan --target brompton-vsf` lists every finding of dep:pbkdf2, dep:cipher-base, dep:elliptic, dep:sha.js as fixed.\"",
+      "title": "Scan shows the four crypto fix units fixed, CVE-2025-14505 the only elliptic finding left",
+      "steps": ["Run sec-baseline scan --target brompton-vsf on the merged branch", "Filter the report to pbkdf2, cipher-base, sha.js and elliptic"],
+      "expected": "SB-1e1b337adf06, SB-38183736a377, SB-59f4640bb6d3, SB-88a7abae778b and SB-9a0d417fb16a are fixed; only SB-3883f9461941 (CVE-2025-14505) remains (V2).",
+      "specRef": "agent-tech-spec.md QA smoke, AC1",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Agent re-scan of the sandbox worktree, sec-baseline --only trivy run 20261201T071428Z: of the 8 earlier crypto findings only SB-3883f9461941 (elliptic 6.6.1, CVE-2025-14505) remains. Full scan on the merged branch not yet run."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "ac2-build-tests",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "AC2: \"The brompton-vsf build and unit tests pass.\"",
+      "title": "Build and unit tests pass",
+      "steps": ["Check the PR's Jest workflow", "Check the UAT deploy build"],
+      "expected": "Jest workflow green; UAT deploy builds.",
+      "specRef": "agent-tech-spec.md QA smoke, AC2",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Local Node 22.23.4 in the sandbox worktree: yarn build exit 0 with the baseline's warning set, yarn test 184 suites / 1581 tests passed (same as baseline), yarn lint exit 0. CI and UAT not yet run."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "happy-pages-uk",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Home, product, cart, checkout start, Find a Store and test ride load on UK",
+      "steps": ["Open home, a product page, the cart panel, checkout login, /find-a-store and /find-a-store/test-ride on UK"],
+      "expected": "Every page loads and works as before.",
+      "specRef": "agent-tech-spec.md QA smoke, Happy path",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/p/843/basket-bag-small/",
+        "localeKey": "GB",
+        "seen": "Built app (nuxt start). All six hydrated: Basket Bag Small £75.00 with PRE-ORDER, 'Your cart is empty', checkout login with 6 inputs, 'Find a Store', 'Try a Brompton'."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "happy-pages-de",
+      "kind": "market",
+      "source": "spec",
+      "title": "Home, product, cart, checkout start, Find a Store and test ride load on DE",
+      "steps": ["Open the same six pages on DE"],
+      "expected": "Every page loads and works as before.",
+      "specRef": "agent-tech-spec.md QA smoke, Happy path",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://de.localhost:3000/p/699/borough-waterproof-bag-small-in-navy/",
+        "localeKey": "DE",
+        "seen": "Built app (nuxt start), de-DE. All six hydrated: Borough Waterproof Bag Small in Navy 156,19€, 'Ihr Warenkorb ist leer', 'Finde ein Geschäft', 'Try a Brompton', checkout login form."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "edge-console-errors",
+      "kind": "edge",
+      "source": "spec",
+      "title": "No new module-load or Buffer errors in the browser console",
+      "steps": ["Open dev tools on the pages above", "Look for module-load, Buffer or crypto errors"],
+      "expected": "None.",
+      "specRef": "agent-tech-spec.md QA smoke, Negative / edge",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/",
+        "localeKey": "GB",
+        "seen": "No console or server-log error mentioning Buffer, crypto, elliptic, pbkdf2, chunk load or 'is not a function' on UK or DE. Errors seen are environmental (Salesforce CORS, guest-cart 400, BigCommerce currency). Side-by-side scripted smoke against the untouched 0a1b0d17 build (gates/smoke-diff-2.txt): 13 of 14 captures identical; the only difference is a base-only cold-start createCart 400 on UK home."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "regression-checkout-payment-step",
+      "kind": "regression",
+      "source": "spec",
+      "title": "UK checkout start still reaches the payment step",
+      "steps": ["Add a product on UAT UK", "Go through checkout to the payment step", "Stop before paying"],
+      "expected": "The payment step loads.",
+      "specRef": "agent-tech-spec.md QA smoke, Untouched regression",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Payment step is a human check; checkout runs on the separate BigCommerce checkout host, not the local storefront."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "edge-client-bundle-elliptic",
+      "kind": "edge",
+      "source": "edge",
+      "title": "Client bundle carries elliptic 6.6.1",
+      "steps": ["On a build of the branch, search .nuxt/dist/client for '\"name\":\"elliptic\",\"version\"'"],
+      "expected": "Only version 6.6.1 appears.",
+      "specRef": "agent-tech-spec.md §9 gate 4",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "After build: c26e5ae.js and aa2fda6.modern.js inline elliptic 6.6.1 (baseline 911ef95.js / be20fc9.modern.js had 6.5.7). Crypto stack confirmed in the client bundle, so Severity is HIGH."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    }
+  ]
+}
