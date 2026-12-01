@@ -25,7 +25,7 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "devops": null,
-  "lastUpdated": "2026-11-27",
+  "lastUpdated": "2026-12-01",
   "artifacts": {
     "brief": ".scratch/work/BS-1400/brief.md",
     "poQuestions": ".scratch/work/BS-1400/po-questions.md",
@@ -98,5 +98,10 @@
       "tests": "StoreFinderDetails.spec.ts 26/26; Red 2 failed; mutant killed; eslint clean",
       "browserSmoke": "PASS jp.localhost (Toy Factory Tokyo: Machida, Tōkyō) and uk.localhost; Japanese-script record not available on dev"
     }
+  },
+  "seniorReview": {
+    "verdict": "BLOCKED",
+    "reviewedAt": "2026-12-01",
+    "blockerCount": 5
   }
 }
