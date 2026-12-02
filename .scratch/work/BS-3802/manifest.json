@@ -4,7 +4,7 @@
   "title": "Request form: choose model(s) of interest",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3802",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "BLOCKED_ON_PO",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -26,7 +26,7 @@
     "BS-3801"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-11-26",
+  "lastUpdated": "2026-12-02",
   "artifacts": {
     "brief": ".scratch/work/BS-3802/brief.md",
     "poQuestions": ".scratch/work/BS-3802/po-questions.md",
@@ -48,28 +48,77 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-30T14:36:21.392+0000",
+    "issueUpdated": "2026-12-01T11:35:44.055+0000",
     "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 4,
-    "lastCommentId": "476167",
+    "commentCount": 8,
+    "lastCommentId": "476344",
     "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-11-30T14:36:21.392+0000",
+    "lastCommentUpdated": "2026-12-01T11:35:44.055+0000",
     "fieldsHash": {
       "summary": "2dce4dd77981",
       "description": null,
-      "acceptanceCriteria": "1c7089df2425",
+      "acceptanceCriteria": "0c4b8a5b12bd",
       "storyNotes": "f19b6238a558",
-      "epicFeatureDescriptions": "65055dff38be"
+      "epicFeatureDescriptions": "68165e8d4679"
     },
-    "lastSyncedAt": "2026-11-30T18:08:26.907Z",
-    "lastCheckedAt": "2026-11-30T18:07:59.834Z",
-    "stale": false,
-    "pendingChanges": [],
+    "lastSyncedAt": "2026-12-01T20:32:10.853Z",
+    "lastCheckedAt": "2026-12-02T16:27:21.917Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T05:04:57.303+0000",
+        "summary": "New comment by Asitha Navaratne: Dev PR created: https://github.com/Brompton-Bicycle/brompton-vsf/pull/1836",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "AC_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-02T08:16:44.282+0000",
+        "summary": "Acceptance Criteria was edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ],
     "fieldsHashVersion": 2,
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-    ]
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-02T08:16:44.282+0000",
+      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+      "commentCount": 9,
+      "lastCommentId": "476487",
+      "lastCommentAuthor": "Asitha Navaratne",
+      "lastCommentUpdated": "2026-12-02T05:04:57.303+0000",
+      "epicPrototypeUrls": [
+        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+      ],
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "2dce4dd77981",
+        "description": null,
+        "acceptanceCriteria": "1c7089df2425",
+        "storyNotes": "f19b6238a558",
+        "epicFeatureDescriptions": "65055dff38be"
+      },
+      "lastSyncedAt": "2026-12-02T16:27:21.917Z",
+      "lastCheckedAt": "2026-12-02T16:27:21.917Z"
+    }
   },
   "siblingSync": {
     "stale": false,

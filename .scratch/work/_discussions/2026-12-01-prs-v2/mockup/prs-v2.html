@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Brompton Workspace · Pull requests (Dashboard V2 mockup)</title>
+<style>
+  /* Tokens copied from dashboard-v2/src/index.css. Do not re-derive them. */
+  :root {
+    --bg: #161617; --surface: #232325; --surface-2: #2c2c2e; --surface-3: #3a3a3c;
+    --line: rgba(255,255,255,.08); --line-strong: rgba(255,255,255,.16);
+    --text: #f5f5f7; --muted: #a1a1a6; --faint: #86868b;
+    --accent: #0a84ff; --accent-ink: #ffffff; --accent-text: #2997ff;
+    --green: #30d158; --amber: #ff9f0a; --red: #ff453a; --blue: #64d2ff; --violet: #bf5af2; --grey: #98989d;
+    --fill: rgba(120,120,128,.24); --fill-strong: rgba(120,120,128,.36); --seg-on: #636366;
+    --shadow: 0 18px 50px rgba(0,0,0,.45);
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, "Cascadia Code", Consolas, monospace;
+    color-scheme: dark;
+  }
+  html[data-theme="light"] {
+    --bg: #f5f5f7; --surface: #ffffff; --surface-2: #f5f5f7; --surface-3: #e5e5ea;
+    --line: rgba(0,0,0,.08); --line-strong: rgba(0,0,0,.15);
+    --text: #1d1d1f; --muted: #6e6e73; --faint: #7c7c80;
+    --accent: #007aff; --accent-ink: #ffffff; --accent-text: #0066cc;
+    --green: #248a3d; --amber: #b35c00; --red: #d70015; --blue: #0071a4; --violet: #8944ab; --grey: #6e6e73;
+    --fill: rgba(120,120,128,.14); --fill-strong: rgba(120,120,128,.24); --seg-on: #ffffff;
+    --shadow: 0 18px 50px rgba(40,40,20,.16);
+    color-scheme: light;
+  }
+  :root {
+    --glass: 0; --wall-o: .62;
+    --panel: color-mix(in srgb, var(--surface) calc(100% - var(--glass) * 64%), transparent);
+    --panel-2: color-mix(in srgb, var(--surface-2) calc(100% - var(--glass) * 62%), transparent);
+    --sidebar: color-mix(in srgb, var(--surface) calc(58% - var(--glass) * 32%), transparent);
+    --popover: color-mix(in srgb, var(--surface-3) 78%, transparent);
+    --glass-blur: blur(calc(var(--glass) * 34px)) saturate(calc(100% + var(--glass) * 80%));
+    --glass-edge: 0 0 0 .5px var(--line-strong), 0 6px 22px rgba(0,0,0,.10),
+      inset 0 1px 0 rgba(255,255,255,calc(var(--glass) * .32)), inset 0 0 0 1px rgba(255,255,255,calc(var(--glass) * .10));
+  }
+  html[data-theme="light"] { --wall-o: .55; }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13.5px/1.5 var(--sans); letter-spacing: -.006em; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    background: radial-gradient(55% 50% at 0% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
+                radial-gradient(40% 45% at 0% 100%, color-mix(in srgb, var(--violet) 20%, transparent), transparent 70%); }
+  body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: calc(var(--glass) * var(--wall-o));
+    background: radial-gradient(46% 56% at 14% 8%, #0a5cff, transparent 70%), radial-gradient(40% 50% at 90% 10%, #7a2cf5, transparent 70%),
+                radial-gradient(48% 55% at 72% 98%, #ff2d78, transparent 70%), radial-gradient(44% 50% at 22% 94%, #00b3a4, transparent 70%); }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  input { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, a:focus-visible, [role="tab"]:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
+  h1, h2, h3, p { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  .mono { font-family: var(--mono); font-size: .92em; }
+  .num { font-variant-numeric: tabular-nums; }
+  svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  svg.i.sm { width: 14px; height: 14px; }
+  svg.i.xs { width: 12px; height: 12px; stroke-width: 2.4; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+
+  .glass-panel { background: var(--panel); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge); border-radius: 14px; }
+  .glass-inset { background: var(--panel-2); }
+
+  /* ---------- Shell (Sidebar.tsx, Toolbar.tsx, AppShell.tsx) ---------- */
+  .app { display: flex; height: 100vh; }
+  .sidebar { width: 228px; flex: none; display: flex; flex-direction: column; gap: 1px; padding: 14px 10px; border-right: 1px solid var(--line);
+    background: var(--sidebar); -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%); overflow-y: auto; }
+  .brand { display: flex; align-items: center; gap: 10px; padding-left: 6px; margin-bottom: 8px; }
+  .brand i { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font: 700 14px var(--sans); font-style: normal; color: #fff;
+    background: linear-gradient(180deg,#42a5ff,#0a6cff); box-shadow: 0 1px 2px rgba(0,0,0,.3), inset 0 .5px 0 rgba(255,255,255,.45); }
+  .brand b { font-size: 13px; font-weight: 600; line-height: 1.15; }
+  .sec { padding: 14px 8px 4px; font-size: 11px; font-weight: 600; color: var(--faint); }
+  .nav { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 7px; font-size: 13.5px; width: 100%; }
+  .nav:hover { background: var(--fill); }
+  .nav[aria-current="page"] { background: color-mix(in srgb, var(--accent) 22%, transparent); font-weight: 500; }
+  .nav svg { color: var(--accent-text); }
+  .nav span { flex: 1; }
+  .nav em { font-style: normal; font-size: 11.5px; color: var(--muted); }
+  .grow { flex: 1; }
+  .main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 64px; } /* 64px leaves room for the review pill, which does not ship */
+  .toolbar { display: flex; align-items: center; gap: 8px; flex: none; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .pill b { color: var(--text); font-weight: 600; }
+  button.pill:hover { border-color: var(--line-strong); color: var(--text); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--grey)); flex: none; display: inline-block; }
+  .search { position: relative; margin-left: auto; width: 100%; max-width: 320px; }
+  .search input { width: 100%; height: 32px; border-radius: 999px; border: 0; background: var(--fill); padding: 0 12px 0 32px; font-size: 13px; outline: none; }
+  .search input::placeholder { color: var(--faint); }
+  .search svg { position: absolute; left: 10px; top: 8px; color: var(--faint); }
+  .ghost { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); flex: none; }
+  .ghost:hover { background: var(--fill); color: var(--text); }
+  .primary-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .primary-btn:hover { filter: brightness(1.08); }
+
+  /* ---------- View: two columns, as To do ---------- */
+  .view { flex: 1; min-height: 0; display: flex; gap: 12px; }
+  .list { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .insp { width: 400px; flex: none; display: flex; flex-direction: column; overflow: hidden; }
+  @media (max-width: 1239px) { .insp { width: 340px; } .hide-narrow { display: none !important; } }
+
+  .head { display: flex; align-items: center; gap: 12px; padding: 16px 18px 10px; }
+  .head h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
+  .head .sub { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .seg { margin-left: auto; display: inline-flex; padding: 2px; border-radius: 9px; background: var(--fill); flex: none; }
+  .seg button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 7px; font-size: 12.5px; color: var(--muted); }
+  .seg button[aria-selected="true"] { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .seg i { font-style: normal; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .seg button[aria-selected="true"] i { color: var(--muted); }
+  .seg i.hot { color: var(--amber); font-weight: 600; }
+
+  .filter { margin: 0 18px 12px; height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; background: var(--fill); color: var(--faint); }
+  .filter:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .filter input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; font-size: 13.5px; color: var(--text); }
+  .filter input::placeholder { color: var(--faint); }
+  .repo-chips { display: flex; gap: 4px; }
+  .repo-chips button { height: 22px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; color: var(--muted); }
+  .repo-chips button:hover { background: var(--fill-strong); color: var(--text); }
+  .repo-chips button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text); }
+  .kbd { border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 5px; font-size: 11px; font-weight: 500; line-height: 17px; color: var(--faint); white-space: nowrap; }
+
+  .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 18px 18px; }
+  .group { display: flex; align-items: baseline; gap: 8px; padding: 0 8px 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+  .group span { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .group + .row, .row + .row { margin-top: 1px; }
+  .gap { height: 14px; }
+  .eyebrow { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+
+  /* ---------- Hero: "Your next move" (the To do focus card's shape) ---------- */
+  .hero { border-radius: 14px; margin-bottom: 16px; border: 1px solid transparent; }
+  .hero.sel { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+  .hero-top { display: grid; grid-template-columns: minmax(0,1fr) 190px; }
+  .hero-l { padding: 16px 18px 14px; min-width: 0; cursor: pointer; }
+  .hero-l h2 { font-size: 20px; font-weight: 600; letter-spacing: -.018em; line-height: 1.25; margin: 6px 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-l .why { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+  .hero-r { border-left: 1px solid var(--line); padding: 16px 18px; display: flex; flex-direction: column; justify-content: center; }
+  .hero-r .big { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .hero-r .small { font-size: 12px; color: var(--muted); }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; box-shadow: 0 0 0 0 color-mix(in srgb, var(--amber) 60%, transparent); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @media (prefers-reduced-motion: reduce) { .pulse, .shim { animation: none !important; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tag { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; white-space: nowrap; background: var(--fill); color: var(--muted); }
+  .tag.tone { background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+  .tag.mono { font-family: var(--mono); font-size: 11px; }
+  button.tag:hover { background: var(--fill-strong); color: var(--text); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mb { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 7px; font-size: 12.5px; font-weight: 500; background: var(--fill); white-space: nowrap; }
+  .mb:hover { background: var(--fill-strong); }
+  .mb.lg { height: 32px; padding: 0 13px; font-size: 13px; }
+  .mb.pri { background: var(--accent); color: var(--accent-ink); }
+  .mb.pri:hover { filter: brightness(1.1); }
+  .mb .mono { font-size: 12px; }
+
+  /* The week, inside the hero (the To do day strip's shape) */
+  .week { border-top: 1px solid var(--line); padding: 12px 18px 14px; }
+  .week-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .week-h .cap { margin-left: auto; font-size: 11.5px; color: var(--faint); }
+  .week-h .cap b { color: var(--text); font-weight: 600; }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; }
+  .day { border-radius: 8px; padding: 6px 4px 5px; text-align: center; background: var(--fill); min-height: 62px; display: flex; flex-direction: column; justify-content: space-between; }
+  .day.today { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .day .marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; min-height: 30px; align-content: flex-end; }
+  .mark { width: 9px; height: 9px; border-radius: 50%; }
+  .mark.merged { background: var(--violet); }
+  .mark.opened { box-shadow: inset 0 0 0 1.75px var(--accent-text); }
+  .mark.closed { background: var(--grey); opacity: .6; }
+  .mark.rv { border-radius: 2.5px; background: var(--amber); }
+  .day .dl { font-size: 10.5px; color: var(--faint); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .day.today .dl { color: var(--accent-text); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11px; color: var(--faint); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* ---------- Rows ---------- */
+  .row { position: relative; display: flex; align-items: flex-start; gap: 11px; padding: 8px; border-radius: 10px; cursor: default; }
+  .row:hover { background: var(--fill); }
+  .row[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+  .row .body { flex: 1; min-width: 0; }
+  .row .t { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: var(--faint); }
+  .row .act { font-weight: 600; color: var(--c); }
+  .row .right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; padding-top: 1px; }
+  .row .age { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .row .new { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--accent-text); }
+  .row .new::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .row .hover-acts { display: none; gap: 6px; align-self: center; }
+  .row:hover .hover-acts, .row[aria-selected="true"] .hover-acts { display: flex; }
+  .row:hover .right, .row[aria-selected="true"] .right { display: none; }
+  .row[aria-selected="true"] .meta, .row[aria-selected="true"] .age { color: color-mix(in srgb, var(--accent-ink) 88%, transparent); }
+  .row[aria-selected="true"] .act { color: var(--accent-ink); }
+  .row[aria-selected="true"] .tag { background: color-mix(in srgb, var(--accent-ink) 20%, transparent); color: var(--accent-ink); }
+  .row[aria-selected="true"] .tag .dot { --c: var(--accent-ink) !important; }
+  .row[aria-selected="true"] .mb { background: color-mix(in srgb, var(--accent-ink) 20%, transparent); color: var(--accent-ink); }
+  .row[aria-selected="true"] .mb:hover { background: color-mix(in srgb, var(--accent-ink) 30%, transparent); }
+  .row[aria-selected="true"] .new { color: var(--accent-ink); } .row[aria-selected="true"] .new::before { background: var(--accent-ink); }
+  .unread { position: absolute; left: -9px; top: 19px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+  /* The readiness rings: checks (outer), reviews (middle), branch (inner) */
+  .ring { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--surface); box-shadow: 0 0 0 .5px var(--line-strong); }
+  html[data-theme="light"] .ring { background: #1d1d1f; }
+  .ring svg { width: 32px; height: 32px; transform: rotate(-90deg); }
+  .ring .trk { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 3.1; }
+  .ring .arc { fill: none; stroke-width: 3.1; stroke-linecap: round; transition: stroke-dasharray .6s cubic-bezier(.2,.8,.2,1); }
+  .ring.ok { box-shadow: 0 0 0 .5px var(--line-strong), 0 0 14px color-mix(in srgb, var(--green) 35%, transparent); }
+  .ring.big { width: 64px; height: 64px; border-radius: 16px; }
+  .ring.big svg { width: 58px; height: 58px; }
+  .glyph { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+  .row[aria-selected="true"] .glyph { background: color-mix(in srgb, var(--accent-ink) 22%, transparent); color: var(--accent-ink); }
+
+  .foot { display: flex; flex-wrap: wrap; gap: 14px; border-top: 1px solid var(--line); padding: 9px 18px; font-size: 11.5px; color: var(--faint); flex: none; }
+  .foot span { display: inline-flex; align-items: center; gap: 5px; }
+
+  .empty { text-align: center; color: var(--muted); padding: 26px 8px; }
+  .empty b { display: block; color: var(--text); font-size: 15px; margin-bottom: 3px; }
+
+  /* ---------- Inspector ---------- */
+  .insp-scroll { flex: 1; min-height: 0; overflow: auto; padding: 18px; }
+  .crumb { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .insp h2 { font-size: 18px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; margin: 8px 0 4px; }
+  .by { font-size: 12px; color: var(--faint); }
+  .by b { color: var(--muted); font-weight: 500; }
+  .callout { margin-top: 14px; border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: 30px minmax(0,1fr); gap: 11px;
+    background: color-mix(in srgb, var(--c) 11%, var(--panel-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent); }
+  .callout .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--c); color: #fff; }
+  html[data-theme="light"] .callout .ico { color: #fff; }
+  .callout h3 { font-size: 13.5px; font-weight: 600; }
+  .callout p { font-size: 12.5px; color: var(--muted); margin: 2px 0 10px; }
+  .section { margin-top: 18px; }
+  .section-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+  .section-h .r { margin-left: auto; }
+  .lnk { color: var(--accent-text); font-size: 12px; font-weight: 500; }
+  .lnk:hover { text-decoration: underline; }
+
+  .path { border-radius: 12px; overflow: hidden; }
+  .step { display: grid; grid-template-columns: 22px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 9px 12px; }
+  .step + .step, .step + .sub, .sub + .step { border-top: 1px solid var(--line); }
+  .step .si { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--c); }
+  .step .si.hollow { background: transparent; box-shadow: inset 0 0 0 1.75px var(--c); color: var(--c); }
+  .step .sl { font-size: 13px; font-weight: 500; }
+  .step .sv { font-size: 12px; color: var(--muted); text-align: right; }
+  .sub { padding: 4px 12px 10px 44px; }
+  .sub li { list-style: none; display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12.5px; }
+  .sub ul { margin: 0; padding: 0; }
+  .sub .fail { color: var(--red); }
+  .sub .fail a:hover { text-decoration: underline; }
+  .av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; flex: none; position: relative;
+    background: color-mix(in srgb, var(--c) 24%, transparent); color: var(--c); }
+  .av .v { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--vc); box-shadow: 0 0 0 1.5px var(--surface); }
+  .av .v svg { width: 8px; height: 8px; stroke-width: 3.4; }
+  .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vtxt { font-size: 11.5px; color: var(--c); }
+
+  .diff { display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 2px; margin: 6px 0 6px; }
+  .diff i { display: block; height: 100%; border-radius: 2px; }
+  .ticket-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; }
+  .ticket-row .tt { flex: 1; min-width: 0; }
+  .ticket-row .tt b { font-weight: 600; font-family: var(--mono); font-size: 12px; }
+  .ticket-row .tt div { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .tl { position: relative; margin: 0; padding: 0 0 0 4px; }
+  .tl li { list-style: none; position: relative; display: grid; grid-template-columns: 22px minmax(0,1fr); gap: 10px; padding: 7px 8px 7px 0; border-radius: 9px; }
+  .tl li::before { content: ""; position: absolute; left: 10.5px; top: 32px; bottom: -6px; width: 1px; background: var(--line-strong); }
+  .tl li:last-child::before { display: none; }
+  .tl li.fresh { background: color-mix(in srgb, var(--accent) 9%, transparent); padding-left: 0; margin-left: -4px; padding-left: 4px; }
+  .tl .what { font-size: 12.5px; }
+  .tl .what b { font-weight: 600; }
+  .tl .what .when { color: var(--faint); margin-left: 4px; font-size: 11.5px; }
+  .tl .what .fresh-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
+  .tl q { display: block; quotes: "\201C" "\201D"; margin-top: 3px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .tl .path-c { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .more { font-size: 12px; color: var(--faint); padding: 6px 0 0 36px; }
+  .more:hover { color: var(--muted); }
+
+  .insp-foot { flex: none; border-top: 1px solid var(--line); padding: 10px 18px; display: flex; align-items: center; gap: 8px; }
+  .insp-foot .note { font-size: 11px; color: var(--faint); margin-right: auto; line-height: 1.35; }
+
+  /* Signed-out and loading states */
+  .gate { margin: 18px; border-radius: 14px; padding: 22px; display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 14px; }
+  .gate .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--amber) 18%, transparent); color: var(--amber); }
+  .gate h3 { font-size: 15px; font-weight: 600; }
+  .gate p { color: var(--muted); font-size: 12.5px; margin: 3px 0 12px; }
+  .cmd { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px 0 12px; border-radius: 9px; background: var(--fill); font-family: var(--mono); font-size: 12.5px; max-width: 340px; }
+  .cmd span { flex: 1; }
+  .shim { border-radius: 10px; height: 52px; margin-bottom: 4px; background: linear-gradient(90deg, var(--fill) 0%, var(--fill-strong) 50%, var(--fill) 100%); background-size: 200% 100%; animation: shim 1.4s linear infinite; }
+  @keyframes shim { to { background-position: -200% 0; } }
+
+  /* Review aids: not part of the design */
+  .review { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 8px 0 16px; border-radius: 20px; z-index: 50;
+    background: var(--popover); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); box-shadow: 0 0 0 .5px var(--line-strong), var(--shadow); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .review b { color: var(--text); }
+  .review .seg { margin: 0; }
+  .review .seg button { padding: 3px 10px; font-size: 12px; }
+  .review input[type=range] { width: 110px; accent-color: var(--accent); }
+  .toast { position: fixed; left: 50%; bottom: 66px; transform: translate(-50%, 10px); opacity: 0; transition: .22s ease; pointer-events: none; z-index: 60;
+    padding: 9px 14px; border-radius: 12px; font-size: 12.5px; background: var(--popover); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); box-shadow: 0 0 0 .5px var(--line-strong), var(--shadow); display: flex; align-items: center; gap: 8px; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  .toast svg { color: var(--green); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" aria-label="Workspace views">
+    <div class="brand"><i>B</i><b>Brompton<br />Workspace</b></div>
+    <div class="sec">Work</div>
+    <button class="nav" data-ic="home"><span>Home</span></button>
+    <button class="nav" data-ic="ticket"><span>Tickets</span></button>
+    <button class="nav" data-ic="checksq"><span>To do</span><em class="num">2</em></button>
+    <div class="sec">Review</div>
+    <button class="nav" data-ic="pr" aria-current="page"><span>Pull requests</span><em class="num" id="nav-count">4</em></button>
+    <button class="nav" data-ic="shield"><span>Security</span></button>
+    <div class="sec">Explore</div>
+    <button class="nav" data-ic="book"><span>Knowledge base</span></button>
+    <button class="nav" data-ic="network"><span>Galaxy</span></button>
+    <button class="nav" data-ic="box"><span>Office</span></button>
+    <button class="nav" data-ic="chat"><span>Chat</span></button>
+    <div class="grow"></div>
+    <button class="nav" data-ic="panel" style="color:var(--muted)"><span>Collapse</span></button>
+  </aside>
+
+  <div class="main">
+    <header class="toolbar">
+      <button class="pill hide-narrow"><span class="dot" style="--c:var(--green)"></span>Ready to build <b class="num">16</b></button>
+      <button class="pill hide-narrow"><span class="dot" style="--c:var(--red)"></span>Blocked <b class="num">9</b></button>
+      <button class="pill hide-narrow"><span class="dot" style="--c:var(--grey)"></span>Tickets <b class="num">38</b></button>
+      <form class="search" role="search" onsubmit="return false"><span data-ic="search"></span><input placeholder="Search tickets…  Ctrl K" aria-label="Search" /></form>
+      <button class="pill"><span data-ic="bot" style="color:var(--accent-text)"></span><span class="hide-narrow">Agent Bot</span><b style="font-size:11px">On</b></button>
+      <button class="ghost" aria-label="Notifications" data-ic="bell"></button>
+      <button class="ghost" aria-label="Appearance" data-ic="sliders"></button>
+      <button class="ghost" aria-label="Toggle theme" id="theme" data-ic="sun"></button>
+      <button class="primary-btn"><span data-ic="plus"></span>New ticket</button>
+    </header>
+
+    <div class="view">
+      <section class="list glass-panel" aria-label="Pull requests">
+        <div class="head">
+          <h1>Pull requests</h1>
+          <div class="seg" role="tablist" aria-label="Lists" id="scopes"></div>
+          <button class="ghost" id="refresh" aria-label="Refresh" title="Refresh (R). Also refreshes every 5 minutes while this tab is open." data-ic="refresh"></button>
+        </div>
+        <label class="filter"><span data-ic="search"></span><input id="filter" placeholder="Filter by title, ticket, repo or person" autocomplete="off" /><span class="repo-chips" id="repos"></span><span class="kbd">/</span></label>
+        <div class="scroll" role="listbox" aria-label="Pull requests" id="rows"></div>
+        <div class="foot" id="keys"></div>
+      </section>
+      <aside class="insp glass-panel" aria-label="Selected pull request" id="insp"></aside>
+    </div>
+  </div>
+</div>
+
+<div class="review" aria-label="Mockup controls">
+  <span><b>Mockup</b> · sample data</span>
+  <div class="seg" id="states">
+    <button data-s="live" aria-selected="true">Normal</button>
+    <button data-s="clear">All clear</button>
+    <button data-s="signedout">Signed out</button>
+    <button data-s="loading">Loading</button>
+  </div>
+  <label style="display:flex;align-items:center;gap:8px">Liquid Glass <input type="range" min="0" max="100" value="0" id="glass" /></label>
+</div>
+<div class="toast" id="toast" role="status"><span data-ic="check"></span><span id="toast-t"></span></div>
+
+<script>
+/* ---------------- Icons (lucide paths) ---------------- */
+const P = {
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+  checksq: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  pr: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/>',
+  merge: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+  prclosed: '<circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><circle cx="18" cy="18" r="3"/><path d="m21 3-6 6"/><path d="m15 3 6 6"/>',
+  draft: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M18 6V5"/><path d="M18 11v-1"/><line x1="6" x2="6" y1="9" y2="21"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  sliders: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  branch: '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  book2: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+  term: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
+const hydrateIcons = (root = document) => root.querySelectorAll('[data-ic]').forEach((el) => {
+  if (el.dataset.done) return; el.dataset.done = 1; el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic));
+});
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------------- Sample data (shapes match dashboard/github-prs.mjs) ---------------- */
+const NOW = Date.parse('2026-12-01T17:20:00+05:30');
+const M = 60e3, H = 60 * M, D = 24 * H;
+const ago = (ms) => new Date(NOW - ms).toISOString();
+const ME = 'johash-brompton';
+const gh = (repo, n) => `https://github.com/Brompton-Bicycle/${repo}/pull/${n}`;
+const links = (u) => ({ conversation: u, files: `${u}/files`, checks: `${u}/checks` });
+const STAGES = { REFINING: ['Refining', 'violet'], BLOCKED_ON_PO: ['Blocked on PO', 'red'], READY_FOR_TECH_SPEC: ['Tech spec', 'blue'], READY_TO_IMPLEMENT: ['Ready to build', 'green'], IN_REVIEW: ['In review', 'amber'], DONE: ['Done', 'grey'] };
+
+function pr(o) { const url = gh(o.repo, o.number); return { url, links: links(url), repo: `Brompton-Bicycle/${o.repo}`, activity: [], verdicts: [], pendingReviewers: [], ...o, repo: `Brompton-Bicycle/${o.repo}` }; }
+
+const DATA = {
+  login: ME, owner: 'Brompton-Bicycle', fetchedAt: ago(2 * M),
+  needsReview: [
+    pr({ repo: 'brompton-cornerstone', number: 612, title: '[BS-4055] - keep the basket after a failed Adyen 3DS challenge', author: 'kamil-brompton',
+      createdAt: ago(2 * D + 3 * H), updatedAt: ago(5 * H), requestedVia: 'you', myLastReview: null,
+      ticketId: 'BS-4055', localTicket: { id: 'BS-4055', stage: 'REFINING', title: 'Checkout: 3DS failure empties the basket' },
+      checks: { state: 'passing', total: 6, failing: [], pending: 0 }, size: { additions: 412, deletions: 88, files: 9 },
+      verdicts: [], pendingReviewers: [ME, 'iamyasas'] }),
+    pr({ repo: 'brompton-vsf', number: 1838, title: '[BS-4081] - store finder keeps the selected pin when the list re-sorts', author: 'asitha-navaratne',
+      createdAt: ago(1 * D + 2 * H), updatedAt: ago(40 * M), requestedVia: 'team web', myLastReview: { state: 'CHANGES_REQUESTED' },
+      ticketId: 'BS-4081', localTicket: { id: 'BS-4081', stage: 'READY_TO_IMPLEMENT', title: 'Store finder pin jumps after sorting' },
+      checks: { state: 'pending', total: 9, failing: [], pending: 3 }, size: { additions: 38, deletions: 12, files: 3 },
+      verdicts: [{ login: 'kanishka-brompton', state: 'APPROVED' }], pendingReviewers: [ME],
+      activity: [
+        { kind: 'comment', author: 'asitha-navaratne', at: ago(40 * M), excerpt: 'Moved the pin state into useStoreFinder as you suggested. The sort no longer resets it.' },
+        { kind: 'review', state: 'APPROVED', author: 'kanishka-brompton', at: ago(3 * H), excerpt: 'Works on UK and Japan.' },
+        { kind: 'review', state: 'CHANGES_REQUESTED', author: ME, at: ago(20 * H), excerpt: 'The selected pin lives in the component, so a re-sort loses it.' },
+      ] }),
+  ],
+  mine: [
+    pr({ repo: 'brompton-vsf', number: 1835, title: '[BS-4037] - upgrade elliptic, pbkdf2, cipher-base and sha.js under crypto-browserify', author: ME,
+      createdAt: ago(3 * D + 2 * H), updatedAt: ago(6 * H), ticketId: 'BS-4037', localTicket: { id: 'BS-4037', stage: 'DONE', title: 'Security: crypto-browserify transitive upgrades' },
+      checks: { state: 'failing', total: 14, failing: [{ name: 'Trivy / Scan storefront and middleware' }], pending: 0 }, size: { additions: 194, deletions: 49, files: 2 },
+      verdicts: [{ login: 'kamil-brompton', state: 'APPROVED' }], pendingReviewers: ['asitha-navaratne', 'kanishka-brompton', 'iamyasas'],
+      activity: [
+        { kind: 'comment', author: 'asitha-navaratne', at: ago(6 * H), excerpt: 'Could we pin cipher-base in resolutions instead of bumping crypto-browserify itself?' },
+        { kind: 'review', state: 'APPROVED', author: 'kamil-brompton', at: ago(7 * H), excerpt: 'Lockfile diff looks right. Trivy still flags sha.js through the old cipher-base, see the scan.' },
+        { kind: 'line-comment', author: 'kamil-brompton', at: ago(1 * D + 1 * H), path: 'package.json', excerpt: 'This resolution needs the matching yarn.lock entry too.' },
+        { kind: 'comment', author: 'iamyasas', at: ago(2 * D), excerpt: 'Adding myself, I touched the same lockfile last sprint.' },
+      ] }),
+    pr({ repo: 'brompton-integrations', number: 214, title: "[BS-4038] - send the test ride confirmation email in the store's language", author: ME,
+      createdAt: ago(4 * D + 1 * H), updatedAt: ago(3 * H), ticketId: 'BS-4038', localTicket: { id: 'BS-4038', stage: 'IN_REVIEW', title: 'Test ride email language' },
+      reviewDecision: 'APPROVED', checks: { state: 'passing', total: 8, failing: [], pending: 0 }, size: { additions: 126, deletions: 31, files: 5 },
+      verdicts: [{ login: 'kanishka-brompton', state: 'APPROVED' }, { login: 'iamyasas', state: 'APPROVED' }],
+      activity: [
+        { kind: 'review', state: 'APPROVED', author: 'iamyasas', at: ago(3 * H), excerpt: 'Tested with the Japan template. Nice.' },
+        { kind: 'review', state: 'APPROVED', author: 'kanishka-brompton', at: ago(1 * D), excerpt: '' },
+      ] }),
+    pr({ repo: 'brompton-vsf', number: 1840, title: '[BS-1461] - Store Type translations for all 11 storefronts', author: ME,
+      createdAt: ago(1 * D + 6 * H), updatedAt: ago(20 * H), ticketId: 'BS-1461', localTicket: { id: 'BS-1461', stage: 'IN_REVIEW', title: 'Store Type translations' },
+      checks: { state: 'passing', total: 14, failing: [], pending: 0 }, size: { additions: 268, deletions: 40, files: 12 },
+      verdicts: [{ login: 'kamil-brompton', state: 'COMMENTED' }], pendingReviewers: ['asitha-navaratne', 'iamyasas'],
+      activity: [{ kind: 'review', state: 'COMMENTED', author: 'kamil-brompton', at: ago(20 * H), excerpt: 'Japanese strings look right to me, but I would like Asitha to check the Singapore ones.' }] }),
+    pr({ repo: 'brompton-vsf', number: 1841, title: '[BS-3812] - read the test ride copy from the Bloomreach config', author: ME,
+      createdAt: ago(50 * M), updatedAt: ago(12 * M), ticketId: 'BS-3812', localTicket: { id: 'BS-3812', stage: 'READY_TO_IMPLEMENT', title: 'Test ride copy controlled in the VSF config file in Bloomreach' },
+      checks: { state: 'pending', total: 11, failing: [], pending: 4 }, size: { additions: 72, deletions: 18, files: 4 },
+      pendingReviewers: ['kamil-brompton'] }),
+    pr({ repo: 'brompton-workspace', number: 87, title: 'Dashboard V2: Pull requests view redesign', author: ME, isDraft: true,
+      createdAt: ago(2 * H), updatedAt: ago(30 * M), ticketId: null, localTicket: null,
+      checks: { state: 'none', total: 0, failing: [], pending: 0 }, size: { additions: 640, deletions: 210, files: 7 } }),
+  ],
+  recent: [
+    pr({ repo: 'brompton-vsf', number: 1834, state: 'MERGED', title: '[BS-1400] - show the city before the prefecture on the Japan store page', author: ME,
+      createdAt: ago(2 * D + 4 * H), mergedAt: ago(12 * H), ticketId: 'BS-1400', localTicket: { id: 'BS-1400', stage: 'IN_REVIEW', title: 'Change Address format on Store Page' }, stowed: false,
+      size: { additions: 58, deletions: 21, files: 3 }, checks: { state: 'passing', total: 14, failing: [], pending: 0 }, verdicts: [{ login: 'kamil-brompton', state: 'APPROVED' }] }),
+    pr({ repo: 'brompton-cornerstone', number: 609, state: 'CLOSED', title: '[spike] Adyen drop-in v6 trial', author: ME,
+      createdAt: ago(5 * D), closedAt: ago(3 * D + 2 * H), ticketId: null, localTicket: null, size: { additions: 310, deletions: 140, files: 6 } }),
+    pr({ repo: 'brompton-vsf', number: 1831, state: 'MERGED', title: '[BS-3901] - desktop layout for /find-a-store/test-ride (1400px band, store row, 45rem contact column)', author: ME,
+      createdAt: ago(6 * D + 4 * H), mergedAt: ago(5 * D), ticketId: 'BS-3901', localTicket: { id: 'BS-3901', stage: 'DONE', title: 'Test ride page desktop layout' }, stowed: true,
+      size: { additions: 221, deletions: 64, files: 6 }, checks: { state: 'passing', total: 14, failing: [], pending: 0 }, verdicts: [{ login: 'asitha-navaratne', state: 'APPROVED' }] }),
+    pr({ repo: 'brompton-vsf', number: 1830, state: 'MERGED', title: '[BS-3801] - add /find-a-store/test-ride page and wire the testRideFormConfig Bloomreach group', author: ME,
+      createdAt: ago(6 * D + 22 * H), mergedAt: ago(5 * D + 1 * H), ticketId: 'BS-3801', localTicket: { id: 'BS-3801', stage: 'DONE', title: 'Request page: /find-a-store/test-ride layout' }, stowed: true,
+      size: { additions: 488, deletions: 37, files: 11 }, checks: { state: 'passing', total: 14, failing: [], pending: 0 }, verdicts: [{ login: 'kamil-brompton', state: 'APPROVED' }] }),
+    pr({ repo: 'brompton-vsf', number: 1829, state: 'MERGED', title: '[BS-1400] - show the state after the postcode outside Japan unless it repeats the city', author: ME,
+      createdAt: ago(8 * D), mergedAt: ago(6 * D + 20 * H), ticketId: 'BS-1400', localTicket: { id: 'BS-1400', stage: 'IN_REVIEW', title: 'Change Address format on Store Page' }, stowed: true,
+      size: { additions: 44, deletions: 9, files: 2 }, checks: { state: 'passing', total: 14, failing: [], pending: 0 }, verdicts: [{ login: 'kamil-brompton', state: 'APPROVED' }] }),
+  ],
+};
+
+/* ---------------- Model: nextAction ported unchanged from dashboard-v2/src/prs/model.ts ---------------- */
+const VERDICT = { APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', COMMENTED: 'Commented', DISMISSED: 'Dismissed' };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function nextAction(p, kind) {
+  const act = (key, tone, label, group) => ({ key, tone, label, group });
+  if (p.isDraft) return act('draft', 'grey', 'Draft: not asking for review yet', 'draft');
+  if (kind === 'review') {
+    if (p.myLastReview) return act('re-review', 'amber', `Re-review requested (you last ${VERDICT[p.myLastReview.state].toLowerCase()})`, 'you');
+    const via = p.requestedVia && p.requestedVia !== 'you' ? `via ${p.requestedVia}` : 'you directly';
+    return act('review', 'amber', `Review requested (${via})`, 'you');
+  }
+  if (p.conflicts) return act('conflicts', 'red', 'Merge conflicts', 'you');
+  const changers = p.verdicts.filter((v) => v.state === 'CHANGES_REQUESTED').map((v) => v.login);
+  if (changers.length || p.reviewDecision === 'CHANGES_REQUESTED') return act('changes', 'amber', changers.length ? `Changes requested by ${changers.join(', ')}` : 'Changes requested', 'you');
+  if (p.checks?.state === 'failing') return act('checks-failing', 'red', `${plural(p.checks.failing.length, 'check')} failing`, 'you');
+  if (p.behind) return act('behind', 'amber', 'Behind base branch', 'you');
+  if (p.checks?.state === 'pending') return act('checks-running', 'grey', 'Checks running', 'waiting');
+  if (p.pendingReviewers.length) return act('waiting', 'grey', `Waiting on ${p.pendingReviewers.join(', ')}`, 'waiting');
+  const approved = p.reviewDecision === 'APPROVED' || p.verdicts.some((v) => v.state === 'APPROVED');
+  if (approved) return act('ready', 'green', 'Ready to merge', 'you');
+  return act('no-reviewers', 'amber', 'No reviewers requested', 'you');
+}
+
+/* New in this design: a verb, a reason, and the one button that does it. Buttons open GitHub; the dashboard stays read-only. */
+function move(p) {
+  const a = p.action;
+  const first = (s) => s.split('-')[0].replace(/^./, (c) => c.toUpperCase());
+  const ticket = p.ticketId ? ` (${p.ticketId})` : '';
+  switch (a.key) {
+    case 'review': return { verb: `Review ${first(p.author)}'s pull request`, why: `${first(p.author)} asked ${p.requestedVia === 'you' ? 'you directly' : p.requestedVia} ${rel(p.createdAt)}. Nobody has reviewed it yet.`, btn: 'Review on GitHub', link: 'files', icon: 'eye' };
+    case 're-review': return { verb: `Check ${first(p.author)}'s changes`, why: `You asked for changes. ${first(p.author)} pushed a fix and asked again ${rel(p.updatedAt)}.`, btn: 'See what changed', link: 'files', icon: 'eye' };
+    case 'checks-failing': return { verb: `Fix ${plural(p.checks.failing.length, 'failing check')}`, why: `${p.checks.failing.map((f) => f.name).join(', ')} failed. Reviews can carry on, but GitHub will not merge until it passes.`, btn: 'Open the failing check', link: 'checks', icon: 'alert' };
+    case 'conflicts': return { verb: 'Resolve the merge conflicts', why: 'The base branch changed the same lines. Merge or rebase locally, then push.', btn: 'Open on GitHub', link: 'conversation', icon: 'branch' };
+    case 'changes': return { verb: 'Answer the requested changes', why: a.label + '.', btn: 'Open the conversation', link: 'conversation', icon: 'msg' };
+    case 'behind': return { verb: 'Update the branch', why: 'The base branch moved on. GitHub needs the branch brought up to date before it merges.', btn: 'Open on GitHub', link: 'conversation', icon: 'branch' };
+    case 'ready': return { verb: 'Merge it', why: `${p.verdicts.filter((v) => v.state === 'APPROVED').map((v) => first(v.login)).join(' and ')} approved, all ${p.checks.total} checks passed, and the branch is up to date.`, btn: 'Merge on GitHub', link: 'conversation', icon: 'merge' };
+    case 'no-reviewers': return { verb: 'Ask someone to review', why: 'Nobody has been asked yet, so nobody will look at it.', btn: 'Add reviewers on GitHub', link: 'conversation', icon: 'hand' };
+    case 'waiting': return { verb: `Waiting on ${p.pendingReviewers.map(first).join(' and ')}`, why: `Asked ${rel(p.createdAt)}. Checks pass, so a review is the only thing left.`, btn: 'Copy a nudge', link: null, icon: 'clock', nudge: true };
+    case 'checks-running': return { verb: 'Checks are running', why: `${p.checks.pending} of ${p.checks.total} still running. ${p.pendingReviewers.length ? `${p.pendingReviewers.map(first).join(' and ')} can review in the meantime.` : ''}`, btn: 'Watch the checks', link: 'checks', icon: 'clock' };
+    case 'draft': return { verb: 'Draft', why: 'Not asking for review yet. Mark it ready on GitHub when it is.', btn: 'Open on GitHub', link: 'conversation', icon: 'draft' };
+    default: return { verb: p.state === 'MERGED' ? 'Merged' : 'Closed', why: '', btn: 'Open on GitHub', link: 'conversation', icon: 'merge' };
+  }
+}
+
+/* Readiness: the three things GitHub needs before it merges. Drives the rings and the "Path to merge" list. */
+function readiness(p) {
+  const c = p.checks || { state: 'none', total: 0, failing: [], pending: 0 };
+  const passed = c.total - c.failing.length - (c.pending || 0);
+  const checks = c.state === 'none' ? { tone: 'grey', p: 0, value: 'None configured' }
+    : c.state === 'failing' ? { tone: 'red', p: passed / c.total, value: `${c.failing.length} of ${c.total} failing` }
+    : c.state === 'pending' ? { tone: 'amber', p: passed / c.total, value: `${passed} of ${c.total} done` }
+    : { tone: 'green', p: 1, value: `${c.total} of ${c.total} passed` };
+  const asked = p.verdicts.filter((v) => v.login !== ME || p.kind !== 'review').length + p.pendingReviewers.length;
+  const approvals = p.verdicts.filter((v) => v.state === 'APPROVED').length;
+  const changes = p.verdicts.some((v) => v.state === 'CHANGES_REQUESTED');
+  const reviews = p.state === 'MERGED' ? { tone: 'green', p: 1, value: `${approvals} approved` }
+    : changes ? { tone: 'red', p: asked ? approvals / asked : 0, value: 'Changes requested' }
+    : (p.reviewDecision === 'APPROVED' || (approvals && !p.pendingReviewers.length)) ? { tone: 'green', p: 1, value: `${approvals} approved` }
+    : asked ? { tone: 'amber', p: approvals / asked, value: `${approvals} of ${asked} approved` }
+    : { tone: 'grey', p: 0, value: 'Nobody asked' };
+  const branch = p.conflicts ? { tone: 'red', p: 1, value: 'Conflicts with base' } : p.behind ? { tone: 'amber', p: .5, value: 'Behind base' } : { tone: 'green', p: 1, value: 'Up to date' };
+  return { checks, reviews, branch, ok: [checks, reviews, branch].every((x) => x.tone === 'green') };
+}
+function ringSvg(p, big = false) {
+  const r = readiness(p);
+  const arcs = [[15, r.checks], [10.5, r.reviews], [6, r.branch]];
+  const t = `Checks: ${r.checks.value}. Reviews: ${r.reviews.value}. Branch: ${r.branch.value}.`;
+  return `<span class="ring ${big ? 'big' : ''} ${r.ok ? 'ok' : ''}" role="img" aria-label="${esc(t)}" title="${esc(t)}"><svg viewBox="0 0 36 36">${arcs.map(([rad, s]) =>
+    `<circle cx="18" cy="18" r="${rad}" class="trk"/><circle cx="18" cy="18" r="${rad}" pathLength="100" class="arc" stroke="var(--${s.tone})" stroke-dasharray="${(s.p * 100).toFixed(1)} 100" ${s.tone === 'grey' ? 'opacity=".0"' : ''}/>`).join('')}</svg></span>`;
+}
+
+/* ---------------- Helpers ---------------- */
+function rel(iso) {
+  const mins = Math.max(0, Math.round((NOW - Date.parse(iso)) / M));
+  if (mins < 1) return 'just now'; if (mins < 60) return `${mins}m ago`;
+  const h = Math.round(mins / 60); if (h < 24) return `${h}h ago`;
+  const d = Math.floor(mins / 1440), rh = Math.round((mins - d * 1440) / 60);
+  return rh && d < 3 ? `${d}d ${rh}h ago` : `${Math.round(mins / 1440)}d ago`;
+}
+const short = (iso) => rel(iso).replace(' ago', '');
+const repoName = (p) => p.repo.split('/')[1];
+const first = (s) => s.split('-')[0].replace(/^./, (c) => c.toUpperCase());
+function bucket(s) { if (!s) return null; const n = s.additions + s.deletions; return n < 10 ? 'XS' : n < 50 ? 'S' : n < 250 ? 'M' : n < 1000 ? 'L' : 'XL'; }
+const BUCKET_WORD = { XS: 'tiny', S: 'small', M: 'medium', L: 'large', XL: 'very large' };
+const HUES = ['accent-text', 'violet', 'blue', 'green', 'amber'];
+const hue = (login) => HUES[[...login].reduce((n, c) => n + c.charCodeAt(0), 0) % HUES.length];
+const initials = (login) => login.split('-')[0].slice(0, 2).toUpperCase();
+function ticketChip(p) {
+  if (!p.ticketId) return '';
+  const st = p.localTicket?.stage && STAGES[p.localTicket.stage];
+  return `<span class="tag"><span class="dot" style="--c:var(--${st ? st[1] : 'grey'})"></span>${p.ticketId}${st ? ` · ${st[0]}` : ''}</span>`;
+}
+
+/* ---------------- State ---------------- */
+const S = { scope: 'move', selected: null, filter: '', repo: '', state: 'live', seen: {}, expanded: {} };
+const seenInit = { [gh('brompton-vsf', 1835)]: ago(9 * H), [gh('brompton-vsf', 1838)]: ago(2 * H), [gh('brompton-integrations', 214)]: ago(2 * H), [gh('brompton-vsf', 1840)]: ago(1 * H) };
+Object.assign(S.seen, seenInit);
+const unseen = (p) => (S.seen[p.url] ? p.activity.filter((a) => a.at > S.seen[p.url]) : []);
+
+function all() {
+  const review = DATA.needsReview.map((p) => ({ ...p, kind: 'review' }));
+  const mine = DATA.mine.map((p) => ({ ...p, kind: 'mine' }));
+  const recent = DATA.recent.map((p) => ({ ...p, kind: 'recent' }));
+  for (const p of [...review, ...mine]) p.action = nextAction(p, p.kind);
+  for (const p of recent) p.action = { key: 'recent', tone: p.state === 'MERGED' ? 'violet' : 'grey', label: p.state === 'MERGED' ? 'Merged' : 'Closed', group: 'done' };
+  return { review, mine, recent };
+}
+/* Your move order: someone else is blocked first (reviews, oldest first), then your PRs, hardest problem first. */
+const RANK = { review: 0, 're-review': 1, changes: 2, conflicts: 3, 'checks-failing': 4, behind: 5, ready: 6, 'no-reviewers': 7 };
+function lists() {
+  const { review, mine, recent } = all();
+  const f = S.filter.trim().toLowerCase();
+  const keep = (p) => (!S.repo || repoName(p) === S.repo) && (!f || [p.title, p.ticketId, repoName(p), p.author, ...(p.pendingReviewers || [])].join(' ').toLowerCase().includes(f));
+  if (S.state === 'clear') {
+    const w = mine.filter((p) => p.action.group !== 'you');
+    return { reviews: [], yours: [], waiting: w.filter(keep), recent: recent.filter(keep), all: [...review, ...mine, ...recent] };
+  }
+  const reviews = review.filter(keep).sort((a, b) => RANK[a.action.key] - RANK[b.action.key] || a.createdAt.localeCompare(b.createdAt));
+  const yours = mine.filter((p) => p.action.group === 'you').filter(keep).sort((a, b) => RANK[a.action.key] - RANK[b.action.key]);
+  const waiting = mine.filter((p) => p.action.group !== 'you').filter(keep).sort((a, b) => (a.action.group === 'draft') - (b.action.group === 'draft') || a.createdAt.localeCompare(b.createdAt));
+  return { reviews, yours, waiting, recent: recent.filter(keep), all: [...review, ...mine, ...recent] };
+}
+function visible(L) {
+  if (S.scope === 'move') return [...L.reviews, ...L.yours];
+  if (S.scope === 'waiting') return L.waiting;
+  return L.recent;
+}
+
+/* ---------------- Render: list column ---------------- */
+function renderScopes(L) {
+  const n = { move: L.reviews.length + L.yours.length, waiting: L.waiting.length, shipped: L.recent.length };
+  const T = { move: 'Your move', waiting: 'Waiting', shipped: 'Shipped' };
+  document.getElementById('scopes').innerHTML = Object.keys(T).map((k) =>
+    `<button role="tab" data-scope="${k}" aria-selected="${S.scope === k}">${T[k]}${S.state === 'signedout' || S.state === 'loading' ? '' : `<i class="${k === 'move' && n.move ? 'hot' : ''}">${n[k]}</i>`}</button>`).join('');
+  document.getElementById('nav-count').textContent = S.state === 'signedout' || S.state === 'loading' ? '' : n.move || '';
+  const repos = ['brompton-vsf', 'brompton-cornerstone', 'brompton-integrations', 'brompton-workspace'];
+  const label = { 'brompton-vsf': 'vsf', 'brompton-cornerstone': 'cornerstone', 'brompton-integrations': 'integrations', 'brompton-workspace': 'workspace' };
+  document.getElementById('repos').innerHTML = repos.map((r) => `<button type="button" data-repo="${r}" aria-pressed="${S.repo === r}">${label[r]}</button>`).join('');
+}
+
+function rowHtml(p) {
+  const sel = S.selected === p.url;
+  const fresh = p.kind === 'mine' || p.kind === 'review' ? unseen(p) : [];
+  const b = bucket(p.size);
+  const isRecent = p.kind === 'recent';
+  const lead = isRecent
+    ? `<span class="glyph" style="--c:var(--${p.state === 'MERGED' ? 'violet' : 'grey'})">${ic(p.state === 'MERGED' ? 'merge' : 'prclosed')}</span>`
+    : p.isDraft ? `<span class="glyph" style="--c:var(--grey)">${ic('draft')}</span>` : ringSvg(p);
+  const ROW_LABEL = { review: `Review requested${p.requestedVia && p.requestedVia !== 'you' ? ` via ${p.requestedVia}` : ''}`, 're-review': 'Re-review: you asked for changes' };
+  const actText = isRecent ? (p.state === 'MERGED' ? `Merged ${rel(p.mergedAt)}` : `Closed ${rel(p.closedAt)}`) : ROW_LABEL[p.action.key] || p.action.label;
+  const tone = isRecent ? p.action.tone : p.action.tone;
+  const hover = isRecent
+    ? (p.ticketId && !p.stowed ? `<button class="mb" data-copy="/stow-knowledge ${p.ticketId}">${ic('copy', 'sm')}<span class="mono">/stow-knowledge</span></button>` : '')
+      + `<button class="mb" data-open="${p.url}">${ic('ext', 'sm')}Open</button>`
+    : `<button class="mb" data-today="${p.url}">${ic('plus', 'sm')}Today</button><button class="mb" data-open="${p.url}">${ic('ext', 'sm')}${move(p).link === 'files' ? 'Review' : 'Open'}</button>`;
+  const age = isRecent ? '' : `<span class="age">${short(p.kind === 'review' ? p.createdAt : p.updatedAt)}</span>`;
+  return `<div class="row" role="option" aria-selected="${sel}" data-url="${p.url}">
+    ${fresh.length && !sel ? '<span class="unread" aria-hidden="true"></span>' : ''}
+    ${lead}
+    <div class="body">
+      <div class="t" title="${esc(p.title)}">${esc(p.title.replace(/^\[BS-\d+\]\s*-\s*/, ''))}</div>
+      <div class="meta">
+        <span class="act" style="--c:var(--${tone === 'grey' ? 'muted' : tone})">${esc(actText)}</span>
+        <span class="mono">${repoName(p).replace('brompton-', '')} #${p.number}</span>
+        ${ticketChip(p)}
+        ${b ? `<span class="tag" title="${p.size.additions} added, ${p.size.deletions} removed, ${p.size.files} files">${b}</span>` : ''}
+        ${p.kind === 'review' ? `<span>by ${esc(first(p.author))}</span>` : ''}
+        ${isRecent && p.ticketId && !p.stowed ? `<span class="tag tone" style="--c:var(--blue)">Not stowed</span>` : ''}
+      </div>
+    </div>
+    <div class="right">${age}${fresh.length ? `<span class="new">${fresh.length} new</span>` : ''}</div>
+    <div class="hover-acts">${hover}</div>
+  </div>`;
+}
+
+function weekHtml(L) {
+  const days = [];
+  const start = new Date(NOW); start.setHours(0, 0, 0, 0);
+  for (let i = 6; i >= 0; i--) { const d = new Date(start.getTime() - i * D); days.push({ d, marks: [] }); }
+  const dayOf = (iso) => { const t = new Date(iso); t.setHours(0, 0, 0, 0); return days.find((x) => x.d.getTime() === t.getTime()); };
+  for (const p of L.all) {
+    if (p.kind !== 'review' && p.createdAt) dayOf(p.createdAt)?.marks.push('opened');
+    if (p.mergedAt) dayOf(p.mergedAt)?.marks.push('merged');
+    if (p.closedAt && p.state === 'CLOSED') dayOf(p.closedAt)?.marks.push('closed');
+    for (const a of p.activity || []) if (a.author === ME && a.kind === 'review') dayOf(a.at)?.marks.push('rv');
+  }
+  const merged = L.all.filter((p) => p.mergedAt && NOW - Date.parse(p.mergedAt) < 7 * D);
+  const spans = merged.map((p) => (Date.parse(p.mergedAt) - Date.parse(p.createdAt)) / D).sort((a, b) => a - b);
+  const med = spans.length ? spans[Math.floor((spans.length - 1) / 2)] : null;
+  const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const order = { merged: 0, rv: 1, opened: 2, closed: 3 };
+  return `<div class="week">
+    <div class="week-h"><span class="eyebrow">Your week</span>
+      <span class="cap"><b class="num">${merged.length}</b> merged${med != null ? ` · open for <b class="num">${med.toFixed(1)}</b> days before merging, typically` : ''}</span></div>
+    <div class="days">${days.map((x, i) => `<div class="day ${i === 6 ? 'today' : ''}" title="${x.marks.length ? x.marks.join(', ') : 'Nothing'}">
+      <div class="marks">${x.marks.sort((a, b) => order[a] - order[b]).map((m) => `<i class="mark ${m}"></i>`).join('')}</div>
+      <div class="dl">${i === 6 ? 'Today' : DN[x.d.getDay()] + ' ' + x.d.getDate()}</div></div>`).join('')}</div>
+    <div class="legend"><span><i class="mark merged"></i>Merged</span><span><i class="mark opened"></i>Opened</span><span><i class="mark rv"></i>You reviewed</span><span><i class="mark closed"></i>Closed</span></div>
+  </div>`;
+}
+
+function heroHtml(L) {
+  const top = L.reviews[0] || L.yours[0];
+  const waitingOnYou = L.reviews;
+  const oldest = waitingOnYou.reduce((o, p) => (!o || p.createdAt < o.createdAt ? p : o), null);
+  const right = `<div class="hero-r">
+      <div class="eyebrow">${waitingOnYou.length ? 'People waiting on you' : 'Waiting on you'}</div>
+      <div class="big">${waitingOnYou.length}</div>
+      <span class="small">${oldest ? `longest: ${esc(first(oldest.author))}, ${short(oldest.createdAt)}` : 'No review requests'}</span>
+    </div>`;
+  let left;
+  if (top) {
+    const m = move(top);
+    left = `<div class="hero-l" data-url="${top.url}">
+      <div class="eyebrow"><span class="pulse"></span>Your next move · ${esc(m.verb)}</div>
+      <h2>${esc(top.title.replace(/^\[BS-\d+\]\s*-\s*/, ''))}</h2>
+      <p class="why">${esc(m.why)}</p>
+      <div class="chips" style="margin-bottom:12px"><span class="tag mono">${repoName(top)} #${top.number}</span>${ticketChip(top)}${bucket(top.size) ? `<span class="tag">${bucket(top.size)} · <span style="color:var(--green)">+${top.size.additions}</span> <span style="color:var(--red)">−${top.size.deletions}</span></span>` : ''}</div>
+      <div class="btns"><button class="mb lg pri" data-open="${top.url}">${ic(m.icon, 'sm')}${esc(m.btn)}${ic('ext', 'xs')}</button><button class="mb lg" data-today="${top.url}">${ic('plus', 'sm')}Add to Today</button></div>
+    </div>`;
+  } else {
+    left = `<div class="hero-l" style="cursor:default">
+      <div class="eyebrow" style="color:var(--green)">${ic('check', 'xs')} All clear</div>
+      <h2 style="color:var(--muted);font-weight:500">Nothing on GitHub is waiting on you.</h2>
+      <p class="why">${L.waiting.length ? `${plural(L.waiting.length, 'pull request')} of yours ${L.waiting.length === 1 ? 'is' : 'are'} with other people. They are under Waiting.` : 'You have no open pull requests.'}</p>
+      ${L.waiting.length ? `<div class="btns"><button class="mb lg" data-scope="waiting">See what is waiting</button></div>` : ''}
+    </div>`;
+  }
+  return `<section class="hero glass-inset ${top && S.selected === top.url ? 'sel' : ''}"><div class="hero-top">${left}${right}</div>${weekHtml(L)}</section>`;
+}
+
+function group(label, meta) { return `<div class="group">${label}<span>${meta ?? ''}</span></div>`; }
+
+function renderRows(L) {
+  const el = document.getElementById('rows');
+  if (S.state === 'signedout') {
+    el.innerHTML = `<div class="gate glass-inset"><span class="ico">${ic('alert')}</span><div>
+      <h3>The GitHub CLI is not signed in</h3>
+      <p>This page reads pull requests through <span class="mono">gh</span> on this machine. Sign it in once in a terminal, then press Refresh. Nothing else needs setting up.</p>
+      <div class="cmd"><span>gh auth login</span><button class="mb" data-copy="gh auth login">${ic('copy', 'sm')}Copy</button></div>
+      <div class="btns" style="margin-top:12px"><button class="mb lg pri" data-refresh>${ic('refresh', 'sm')}Refresh</button></div></div></div>`;
+    return;
+  }
+  if (S.state === 'loading') { el.innerHTML = `<div class="shim" style="height:230px;border-radius:14px;margin-bottom:16px"></div>${'<div class="shim"></div>'.repeat(5)}`; return; }
+  let html = '';
+  if (S.scope === 'move') {
+    html += heroHtml(L);
+    const heroUrl = (L.reviews[0] || L.yours[0])?.url;
+    const reviews = L.reviews.filter((p) => p.url !== heroUrl), yours = L.yours.filter((p) => p.url !== heroUrl);
+    if (reviews.length) html += group('Also waiting for your review', `${reviews.length}`) + reviews.map(rowHtml).join('');
+    if (yours.length) html += (reviews.length ? '<div class="gap"></div>' : '') + group('Your pull requests', `${yours.length} need you · ${L.waiting.length} waiting`) + yours.map(rowHtml).join('');
+    if (!L.reviews.length && !L.yours.length && S.filter) html += `<div class="empty"><b>No match.</b>Nothing on your move matches “${esc(S.filter)}”.</div>`;
+  } else if (S.scope === 'waiting') {
+    const rev = L.waiting.filter((p) => p.action.key === 'waiting'), run = L.waiting.filter((p) => p.action.key === 'checks-running'), dr = L.waiting.filter((p) => p.action.key === 'draft');
+    if (rev.length) html += group('Waiting on reviewers', rev.length) + rev.map(rowHtml).join('');
+    if (run.length) html += (html ? '<div class="gap"></div>' : '') + group('Checks running', run.length) + run.map(rowHtml).join('');
+    if (dr.length) html += (html ? '<div class="gap"></div>' : '') + group('Drafts', dr.length) + dr.map(rowHtml).join('');
+    if (!html) html = `<div class="empty"><b>Nothing is waiting on others.</b>Your open pull requests all need something from you.</div>`;
+  } else {
+    const groups = [];
+    for (const p of L.recent) {
+      const t = new Date(p.mergedAt || p.closedAt); t.setHours(0, 0, 0, 0);
+      const today = new Date(NOW); today.setHours(0, 0, 0, 0);
+      const diff = Math.round((today - t) / D);
+      const label = diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+      const g = groups[groups.length - 1];
+      if (g && g.label === label) g.items.push(p); else groups.push({ label, items: [p] });
+    }
+    const notStowed = L.recent.filter((p) => p.ticketId && !p.stowed).length;
+    html += `<p style="font-size:12.5px;color:var(--muted);padding:0 8px 12px">Merged or closed in the last 7 days.${notStowed ? ` <b style="color:var(--blue);font-weight:600">${notStowed} not stowed yet</b>: run <span class="mono">/stow-knowledge</span> so the ticket records where it shipped.` : ''}</p>`;
+    html += groups.map((g, i) => (i ? '<div class="gap"></div>' : '') + group(g.label, g.items.length) + g.items.map(rowHtml).join('')).join('');
+    if (!L.recent.length) html = `<div class="empty"><b>Nothing shipped this week.</b></div>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderKeys() {
+  const K = [[['↑', '↓'], 'Move'], [['Enter'], 'Open on GitHub'], [['A'], 'Add to Today'], [['E'], 'Mark seen'], [['1', '2', '3'], 'Lists'], [['/'], 'Filter'], [['R'], 'Refresh']];
+  const fresh = S.state === 'signedout' ? 'GitHub CLI signed out' : `${ME} · updated ${rel(DATA.fetchedAt)}`;
+  document.getElementById('keys').innerHTML = K.map(([ks, l]) => `<span>${ks.map((k) => `<span class="kbd">${k}</span>`).join('')}${l}</span>`).join('')
+    + `<span style="margin-left:auto" title="Refreshes every 5 minutes while this tab is open">${fresh}</span>`;
+}
+
+/* ---------------- Render: inspector ---------------- */
+function avatar(login, state) {
+  const vc = { APPROVED: ['green', 'check'], CHANGES_REQUESTED: ['red', 'x'], COMMENTED: ['grey', 'more'] }[state];
+  return `<span class="av" style="--c:var(--${hue(login)})">${initials(login)}${vc ? `<span class="v" style="--vc:var(--${vc[0]})">${ic(vc[1])}</span>` : ''}</span>`;
+}
+function stepIcon(tone, icon) {
+  return tone === 'green' ? `<span class="si" style="--c:var(--green)">${ic('check', 'xs')}</span>`
+    : tone === 'grey' ? `<span class="si hollow" style="--c:var(--grey)">${ic(icon || 'more', 'xs')}</span>`
+    : `<span class="si" style="--c:var(--${tone})">${ic(icon || (tone === 'red' ? 'x' : 'clock'), 'xs')}</span>`;
+}
+
+function renderInsp(L) {
+  const el = document.getElementById('insp');
+  const p = L.all.find((x) => x.url === S.selected);
+  if (S.state === 'signedout' || S.state === 'loading' || !p) {
+    el.innerHTML = `<div class="insp-scroll" style="display:grid;place-items:center;text-align:center;color:var(--muted)"><div><b style="display:block;color:var(--text);font-size:15px;margin-bottom:3px">Nothing selected</b>Choose a pull request to see what it needs.</div></div>`;
+    return;
+  }
+  const r = readiness(p);
+  const m = move(p);
+  const fresh = unseen(p);
+  const isRecent = p.kind === 'recent';
+  const stateTag = isRecent ? (p.state === 'MERGED' ? `<span class="tag tone" style="--c:var(--violet)">${ic('merge', 'xs')}Merged</span>` : `<span class="tag">Closed</span>`)
+    : p.isDraft ? `<span class="tag">Draft</span>` : `<span class="tag tone" style="--c:var(--green)">${ic('pr', 'xs')}Open</span>`;
+
+  // Next move callout
+  let callout;
+  if (isRecent) {
+    callout = p.ticketId && !p.stowed
+      ? `<div class="callout" style="--c:var(--blue)"><span class="ico">${ic('book2', 'sm')}</span><div><h3>Stow what this PR taught you</h3><p>${p.ticketId} has no record that it shipped. <span class="mono">/stow-knowledge</span> adds this PR to the ticket and folds new facts into the wiki.</p>
+        <div class="btns"><button class="mb pri" data-copy="/stow-knowledge ${p.ticketId}">${ic('copy', 'sm')}Copy <span class="mono">/stow-knowledge ${p.ticketId}</span></button></div></div></div>`
+      : `<div class="callout" style="--c:var(--${p.state === 'MERGED' ? 'violet' : 'grey'})"><span class="ico">${ic(p.state === 'MERGED' ? 'check' : 'prclosed', 'sm')}</span><div><h3>${p.state === 'MERGED' ? 'Shipped' : 'Closed without merging'}</h3><p style="margin-bottom:0">${p.state === 'MERGED' ? `Merged ${rel(p.mergedAt)}, after ${((Date.parse(p.mergedAt) - Date.parse(p.createdAt)) / D).toFixed(1)} days open.${p.stowed ? ' Stowed in the wiki.' : ''}` : `Closed ${rel(p.closedAt)}.`}</p></div></div>`;
+  } else {
+    const tone = p.action.tone === 'grey' ? 'grey' : p.action.tone;
+    const nudgeTo = p.pendingReviewers.filter((x) => x !== ME);
+    callout = `<div class="callout" style="--c:var(--${tone === 'grey' ? 'accent' : tone})"><span class="ico">${ic(m.icon, 'sm')}</span><div>
+      <h3>${esc(m.verb)}</h3><p>${esc(m.why)}</p>
+      <div class="btns">${m.nudge
+        ? `<button class="mb pri" data-nudge="${p.url}">${ic('copy', 'sm')}Copy a nudge for ${esc(first(nudgeTo[0]))}</button>`
+        : `<button class="mb pri" data-open="${p.url}">${esc(m.btn)}${ic('ext', 'xs')}</button>`}
+        <button class="mb" data-today="${p.url}">${ic('plus', 'sm')}Add to Today</button></div></div></div>`;
+  }
+
+  // Path to merge
+  const reviewers = [...p.verdicts.map((v) => ({ login: v.login, state: v.state })), ...p.pendingReviewers.map((l) => ({ login: l, state: 'PENDING' }))];
+  const revRows = reviewers.map((v) => {
+    const label = v.state === 'PENDING' ? (v.login === ME ? 'Waiting on you' : 'Not reviewed yet') : VERDICT[v.state];
+    const c = { APPROVED: 'green', CHANGES_REQUESTED: 'red', PENDING: v.login === ME ? 'amber' : 'faint', COMMENTED: 'muted' }[v.state];
+    return `<li>${avatar(v.login, v.state)}<span class="who">${v.login === ME ? 'You' : esc(v.login)}</span><span class="vtxt" style="--c:var(--${c})">${label}</span></li>`;
+  }).join('');
+  const failRows = (p.checks?.failing || []).map((f) => `<li class="fail">${ic('x', 'xs')}<a href="#" data-open="${p.url}/checks">${esc(f.name)}</a>${ic('ext', 'xs')}</li>`).join('');
+  const mergeTone = isRecent && p.state === 'MERGED' ? 'green' : r.ok && !p.isDraft ? 'accent' : 'grey';
+  const path = `<div class="section"><div class="section-h">Path to merge<span class="r">${isRecent ? '' : r.ok ? '<span style="color:var(--green)">Ready</span>' : `${[r.checks, r.reviews, r.branch].filter((x) => x.tone === 'green').length} of 3 done`}</span></div>
+    <div class="path glass-inset">
+      <div class="step">${stepIcon(r.checks.tone)}<span class="sl">Checks</span><span class="sv">${r.checks.value}</span></div>
+      ${failRows ? `<div class="sub"><ul>${failRows}</ul></div>` : ''}
+      <div class="step">${stepIcon(r.reviews.tone, r.reviews.tone === 'grey' ? 'hand' : null)}<span class="sl">Reviews</span><span class="sv">${r.reviews.value}</span></div>
+      ${revRows ? `<div class="sub"><ul>${revRows}</ul></div>` : ''}
+      <div class="step">${stepIcon(r.branch.tone, 'branch')}<span class="sl">Branch</span><span class="sv">${r.branch.value}</span></div>
+      <div class="step">${mergeTone === 'green' ? stepIcon('green') : `<span class="si ${mergeTone === 'accent' ? '' : 'hollow'}" style="--c:var(--${mergeTone})">${ic('merge', 'xs')}</span>`}<span class="sl">Merge</span><span class="sv">${isRecent ? (p.state === 'MERGED' ? 'Merged' : 'Closed') : r.ok ? '<a class="lnk" href="#" data-open="' + p.url + '">On GitHub ↗</a>' : 'After the three above'}</span></div>
+    </div></div>`;
+
+  // Size
+  const s = p.size, b = bucket(s);
+  const size = s ? `<div class="section"><div class="section-h">Size<span class="r">${b} · ${BUCKET_WORD[b]}</span></div>
+    <div class="diff"><i style="flex:${s.additions};background:var(--green)"></i><i style="flex:${Math.max(s.deletions, 1)};background:var(--red)"></i></div>
+    <div style="font-size:12.5px;color:var(--muted)"><span style="color:var(--green)" class="num">+${s.additions}</span> <span style="color:var(--red)" class="num">−${s.deletions}</span> across ${plural(s.files, 'file')} <a href="#" class="lnk" style="margin-left:6px" data-open="${p.url}/files">Files ↗</a></div></div>` : '';
+
+  // Ticket
+  const lt = p.localTicket;
+  const st = lt?.stage && STAGES[lt.stage];
+  const ticket = p.ticketId ? `<div class="section"><div class="section-h">Ticket</div>
+    <button class="ticket-row glass-inset" style="width:100%" data-ticket="${p.ticketId}"><span class="dot" style="--c:var(--${st ? st[1] : 'grey'})"></span>
+      <span class="tt"><b>${p.ticketId}</b> <span style="font-size:12px;color:var(--${st ? st[1] : 'faint'})">${st ? st[0] : 'Not in this workspace'}</span><div>${esc(lt?.title || 'Opens Jira')}</div></span>
+      <span class="lnk">Open →</span></button></div>` : '';
+
+  // Activity
+  const acts = p.activity || [];
+  const shown = S.expanded[p.url] ? acts : acts.slice(0, Math.max(3, fresh.length));
+  const actLabel = (a) => a.kind === 'review' ? (VERDICT[a.state] || 'Reviewed').toLowerCase().replace('approved', 'approved').replace(/^/, '') : a.kind === 'line-comment' ? 'commented on a line' : 'commented';
+  const activity = !isRecent ? `<div class="section"><div class="section-h">${fresh.length ? `<span style="color:var(--accent-text);font-weight:600">${fresh.length} new</span> since you last looked` : 'Conversation'}
+      <span class="r">${fresh.length ? `<a href="#" class="lnk" data-seen="${p.url}">Mark seen</a>` : ''}</span></div>
+    ${acts.length ? `<ul class="tl">${shown.map((a) => {
+      const isNew = fresh.includes(a);
+      return `<li class="${isNew ? 'fresh' : ''}">${avatar(a.author, a.kind === 'review' ? a.state : null)}<div>
+        <div class="what">${isNew ? '<span class="fresh-dot"></span>' : ''}<b>${a.author === ME ? 'You' : esc(first(a.author))}</b> ${actLabel(a)}${a.path ? ` on <span class="path-c">${esc(a.path)}</span>` : ''}<span class="when">${rel(a.at)}</span></div>
+        ${a.excerpt ? `<q>${esc(a.excerpt)}</q>` : ''}</div></li>`;
+    }).join('')}</ul>${acts.length > shown.length ? `<button class="more" data-expand="${p.url}">Show ${acts.length - shown.length} earlier</button>` : ''}`
+    : `<p style="font-size:12.5px;color:var(--faint)">No comments or reviews yet.</p>`}</div>` : '';
+
+  el.innerHTML = `<div class="insp-scroll">
+      <div class="crumb">${stateTag}<span class="mono">${repoName(p)} #${p.number}</span></div>
+      <h2>${esc(p.title.replace(/^\[BS-\d+\]\s*-\s*/, ''))}</h2>
+      <div class="by">${p.kind === 'review' ? `by <b>${esc(p.author)}</b> · ` : ''}opened ${rel(p.createdAt)}${p.updatedAt && !isRecent ? ` · updated ${rel(p.updatedAt)}` : ''}</div>
+      ${callout}${path}${activity}${ticket}${size}
+    </div>
+    <div class="insp-foot"><span class="note">Read only. Approve, comment and merge on GitHub.</span>
+      <button class="mb" data-open="${p.url}">Conversation${ic('ext', 'xs')}</button><button class="mb" data-open="${p.url}/files">Files${ic('ext', 'xs')}</button></div>`;
+}
+
+/* ---------------- Wiring ---------------- */
+function render() {
+  const L = lists();
+  const vis = visible(L);
+  if (!vis.some((p) => p.url === S.selected) && !(S.scope === 'move' && L.all.some((p) => p.url === S.selected && vis.includes(p)))) S.selected = vis[0]?.url || null;
+  renderScopes(L); renderRows(L); renderInsp(L); renderKeys();
+}
+let toastTimer;
+function toast(t) { document.getElementById('toast-t').innerHTML = t; const el = document.getElementById('toast'); el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2200); }
+function find(url) { return lists().all.find((p) => p.url === url); }
+function addToday(url) {
+  const p = find(url); if (!p) return;
+  const verb = p.kind === 'review' ? 'Review' : p.action.key === 'checks-failing' ? 'Fix checks on' : p.action.key === 'ready' ? 'Merge' : 'Follow up';
+  toast(`Added to Today: <b>${verb} ${repoName(p).replace('brompton-', '')} #${p.number}${p.ticketId ? ' ' + p.ticketId : ''}</b>`);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-scope],[data-url],[data-open],[data-today],[data-copy],[data-nudge],[data-seen],[data-expand],[data-repo],[data-ticket],[data-refresh],#refresh,#theme,[data-s]');
+  if (!t) return;
+  if (t.dataset.s) { S.state = t.dataset.s; document.querySelectorAll('#states button').forEach((b) => b.setAttribute('aria-selected', b === t)); S.selected = null; render(); return; }
+  if (t.id === 'theme') { const h = document.documentElement; const light = h.dataset.theme !== 'light'; h.dataset.theme = light ? 'light' : 'dark'; t.innerHTML = ic(light ? 'moon' : 'sun'); return; }
+  if (t.id === 'refresh' || t.dataset.refresh !== undefined) { e.preventDefault(); if (S.state === 'signedout') { S.state = 'live'; document.querySelectorAll('#states button').forEach((b) => b.setAttribute('aria-selected', b.dataset.s === 'live')); } DATA.fetchedAt = new Date(NOW).toISOString(); render(); toast('Refreshed from GitHub'); return; }
+  if (t.dataset.open) { e.preventDefault(); e.stopPropagation(); toast(`Opens on GitHub: <span class="mono">${esc(t.dataset.open.replace('https://github.com/Brompton-Bicycle/', ''))}</span>`); const p = find(t.dataset.open.replace(/\/(files|checks)$/, '')); if (p && unseen(p).length) { S.seen[p.url] = new Date(NOW).toISOString(); setTimeout(render, 300); } return; }
+  if (t.dataset.today) { e.stopPropagation(); addToday(t.dataset.today); return; }
+  if (t.dataset.copy) { e.stopPropagation(); navigator.clipboard?.writeText(t.dataset.copy).catch(() => {}); toast(`Copied <span class="mono">${esc(t.dataset.copy)}</span>`); return; }
+  if (t.dataset.nudge) { const p = find(t.dataset.nudge); const who = first(p.pendingReviewers[0]); const text = `Hi ${who}, when you have a moment could you review ${repoName(p)} #${p.number}${p.ticketId ? ` (${p.ticketId})` : ''}? Checks pass. ${p.url}`; navigator.clipboard?.writeText(text).catch(() => {}); toast(`Nudge copied. Paste it to ${who} in chat.`); return; }
+  if (t.dataset.seen) { e.preventDefault(); S.seen[t.dataset.seen] = new Date(NOW).toISOString(); render(); return; }
+  if (t.dataset.expand) { S.expanded[t.dataset.expand] = true; render(); return; }
+  if (t.dataset.repo) { e.preventDefault(); S.repo = S.repo === t.dataset.repo ? '' : t.dataset.repo; render(); return; }
+  if (t.dataset.ticket) { toast(`Opens ${t.dataset.ticket} in the Tickets view`); return; }
+  if (t.dataset.scope) { S.scope = t.dataset.scope; S.selected = null; render(); return; }
+  if (t.dataset.url) { S.selected = t.dataset.url; render(); }
+});
+document.getElementById('filter').addEventListener('input', (e) => { S.filter = e.target.value; render(); });
+document.getElementById('glass').addEventListener('input', (e) => document.documentElement.style.setProperty('--glass', e.target.value / 100));
+document.addEventListener('keydown', (e) => {
+  const tgt = e.target;
+  if (tgt.closest('input')) { if (e.key === 'Escape') tgt.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const L = lists(); const vis = visible(L).map((p) => p.url);
+  const i = vis.indexOf(S.selected);
+  const k = e.key.toLowerCase();
+  if (k === 'arrowdown' || k === 'arrowup') { e.preventDefault(); const j = k === 'arrowdown' ? Math.min(vis.length - 1, i + 1) : Math.max(0, i - 1); if (vis[j]) { S.selected = vis[j]; render(); document.querySelector(`[data-url="${vis[j]}"]`)?.scrollIntoView({ block: 'nearest' }); } }
+  else if (k === '1' || k === '2' || k === '3') { S.scope = ['move', 'waiting', 'shipped'][+k - 1]; S.selected = null; render(); }
+  else if (k === '/') { e.preventDefault(); document.getElementById('filter').focus(); }
+  else if (k === 'r') document.getElementById('refresh').click();
+  else if (k === 'e' && S.selected) { S.seen[S.selected] = new Date(NOW).toISOString(); render(); }
+  else if (k === 'a' && S.selected) addToday(S.selected);
+  else if (k === 'enter' && S.selected) toast('Opens the conversation on GitHub');
+});
+
+/* Address options for review: #light, #glass=60, #state=clear|signedout|loading, #scope=waiting|shipped */
+const hash = new URLSearchParams(location.hash.slice(1).replace(/&/g, '&'));
+if (location.hash.includes('light')) document.documentElement.dataset.theme = 'light';
+if (hash.get('glass')) { document.documentElement.style.setProperty('--glass', hash.get('glass') / 100); document.getElementById('glass').value = hash.get('glass'); }
+if (hash.get('state')) { S.state = hash.get('state'); document.querySelectorAll('#states button').forEach((b) => b.setAttribute('aria-selected', b.dataset.s === S.state)); }
+if (hash.get('scope')) S.scope = hash.get('scope');
+hydrateIcons();
+if (document.documentElement.dataset.theme === 'light') document.getElementById('theme').innerHTML = ic('moon');
+render();
+</script>
+</body>
+</html>

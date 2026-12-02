@@ -84,6 +84,37 @@ test('buildReviewItem says whether you or a team was asked and links each sectio
   assert.deepEqual(viaTeam.myLastReview, { state: 'COMMENTED', submittedAt: 't' });
 });
 
+test('buildReviewItem adds other people\'s verdicts, who is still asked, conflicts and a branch behind base', () => {
+  const item = buildReviewItem(view({
+    mergeable: 'CONFLICTING',
+    mergeStateStatus: 'BEHIND',
+    reviewRequests: [{ login: 'me' }, { login: 'sindu' }, { __typename: 'Team', name: 'qa' }],
+    latestReviews: [
+      { author: { login: 'me' }, state: 'COMMENTED', submittedAt: 't1', url: 'mine' },
+      { author: { login: 'kamil' }, state: 'APPROVED', submittedAt: 't2', url: 'https://github.com/Brompton-Bicycle/brompton-vsf/pull/7#pullrequestreview-1' },
+      { author: { login: 'asitha' }, state: 'CHANGES_REQUESTED', submittedAt: 't3' },
+      { author: { login: 'draft' }, state: 'PENDING', submittedAt: null },
+    ],
+  }), 'me');
+  assert.equal(item.conflicts, true);
+  assert.equal(item.behind, true);
+  assert.deepEqual(item.pendingReviewers, ['me', 'sindu', 'team qa']);
+  assert.deepEqual(item.verdicts, [
+    { login: 'kamil', state: 'APPROVED', url: 'https://github.com/Brompton-Bicycle/brompton-vsf/pull/7#pullrequestreview-1' },
+    { login: 'asitha', state: 'CHANGES_REQUESTED', url: '' },
+  ]);
+
+  const clean = buildReviewItem(view({ mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' }), 'me');
+  assert.equal(clean.conflicts, false);
+  assert.equal(clean.behind, false);
+  assert.deepEqual(clean.verdicts, []);
+  assert.deepEqual(clean.pendingReviewers, []);
+
+  const unknown = buildReviewItem(view({ mergeable: 'UNKNOWN', mergeStateStatus: 'DIRTY' }), 'me');
+  assert.equal(unknown.conflicts, false);
+  assert.equal(unknown.behind, false);
+});
+
 test('latestVerdicts keeps an approval over a later comment and drops your own reviews', () => {
   const reviews = [
     { user: { login: 'kamil' }, state: 'APPROVED', submitted_at: '2026-11-01', html_url: 'r1' },
@@ -109,6 +140,18 @@ test('buildActivity lists other people\'s reviews and comments newest first with
     reviewComments: [{ user: { login: 'kamil' }, created_at: '2026-11-02T11:00:00Z', html_url: 'lc', path: 'a.ts', body: 'nit' }],
   }, 'me');
   assert.deepEqual(activity.map((a) => [a.kind, a.url]), [['line-comment', 'lc'], ['review', 'rev'], ['comment', 'c1']]);
+});
+
+test('buildMyItem reads latestReviews when the reviews API was not called', () => {
+  const item = buildMyItem(view({
+    state: 'MERGED',
+    latestReviews: [
+      { author: { login: 'me' }, state: 'COMMENTED', url: 'mine' },
+      { author: { login: 'kamil' }, state: 'APPROVED', url: 'k' },
+    ],
+  }), null, 'me');
+  assert.deepEqual(item.verdicts, [{ login: 'kamil', state: 'APPROVED', url: 'k' }]);
+  assert.equal(item.activity.length, 0);
 });
 
 test('buildMyItem flags conflicts, a branch behind its base, and who is still asked', () => {

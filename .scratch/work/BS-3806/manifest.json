@@ -63,13 +63,101 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-05T10:38:36.559Z",
-    "lastCheckedAt": "2026-11-07T08:52:05.730Z",
-    "lastCheckedSlot": "2026-11-07:afternoon",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-12-02T16:27:21.943Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T04:52:51.930+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy can we know if this can be done via Bloomreach, since we need this for the initial launch of Test Rides",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:36:45.992+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne I have completed my investigation into this and we are currently sending an event to bloomreach Engage on a current test ...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:37:21.441+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne [image attached]",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-02T14:38:31.664+0000",
+      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+      "commentCount": 4,
+      "lastCommentId": "476637",
+      "lastCommentAuthor": "David Tidy",
+      "lastCommentUpdated": "2026-12-02T14:37:21.441+0000",
+      "epicPrototypeUrls": [
+        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+      ],
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "0fa4e0696a47",
+        "description": null,
+        "acceptanceCriteria": "2cf4e7a68bdd",
+        "storyNotes": "01410d5e6525",
+        "epicFeatureDescriptions": "65055dff38be"
+      },
+      "lastSyncedAt": "2026-12-02T16:27:21.943Z",
+      "lastCheckedAt": "2026-12-02T16:27:21.943Z"
+    }
   },
+  "proposedAnswers": [
+    {
+      "question": "Q1. Keep the existing Bloomreach test ride confirmation email, or replace it with a website-sent email?",
+      "author": "David Tidy",
+      "on": "2026-12-02T14:36:45.992+0000",
+      "commentId": "476635",
+      "answer": "Bloomreach Engage already gets the event Test_Ride_Enquiry on a test ride enquiry, which triggers an email scenario per storefront. The website only needs to pass the same event; nothing else on this ticket is required.",
+      "status": "proposed"
+    }
+  ],
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
+  },
+  "prototypeSync": {
+    "stale": true,
+    "checkedAt": "2026-12-02T16:27:21.977Z",
+    "pendingChanges": [
+      {
+        "type": "PROTOTYPE_NOT_READ",
+        "timestamp": "2026-12-02T16:27:21.977Z",
+        "summary": "The epic links prototype v1.8, and this story has no design inventory for it. Run the design pass before trusting its field list.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "agent-tech-spec.md",
+          "jira-tech-analysis.md"
+        ]
+      }
+    ]
   }
 }

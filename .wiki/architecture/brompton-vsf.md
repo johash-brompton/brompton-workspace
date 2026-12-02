@@ -4,12 +4,13 @@ repos:
   - brompton-vsf
 verifiedCommit:
   - brompton-vsf@0a068e28
-verifiedOn: 2026-11-11
+verifiedOn: 2026-12-01
 status: current
 tickets:
   - "[[BS-1461]]"
   - "[[BS-3800]]"
   - "[[BS-3801]]"
+  - "[[BS-4038]]"
 systems:
   - "[[Adyen]]"
   - "[[BigCommerce]]"
@@ -74,6 +75,14 @@ flowchart LR
 ```
 
 Local development runs Nuxt and `node middleware.js` together (`package.json:15`). In production, `publicRuntimeConfig` points the browser at `API_BASE_URL` and server rendering at `SSR_MIDDLEWARE_URL`. Outside production both fall back to `http://localhost:8181/` (`nuxt.config.js:291-298`).
+
+### 2.1 Middleware server runtime (Express) — verified at `brompton-vsf` @ `0a1b0d17` (BS-4038)
+
+The middleware is a production Express server, not build tooling. The API image `.vuestorefrontcloud/docker/api.Dockerfile` starts from `node:22` (line 1), runs `yarn install --update-checksums` and `yarn build` (line 134, no `--frozen-lockfile`), and its entrypoint is `node middleware.js` (line 138). `middleware.js:1-28` calls `createServer({ integrations })` from `@vue-storefront/middleware` (a direct dependency, `package.json:70`, locked at 4.2.0), swaps the built-in CORS handler by reaching into `app._router.stack` (lines 13-20, an Express 4 internal that Express 5 removed), and listens on port 8181. Inside the installed package, `createServer` mounts `express.json()` (which is body-parser), `cookie-parser`, `cors`, and the routes `/:integrationName/:extensionName?/:functionName` for GET and POST plus `/healthz`; it never sets `trust proxy` (`node_modules/@vue-storefront/middleware/lib/index.cjs.js`, 4.2.0, read from the local install).
+
+Express comes only transitively: one lock entry `express@^4.17.1, express@^4.18.1` resolves to 4.18.2 (`yarn.lock:6968-7003`), requested by `@vue-storefront/middleware` (runtime), `@vue-storefront/core` via `@vue-storefront/cache` (types only, the core runtime bundle does not import Express), and `@lhci/cli` (devDependency). `package.json:111` pins `body-parser` to 1.20.3 in `resolutions`, so Express's own `body-parser "1.20.1"` request is overridden. Two files use Express outside the package: `integrations/src/adyen/adyenService.ts:2` and `integrations/src/verification/verificationService.ts:17` import the `Request` type only, and `plugins/body-parser.js:1-5` requires `body-parser` and `express` directly but nothing registers it (it is not in `nuxt.config.js` `plugins` or `serverMiddleware`). Nuxt's own `serverMiddleware` is only `server-middleware/bot-blocker.js` (`nuxt.config.js:61-63`), which runs on Nuxt's connect stack, not Express.
+
+The middleware routes are exercised only by the `integrations/test/*` suites, which call `createServer` and drive it with `supertest`; they run in `.github/workflows/middleware-tests.yml:26-38` (`yarn coverage` in `integrations/`). The root `yarn test` (`jest.config.js:21-25`, `.github/workflows/jest.yml`) covers components, pages, and `tests/unit` only.
 
 ---
 

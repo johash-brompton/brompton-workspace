@@ -130,7 +130,7 @@ Current lock entries at `origin/dev` (header lines and versions; the elliptic he
 
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
-| C1 | The patched crypto-browserify versions in `brompton-vsf/yarn.lock` and the elliptic pin in `brompton-vsf/package.json` `resolutions` | BS-4055 | After BS-4037 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `resolutions.elliptic` at 6.6.1 or later and resolves pbkdf2 at 3.1.7 or later, cipher-base at 1.0.7 or later and sha.js at 2.4.12 or later, each with one lock entry. A branch that settles a lock conflict by taking its own side brings back the P0 findings in the dep:pbkdf2, dep:cipher-base, dep:sha.js and dep:elliptic fix units. Whoever merges second reruns `yarn install` and checks those four versions. |
+| C1 | The patched crypto-browserify versions in `brompton-vsf/yarn.lock` and the elliptic pin in `brompton-vsf/package.json` `resolutions` | BS-4055, BS-4038, BS-4040 | After BS-4037 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `resolutions.elliptic` at 6.6.1 or later and resolves pbkdf2 at 3.1.7 or later, cipher-base at 1.0.7 or later and sha.js at 2.4.12 or later, each with one lock entry. A branch that settles a lock conflict by taking its own side brings back the P0 findings in the dep:pbkdf2, dep:cipher-base, dep:sha.js and dep:elliptic fix units. Whoever merges second reruns `yarn install` and checks those four versions. |
 
 ---
 

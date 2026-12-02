@@ -6,12 +6,23 @@ import { useShell } from './shell-state';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { isoDate, leftToday } from '@/todos/model';
 import { useNow, useTodos } from '@/todos/useTodos';
+import { yourMoveCount } from '@/prs/model';
+import { usePrs } from '@/prs/usePrs';
 
-/** Tasks left today, beside "To do". Empty until the list has loaded. */
+/** Tasks left today beside "To do", and the Your move count beside "Pull requests". Empty until each list has loaded. */
 function useNavCounts(): Record<string, number | undefined> {
   const { tasks, loading } = useTodos();
   const now = useNow(60_000);
-  return { '/todos': loading ? undefined : leftToday(tasks, isoDate(now)) };
+  const prs = usePrs();
+  const move = yourMoveCount(prs.data);
+  return {
+    '/todos': loading ? undefined : leftToday(tasks, isoDate(now)),
+    '/prs': prs.isLoading && !prs.data ? undefined : move ?? undefined,
+  };
+}
+
+function countPhrase(to: string, count: number): string {
+  return to === '/prs' ? `${count} your move` : `${count} left today`;
 }
 
 export function Sidebar() {
@@ -45,7 +56,7 @@ export function Sidebar() {
           )}
           {sec.items.map(({ to, label, icon: Icon, end }) => {
             const count = counts[to];
-            const name = count != null ? `${label}, ${count} left today` : label;
+            const name = count != null ? `${label}, ${countPhrase(to, count)}` : label;
             const link = (
               <NavLink
                 key={to}

@@ -569,7 +569,9 @@ async function runLiveBotChecks() {
     'dashboard/galaxy-comets.test.mjs',
     'dashboard/workflow-comets.test.mjs',
     'dashboard/github-prs.test.mjs',
+    'dashboard/pr-local-ticket.test.mjs',
     'dashboard/prs-model.test.mjs',
+    'dashboard-v2/src/prs/model.test.mjs',
     'dashboard/pane-resize.test.mjs',
     'dashboard/security-baseline.test.mjs',
     'dashboard/security-fix-dialog.test.mjs',
@@ -594,7 +596,7 @@ async function runLiveBotChecks() {
     'scripts/devops-ownership.test.mjs',
     'todos/todos.test.mjs',
   ];
-  const sessionTest = spawnSync(process.execPath, ['--test', ...unitFiles.map((file) => path.join(WORKSPACE, file))], {
+  const sessionTest = spawnSync(process.execPath, ['--experimental-strip-types', '--test', ...unitFiles.map((file) => path.join(WORKSPACE, file))], {
     encoding: 'utf8',
   });
   if (sessionTest.status === 0) pass('session model, ticket artifact, blueprint audit, Product Owner fence audit, AC deviation audit, runner, request guard, MCP policy, shell guard, DevOps ownership, and personal to-do unit tests');

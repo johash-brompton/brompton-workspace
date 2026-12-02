@@ -87,8 +87,8 @@ export const getParticipatingTestRideStores = (
 ### Contract for the scenario 5 message (consumed by BS-3803)
 
 - The message shows when a location has been submitted (typed place or allowed location prompt), Randem returned successfully, and `getParticipatingTestRideStores(nearbyResponse)` returns `[]`. BS-3803 must inspect `useRandem.error.findNearestStores` and show a request-failure state when Randem did not answer.
-- The copy comes from the BS-3812 VSF config line (currently `notAvailableMessage`). Its UK English default must change to: "No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance". The page supplies that UK English fallback and logs the missing key when a market has no value (`useBloomreachVsfConfig` does not fall back, per workspace invariant 6).
-- No Find a Store link is required by scenario 5.
+- The copy is decided on BS-3803 (developer grill D5 and D5a, 2 Dec 2026, deviation V2 in BS-3803’s `manifest.json`). It is the prototype v1.8 sentence, "There are no stores offering test rides within 300 miles of your location. Find your nearest authorized dealer here or contact us for assistance.", held as a BS-3803 `$t` key in `lang/en.js`. It replaces this story’s scenario 5 sentence and is not BS-3812’s `notAvailableMessage`.
+- Scenario 5 does not ask for a Find a Store link. BS-3803 adds one anyway, with a customer-service chat link, an empty card and a greyed map, as prototype v1.8 section 1.7 shows (BS-3803 grill D5).
 
 ### Scenario 4 (whole-market hide) is removed
 
@@ -107,7 +107,7 @@ Kamil Stepien removed AC4 on 3 Nov 2026 and David Tidy struck it at 09:44 UTC. D
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
 | C1 | `getParticipatingTestRideStores(stores)` in `composables/useStoreFinder/helpers/index.ts` | BS-3803 | Returns the nearby items for which `checkTestRidesAvailableAtStore(item?.locationInformation)` is true, as the same objects in the same order. `null`, `undefined`, and `[]` return `[]`. It does not sort, read `emailAddress`, or mutate its input. |
-| C2 | Scenario 5 message for an empty participating list | BS-3803, BS-3812 | BS-3803 shows it after a submitted location when Randem answered and C1 returns `[]`; when Randem did not answer, BS-3803 shows the request-failure state instead. The words come from BS-3812's `notAvailableMessage`, whose UK English default is "No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance". No Find a Store link. |
+| C2 | Scenario 5 message for an empty participating list | BS-3803, BS-3812 | BS-3803 shows it after a submitted location when Randem answered and C1 returns `[]`; when Randem did not answer, BS-3803 shows the request-failure state instead. Since 2 Dec 2026 the wording is the prototype v1.8 sentence "There are no stores offering test rides within 300 miles of your location. Find your nearest authorized dealer here or contact us for assistance.", a BS-3803 `$t` key, not BS-3812’s `notAvailableMessage` (BS-3803 grill D5a, deviation V2). "nearest authorized dealer here" links to Find a Store, and "contact us" opens the customer-service chat when it has loaded. |
 
 ### Leave these files unchanged
 

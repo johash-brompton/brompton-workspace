@@ -51,6 +51,7 @@ import {
 } from './session-model.mjs';
 import { handleTodoApi } from '../todos/routes.mjs';
 import { createPrService } from './github-prs.mjs';
+import { enrichPrLists } from './pr-local-ticket.mjs';
 import { loadSecurityOverview } from './security-baseline.mjs';
 import { buildOfficeData } from './public/office/office-data.js';
 import { getStatus as getSecBaselineStatus } from '../scripts/sec-baseline.mjs';
@@ -620,31 +621,20 @@ async function readSafeText(filePath) {
 }
 
 /**
- * PRs tab: adds `localTicket: { id, stage }` to each PR whose ticket has a .scratch/work folder,
- * so the card's ticket chip can open it here. Read on every request (cheap), so the stage is never stale.
- * Returns a copy; the cached gh payload is left alone.
+ * PRs tab: adds `localTicket: { id, stage, title, shipped }` when the ticket has a manifest.
+ * `shipped` is true when that manifest's shippedTo names this pull request. Read on every request,
+ * so the stage is never stale. Returns a copy; the cached gh payload is left alone.
  */
 async function withLocalTickets(data) {
-  const stages = new Map();
-  const stageOf = async (id) => {
-    if (!id || !/^BS-\d+$/.test(id)) return null;
-    if (!stages.has(id)) {
-      const raw = await readSafeText(path.join(SCRATCH_WORK_DIR, id, 'manifest.json'));
-      let stage = null;
-      try {
-        stage = raw ? JSON.parse(raw).workflowStage || '' : null;
-      } catch {
-        stage = '';
-      }
-      stages.set(id, stage);
+  return enrichPrLists(data, async (id) => {
+    const raw = await readSafeText(path.join(SCRATCH_WORK_DIR, id, 'manifest.json'));
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return {};
     }
-    return stages.get(id);
-  };
-  const enrich = async (list) => Promise.all((list || []).map(async (pr) => {
-    const stage = await stageOf(pr.ticketId);
-    return stage === null ? pr : { ...pr, localTicket: { id: pr.ticketId, stage } };
-  }));
-  return { ...data, needsReview: await enrich(data.needsReview), mine: await enrich(data.mine), recent: await enrich(data.recent) };
+  });
 }
 
 const VALID_TICKET_TYPES = new Set(['STORY', 'BUG', 'EPIC', 'TASK', 'SECURITY', 'SPIKE']);

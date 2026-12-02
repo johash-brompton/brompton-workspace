@@ -4,9 +4,9 @@
   "title": "Build location-led test-ride store selection",
   "summary": "The test-ride page requests a location, finds participating shops through Google Maps and Randem Retail, and lets the customer select one without changing the shared Find a Store journey.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf origin/dev @ 81ca1423",
+  "verifiedCommit": "brompton-vsf origin/dev @ d685695f",
   "estimate": {
-    "total": 5,
+    "total": 5.5,
     "tier": "L"
   },
   "runtimeNodes": [
@@ -30,7 +30,7 @@
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Call useTestRideLocation once, mount the area sentence, place field, and message line above the store row, the map on #test-ride-map, and the cards in #test-ride-store-cards, showing the four sentences from English code constants."
+            "detail": "Call useTestRideLocation once, mount the area sentence, place field, and message line above the store row, the map on #test-ride-map, and the cards in #test-ride-store-cards. Every store-search sentence is a $t key (translation sheet v1.9 marks them Language file/hardcode). When message is notAvailable, show the prototype v1.8 no-store state: the sentence with a Find a Store link and a contact-us button that calls launchChat (hidden when the chat is missing), and the store row empty modifier."
           }
         ],
         "snippets": [],
@@ -188,9 +188,9 @@
           "The 300-mile point search cannot prove a whole market is empty."
         ],
         "dependencies": [
-          "BS-3799 supplies getParticipatingTestRideStores (BS-3799#C1). It is pushed as origin/feature/BS-3799-participating-test-ride-stores @ 0d0c3677 and is not on origin/dev @ 81ca1423.",
+          "BS-3799 supplies getParticipatingTestRideStores (BS-3799#C1), on origin/dev @ d685695f at composables/useStoreFinder/helpers/index.ts:101-104.",
           "BS-3799#C2 separates the empty list from a failed request.",
-          "The notAvailableMessage sentence is an English code constant, because BS-3812 has no Bloomreach field for it (BS-3812#C1)."
+          "An empty participating list after a successful search shows the prototype v1.8 no-store sentence as a $t key in English (BS-3799#C2 edited 2 Dec 2026; deviation V2), not BS-3812 notAvailableMessage."
         ],
         "decisions": [
           {
@@ -204,6 +204,11 @@
             "specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
             "scenario": "Failed nearby request after a successful search, and an answered search with no participating shop",
             "oracle": "A failure keeps the previous shops and selection with the requestFailed message, including on the first search, because the error flag is checked before the participating helper. An empty participating list clears shops and selection with the notAvailable message (BS-3799#C2)."
+          },
+          {
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "Successful search with no participating shop, with and without the Salesforce chat loaded",
+            "oracle": "The prototype no-store sentence renders with a /find-a-store link; contact us calls launchChat once; with no embeddedservice_bootstrap the no-chat sentence renders, no contact button shows, and nothing throws; the store row has the empty modifier."
           }
         ],
         "markets": "The radius can cross a border and large markets can hide distant shops until the customer enters another place.",
@@ -268,7 +273,7 @@
           "BS-3799 supplies the participation helper, pushed but not yet on dev.",
           "BS-3800 (build order 3) supplies the compare. Its Junction label is withdrawn.",
           "BS-3802 narrows the participating shops by model through BS-3803#C1 and #C2.",
-          "The Load more label is the English code constant Load more stores, because BS-3812 has no Bloomreach field for it."
+          "The Load more label is $t('Load more stores'), translated from sheet v1.9 row 27."
         ],
         "decisions": [],
         "tests": [
@@ -355,7 +360,7 @@
           {
             "specFile": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts",
             "scenario": "Constructor, four then eight visible pins, marker click, and an empty list",
-            "oracle": "The map uses #test-ride-map with scrollwheel false and greedy gestures, fits four then eight pins, emits the shop id without routing, and centres the searched point at zoom 12 when the list is empty."
+            "oracle": "The map uses #test-ride-map with scrollwheel false and greedy gestures, uses createStoreMarkerElement for pin content, fits four then eight pins, emits the shop id without routing, and when the list is empty centres the searched point at zoom 10 and sets gestureHandling none and zoomControl false."
           }
         ],
         "markets": "Map behaviour is identical across all storefronts and uses the already deployed finder key and map id.",
@@ -726,7 +731,62 @@
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Mount the area sentence, place field, message line, map on #test-ride-map, and cards in #test-ride-store-cards, with English code constants for the four sentences."
+            "detail": "Mount the area sentence, place field, message line, map on #test-ride-map, and cards in #test-ride-store-cards, with $t keys for every store-search sentence and the prototype no-store state (empty card, greyed or hidden map, two links)."
+          },
+          {
+            "path": "pages/TestRide/TestRide.scss",
+            "change": "modify",
+            "detail": "Add .test-ride__store-row--empty: from 1024px grey #test-ride-map (grayscale and opacity 0.4, as TestRideModelSelector.scss:44); below 1024px hide it. Keep BS-3901 row rules at TestRide.scss:95-105."
+          },
+          {
+            "path": "pages/TestRide/TestRide.spec.ts",
+            "change": "modify",
+            "detail": "Add the no-store cases: the sentence links to /find-a-store, contact us calls launchChat once, and with no embeddedservice_bootstrap the no-chat sentence renders and nothing throws."
+          },
+          {
+            "path": "lang/en.js",
+            "change": "modify",
+            "detail": "Add the store-search keys (sheet v1.9 rows 23 to 27) plus the English-only no-store sentence, its no-chat variant, the two link labels, and the two empty-card lines."
+          },
+          {
+            "path": "lang/en-US.js",
+            "change": "modify",
+            "detail": "Add the sheet v1.9 row 23, 24, 25 and 27 values for this language. Leave Search unchanged."
+          },
+          {
+            "path": "lang/en-SG.js",
+            "change": "modify",
+            "detail": "Add the sheet v1.9 row 23, 24, 25 and 27 values for this language. Leave Search unchanged."
+          },
+          {
+            "path": "lang/de.js",
+            "change": "modify",
+            "detail": "Add the sheet v1.9 row 23, 24, 25 and 27 values for this language. Leave Search unchanged."
+          },
+          {
+            "path": "lang/fr.js",
+            "change": "modify",
+            "detail": "Add the sheet v1.9 row 23, 24, 25 and 27 values for this language. Leave Search unchanged."
+          },
+          {
+            "path": "lang/nl.js",
+            "change": "modify",
+            "detail": "Add the sheet v1.9 row 23, 24, 25 and 27 values for this language. Leave Search unchanged."
+          },
+          {
+            "path": "lang/es.js",
+            "change": "modify",
+            "detail": "Add the sheet v1.9 row 23, 24, 25 and 27 values for this language. Leave Search unchanged."
+          },
+          {
+            "path": "lang/it.js",
+            "change": "modify",
+            "detail": "Add the sheet v1.9 row 23, 24, 25 and 27 values for this language. Leave Search unchanged."
+          },
+          {
+            "path": "lang/ja.js",
+            "change": "modify",
+            "detail": "Add the sheet v1.9 row 23, 24, 25 and 27 values for this language. Leave Search unchanged."
           }
         ],
         "snippets": [],

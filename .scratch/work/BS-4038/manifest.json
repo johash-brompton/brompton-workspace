@@ -1,0 +1,112 @@
+{
+  "ticketId": "BS-4038",
+  "parentEpicId": null,
+  "title": "[Security] - [brompton-vsf] Upgrade proxy-addr, path-to-regexp, body-parser under express (P0)",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-4038",
+  "ticketType": "SECURITY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf origin/dev @ 0a1b0d17",
+  "requirementsSummary": {
+    "total": 2,
+    "green": 2,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "bugTriage": {
+    "failureCategory": "Runtime / Dependency version",
+    "defectType": "Security / PII / GDPR",
+    "severity": "HIGH",
+    "priority": "UNKNOWN",
+    "rcaConfidence": "HIGH",
+    "disposition": "Schedule in Sprint",
+    "duplicateOf": null
+  },
+  "dependsOn": [
+    "BS-4037"
+  ],
+  "consumes": [
+    {
+      "contract": "BS-4037#C1",
+      "hash": "3108470894c2",
+      "ackedAt": "2026-12-01"
+    },
+    {
+      "contract": "BS-4040#C1",
+      "hash": "4d1d27626031",
+      "ackedAt": "2026-12-02"
+    }
+  ],
+  "acDeviations": [],
+  "devStoryPoints": {
+    "total": 2.5,
+    "tier": "M",
+    "baseScopeSp": 2,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "Two files change: the body-parser pin at package.json:111 moves to 1.20.9, a path-to-regexp 0.1.13 pin is added, and three yarn.lock entries are refreshed so proxy-addr reaches 2.0.8. The code runs in the live API middleware on every route match and JSON POST, so the seven grill D4 gates add the 22 integrations supertest suites and a running middleware check (healthz, JSON POST, both route forms, CORS allowed and refused) to the build, root Jest, storefront check and re-scan. Factors rebalanced from the refinement (SSR 1.0 is outside the rubric) with the total unchanged.",
+    "referenceTickets": [
+      "BS-4037 (2.0 SP — crypto-browserify lockfile upgrade with six sandbox gates)",
+      "BS-1189 (1.0 SP — adding high fetch priority to the checkout logo)"
+    ]
+  },
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-vsf",
+        "path": "yarn.lock",
+        "rule": "yarn.lock",
+        "level": "shared"
+      }
+    ],
+    "reason": "Patch-level bumps of proxy-addr, path-to-regexp and body-parser plus body-parser's own helpers, all from registry.yarnpkg.com, the host the lockfile already uses, so under the registry-host rule DevOps is told, not asked. The lockfile feeds the API middleware image (api.Dockerfile).",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  },
+  "lastUpdated": "2026-12-02",
+  "artifacts": {
+    "brief": ".scratch/work/BS-4038/brief.md",
+    "poQuestions": ".scratch/work/BS-4038/po-questions.md",
+    "grillLog": ".scratch/work/BS-4038/grill-log.md",
+    "jiraTechAnalysis": ".scratch/work/BS-4038/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-4038/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-4038/implementation-plan.json",
+    "prAndQaHandover": null,
+    "postmanCollection": null
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-12-02T07:46:59.196+0000",
+    "parentEpicUpdated": null,
+    "commentCount": 1,
+    "lastCommentId": "473955",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-11-17T07:51:15.019+0000",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "6fcdc3b106e2",
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": "82f78df82373",
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-12-02T09:59:45.739Z",
+    "lastCheckedAt": "2026-12-02T09:59:45.739Z",
+    "stale": false,
+    "pendingChanges": []
+  }
+}

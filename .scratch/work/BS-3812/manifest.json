@@ -61,14 +61,50 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-11-27T05:07:21.433Z",
-    "lastCheckedAt": "2026-11-27T05:07:20.112Z",
-    "stale": false,
-    "pendingChanges": [],
+    "lastCheckedAt": "2026-12-02T16:27:21.949Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NOTES_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-02T10:14:32.906+0000",
+        "summary": "Story Notes were edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ],
     "fieldsHashVersion": 2,
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-    ]
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-02T10:14:32.906+0000",
+      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+      "commentCount": 7,
+      "lastCommentId": "474873",
+      "lastCommentAuthor": "Kamil Stepien",
+      "lastCommentUpdated": "2026-11-23T10:22:16.153+0000",
+      "epicPrototypeUrls": [
+        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+      ],
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "58e4827a1337",
+        "description": null,
+        "acceptanceCriteria": "3f09c8691665",
+        "storyNotes": "6c0a52e314b5",
+        "epicFeatureDescriptions": "65055dff38be"
+      },
+      "lastSyncedAt": "2026-12-02T16:27:21.949Z",
+      "lastCheckedAt": "2026-12-02T16:27:21.949Z"
+    }
   },
   "consumes": [
     {
@@ -78,8 +114,22 @@
     }
   ],
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_CHANGED",
+        "from": "BS-3799",
+        "contract": "C2",
+        "timestamp": "2026-11-10",
+        "summary": "BS-3799 changed contract C2: Scenario 5 message for an empty participating list.",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "prototypeSync": {
     "stale": true,

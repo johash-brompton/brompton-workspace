@@ -68,13 +68,127 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-11-19T06:53:23.446Z",
-    "lastCheckedAt": "2026-11-19T06:51:22.628Z",
-    "stale": false,
-    "pendingChanges": [],
+    "lastCheckedAt": "2026-12-02T16:27:21.928Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T07:35:59.274+0000",
+        "summary": "New comment by Asitha Navaratne: Started work",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T07:52:47.767+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy in the following AC: Scenario: T&Cs ... Then they show in a sheet with copy from the VSF config, including the security-hold cl...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T09:22:12.038+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne I have amended the AC, that one was clearly wrong, it should just open the T&Cs page",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T10:26:46.202+0000",
+        "summary": "New comment by Asitha Navaratne: Continuing with the assumption that the “Terms and Conditions” modal will be a RTE from the VSF Config document on Bloomreach",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T11:23:07.074+0000",
+        "summary": "New comment by Asitha Navaratne: Dev PR created: https://github.com/Brompton-Bicycle/brompton-vsf/pull/1837",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "AC_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-02T11:23:29.513+0000",
+        "summary": "Acceptance Criteria was edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NOTES_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-02T11:23:29.513+0000",
+        "summary": "Story Notes were edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ],
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-    ]
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-02T11:23:29.513+0000",
+      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+      "commentCount": 7,
+      "lastCommentId": "476568",
+      "lastCommentAuthor": "Asitha Navaratne",
+      "lastCommentUpdated": "2026-12-02T11:23:07.074+0000",
+      "epicPrototypeUrls": [
+        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+      ],
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "e5834e943354",
+        "description": null,
+        "acceptanceCriteria": "3f45f021ee5b",
+        "storyNotes": "ac144871fc30",
+        "epicFeatureDescriptions": "65055dff38be"
+      },
+      "lastSyncedAt": "2026-12-02T16:27:21.928Z",
+      "lastCheckedAt": "2026-12-02T16:27:21.928Z"
+    }
   },
   "siblingSync": {
     "stale": false,

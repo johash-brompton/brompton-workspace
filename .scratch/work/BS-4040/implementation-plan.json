@@ -1,0 +1,670 @@
+{
+  "version": 2,
+  "ticketId": "BS-4040",
+  "title": "Upgrade node-forge and sharp under the image proxy",
+  "summary": "The image proxy behind nuxt-img runs sharp 0.30.7, and its dev-only certificate helper carries node-forge 1.3.1. A sharp pin at 0.35.6 and a node-forge lock refresh to 1.4.4 clear both fix units while @nuxt/image and ipx stay where they are.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ d685695f",
+  "estimate": {
+    "total": 1.5,
+    "tier": "S"
+  },
+  "runtimeNodes": [
+    {
+      "id": "shopper-sees-header-flag",
+      "title": "Shopper opens a storefront page with the header flag",
+      "outcome": "Every page of every storefront shows the market flag in the header, so every page view asks the image proxy for one small resized image.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Customers should notice nothing. The flag, the 404 image and the My Account bike photo are re-encoded by a newer libvips, so their bytes differ slightly but they look the same. Product and CMS images never reach the image proxy.",
+        "files": [
+          {
+            "path": "components/brompton/organisms/Header/Header.vue",
+            "change": "unchanged",
+            "detail": "Line 38 places CountrySelector on every page."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Header flag on every page."
+          }
+        ]
+      }
+    },
+    {
+      "id": "nuxt-img-builds-proxy-url",
+      "title": "nuxt-img turns the flag path into a /_ipx URL",
+      "outcome": "CountrySelector renders nuxt-img with a static path and a 24 by 24 size, so the browser requests /_ipx/s_24x24/icons/flags/<market>.webp from the storefront server.",
+      "order": 2,
+      "category": "interface",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Only static/ raster images go through the proxy: the header flag, the 404 image and the registered-bike photo. SVGs with no format are returned raw before sharp loads, and full BigCommerce and Bloomreach URLs bypass the proxy because domains is empty.",
+        "files": [
+          {
+            "path": "components/brompton/organisms/CountrySelector/CountrySelector.vue",
+            "change": "unchanged",
+            "detail": "Lines 11-16 render the header flag through nuxt-img."
+          },
+          {
+            "path": "layouts/error.vue",
+            "change": "unchanged",
+            "detail": "Lines 3-8 and 10-15 render the 404 image for desktop and mobile."
+          },
+          {
+            "path": "pages/MyAccount/MyRegisteredBikes/MyRegisteredBikes.vue",
+            "change": "unchanged",
+            "detail": "Line 12 renders registered-bike.jpg, also used in BikeCard.vue and UnregisterConfirmationPopup.vue."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "header-flag-nuxt-img",
+            "kind": "verified",
+            "language": "vue",
+            "title": "Header flag nuxt-img in CountrySelector",
+            "code": "<!-- brompton-vsf/components/brompton/organisms/CountrySelector/CountrySelector.vue:11-16 @ d685695f (placed by Header.vue:38) -->\n<nuxt-img\n  :src=\"`/icons/flags/${storefrontName}.webp`\"\n  width=\"24\"\n  height=\"24\"\n  :alt=\"$t('Country')\"\n/>",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/organisms/CountrySelector/CountrySelector.spec.ts",
+            "scenario": "Lines 38-42 check the flag src string through the NuxtImg stub.",
+            "oracle": "Keeps passing; it cannot catch a sharp failure because Jest stubs NuxtImg."
+          }
+        ],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "CountrySelector excerpt."
+          },
+          {
+            "section": "6",
+            "note": "Every sharp-processed image."
+          }
+        ]
+      }
+    },
+    {
+      "id": "ipx-loads-sharp-per-request",
+      "title": "Image proxy loads sharp for each request",
+      "outcome": "The ipx middleware imports sharp lazily on every image request, so a sharp that fails to load breaks only images and never stops the server or page rendering.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "@nuxt/image is in modules with no image block, so ipx is mounted at /_ipx in production. ipx 0.9.11 was built for sharp 0.30, and the resize and encode calls the site's URLs reach keep the same API in 0.35.6. Hand-typed trim and tint URLs return 500 afterwards.",
+        "files": [
+          {
+            "path": "node_modules/ipx/dist/shared/ipx.72b0591f.mjs",
+            "change": "unchanged",
+            "detail": "Lines 452-455 import sharp and build the image pipeline; lines 445-451 return SVGs raw."
+          },
+          {
+            "path": "nuxt.config.js",
+            "change": "unchanged",
+            "detail": "Line 116 registers @nuxt/image; there is no image block."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "ipx-loads-sharp",
+            "kind": "verified",
+            "language": "javascript",
+            "title": "Where ipx loads sharp",
+            "code": "// brompton-vsf/node_modules/ipx/dist/shared/ipx.72b0591f.mjs:452-455 (ipx 0.9.11, local install)\nconst animated = modifiers.animated !== void 0 || modifiers.a !== void 0 || format === \"gif\";\nconst Sharp = await import('sharp').then((r) => r.default || r);\nlet sharp = Sharp(data, { animated });\nObject.assign(sharp.options, options.sharp);",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d3-pin-only",
+            "status": "settled",
+            "summary": "Pin only: no ipx patch, no /_ipx allow-list, no nuxt.config.js change; trim and tint URLs returning 500 are accepted."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "sharp is MEDIUM: it runs on the public /_ipx route per request, but only decodes our own static files because domains is empty.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 3 and 4."
+          },
+          {
+            "section": "8",
+            "note": "Exposure and accepted residual behaviour."
+          }
+        ]
+      }
+    },
+    {
+      "id": "resolutions-pin-forces-sharp",
+      "title": "package.json pin forces sharp 0.35.6 under ipx",
+      "outcome": "ipx asks for sharp ^0.30.7, which can never reach 0.35, so a new exact sharp pin in resolutions is the only way to move it without replacing @nuxt/image.",
+      "order": 4,
+      "category": "decision",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "The pin goes last in the resolutions block, after micromatch at line 113, or after the path-to-regexp entry from BS-4038 if that merged first. A newer ipx was rejected because 2.x drops the middleware @nuxt/image 0.7.2 uses.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "modify",
+            "detail": "Add \"sharp\": \"0.35.6\" as the last resolutions entry; keep the elliptic, body-parser and path-to-regexp pins and @nuxt/image ^0.7.2."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "resolutions-block",
+            "kind": "verified",
+            "language": "json",
+            "title": "Current resolutions block in package.json",
+            "code": "\"resolutions\": {\n    ...\n    \"braces\": \"3.0.3\",\n    \"elliptic\": \"6.5.7\",\n    \"body-parser\": \"1.20.3\",\n    \"axios\": \"0.28.0\",\n    \"micromatch\": \"4.0.8\"\n  },",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-4040#C1",
+          "BS-4037#C1",
+          "BS-4038#C1"
+        ],
+        "dependencies": [
+          "BS-4037 merged to dev (PR #1835, open)"
+        ],
+        "decisions": [
+          {
+            "id": "d2-sharp-0356",
+            "status": "settled",
+            "summary": "sharp is pinned to exactly 0.35.6, a bug-fix patch on the 0.35.5 the ticket names (V3)."
+          },
+          {
+            "id": "d6-after-bs4037",
+            "status": "settled",
+            "summary": "The branch is cut from dev after BS-4037 merges; there is no forced order with BS-4038."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach."
+          },
+          {
+            "section": "4",
+            "note": "package.json row."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lock-refresh-writes-versions",
+      "title": "Lock refresh writes node-forge 1.4.4 and sharp 0.35.6",
+      "outcome": "Deleting the two lock entries and running yarn install on Node 22 writes one entry each for node-forge 1.4.4 and sharp 0.35.6, adds the @img binary packages and drops prebuild-install and tar-fs 2.1.1.",
+      "order": 5,
+      "category": "application",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "node-forge needs no pin because selfsigned already asks for ^1, and nothing in production, the build, yarn dev or CI loads it. The Linux x64 @img entries must be in the lock, because CI and Docker install without a frozen lockfile. Every other entry stays, including tar-fs 3.0.4 from puppeteer.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Delete node-forge@^1 (line 10738 after BS-4037) and sharp@^0.30.7 (line 13236), then run yarn install."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "lock-entries",
+            "kind": "verified",
+            "language": "text",
+            "title": "Current ipx, node-forge and sharp lock entries",
+            "code": "8272   ipx (key ^0.9.11):                 version \"0.9.11\"\n8282       listhen \"^0.2.15\"\n8285       sharp \"^0.30.7\"                (cannot reach 0.35, so a resolutions pin is needed)\n10629  node-forge (key ^1):               version \"1.3.1\"\n12104  prebuild-install (key ^7.1.1):     version \"7.1.1\"   (only requester: sharp)\n12958  selfsigned (key ^2.0.1):           version \"2.4.1\"\n12964       node-forge \"^1\"               (already allows 1.4.4)\n13113  sharp (key ^0.30.7):               version \"0.30.7\"\n13812  tar-fs (keys ^2.0.0, ^2.1.1):      version \"2.1.1\"   (only requesters: sharp, prebuild-install)",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-4040#C1"
+        ],
+        "dependencies": [
+          "BS-4037 merged to dev (PR #1835, open)"
+        ],
+        "decisions": [
+          {
+            "id": "d1-node-forge-144",
+            "status": "settled",
+            "summary": "node-forge resolves to 1.4.4 by lock refresh rather than the 1.4.1 the ticket names (V1)."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "node-forge is LOW: installed but never loaded. tar-fs 2.1.1 leaves the lock, but the dep:tar-fs unit stays open through tar-fs 3.0.4 from puppeteer.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 1, 2 and 6."
+          },
+          {
+            "section": "4",
+            "note": "yarn.lock row."
+          }
+        ]
+      }
+    },
+    {
+      "id": "registry-serves-sharp-binaries",
+      "title": "npm registry serves the prebuilt sharp binaries",
+      "outcome": "sharp 0.35.6 ships its native binary as @img/sharp-* optional packages from registry.yarnpkg.com, so the Alokai image installs it during yarn install instead of downloading it in a script.",
+      "order": 6,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "yarn.lock is shared with DevOps, so they are told when the PR opens, without waiting for approval, because no package changes registry host. The Dockerfile keeps optional packages on the Debian node:22 image.",
+        "files": [
+          {
+            "path": ".vuestorefrontcloud/docker/Dockerfile",
+            "change": "unchanged",
+            "detail": "Line 1 is FROM node:22; line 168 runs yarn install with no frozen lockfile and no ignore-optional."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "DevOps told about the yarn.lock change when the PR opens"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "7",
+            "note": "DevOps and registry."
+          }
+        ]
+      }
+    },
+    {
+      "id": "images-load-after-upgrade",
+      "title": "Header flag, 404 image and bike photo still load",
+      "outcome": "After the change the image proxy returns 200 with an image content type for the flag, 404 and bike URLs on UK and DE, and the header flag shows on the UAT Linux image.",
+      "order": 7,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "If sharp failed to load, ipx would answer 500 with no fallback: the header flag would vanish on every page and the pages would still render. The smoke and the UAT check catch that before release.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Failure mode."
+          },
+          {
+            "section": "9",
+            "note": "QA smoke."
+          }
+        ]
+      }
+    },
+    {
+      "id": "gates-prove-scan-and-images",
+      "title": "Six gates prove the scan and the image proxy",
+      "outcome": "The lock diff, build, Jest baseline, image proxy smoke and re-scan run in a worktree before the PR, so AC1 and AC2 are shown and a broken sharp stops the work.",
+      "order": 8,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "No unit test can fail on a lockfile change, and Jest stubs NuxtImg, so the scan plays Red and Green and the running server proves the images. trim_5 returning 500 is recorded as accepted behaviour.",
+        "files": [],
+        "snippets": [
+          {
+            "id": "ipx-smoke-curl",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Gate 5 image proxy smoke",
+            "code": "# gate 5: in the worktree after yarn build, with yarn start running on localhost:3000 (UK, then the DE storefront)\nfor p in s_24x24/icons/flags/united-kingdom.webp s_24x24/icons/flags/germany.webp _/404.jpg _/404-mobile.jpg _/registered-bike.jpg; do\n  curl -s -o /dev/null -w \"%{http_code} %{content_type} $p\\n\" \"localhost:3000/_ipx/$p\"   # expect: 200 image/webp or image/jpeg\ndone\ncurl -s -o /dev/null -w \"%{http_code} trim_5\\n\" \"localhost:3000/_ipx/trim_5/404.jpg\"     # expect: 500, recorded as accepted grill D3 behaviour",
+            "sourceSection": "9"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d4-v2-if-needed",
+            "status": "settled",
+            "summary": "A finding with no fixed version becomes deviation V2 with the developer's risk acceptance, only if the re-scan shows one."
+          },
+          {
+            "id": "d5-six-gates",
+            "status": "settled",
+            "summary": "Six gates before the PR, then a UAT header flag check on the Linux image."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "sec-baseline scan --target brompton-vsf",
+            "scenario": "Scan of the worktree after the change.",
+            "oracle": "Every dep:node-forge and dep:sharp finding is listed as fixed (AC1)."
+          },
+          {
+            "specFile": "yarn test",
+            "scenario": "Full Jest suite on Node 22.",
+            "oracle": "Same pass count as the baseline (AC2)."
+          },
+          {
+            "specFile": "/_ipx smoke (gate 5)",
+            "scenario": "curl the flag, 404 and bike URLs on UK and DE, plus trim_5.",
+            "oracle": "200 with an image content type; trim_5 returns 500."
+          }
+        ],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates and smoke."
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "e-page-to-nuxt-img",
+      "from": "shopper-sees-header-flag",
+      "to": "nuxt-img-builds-proxy-url",
+      "label": "Header renders CountrySelector",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "e-nuxt-img-to-ipx",
+      "from": "nuxt-img-builds-proxy-url",
+      "to": "ipx-loads-sharp-per-request",
+      "label": "Browser requests /_ipx/s_24x24/...",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "e-pin-to-ipx",
+      "from": "resolutions-pin-forces-sharp",
+      "to": "ipx-loads-sharp-per-request",
+      "label": "ipx receives sharp 0.35.6",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "e-pin-to-lock",
+      "from": "resolutions-pin-forces-sharp",
+      "to": "lock-refresh-writes-versions",
+      "label": "yarn install honours the pin",
+      "roles": [
+        "developer"
+      ]
+    },
+    {
+      "id": "e-registry-to-lock",
+      "from": "registry-serves-sharp-binaries",
+      "to": "lock-refresh-writes-versions",
+      "label": "@img binary packages recorded",
+      "roles": [
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "e-ipx-to-result",
+      "from": "ipx-loads-sharp-per-request",
+      "to": "images-load-after-upgrade",
+      "label": "Resized image returned",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ]
+    },
+    {
+      "id": "e-result-to-gates",
+      "from": "images-load-after-upgrade",
+      "to": "gates-prove-scan-and-images",
+      "label": "Smoke and re-scan confirm",
+      "roles": [
+        "qa",
+        "risks"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-worktree-baseline",
+      "number": 1,
+      "title": "Cut the worktree after BS-4037 and record a baseline",
+      "outcome": "A separate worktree on feature/BS-4040 holds the baseline build warnings, Jest count and image proxy results to compare against.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "lock-refresh-writes-versions",
+        "gates-prove-scan-and-images"
+      ],
+      "roles": [
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The agent creates the branch and commits nothing. On Windows, if deasync stops yarn from saving the lock, rerun with --ignore-scripts; sharp 0.35.6 has no install script, so that no longer breaks the image proxy.",
+        "files": [],
+        "snippets": [
+          {
+            "id": "worktree-and-change",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Worktree, baseline and the change",
+            "code": "# from the brompton-vsf clone, once BS-4037 is on dev; the agent creates the branch and commits nothing\ngit fetch --all --prune\ngit worktree add ../brompton-vsf-bs4040 -b feature/BS-4040-sharp-node-forge-upgrade origin/dev\ncd ../brompton-vsf-bs4040\nyarn install && yarn build && yarn test                # baseline: build warnings, Jest count\n\n# the change\n# 1. package.json: add \"sharp\": \"0.35.6\" as the last resolutions entry\n#    (after \"micromatch\": \"4.0.8\" at :113, or after \"path-to-regexp\" if BS-4038 merged first), with a comma on the line above\n# 2. delete these two yarn.lock entries (header line plus its indented block):\n#    node-forge@^1     (dev after BS-4037 :10738; :10629 @ d685695f)\n#    sharp@^0.30.7     (:13236; :13113 @ d685695f)\nyarn install\ngit diff --stat\ngit diff yarn.lock",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [
+          "BS-4037 merged to dev (PR #1835, open)"
+        ],
+        "decisions": [
+          {
+            "id": "d6-after-bs4037",
+            "status": "settled",
+            "summary": "The branch is cut from dev after BS-4037 merges; there is no forced order with BS-4038."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Worktree commands and Windows note."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-pin-and-refresh",
+      "number": 2,
+      "title": "Add the sharp pin and refresh the two lock entries",
+      "outcome": "package.json gains the sharp pin and yarn.lock holds node-forge 1.4.4, sharp 0.35.6 and the @img packages, with no other package moved.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "resolutions-pin-forces-sharp",
+        "lock-refresh-writes-versions",
+        "registry-serves-sharp-binaries"
+      ],
+      "roles": [
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "The lock diff is read by hand against gate 2: only node-forge, sharp, the @img packages and sharp's helpers change, prebuild-install and tar-fs 2.1.1 leave, and the BS-4037 and BS-4038 versions stay.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "modify",
+            "detail": "One new sharp resolutions entry."
+          },
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "node-forge and sharp entries rewritten; @img entries added."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-4040#C1",
+          "BS-4037#C1",
+          "BS-4038#C1"
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d1-node-forge-144",
+            "status": "settled",
+            "summary": "node-forge resolves to 1.4.4 by lock refresh rather than the 1.4.1 the ticket names (V1)."
+          },
+          {
+            "id": "d2-sharp-0356",
+            "status": "settled",
+            "summary": "sharp is pinned to exactly 0.35.6, a bug-fix patch on the 0.35.5 the ticket names (V3)."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Modify rows."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-run-gates",
+      "number": 3,
+      "title": "Run the build, Jest, image proxy smoke and re-scan",
+      "outcome": "Build and Jest match the baseline, the flag, 404 and bike URLs return 200 on UK and DE, and the re-scan lists both fix units as fixed; the UAT flag check follows the PR.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "images-load-after-upgrade",
+        "gates-prove-scan-and-images"
+      ],
+      "roles": [
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Any failure stops the work before a PR exists. DevOps is told about yarn.lock when the PR opens.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d4-v2-if-needed",
+            "status": "settled",
+            "summary": "A finding with no fixed version becomes deviation V2 with the developer's risk acceptance, only if the re-scan shows one."
+          },
+          {
+            "id": "d5-six-gates",
+            "status": "settled",
+            "summary": "Six gates before the PR, then a UAT header flag check on the Linux image."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "/_ipx smoke (gate 5)",
+            "scenario": "Flag, 404 and bike URLs on UK and DE.",
+            "oracle": "200 with an image content type, same as the baseline."
+          }
+        ],
+        "markets": "All 11 storefronts run the same storefront image built from one yarn install, and each shows its own flag through the same sharp call, so a failure would hit every market at once. UK and DE are sampled.",
+        "security": "Image URLs carry no customer data.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates 2 to 6."
+          }
+        ]
+      }
+    }
+  ]
+}
