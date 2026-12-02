@@ -14,6 +14,19 @@ No product decision is open on BS-3803.
 
 ## Internal Engineering Evidence & Fallback Notes (Do Not Copy into Jira)
 
+### D5: empty state within 300 miles (2 Dec 2026)
+
+Full evidence is in `d5-empty-state-feasibility.md`. The developer decided on 2 Dec 2026 not to send a question to David and to build the prototype state where nothing blocks it (`grill-log.md` D5). Sources:
+
+- **BS-3799 AC "No participating stores within 300 miles"**: added by David Tidy on 22 Oct 2026 at 16:22 (changelog 1187555) and still live.
+- **David Tidy, BS-3799 comment 469791 (21 Oct 2026, 09:48 BST)**: "present a message … try again with different parameters. I will update UI and AC".
+- **Prototype v1.8 link**: added to BS-3798 Feature Descriptions on 27 Oct 2026, 09:19 UTC. Inventory section 1.7 is at `.scratch/work/BS-3798/design-inventory-v1.8.md:152-162`.
+- **Translation sheet**: "Form translations v1.9.xlsx" on BS-3812 (2 Dec 2026, 10:14) has no card rows.
+- **Chat**: on the live site, Google Tag Manager `GTM-K3LGPKX` loads Salesforce Messaging for In-App and Web, and `embeddedservice_bootstrap.utilAPI.launchChat()` opens it.
+- **Send Request**: owned by BS-3804 D1 (18 Nov 2026), which keeps the button enabled.
+- **Summary**: BS-3901, not in any live AC.
+- **Contract impact if built**: BS-3799 C2 says "No Find a Store link", so that row must be edited.
+
 ### Expanded empty state (22 Oct 2026)
 
 The 22 Oct 2026 expanded-empty-state note (600-mile search) is superseded and no longer linked here. David Tidy edited the BS-3799 criteria on 22 Oct, and Kamil Stepien removed the 600-mile scenario (AC4) on 3 Nov 2026. The current rules are in `.scratch/work/BS-3799/agent-tech-spec.md`: the page searches 300 miles. BS-3799's helper returns the participating list only, and BS-3812 supplies the not-available copy. This story owns UI wiring, loading state, map and cards, and selection on `/find-a-store/test-ride`.
