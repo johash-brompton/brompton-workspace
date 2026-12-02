@@ -22,7 +22,7 @@
 
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [brompton-vsf.md](architecture/brompton-vsf.md) | architecture | `2026-11-11` (vsf `0a068e28`) | Alokai/VSF 2 + Nuxt 2 SSR storefront: state, composables, 11 storefronts, Bloomreach, Randem Retail, and Salesforce. |
+| [brompton-vsf.md](architecture/brompton-vsf.md) | architecture | `2026-12-01` (vsf `0a068e28`; §2.1 `0a1b0d17`) | Alokai/VSF 2 + Nuxt 2 SSR storefront: state, composables, 11 storefronts, Express middleware server, Bloomreach, Randem Retail, and Salesforce. |
 | [brompton-cornerstone.md](architecture/brompton-cornerstone.md) | architecture | `2026-11-10` (cornerstone `25dff781`, **drifted**) | BigCommerce Stencil checkout: CycleScheme, JobRad, shipping-country allow-list, subscription address fill, GTM, and the BS-1189 logo boundary. |
 | [brompton-integrations.md](architecture/brompton-integrations.md) | architecture | `2026-11-12` (integrations `edfdf56`) | SAM/Lambda domains, the enquiry counter, Terraform, and the Onfido address metafield. |
 | [dashboard-robot.md](architecture/dashboard-robot.md) | architecture | `2026-10-29` (workspace) | Brommie render tiers, the local Three.js vendor route, materials, fold transitions, and the draw-call budget. Also the separate Dashboard V2 Brommie: file map, canvas visor, gestures. |
@@ -39,7 +39,7 @@
 
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-12-01` (rows vary, see page) | Node line per component, every place compressed HTTP data is decoded, vsf yarn resolutions, the crypto-browserify chain in the client bundle, and the Windows install trap. |
+| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-12-01` (rows vary, see page) | Node line per component, every place compressed HTTP data is decoded, vsf yarn resolutions, the crypto-browserify chain in the client bundle, sharp/IPX request-time exposure, and the Windows install trap. |
 | [cross-system-contracts.md](invariants/cross-system-contracts.md) | invariant | `2026-11-11` (vsf `0a068e28`) | Nine cross-system invariants: Randem vs Salesforce, 300-mile radius, store levels, `sf_results`, `NUXT_ENV_*` traps, per-channel config, GTM PII, the enquiry ceiling, and BigCommerce SDK value imports bundling crypto into the browser. |
 | [devops-ownership.md](invariants/devops-ownership.md) | invariant | `2026-11-11` (**provisional**) | DevOps-owned and shared paths per repo, mirrored by `scripts/devops-ownership.json` and enforced by the write guard. |
 

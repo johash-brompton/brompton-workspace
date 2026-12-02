@@ -1703,3 +1703,23 @@ One comment (Asitha Navaratne, id 476167: work started, diverted to other ticket
 ## [2026-12-01] stow | BS-4037 — crypto-browserify ships in the client bundle
 - **Pages Updated**: `invariants/runtime-versions.md` (invariant 4), `invariants/cross-system-contracts.md` (new invariant 9), `domain/GLOSSARY.md` (new `crypto-browserify` entry), `INDEX.md`.
 - **Key Knowledge Compounded**: Gate 4 contradicted the static "build-time only" reading: untouched `brompton-vsf` `0a1b0d17` bundles the whole crypto-browserify stack into the shared client vendor chunk, because `composables/useCart` value-imports `COOKIE_KEY_CART_ID` and `CartIncludeEnum` from `@vsf-enterprise/bigcommerce-api`, whose `jsonwebtoken` → `jws` → `jwa` chain requires Node `crypto` (re-read at `0a1b0d17`). The `[!unverified]` callout is replaced by the finding, with a new callout that the browser never calling those functions is inferred only. Also recorded: Yarn 1 needs old lock entries deleted for a newest-in-range refresh, the `to-buffer` helper fan-out (grill D10), the Windows `deasync`/`sharp` install workaround, contract C1 with BS-4055, and the 11 new node-forge/basic-ftp findings in the re-scan. The change is commit `7e1a70d2`, PR #1835 **open**, so `shippedTo` is not set. No ADR: the version choices are a two-way door and fail the "hard to reverse" test.
+
+## [2026-12-01] query-fileback | brompton-vsf middleware server runtime (Express)
+- **Pages Updated**: `architecture/brompton-vsf.md` (new section 2.1), `INDEX.md` row date.
+- **Key Knowledge Compounded**: For BS-4038, re-read at `brompton-vsf` `origin/dev` @ `0a1b0d17`: the API image (`api.Dockerfile:138`) runs `node middleware.js`, an Express 4.18.2 server built by `@vue-storefront/middleware` 4.2.0 `createServer` (`express.json()`, optional-param routes, no `trust proxy`). Express is transitive only; `@vue-storefront/core` uses it for types; `plugins/body-parser.js` is unregistered dead code that requires undeclared `express`/`body-parser`; the `integrations/test` supertest suites in `middleware-tests.yml` are the only tests that exercise the Express routes.
+
+## [2026-12-02] sync | Auto-sync BS-3802
+
+Unattended Jira sync of BS-3802. Four 1 Dec comments were image-asset chatter (three attached pictures); no PO question answered. Added pending grill item D5 (show the pictures in the picker?) and set the stage to BLOCKED_ON_PO because D4 and D5 are pending. No wiki pages changed. Prototype v1.8 heads-up still open.
+
+## [2026-12-02] query-fileback | @nuxt/image IPX and sharp runtime exposure (BS-4040)
+
+Read at `brompton-vsf` `origin/dev` @ `d685695f`. `@nuxt/image` sits in `modules`, so `nuxt start` mounts `/_ipx`, and ipx 0.9.11 imports sharp on each request. listhen, selfsigned and node-forge load only in the ipx CLI, so they are build or dev only. The Alokai Dockerfile installs devDependencies. sharp 0.35.5 drops prebuild-install and tar-fs. Through ipx it breaks the `sharpen` and `trim` modifiers, which the app does not use. Updated `invariants/runtime-versions.md` and its INDEX row.
+
+## [2026-12-02] sync | Unattended Jira sync of BS-1400 and BS-3806
+
+BS-1400: three new comments were dev-merge and QA chatter (Udana's UK and Japan address-order pass matches the implemented behaviour); no document changed, baseline reset. BS-3806: David Tidy's comment says Bloomreach Engage already receives `Test_Ride_Enquiry` and triggers the email scenario, which matches Option A of Q1. It is recorded as a proposed answer only; Q1 and its RED row stay open and the ticket stays BLOCKED_ON_PO until the developer confirms with `/sync-ticket BS-3806`. No wiki pages changed.
+
+## [2026-12-02] query-fileback | BS-3803 sync: chat source and test-ride copy
+
+Developer-run `/sync-ticket BS-3803`. David Tidy's reply (comment 476638) attached translation sheet v1.9 to BS-3812, which adds the not-found row. The acceptance criteria were unchanged. The developer grill settled D1 to D6: `$t` keys, the prototype no-store state, the reused pin images, and the reused selected-card look. Deviations V1 and V2 are in `decisions-fyi.md`. The `BS-3799#C2` and `BS-3812#C1` rows were edited, so BS-3812 is flagged. Two code facts were added to `invariants/cross-system-contracts.md` Invariant 7: the GTM-loaded Salesforce chat and its `launchChat` guard (live-site read), and the `$t` copy pattern. `brompton-vsf` `origin/dev` @ `d685695f` now has `pages/TestRide/`, BS-3799's helper, and the model selector.
