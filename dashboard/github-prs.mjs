@@ -112,17 +112,39 @@ function baseItem(view) {
   };
 }
 
+/** Logins still asked, including a team asked as a whole. Same shape on your PRs and on review requests. */
+function pendingReviewersOf(requests = []) {
+  return (requests || []).map((r) => r.login || (r.name || r.slug ? `team ${r.name || r.slug}` : '')).filter(Boolean);
+}
+
+/** Latest review per person already returned by `gh pr view`, excluding you and drafts. No extra gh call. */
+function verdictsFromLatestReviews(reviews = [], me = '') {
+  const mine = String(me || '').toLowerCase();
+  const out = [];
+  for (const review of reviews || []) {
+    const login = review?.author?.login || '';
+    if (!login || !review.state || review.state === 'PENDING') continue;
+    if (login.toLowerCase() === mine) continue;
+    out.push({ login, state: review.state, url: review.url || '' });
+  }
+  return out;
+}
+
 /** A PR someone asked you to review. `requestedVia` says whether you or one of your teams was asked. */
 export function buildReviewItem(view, me) {
   const requests = view.reviewRequests || [];
-  const direct = requests.some((r) => r.login && r.login.toLowerCase() === me.toLowerCase());
+  const direct = requests.some((r) => r.login && r.login.toLowerCase() === String(me).toLowerCase());
   const team = requests.find((r) => r.__typename === 'Team' || (!r.login && (r.name || r.slug)));
-  const mine = (view.latestReviews || []).find((r) => r.author?.login?.toLowerCase() === me.toLowerCase());
+  const mine = (view.latestReviews || []).find((r) => r.author?.login?.toLowerCase() === String(me).toLowerCase());
   return {
     ...baseItem(view),
     requestedVia: direct ? 'you' : team ? `team ${team.name || team.slug}` : 'you',
     myLastReview: mine ? { state: mine.state, submittedAt: mine.submittedAt } : null,
     checks: summariseChecks(view.statusCheckRollup),
+    verdicts: verdictsFromLatestReviews(view.latestReviews, me),
+    pendingReviewers: pendingReviewersOf(requests),
+    conflicts: view.mergeable === 'CONFLICTING',
+    behind: view.mergeStateStatus === 'BEHIND',
   };
 }
 
@@ -169,14 +191,14 @@ function excerpt(body) {
 
 /** A PR you raised: verdicts, who is still asked, checks, conflicts, and other people's activity. */
 export function buildMyItem(view, extras, me) {
-  const pendingReviewers = (view.reviewRequests || []).map((r) => r.login || (r.name || r.slug ? `team ${r.name || r.slug}` : '')).filter(Boolean);
+  const pendingReviewers = pendingReviewersOf(view.reviewRequests);
   return {
     ...baseItem(view),
     state: view.state,
     mergedAt: view.mergedAt || null,
     closedAt: view.closedAt || null,
     reviewDecision: view.reviewDecision || '',
-    verdicts: latestVerdicts(extras?.reviews || [], me),
+    verdicts: extras ? latestVerdicts(extras.reviews || [], me) : verdictsFromLatestReviews(view.latestReviews, me),
     pendingReviewers,
     checks: summariseChecks(view.statusCheckRollup),
     conflicts: view.mergeable === 'CONFLICTING',
