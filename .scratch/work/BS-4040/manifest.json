@@ -1,0 +1,142 @@
+{
+  "ticketId": "BS-4040",
+  "parentEpicId": null,
+  "title": "[Security] - [brompton-vsf] Upgrade node-forge, sharp under ipx (P1)",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-4040",
+  "ticketType": "SECURITY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf origin/dev @ d685695f",
+  "requirementsSummary": {
+    "total": 2,
+    "green": 2,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "bugTriage": {
+    "failureCategory": "Runtime / Dependency version",
+    "defectType": "Security / PII / GDPR",
+    "severity": "MEDIUM",
+    "priority": "UNKNOWN",
+    "rcaConfidence": "HIGH",
+    "disposition": "Schedule in Sprint",
+    "duplicateOf": null
+  },
+  "dependsOn": [
+    "BS-4037"
+  ],
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "Problem: \"`node-forge` 1.3.1 → 1.4.1 (P1, 12 findings)\"",
+      "built": "node-forge resolves to 1.4.4, the newest version selfsigned's ^1 range allows, by refreshing its lock entry with no resolutions pin; it fixes the 12 listed advisories plus CVE-2026-125332 to 125335 (fixed in 1.4.3) and GHSA-w73w-hhm4-q25p (fixed in 1.4.4), which 1.4.1 leaves open.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D1",
+      "decidedOn": "2026-12-02",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    },
+    {
+      "id": "V3",
+      "ac": "Problem: \"`sharp` 0.30.7 → 0.35.5 (P1, 4 findings)\"",
+      "built": "sharp is pinned to exactly 0.35.6 in package.json resolutions, a bug-fix patch on 0.35.5 that clears the same four advisories and also fixes the 0.35.x PNG decode regression (sharp issue 4644) on the path ipx uses.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D2",
+      "decidedOn": "2026-12-02",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    }
+  ],
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-vsf",
+        "path": "yarn.lock",
+        "rule": "yarn.lock",
+        "level": "shared"
+      }
+    ],
+    "reason": "The lockfile moves node-forge to 1.4.4 and sharp to 0.35.6 with its prebuilt @img/sharp-* optional packages, all from registry.yarnpkg.com, the host the lockfile already uses, and drops the prebuild-install and tar-fs 2.1.1 chain; under the registry-host rule DevOps is told, not asked.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  },
+  "lastUpdated": "2026-12-02",
+  "artifacts": {
+    "brief": ".scratch/work/BS-4040/brief.md",
+    "poQuestions": ".scratch/work/BS-4040/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-4040/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-4040/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-4040/implementation-plan.json",
+    "prAndQaHandover": null,
+    "postmanCollection": null,
+    "manualTestChecklist": null,
+    "reviewFindings": null
+  },
+  "consumes": [
+    {
+      "contract": "BS-4037#C1",
+      "hash": "3108470894c2",
+      "ackedAt": "2026-12-02"
+    },
+    {
+      "contract": "BS-4038#C1",
+      "hash": "ce5a407cab0f",
+      "ackedAt": "2026-12-02"
+    }
+  ],
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-12-02T10:00:51.505+0000",
+    "parentEpicUpdated": null,
+    "commentCount": 1,
+    "lastCommentId": "473957",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-11-17T07:58:09.210+0000",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "9b8f7e70af0c",
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": "fb700720ea27",
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-12-02T16:27:23.716Z",
+    "lastCheckedAt": "2026-12-02T16:27:21.972Z",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "devStoryPoints": {
+    "total": 1.5,
+    "tier": "S",
+    "baseScopeSp": 1,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "Two files change: one new sharp resolutions line in package.json and two deleted yarn.lock entries that yarn install rewrites. No unit test can fail on a lockfile change, so the six gates from grill D5 (worktree baseline of build and Jest, lock diff review, /_ipx smoke on UK and DE, re-scan) and the UAT header flag check carry most of the time; sharp runs on the live storefront server for the header flag on every page of all 11 storefronts.",
+    "referenceTickets": [
+      "BS-4037 (2.0 SP — crypto-browserify lockfile upgrade with six sandbox gates)",
+      "BS-1189 (1.0 SP — adding high fetch priority to the checkout logo)"
+    ]
+  }
+}

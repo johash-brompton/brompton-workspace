@@ -1,0 +1,559 @@
+{
+  "version": 2,
+  "ticketId": "BS-4038",
+  "title": "Upgrade proxy-addr, path-to-regexp and body-parser under express",
+  "summary": "The API middleware runs express 4.18.2 with three flagged helpers. Moving the body-parser pin to 1.20.9, adding a path-to-regexp pin at 0.1.13 and refreshing proxy-addr to 2.0.8 clears three fix units while express stays where it is.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ 0a1b0d17",
+  "estimate": {
+    "total": 2.5,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "shopper-calls-api-middleware",
+      "title": "Shopper's login, cart or checkout call reaches the API middleware",
+      "outcome": "Every storefront sends login, cart and checkout calls to one API middleware server, so every one of them passes through express and its helpers.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The API container runs node middleware.js (api.Dockerfile line 138). Customers should notice nothing: the same routes match and the same request bodies parse after the change.",
+        "files": [
+          {
+            "path": ".vuestorefrontcloud/docker/api.Dockerfile",
+            "change": "unchanged",
+            "detail": "Line 134 installs without a frozen lockfile and line 138 starts node middleware.js."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "body-parser reads login, registration, password reset, cart and checkout bodies that carry email, name and password. Their handling does not change.",
+        "sources": [
+          {
+            "section": "6",
+            "note": "One middleware image for all markets."
+          },
+          {
+            "section": "8",
+            "note": "PII on parsed bodies."
+          }
+        ]
+      }
+    },
+    {
+      "id": "middleware-starts-express-cors",
+      "title": "middleware.js starts express and swaps in our CORS rules",
+      "outcome": "middleware.js builds the server with createServer and replaces the CORS layer it finds in app._router.stack, an express 4 internal, so express has to stay on 4.x.",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "If the CORS layer were missing, corsMiddleware would be undefined and the server would stop at startup with a TypeError. No automated test runs middleware.js, so gate 5 starts it for real.",
+        "files": [
+          {
+            "path": "middleware.js",
+            "change": "unchanged",
+            "detail": "Lines 13-20 patch the CORS layer; MIDDLEWARE_ALLOWED_ORIGINS is read at line 11."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "middleware-cors-patch",
+            "kind": "verified",
+            "language": "javascript",
+            "title": "CORS patch in middleware.js",
+            "code": "// brompton-vsf/middleware.js:9-20 @ 0a1b0d17 (express 4 internal used for CORS)\n(async () => {\n  const app = await createServer({ integrations });\n  const origin = process.env.MIDDLEWARE_ALLOWED_ORIGINS.split(',');\n\n  const corsMiddleware = app._router.stack.find(\n    (middleware) => middleware.name === CORS_MIDDLEWARE_NAME\n  );\n\n  corsMiddleware.handle = cors({\n    origin,\n    credentials: true,\n  });",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d1-keep-express",
+            "status": "settled",
+            "summary": "Keep express 4.18.2 and pin around it rather than refresh express to 4.22.3."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "No handling of customer data changes.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 3: express must stay on 4.x."
+          },
+          {
+            "section": "4",
+            "note": "middleware.js excerpt."
+          }
+        ]
+      }
+    },
+    {
+      "id": "express-matches-route-parses-body",
+      "title": "express matches the route and parses the JSON body",
+      "outcome": "createServer registers express.json() and the /:integrationName/:extensionName?/:functionName routes, so body-parser and path-to-regexp run on every API call.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "@vue-storefront/middleware 4.2.0 also serves GET /healthz. The path-to-regexp backtracking advisories mostly need two parameters in one segment, which this route shape does not use; that is an unverified inference.",
+        "files": [
+          {
+            "path": "node_modules/@vue-storefront/middleware/lib/index.cjs.js",
+            "change": "unchanged",
+            "detail": "Line 342 adds express.json(); lines 367-371 register the two routes and /healthz."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "vsf-routes",
+            "kind": "verified",
+            "language": "javascript",
+            "title": "Routes and body parser registered by createServer",
+            "code": "// node_modules/@vue-storefront/middleware/lib/index.cjs.js:342, 367-371 (version 4.2.0)\napp.use(express__default[\"default\"].json(options.bodyParser));\napp.post(\"/:integrationName/:extensionName?/:functionName\", prepareApiFunction(integrations), prepareErrorHandler(integrations), prepareArguments, callApiFunction);\napp.get(\"/:integrationName/:extensionName?/:functionName\", prepareApiFunction(integrations), prepareErrorHandler(integrations), prepareArguments, callApiFunction);\napp.get(\"/healthz\", (_req, res) => {\n    res.end(\"ok\");\n});",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "Severity stays HIGH because both libraries run on every internet-facing API call.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 4: the code runs on every request."
+          },
+          {
+            "section": "8",
+            "note": "Exposure."
+          }
+        ]
+      }
+    },
+    {
+      "id": "pins-hold-flagged-versions",
+      "title": "package.json pins hold body-parser and leave path-to-regexp to express",
+      "outcome": "The body-parser pin holds 1.20.3, and express asks for path-to-regexp 0.1.7 exactly, so the pin moves to 1.20.9 and a new path-to-regexp pin at 0.1.13 is added.",
+      "order": 4,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "Yarn 1 uses package.json resolutions as its override. Removing the body-parser pin would hand body-parser back to express's exact 1.20.1 request, which is also vulnerable.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "modify",
+            "detail": "Change \"body-parser\": \"1.20.3\" at line 111 to 1.20.9 and add \"path-to-regexp\": \"0.1.13\" as the last entry, after micromatch at line 113 or after the sharp pin if BS-4040 is already on dev. Keep the elliptic pin at line 110, and the sharp pin when BS-4040 is on the base."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "resolutions-pins",
+            "kind": "verified",
+            "language": "json",
+            "title": "Current resolutions block in package.json",
+            "code": "\"resolutions\": {\n    ...\n    \"braces\": \"3.0.3\",\n    \"elliptic\": \"6.5.7\",\n    \"body-parser\": \"1.20.3\",\n    \"axios\": \"0.28.0\",\n    \"micromatch\": \"4.0.8\"\n  },",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-4038#C1",
+          "BS-4037#C1",
+          "BS-4040#C1"
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d1-pin-path-to-regexp",
+            "status": "settled",
+            "summary": "Add a flat path-to-regexp pin at 0.1.13, as the ticket's proposed fix suggests."
+          },
+          {
+            "id": "d2-move-body-parser-pin",
+            "status": "settled",
+            "summary": "Move the body-parser pin to 1.20.9 rather than remove it."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "No handling of customer data changes.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 1: exact version requests."
+          },
+          {
+            "section": "4",
+            "note": "package.json Modify row."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lock-entries-hold-flagged-versions",
+      "title": "Three lock entries hold the flagged versions",
+      "outcome": "Deleting the body-parser, path-to-regexp and proxy-addr entries lets yarn install write 1.20.9, 0.1.13 and 2.0.8, each as one entry, while express stays at 4.18.2.",
+      "order": 5,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "body-parser 1.20.9 asks for newer qs, raw-body, http-errors, statuses and side-channel ranges than express's own copies, so those arrive as second entries inside body-parser's subtree. When BS-4040 is on the base, its sharp and node-forge versions and the two @img linux-x64 entries stay unchanged (BS-4040#C1). Any other moved package, or a new registry host, stops the work.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Delete the entries at lines 4720, 11318 and 12353 on dev after BS-4037 merges (4720, 11209, 12243 at 0a1b0d17), then run yarn install."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "lock-entries",
+            "kind": "verified",
+            "language": "text",
+            "title": "Current lock entries and express's requests",
+            "code": "4720   body-parser (keys 1.20.1, 1.20.3):          version \"1.20.3\"\n6968   express (keys ^4.17.1, ^4.18.1):             version \"4.18.2\"\n6975       body-parser \"1.20.1\"          (exact; only lock requester of body-parser)\n6992       path-to-regexp \"0.1.7\"        (exact)\n6993       proxy-addr \"~2.0.7\"           (range already allows 2.0.8)\n11209  path-to-regexp (key 0.1.7):                  version \"0.1.7\"   (single copy)\n12243  proxy-addr (key ~2.0.7):                     version \"2.0.7\"",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-4037#C1",
+          "BS-4040#C1"
+        ],
+        "dependencies": [
+          "yarn.lock is a shared DevOps path: DevOps is told when the PR opens, not asked."
+        ],
+        "decisions": [
+          {
+            "id": "d3-residual-findings",
+            "status": "settled",
+            "summary": "The express and qs findings outside the three fix units stay open, and a follow-up covers the express 4.22.3 refresh."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "No handling of customer data changes.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariant 2: one requester, one entry."
+          },
+          {
+            "section": "4",
+            "note": "yarn.lock Modify row."
+          },
+          {
+            "section": "7",
+            "note": "DevOps told."
+          }
+        ]
+      }
+    },
+    {
+      "id": "scan-reports-units-fixed",
+      "title": "Scan reports the three express fix units as fixed",
+      "outcome": "A re-scan lists every finding in dep:proxy-addr, dep:path-to-regexp and dep:body-parser as fixed, after the build, both test suites and the running middleware all match their baselines.",
+      "order": 6,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "A lockfile change cannot make a unit test fail, so the scan plays Red and Green and the seven gates replace the mutant check.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "sec-baseline scan --target brompton-vsf",
+            "scenario": "Scan the worktree after the change.",
+            "oracle": "Every finding in the three fix units is fixed (AC1)."
+          },
+          {
+            "specFile": "integrations/test/*.integration.test.ts",
+            "scenario": "Run yarn coverage in integrations on Node 22.",
+            "oracle": "Same pass count as the baseline (AC2)."
+          }
+        ],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "Closes one P0, four P1 and one P3 finding. Two express and four qs findings stay as residual risk.",
+        "sources": [
+          {
+            "section": "8",
+            "note": "Advisory claims."
+          },
+          {
+            "section": "9",
+            "note": "Verifier loop and gates."
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "call-reaches-middleware",
+      "from": "shopper-calls-api-middleware",
+      "to": "middleware-starts-express-cors",
+      "label": "The storefront sends the API call to middleware.js",
+      "roles": [
+        "overview",
+        "product",
+        "developer"
+      ]
+    },
+    {
+      "id": "middleware-hands-to-express",
+      "from": "middleware-starts-express-cors",
+      "to": "express-matches-route-parses-body",
+      "label": "createServer hands the request to express",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "express-reads-pins",
+      "from": "express-matches-route-parses-body",
+      "to": "pins-hold-flagged-versions",
+      "label": "Yarn applies the pins to express's helpers",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "pins-shape-lock",
+      "from": "pins-hold-flagged-versions",
+      "to": "lock-entries-hold-flagged-versions",
+      "label": "yarn install writes the lock entries",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "lock-feeds-scan",
+      "from": "lock-entries-hold-flagged-versions",
+      "to": "scan-reports-units-fixed",
+      "label": "The scan reads the installed versions",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-worktree-after-bs4037",
+      "number": 1,
+      "title": "Cut the worktree from dev after BS-4037 merges and record baselines",
+      "outcome": "A separate worktree holds its own install, and the baseline build warnings, root Jest count and integrations suite count are recorded.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "lock-entries-hold-flagged-versions",
+        "scan-reports-units-fixed"
+      ],
+      "roles": [
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "BS-4037 (PR #1835) edits the line above the body-parser pin and the same lockfile, so implementation starts only once it is on dev. The agent commits nothing.",
+        "files": [],
+        "snippets": [
+          {
+            "id": "worktree-and-change",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Worktree, baseline and change commands",
+            "code": "# from the brompton-vsf clone, once BS-4037 is on dev; the agent creates the branch and commits nothing\ngit fetch --all --prune\ngit worktree add ../brompton-vsf-bs4038 -b feature/BS-4038-express-subtree-upgrade origin/dev\ncd ../brompton-vsf-bs4038\nyarn install && yarn build && yarn test                # baseline: build warnings, root Jest count\n(cd integrations && yarn install && yarn coverage)     # baseline: integrations suite count\n\n# the change\n# 1. package.json:111  \"body-parser\": \"1.20.3\"  ->  \"body-parser\": \"1.20.9\"\n# 2. package.json: add \"path-to-regexp\": \"0.1.13\" as the last entry, after \"micromatch\" (:113) or after \"sharp\" if BS-4040 is on dev, with a comma after the entry before it\n# 3. delete these three yarn.lock entries (header line plus its indented block):\n#    body-parser (keys 1.20.1, 1.20.3)   (dev after BS-4037 :4720)\n#    path-to-regexp (key 0.1.7)          (:11318)\n#    proxy-addr (key ~2.0.7)             (:12353)\nyarn install\ngit diff --stat\ngit diff yarn.lock",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [
+          "BS-4037#C1",
+          "BS-4040#C1"
+        ],
+        "dependencies": [
+          "BS-4037 merged to dev."
+        ],
+        "decisions": [
+          {
+            "id": "d4-sandbox-gates",
+            "status": "settled",
+            "summary": "Work in a separate git worktree and pass seven gates before the developer opens the PR."
+          },
+          {
+            "id": "d5-merge-order",
+            "status": "settled",
+            "summary": "BS-4037 merges first; the worktree is cut from the updated dev. BS-4040 has no forced order: whichever story merges second reruns yarn install and checks the other's versions."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "No handling of customer data changes.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Worktree commands."
+          },
+          {
+            "section": "5",
+            "note": "BS-4037 dependency."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-move-pins-refresh-lock",
+      "number": 2,
+      "title": "Move the body-parser pin, add the path-to-regexp pin and refresh three lock entries",
+      "outcome": "package.json holds body-parser 1.20.9 and path-to-regexp 0.1.13, and yarn.lock holds one entry each for the three patched packages.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "pins-hold-flagged-versions",
+        "lock-entries-hold-flagged-versions"
+      ],
+      "roles": [
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Gate 1 reads the lock diff: only the three packages and body-parser's own subtree may move, and the BS-4037 crypto versions must be unchanged, as must the BS-4040 sharp and node-forge versions and @img entries when BS-4040 is on the base.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "modify",
+            "detail": "Line 111 to 1.20.9; new path-to-regexp pin as the last entry, after line 113 or after the sharp pin if BS-4040 is on dev."
+          },
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Delete three entries, run yarn install, review the diff."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-4038#C1",
+          "BS-4037#C1",
+          "BS-4040#C1"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "No handling of customer data changes.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Modify rows."
+          },
+          {
+            "section": "9",
+            "note": "Gate 1."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-run-gates",
+      "number": 3,
+      "title": "Run the build, both test suites, the running middleware and the re-scan",
+      "outcome": "The build, root Jest and the 22 integrations suites match their baselines, the running middleware answers the five checks, UK and DE journeys load, and the scan shows the three fix units fixed.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "middleware-starts-express-cors",
+        "express-matches-route-parses-body",
+        "shopper-calls-api-middleware",
+        "scan-reports-units-fixed"
+      ],
+      "roles": [
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Root Jest never loads express, so the integrations suites and the running middleware carry the proof. The middleware run uses UAT settings from a local .env and never production.",
+        "files": [],
+        "snippets": [
+          {
+            "id": "middleware-smoke",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Gate 5 checks against the running middleware",
+            "code": "# gate 5: in the worktree after yarn build, with UAT values in .env (never production)\nMIDDLEWARE_ALLOWED_ORIGINS=http://localhost:3000 node middleware.js &\ncurl -s localhost:8181/healthz                                               # expect: ok\ncurl -s -X POST localhost:8181/bigcommerce/config -H 'Content-Type: application/json' -d '[]'   # expect: config JSON, as in configuration.integration.test.ts:41-43\ncurl -s -o /dev/null -w '%{http_code}\\n' -X POST localhost:8181/bigcommerce/unknown/config -H 'Content-Type: application/json' -d '[]'   # expect: a handled error status, same as baseline\ncurl -si -X OPTIONS localhost:8181/bigcommerce/config -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' | grep -i access-control-allow-origin   # expect: http://localhost:3000\ncurl -si -X OPTIONS localhost:8181/bigcommerce/config -H 'Origin: https://example.org' -H 'Access-Control-Request-Method: POST' | grep -i access-control-allow-origin || echo \"refused\"   # expect: refused",
+            "sourceSection": "9"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "middleware.js (gate 5)",
+            "scenario": "GET /healthz, POST /bigcommerce/config with [], a three-segment POST, and CORS preflights from an allowed and a refused origin.",
+            "oracle": "ok, config JSON, the baseline error status, the allowed origin echoed, the refused origin absent."
+          },
+          {
+            "specFile": "QA smoke on UAT",
+            "scenario": "Login, cart, checkout start and store finder on UK and DE.",
+            "oracle": "Each journey works with no new console or server errors."
+          }
+        ],
+        "markets": "All 11 storefronts call the same API middleware image built from one yarn install, so the change is the same in every market. UK and DE are sampled.",
+        "security": "UAT credentials stay in an uncommitted .env.",
+        "sources": [
+          {
+            "section": "7",
+            "note": "UAT settings for gate 5."
+          },
+          {
+            "section": "9",
+            "note": "Seven gates and QA smoke."
+          }
+        ]
+      }
+    }
+  ]
+}
