@@ -77,6 +77,10 @@
       "url": "http://uk.localhost:3000"
     },
     {
+      "name": "vsf-attach-uk",
+      "url": "http://uk.localhost:3000"
+    },
+    {
       "name": "vsf-gb",
       "runtimeExecutable": "yarn",
       "runtimeArgs": ["--cwd", "brompton-vsf", "dev"],
