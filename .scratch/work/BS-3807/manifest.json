@@ -72,8 +72,22 @@
     "fieldsHashVersion": 2
   },
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_CHANGED",
+        "from": "BS-3812",
+        "contract": "C6",
+        "timestamp": "2026-12-03",
+        "summary": "BS-3812 changed contract C6: testRideFormConfig.confirmBodyHeading and whatToExpectItems.",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "consumes": [
     {

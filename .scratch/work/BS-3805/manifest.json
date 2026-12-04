@@ -139,8 +139,22 @@
     }
   },
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-3803",
+        "contract": "C5",
+        "timestamp": "2026-12-04",
+        "summary": "BS-3803 now lists this story as a consumer of C5: getStoreAddressWithPostcode(location) in composables/useStoreFinder/helpers/index.ts.",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "consumes": [
     {

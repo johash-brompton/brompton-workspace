@@ -191,8 +191,22 @@
     }
   },
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_CHANGED",
+        "from": "BS-3812",
+        "contract": "C5",
+        "timestamp": "2026-12-03",
+        "summary": "BS-3812 changed contract C5: testRideFormConfig.crmSignup.",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "consumes": [
     {

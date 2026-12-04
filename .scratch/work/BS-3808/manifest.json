@@ -57,8 +57,22 @@
     "fieldsHashVersion": 2
   },
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-3812",
+        "contract": "C2",
+        "timestamp": "2026-12-03",
+        "summary": "BS-3812 now lists this story as a consumer of C2: No testRideFormConfig property for the call-to-action labels or the bar copy.",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "consumes": [
     {

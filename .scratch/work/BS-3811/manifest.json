@@ -61,8 +61,22 @@
     ]
   },
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_CHANGED",
+        "from": "BS-3812",
+        "contract": "C2",
+        "timestamp": "2026-12-03",
+        "summary": "BS-3812 changed contract C2: No testRideFormConfig property for the call-to-action labels or the bar copy.",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "devStoryPoints": {
     "total": 2.5,
