@@ -11,6 +11,7 @@ tickets:
   - "[[BS-1461]]"
   - "[[BS-3799]]"
   - "[[BS-3801]]"
+  - "[[BS-3803]]"
   - "[[BS-3813]]"
   - "[[BS-4037]]"
 systems:
@@ -75,6 +76,8 @@ Invariants 1–4 were re-read against Find a Store on this commit. Randem, Sales
 - **Implication for Tickets**:
   - Never mutate `sf_findNearestStoresResponse` in place. Write the filtered array to `sf_results`.
   - Never alter `getFilteredStores` or `checkTestRidesAvailableAtStore` for a test-ride-form-only requirement unless `/find-a-store` or `StoreFinderDetails.vue` is explicitly meant to change too. Both pages share those helpers.
+  - A second page that needs a store search builds its own refs and calls `useRandem().findNearestStores` itself, never `useStoreFinder()`: a search there would rewrite `sf_results` and change the Find a Store list. The test ride request page is the worked example (`brompton-vsf` `origin/dev` @ `243cf204` — `composables/useTestRideLocation/index.ts:13-15`, `:40-46`; BS-3803, PR #1838).
+  - Check `error.value.findNearestStores` before passing a response to `getParticipatingTestRideStores` or any filter that turns `undefined` into `[]`, or a failed Randem request reads as "no shops near you" (`useTestRideLocation/index.ts:52-53` @ `243cf204`, `BS-3799#C2`).
 
 ---
 
