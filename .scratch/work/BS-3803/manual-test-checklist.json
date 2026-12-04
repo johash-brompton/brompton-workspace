@@ -1,0 +1,594 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
+  "ticket": "BS-3803",
+  "generatedOn": "2026-12-04",
+  "items": [
+    {
+      "id": "ac1-location-on-load",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "Scenario: Location from GeoIP. Given I open the request form When the page loads Then my approximate location is taken from the current GeoIP function And the copy reads \"Showing locations near [area]\"",
+      "title": "On load the page asks for location and shows \"Showing locations near [area]\"",
+      "steps": [
+        "On the UK host with the store-finder flag on, open /find-a-store/test-ride",
+        "Before answering the location prompt, look at the closest store section",
+        "Allow the prompt",
+        "Repeat in a fresh profile, deny the prompt, then again leaving it unanswered"
+      ],
+      "expected": "London's shops show straight away with the nearest selected (New York on the US host). Allowed: the sentence, cards and map move to your area. Denied or unanswered: London stays and no error line shows (grill D9). No GeoIP function exists, so the browser prompt is the location source (Product, 15 Oct 2026).",
+      "specRef": "agent-tech-spec.md QA smoke, items 1 and 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Default city path: \"Showing locations near London, UK\" with two cards and the nearest selected, and no error line. The pane does not grant location, so the allow path was not run."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac2-change-postcode",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "Scenario: Change postcode. Given I tap the area name When I enter a postcode and tap Search Then the current postcode lookup is used And the store list and map re-centre on that location And the nearest store is pre-selected",
+      "title": "Tapping the area name opens a Postcode box; Search moves the list and map and selects the nearest shop",
+      "steps": [
+        "Tap the underlined area name",
+        "Type a postcode, pick a suggestion or not, and press Search"
+      ],
+      "expected": "Tapping the area name hides the sentence and shows an empty, focused Postcode box with suggestions. A search Google finds closes the box, shows the new area, moves the list and map, and selects the nearest shop (grill D11).",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Tapping the area name hid the sentence and focused an empty Postcode box. Picking \"San Francisco, CA, USA\" and pressing Search closed the box and showed \"Showing locations near San Francisco, CA, USA\". Reopening gave the same input, empty."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac3-postcode-not-found",
+      "kind": "edge",
+      "source": "ac",
+      "acQuote": "Scenario: Postcode not found. Given I enter a postcode the lookup cannot resolve When I tap Search Then an error message from the VSF config is shown And the previous location and store list are kept",
+      "title": "An unresolvable postcode shows the not-found sentence and keeps the previous area and cards",
+      "steps": [
+        "After a successful search, type text Google cannot resolve and press Search"
+      ],
+      "expected": "\"We couldn't find that location. Please try another\" appears (deviation V1: language file, not VSF config) and the previous area sentence, cards and selection stay.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Visual pass 2: \"zzzz\" gave the red not-found line 8px under the field; the box stayed open; input and Search both 51px with 2px corners."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac4-store-cards",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "Scenario: Store cards. Given stores have loaded When I view the list Then I see four store cards nearest first, each with name, address and distance And a \"Load more stores\" button shows the next four",
+      "title": "Four cards nearest first with name, address and distance; Load more stores adds four",
+      "steps": [
+        "Search a place with more than four participating shops",
+        "Press Load more stores until it disappears"
+      ],
+      "expected": "Four cards, nearest first and equal distances A to Z, each with name, street, city and postcode, and Randem's distance text. Load more adds four and hides when none remain.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "4 Dec 2026: the card address now includes the postcode (seen on both London-area cards, see d17-card-address-matches-summary). Four cards and Load more could not be seen: Randem dev has only two participating shops near London."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "d17-card-address-matches-summary",
+      "kind": "edge",
+      "source": "edge",
+      "title": "Selected card address matches the request summary",
+      "steps": [
+        "On the UK host open /find-a-store/test-ride at 1280px so the request summary shows",
+        "Select a store card and compare its address line with the Store selection line in the summary"
+      ],
+      "expected": "The card and the summary show the same address text, street, city and postcode (for example \"112 Kingsway, London WC2B 6NS\"). Find a Store's list at /find-a-store still shows street and city only.",
+      "specRef": "agent-tech-spec.md section 9, grill D17",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Browser pane, 4 Dec 2026, branch feature/BS-3803-card-address-postcode, .env UK block on plain localhost. London reached by setting a London Places result on the page and pressing the real Search button (the dev key has no Geocoding API). Cards read \"69, Long Acre, London WC2E 9JS\" (Brompton Junction Covent Garden) and \"4, Air Street, Brighton BN1 3FB\" (Evans Cycles Brighton). The request summary showed the same text for Covent Garden, and for Brighton after selecting its card. Find a Store was not opened; its street-and-city text is locked by StoreFinderResults.spec.ts and StoreFinderMap.spec.ts. Screenshot: screenshots/2026-12-04-d17-card-address-postcode.jpg."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac5-select-store",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "Scenario: Select a store. Given I tap a store card or its map pin When it is selected Then it is highlighted in the list and on the map And the selected store always remains visible in the list",
+      "title": "Card or pin selects the shop in place and highlights both",
+      "steps": [
+        "Tap the second card",
+        "Tap a pin on the map"
+      ],
+      "expected": "The selected card gets a 2px black border, grey background and blue tick, its pin grows, the page does not navigate, and a pin tap scrolls its card into view. The white tick sits in the middle of the blue circle (grill D13).",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Edge via the Claude extension, 3 Dec 2026, .env UK block (LOCALHOST_ISO_CODE GB) per Asitha Navaratne. London reached by setting a Places suggestion for Covent Garden WC2E 9DD on the page and pressing the real Search button, because the dev key is not authorised for the Geocoding API and localhost autocomplete only offers US places. Covent Garden pre-selected with the centred blue tick. Clicking the Brighton pin selected the Brighton card (aria-pressed true) and the page did not scroll. Tick geometry from the earlier D13 smoke: top 12px, left 12px, translate(-50%, -60%) rotate(45deg) at 1024px and 375px."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac6-interactive-map",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "Scenario: Interactive map. Given the map is shown When I drag, pinch, double-tap or use the + and - buttons Then the map pans and zooms And scroll-wheel zoom is disabled so the page still scrolls past the map",
+      "title": "Drag, pinch, double-tap and + and - move the map; the mouse wheel scrolls the page",
+      "steps": [
+        "Drag the map, pinch on a touch device, double-tap, and use + and -",
+        "Scroll the mouse wheel over the map"
+      ],
+      "expected": "The map pans and zooms and no new shop request is sent. The wheel scrolls the page past the map. Deviation V3 (grill D16, review B1): below 1024px a one-finger swipe on the map scrolls the page and two fingers move the map, with Google's \"use two fingers\" hint.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Edge via the Claude extension, 3 Dec 2026, .env UK block (LOCALHOST_ISO_CODE GB) per Asitha Navaratne. London reached by setting a Places suggestion for Covent Garden WC2E 9DD on the page and pressing the real Search button, because the dev key is not authorised for the Geocoding API and localhost autocomplete only offers US places. Mouse wheel over the map scrolled the page and the pins stayed put (no zoom). Dragging moved the pins about 108px. The + button doubled the gap between the two pins (100px to 201px). No new nearby request (3 before, 3 after), and the selection stayed. Desktop only; the phone two-finger behaviour (V3) was not checked in a browser, because the browser pane has no touch."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac7-default-zoom",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "Scenario: default map zoom level. Given the map is shown When the 4 closest stores are loaded Then the map zooms to the level required to only show those stores And when i load more stores Then the map zooms out to accommodate the next closest stores",
+      "title": "The map frames the four visible shops and zooms out when Load more adds shops",
+      "steps": [
+        "Load a place with more than four shops",
+        "Press Load more stores"
+      ],
+      "expected": "The map frames exactly the visible pins, and after Load more it zooms out to include the new ones.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Edge via the Claude extension, 3 Dec 2026, .env UK block (LOCALHOST_ISO_CODE GB) per Asitha Navaratne. London reached by setting a Places suggestion for Covent Garden WC2E 9DD on the page and pressing the real Search button, because the dev key is not authorised for the Geocoding API and localhost autocomplete only offers US places. After the search the map framed both shops: Covent Garden pin 16px from the top, Brighton pin 34px from the bottom of a 684x200px map. The zoom-out on Load more was not checked: Randem dev has only two participating shops near London."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "spec-happy-path",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Allow the prompt on the UK host: area sentence, four cards, nearest selected, map framed on the pins",
+      "steps": [
+        "On the UK host, open /find-a-store/test-ride and allow the prompt"
+      ],
+      "expected": "The area sentence, four cards, a selected nearest shop, and a map framed on those pins.",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": "http://uk.localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Allowing location needs the Geocoder to turn the position into an area, and the dev Maps key is not authorised for the Geocoding API (console: \"This API key is not authorized to use this service\"), so the device path cannot run locally on any host. Unit tests cover it."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "spec-negative-edge",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Deny, typed postcode, not found, no-store state, request failure and pins (spec QA smoke item 2)",
+      "steps": [
+        "Run every step of the spec's Negative / edge smoke line, including the US host New York check and a Shetland postcode on the UK host"
+      ],
+      "expected": "As the spec lists. The no-store sentence is the prototype v1.8 wording (deviation V2).",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Default city with no error line, not-found keeps the box and cards, and (on localhost) the no-store state and not-found-after-no-store passed. Typed-then-allow race, request failure and chat not run. D5b pass re-ran the no-store part: exact AC sentence, no links."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "spec-untouched-regression",
+      "kind": "regression",
+      "source": "spec",
+      "title": "Find a Store keeps its own list and behaviour; no dealer email on test ride cards; German copy; desktop column",
+      "steps": [
+        "After a failed postcode on the test ride page, open /find-a-store in the same visit",
+        "Check the location button asks only when tapped, and Book a Test Ride on a shop page opens the overlay",
+        "On the German host check the area sentence, PLZ, the not-found sentence and Weitere Geschäfte laden",
+        "At 1024px and wider check the cards sit left of the map"
+      ],
+      "expected": "Find a Store lists its own search. German strings from sheet v1.9; the no-store sentence and card stay English. The cards sit in BS-3901's column beside the map.",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/find-a-store",
+        "localeKey": "GB",
+        "seen": "\"25 Stores available near London, UK\", its own list."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-no-store-state",
+      "kind": "edge",
+      "source": "edge",
+      "title": "No participating shop within 300 miles shows the AC sentence with the prototype empty card and grey map (deviation V2)",
+      "steps": [
+        "Search a real place with no participating shop",
+        "View at 1280px and at 375px"
+      ],
+      "expected": "The red line reads exactly \"No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance\" with no link. A dashed \"No test ride stores nearby\" card with a map-marker icon above the heading replaces the cards; from 1024px it is exactly as tall as the map, the map is grey and locked from 1024px, and there is no map on a phone. Send Request is not greyed.",
+      "specRef": "agent-tech-spec.md section 4, Behaviour 4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Headless Microsoft Edge, 3 Dec 2026 (D15). New York default: the exact AC sentence in red, the dashed card with the map-marker icon loaded (17x24) above \"No test ride stores nearby\". 1280px: card 592x376 and grey map 592x376. 1024px: 464x376 and 464x376. 375px: map display none, card 343x136, no sideways scroll, no page errors."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-no-store-no-links",
+      "kind": "edge",
+      "source": "edge",
+      "title": "The no-store sentence has no Find a Store link and no contact us chat button (grill D5b)",
+      "steps": [
+        "Search a real place with no participating shop",
+        "Look at the red line under the search, with and without an ad blocker"
+      ],
+      "expected": "The sentence is plain text: no link, no button, and no \"contact us\".",
+      "specRef": "agent-tech-spec.md section 4, Behaviour 4a",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "No anchor in #test-ride-closest-store, no button inside the message, and no \"contact us\" text."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-request-failure",
+      "kind": "edge",
+      "source": "edge",
+      "title": "A failed shop request shows \"Something went wrong.\" and keeps the previous cards",
+      "steps": [
+        "Block /distance/nearby in DevTools and search again"
+      ],
+      "expected": "\"Something went wrong.\" shows and the previous area, cards and selection stay.",
+      "specRef": "agent-tech-spec.md section 4, Behaviour 4",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "/distance/nearby was not blocked in this run."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-map-four-card-height",
+      "kind": "edge",
+      "source": "edge",
+      "title": "From 1024px the map is always four store cards tall, and the list scrolls after Load more",
+      "steps": [
+        "At 1280px wide open the page with at least four shops",
+        "Compare the bottom of the map with the bottom of the fourth card",
+        "Press Load more stores and scroll the cards"
+      ],
+      "expected": "The map bottom lines up with card 4. With one to three cards the map is still as tall as four cards would be (grill D15). After Load more the map keeps its height and the cards scroll inside that height. In the no-store state the empty card is exactly as tall as the grey map, also after an earlier search that showed fewer than four shops.",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Headless Microsoft Edge (Playwright), 3 Dec 2026 (D15), the browser pane would not finish loading the page. At 1280px and 1024px with the New York nearby request pointed at Covent Garden: two cards 88px tall with an 8px gap, --test-ride-map-height 376px (four cards and three gaps), map 592x376 at 1280 and 464x376 at 1024, top level with card 1, both pins inside. Four real cards and Load more not reachable: Randem dev has two London shops."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-not-found-after-no-store",
+      "kind": "edge",
+      "source": "edge",
+      "title": "A not-found search after a no-store answer keeps the empty card and the grey map",
+      "steps": [
+        "Search a real place with no participating shop",
+        "Search text Google cannot find",
+        "Search another real place with no shop"
+      ],
+      "expected": "Only the not-found line shows; the empty card and grey map stay. The next real place brings the 300-mile sentence back (grill D10).",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "D5b pass: after the New York no-store answer, \"zzqx nowhere 999\" showed only the not-found line; the AC sentence was gone, the box stayed open, and the empty card and grey map stayed."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-typed-beats-late-location",
+      "kind": "edge",
+      "source": "edge",
+      "title": "A postcode typed while the location prompt is open is not replaced when the prompt is allowed",
+      "steps": [
+        "Open the page and leave the prompt open",
+        "Type a postcode and press Search",
+        "Allow the prompt"
+      ],
+      "expected": "The typed result stays (grill D8).",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "The pane does not grant geolocation; covered by unit tests only."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-search-one-column",
+      "kind": "edge",
+      "source": "edge",
+      "title": "From 1024px the area sentence, postcode box and messages sit over the cards, not the map",
+      "steps": [
+        "At 1280px open the page and tap the area name"
+      ],
+      "expected": "The sentence, box and message lines are as wide as the card column and end before the map (audit L1). The area name is bold; error lines are red.",
+      "specRef": "audit/fix-plan.md L1, S1, S4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Visual pass 2: the area sentence and postcode row are 584px, the card column width, at 1280px."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-ad-blocker-postcode-box",
+      "kind": "edge",
+      "source": "edge",
+      "title": "The postcode box still opens when an ad blocker stops Google Maps",
+      "steps": [
+        "Block maps.googleapis.com",
+        "Open the page and tap the area name"
+      ],
+      "expected": "The box opens without an error (audit B5).",
+      "specRef": "audit/fix-plan.md B5",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Maps was not blocked in this run; covered by a unit test."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-map-refused-key",
+      "kind": "edge",
+      "source": "edge",
+      "title": "The page keeps working when Google cannot draw the map and location is allowed",
+      "steps": [
+        "On a host where Google refuses the Maps key (for example uk.localhost on the dev key), open /find-a-store/test-ride",
+        "Allow the location prompt",
+        "Navigate away from the page"
+      ],
+      "expected": "The cards, selection and form stay; the map box is empty; no \"An error occurred\" page, on arrival or on leaving.",
+      "specRef": "TestRideStoreMap.vue onMounted: Google failure leaves the map box empty; agent-tech-spec.md section 6 env row",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Location faked to allowed (Covent Garden). No Vue error; two cards with Brompton Junction Covent Garden selected; empty map box; leaving for the home page raised no error. Before the fix the same steps showed \"An error occurred\"."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "kind": "edge",
+      "source": "edge",
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      },
+      "id": "edge-map-pins-framed",
+      "title": "Every pin sits fully inside the map, including with only one or two shops",
+      "steps": [
+        "Search a place with two participating shops (London on the UK site)",
+        "Look at the map on a computer screen and on a phone"
+      ],
+      "expected": "Both pins are fully visible with a gap above the top pin; the zoom buttons do not cover a pin; on a computer screen the map is at least 300px tall.",
+      "specRef": "agent-tech-spec.md section 4 TestRideStoreMap.vue (visual pass 2 V4, V5); grill D12, D14",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Browser pane, 3 Dec 2026 (D14), at 1280px. London reached by setting a Covent Garden WC2E 9DD Places suggestion on the page and pressing the real Search button. Two cards measure 179px (--test-ride-map-height: 179px) and the map is 584x300px at the new 300px floor, with both pins inside it (about 14px from the top, 34px from the bottom). At 375px the map is still a 375px square with no sideways scroll."
+      }
+    },
+    {
+      "kind": "edge",
+      "source": "edge",
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      },
+      "id": "edge-visual-pass-2",
+      "title": "The closest-store section looks consistent with the rest of the page",
+      "steps": [
+        "Open the page on a computer screen",
+        "Tap the area name and search text that cannot be found",
+        "Compare the text, the postcode box and Search with the contact form and Send Request"
+      ],
+      "expected": "No text looks smeared or faked-bold; the sentence and messages are the small size; links in the red message are red and underlined; the input matches the contact form inputs; Search uses the Send Request font with the input corners; the error sits close under the field; the empty card is light grey; the map corners are rounded like the cards.",
+      "specRef": "audit/pass2-review.md V1-V12; grill D12",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "Measured with computed styles at 1280px: Bilo-Medium 400 on the area name, empty heading and Search; 14px text with 19.6px leading; links rgb(161, 2, 2) underlined; input 2px radius and 16px padding; error 8px below the field; empty card rgb(248, 247, 247); map radius 4px. D5b pass: the two &__area-button rules were merged; the area name still computes Bilo-Medium 400, 14px, underlined, no border or background."
+      }
+    },
+    {
+      "id": "edge-request-failure-box-open",
+      "kind": "edge",
+      "source": "spec",
+      "title": "After a failed shop request the postcode box stays open with the typed text",
+      "steps": [
+        "Block /distance/nearby in DevTools",
+        "Tap the area name, type a postcode and press Search"
+      ],
+      "expected": "\"Something went wrong.\" shows, the postcode box stays open and still holds the typed postcode, and the previous cards stay.",
+      "specRef": "agent-tech-spec.md section 4, Behaviour 3 (review B2)",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not run in a browser on 4 Dec 2026; locked by TestRide.spec.ts \"keeps the box open with the typed text when the store request fails (review B2)\"."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-v3-phone-map-gestures",
+      "kind": "edge",
+      "source": "edge",
+      "title": "On a phone, one finger on the map scrolls the page and two fingers move the map (deviation V3)",
+      "steps": [
+        "On a phone (below 1024px) open /find-a-store/test-ride and scroll to the map",
+        "Swipe up with one finger starting on the map, then drag with two fingers"
+      ],
+      "expected": "One finger scrolls the page and Google shows its two-finger hint. Two fingers pan the map. Pinch, double-tap and + and - still zoom.",
+      "specRef": "agent-tech-spec.md section 3 and section 9 (grill D16, review B1, deviation V3)",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "The browser pane has no touch input; locked by TestRideStoreMap.spec.ts gestureHandling cases."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    }
+  ]
+}

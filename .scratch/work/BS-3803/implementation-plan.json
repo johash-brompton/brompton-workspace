@@ -30,7 +30,7 @@
           {
             "path": "pages/TestRide/TestRide.vue",
             "change": "modify",
-            "detail": "Call useTestRideLocation once, mount the area sentence, place field, and message line above the store row, the map on #test-ride-map, and the cards in #test-ride-store-cards. Every store-search sentence is a $t key (translation sheet v1.9 marks them Language file/hardcode). When message is notAvailable, show the prototype v1.8 no-store state: the sentence with a Find a Store link and a contact-us button that calls launchChat (hidden when the chat is missing), and the store row empty modifier."
+            "detail": "Call useTestRideLocation once, mount the area sentence, place field, and message line above the store row, the map on #test-ride-map, and the cards in #test-ride-store-cards. Every store-search sentence is a $t key (translation sheet v1.9 marks them Language file/hardcode). When message is notAvailable, show the BS-3799 AC sentence word for word with no links (grill D5b), the prototype's empty card, and the store row empty modifier."
           }
         ],
         "snippets": [],
@@ -179,7 +179,7 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "A fresh useRandem call sends latitude, longitude, radius 300, and measure mi. A failed call sets error.findNearestStores, so the page shows the request-failure sentence and keeps the previous shops. An answered call with no participating shop clears the list and shows the not-available message with no Find a Store link.",
+        "narrative": "A fresh useRandem call sends latitude, longitude, radius 300, and measure mi. A failed call sets error.findNearestStores, so the page shows the request-failure sentence and keeps the previous shops. On load the default city is searched straight away while the browser asks for location; an allowed location replaces it, a declined or ignored prompt leaves it (grill D9). Each search is numbered and only the newest one writes state, so a late device location or a slower earlier search is ignored (grill D8). An answered call with no participating shop clears the list and shows the not-available message. Empty is worked out from the data: isEmpty is true when a shop search answered with no participating shop, so a not-found search after a no-store answer swaps only the message line and keeps the empty card and grey map (grill D10). The postcode box opens empty and focused, hides the area sentence, and closes after a successful search (grill D11).",
         "files": [],
         "snippets": [],
         "contracts": [
@@ -190,7 +190,7 @@
         "dependencies": [
           "BS-3799 supplies getParticipatingTestRideStores (BS-3799#C1), on origin/dev @ d685695f at composables/useStoreFinder/helpers/index.ts:101-104.",
           "BS-3799#C2 separates the empty list from a failed request.",
-          "An empty participating list after a successful search shows the prototype v1.8 no-store sentence as a $t key in English (BS-3799#C2 edited 2 Dec 2026; deviation V2), not BS-3812 notAvailableMessage."
+          "An empty participating list after a successful search shows the BS-3799 AC sentence word for word as a $t key in English, with no links (BS-3799#C2 edited 3 Dec 2026; grill D5b), not BS-3812 notAvailableMessage."
         ],
         "decisions": [
           {
@@ -208,7 +208,7 @@
           {
             "specFile": "pages/TestRide/TestRide.spec.ts",
             "scenario": "Successful search with no participating shop, with and without the Salesforce chat loaded",
-            "oracle": "The prototype no-store sentence renders with a /find-a-store link; contact us calls launchChat once; with no embeddedservice_bootstrap the no-chat sentence renders, no contact button shows, and nothing throws; the store row has the empty modifier."
+            "oracle": "The no-store sentence renders as the exact BS-3799 AC text with no link or button inside it; the store row has the empty modifier."
           }
         ],
         "markets": "The radius can cross a border and large markets can hide distant shops until the customer enters another place.",
@@ -228,7 +228,7 @@
     {
       "id": "page-sorts-and-lists-stores",
       "title": "Page sorts and lists four participating stores",
-      "outcome": "Participating shops are ordered with the shared BS-3800 compare, the nearest is selected, and Load more reveals four more cards and pins at a time.",
+      "outcome": "Participating shops are ordered with the shared distance-then-name compare this story builds (C4), the nearest is selected, and Load more reveals four more cards and pins at a time.",
       "order": 5,
       "category": "application",
       "status": "depends_on",
@@ -240,12 +240,12 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "The dedicated list shows shop name, address, and distance. It shows no Junction line, because BS-3800 withdrew it. It never links to store details and never shows email or phone.",
+        "narrative": "The dedicated list shows shop name, address, and distance. The address is street, city and postcode, the same text BS-3805's request summary shows, from the shared getStoreAddressWithPostcode helper (grill D17, QA defect of 4 Dec 2026). It shows no Junction line, because BS-3800 withdrew it. It never links to store details and never shows email or phone.",
         "files": [
           {
             "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.vue",
             "change": "create",
-            "detail": "Render four selectable cards from the stores prop, add four on Load more, reset to four on a new array, and emit select."
+            "detail": "Render four selectable cards from the stores prop with getStoreAddressWithPostcode for the address, add four on Load more, reset to four on a new array, and emit select."
           },
           {
             "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.scss",
@@ -261,21 +261,39 @@
             "path": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
             "change": "create",
             "detail": "Lock pagination, reset, in-place selection, and absence of dealer email, phone and a Junction line."
+          },
+          {
+            "path": "composables/useStoreFinder/helpers/index.ts",
+            "change": "modify",
+            "detail": "Add getStoreAddressWithPostcode: the getStoreAddress text, a space, and zipCode, leaving out empty parts. getStoreAddress stays as it is for Find a Store."
+          },
+          {
+            "path": "components/brompton/molecules/TestRideSummary/TestRideSummary.vue",
+            "change": "modify",
+            "detail": "BS-3805 file, touched only for grill D17: storeAddress calls getStoreAddressWithPostcode. Rendered text unchanged."
+          },
+          {
+            "path": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
+            "change": "modify",
+            "detail": "Add getStoreAddressWithPostcode cases: full address, no postcode, postcode only, null."
           }
         ],
         "snippets": [],
         "contracts": [
-          "Call getParticipatingTestRideStores (BS-3799#C1), and compareStoresByDistanceThenName (BS-3800#C1) rather than copying their rules.",
+          "Call getParticipatingTestRideStores (BS-3799#C1), and the new compareStoresByDistanceThenName (C4) rather than copying the participating rule.",
           "Do not use getFilteredStores or the Junction priority radius.",
-          "BS-3803#C1 and #C2: one sorted participatingShops array, passed as the same stores prop to the list and the map."
+          "BS-3803#C1 and #C2: one sorted participatingShops array, passed as the same stores prop to the list and the map.",
+          "BS-3803#C5: the cards and BS-3805's TestRideSummary print the store address only through getStoreAddressWithPostcode (grill D17), so the two cannot drift apart. getStoreAddress stays street and city for Find a Store."
         ],
         "dependencies": [
           "BS-3799 supplies the participation helper, pushed but not yet on dev.",
-          "BS-3800 (build order 3) supplies the compare. Its Junction label is withdrawn.",
+          "This story builds the compare (C4, moved from BS-3800 on 3 Dec 2026). BS-3800's Junction label is withdrawn.",
           "BS-3802 narrows the participating shops by model through BS-3803#C1 and #C2.",
           "The Load more label is $t('Load more stores'), translated from sheet v1.9 row 27."
         ],
-        "decisions": [],
+        "decisions": [
+          "Grill D17 (4 Dec 2026): the card address matches BS-3805's request summary, street, city and postcode, through one shared helper."
+        ],
         "tests": [
           {
             "specFile": "components/brompton/molecules/TestRideStoreList/TestRideStoreList.spec.ts",
@@ -286,6 +304,11 @@
             "specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
             "scenario": "Shops at 5, 2, and 2 miles named Zed and Alpha",
             "oracle": "Order is Alpha 2, Zed 2, then 5, and the Randem response keeps its original order."
+          },
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
+            "scenario": "getStoreAddressWithPostcode with a full address, no postcode, only a postcode, and null",
+            "oracle": "112 Kingsway, London WC2B 6NS; 112 Kingsway, London; WC2B 6NS; an empty string. TestRideSummary.spec.ts still passes unedited."
           }
         ],
         "markets": "The same list behaviour applies to every storefront. Every market shows the English code sentences until a Bloomreach field exists.",
@@ -327,7 +350,7 @@
           {
             "path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.scss",
             "change": "create",
-            "detail": "Map box height 300px, the prototype four-card height that BS-3901 leaves to this story, and the selected-pin style."
+            "detail": "From 1024px the map height is var(--test-ride-map-height, 23.5rem), the four-card height that TestRideStoreList measures (extrapolated to four when fewer cards show, grill D15), with min-height 0 so BS-3801's 400px minimum stops applying on this page (grill D7). The old fixed 300px rule goes. Keep the selected-pin style."
           },
           {
             "path": "components/brompton/molecules/TestRideStoreMap/index.ts",
@@ -342,7 +365,7 @@
         ],
         "snippets": [],
         "contracts": [
-          "Use scrollwheel false and gestureHandling greedy.",
+          "Use scrollwheel false, gestureHandling greedy from 1024px and cooperative below (grill D16, deviation V3).",
           "Bind to the existing #test-ride-map element inside BS-3901's row; never render a second element with that id.",
           "Do not modify or mount StoreFinderMap."
         ],
@@ -353,14 +376,14 @@
           {
             "id": "map-gesture",
             "status": "settled",
-            "summary": "Greedy gestures satisfy the requirement that dragging pans the map while the wheel continues to scroll the page."
+            "summary": "Greedy gestures from 1024px satisfy the requirement that dragging pans the map while the wheel scrolls the page; below 1024px cooperative gestures let a phone swipe scroll the page (grill D16, deviation V3)."
           }
         ],
         "tests": [
           {
             "specFile": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.spec.ts",
             "scenario": "Constructor, four then eight visible pins, marker click, and an empty list",
-            "oracle": "The map uses #test-ride-map with scrollwheel false and greedy gestures, uses createStoreMarkerElement for pin content, fits four then eight pins, emits the shop id without routing, and when the list is empty centres the searched point at zoom 10 and sets gestureHandling none and zoomControl false."
+            "oracle": "The map uses #test-ride-map with scrollwheel false, greedy gestures from 1024px and cooperative below, uses createStoreMarkerElement for pin content, fits four then eight pins, emits the shop id without routing, and when the list is empty centres the searched point at zoom 10 and sets gestureHandling none and zoomControl false."
           }
         ],
         "markets": "Map behaviour is identical across all storefronts and uses the already deployed finder key and map id.",
@@ -411,7 +434,7 @@
             "kind": "proposed",
             "language": "ts",
             "title": "useTestRideLocation return shape",
-            "code": "export type TestRideLocationMessage = 'locationNotFound' | 'requestFailed' | 'notAvailable' | null;\n\nexport interface UseTestRideLocation {\n  areaLabel: Ref<string>;\n  geolocationMessage: Ref<string | null>;\n  message: Ref<TestRideLocationMessage>;\n  searchedPoint: Ref<{ lat: number; lng: number } | null>;\n  participatingShops: Ref<FindNearestStoresResponseItem[]>;\n  selectedStoreId: Ref<string | null>;\n  selectedStore: ComputedRef<FindNearestStoresResponseItem | null>;\n  selectStore: (locationId: string | null) => void;\n  searchPlace: (text: string, suggestion?: google.maps.places.PlaceResult) => Promise<void>;\n}",
+            "code": "export type TestRideLocationMessage = 'locationNotFound' | 'requestFailed' | 'notAvailable' | null;\n\nexport interface UseTestRideLocation {\n  areaLabel: Ref<string>;\n  message: Ref<TestRideLocationMessage>;\n  isEmpty: ComputedRef<boolean>;\n  searchedPoint: Ref<google.maps.LatLngLiteral | null>;\n  lookupCountry: Ref<string>;\n  participatingShops: Ref<FindNearestStoresResponseItem[]>;\n  selectedStoreId: Ref<string | null>;\n  selectedStore: ComputedRef<FindNearestStoresResponseItem | null>;\n  selectStore: (locationId: string | null) => void;\n  searchPlace: (text: string, suggestion?: google.maps.places.PlaceResult | null) => Promise<void>;\n}",
             "sourceSection": "4"
           }
         ],
@@ -531,7 +554,7 @@
       "id": "step-1-build-location-state",
       "number": 1,
       "title": "Build isolated location and nearby-store state",
-      "outcome": "The page can resolve allowed, fallback, and typed locations, query Randem Retail, filter through BS-3799, sort with BS-3800, and keep prior state on a lookup or request failure.",
+      "outcome": "The page can resolve allowed, fallback, and typed locations, query Randem Retail, filter through BS-3799, sort with the new shared compare, and keep prior state on a lookup or request failure.",
       "status": "depends_on",
       "runtimeNodeIds": [
         "browser-requests-location",
@@ -547,6 +570,16 @@
       "evidence": {
         "narrative": "Start with the composable tests, then implement ordinary local state and the exact failure distinctions without touching useStoreFinder.",
         "files": [
+          {
+            "path": "composables/useStoreFinder/helpers/nearestStoreOrder.ts",
+            "change": "create",
+            "detail": "compareStoresByDistanceThenName (C4): distance ascending, then storeName with localeCompare in the locale, nameless shops last. Pure; BS-3800 reuses it in getFilteredStores."
+          },
+          {
+            "path": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts",
+            "change": "create",
+            "detail": "Distance order, en-GB name tie-break, ja-JP collation, and missing name last."
+          },
           {
             "path": "composables/useTestRideLocation/index.ts",
             "change": "create",
@@ -569,21 +602,25 @@
             "kind": "proposed",
             "language": "ts",
             "title": "useTestRideLocation return shape",
-            "code": "export type TestRideLocationMessage = 'locationNotFound' | 'requestFailed' | 'notAvailable' | null;\n\nexport interface UseTestRideLocation {\n  areaLabel: Ref<string>;\n  geolocationMessage: Ref<string | null>;\n  message: Ref<TestRideLocationMessage>;\n  searchedPoint: Ref<{ lat: number; lng: number } | null>;\n  participatingShops: Ref<FindNearestStoresResponseItem[]>;\n  selectedStoreId: Ref<string | null>;\n  selectedStore: ComputedRef<FindNearestStoresResponseItem | null>;\n  selectStore: (locationId: string | null) => void;\n  searchPlace: (text: string, suggestion?: google.maps.places.PlaceResult) => Promise<void>;\n}",
+            "code": "export type TestRideLocationMessage = 'locationNotFound' | 'requestFailed' | 'notAvailable' | null;\n\nexport interface UseTestRideLocation {\n  areaLabel: Ref<string>;\n  message: Ref<TestRideLocationMessage>;\n  isEmpty: ComputedRef<boolean>;\n  searchedPoint: Ref<google.maps.LatLngLiteral | null>;\n  lookupCountry: Ref<string>;\n  participatingShops: Ref<FindNearestStoresResponseItem[]>;\n  selectedStoreId: Ref<string | null>;\n  selectedStore: ComputedRef<FindNearestStoresResponseItem | null>;\n  selectStore: (locationId: string | null) => void;\n  searchPlace: (text: string, suggestion?: google.maps.places.PlaceResult | null) => Promise<void>;\n}",
             "sourceSection": "4"
           }
         ],
         "contracts": [
           "Fresh useRandem instance; read findNearestStores and error only; no useStoreFinder import.",
-          "BS-3799#C1, BS-3799#C2, and BS-3800#C1 are prerequisites, and Salesforce stays outside the flow."
+          "BS-3799#C1 and BS-3799#C2 are prerequisites on dev, this step provides C4 to BS-3800, and Salesforce stays outside the flow."
         ],
         "dependencies": [
-          "BS-3799 participation helper (origin/feature/BS-3799-participating-test-ride-stores @ 0d0c3677 must reach dev)",
-          "BS-3800 compare",
+          "BS-3799 participation helper (on origin/dev @ d685695f)",
           "BS-3801 request page shell (BS-3801#C1)"
         ],
         "decisions": [],
         "tests": [
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts",
+            "scenario": "Compare cases",
+            "oracle": "Retailer at 5 before Junction at 30; equal-distance Alpha before Beta in en-GB; ja-JP order matches localeCompare; a nameless shop sorts last."
+          },
           {
             "specFile": "tests/unit/composables/useTestRideLocation/useTestRideLocation.spec.ts",
             "scenario": "Complete location-state matrix",
@@ -653,7 +690,7 @@
           {
             "path": "components/brompton/molecules/TestRideStoreMap/TestRideStoreMap.scss",
             "change": "create",
-            "detail": "Map box height 300px, the prototype four-card height that BS-3901 leaves to this story, and the selected-pin style."
+            "detail": "From 1024px the map height is var(--test-ride-map-height, 23.5rem), the four-card height that TestRideStoreList measures (extrapolated to four when fewer cards show, grill D15), with min-height 0 so BS-3801's 400px minimum stops applying on this page (grill D7). The old fixed 300px rule goes. Keep the selected-pin style."
           },
           {
             "path": "components/brompton/molecules/TestRideStoreMap/index.ts",
@@ -679,7 +716,7 @@
           {
             "id": "map-gesture",
             "status": "settled",
-            "summary": "Use greedy map gestures with wheel zoom disabled."
+            "summary": "Use greedy map gestures from 1024px and cooperative below, with wheel zoom disabled."
           }
         ],
         "tests": [
@@ -741,12 +778,12 @@
           {
             "path": "pages/TestRide/TestRide.spec.ts",
             "change": "modify",
-            "detail": "Add the no-store cases: the sentence links to /find-a-store, contact us calls launchChat once, and with no embeddedservice_bootstrap the no-chat sentence renders and nothing throws."
+            "detail": "Add the no-store case: the sentence is the exact BS-3799 AC text with no link inside it, and the store row has the empty modifier."
           },
           {
             "path": "lang/en.js",
             "change": "modify",
-            "detail": "Add the store-search keys (sheet v1.9 rows 23 to 27) plus the English-only no-store sentence, its no-chat variant, the two link labels, and the two empty-card lines."
+            "detail": "Add the store-search keys (sheet v1.9 rows 23 to 27) plus the English-only no-store sentence (the BS-3799 AC text) and the two empty-card lines."
           },
           {
             "path": "lang/en-US.js",
