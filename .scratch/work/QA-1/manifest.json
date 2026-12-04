@@ -1,0 +1,35 @@
+{
+  "ticketId": "QA-1",
+  "parentEpicId": null,
+  "title": "Workflow: blind QA agent that tests a ticket on dev after its PR merges",
+  "jiraUrl": null,
+  "ticketType": "TASK",
+  "workflowStage": "REFINING",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [],
+  "verifiedCommit": "brompton-workspace main @ 95cf2e3c; brompton-vsf origin/dev @ 7c9c5783",
+  "requirementsSummary": {
+    "total": 9,
+    "green": 6,
+    "red": 3
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "implementationPhase": "Not started. Evaluation and plan written 2026-12-03. Seven developer decisions (D1 to D7 in plan.md) and two feasibility checks (Phase 0) are open. Phase 1 can be built on the recommended answers.",
+  "lastUpdated": "2026-12-03",
+  "source": "Developer request in an IDE chat, 2026-12-03",
+  "artifacts": {
+    "brief": ".scratch/work/QA-1/brief.md",
+    "poQuestions": null,
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": ".scratch/work/QA-1/plan.md",
+    "prAndQaHandover": null,
+    "reviewFindings": null,
+    "devopsHandoff": null,
+    "postmanCollection": null
+  }
+}
