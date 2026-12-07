@@ -48,12 +48,12 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-02T10:14:32.906+00:00",
-    "parentEpicUpdated": "2026-11-04T08:48:22.575+00:00",
-    "commentCount": 7,
-    "lastCommentId": "474873",
-    "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-11-23T10:22:16.153+00:00",
+    "issueUpdated": "2026-12-03T19:35+0000",
+    "parentEpicUpdated": "2026-12-04T15:52+0000",
+    "commentCount": 8,
+    "lastCommentId": "476875",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-12-03T19:35+0000",
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -62,39 +62,25 @@
     "fieldsHash": {
       "summary": "58e4827a1337",
       "description": null,
-      "acceptanceCriteria": "be57897aaa48",
-      "storyNotes": "81b3f1b43d12",
+      "acceptanceCriteria": "3f09c8691665",
+      "storyNotes": "cb6d2cdd0342",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-12-02T19:25:10.055Z",
-    "lastCheckedAt": "2026-12-02T19:25:10.055Z",
+    "lastSyncedAt": "2026-12-07T05:14:44.513Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.687Z",
     "stale": false,
     "pendingChanges": []
   },
   "consumes": [
     {
       "contract": "BS-3799#C2",
-      "hash": "f3762d9760bd",
-      "ackedAt": "2026-12-02"
+      "hash": "232a74caa2ca",
+      "ackedAt": "2026-12-07"
     }
   ],
   "siblingSync": {
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "SIBLING_CONTRACT_CHANGED",
-        "from": "BS-3799",
-        "contract": "C2",
-        "timestamp": "2026-11-10",
-        "summary": "BS-3799 changed contract C2: Scenario 5 message for an empty participating list.",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": []
   },
   "prototypeSync": {
     "stale": true,

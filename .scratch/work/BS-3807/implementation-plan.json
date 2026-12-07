@@ -376,11 +376,11 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "Bloomreach holds each shop's settings. The sheet reads confirmBodyHeading and whatToExpectItems from testRideFormConfig with inline fallbacks, and keeps the other sentences as code text. This story replaces the first [store] marker with the shop name and does not change the settings loader.",
+        "narrative": "Bloomreach holds each shop's settings. The sheet reads confirmBodyHeading and whatToExpectItems from testRideFormConfig with inline fallbacks, and takes the confirmation heading, body and summary lines from language-file keys (BS-3812 C6, 3 Dec 2026; helper shape pending, grill-log P1). The availability sentence and button labels stay code text. This story replaces the first [store] marker with the shop name and does not change the settings loader.",
         "files": [],
         "snippets": [],
         "contracts": [
-          "Fields read: testRideFormConfig.confirmBodyHeading and whatToExpectItems (BS-3812 C6; the list is sanitized by the loader with sanitize-html defaults, BS-3801 D15, so p and headings can arrive), with inline fallbacks. Code text: confirmationHeading, confirmationBody, availabilityMessage, callStoreLabel, emailStoreLabel, directionsLabel.",
+          "Fields read: testRideFormConfig.confirmBodyHeading and whatToExpectItems (BS-3812 C6; the list is sanitized by the loader with sanitize-html defaults, BS-3801 D15, so p and headings can arrive), with inline fallbacks. Language-file keys (sheet v1.9 rows 38 to 41): confirmationHeading, confirmationBody, summary lines. Code text: availabilityMessage, callStoreLabel, emailStoreLabel, directionsLabel.",
           "showAvailabilityMessage is true only for a non-empty model string other than Any model."
         ],
         "dependencies": [

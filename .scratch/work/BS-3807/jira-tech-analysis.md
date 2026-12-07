@@ -69,7 +69,7 @@
 - Currently `testRideFormConfig` is not in the loader on `0a068e28`, so the heading and list should be read from it with optional chaining once BS-3801 adds it:
   - `confirmBodyHeading` should be the What to expect heading, with `What to expect` as the inline fallback
   - `whatToExpectItems` should be the sanitized HTML the loader already cleaned with the package defaults (BS-3801 D15, so `<p>` and headings can arrive besides `ul` and `li`), bound with `v-html`, with the three code lines as the inline fallback
-- `confirmationHeading`, `confirmationBody`, `availabilityMessage`, `callStoreLabel`, `emailStoreLabel`, and `directionsLabel` have no Bloomreach field, so they should stay code text
+- `availabilityMessage`, `callStoreLabel`, `emailStoreLabel`, and `directionsLabel` have no sheet row, so they should stay code text. `confirmationHeading`, `confirmationBody` and the summary lines are `$t` keys with the sheet v1.9 values (BS-3812 C6, 3 Dec 2026), and the helper shape awaits the developer (grill-log P1)
 - `availabilityMessage` should show when **showAvailabilityMessage** is true
 
 ### components\brompton\organisms\TestRideConfirmation\links.spec.ts

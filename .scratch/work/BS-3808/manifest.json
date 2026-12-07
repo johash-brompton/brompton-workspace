@@ -27,7 +27,7 @@
     "BS-3799"
   ],
   "umlLayer": "entry-points",
-  "lastUpdated": "2026-10-27",
+  "lastUpdated": "2026-12-07",
   "artifacts": {
     "brief": ".scratch/work/BS-3808/brief.md",
     "poQuestions": ".scratch/work/BS-3808/po-questions.md",
@@ -36,12 +36,12 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-10-27T09:27:13.014+0000",
-    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 2,
-    "lastCommentId": "469808",
-    "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-10-21T10:28:14.362+0100",
+    "issueUpdated": "2026-10-27T09:27+0000",
+    "parentEpicUpdated": "2026-12-04T15:52+0000",
+    "commentCount": 0,
+    "lastCommentId": null,
+    "lastCommentAuthor": null,
+    "lastCommentUpdated": null,
     "fieldsHash": {
       "summary": "19197d613767",
       "description": null,
@@ -49,36 +49,47 @@
       "storyNotes": "eca47aaf7058",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-07T09:57:32.765Z",
-    "lastCheckedAt": "2026-11-07T09:57:32.612Z",
-    "lastCheckedSlot": "2026-11-07:afternoon",
+    "lastSyncedAt": "2026-12-07T05:18:55.284Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.678Z",
     "stale": false,
     "pendingChanges": [],
-    "fieldsHashVersion": 2
+    "fieldsHashVersion": 2,
+    "epicPrototypeUrls": [
+      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+    ]
   },
   "siblingSync": {
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "SIBLING_CONTRACT_ADDED",
-        "from": "BS-3812",
-        "contract": "C2",
-        "timestamp": "2026-12-03",
-        "summary": "BS-3812 now lists this story as a consumer of C2: No testRideFormConfig property for the call-to-action labels or the bar copy.",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": []
   },
   "consumes": [
     {
       "contract": "BS-3801#C2",
       "hash": "489cdef27e9f",
       "ackedAt": "2026-11-11"
+    },
+    {
+      "contract": "BS-3812#C2",
+      "hash": "1ddb9c5ca2b4",
+      "ackedAt": "2026-12-07"
     }
-  ]
+  ],
+  "prototypeSync": {
+    "stale": true,
+    "checkedAt": "2026-12-07T05:13:06.703Z",
+    "pendingChanges": [
+      {
+        "type": "PROTOTYPE_NOT_READ",
+        "timestamp": "2026-12-07T05:13:06.703Z",
+        "summary": "The epic links prototype v1.8, and this story has no design inventory for it. Run the design pass before trusting its field list.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "agent-tech-spec.md",
+          "jira-tech-analysis.md"
+        ]
+      }
+    ]
+  }
 }
