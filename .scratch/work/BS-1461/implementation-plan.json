@@ -2,11 +2,11 @@
   "version": 2,
   "ticketId": "BS-1461",
   "title": "Translate Find a Store copy without changing stored values",
-  "summary": "Six non-English storefronts show the approved finder wording, including the Store Type dropdown once Product sends the reviewed names, while search filters, dealer emails, and analytics retain their existing English values.",
+  "summary": "Six non-English storefronts show the approved finder wording, including the Store Type dropdown and David Tidy's corrected phrases, and the result line places the address where each language needs it, while search filters, dealer emails, and analytics retain their existing English values.",
   "specificationBasis": "FALLBACK",
-  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
+  "verifiedCommit": "brompton-vsf origin/dev @ bb8aa8d9",
   "estimate": {
-    "total": 2,
+    "total": 2.5,
     "tier": "M"
   },
   "runtimeNodes": [
@@ -107,7 +107,8 @@
           "Blank sheet cells never replace existing dictionary values."
         ],
         "dependencies": [
-          "Bloomreach page articles and marketing copy remain separate from these dictionaries."
+          "Bloomreach page articles and marketing copy remain separate from these dictionaries.",
+          "David Tidy's workbook of 1 December 2026 replaces six phrase values (rows 9 to 14). As soon as possible is also the dealer email date and time text (contract C1, BS-3805)."
         ],
         "decisions": [],
         "tests": [],
@@ -205,7 +206,7 @@
       "outcome": "German, French, Spanish, Italian, Dutch, and Japanese shoppers read the store types in their language, while the option still submits the English name.",
       "order": 4,
       "category": "interface",
-      "status": "blocked",
+      "status": "ready",
       "roles": [
         "overview",
         "product",
@@ -214,7 +215,7 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "QA failed the story on 12 November 2026 because this dropdown still prints the English name. The template looks the name up like the Bike Type dropdown does, and the eight keys arrive once David Tidy finishes reviewing the Store types pick list.",
+        "narrative": "QA failed the story on 12 November 2026 because this dropdown still prints the English name. The template looks the name up like the Bike Type dropdown does. David Tidy's workbook of 1 December 2026 supplies seven of the eight names, and Brompton Bike Hire Dock stays English.",
         "files": [
           {
             "path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue",
@@ -224,32 +225,32 @@
           {
             "path": "lang/de.js",
             "change": "modify",
-            "detail": "Add the eight store-type keys next to \"Store Type\" (line 453) with David Tidy's reviewed values."
+            "detail": "Add the seven store-type keys from David Tidy's workbook next to \"Store Type\" (line 453)."
           },
           {
             "path": "lang/fr.js",
             "change": "modify",
-            "detail": "Add the eight store-type keys next to \"Store Type\" (line 452)."
+            "detail": "Add the seven store-type keys from David Tidy's workbook next to \"Store Type\" (line 452)."
           },
           {
             "path": "lang/es.js",
             "change": "modify",
-            "detail": "Add the eight store-type keys next to \"Store Type\" (line 452)."
+            "detail": "Add the seven store-type keys from David Tidy's workbook next to \"Store Type\" (line 452)."
           },
           {
             "path": "lang/it.js",
             "change": "modify",
-            "detail": "Add the eight store-type keys next to \"Store Type\" (line 452)."
+            "detail": "Add the seven store-type keys from David Tidy's workbook next to \"Store Type\" (line 452)."
           },
           {
             "path": "lang/nl.js",
             "change": "modify",
-            "detail": "Add the eight store-type keys next to \"Store Type\" (line 452)."
+            "detail": "Add the seven store-type keys from David Tidy's workbook next to \"Store Type\" (line 452)."
           },
           {
             "path": "lang/ja.js",
             "change": "modify",
-            "detail": "Add the eight store-type keys next to \"Store Type\" (line 453)."
+            "detail": "Add the seven store-type keys from David Tidy's workbook next to \"Store Type\" (line 453)."
           }
         ],
         "snippets": [
@@ -268,20 +269,25 @@
           "The BigCommerce Channel Metafields storeTestRideStoreTypeEnabled and storeBikeHireDockStoreTypeEnabled hide options by matching the English name."
         ],
         "dependencies": [
-          "David Tidy's reviewed Store types pick list (po-questions.md question 1)."
+          "David Tidy's Store Finder Translations.xlsx, rows 2 to 8 (Jira comment 476307, 1 December 2026)."
         ],
         "decisions": [
           {
             "id": "store-type-wording",
-            "status": "open",
-            "summary": "David Tidy is reviewing the Store types pick list. Until his values arrive, nothing from sheet rows 11 to 17 is copied and the dropdown stays English."
+            "status": "settled",
+            "summary": "The developer accepted the main column of David Tidy's workbook on 4 December 2026 (grill G1)."
+          },
+          {
+            "id": "bike-hire-dock-english",
+            "status": "settled",
+            "summary": "Brompton Bike Hire Dock has no row in the workbook and stays English; Product is told, not asked (grill G2)."
           }
         ],
         "tests": [
           {
             "specFile": "manual-smoke",
-            "scenario": "Open the Store Type dropdown on each of the six shops after the keys are added, then search with Test Rides.",
-            "oracle": "The options read in the shop's language and Test Rides still returns test-ride shops; the UK shop still reads All Stores."
+            "scenario": "Open the Store Type dropdown on each of the six shops, then search with Test Rides.",
+            "oracle": "The options read as in the defect-fix key table, Test Rides still returns test-ride shops, Bike Hire Dock stays English, and the UK shop still reads All Stores."
           }
         ],
         "markets": "Germany, France, Spain, Italy, the Netherlands, and Japan get the store-type keys. The United Kingdom, Belgium, Global, the United States, and Singapore keep the English names through the fallback.",
@@ -297,7 +303,7 @@
           },
           {
             "section": "5",
-            "note": "Wording blocker"
+            "note": "Question 1 answered by the workbook"
           },
           {
             "section": "9",
@@ -368,6 +374,138 @@
           }
         ]
       }
+    },
+    {
+      "id": "result-line-places-address",
+      "title": "Result line puts the address where each language needs it",
+      "outcome": "A Japanese shopper reads the place before the words, other shoppers read it after, and the bold store count stays separate on every shop.",
+      "order": 5,
+      "category": "interface",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "David Tidy wrote the result line as one sentence with a slot for the place, and Japanese puts the place first. The page used to print the address last, so the nearby phrase now takes the address as a placeholder that every language file positions.",
+        "files": [
+          {
+            "path": "pages/StoreFinder/StoreFinder.vue",
+            "change": "modify",
+            "detail": "Lines 30 and 55 pass { location: selectedLocation.formatted_address } to $t('available near')."
+          },
+          {
+            "path": "lang/de.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/fr.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/es.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/it.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/nl.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/ja.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/en.js",
+            "change": "modify",
+            "detail": "Line 411 becomes available near {location}."
+          },
+          {
+            "path": "lang/en-US.js",
+            "change": "modify",
+            "detail": "Line 410 becomes available near {location}."
+          },
+          {
+            "path": "lang/en-SG.js",
+            "change": "modify",
+            "detail": "Line 410 becomes available near {location}."
+          },
+          {
+            "path": "tests/unit/lang/availableNearPlaceholder.spec.ts",
+            "change": "create",
+            "detail": "Checks that available near contains {location} in all nine language files."
+          },
+          {
+            "path": "pages/StoreFinder/StoreFinder.spec.ts",
+            "change": "create",
+            "detail": "Page test that fails when either result line drops the searched address (grill G6)."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "result-line-placeholder",
+            "kind": "proposed",
+            "language": "vue",
+            "title": "Result line with the address as a placeholder",
+            "code": "<p v-if=\"selectedLocation && storeFinderResults && storeFinderResults.length\" class=\"store-finder__sidebar-stats\">\n  <b>{{ $tc('Store count', storeFinderResults.length, { n: storeFinderResults.length }) }}</b>\n  <span>{{ $t('available near', { location: selectedLocation.formatted_address }) }}</span>\n</p>",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "Every language file that holds available near contains {location}; a file without it drops the address with no error (contract C2).",
+          "The bold Store count element stays separate from the nearby phrase."
+        ],
+        "dependencies": [
+          "David Tidy's Store Finder Translations.xlsx, row 13 and its note that Japanese puts the location first."
+        ],
+        "decisions": [
+          {
+            "id": "result-line-placeholder",
+            "status": "settled",
+            "summary": "The developer chose the {location} placeholder on 7 December 2026 after the blast radius and QA impact were explained (grill G5)."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "tests/unit/lang/availableNearPlaceholder.spec.ts",
+            "scenario": "Read available near from each of the nine language files.",
+            "oracle": "Each value contains {location}."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Search a city on the six shops and on the English shops.",
+            "oracle": "Japanese shows the address before the words, the others after, the English shops read as before, and a long address wraps cleanly."
+          }
+        ],
+        "markets": "All eleven shops: the six foreign shops get new wording, and the United Kingdom, Belgium, Global, the United States, and Singapore keep the same words through the placeholder.",
+        "security": "Display text only. The address is already on the page, and no analytics field or request changes.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Result line invariant"
+          },
+          {
+            "section": "4",
+            "note": "Defect-fix key table and result line snippet"
+          },
+          {
+            "section": "9",
+            "note": "Placeholder spec and result-line QA smoke"
+          }
+        ]
+      }
     }
   ],
   "runtimeEdges": [
@@ -429,6 +567,18 @@
         "developer",
         "qa",
         "risks"
+      ]
+    },
+    {
+      "id": "dictionary-feeds-result-line",
+      "from": "finder-resolves-local-labels",
+      "to": "result-line-places-address",
+      "label": "supplies the nearby sentence with a place slot",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
       ]
     }
   ],
@@ -506,8 +656,8 @@
           },
           {
             "id": "labels-not-in-sheet",
-            "status": "open",
-            "summary": "Brompton Bike Hire Dock, Workshop and servicing, and Test rides have no sheet wording. Default: stay in English. Question 3 in po-questions.md."
+            "status": "settled",
+            "summary": "Brompton Bike Hire Dock, Workshop and servicing, and Test rides have no wording in David Tidy's workbook, so they stay in English (grill G2, decided by the developer on 4 December 2026; Product told through decisions-fyi.md V2)."
           },
           {
             "id": "live-cells-outside-pick-list",
@@ -607,8 +757,8 @@
       "id": "step-3-translate-store-type-dropdown",
       "number": 3,
       "title": "Translate the Store Type dropdown text for the QA defect",
-      "outcome": "The Store Type dropdown reads in each shop's language once the reviewed names are in, and search, flags, and analytics still use the English name.",
-      "status": "blocked",
+      "outcome": "The Store Type dropdown reads in each shop's language from David Tidy's workbook, and search, flags, and analytics still use the English name.",
+      "status": "ready",
       "runtimeNodeIds": [
         "store-type-dropdown-shows-local-names",
         "search-and-booking-keep-identities"
@@ -620,7 +770,7 @@
         "risks"
       ],
       "evidence": {
-        "narrative": "Flip the existing locking test first so it fails, change the one template line, then add the eight keys to the six files when David Tidy's values arrive. The template line alone is safe to merge because missing keys show English.",
+        "narrative": "Flip the existing locking test first so it fails, change the one template line, then add the seven store-type keys and the six corrected phrase values from David Tidy's workbook.",
         "files": [
           {
             "path": "components/brompton/molecules/StoreFinderForm/StoreFinderForm.spec.ts",
@@ -635,32 +785,32 @@
           {
             "path": "lang/de.js",
             "change": "modify",
-            "detail": "Add the reviewed store-type keys."
+            "detail": "Add the seven store-type keys and the six corrected phrase values from David Tidy's workbook."
           },
           {
             "path": "lang/fr.js",
             "change": "modify",
-            "detail": "Add the reviewed store-type keys."
+            "detail": "Add the seven store-type keys and the six corrected phrase values from David Tidy's workbook."
           },
           {
             "path": "lang/es.js",
             "change": "modify",
-            "detail": "Add the reviewed store-type keys."
+            "detail": "Add the seven store-type keys and the six corrected phrase values from David Tidy's workbook."
           },
           {
             "path": "lang/it.js",
             "change": "modify",
-            "detail": "Add the reviewed store-type keys."
+            "detail": "Add the seven store-type keys and the six corrected phrase values from David Tidy's workbook."
           },
           {
             "path": "lang/nl.js",
             "change": "modify",
-            "detail": "Add the reviewed store-type keys."
+            "detail": "Add the seven store-type keys and the six corrected phrase values from David Tidy's workbook."
           },
           {
             "path": "lang/ja.js",
             "change": "modify",
-            "detail": "Add the reviewed store-type keys."
+            "detail": "Add the seven store-type keys and the six corrected phrase values from David Tidy's workbook."
           }
         ],
         "snippets": [],
@@ -669,14 +819,13 @@
           "English language files are not edited."
         ],
         "dependencies": [
-          "David Tidy's reviewed Store types pick list (po-questions.md question 1).",
-          "Product confirmation in Jira that the list belongs to BS-1461 and whether BS-1544 closes (question 2)."
+          "David Tidy's Store Finder Translations.xlsx (Jira comment 476307)."
         ],
         "decisions": [
           {
             "id": "store-type-wording",
-            "status": "open",
-            "summary": "Waiting for David Tidy's reviewed store-type names. Default if nobody replies: the dropdown stays English."
+            "status": "settled",
+            "summary": "Settled on 4 December 2026: the workbook's main column is the wording (grill G1)."
           }
         ],
         "tests": [
@@ -705,6 +854,194 @@
           {
             "section": "9",
             "note": "Defect verifier step and test row"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-place-address-in-result-line",
+      "number": 4,
+      "title": "Move the address into the nearby phrase",
+      "outcome": "Each shop reads its result line in natural word order, and a missing placeholder fails a unit test.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "result-line-places-address"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Add the placeholder spec and watch it fail, set the nine values, then change the two template lines. Decide at the start whether a shallow page mount or the browser smoke covers the template change.",
+        "files": [
+          {
+            "path": "pages/StoreFinder/StoreFinder.vue",
+            "change": "modify",
+            "detail": "Lines 30 and 55 pass { location: selectedLocation.formatted_address } to $t('available near')."
+          },
+          {
+            "path": "lang/de.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/fr.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/es.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/it.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/nl.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/ja.js",
+            "change": "modify",
+            "detail": "Set available near to David Tidy's sentence with {location}."
+          },
+          {
+            "path": "lang/en.js",
+            "change": "modify",
+            "detail": "Line 411 becomes available near {location}."
+          },
+          {
+            "path": "lang/en-US.js",
+            "change": "modify",
+            "detail": "Line 410 becomes available near {location}."
+          },
+          {
+            "path": "lang/en-SG.js",
+            "change": "modify",
+            "detail": "Line 410 becomes available near {location}."
+          },
+          {
+            "path": "tests/unit/lang/availableNearPlaceholder.spec.ts",
+            "change": "create",
+            "detail": "Checks that available near contains {location} in all nine language files."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "result-line-placeholder",
+            "kind": "proposed",
+            "language": "vue",
+            "title": "Result line with the address as a placeholder",
+            "code": "<p v-if=\"selectedLocation && storeFinderResults && storeFinderResults.length\" class=\"store-finder__sidebar-stats\">\n  <b>{{ $tc('Store count', storeFinderResults.length, { n: storeFinderResults.length }) }}</b>\n  <span>{{ $t('available near', { location: selectedLocation.formatted_address }) }}</span>\n</p>",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "Every language file that holds available near contains {location}; a file without it drops the address with no error (contract C2).",
+          "The bold Store count element stays separate from the nearby phrase."
+        ],
+        "dependencies": [
+          "David Tidy's Store Finder Translations.xlsx, row 13 and its note that Japanese puts the location first."
+        ],
+        "decisions": [
+          {
+            "id": "template-mutant-coverage",
+            "status": "settled",
+            "summary": "A page test locks the address argument on both result lines (grill G6, decided by the developer on 7 December 2026). It is added in step 5."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "tests/unit/lang/availableNearPlaceholder.spec.ts",
+            "scenario": "Read available near from each of the nine language files.",
+            "oracle": "Each value contains {location}."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Search a city on the six shops and on the English shops.",
+            "oracle": "Japanese shows the address before the words, the others after, the English shops read as before, and a long address wraps cleanly."
+          }
+        ],
+        "markets": "All eleven shops: the six foreign shops get new wording, and the United Kingdom, Belgium, Global, the United States, and Singapore keep the same words through the placeholder.",
+        "security": "Display text only. The address is already on the page, and no analytics field or request changes.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Result line snippet and Create table"
+          },
+          {
+            "section": "9",
+            "note": "Verifier loop step 6"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-5-lock-result-line-address",
+      "number": 5,
+      "title": "Lock the searched address on both result lines with a page test",
+      "outcome": "Removing the address from the list-view or the grid-view result line fails its own assertion, so no shop can lose the searched place from the result line without a red test.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "result-line-places-address"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The senior review of 7 December 2026 blocked the branch because nothing failed when the address argument was removed from StoreFinder.vue lines 30 and 55. The developer chose a page test (grill G6). The test mounts the finder page with its composables stubbed and the grid view active, so both result lines render, then checks that each line shows the searched address. The language-file test stays in tests/unit/lang/, which mirrors the root lang/ folder (grill G7), so blocker B1 needs no code change.",
+        "files": [
+          {
+            "path": "pages/StoreFinder/StoreFinder.spec.ts",
+            "change": "create",
+            "detail": "Follows pages/TestRide/TestRide.spec.ts: mount the page with @vue/test-utils and stub useStoreFinder, useRandem, useUiState and useCustomSSRRef."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-1461#C2: the available near phrase receives the searched address as {location}."
+        ],
+        "dependencies": [
+          "Builds on commit 61c051dd on feature/BS-1461-store-type-defect, which already passes the address on both lines."
+        ],
+        "decisions": [
+          {
+            "id": "page-test-for-result-line",
+            "status": "settled",
+            "summary": "Add a page test rather than rely on the QA pass alone (grill G6, 7 December 2026)."
+          },
+          {
+            "id": "language-test-folder",
+            "status": "settled",
+            "summary": "tests/unit/lang/availableNearPlaceholder.spec.ts stays where it is, mirroring root lang/ (grill G7, 7 December 2026)."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "pages/StoreFinder/StoreFinder.spec.ts",
+            "scenario": "Mount the finder with the grid view active, one result, a searched address of Berlin, Deutschland and a $t mock that fills {location}.",
+            "oracle": "Both the list-view and the grid-view result lines contain Berlin, Deutschland."
+          }
+        ],
+        "markets": "All eleven shops use the same result line, so the test protects every market, including the English shops that now read available near {location}.",
+        "security": "The test uses a made-up city and no customer data.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Create row for the page spec"
+          },
+          {
+            "section": "9",
+            "note": "Step 7 and the unit test table"
           }
         ]
       }

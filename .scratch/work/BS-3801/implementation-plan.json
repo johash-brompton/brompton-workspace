@@ -138,7 +138,7 @@
           {
             "path": "types/bloomreach/VueStorefrontConfigBR.ts",
             "change": "modify",
-            "detail": "Add VueStorefrontTestRideFormConfigBR (13 required delivered fields including whatToExpectItems; the four agreed fields optional) and an optional testRideFormConfig on VueStorefrontConfigBR."
+            "detail": "Add VueStorefrontTestRideFormConfigBR (13 required delivered fields including whatToExpectItems; heroImage optional) and an optional testRideFormConfig on VueStorefrontConfigBR."
           },
           {
             "path": "stores/bloomreachVsfConfig.ts",
@@ -167,7 +167,7 @@
             "kind": "proposed",
             "language": "typescript",
             "title": "Config group type with the four agreed optional fields",
-            "code": "// types/bloomreach/VueStorefrontConfigBR.ts\nexport interface VueStorefrontTestRideFormConfigBR {\n  inlineCardHeading: string;\n  inlineCardBody: string;\n  heading: string;\n  intro: string;\n  box1Heading: string;\n  box1Intro: string;\n  box2Heading: string;\n  box2MultiSelectItem: string[];\n  box3Heading: string;\n  box3MultiSelectItem: string[];\n  crmSignup: string;\n  confirmBodyHeading: string;\n  whatToExpectItems: RichTextEditorBR;\n  // Agreed with Asitha on 22 Nov 2026; not in Bloomreach yet.\n  storeHeading?: string;\n  contactHeading?: string;\n  sendRequestLabel?: string;\n  heroImage?: ImageBR;\n}",
+            "code": "// types/bloomreach/VueStorefrontConfigBR.ts\nexport interface VueStorefrontTestRideFormConfigBR {\n  inlineCardHeading: string;\n  inlineCardBody: string;\n  heading: string;\n  intro: string;\n  box1Heading: string;\n  box1Intro: string;\n  box2Heading: string;\n  box2MultiSelectItem: string[];\n  box3Heading: string;\n  box3MultiSelectItem: string[];\n  crmSignup: string;\n  confirmBodyHeading: string;\n  whatToExpectItems: RichTextEditorBR;\n  // Agreed with Asitha on 22 Nov 2026; not in Bloomreach yet.\n  // storeHeading, contactHeading, and sendRequestLabel are `$t` keys now (BS-3812 grill G1, 3 Dec 2026).\n  heroImage?: ImageBR;\n}",
             "sourceSection": "4"
           },
           {
@@ -180,12 +180,12 @@
           }
         ],
         "contracts": [
-          "BS-3812#C3: testRideFormConfig fields and the four agreed fields; no shared reader and no blank-field log.",
+          "BS-3812#C3: testRideFormConfig fields and the agreed heroImage; no shared reader and no blank-field log.",
           "BS-3801#C3: heroImage is an optional ImageBR stored unsanitized.",
           "A channel without the group stores null."
         ],
         "dependencies": [
-          "Asitha adds storeHeading, contactHeading, sendRequestLabel, and heroImage to the Bloomreach group under these names.",
+          "Asitha adds heroImage to the Bloomreach group under that name. storeHeading, contactHeading, and sendRequestLabel are $t keys, not fields (BS-3812 grill G1, 3 Dec 2026).",
           "Content editors fill the group on each channel."
         ],
         "decisions": [
@@ -238,7 +238,7 @@
     {
       "id": "page-resolves-content-and-fallbacks",
       "title": "Request page draws the picture, heading and intro",
-      "outcome": "The page reads six fields from testRideFormConfig, each with its own code sentence when the field is blank, and mounts the standard banner with the same picture in the phone and wide slots only when an editor has filled it.",
+      "outcome": "The page reads three fields from testRideFormConfig, each with its own code sentence when the field is blank, takes the store heading, contact heading, and Send Request label from $t keys (BS-3812#C3, 3 Dec 2026), and mounts the standard banner with the same picture in the phone and wide slots only when an editor has filled it.",
       "order": 4,
       "category": "application",
       "status": "ready",
@@ -269,7 +269,7 @@
             "kind": "proposed",
             "language": "typescript",
             "title": "Page fields with inline fallbacks and the picture",
-            "code": "// pages/TestRide/TestRide.vue, setup()\nconst { testRideFormConfig } = storeToRefs(useBloomreachVsfConfigStore());\n\nconst copy = computed(() => ({\n  heading: testRideFormConfig.value?.inlineCardHeading || 'Try a Brompton',\n  intro: testRideFormConfig.value?.inlineCardBody || 'Submit this form and the store will contact you to schedule an appointment.',\n  modelHeading: testRideFormConfig.value?.heading || 'Which model(s) do you want to try?',\n  storeHeading: testRideFormConfig.value?.storeHeading || 'Select your closest store',\n  contactHeading: testRideFormConfig.value?.contactHeading || 'Your contact details',\n  sendRequestLabel: testRideFormConfig.value?.sendRequestLabel || 'Send Request'\n}));\nconst heroImageUrl = computed(() => getImageUrlFromBR(testRideFormConfig.value?.heroImage));\nconst heroImageAlt = computed(() => getImageAltFromBR(testRideFormConfig.value?.heroImage));\n\nuseMeta(() => ({ title: copy.value.heading }));",
+            "code": "// pages/TestRide/TestRide.vue, setup()\nconst { testRideFormConfig } = storeToRefs(useBloomreachVsfConfigStore());\n\nconst copy = computed(() => ({\n  heading: testRideFormConfig.value?.inlineCardHeading || 'Try a Brompton',\n  intro: testRideFormConfig.value?.inlineCardBody || 'Submit this form and the store will contact you to schedule an appointment.',\n  modelHeading: testRideFormConfig.value?.heading || 'Which model(s) do you want to try?'\n}));\n// Template: {{ $t('Select your closest store') }}, {{ $t('Your contact details') }}, {{ $t('Send Request') }}\nconst heroImageUrl = computed(() => getImageUrlFromBR(testRideFormConfig.value?.heroImage));\nconst heroImageAlt = computed(() => getImageAltFromBR(testRideFormConfig.value?.heroImage));\n\nuseMeta(() => ({ title: copy.value.heading }));",
             "sourceSection": "4"
           }
         ],
@@ -297,7 +297,7 @@
           {
             "id": "agreed-fields-with-fallbacks",
             "status": "settled",
-            "summary": "Decided by developer, 22 Nov 2026 (Q6): storeHeading, contactHeading, sendRequestLabel, and heroImage are read now with code fallbacks and no picture until filled."
+            "summary": "Decided by developer, 22 Nov 2026 (Q6): heroImage is read now with no picture until filled. The three headings moved to $t keys on 3 Dec 2026 (BS-3812 grill G1, BS-3812#C3), which supersedes the Q6 fallbacks for those three."
           },
           {
             "id": "hero-image-widget",
@@ -418,7 +418,7 @@
           }
         ],
         "contracts": [
-          "BS-3801#C1: section ids test-ride-model, test-ride-closest-store, and test-ride-contact, each headed from testRideFormConfig with an inline fallback.",
+          "BS-3801#C1: section ids test-ride-model, test-ride-closest-store, and test-ride-contact, each headed from testRideFormConfig or a $t key, with an inline fallback where a field exists.",
           "The placeholder map id is test-ride-map, inside Closest store.",
           "The submit control id is test-ride-submit, its type is button, and it is the last child.",
           "No br-component appears after the form.",
@@ -898,7 +898,7 @@
           {
             "path": "types/bloomreach/VueStorefrontConfigBR.ts",
             "change": "modify",
-            "detail": "Add VueStorefrontTestRideFormConfigBR (13 delivered fields, four agreed optional fields) and an optional testRideFormConfig on VueStorefrontConfigBR."
+            "detail": "Add VueStorefrontTestRideFormConfigBR (13 delivered fields, heroImage optional) and an optional testRideFormConfig on VueStorefrontConfigBR."
           },
           {
             "path": "stores/bloomreachVsfConfig.ts",
@@ -927,7 +927,7 @@
             "kind": "proposed",
             "language": "typescript",
             "title": "Config group type with the four agreed optional fields",
-            "code": "// types/bloomreach/VueStorefrontConfigBR.ts\nexport interface VueStorefrontTestRideFormConfigBR {\n  inlineCardHeading: string;\n  inlineCardBody: string;\n  heading: string;\n  intro: string;\n  box1Heading: string;\n  box1Intro: string;\n  box2Heading: string;\n  box2MultiSelectItem: string[];\n  box3Heading: string;\n  box3MultiSelectItem: string[];\n  crmSignup: string;\n  confirmBodyHeading: string;\n  whatToExpectItems: RichTextEditorBR;\n  // Agreed with Asitha on 22 Nov 2026; not in Bloomreach yet.\n  storeHeading?: string;\n  contactHeading?: string;\n  sendRequestLabel?: string;\n  heroImage?: ImageBR;\n}",
+            "code": "// types/bloomreach/VueStorefrontConfigBR.ts\nexport interface VueStorefrontTestRideFormConfigBR {\n  inlineCardHeading: string;\n  inlineCardBody: string;\n  heading: string;\n  intro: string;\n  box1Heading: string;\n  box1Intro: string;\n  box2Heading: string;\n  box2MultiSelectItem: string[];\n  box3Heading: string;\n  box3MultiSelectItem: string[];\n  crmSignup: string;\n  confirmBodyHeading: string;\n  whatToExpectItems: RichTextEditorBR;\n  // Agreed with Asitha on 22 Nov 2026; not in Bloomreach yet.\n  // storeHeading, contactHeading, and sendRequestLabel are `$t` keys now (BS-3812 grill G1, 3 Dec 2026).\n  heroImage?: ImageBR;\n}",
             "sourceSection": "4"
           },
           {
@@ -986,7 +986,7 @@
       "id": "step-4-wire-page-to-copy-reader-and-banner",
       "number": 4,
       "title": "Wiring step: read the page fields and mount the banner",
-      "outcome": "The page reads its six sentences from testRideFormConfig with inline fallbacks and shows the picture in PageHero when it is filled. Then the developer opens the PR and QA tests AC1.",
+      "outcome": "The page reads its heading, intro, and model heading from testRideFormConfig with inline fallbacks, takes the other three sentences from $t keys, and shows the picture in PageHero when it is filled. Then the developer opens the PR and QA tests AC1.",
       "status": "ready",
       "runtimeNodeIds": [
         "page-resolves-content-and-fallbacks"
@@ -1018,7 +1018,7 @@
             "kind": "proposed",
             "language": "typescript",
             "title": "Page fields with inline fallbacks and the picture",
-            "code": "// pages/TestRide/TestRide.vue, setup()\nconst { testRideFormConfig } = storeToRefs(useBloomreachVsfConfigStore());\n\nconst copy = computed(() => ({\n  heading: testRideFormConfig.value?.inlineCardHeading || 'Try a Brompton',\n  intro: testRideFormConfig.value?.inlineCardBody || 'Submit this form and the store will contact you to schedule an appointment.',\n  modelHeading: testRideFormConfig.value?.heading || 'Which model(s) do you want to try?',\n  storeHeading: testRideFormConfig.value?.storeHeading || 'Select your closest store',\n  contactHeading: testRideFormConfig.value?.contactHeading || 'Your contact details',\n  sendRequestLabel: testRideFormConfig.value?.sendRequestLabel || 'Send Request'\n}));\nconst heroImageUrl = computed(() => getImageUrlFromBR(testRideFormConfig.value?.heroImage));\nconst heroImageAlt = computed(() => getImageAltFromBR(testRideFormConfig.value?.heroImage));\n\nuseMeta(() => ({ title: copy.value.heading }));",
+            "code": "// pages/TestRide/TestRide.vue, setup()\nconst { testRideFormConfig } = storeToRefs(useBloomreachVsfConfigStore());\n\nconst copy = computed(() => ({\n  heading: testRideFormConfig.value?.inlineCardHeading || 'Try a Brompton',\n  intro: testRideFormConfig.value?.inlineCardBody || 'Submit this form and the store will contact you to schedule an appointment.',\n  modelHeading: testRideFormConfig.value?.heading || 'Which model(s) do you want to try?'\n}));\n// Template: {{ $t('Select your closest store') }}, {{ $t('Your contact details') }}, {{ $t('Send Request') }}\nconst heroImageUrl = computed(() => getImageUrlFromBR(testRideFormConfig.value?.heroImage));\nconst heroImageAlt = computed(() => getImageAltFromBR(testRideFormConfig.value?.heroImage));\n\nuseMeta(() => ({ title: copy.value.heading }));",
             "sourceSection": "4"
           }
         ],

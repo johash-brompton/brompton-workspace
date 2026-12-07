@@ -89,7 +89,7 @@ Left out: .nvmrc (untracked, not part of this story)
 **Environment / Config / Bloomreach Dependencies:**
 - `NUXT_ENV_STORE_FINDER_ENABLED=true` at build time. With it off, the URL shows the normal "Lost your way?" not-found page.
 - On the test CMS only the US test channel (`en-us-msf_dev`) has the `testRideFormConfig` group. Editors fill it per channel.
-- The picture part of AC1 passes only once Asitha adds `heroImage` to the group and an editor fills it on the channel under test. `storeHeading`, `contactHeading`, and `sendRequestLabel` are also pending there.
+- The picture part of AC1 passes only once Asitha adds `heroImage` to the group and an editor fills it on the channel under test. `storeHeading`, `contactHeading`, and `sendRequestLabel` are no longer Bloomreach fields: BS-3812 (3 Dec 2026) made them `$t` keys, which a follow-up change adds.
 - The live Bloomreach content page at this address in UK, US, DE, FR, NL, IT, ES and JP stops showing. The developer tells those content editors before the release.
 - After the first deploy, purge the edge cache for `/find-a-store/test-ride` if it cached a 404 or the old page.
 - Do not promote to prod until BS-3804 makes Send Request work, unless the store-finder flag is off in prod.

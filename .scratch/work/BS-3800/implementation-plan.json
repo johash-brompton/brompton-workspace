@@ -2,11 +2,11 @@
   "version": 2,
   "ticketId": "BS-3800",
   "title": "Sort nearby stores by distance and name",
-  "summary": "Find a Store and the future request form use one locale-aware order: nearest shops first, shop name for equal distances, and no Junction pinning.",
+  "summary": "Find a Store already lists the nearest shops first with no Junction pinning (PR 1821). A follow-up wires BS-3803's shared compare into getFilteredStores so equal distances sort by shop name in the storefront locale.",
   "specificationBasis": "FINAL",
-  "verifiedCommit": "brompton-vsf origin/dev @ 724f0182",
+  "verifiedCommit": "brompton-vsf origin/dev @ d685695f",
   "estimate": {
-    "total": 2,
+    "total": 1.5,
     "tier": "M"
   },
   "runtimeNodes": [
@@ -17,18 +17,33 @@
       "order": 1,
       "category": "customer",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "qa"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
       "evidence": {
         "narrative": "The customer searches or changes a filter in Find a Store. This story keeps the existing Randem Retail request and works only on the returned list.",
         "files": [],
         "snippets": [],
-        "contracts": ["Randem Retail remains the source of nearby stores.", "The search remains a 300-mile point-radius query."],
-        "dependencies": ["Nothing blocks the finder work. BS-3799's participating-store list is used only by the request form wiring later."],
+        "contracts": [
+          "Randem Retail remains the source of nearby stores.",
+          "The search remains a 300-mile point-radius query."
+        ],
+        "dependencies": [
+          "The finder follow-up waits for BS-3803's compare. BS-3799's participating-store list is used only by the request form."
+        ],
         "decisions": [],
         "tests": [],
         "markets": "The same nearby-search boundary applies to all 11 storefronts.",
         "security": "The search does not introduce customer contact data.",
-        "sources": [{"section": "2", "note": "Randem source and 300-mile search invariants"}]
+        "sources": [
+          {
+            "section": "2",
+            "note": "Randem source and 300-mile search invariants"
+          }
+        ]
       }
     },
     {
@@ -38,56 +53,133 @@
       "order": 2,
       "category": "application",
       "status": "ready",
-      "roles": ["overview", "developer", "risks"],
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
       "evidence": {
         "narrative": "The existing getFilteredStores membership rules stay intact and continue to produce a new array before sorting.",
-        "files": [{"path": "composables/useStoreFinder/helpers/index.ts", "change": "modify", "detail": "Keep all membership rules and sort the filtered copy with the shared comparator."}],
+        "files": [
+          {
+            "path": "composables/useStoreFinder/helpers/index.ts",
+            "change": "modify",
+            "detail": "Keep all membership rules and sort the filtered copy with BS-3803's shared compare."
+          }
+        ],
         "snippets": [],
-        "contracts": ["sf_findNearestStoresResponse is never sorted in place.", "Existing bike-type and store-type membership rules remain unchanged."],
+        "contracts": [
+          "sf_findNearestStoresResponse is never sorted in place.",
+          "Existing bike-type and store-type membership rules remain unchanged."
+        ],
         "dependencies": [],
         "decisions": [],
-        "tests": [{"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Filter a mixed list that includes nearer retailers and farther Junction stores.", "oracle": "Membership stays unchanged and the returned copy is ordered by distance, not accreditation."}],
+        "tests": [
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
+            "scenario": "Filter a mixed list that includes nearer retailers and farther Junction stores.",
+            "oracle": "Membership stays unchanged and the returned copy is ordered by distance, not accreditation."
+          }
+        ],
         "markets": "Every filter on every storefront receives the same explicit ordering after membership is decided.",
         "security": "No personal data is read while filtering stores.",
-        "sources": [{"section": "4", "note": "Shared helper modification and preserved filter logic"}, {"section": "6", "note": "Shared caller and filter blast radius"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Shared helper modification and preserved filter logic"
+          },
+          {
+            "section": "6",
+            "note": "Shared caller and filter blast radius"
+          }
+        ]
       }
     },
     {
       "id": "comparator-orders-by-distance-and-name",
-      "title": "Shared comparator orders distance then shop name",
+      "title": "BS-3803's shared compare orders distance then shop name",
       "outcome": "Numeric distance decides first; equal distances use the storefront locale, and a missing shop name sorts after a named shop.",
       "order": 3,
       "category": "application",
-      "status": "ready",
-      "roles": ["overview", "product", "developer", "qa"],
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
       "evidence": {
-        "narrative": "One pure comparator replaces both Junction-first branches and is exported for the request form to reuse.",
+        "narrative": "PR 1821 replaced both Junction-first branches with a distance-only sort. BS-3803 now writes the pure compare (BS-3803#C4), and this story's follow-up uses it in getFilteredStores.",
         "files": [
-          {"path": "composables/useStoreFinder/helpers/nearestStoreOrder.ts", "change": "create", "detail": "Create the distance-then-name comparator."},
-          {"path": "composables/useStoreFinder/index.ts", "change": "modify", "detail": "Pass the current storefront locale to the filtered-store helper."},
-          {"path": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "change": "create", "detail": "Prove distance, locale tie-break, and missing-name behaviour."},
-          {"path": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "change": "modify", "detail": "Remove metafield-driven Junction-order assertions and lock nearest-first behaviour."}
+          {
+            "path": "composables/useStoreFinder/helpers/index.ts",
+            "change": "modify",
+            "detail": "Sort the filtered copy with compareStoresByDistanceThenName from ./nearestStoreOrder (BS-3803#C4)."
+          },
+          {
+            "path": "composables/useStoreFinder/index.ts",
+            "change": "modify",
+            "detail": "Pass the current storefront locale to the filtered-store helper."
+          },
+          {
+            "path": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts",
+            "change": "modify",
+            "detail": "Add i18n to the useContext mock."
+          }
         ],
         "snippets": [
           {
             "id": "nearest-store-order-signatures",
             "kind": "proposed",
             "language": "ts",
-            "title": "Nearest-store order signatures",
-            "code": "// composables/useStoreFinder/helpers/nearestStoreOrder.ts\nexport const compareStoresByDistanceThenName = (\n  storeA: FindNearestStoresResponseItem,\n  storeB: FindNearestStoresResponseItem,\n  locale = 'en-GB'\n): number; // distance ascending; equal distance -> storeName.localeCompare(other, locale); missing name sorts last\n\n// composables/useStoreFinder/helpers/index.ts\nexport const getFilteredStores = (\n  findNearestStoresResponse: FindNearestStoresResponseItem[],\n  filter: StoreTypeFilter,\n  bikeType: StoreAttributeName | '*',\n  junctionPriorityRadius: number = DEFAULT_JUNCTION_PRIORITY_RADIUS, // kept, unused for order\n  locale = 'en-GB'\n) => FindNearestStoresResponseItem[] | null;",
+            "title": "Shared compare (BS-3803#C4) and the new getFilteredStores signature",
+            "code": "// composables/useStoreFinder/helpers/nearestStoreOrder.ts (BS-3803#C4, built by BS-3803)\nexport const compareStoresByDistanceThenName = (\n  storeA: FindNearestStoresResponseItem,\n  storeB: FindNearestStoresResponseItem,\n  locale = 'en-GB'\n): number; // distance ascending; equal distance -> storeName.localeCompare(other, locale); missing name sorts last\n\n// composables/useStoreFinder/helpers/index.ts\nexport const getFilteredStores = (\n  findNearestStoresResponse: FindNearestStoresResponseItem[],\n  filter: StoreTypeFilter,\n  bikeType: StoreAttributeName | '*',\n  locale = 'en-GB' // new, trailing and optional\n) => FindNearestStoresResponseItem[] | null;",
             "sourceSection": "3"
           }
         ],
-        "contracts": ["sf_results is distance-then-name for every filter.", "storeJunctionPriorityRadius remains compatible but no longer changes order.", "The comparator defaults to en-GB when no locale is available."],
-        "dependencies": ["BS-3803 reuses this comparator when its Closest store section exists."],
-        "decisions": [{"id": "nearest-first-confirmed", "status": "settled", "summary": "Dave confirmed on 22 Oct 2026 that nearest shops precede Junction shops and equal distances sort by shop name."}],
+        "contracts": [
+          "sf_results is distance-then-name for every filter after the follow-up.",
+          "The Junction radius and its metafield read were deleted by PR 1821.",
+          "The compare defaults to en-GB when no locale is available."
+        ],
+        "dependencies": [
+          "BS-3803 creates the compare (BS-3803#C4); the follow-up waits for it on dev."
+        ],
+        "decisions": [
+          {
+            "id": "nearest-first-confirmed",
+            "status": "settled",
+            "summary": "Dave confirmed on 22 Oct 2026 that nearest shops precede Junction shops and equal distances sort by shop name."
+          },
+          {
+            "id": "compare-owner",
+            "status": "settled",
+            "summary": "Developer, 3 Dec 2026: BS-3803 builds the compare; a live Randem read showed equal-distance shops out of name order."
+          }
+        ],
         "tests": [
-          {"specFile": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "scenario": "Compare a retailer at distance 5 with a Junction store at distance 30.", "oracle": "The retailer sorts first."},
-          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Load results with valid or invalid Junction-priority metafield values.", "oracle": "A Junction at distance 300 remains after a retailer at distance 5 in both cases."}
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
+            "scenario": "Two shops at the same distance passed as Beta then Alpha.",
+            "oracle": "Alpha comes back first."
+          }
         ],
         "markets": "Equal-distance names use each storefront locale, including ja-JP in Japan; all markets otherwise share nearest-first ordering.",
         "security": "The comparator handles store distance and name only.",
-        "sources": [{"section": "3", "note": "Chosen shared comparator approach"}, {"section": "4", "note": "Comparator files and contracts"}, {"section": "9", "note": "Comparator and composable verifier cases"}]
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen shared comparator approach"
+          },
+          {
+            "section": "4",
+            "note": "Comparator files and contracts"
+          },
+          {
+            "section": "5",
+            "note": "BS-3803#C4 prerequisite"
+          }
+        ]
       }
     },
     {
@@ -97,18 +189,45 @@
       "order": 4,
       "category": "result",
       "status": "ready",
-      "roles": ["overview", "product", "developer", "qa"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ],
       "evidence": {
         "narrative": "The shared sf_results value drives all finder views. The result card does not change.",
         "files": [],
         "snippets": [],
-        "contracts": ["The result card is unchanged; Product withdrew the Junction label on 19 Nov 2026.", "The list, the grid, and the map read one sf_results order."],
+        "contracts": [
+          "The result card is unchanged; Product withdrew the Junction label on 19 Nov 2026.",
+          "The list, the grid, and the map read one sf_results order."
+        ],
         "dependencies": [],
-        "decisions": [{"id": "junction-label-withdrawn", "status": "settled", "summary": "David Tidy crossed out the Junction label scenario on 19 Nov 2026."}],
+        "decisions": [
+          {
+            "id": "junction-label-withdrawn",
+            "status": "settled",
+            "summary": "David Tidy crossed out the Junction label scenario on 19 Nov 2026."
+          }
+        ],
         "tests": [],
         "markets": "The ordering appears consistently across all 11 storefronts.",
         "security": "Do not render emailAddress on result cards and do not add customer data to the existing click event.",
-        "sources": [{"section": "2", "note": "Level__c and shared sf_results contracts"}, {"section": "4", "note": "Result-card changes"}, {"section": "8", "note": "PII and tracking constraint"}]
+        "sources": [
+          {
+            "section": "2",
+            "note": "Level__c and shared sf_results contracts"
+          },
+          {
+            "section": "4",
+            "note": "Result-card changes"
+          },
+          {
+            "section": "8",
+            "note": "PII and tracking constraint"
+          }
+        ]
       }
     },
     {
@@ -118,18 +237,39 @@
       "order": 5,
       "category": "result",
       "status": "depends_on",
-      "roles": ["overview", "product", "developer", "qa", "risks"],
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa",
+        "risks"
+      ],
       "evidence": {
-        "narrative": "This ticket exports the ordering contract now; form wiring waits until the BS-3803 files exist and must not call getFilteredStores.",
+        "narrative": "BS-3803 owns both the compare and the form wiring. This story touches no form file.",
         "files": [],
         "snippets": [],
-        "contracts": ["The request form sorts its participating list directly with the shared comparator.", "The form does not reuse finder membership filtering."],
-        "dependencies": ["BS-3799 provides participating shops, and its helper is not on origin/dev yet.", "BS-3803 creates the Closest store section and mounts the form wiring."],
+        "contracts": [
+          "The request form sorts its participating list directly with the shared comparator.",
+          "The form does not reuse finder membership filtering."
+        ],
+        "dependencies": [
+          "BS-3799's participating helper is on origin/dev @ d685695f.",
+          "BS-3803 creates the Closest store section, the compare and the form wiring."
+        ],
         "decisions": [],
         "tests": [],
         "markets": "The request form uses the same locale-aware ordering in every storefront.",
         "security": "No customer contact data is involved in selecting a shop.",
-        "sources": [{"section": "4", "note": "Conditional form-card and form-sort integration"}, {"section": "5", "note": "BS-3799 and BS-3803 dependencies"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Conditional form-card and form-sort integration"
+          },
+          {
+            "section": "5",
+            "note": "BS-3799 and BS-3803 dependencies"
+          }
+        ]
       }
     },
     {
@@ -139,68 +279,184 @@
       "order": 6,
       "category": "external",
       "status": "ready",
-      "roles": ["overview", "developer", "risks"],
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
       "evidence": {
         "narrative": "Google Tag Manager is an unchanged boundary: this story adds no event and no new payload field. Salesforce is also not queried for stores.",
         "files": [],
         "snippets": [],
-        "contracts": ["Google Tag Manager keeps the existing cta_click payload.", "Salesforce is not a store-list source for this flow."],
+        "contracts": [
+          "Google Tag Manager keeps the existing cta_click payload.",
+          "Salesforce is not a store-list source for this flow."
+        ],
         "dependencies": [],
         "decisions": [],
         "tests": [],
         "markets": "Tracking behaviour remains unchanged across storefronts.",
         "security": "No raw or hashed customer PII may be added to GTM.",
-        "sources": [{"section": "2", "note": "Salesforce boundary and existing analytics payload"}, {"section": "8", "note": "No new PII in UI or GTM"}]
+        "sources": [
+          {
+            "section": "2",
+            "note": "Salesforce boundary and existing analytics payload"
+          },
+          {
+            "section": "8",
+            "note": "No new PII in UI or GTM"
+          }
+        ]
       }
     }
   ],
   "runtimeEdges": [
-    {"id": "search-returns-filterable-list", "from": "customer-searches-nearby-stores", "to": "finder-filters-returned-stores", "label": "Randem Retail returns nearby shops", "roles": ["overview", "product", "developer"]},
-    {"id": "filter-passes-copy-to-comparator", "from": "finder-filters-returned-stores", "to": "comparator-orders-by-distance-and-name", "label": "Filtered copy enters locale-aware ordering", "roles": ["overview", "developer", "qa"]},
-    {"id": "comparator-publishes-results", "from": "comparator-orders-by-distance-and-name", "to": "results-show-ordered-stores", "label": "Ordered list becomes shared sf_results", "roles": ["overview", "product", "developer", "qa"]},
-    {"id": "comparator-supports-request-form", "from": "comparator-orders-by-distance-and-name", "to": "request-form-selects-nearest-participant", "label": "Exported comparator orders participating shops", "roles": ["overview", "product", "developer", "risks"]},
-    {"id": "result-keeps-click-tracking", "from": "results-show-ordered-stores", "to": "analytics-keeps-existing-store-click", "label": "Result click uses unchanged analytics payload", "roles": ["overview", "developer", "risks"]}
+    {
+      "id": "search-returns-filterable-list",
+      "from": "customer-searches-nearby-stores",
+      "to": "finder-filters-returned-stores",
+      "label": "Randem Retail returns nearby shops",
+      "roles": [
+        "overview",
+        "product",
+        "developer"
+      ]
+    },
+    {
+      "id": "filter-passes-copy-to-comparator",
+      "from": "finder-filters-returned-stores",
+      "to": "comparator-orders-by-distance-and-name",
+      "label": "Filtered copy enters locale-aware ordering",
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "comparator-publishes-results",
+      "from": "comparator-orders-by-distance-and-name",
+      "to": "results-show-ordered-stores",
+      "label": "Ordered list becomes shared sf_results",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "qa"
+      ]
+    },
+    {
+      "id": "comparator-supports-request-form",
+      "from": "comparator-orders-by-distance-and-name",
+      "to": "request-form-selects-nearest-participant",
+      "label": "BS-3803's compare orders participating shops",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "result-keeps-click-tracking",
+      "from": "results-show-ordered-stores",
+      "to": "analytics-keeps-existing-store-click",
+      "label": "Result click uses unchanged analytics payload",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    }
   ],
   "buildSteps": [
     {
-      "id": "step-1-build-shared-store-order",
+      "id": "step-1-wire-shared-store-order",
       "number": 1,
-      "title": "Build and wire the shared store order",
-      "outcome": "A tested comparator replaces Junction pinning, receives the storefront locale, and preserves the raw nearby response.",
-      "status": "ready",
-      "runtimeNodeIds": ["finder-filters-returned-stores", "comparator-orders-by-distance-and-name"],
-      "roles": ["overview", "developer", "qa"],
+      "title": "Wire the shared compare into Find a Store",
+      "outcome": "getFilteredStores sorts with BS-3803's compareStoresByDistanceThenName in the storefront locale, so equal-distance shops are A to Z. PR 1821 already removed the Junction pin.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "finder-filters-returned-stores",
+        "comparator-orders-by-distance-and-name"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
       "evidence": {
-        "narrative": "Create the pure helper, export it, apply it after filtering, and update the composable tests that currently lock Junction-first behaviour.",
+        "narrative": "PR 1821 (5c262cf7) shipped the distance-only sort and rewrote the Junction-first tests. Once BS-3803's nearestStoreOrder.ts is on dev, import it, replace line 87, pass the locale, and add one equal-distance test.",
         "files": [
-          {"path": "composables/useStoreFinder/helpers/nearestStoreOrder.ts", "change": "create", "detail": "Create locale-aware distance and shop-name ordering."},
-          {"path": "composables/useStoreFinder/helpers/index.ts", "change": "modify", "detail": "Apply the comparator after existing membership filters."},
-          {"path": "composables/useStoreFinder/index.ts", "change": "modify", "detail": "Pass the active storefront locale."},
-          {"path": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "change": "create", "detail": "Cover all comparator cases."},
-          {"path": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "change": "modify", "detail": "Lock nearest-first and equal-distance name ordering."},
-          {"path": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "change": "modify", "detail": "Lock order independently of the Junction radius metafield."}
+          {
+            "path": "composables/useStoreFinder/helpers/index.ts",
+            "change": "modify",
+            "detail": "Import compareStoresByDistanceThenName (BS-3803#C4), replace the distance-only sort at line 87, and add the trailing optional locale parameter."
+          },
+          {
+            "path": "composables/useStoreFinder/index.ts",
+            "change": "modify",
+            "detail": "Destructure i18n at line 9 and pass i18n?.locale to getFilteredStores at line 45."
+          },
+          {
+            "path": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
+            "change": "modify",
+            "detail": "Add the equal-distance name case; keep the distance case at line 216."
+          },
+          {
+            "path": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts",
+            "change": "modify",
+            "detail": "Add i18n to the useContext mock at line 51."
+          }
         ],
         "snippets": [
           {
             "id": "nearest-store-order-signatures",
             "kind": "proposed",
             "language": "ts",
-            "title": "Nearest-store order signatures",
-            "code": "// composables/useStoreFinder/helpers/nearestStoreOrder.ts\nexport const compareStoresByDistanceThenName = (\n  storeA: FindNearestStoresResponseItem,\n  storeB: FindNearestStoresResponseItem,\n  locale = 'en-GB'\n): number; // distance ascending; equal distance -> storeName.localeCompare(other, locale); missing name sorts last\n\n// composables/useStoreFinder/helpers/index.ts\nexport const getFilteredStores = (\n  findNearestStoresResponse: FindNearestStoresResponseItem[],\n  filter: StoreTypeFilter,\n  bikeType: StoreAttributeName | '*',\n  junctionPriorityRadius: number = DEFAULT_JUNCTION_PRIORITY_RADIUS, // kept, unused for order\n  locale = 'en-GB'\n) => FindNearestStoresResponseItem[] | null;",
+            "title": "Shared compare (BS-3803#C4) and the new getFilteredStores signature",
+            "code": "// composables/useStoreFinder/helpers/nearestStoreOrder.ts (BS-3803#C4, built by BS-3803)\nexport const compareStoresByDistanceThenName = (\n  storeA: FindNearestStoresResponseItem,\n  storeB: FindNearestStoresResponseItem,\n  locale = 'en-GB'\n): number; // distance ascending; equal distance -> storeName.localeCompare(other, locale); missing name sorts last\n\n// composables/useStoreFinder/helpers/index.ts\nexport const getFilteredStores = (\n  findNearestStoresResponse: FindNearestStoresResponseItem[],\n  filter: StoreTypeFilter,\n  bikeType: StoreAttributeName | '*',\n  locale = 'en-GB' // new, trailing and optional\n) => FindNearestStoresResponseItem[] | null;",
             "sourceSection": "3"
           }
         ],
-        "contracts": ["Sort only the filtered copy.", "Keep the junctionPriorityRadius parameter for compatibility but do not use it for ordering."],
-        "dependencies": [],
-        "decisions": [{"id": "finder-order", "status": "settled", "summary": "Nearest first, then storefront-locale shop name, supersedes the old Junction-first note."}],
+        "contracts": [
+          "Sort only the filtered copy.",
+          "Consume BS-3803#C4; do not write a second compare."
+        ],
+        "dependencies": [
+          "BS-3803 nearestStoreOrder.ts (BS-3803#C4) on dev"
+        ],
+        "decisions": [
+          {
+            "id": "finder-order",
+            "status": "settled",
+            "summary": "Nearest first, then storefront-locale shop name, supersedes the old Junction-first note."
+          },
+          {
+            "id": "compare-owner",
+            "status": "settled",
+            "summary": "Developer, 3 Dec 2026: BS-3803 builds the compare; this story wires it into Find a Store."
+          }
+        ],
         "tests": [
-          {"specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts", "scenario": "Distance and equal-distance ordering after existing filters.", "oracle": "Nearer shops precede farther shops and equal distances sort by name."},
-          {"specFile": "tests/unit/composables/useStoreFinder/nearestStoreOrder.spec.ts", "scenario": "en-GB, ja-JP, and missing-name cases.", "oracle": "Each case matches the explicit ordering rules in section 9."},
-          {"specFile": "tests/unit/composables/useStoreFinder/useStoreFinder.spec.ts", "scenario": "Valid and invalid Junction-priority metafield values.", "oracle": "Neither value pins a farther Junction above a nearer retailer."}
+          {
+            "specFile": "tests/unit/composables/useStoreFinder/helpers.spec.ts",
+            "scenario": "Two shops at the same distance passed as Beta then Alpha.",
+            "oracle": "Alpha comes back first; the distance case at line 216 stays green."
+          }
         ],
         "markets": "Use the active i18n locale; default to en-GB only when the locale is absent.",
         "security": "No customer fields enter the ordering helper.",
-        "sources": [{"section": "4", "note": "Helper, composable, and test files"}, {"section": "9", "note": "Red-Green comparator and locking tests"}]
+        "sources": [
+          {
+            "section": "4",
+            "note": "Helper, composable, and test files"
+          },
+          {
+            "section": "9",
+            "note": "Red-Green comparator and locking tests"
+          }
+        ]
       }
     },
     {
@@ -209,23 +465,57 @@
       "title": "Verify every finder view and market rule",
       "outcome": "Automated regression and manual smoke checks prove list, grid, map, filters, locale tie-breaks, and future form reuse.",
       "status": "depends_on",
-      "runtimeNodeIds": ["customer-searches-nearby-stores", "results-show-ordered-stores", "request-form-selects-nearest-participant"],
-      "roles": ["overview", "qa", "developer", "risks"],
+      "runtimeNodeIds": [
+        "customer-searches-nearby-stores",
+        "results-show-ordered-stores",
+        "request-form-selects-nearest-participant"
+      ],
+      "roles": [
+        "overview",
+        "qa",
+        "developer",
+        "risks"
+      ],
       "evidence": {
-        "narrative": "Run the finder unit folder and result-card spec, then check UK and Japan behaviour by hand. The form check waits for BS-3803.",
+        "narrative": "Run the finder unit folder, then check UK by hand. The form check waits for BS-3803.",
         "files": [],
         "snippets": [],
-        "contracts": ["List, grid, and map consume one sf_results order."],
-        "dependencies": ["The Closest store smoke check depends on BS-3803."],
+        "contracts": [
+          "List, grid, and map consume one sf_results order."
+        ],
+        "dependencies": [
+          "The Closest store smoke check depends on BS-3803."
+        ],
         "decisions": [],
         "tests": [
-          {"specFile": "manual-smoke", "scenario": "UK All Stores, grid, Test Rides, Gold, and equal-distance shops.", "oracle": "Every view and filter is nearest-first; equal distances are A to Z."},
-          {"specFile": "manual-smoke", "scenario": "Japan equal-distance shop names.", "oracle": "Names follow Japanese locale collation."},
-          {"specFile": "manual-smoke", "scenario": "Closest store after BS-3803 lands.", "oracle": "The nearest participating shop is pre-selected with the same order."}
+          {
+            "specFile": "manual-smoke",
+            "scenario": "UK default London search, list and grid.",
+            "oracle": "Nearest first on every filter, and \"J E James Cycles Barnsley\" before \"JE James Barnsley\" (reversed on 3 Dec 2026)."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Japan equal-distance shop names.",
+            "oracle": "Names follow Japanese locale collation."
+          },
+          {
+            "specFile": "manual-smoke",
+            "scenario": "Closest store after BS-3803 lands.",
+            "oracle": "The nearest participating shop is pre-selected with the same order."
+          }
         ],
         "markets": "Explicitly smoke UK alphabetical ordering and Japan locale ordering; the implementation applies to all 11 storefronts.",
         "security": "Confirm no new PII appears in the UI or analytics.",
-        "sources": [{"section": "6", "note": "Eleven-storefront and shared-view blast radius"}, {"section": "9", "note": "Regression run and QA smoke"}]
+        "sources": [
+          {
+            "section": "6",
+            "note": "Eleven-storefront and shared-view blast radius"
+          },
+          {
+            "section": "9",
+            "note": "Regression run and QA smoke"
+          }
+        ]
       }
     }
   ]

@@ -29,7 +29,7 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-11-26",
+  "lastUpdated": "2026-12-07",
   "devStoryPoints": {
     "total": 4,
     "tier": "L",
@@ -68,7 +68,7 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-11-19T06:53:23.446Z",
-    "lastCheckedAt": "2026-12-02T16:27:21.928Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.669Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -161,6 +161,110 @@
           "agent-tech-spec.md",
           "implementation-plan.json"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T07:35+0000",
+        "summary": "New comment by Asitha Navaratne: Started work",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T07:52+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy in the T&Cs AC it mentions Terms Copy from the VSF Config on Bloomreach. However, in the Excel sheet on BS-3812 the field \"T&Cs...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T09:22+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne I have amended the AC, that one was clearly wrong, it should just open the T&Cs page",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T10:26+0000",
+        "summary": "New comment by Asitha Navaratne: Continuing with the assumption that the \"Terms and Conditions\" modal will be a RTE from the VSF Config document on Bloomreach",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T11:23+0000",
+        "summary": "New comment by Asitha Navaratne: Dev PR created: https://github.com/Brompton-Bicycle/brompton-vsf/pull/1837",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-03T04:47+0000",
+        "summary": "New comment by Asitha Navaratne: Merged to dev",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "AC_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-03T05:03+0000",
+        "summary": "Acceptance Criteria was edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NOTES_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-03T05:03+0000",
+        "summary": "Story Notes were edited in Jira.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
       }
     ],
     "epicPrototypeUrls": [
@@ -168,12 +272,12 @@
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
     ],
     "pendingLive": {
-      "issueUpdated": "2026-12-02T11:23:29.513+0000",
-      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-      "commentCount": 7,
-      "lastCommentId": "476568",
+      "issueUpdated": "2026-12-03T05:03+0000",
+      "parentEpicUpdated": "2026-12-04T15:52+0000",
+      "commentCount": 8,
+      "lastCommentId": "476679",
       "lastCommentAuthor": "Asitha Navaratne",
-      "lastCommentUpdated": "2026-12-02T11:23:07.074+0000",
+      "lastCommentUpdated": "2026-12-03T04:47+0000",
       "epicPrototypeUrls": [
         "https://bitmassive.github.io/mockups/online-booking-1.4.html",
         "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -182,12 +286,12 @@
       "fieldsHash": {
         "summary": "e5834e943354",
         "description": null,
-        "acceptanceCriteria": "3f45f021ee5b",
-        "storyNotes": "ac144871fc30",
+        "acceptanceCriteria": "37f18c0e7e7b",
+        "storyNotes": "882183e26620",
         "epicFeatureDescriptions": "65055dff38be"
       },
-      "lastSyncedAt": "2026-12-02T16:27:21.928Z",
-      "lastCheckedAt": "2026-12-02T16:27:21.928Z"
+      "lastSyncedAt": "2026-12-07T05:13:06.669Z",
+      "lastCheckedAt": "2026-12-07T05:13:06.669Z"
     }
   },
   "siblingSync": {
@@ -207,8 +311,8 @@
     },
     {
       "contract": "BS-3812#C5",
-      "hash": "8aea341ba666",
-      "ackedAt": "2026-11-26"
+      "hash": "b67895a09f6f",
+      "ackedAt": "2026-12-07"
     },
     {
       "contract": "BS-3901#C2",
@@ -232,5 +336,15 @@
         ]
       }
     ]
-  }
+  },
+  "proposedAnswers": [
+    {
+      "question": "Q1. Where should the terms sheet text live, now that Bloomreach has no field for it?",
+      "author": "David Tidy",
+      "on": "2026-12-02T09:22:00Z",
+      "commentId": "476528",
+      "answer": "David amended the AC3 scenario: the terms link should just open the T&Cs page, with no sheet copy from the VSF config. Asitha Navaratne (comment 476558) continued with a Bloomreach RTE modal instead, and merged it to dev on 3 Dec (PR 1837).",
+      "status": "proposed"
+    }
+  ]
 }

@@ -12,6 +12,7 @@ tickets:
   - "[[BS-3622]]"
   - "[[BS-3799]]"
   - "[[BS-3801]]"
+  - "[[BS-3803]]"
   - "[[BS-3813]]"
   - "[[BS-4037]]"
 systems:
@@ -85,6 +86,9 @@ _Avoid_: storeType (the numeric Randem field, which the finder ignores)
 
 **Test ride request page**: The website page at `/find-a-store/test-ride` where a customer asks a participating store to contact them about a test ride, with model, closest store and contact details on one form. It is separate from the Book a Test Ride overlay on a store page, which stays. Source: [book-a-test-ride.md](book-a-test-ride.md) 2026-11-25 stow note (BS-3801, `pages/TestRide/TestRide.vue` @ `7bb3969e`, PR #1830 open).
 _Avoid_: `/schedule-test-ride` (the address in prototype v1.8, never a route), booking page (the overlay already books)
+
+**Closest store section**: The part of the test ride request page where the customer gives a location, sees four participating shops at a time on a list and a map, and picks the shop that receives the request. Customers see it under the heading "Select your closest store". Source: [book-a-test-ride.md](book-a-test-ride.md) 2026-12-04 stow note (BS-3803, `pages/TestRide/TestRide.vue` and `composables/useTestRideLocation/index.ts` on `brompton-vsf` `origin/dev` @ `243cf204`).
+_Avoid_: store selector, location section (both used in early BS-3803 notes for the same part), store finder (that is the Find a Store page)
 
 **Test ride form config**: The `testRideFormConfig` settings group in each market's Bloomreach `vue-storefront/config` document, holding the request page's heading, intro, section headings, button label and banner picture. Source: [book-a-test-ride.md](book-a-test-ride.md) 2026-11-25 stow note (`types/bloomreach/VueStorefrontConfigBR.ts:125-144` @ `7bb3969e`).
 _Avoid_: `testRideConfig`, `testRidePageConfig` (names from earlier BS-3812 and BS-3801 plans that were never built)

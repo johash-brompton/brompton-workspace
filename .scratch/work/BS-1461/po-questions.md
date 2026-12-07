@@ -7,33 +7,22 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-@David Tidy thank you for reviewing the Store types pick list on Teams. QA failed this story because the Store Type dropdown is still in English on the six shops, so we will translate it here. Three things to settle:
-
-1. Please post the reviewed wording for the pick list (All Stores, Test Rides, Junction, Service Only, Electric Bike Retailers, Gold Retailer, Retailer) in all six languages. We will not add any of it until we have your final cells. An independent check against dictionaries found a few cells worth a second look: Dutch "Namiddag" under All Stores (it means late afternoon), Dutch "Electric Only", Italian "Rivendiri Electric", the German "E-Bike Händler" and "Gold Händler" (hyphens missing), and the blank Japanese cell for Electric Bike Retailers.
-   - If we hear nothing, the dropdown stays in English.
-
-2. Please confirm in Jira that the dropdown is now part of this story, and whether BS-1544 (Translate store accreditation levels, parked since 9 September 2026) can be closed.
-
-3. "Brompton Bike Hire Dock" is a dropdown option where bike hire is switched on, and it is not in the sheet. "Workshop and servicing" and "Test rides" on the store details are not in the sheet either. Please send the wording for the six languages, or confirm they can stay in English.
-   - If we hear nothing, they stay in English.
-````
-
-Second, separate message (post only if you want it raised; it does not block the fix above):
-
-````markdown
-@David Tidy a separate point from the dropdown. An independent check of the sheet against dictionaries found nine cells that are already on the shops and read as errors. Do you want them corrected?
-   - German: "Sobald wie möglich" should be "So bald wie möglich"; "Anfragen" on the confirm button means "to ask", not "to confirm"; "Alle Bike Typen" mixes English and German.
-   - Spanish: "Prueba de manejo" and "Agenda una prueba de manejo" use the Latin American word, Spain says "conducción"; "Todos modelos de bicicletas" is missing "los"; "Tiendas disponibles cerca" is missing "de" before the city.
-   - Italian: "Tutti modelli di bici" is missing "i"; "Negozi disponibili nelle vicinanze" is missing "di" before the city.
-   - Dutch: "Product beschikbaarheid" should be one word, "Productbeschikbaarheid".
-   - If we hear nothing, we leave them as the sheet has them.
+No product decision is open on BS-1461.
 ````
 
 ---
 
 ## Internal Engineering Evidence & Fallback Notes (Do Not Copy into Jira)
 
-### Delta of 12 November 2026 (QA defect `473444` and Teams thread)
+### Delta of 4 December 2026 (`/sync-ticket`, developer grill 4 to 7 December 2026)
+
+- **Jira**: three comments since `473444`. Kamil Stepien (`474886`, 23 November 2026) assigned the ticket to David Tidy for a cross-check, which changes no requirement. Johash Perera (`476297`, 1 December 2026) posted old question 1 and the second message. David Tidy (`476307`, 1 December 2026) attached `Store Finder Translations.xlsx` (attachment `1019889`, saved as `jira-attachments/Store-Finder-Translations-2026-12-01.xlsx`). Acceptance criteria, story notes and the epic are unchanged, and the status is still `35. Defect`. The cell-by-cell comparison is `sync-2026-12-04-delta.md`.
+- **Old question 1 (store-type wording)**: answered by workbook rows 2 to 8. The developer confirmed the main column as the answer in the grill (`grill-log.md` G1). David's floated alternatives (Junction alone, the shorter Japanese Electric label, Spanish "Tienda oficial") are not used.
+- **Old question 2 (scope and BS-1544)**: dropped. David supplied the dropdown wording on this defect, which is the scope signal the question asked for (ladder rung 1). Closing BS-1544 is Jira housekeeping and blocks nothing.
+- **Old question 3 (Bike Hire Dock, Workshop and servicing, Test rides)**: never posted. The developer applied its default in the grill (G2): the three labels stay English. Product is told in `decisions-fyi.md` (V2), not asked.
+- **Second message (nine live cells)**: answered. Workbook rows 9 to 14 cover those cells and give wording for the same phrases in every language. The developer put all of rows 9 to 14 into this defect fix (G3), took David's literal "Apply" wording (G4), and chose a `{location}` placeholder for the result line (G5).
+
+### Delta of 12 November 2026 (QA defect `473444` and Teams thread, superseded 4 December 2026)
 
 - **Jira**: status is `35. Defect`. Udana Rathnayaka's comment `473444` fails AC on the Store Type dropdown. The acceptance criteria and story notes show a changed content hash in Jira, but the text read on 12 November 2026 is identical to what this folder already records.
 - **Teams (screenshot, not Jira)**: David Tidy asked Johash Perera and Udana Rathnayaka whether the translations needing review are those under "Store types pick list" (ignore the yellow). Udana confirmed. David replied "ok, on it now". No wording has been received.
@@ -42,7 +31,7 @@ Second, separate message (post only if you want it raised; it does not block the
 - **Second message (nine live cells)**: Developer decision of 12 November 2026. These are not on the dropdown, so the defect fix does not wait for them. The evidence is `translation-sheet-verification-independent.md` section 4. Cited sources are Duden (`sobald`, `anfragen`, Bindestrich), RAE DLE and DPD (`manejar`, `todo`, `cerca`), Treccani (`tutto`, vicinanze), and the Flemish Taaladvies (compound spelling). The Spanish `manejar` and Italian `vicinanze` points rely on dictionary pages, not on a native speaker, so say so if challenged. Dutch `Namiddag`, `Electric Only` and Italian `Rivendiri Electric` are in the first message because they are store-type cells.
 - **Evidence limit, stated loudly**: the Microsoft online terminology search was not reachable. The six-word glossary check covers Apply, Confirm, Time, Retailer, Service and Availability only. About two dozen further cells are judgement, not cited, and need a native speaker.
 
-### Implementation shape when the wording arrives (do not build before)
+### Implementation shape of 12 November 2026 (superseded; the current shape is `agent-tech-spec.md` section 4)
 
 `$t(storeType.name)` for the option text, `:value="storeType.name"` unchanged. Add the eight names as keys to `lang/de.js`, `fr.js`, `it.js`, `ja.js`, `nl.js`, `es.js`. UK, US, Singapore, Belgium and Global need no keys. Flip the Test Rides option assertion in `StoreFinderForm.spec.ts`. Check the two Bike Hire Dock flag cases still pass. The map marker alt texts (`assets/index.ts:184-219`) stay English and are not in this fix. Estimated 0.5 SP (`qa-store-type-diagnosis.md` section 5).
 

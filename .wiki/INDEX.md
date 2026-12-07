@@ -51,7 +51,7 @@
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
 | [find-a-store.md](domain/find-a-store.md) | domain | `2026-11-11` (vsf `0a068e28`, parts on `5c262cf7`) | Store locator routes, search, filters, sort, translations, map and list layout, and the booking overlay boundary. |
-| [book-a-test-ride.md](domain/book-a-test-ride.md) | domain | `2026-11-10` (vsf `0a068e28`, integrations `edfdf56`) | Product page to Find a Store to the Book a Test Ride overlay, the dealer email, the enquiry number, GTM, and the new test ride request page, its `testRideFormConfig` group, and its phone and desktop layout rules (BS-3801, BS-3901, PRs open). |
+| [book-a-test-ride.md](domain/book-a-test-ride.md) | domain | `2026-11-10` (vsf `0a068e28`, integrations `edfdf56`; BS-3803 note on `243cf204`) | Product page to Find a Store to the Book a Test Ride overlay, the dealer email, the enquiry number, GTM, and the new test ride request page: its `testRideFormConfig` group, phone and desktop layout (BS-3801, BS-3901), and its Closest store section (BS-3803). |
 | [page-surfaces.md](domain/page-surfaces.md) | domain | `2026-10-27` (vsf `0a068e28`) | Home, PLP, blog, and article chrome: routes, layouts, hero banner, page-width shells, and bottom-of-page overlays. |
 | [back-in-stock.md](domain/back-in-stock.md) | domain | `2026-11-09` (integrations `a09f3b2b`) | The `backinstock` SAM stack: register, two-hourly stock check, and the Bloomreach Engage email. |
 | [new-integration-and-page-pattern.md](domain/new-integration-and-page-pattern.md) | domain | `2026-11-26` (vsf `5ab9b7b6`, integrations `43eb1f18`, **provisional**) | How a Bloomreach page, vsf config group, middleware integration and Lambda are added today (BS-4055 recon). |

@@ -24,14 +24,15 @@
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
   "dependsOn": [],
   "umlLayer": "analytics-config",
-  "lastUpdated": "2026-11-22",
+  "lastUpdated": "2026-12-03",
   "artifacts": {
     "brief": ".scratch/work/BS-3812/brief.md",
     "poQuestions": ".scratch/work/BS-3812/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-3812/jira-tech-analysis.md",
     "agentTechSpec": ".scratch/work/BS-3812/agent-tech-spec.md",
     "prAndQaHandover": null,
-    "implementationPlan": ".scratch/work/BS-3812/implementation-plan.json"
+    "implementationPlan": ".scratch/work/BS-3812/implementation-plan.json",
+    "decisionsFyi": ".scratch/work/BS-3812/decisions-fyi.md"
   },
   "devStoryPoints": {
     "total": 2,
@@ -47,12 +48,17 @@
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-26T10:13:08.615+0000",
-    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 7,
-    "lastCommentId": "474873",
-    "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-11-23T10:22:16.153+0000",
+    "issueUpdated": "2026-12-03T19:35+0000",
+    "parentEpicUpdated": "2026-12-04T15:52+0000",
+    "commentCount": 8,
+    "lastCommentId": "476875",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-12-03T19:35+0000",
+    "epicPrototypeUrls": [
+      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+    ],
+    "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "58e4827a1337",
       "description": null,
@@ -60,76 +66,21 @@
       "storyNotes": "cb6d2cdd0342",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-27T05:07:21.433Z",
-    "lastCheckedAt": "2026-12-02T16:27:21.949Z",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NOTES_UPDATED",
-        "author": null,
-        "timestamp": "2026-12-02T10:14:32.906+0000",
-        "summary": "Story Notes were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      }
-    ],
-    "fieldsHashVersion": 2,
-    "epicPrototypeUrls": [
-      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
-      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-    ],
-    "pendingLive": {
-      "issueUpdated": "2026-12-02T10:14:32.906+0000",
-      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-      "commentCount": 7,
-      "lastCommentId": "474873",
-      "lastCommentAuthor": "Kamil Stepien",
-      "lastCommentUpdated": "2026-11-23T10:22:16.153+0000",
-      "epicPrototypeUrls": [
-        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
-        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-      ],
-      "fieldsHashVersion": 2,
-      "fieldsHash": {
-        "summary": "58e4827a1337",
-        "description": null,
-        "acceptanceCriteria": "3f09c8691665",
-        "storyNotes": "6c0a52e314b5",
-        "epicFeatureDescriptions": "65055dff38be"
-      },
-      "lastSyncedAt": "2026-12-02T16:27:21.949Z",
-      "lastCheckedAt": "2026-12-02T16:27:21.949Z"
-    }
+    "lastSyncedAt": "2026-12-07T05:14:44.513Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.687Z",
+    "stale": false,
+    "pendingChanges": []
   },
   "consumes": [
     {
       "contract": "BS-3799#C2",
-      "hash": "26d7ea8ac1cd",
-      "ackedAt": "2026-11-04"
+      "hash": "232a74caa2ca",
+      "ackedAt": "2026-12-07"
     }
   ],
   "siblingSync": {
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "SIBLING_CONTRACT_CHANGED",
-        "from": "BS-3799",
-        "contract": "C2",
-        "timestamp": "2026-11-10",
-        "summary": "BS-3799 changed contract C2: Scenario 5 message for an empty participating list.",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": []
   },
   "prototypeSync": {
     "stale": true,
@@ -148,6 +99,36 @@
       }
     ]
   },
-  "jiraStatus": "70. Dev Completed",
-  "deliveredIn": "Bloomreach only (field group VueStorefrontTestRideFormConfig, delivered as testRideFormConfig); no brompton-vsf code. Consumers wire fields by the house pattern (sparring 2026-11-22)."
+  "jiraStatus": "80. UAT",
+  "deliveredIn": "Bloomreach only (field group VueStorefrontTestRideFormConfig, delivered as testRideFormConfig); no brompton-vsf code. Consumers wire fields by the house pattern (sparring 2026-11-22).",
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "AC1: \"its copy comes from that storefront's config\" and AC2 headings, field labels, Send Request label, T&Cs text, confirmation copy",
+      "built": "Translations sheet v1.9 rows 22 to 35 and 37 to 41 (control \"Language file/hardcode\") are $t keys in lang/*.js with the sheet values, in BS-3801, BS-3803, BS-3804 and BS-3807. Only rows 5 to 21, 36, 42 and 43 are VSF config fields.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md G1 and G2",
+      "decidedOn": "2026-12-03",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    },
+    {
+      "id": "V2",
+      "ac": "AC2: \"CTA labels (default \"Test ride a Brompton\"), bar copy\" editable in the config",
+      "built": "Translations sheet v1.9 rows 2 to 4 place the primary and secondary CTA labels and the bar in a Bloomreach Engage weblayer (\"Bloomreach CRM weblayer\"), with no wording yet. No testRideFormConfig field and no $t key.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md G3",
+      "decidedOn": "2026-12-03",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    }
+  ]
 }

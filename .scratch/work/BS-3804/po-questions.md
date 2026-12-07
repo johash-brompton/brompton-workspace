@@ -36,6 +36,8 @@ The acceptance criteria say the terms link opens a sheet whose copy comes from t
 - **No new analytics**: Leave `book_a_test_ride_form` (`StoreFinderBTRF.vue:242-253`) on the overlay. BS-3813 owns the new event.
 - **No duplicate check**: Story note, unchanged since 11:42 on 9 Oct.
 
+- **Proposed answer, not applied (7 Dec 2026)**: David Tidy, comment `476528`, says AC3 should only open the T&Cs page. It stays proposed until the developer confirms it; Q1 above is unchanged.
+
 ### Technical Mapping for Each Open Question
 
 - **Q1 (AC3, terms sheet body, 26 Nov 2026 sync)**: `BS-3812#C5` lists only `testRideFormConfig.crmSignup` for this section and says the terms sheet body has no field and stays code text in BS-3804. AC3 asks for the copy to come from the VSF config. Working Fallback: `SfModal` opens with an empty body and the tick still works; no stand-in legal sentence goes into code. Option A moves nothing in this story beyond reading one more optional field. 

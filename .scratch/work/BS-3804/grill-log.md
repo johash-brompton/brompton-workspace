@@ -18,6 +18,11 @@
   - Recommended answer: drop it. The criteria no longer ask for it, it costs a file and a test, and a wrong prefix is worse than an empty box.
   - Not a PO question. Nothing is settled until the developer answers.
 
+- **P2 (Shipped terms modal versus the edited AC3, raised by unattended sync 2026-12-07)**: David Tidy amended AC3 on 2 Dec 2026 (comment `476528`, AC edits 2 Dec 11:23 and 3 Dec 05:03 UTC) so the terms link "just opens the T&Cs page". Asitha Navaratne built a `TestRideTermsModal` (`SfModal`) that renders sanitised Bloomreach RTE `testRideFormConfig.termsAndConditionsModalContent`, and merged it to dev (PR 1837, `brompton-vsf` `7c9c5783`; comment `476558`, `476679`).
+  - Question for the developer: does the story want a modal from the config RTE, or a link to an existing T&Cs page? Confirm or reject the proposed answer to Q1 at `/sync-ticket BS-3804`.
+  - Recommended answer: the criteria win, so the link opens the T&Cs page; if the page is not ready, keep the modal as an interim and say so in the QA notes.
+  - Not a PO question. Nothing is settled until the developer answers; the brief keeps the acceptance criteria as the requirement.
+
 ## Settled decisions
 
 - **D1 (Send Request look while the form is incomplete)**: The acceptance criteria were read live from Jira on 18 Nov 2026. Neither BS-3804 nor BS-3801 says how the button looks. BS-3804's "Submit with missing information" scenario says only that tapping Send Request highlights each problem field, scrolls to the first, and sends nothing, so the button has to accept a tap while the form is incomplete. BS-3801's Jira Technical Analysis field (not its criteria) still says "Send Request stays inactive until name, email, phone, and terms are valid".

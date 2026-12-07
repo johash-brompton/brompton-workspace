@@ -58,12 +58,12 @@
     "postmanCollection": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-18T09:19:34.896+0000",
+    "issueUpdated": "2026-11-18T09:19+0000",
     "parentEpicUpdated": null,
     "commentCount": 1,
     "lastCommentId": "473531",
     "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-11-12T12:23:51.043+0000",
+    "lastCommentUpdated": "2026-11-12T12:23+0000",
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "e50de049bebb",
@@ -72,8 +72,8 @@
       "storyNotes": "36f4b5860c81",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-11-18T10:22:43.596Z",
-    "lastCheckedAt": "2026-11-18T10:22:42.471Z",
+    "lastSyncedAt": "2026-12-07T05:13:07.779Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.697Z",
     "stale": false,
     "pendingChanges": []
   }

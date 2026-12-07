@@ -1,0 +1,147 @@
+{
+  "ticketId": "BS-4042",
+  "parentEpicId": null,
+  "title": "[Security] - [brompton-vsf] Upgrade brace-expansion, minimatch under eslint (P1)",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-4042",
+  "ticketType": "SECURITY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf origin/dev @ 8d9d049a",
+  "requirementsSummary": {
+    "total": 2,
+    "green": 2,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "bugTriage": {
+    "failureCategory": "Runtime / Dependency version",
+    "defectType": "Security / PII / GDPR",
+    "severity": "MEDIUM",
+    "priority": "UNKNOWN",
+    "rcaConfidence": "MEDIUM",
+    "disposition": "Schedule in Sprint",
+    "duplicateOf": null
+  },
+  "dependsOn": [
+    "BS-4037"
+  ],
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "Problem: \"`brace-expansion` 1.1.11 → 1.1.20 (P1, 5 findings)\"",
+      "built": "Both brace-expansion copies in yarn.lock are refreshed to the newest version their parent ranges allow, 1.1.22 and 2.1.8, with no resolutions pin. 1.1.20 leaves CVE-2026-102277 open (fixed from 1.1.21, and 2.1.7 in the 2.x range), and the 2.0.1 copy is outside the ticket text.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D1",
+      "decidedOn": "2026-12-07",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    },
+    {
+      "id": "V2",
+      "ac": "Problem: \"`minimatch` 3.0.8 → 3.1.4 (P1, 3 findings)\"",
+      "built": "All five minimatch copies are fixed: 3.1.2, 5.1.6 and 9.0.3 by lock refresh to 3.1.5, 5.1.9 and 9.0.9, and the two copies a refresh cannot reach by scoped resolutions pins, postcss-url/minimatch (3.0.8, to 3.1.5) and editorconfig/minimatch (exact 9.0.1, to 9.0.9). Two further 9.x advisories (CVE-2026-140006, CVE-2026-118764) are fixed only in minimatch 11 and are not forced.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D1 and D2",
+      "decidedOn": "2026-12-07",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    }
+  ],
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-vsf",
+        "path": "yarn.lock",
+        "rule": "yarn.lock",
+        "level": "shared"
+      }
+    ],
+    "reason": "The lockfile moves brace-expansion to 1.1.22 and 2.1.8 and minimatch to 3.1.5, 5.1.9 and 9.0.9, all from registry.yarnpkg.com, the host the lockfile already uses, and adds no package; under the registry-host rule DevOps is told, not asked.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  },
+  "lastUpdated": "2026-12-07",
+  "artifacts": {
+    "brief": ".scratch/work/BS-4042/brief.md",
+    "poQuestions": ".scratch/work/BS-4042/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-4042/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-4042/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-4042/implementation-plan.json",
+    "prAndQaHandover": null,
+    "postmanCollection": null,
+    "manualTestChecklist": null,
+    "reviewFindings": null
+  },
+  "consumes": [
+    {
+      "contract": "BS-4037#C1",
+      "hash": "3108470894c2",
+      "ackedAt": "2026-12-07"
+    },
+    {
+      "contract": "BS-4038#C1",
+      "hash": "ce5a407cab0f",
+      "ackedAt": "2026-12-07"
+    },
+    {
+      "contract": "BS-4040#C1",
+      "hash": "4d1d27626031",
+      "ackedAt": "2026-12-07"
+    }
+  ],
+  "devStoryPoints": {
+    "total": 2,
+    "tier": "M",
+    "baseScopeSp": 1.5,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "Two files change: seven deleted lock entries that yarn install rewrites and two scoped resolutions lines in package.json. No unit test can fail on a lockfile change, so the gates (worktree baseline of build, Jest and lint, lock diff review, re-scan) carry most of the time. Ten parents in eslint, glob, jest and the Nuxt build chain take the new versions.",
+    "referenceTickets": [
+      "BS-4037 (2.0 SP — crypto-browserify lockfile upgrade with sandbox gates)",
+      "BS-4040 (1.5 SP — node-forge and sharp lockfile change with an image smoke)"
+    ]
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-11-23T10:37:00+0000",
+    "parentEpicUpdated": null,
+    "commentCount": 1,
+    "lastCommentId": "473978",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-11-17T08:55:00+0000",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "5fe85426bf82",
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": "d07cf55cf293",
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-12-07T08:55:13.588Z",
+    "lastCheckedAt": "2026-12-07T08:57:25.737Z",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  }
+}

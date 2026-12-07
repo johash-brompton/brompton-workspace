@@ -13,13 +13,14 @@
 ````markdown
 ### Bloomreach
 - Currently the `testRideFormConfig` config group from BS-3812 is filled only on the US test channel (`en-us-msf_dev`), so editors will have to fill it on each other channel in the Vue Storefront config document
-- `storeHeading`, `contactHeading`, `sendRequestLabel`, and the picture `heroImage` (Image, with its alt text) will have to be added to the config group under exactly these names, as agreed with Asitha on 22 Nov 2026
+- The picture `heroImage` (Image, with its alt text) will have to be added to the config group under exactly this name, as agreed with Asitha on 22 Nov 2026
+  - `storeHeading`, `contactHeading`, and `sendRequestLabel` will not be added: the translation sheet v1.9 marks them "Language file/hardcode", so they are language-file keys (BS-3812, 3 Dec 2026)
   - The picture in AC1 can be tested only on a channel where an editor has filled `heroImage`
 - The content pages published today at this address in UK, US, DE, FR, NL, IT, ES, and JP will stop showing once the route ships, so their content editors should be told before the release that carries it
 
 ### types\bloomreach\VueStorefrontConfigBR.ts
 - **VueStorefrontTestRideFormConfigBR** should be added with the 13 delivered fields: `inlineCardHeading`, `inlineCardBody`, `heading`, `intro`, `box1Heading`, `box1Intro`, `box2Heading`, `box2MultiSelectItem` (string[]), `box3Heading`, `box3MultiSelectItem` (string[]), `crmSignup`, `confirmBodyHeading`, and `whatToExpectItems` (**RichTextEditorBR**)
-  - `storeHeading`, `contactHeading`, and `sendRequestLabel` (string) and `heroImage` (**ImageBR**, alt text in `imageAlt`) should be added as optional
+  - `heroImage` (**ImageBR**, alt text in `imageAlt`) should be added as optional
 - An optional `testRideFormConfig` should be added to **VueStorefrontConfigBR** after line 134
 - The nine required sections of **VueStorefrontConfigBR** will have to be maintained as-is
 
@@ -35,6 +36,10 @@
   - The picture should be left unsanitized, because **sanitizeHtmlValue** turns `&` in an image URL into `&amp;`
 - **sanitizeHtmlValue** with its other callers, the nine existing assignments, the single request, and the 502 and 503 warning will have to be maintained as-is
 
+### lang\*.js (en, en-US, en-SG, de, fr, nl, es, it, ja)
+- Currently the store heading, contact heading, and Send Request label are read from the config group, so after BS-3812's 3 Dec 2026 decision they should be added as the keys "Select your closest store", "Your contact details", and "Send Request", with the sheet v1.9 row 22, 28, and 37 translations
+- Every existing key will have to be maintained as-is, and a key that already exists unchanged should be reused
+
 ### nuxt.config.js
 - A `test-ride-request` route with path `/find-a-store/test-ride` and component `pages/TestRide/TestRide.vue` should be pushed as a sibling of `store-finder`, inside the finder flag between lines 238 and 251
 - No `pages/find-a-store/test-ride.vue` should be created, so the URL stays behind the finder flag
@@ -46,9 +51,9 @@
   - heading from `inlineCardHeading`, else "Try a Brompton"
   - intro from `inlineCardBody`, else "Submit this form and the store will contact you to schedule an appointment."
   - model section heading from `heading`, else "Which model(s) do you want to try?"
-  - Closest store heading from `storeHeading`, else "Select your closest store"
-  - contact heading from `contactHeading`, else "Your contact details"
-  - Send Request button label from `sendRequestLabel`, else "Send Request"
+  - Closest store heading from the language key "Select your closest store"
+  - contact heading from the language key "Your contact details"
+  - Send Request button label from the language key "Send Request"
 - Each sentence should be rendered as text, not `v-html`, because these fields skip the sanitizer
 - `h1.test-ride__heading` and `.test-ride__intro` should be followed by sections `test-ride-model`, `test-ride-closest-store`, and `test-ride-contact`, each with its heading, and an empty `#test-ride-map` inside Closest store
 - `#test-ride-submit` should be added as `type="button"`, as the last child of the page root, in its normal enabled style with no action. BS-3804 adds the click, its errors, and a disabled state only while a request is being sent

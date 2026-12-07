@@ -4,7 +4,7 @@
   "title": "Request form: location, map and store selection",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3803",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "DONE",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -27,14 +27,13 @@
       "BS-3812"
     ]
   },
-  "lastUpdated": "2026-12-02",
+  "lastUpdated": "2026-12-04",
   "workingFallbackAvailable": false,
-  "wikiStowed": false,
+  "wikiStowed": true,
   "implementationOrder": 6,
   "implementationPhase": "Wave 2: Core Request Route & Form Sections",
   "dependsOn": [
     "BS-3799",
-    "BS-3800",
     "BS-3801",
     "BS-3812",
     "BS-3901"
@@ -44,10 +43,13 @@
     "brief": ".scratch/work/BS-3803/brief.md",
     "poQuestions": ".scratch/work/BS-3803/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-3803/jira-tech-analysis.md",
-    "prAndQaHandover": null,
+    "prAndQaHandover": ".scratch/work/BS-3803/pr-and-qa-handover.md",
     "agentTechSpec": ".scratch/work/BS-3803/agent-tech-spec.md",
     "implementationPlan": ".scratch/work/BS-3803/implementation-plan.json",
-    "decisionsFyi": ".scratch/work/BS-3803/decisions-fyi.md"
+    "decisionsFyi": ".scratch/work/BS-3803/decisions-fyi.md",
+    "manualTestChecklist": ".scratch/work/BS-3803/manual-test-checklist.json",
+    "reviewFindings": ".scratch/work/BS-3803/review-findings.md",
+    "prAndQaHandoverPr1838": ".scratch/work/BS-3803/pr-and-qa-handover-pr1838.md"
   },
   "devStoryPoints": {
     "total": 5.5,
@@ -56,18 +58,18 @@
     "uiAndSdkSp": 1.5,
     "cmsAndExternalSp": 0.5,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "Vertical slice on the BS-3801 page section and BS-3901 card column: location composable, four-card list, dedicated Google Map, and specs. Maps, Places, and geolocation are the UI/SDK point. The sort, Junction label, participating rule, and copy fallback come from BS-3800, BS-3799, and BS-3812. Shared finder state stays untouched, so the SSR factor is zero. Re-verified on origin/dev @ 81ca1423 on 5 Nov 2026. At 5.0 the map is the only clean split. 2 Dec 2026: +0.5 UI for the prototype v1.8 no-store state (empty card, locked and greyed map, <i18n> sentence with two links, guarded Salesforce launchChat) and the lang/*.js keys, re-verified on origin/dev @ d685695f.",
+    "rationale": "Vertical slice on the BS-3801 page section and BS-3901 card column: location composable, four-card list, dedicated Google Map, and specs. Maps, Places, and geolocation are the UI/SDK point. The participating rule comes from BS-3799. The Junction label is withdrawn, and the copy is lang keys. Shared finder state stays untouched, so the SSR factor is zero. Re-verified on origin/dev @ 81ca1423 on 5 Nov 2026. At 5.0 the map is the only clean split. 2 Dec 2026: +0.5 UI for the prototype v1.8 no-store state (empty card, locked and greyed map, <i18n> sentence with two links, guarded Salesforce launchChat) and the lang/*.js keys, re-verified on origin/dev @ d685695f. 3 Dec 2026: the shared distance-then-name compare moved here from BS-3800 (C4); the developer kept 5.5.",
     "referenceTickets": [
       "BS-3429 (5.5 SP — Store Finder Google Maps and marker slice)"
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-02T16:38:57.472+0000",
-    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 5,
-    "lastCommentId": "476638",
-    "lastCommentAuthor": "David Tidy",
-    "lastCommentUpdated": "2026-12-02T14:39:40.894+0000",
+    "issueUpdated": "2026-12-04T09:07:00+00:00",
+    "parentEpicUpdated": "2026-11-04T08:48:00+00:00",
+    "commentCount": 8,
+    "lastCommentId": "476897",
+    "lastCommentAuthor": "Udana Rathnayaka",
+    "lastCommentUpdated": "2026-12-04T08:44:00+00:00",
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -76,12 +78,12 @@
     "fieldsHash": {
       "summary": "97ce3ca49887",
       "description": null,
-      "acceptanceCriteria": "3ab904680b57",
-      "storyNotes": "cbad91ab2e88",
+      "acceptanceCriteria": "832260810560",
+      "storyNotes": "64931af21d58",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-12-02T18:26:06.524Z",
-    "lastCheckedAt": "2026-12-02T18:26:06.524Z",
+    "lastSyncedAt": "2026-12-04T09:49:22.826Z",
+    "lastCheckedAt": "2026-12-04T09:52:35.731Z",
     "stale": false,
     "pendingChanges": []
   },
@@ -93,13 +95,8 @@
     },
     {
       "contract": "BS-3799#C2",
-      "hash": "f3762d9760bd",
-      "ackedAt": "2026-12-02"
-    },
-    {
-      "contract": "BS-3800#C1",
-      "hash": "c01fa05fdc52",
-      "ackedAt": "2026-11-05"
+      "hash": "232a74caa2ca",
+      "ackedAt": "2026-12-03"
     },
     {
       "contract": "BS-3800#C2",
@@ -149,21 +146,47 @@
         "by": null,
         "on": null
       },
-      "riskAcceptedBy": null
+      "riskAcceptedBy": {
+        "by": "Johash Perera",
+        "on": "2026-12-03",
+        "reason": "Developer accepted the risk in chat on 2026-12-03 while Product has not replied to decisions-fyi.md; QA is told in the handover."
+      }
     },
     {
       "id": "V2",
       "ac": "BS-3799 scenario \"No participating stores within 300 miles\" (delivered on BS-3803): message \"No stores offer test rides within 300 miles of your entered location, please try an alternative location or contact your local Brompton dealer for assistance\"",
-      "built": "Prototype v1.8 section 1.7 state. Prototype message wording with a Find a Store link and a contact-us link that calls Salesforce launchChat, hidden when chat is missing. A \"No test ride stores nearby\" card in English. The map is greyed and locked, zoomed two levels out, from 1024px, and hidden below 1024px. No disabled Send button and no summary, because BS-3804 and BS-3901 own those.",
-      "direction": "different",
-      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D5 and D5a",
-      "decidedOn": "2026-12-02",
+      "built": "The BS-3799 AC sentence word for word, with no links (grill D5b, 3 Dec 2026). Added beyond the AC from prototype v1.8 section 1.7: a \"No test ride stores nearby\" card in English, and a map that is greyed and locked, zoomed two levels out, from 1024px and hidden below 1024px. No disabled Send button and no summary, because BS-3804 and BS-3901 own those.",
+      "direction": "broader",
+      "decidedBy": "Asitha Navaratne (tech lead) with the developer (Johash Perera), grill-log.md D5 and D5b",
+      "decidedOn": "2026-12-03",
       "productConfirmation": {
         "ref": null,
         "by": null,
         "on": null
       },
-      "riskAcceptedBy": null
+      "riskAcceptedBy": {
+        "by": "Johash Perera",
+        "on": "2026-12-03",
+        "reason": "Developer accepted the risk in chat on 2026-12-03 while Product has not replied to decisions-fyi.md; QA is told in the handover."
+      }
+    },
+    {
+      "id": "V3",
+      "ac": "AC6: \"When I drag, pinch, double-tap or use the + and - buttons Then the map pans and zooms\"",
+      "built": "From 1024px the map uses gestureHandling greedy, so a one-finger drag pans it. Below 1024px it uses cooperative: a one-finger swipe that starts on the map scrolls the page, and two fingers pan the map, with Google's two-finger hint. Pinch, double-tap and the + and - buttons still zoom on a phone.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera), grill-log.md D16 (3 Dec 2026), kept when answering senior review B1 (grill-log.md D18)",
+      "decidedOn": "2026-12-04",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": {
+        "by": "Johash Perera",
+        "on": "2026-12-04",
+        "reason": "Developer accepted the risk in chat on 2026-12-04 while Product has not replied to decisions-fyi.md; QA is told in the handover."
+      }
     }
   ],
   "prototype": {
@@ -172,5 +195,11 @@
     "contentHash": "5b1cc6954a9d8be1",
     "inventory": ".scratch/work/BS-3798/design-inventory-v1.8.md",
     "ackedAt": "2026-12-02T18:27:11.913Z"
-  }
+  },
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-12-04",
+    "blockerCount": 0
+  },
+  "shippedTo": "dev @ 519fcb49 (brompton-vsf #1838)"
 }

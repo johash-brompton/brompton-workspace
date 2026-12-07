@@ -3,7 +3,7 @@
 > **Audience**: The developer who pastes this into Jira, plus Product, QA, and Delivery who read that field.
 > **Dashboard Copy Block**: Copy the fenced block below into the Jira **Technical Analysis** field (`customfield_11167`). The dashboard **Copy for Jira** button copies this block as rich text.
 > **Complexity Tier**: M — `2.0` Dev Total SPs. The tier does not change the Jira headings.
-> **Jira state on 22 Nov 2026**: `70. Dev Completed` (Asitha Navaratne, 20 Nov 2026). The story was delivered in Bloomreach only, so this block records what was built. Asitha's own Technical Analysis (15 Oct 2026) is already in the field; paste this only if the developer wants the delivered field list there.
+> **Jira state on 3 Dec 2026**: `80. UAT` (Kamil Stepien, 23 Nov 2026), after `70. Dev Completed` (Asitha Navaratne, 20 Nov 2026). Synced 3 Dec 2026 with David Tidy's translations sheet v1.9. The story was delivered in Bloomreach only, so this block records what was built. Asitha's own Technical Analysis (15 Oct 2026) is already in the field; paste this only if the developer wants the delivered field list there.
 > **Names**: field group (**VueStorefrontTestRideFormConfig**), delivered property (`testRideFormConfig`), loader (*useBloomreachVsfConfig*), sanitizer (**sanitizeHtmlValue**).
 > **AI Agent Detail**: The full spec, including the consumer contract rows, lives in `agent-tech-spec.md`. Do not paste that file into Jira.
 
@@ -17,10 +17,11 @@
   - The delivery API returns it as `testRideFormConfig`
   - Its page fields are `inlineCardHeading`, `inlineCardBody`, `heading`, and `intro`
   - Its model fields are `box1Heading`, `box1Intro`, `box2Heading`, `box2MultiSelectItem`, `box3Heading`, and `box3MultiSelectItem`
-  - Its terms and confirmation fields are `crmSignup`, `confirmBodyHeading`, and `whatToExpectItems`
+  - Its marketing opt-in field is `crmSignup`, and its confirmation fields are `confirmBodyHeading` and `whatToExpectItems`
   - `box2MultiSelectItem` and `box3MultiSelectItem` are lists of strings, and `whatToExpectItems` is a rich-text HTML value
 - Currently only the US MSF test channel (`en-us-msf_dev`) holds the group, so editors will have to fill and publish it on the other storefront channels
-- `storeHeading`, `contactHeading`, `sendRequestLabel`, and `heroImage` should be added to the same group under exactly these names for the request page
+- `heroImage` should be added to the same group under exactly this name for the request page
+- `crmSignup` on `en-us-msf_dev` currently holds the terms sentence, so it should be changed to the marketing sentence "I'd like to receive news and offers from Brompton" from translations sheet v1.9 row 36
 - **Assumption**: "Inline Card Heading" and "Inline Card Body" hold the request page heading and intro, because their values match that page word for word.
 
 ### composables\useBloomreachVsfConfig\index.ts
@@ -28,7 +29,9 @@
   - BS-3801 adds that wiring first, and the later stories reuse it with their own default sentence in the component
 - After line 69, a missing group should be stored as `null` without throwing, because a channel that has not been filled omits it
 - `whatToExpectItems` should pass through **sanitizeHtmlValue** (lines 10 to 18) before it is stored
-- Copy with no Bloomreach field, such as the call-to-action label and the contact field labels, will have to be maintained as code text in the story that shows it until a field is added
+- Copy that translations sheet v1.9 marks "Language file/hardcode" will have to be added as language-file keys, with the sheet's translations, in the story that shows it
+  - That covers the store, contact and confirmation sentences, the field labels, the terms sentence, and Send Request
+- The call-to-action labels and the bar text should be set up in a Bloomreach Engage weblayer, as the sheet marks them "Bloomreach CRM weblayer", so no field is added to this group for them
 ````
 
 ---

@@ -11,7 +11,7 @@
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf origin/dev @ 724f0182",
+  "verifiedCommit": "brompton-vsf origin/dev @ d685695f",
   "requirementsSummary": {
     "total": 4,
     "green": 4,
@@ -28,9 +28,11 @@
   "wikiStowed": true,
   "implementationOrder": 3,
   "implementationPhase": "Wave 1: Foundation, Config & Store Feed",
-  "dependsOn": [],
+  "dependsOn": [
+    "BS-3803"
+  ],
   "umlLayer": "composables-services",
-  "lastUpdated": "2026-11-22",
+  "lastUpdated": "2026-12-03",
   "artifacts": {
     "brief": ".scratch/work/BS-3800/brief.md",
     "poQuestions": ".scratch/work/BS-3800/po-questions.md",
@@ -40,25 +42,30 @@
     "implementationPlan": ".scratch/work/BS-3800/implementation-plan.json"
   },
   "devStoryPoints": {
-    "total": 2,
+    "total": 1.5,
     "tier": "M",
     "baseScopeSp": 1,
-    "uiAndSdkSp": 0.5,
+    "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0.5,
-    "rationale": "Product confirmed nearest-first on Find a Store (Dave, 22 Oct 2026). One shared distance-then-name compare replaces the Junction pin in getFilteredStores for every filter and serves the Closest store section. The Junction label on the result card was withdrawn by Product on 19 Nov 2026, so the 0.5 UI line is unused pending the developer (grill-log.md P1). Shared sf_results order changes on all 11 storefronts, so three locking tests are rewritten.",
+    "rationale": "PR 1821 (5c262cf7, merged 11 Nov 2026) removed the Junction pin and sorts every Find a Store filter by distance. The follow-up wires BS-3803#C4 (compareStoresByDistanceThenName, moved to BS-3803 by the developer on 3 Dec 2026) into getFilteredStores with the storefront locale, so equal distances sort A to Z. The Junction label was withdrawn and never built. Developer set 1.5 on 3 Dec 2026.",
     "referenceTickets": [
-      "BS-3431 (2.0 SP — logic for list page component display)",
-      "BS-3430 (1.0 SP — grid position for a list-page component)"
+      "BS-3430 (1.0 SP — grid position for a list-page component)",
+      "BS-3431 (2.0 SP — logic for list page component display)"
     ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-26T10:13:07.160+0000",
-    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 11,
-    "lastCommentId": "474682",
+    "issueUpdated": "2026-12-04T10:36+0000",
+    "parentEpicUpdated": "2026-12-04T15:52+0000",
+    "commentCount": 12,
+    "lastCommentId": "476914",
     "lastCommentAuthor": "Udana Rathnayaka",
-    "lastCommentUpdated": "2026-11-20T05:21:03.309+0000",
+    "lastCommentUpdated": "2026-12-04T10:36+0000",
+    "epicPrototypeUrls": [
+      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+    ],
+    "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "c34c73bd67e0",
       "description": null,
@@ -66,71 +73,32 @@
       "storyNotes": "f947edcffa17",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-27T05:07:21.416Z",
-    "lastCheckedAt": "2026-12-02T16:27:21.905Z",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NOTES_UPDATED",
-        "author": null,
-        "timestamp": "2026-12-02T06:31:41.715+0000",
-        "summary": "Story Notes were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      }
-    ],
-    "fieldsHashVersion": 2,
-    "epicPrototypeUrls": [
-      "https://bitmassive.github.io/mockups/online-booking-1.4.html",
-      "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-    ],
-    "pendingLive": {
-      "issueUpdated": "2026-12-02T06:31:41.715+0000",
-      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-      "commentCount": 11,
-      "lastCommentId": "474682",
-      "lastCommentAuthor": "Udana Rathnayaka",
-      "lastCommentUpdated": "2026-11-20T05:21:03.309+0000",
-      "epicPrototypeUrls": [
-        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
-        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-      ],
-      "fieldsHashVersion": 2,
-      "fieldsHash": {
-        "summary": "c34c73bd67e0",
-        "description": null,
-        "acceptanceCriteria": "119c6c768673",
-        "storyNotes": "6434c02eae58",
-        "epicFeatureDescriptions": "65055dff38be"
-      },
-      "lastSyncedAt": "2026-12-02T16:27:21.905Z",
-      "lastCheckedAt": "2026-12-02T16:27:21.905Z"
-    }
+    "lastSyncedAt": "2026-12-07T05:13:38.695Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.662Z",
+    "stale": false,
+    "pendingChanges": []
   },
   "siblingSync": {
     "stale": false,
     "pendingChanges": []
   },
   "prototypeSync": {
-    "stale": true,
-    "checkedAt": "2026-11-22T15:15:19.206Z",
-    "pendingChanges": [
-      {
-        "type": "PROTOTYPE_NOT_READ",
-        "timestamp": "2026-11-22T15:15:19.206Z",
-        "summary": "The epic links prototype v1.8, and this story has no design inventory for it. Run the design pass before trusting its field list.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "agent-tech-spec.md",
-          "jira-tech-analysis.md"
-        ]
-      }
-    ]
-  }
+    "stale": false,
+    "checkedAt": "2026-12-02T20:01:03.828Z",
+    "pendingChanges": []
+  },
+  "prototype": {
+    "url": "https://bitmassive.github.io/mockups/online-booking-1.8.html",
+    "version": "1.8",
+    "contentHash": "5b1cc6954a9d8be1",
+    "inventory": ".scratch/work/BS-3798/design-inventory-v1.8.md",
+    "ackedAt": "2026-12-02T20:01:03.828Z"
+  },
+  "consumes": [
+    {
+      "contract": "BS-3803#C4",
+      "hash": "8b2d1831bab6",
+      "ackedAt": "2026-12-02"
+    }
+  ]
 }

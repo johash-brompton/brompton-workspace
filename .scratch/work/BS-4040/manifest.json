@@ -103,16 +103,30 @@
     }
   ],
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-4042",
+        "contract": "C1",
+        "timestamp": "2026-12-07",
+        "summary": "BS-4042 now lists this story as a consumer of C1: The patched brace-expansion and minimatch versions in brompton-vsf/yarn.lock, and the pos….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-02T10:00:51.505+0000",
+    "issueUpdated": "2026-12-02T10:00+0000",
     "parentEpicUpdated": null,
     "commentCount": 1,
     "lastCommentId": "473957",
     "lastCommentAuthor": "Johash Perera",
-    "lastCommentUpdated": "2026-11-17T07:58:09.210+0000",
+    "lastCommentUpdated": "2026-11-17T07:58+0000",
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "9b8f7e70af0c",
@@ -121,8 +135,8 @@
       "storyNotes": "fb700720ea27",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-12-02T16:27:23.716Z",
-    "lastCheckedAt": "2026-12-02T16:27:21.972Z",
+    "lastSyncedAt": "2026-12-07T05:13:07.782Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.701Z",
     "stale": false,
     "pendingChanges": []
   },

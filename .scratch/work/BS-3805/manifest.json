@@ -53,12 +53,12 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-26T10:13:08.595+0000",
-    "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-    "commentCount": 3,
-    "lastCommentId": "475391",
-    "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-11-25T07:46:05.869+0000",
+    "issueUpdated": "2026-12-04T05:11+0000",
+    "parentEpicUpdated": "2026-12-04T15:52+0000",
+    "commentCount": 8,
+    "lastCommentId": "476880",
+    "lastCommentAuthor": "Asitha Navaratne",
+    "lastCommentUpdated": "2026-12-04T05:10+0000",
     "fieldsHash": {
       "summary": "9839bb1ea2e1",
       "description": null,
@@ -66,87 +66,44 @@
       "storyNotes": "6f3120891bdf",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-11-27T05:07:21.428Z",
-    "lastCheckedAt": "2026-12-02T16:27:21.935Z",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NEW_COMMENT",
-        "author": "Asitha Navaratne",
-        "timestamp": "2026-12-02T05:05:14.675+0000",
-        "summary": "New comment by Asitha Navaratne: Started work",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Asitha Navaratne",
-        "timestamp": "2026-12-02T06:16:11.920+0000",
-        "summary": "New comment by Asitha Navaratne: On hold until completion of https://brompton.atlassian.net/browse/BS-3803 and https://brompton.atlassian.net/browse/BS-3804",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NOTES_UPDATED",
-        "author": null,
-        "timestamp": "2026-12-02T08:17:02.068+0000",
-        "summary": "Story Notes were edited in Jira.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      }
-    ],
+    "lastSyncedAt": "2026-12-07T05:14:05.632Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.672Z",
+    "stale": false,
+    "pendingChanges": [],
     "fieldsHashVersion": 2,
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-    ],
-    "pendingLive": {
-      "issueUpdated": "2026-12-02T08:17:02.068+0000",
-      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
-      "commentCount": 5,
-      "lastCommentId": "476492",
-      "lastCommentAuthor": "Asitha Navaratne",
-      "lastCommentUpdated": "2026-12-02T06:16:11.920+0000",
-      "epicPrototypeUrls": [
-        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
-        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
-      ],
-      "fieldsHashVersion": 2,
-      "fieldsHash": {
-        "summary": "9839bb1ea2e1",
-        "description": null,
-        "acceptanceCriteria": "f6dfcf88f396",
-        "storyNotes": "81a0b8a40965",
-        "epicFeatureDescriptions": "65055dff38be"
-      },
-      "lastSyncedAt": "2026-12-02T16:27:21.935Z",
-      "lastCheckedAt": "2026-12-02T16:27:21.935Z"
-    }
+    ]
   },
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-1461",
+        "contract": "C1",
+        "timestamp": "2026-12-07",
+        "summary": "BS-1461 now lists this story as a consumer of C1: As soon as possible value in lang/de.js, fr.js, es.js, it.js, nl.js, ja.js, en.js, en-US.….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "consumes": [
     {
       "contract": "BS-3803#C3",
       "hash": "4d5419d19c82",
       "ackedAt": "2026-11-05"
+    },
+    {
+      "contract": "BS-3803#C5",
+      "hash": "82476817d674",
+      "ackedAt": "2026-12-07"
     }
   ],
   "prototypeSync": {
