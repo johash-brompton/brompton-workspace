@@ -63,7 +63,7 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-05T10:38:36.559Z",
-    "lastCheckedAt": "2026-12-02T16:27:21.943Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.674Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -104,15 +104,54 @@
           "agent-tech-spec.md",
           "implementation-plan.json"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T04:52+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy can we know if this can be done via Bloomreach, since we need this for the initial launch of Test Rides",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:36+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne I have completed my investigation: we are currently sending an event to Bloomreach Engage on a current test ride enquiry ...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:38+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne (screenshot attached)",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
       }
     ],
     "pendingLive": {
-      "issueUpdated": "2026-12-02T14:38:31.664+0000",
-      "parentEpicUpdated": "2026-11-04T08:48:22.575+0000",
+      "issueUpdated": "2026-12-02T14:38+0000",
+      "parentEpicUpdated": "2026-12-04T15:52+0000",
       "commentCount": 4,
       "lastCommentId": "476637",
       "lastCommentAuthor": "David Tidy",
-      "lastCommentUpdated": "2026-12-02T14:37:21.441+0000",
+      "lastCommentUpdated": "2026-12-02T14:38+0000",
       "epicPrototypeUrls": [
         "https://bitmassive.github.io/mockups/online-booking-1.4.html",
         "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -122,11 +161,11 @@
         "summary": "0fa4e0696a47",
         "description": null,
         "acceptanceCriteria": "2cf4e7a68bdd",
-        "storyNotes": "01410d5e6525",
+        "storyNotes": "86635792294c",
         "epicFeatureDescriptions": "65055dff38be"
       },
-      "lastSyncedAt": "2026-12-02T16:27:21.943Z",
-      "lastCheckedAt": "2026-12-02T16:27:21.943Z"
+      "lastSyncedAt": "2026-12-07T05:13:06.674Z",
+      "lastCheckedAt": "2026-12-07T05:13:06.674Z"
     }
   },
   "proposedAnswers": [
