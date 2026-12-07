@@ -214,10 +214,10 @@
       "expected": "The area sentence, four cards, a selected nearest shop, and a map framed on those pins.",
       "specRef": "agent-tech-spec.md QA smoke, item 1",
       "smoke": {
-        "status": "SKIPPED",
-        "url": "http://uk.localhost:3000/find-a-store/test-ride",
+        "status": "PASS",
+        "url": "https://uk-dev.brompton.com/find-a-store/test-ride",
         "localeKey": "GB",
-        "seen": "Allowing location needs the Geocoder to turn the position into an area, and the dev Maps key is not authorised for the Geocoding API (console: \"This API key is not authorized to use this service\"), so the device path cannot run locally on any host. Unit tests cover it."
+        "seen": "7 Dec 2026, dev, headless Microsoft Edge (Playwright) with geolocation really granted at a Manchester position (53.4808, -2.2426). The dev Maps key reverse-geocoded it: \"Showing locations near Atlas Chambers, 98 King St, Manchester M2 4WU, UK\", four cards nearest first (Ecom Stock UK 250.86 km selected), no page errors. Refused location kept \"London, UK\" with no message. A Paris position on the UK store moved to Paris and listed one French shop. Typed postcode M1 1AE in the browser pane also resolved (\"Newton St, Manchester M1 1AE, UK\"). Map framing after the move was not checked: the screenshot was taken before the tiles drew. Screenshot: screenshots/2026-12-07-dev-allow-location-manchester.png."
       },
       "verified": {
         "checked": false,
@@ -409,10 +409,10 @@
       "expected": "The typed result stays (grill D8).",
       "specRef": "agent-tech-spec.md QA smoke, item 2",
       "smoke": {
-        "status": "NOT_RUN",
-        "url": null,
-        "localeKey": null,
-        "seen": "The pane does not grant geolocation; covered by unit tests only."
+        "status": "PASS",
+        "url": "https://uk-dev.brompton.com/find-a-store/test-ride",
+        "localeKey": "GB",
+        "seen": "7 Dec 2026, dev, headless Edge with navigator.geolocation replaced by an init script that answers Manchester 8 seconds after the request. BN1 3FB typed and searched first showed Brighton; after the late Manchester answer the area still read \"Air St, Brighton and Hove, Brighton BN1 3FB, UK\"."
       },
       "verified": {
         "checked": false,
