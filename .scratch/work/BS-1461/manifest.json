@@ -4,20 +4,20 @@
   "title": "Add missing translations to VSF language file for find a store",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-1461",
   "ticketType": "STORY",
-  "workflowStage": "BLOCKED_ON_PO",
+  "workflowStage": "DONE",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
   "targetRepositories": [
     "brompton-vsf"
   ],
-  "verifiedCommit": "brompton-vsf origin/dev @ 5c262cf7",
+  "verifiedCommit": "brompton-vsf origin/dev @ bb8aa8d9",
   "requirementsSummary": {
-    "total": 7,
-    "green": 6,
-    "red": 1
+    "total": 8,
+    "green": 8,
+    "red": 0
   },
-  "openPoQuestionsCount": 3,
+  "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
   "wikiStowed": true,
   "implementationOrder": 1,
@@ -25,34 +25,35 @@
   "dependsOn": [],
   "umlLayer": "page-form",
   "jiraSync": {
-    "issueUpdated": "2026-11-12T09:46:50.919+00:00",
-    "parentEpicUpdated": "2026-11-03T09:18:49.349+00:00",
-    "commentCount": 11,
-    "lastCommentId": "473444",
-    "lastCommentAuthor": "Udana Rathnayaka",
-    "lastCommentUpdated": "2026-11-12T09:46:50.919+00:00",
+    "issueUpdated": "2026-12-01T10:05+0000",
+    "parentEpicUpdated": "2026-11-03T09:18+0000",
+    "commentCount": 14,
+    "lastCommentId": "476307",
+    "lastCommentAuthor": "David Tidy",
+    "lastCommentUpdated": "2026-12-01T10:05+0000",
+    "epicPrototypeUrls": [],
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "7ca385c060d0",
       "description": null,
       "acceptanceCriteria": "19dbcd7cbadc",
-      "storyNotes": "7167a554aa3e",
+      "storyNotes": "90b608ec7ef8",
       "epicFeatureDescriptions": "a019e5b9058b"
     },
-    "lastSyncedAt": "2026-11-12T10:42:05.924Z",
-    "lastCheckedAt": "2026-11-13T07:14:46.921Z",
+    "lastSyncedAt": "2026-12-07T05:53:46.968Z",
+    "lastCheckedAt": "2026-12-07T05:59:07.320Z",
     "stale": false,
     "pendingChanges": []
   },
-  "lastUpdated": "2026-11-13",
+  "lastUpdated": "2026-12-07",
   "devStoryPoints": {
-    "total": 2,
+    "total": 2.5,
     "tier": "M",
-    "baseScopeSp": 2,
+    "baseScopeSp": 2.5,
     "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "Working Fallback of 26 October 2026, amended after the 12 November 2026 QA defect. Six dictionary files, three display-only lookups (bike type, booking bike list, Store Type dropdown), and component tests. The store-type keys wait for David Tidy's reviewed wording. The leftover list is in agent-tech-spec.md section 5.",
+    "rationale": "Working Fallback of 26 October 2026, amended after the 12 November 2026 QA defect and David Tidy's workbook of 1 December 2026. Six dictionary files, three display-only lookups (bike type, booking bike list, Store Type dropdown), seven store-type keys, six corrected phrase values, the result-line {location} placeholder in nine files and two template lines, component tests, one placeholder test, and the page test for the result line that the 7 December 2026 senior review asked for (grill G6). The leftover list is in agent-tech-spec.md section 5.",
     "referenceTickets": [
       "BS-3430 (1.0 SP — grid position for a list-page component)",
       "BS-3431 (2.0 SP — logic for list page component display)"
@@ -65,7 +66,58 @@
     "agentTechSpec": ".scratch/work/BS-1461/agent-tech-spec.md",
     "prAndQaHandover": ".scratch/work/BS-1461/pr-and-qa-handover.md",
     "postmanCollection": null,
-    "implementationPlan": ".scratch/work/BS-1461/implementation-plan.json"
+    "implementationPlan": ".scratch/work/BS-1461/implementation-plan.json",
+    "grillLog": ".scratch/work/BS-1461/grill-log.md",
+    "decisionsFyi": ".scratch/work/BS-1461/decisions-fyi.md",
+    "manualTestChecklist": ".scratch/work/BS-1461/manual-test-checklist.json",
+    "reviewFindings": ".scratch/work/BS-1461/review-findings.md"
   },
-  "shippedTo": "dev @ 524ef2c5 (vsf #1810)"
+  "shippedTo": "dev @ 524ef2c5 (vsf #1810)",
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "AC1 to AC6: \"the copy is entirely in German\" (and French, Italian, Japanese, Dutch, Spanish)",
+      "built": "Labels with no line in the translation sheet stay English: Map, Grid, Store Details, the country list, the Bloomreach article under the map, and the marketing tick box (full list in agent-tech-spec.md section 5).",
+      "direction": "narrower",
+      "decidedBy": "Developer (Johash Perera), scope decision of 26 October 2026 (brief.md section 2.3 question 2)",
+      "decidedOn": "2026-10-26",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": {
+        "by": "Johash Perera",
+        "on": "2026-12-07",
+        "reason": "Developer accepts that labels with no line in the translation sheet stay English (Map, Grid, Store Details, country list, Bloomreach article, marketing tick box). Accepted in chat during /implement-ticket."
+      }
+    },
+    {
+      "id": "V2",
+      "ac": "AC1 to AC6: \"the copy is entirely in German\" (and French, Italian, Japanese, Dutch, Spanish)",
+      "built": "Brompton Bike Hire Dock in the Store Type dropdown, and Workshop and servicing and Test rides on the store details, stay English because David Tidy's workbook has no row for them.",
+      "direction": "narrower",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md G2",
+      "decidedOn": "2026-12-04",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": {
+        "by": "Johash Perera",
+        "on": "2026-12-07",
+        "reason": "Developer accepts that Brompton Bike Hire Dock, Workshop and servicing, and Test rides stay English: neither David Tidy's workbook nor the Google sheet (re-read 2026-12-07) has wording for them. Pushback facts are in agent-tech-spec.md section 5."
+      }
+    }
+  ],
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-12-07",
+    "blockerCount": 0
+  }
 }

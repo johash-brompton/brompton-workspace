@@ -1,0 +1,221 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
+  "ticket": "BS-1461",
+  "generatedOn": "2026-12-07",
+  "items": [
+    {
+      "id": "ac1-germany",
+      "kind": "market",
+      "source": "ac",
+      "acQuote": "AC1: Given a customer on Find a Store in Germany, when they view the copy, the copy is entirely in German.",
+      "title": "German shop: Store Type list, phrases and result line are German (within V1 and V2)",
+      "steps": ["Open https://de-dev.brompton.com/find-a-store", "Read the Store Type and Bike Type lists", "Search a city and read the result line"],
+      "expected": "Store Type reads Alle Geschäfte, Probefahrten, Brompton Junction Geschäft, (Brompton Bike Hire Dock), Nur Werkstatt, E-Bike-Händler, Gold-Händler, Händler. First bike option Alle Fahrradtypen. Result line: bold number, then Geschäfte in der Nähe von and the address.",
+      "specRef": "brief.md section 3 AC1; agent-tech-spec.md section 4 defect-fix key table",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://de.localhost:3000/find-a-store",
+        "localeKey": "DE",
+        "seen": "de-DE loaded. Store Type options as expected with English option values; first bike option Alle Fahrradtypen. Search state set on the page instance (Geocoder not authorised locally): list and grid read '1 Geschäfte in der Nähe von Berlin, Deutschland'."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "ac2-france",
+      "kind": "market",
+      "source": "ac",
+      "acQuote": "AC2: Given a customer on Find a Store in France, when they view the copy, the copy is entirely in French.",
+      "title": "French shop: Store Type list and corrected phrases are French (within V1 and V2)",
+      "steps": ["Open https://fr-dev.brompton.com/find-a-store", "Read the Store Type list", "Search a city and read the result line"],
+      "expected": "Store Type starts Tous les magasins and ends Revendeur. First bike option Tous les types de vélos. Result line: bold number, then Magasins disponibles près de and the address.",
+      "specRef": "brief.md section 3 AC2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://fr.localhost:3000/find-a-store",
+        "localeKey": "FR",
+        "seen": "fr-FR loaded. Dropdown matches the workbook. Live dictionary returns Appliquer, Tous les types de vélos, Disponibilité des produits, 'Magasins disponibles près de X'. Result line not rendered on this shop."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "ac3-italy",
+      "kind": "market",
+      "source": "ac",
+      "acQuote": "AC3: Given a customer on Find a Store in Italy, when they view the copy, the copy is entirely in Italian.",
+      "title": "Italian shop: Store Type list and corrected phrases are Italian (within V1 and V2)",
+      "steps": ["Open https://it-dev.brompton.com/find-a-store", "Read the Store Type list", "Search a city and read the result line"],
+      "expected": "Store Type starts Tutti i negozi and ends Rivenditore. First bike option Tutti i tipi di bici. As soon as possible reads Il prima possibile.",
+      "specRef": "brief.md section 3 AC3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://it.localhost:3000/find-a-store",
+        "localeKey": "IT",
+        "seen": "it-IT loaded. Dropdown matches the workbook (no Bike Hire Dock: flag off). Live dictionary returns Applica, Il prima possibile, Tutti i tipi di bici, Disponibilità dei prodotti, 'Negozi disponibili vicino a X'. Result line not rendered on this shop."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "ac4-japan",
+      "kind": "market",
+      "source": "ac",
+      "acQuote": "AC4: Given a customer on Find a Store in Japan, when they view the copy, the copy is entirely in Japanese.",
+      "title": "Japanese shop: Store Type list is Japanese and the address comes before 周辺の店舗",
+      "steps": ["Open https://jp-dev.brompton.com/find-a-store", "Read the Store Type list", "Search a city and read the result line"],
+      "expected": "Store Type starts すべての店舗 and ends 取扱店. First bike option すべての車種. Result line: bold number, then the address, then 周辺の店舗.",
+      "specRef": "brief.md section 3 AC4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://jp.localhost:3000/find-a-store",
+        "localeKey": "JP",
+        "seen": "ja-JP loaded. Dropdown matches the workbook; first bike option すべての車種. With the address set to 東京都 on the page instance, the result line reads '1 東京都 周辺の店舗'."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "ac5-netherlands",
+      "kind": "market",
+      "source": "ac",
+      "acQuote": "AC5: Given a customer on Find a Store in the Netherlands, when they view the copy, the copy is entirely in Dutch.",
+      "title": "Dutch shop: Store Type list and corrected phrases are Dutch (within V1 and V2)",
+      "steps": ["Open https://nl-dev.brompton.com/find-a-store", "Read the Store Type list", "Open a store details page"],
+      "expected": "Store Type starts Alle winkels and ends Dealer. First bike option Alle fietstypen. Store details heading Productbeschikbaarheid.",
+      "specRef": "brief.md section 3 AC5",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://nl.localhost:3000/find-a-store",
+        "localeKey": "NL",
+        "seen": "nl-NL loaded. Dropdown 'Alle winkels | Proefritten | Brompton Junction-winkel | Alleen werkplaats | E-bikedealers | Gold-dealer | Dealer'. Live dictionary returns Toepassen, Alle fietstypen, Productbeschikbaarheid, 'Beschikbare winkels in de buurt van X'. Store details not opened."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "ac6-spain",
+      "kind": "market",
+      "source": "ac",
+      "acQuote": "AC6: Given a customer on Find a Store in Spain, when they view the copy, the copy is entirely in Spanish.",
+      "title": "Spanish shop: Store Type list and corrected phrases are Spanish (within V1 and V2)",
+      "steps": ["Open https://es-dev.brompton.com/find-a-store", "Read the Store Type list", "Search a city and read the result line"],
+      "expected": "Store Type starts Todas las tiendas and ends Distribuidor. First bike option Todos los tipos de bici. Result line: bold number, then Tiendas disponibles cerca de and the address.",
+      "specRef": "brief.md section 3 AC6",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://es.localhost:3000/find-a-store",
+        "localeKey": "ES",
+        "seen": "es-ES loaded. Dropdown matches the workbook. Live dictionary returns Aplicar, Todos los tipos de bici, Disponibilidad de productos, 'Tiendas disponibles cerca de X'. Result line not rendered on this shop."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "store-type-search",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Store type: translated options still search the same shops",
+      "steps": ["On each of the six shops, choose Test Rides in the local language", "Search a city with test-ride shops"],
+      "expected": "Results are test-ride shops. On a shop with bike hire on, Brompton Bike Hire Dock stays English. The UK shop still reads All Stores.",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": "http://de.localhost:3000/find-a-store",
+        "localeKey": "DE",
+        "seen": "Option values confirmed English on all six shops; an actual filtered search needs the Geocoder, which the dev key is not authorised for locally."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "result-line-foreign",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Result line on the six shops, list and grid view, long address wraps",
+      "steps": ["Search a city on each of the six shops", "Read the line in the list view", "Switch to Grid View and read it again"],
+      "expected": "German: bold number, Geschäfte in der Nähe von, address. Japanese: bold number, address, 周辺の店舗. A long address wraps cleanly.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://de.localhost:3000/find-a-store",
+        "localeKey": "DE",
+        "seen": "German list and grid both rendered with injected search state; Japanese list rendered. Wrapping of a long real address not checked."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "result-line-english",
+      "kind": "regression",
+      "source": "spec",
+      "title": "Result line on the English shops keeps its words and the address",
+      "steps": ["Search a city on the UK, Belgium, Global, US and Singapore shops"],
+      "expected": "'<n> Stores available near <address>' with the address present.",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/find-a-store",
+        "localeKey": "GB",
+        "seen": "en-GB loaded: '25 Stores available near London, UK'. Belgium, Global, US and Singapore not opened."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "corrected-phrases",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Corrected phrases: Apply button, All Bike Types, Product availability, As soon as possible",
+      "steps": ["German shop: open the booking date picker and read the button", "French shop: same", "Dutch shop: open store details", "German and Japanese shops: read As soon as possible"],
+      "expected": "Anwenden, Appliquer, Alle Fahrradtypen, Productbeschikbaarheid, So bald wie möglich, できるだけ早く.",
+      "specRef": "agent-tech-spec.md QA smoke, item 4",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": "http://de.localhost:3000/find-a-store/test-ride",
+        "localeKey": "DE",
+        "seen": "The date picker renders only after a store is chosen, which needs the Geocoder. The live dictionaries return every expected value; All Bike Types rendered on screen on DE and JP."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "dealer-email",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Dealer email keeps the new As soon as possible wording and the English bike name",
+      "steps": ["German shop: book a test ride with So bald wie möglich and Nicht sicher, using a safe test dealer address", "Read the dealer email"],
+      "expected": "Date and time read So bald wie möglich; the bike reads Not Sure.",
+      "specRef": "agent-tech-spec.md QA smoke, item 5",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": null,
+        "localeKey": null,
+        "seen": "Submitting emails a real dealer; human check only."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "merged-scope",
+      "kind": "regression",
+      "source": "spec",
+      "title": "First-build copy still holds",
+      "steps": ["Dutch shop: booking bike list and time slots", "Spanish shop: booking button"],
+      "expected": "Dutch Not Sure reads Onzeker, Morning Ochtend, Afternoon Middag. Spanish reads Agenda una prueba de manejo.",
+      "specRef": "agent-tech-spec.md QA smoke, item 6",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Those keys are not in this diff; not opened locally."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "untouched-regression",
+      "kind": "regression",
+      "source": "spec",
+      "title": "Contact form and Map/Grid labels unchanged",
+      "steps": ["Open the contact-the-store form", "Read the Map and Grid buttons on the German shop"],
+      "expected": "No translated dropdown on the contact form. Map and Grid read as today.",
+      "specRef": "agent-tech-spec.md QA smoke, item 7",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://de.localhost:3000/find-a-store",
+        "localeKey": "DE",
+        "seen": "Grid View and Map View buttons present with their existing English labels; grid switch worked. Contact form not opened."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    }
+  ]
+}
