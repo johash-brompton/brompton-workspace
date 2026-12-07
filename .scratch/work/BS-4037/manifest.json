@@ -124,7 +124,7 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-12-01T06:40:22.870Z",
-    "lastCheckedAt": "2026-12-02T16:27:21.966Z",
+    "lastCheckedAt": "2026-12-07T05:13:06.697Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -139,15 +139,28 @@
           "implementation-plan.json",
           "po-questions.md"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-12-01T11:07+0000",
+        "summary": "New comment by Johash Perera: PR raised against dev. [BS-4037] - upgrade elliptic, pbkdf2, cipher-base and sha.js under crypto-browserify (PR #1835) https://github.com/B...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
       }
     ],
     "pendingLive": {
-      "issueUpdated": "2026-12-02T07:46:42.345+0000",
+      "issueUpdated": "2026-12-02T07:46+0000",
       "parentEpicUpdated": null,
       "commentCount": 2,
       "lastCommentId": "476331",
       "lastCommentAuthor": "Johash Perera",
-      "lastCommentUpdated": "2026-12-01T11:07:46.327+0000",
+      "lastCommentUpdated": "2026-12-01T11:07+0000",
       "fieldsHashVersion": 2,
       "fieldsHash": {
         "summary": "708aa7672b9b",
@@ -156,13 +169,31 @@
         "storyNotes": "552f8d0a76e3",
         "epicFeatureDescriptions": null
       },
-      "lastSyncedAt": "2026-12-02T16:27:21.966Z",
-      "lastCheckedAt": "2026-12-02T16:27:21.966Z"
+      "lastSyncedAt": "2026-12-07T05:13:06.697Z",
+      "lastCheckedAt": "2026-12-07T05:13:06.697Z"
     }
   },
   "seniorReview": {
     "verdict": "PASSED",
     "reviewedAt": "2026-12-01",
     "blockerCount": 0
+  },
+  "siblingSync": {
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-4042",
+        "contract": "C1",
+        "timestamp": "2026-12-07",
+        "summary": "BS-4042 now lists this story as a consumer of C1: The patched brace-expansion and minimatch versions in brompton-vsf/yarn.lock, and the pos….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   }
 }

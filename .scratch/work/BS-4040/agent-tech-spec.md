@@ -149,7 +149,7 @@ The header flag, the one sharp-processed image on every page:
 
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
-| C1 | The patched sharp and node-forge versions in `brompton-vsf/yarn.lock` and the sharp pin in `brompton-vsf/package.json` `resolutions` | BS-4038, BS-4055 | After BS-4040 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `resolutions.sharp` at 0.35.6 or later and resolves node-forge at 1.4.4 or later, each with one lock entry, and keeps the `@img/sharp-linux-x64` and `@img/sharp-libvips-linux-x64` entries. A branch that settles a lock conflict by taking its own side brings back the P1 findings in the dep:sharp and dep:node-forge fix units, or leaves the Linux image without a sharp binary. Whoever merges second reruns `yarn install` and checks those versions. |
+| C1 | The patched sharp and node-forge versions in `brompton-vsf/yarn.lock` and the sharp pin in `brompton-vsf/package.json` `resolutions` | BS-4038, BS-4055, BS-4042 | After BS-4040 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `resolutions.sharp` at 0.35.6 or later and resolves node-forge at 1.4.4 or later, each with one lock entry, and keeps the `@img/sharp-linux-x64` and `@img/sharp-libvips-linux-x64` entries. A branch that settles a lock conflict by taking its own side brings back the P1 findings in the dep:sharp and dep:node-forge fix units, or leaves the Linux image without a sharp binary. Whoever merges second reruns `yarn install` and checks those versions. |
 
 ---
 
