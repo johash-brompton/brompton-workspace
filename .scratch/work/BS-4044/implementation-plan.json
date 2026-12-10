@@ -1,0 +1,519 @@
+{
+  "version": 2,
+  "ticketId": "BS-4044",
+  "title": "Upgrade compression and tmp in the brompton-vsf lockfile",
+  "summary": "The Nuxt server compresses every page with compression 1.7.4, and two old tmp copies sit under external-editor and @lhci/cli. Deleting three lock entries and adding one global tmp pin makes Yarn install compression 1.8.2 and one tmp 0.2.7, so the scan clears both fix units and pages stay gzip-compressed.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ 4ba14bd7",
+  "estimate": {
+    "total": 2.0,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "server-compresses-every-page",
+      "title": "Nuxt server compresses every page with compression",
+      "outcome": "Under nuxt start, the Nuxt server and its command line load compression for every response, and version 1.7.4 leaks memory when a client closes early.",
+      "order": 1,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "compression has three requesters in yarn.lock, all asking for ^1.7.4, which allows 1.8.2. nuxt.config.js sets no render.compressor or compress option, so the middleware is on. Whether a proxy absorbs an early client close was not traced, so Severity stays MEDIUM.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "compression entry at line 5439; requesters at lines 2347, 2462 and 2606."
+          },
+          {
+            "path": "nuxt.config.js",
+            "change": "unchanged",
+            "detail": "No render.compressor or compress setting."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "current-lock-entries",
+            "kind": "verified",
+            "language": "text",
+            "title": "Current compression and tmp lock entries",
+            "code": "5439  compression, range ^1.7.4:    version \"1.7.4\"\n13995 tmp, range ^0.0.33:           version \"0.0.33\"\n14002 tmp, range ^0.1.0:            version \"0.1.0\"",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d4-severity",
+            "status": "settled",
+            "summary": "Severity MEDIUM, Priority Must as Jira records it, estimate 2 SP calibrated by this analysis."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "GHSA-vc2v-76pw-4v95: memory leak on early response close, fixed in compression 1.8.2.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 1 and 3."
+          },
+          {
+            "section": "6",
+            "note": "Shared callers."
+          }
+        ]
+      }
+    },
+    {
+      "id": "tmp-parents-cap-range",
+      "title": "external-editor and @lhci/cli cap tmp below the fix",
+      "outcome": "external-editor asks for tmp ^0.0.33 and @lhci/cli for ^0.1.0, so a lock refresh cannot reach a fixed version and one global pin has to cover both.",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Yarn 1 rewrites a parent range only through resolutions. package.json already holds bare-name pins (braces, elliptic, micromatch), so a tmp pin follows an existing style. The line goes under babel-plugin-polyfill-regenerator at line 106, away from the lines BS-4038, BS-4040 and BS-4042 edit.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "modify",
+            "detail": "Add the tmp pin under line 106 of resolutions."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "current-resolutions",
+            "kind": "verified",
+            "language": "json",
+            "title": "Current resolutions block in package.json",
+            "code": "\"resolutions\": {\n    ...\n    \"babel-plugin-polyfill-regenerator\": \"^0.5.3\",\n    \"webpack-dev-middleware\": \"^5.3.4\",\n    \"webpack-bundle-analyzer/ws\": \"7.5.10\",\n    \"braces\": \"3.0.3\",\n    \"elliptic\": \"6.5.7\",\n    \"body-parser\": \"1.20.3\",\n    \"axios\": \"0.28.0\",\n    \"micromatch\": \"4.0.8\"\n  },",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-4044#C1: later changes to brompton-vsf yarn.lock and package.json keep compression at 1.8.2 or later, tmp at 0.2.7 or later with one lock entry, and \"tmp\": \"0.2.7\" in resolutions (consumers BS-4037, BS-4038, BS-4040, BS-4042, BS-4043)."
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d1-tmp-both-copies",
+            "status": "settled",
+            "summary": "Fix both tmp copies at 0.2.7 with one global pin and refresh compression to 1.8.2 by deleting its lock entry (V1)."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "GHSA-ph9p-34f9-6g65 and GHSA-52f5-9888-hmc6 apply to both copies; GHSA-7c78-jf6q-g5cm applies to 0.2.6.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 2 and 4."
+          },
+          {
+            "section": "4",
+            "note": "package.json Modify row and contract C1."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lock-entries-rewritten",
+      "title": "Three lock entries are deleted and rewritten by yarn install",
+      "outcome": "Yarn writes compression 1.8.2 and one tmp 0.2.7 entry for both old ranges, adds negotiator and on-headers entries and drops os-tmpdir.",
+      "order": 3,
+      "category": "application",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "BS-4037 and four sibling stories move the same lockfile, so the worktree is cut after BS-4037 merges and every line is re-read first. A second on-headers entry at 1.1.0 appears while on-headers 1.0.2 stays for the Nuxt server and stays flagged in its own fix unit.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Delete compression (line 5439) and tmp (lines 13995 and 14002), then run yarn install."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1",
+          "BS-4043#C1"
+        ],
+        "dependencies": [
+          "BS-4037 merged to dev",
+          "registry.yarnpkg.com"
+        ],
+        "decisions": [
+          {
+            "id": "d3-merge-order",
+            "status": "settled",
+            "summary": "The branch is cut from dev after BS-4037 merges, and BS-4044 provides contract C1 to its five sibling stories."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "Closes the compression finding and two tmp findings; the on-headers 1.0.2 finding is outside this ticket.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 5, 6 and 10."
+          },
+          {
+            "section": "5",
+            "note": "Blockers table."
+          }
+        ]
+      }
+    },
+    {
+      "id": "gates-and-gzip-check",
+      "title": "Seven gates prove the lock and that pages stay compressed (gzip and Brotli)",
+      "outcome": "Lock diff, build, Jest, lint, re-scan and local nuxt start requests show the fixes landed, a gzip-only client still gets Content-Encoding: gzip, and a Brotli-capable client gets Content-Encoding: br with a readable body.",
+      "order": 4,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "CI installs without a frozen lockfile, so only the local gates prove the committed lock. Jest never loads compression, so the gzip and Brotli requests are the only checks that exercise it.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d2-seven-gates",
+            "status": "settled",
+            "summary": "Seven gates, including local nuxt start checks that a gzip-only client gets Content-Encoding: gzip and a Brotli-capable client gets br."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "sec-baseline scan --target brompton-vsf",
+            "scenario": "Scan of the worktree after the change",
+            "oracle": "Every dep:compression and dep:tmp finding is fixed (AC1, V1)."
+          },
+          {
+            "specFile": "yarn.lock diff review",
+            "scenario": "git diff yarn.lock after yarn install",
+            "oracle": "One tmp entry at 0.2.7 carries both headers and compression is 1.8.2 (AC1, V1)."
+          },
+          {
+            "specFile": "yarn build, yarn test, yarn lint",
+            "scenario": "Run on Node 22 in the worktree before and after the change",
+            "oracle": "Build passes with no new warnings; Jest pass count and lint result equal the baseline (AC2)."
+          },
+          {
+            "specFile": "curl against yarn start",
+            "scenario": "GET / with Accept-Encoding: gzip, then with Accept-Encoding: gzip, deflate, br, on the baseline and on the built worktree",
+            "oracle": "The gzip request returns Content-Encoding: gzip and a body that gzip -dc turns into HTML. The Brotli request returns gzip on the baseline and br on the change, and a Brotli decoder turns the body into HTML (AC2, grill D2, blast-radius audit)."
+          }
+        ],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates and QA smoke."
+          }
+        ]
+      }
+    },
+    {
+      "id": "rescan-shows-fixed",
+      "title": "Next scan lists compression and tmp as fixed",
+      "outcome": "The re-scan of the worktree shows the dep:compression and dep:tmp fix units fixed, so AC1 is met for both tmp copies and the newer advisory.",
+      "order": 5,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The on-headers 1.0.2 finding may remain, because it belongs to another fix unit.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "1",
+            "note": "Executive summary and V1."
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "compress-to-lock",
+      "from": "server-compresses-every-page",
+      "to": "lock-entries-rewritten",
+      "label": "refresh needs no pin",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "tmp-to-lock",
+      "from": "tmp-parents-cap-range",
+      "to": "lock-entries-rewritten",
+      "label": "one pin rewrites both ranges",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "lock-to-gates",
+      "from": "lock-entries-rewritten",
+      "to": "gates-and-gzip-check",
+      "label": "gates compare with baseline",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "gates-to-scan",
+      "from": "gates-and-gzip-check",
+      "to": "rescan-shows-fixed",
+      "label": "scan confirms the fix units",
+      "roles": [
+        "overview",
+        "qa",
+        "product"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-baseline-worktree",
+      "number": 1,
+      "title": "Cut the worktree and record the baseline",
+      "outcome": "A separate worktree from dev after BS-4037 merges holds baseline results for build, Jest and lint.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "server-compresses-every-page",
+        "gates-and-gzip-check"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Nothing is committed by the agent. The baseline gives the pass count and warnings that gates 3 to 5 compare with.",
+        "files": [],
+        "snippets": [
+          {
+            "id": "worktree-baseline",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Worktree and baseline run",
+            "code": "# from the brompton-vsf clone; the agent creates the branch and commits nothing\ngit fetch --all --prune\ngit worktree add ../brompton-vsf-bs4044 -b feature/BS-4044-compression-tmp-upgrade origin/dev\ncd ../brompton-vsf-bs4044\nyarn install            # baseline install on untouched origin/dev\nyarn build && yarn test # baseline: record warnings and the Jest pass count",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [
+          "BS-4037 merged to dev"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Worktree commands."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-pin-and-lock",
+      "number": 2,
+      "title": "Add the tmp pin and delete three lock entries",
+      "outcome": "package.json gains one resolutions line and yarn install rewrites compression and tmp at 1.8.2 and 0.2.7.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "tmp-parents-cap-range",
+        "lock-entries-rewritten"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The pin goes under babel-plugin-polyfill-regenerator, not after micromatch, to avoid a hunk conflict with the sibling stories.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "modify",
+            "detail": "One resolutions line under line 106."
+          },
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Three entries deleted and rewritten by yarn install."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "lock-change-steps",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Pin line and lock entries to delete",
+            "code": "# 1. package.json: add \"tmp\": \"0.2.7\" directly under \"babel-plugin-polyfill-regenerator\"\n# 2. delete these three yarn.lock entries (header line plus its indented block), re-read their lines on the rebased base:\n#    compression, range ^1.7.4        (:5439-5450)\n#    tmp, range ^0.0.33               (:13995-14000)\n#    tmp, range ^0.1.0                (:14002-14007)\nyarn install\ngit diff --stat\ngit diff yarn.lock",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [
+          "BS-4044#C1: later changes to brompton-vsf yarn.lock and package.json keep compression at 1.8.2 or later, tmp at 0.2.7 or later with one lock entry, and \"tmp\": \"0.2.7\" in resolutions (consumers BS-4037, BS-4038, BS-4040, BS-4042, BS-4043).",
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1",
+          "BS-4043#C1"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach and commands."
+          },
+          {
+            "section": "4",
+            "note": "Modify rows and contract C1."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-run-gates",
+      "number": 3,
+      "title": "Run the lock diff, build, Jest, lint, scan, gzip and Brotli gates",
+      "outcome": "All seven gates pass in the worktree, including gzip and Brotli responses from nuxt start, before the developer opens the pull request.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "gates-and-gzip-check",
+        "rescan-shows-fixed"
+      ],
+      "roles": [
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Any gate failure stops the work before a PR exists. The agent commits nothing.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d2-seven-gates",
+            "status": "settled",
+            "summary": "Seven gates, including local nuxt start checks that a gzip-only client gets Content-Encoding: gzip and a Brotli-capable client gets br."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "curl against yarn start",
+            "scenario": "GET / with Accept-Encoding: gzip, then with Accept-Encoding: gzip, deflate, br",
+            "oracle": "gzip for the gzip request, br for the Brotli request on the change, and a body that decompresses to HTML in both cases."
+          }
+        ],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates 2 to 7."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-tell-devops-and-rebase",
+      "number": 4,
+      "title": "Tell DevOps and recheck contracts after sibling merges",
+      "outcome": "DevOps hears about the yarn.lock change when the PR opens, and whoever merges second reruns yarn install and checks the contract versions.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "lock-entries-rewritten"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "yarn.lock is a shared path under the provisional ownership map and every package stays on registry.yarnpkg.com, so DevOps is told, not asked.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "BS-4044#C1: later changes to brompton-vsf yarn.lock and package.json keep compression at 1.8.2 or later, tmp at 0.2.7 or later with one lock entry, and \"tmp\": \"0.2.7\" in resolutions (consumers BS-4037, BS-4038, BS-4040, BS-4042, BS-4043).",
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1",
+          "BS-4043#C1"
+        ],
+        "dependencies": [
+          "Sibling stories merged"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one start process, so the change is the same in every market.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "7",
+            "note": "DevOps row."
+          },
+          {
+            "section": "5",
+            "note": "Blockers table."
+          }
+        ]
+      }
+    }
+  ]
+}

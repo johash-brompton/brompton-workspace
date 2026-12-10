@@ -1,0 +1,641 @@
+{
+  "version": 2,
+  "ticketId": "BS-4043",
+  "title": "Upgrade svgo and launch-editor under nuxt",
+  "summary": "Deleting five yarn.lock entries lets yarn install move svgo to 2.8.4 and 3.3.5, launch-editor and its middleware to 2.14.2, and shell-quote to 1.12.0 with no pin, closing the scan units while the build, server start and dev server behave as before.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ 4ba14bd7",
+  "estimate": {
+    "total": 2.5,
+    "tier": "M"
+  },
+  "runtimeNodes": [
+    {
+      "id": "shopper-loads-storefront-page",
+      "title": "Shopper opens a storefront page",
+      "outcome": "Customers load pages built by one nuxt build and served by one server, and nothing about those pages is meant to change after the upgrade.",
+      "order": 1,
+      "category": "customer",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "The upgraded libraries never run for a customer request. svgo runs during the build and launch-editor's route is mounted only in the dev server.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "6",
+            "note": "Blast radius"
+          }
+        ]
+      }
+    },
+    {
+      "id": "build-runs-svgo-in-css",
+      "title": "The nuxt build optimises inline SVG through svgo",
+      "outcome": "nuxt build runs cssnano through postcss-svgo, which calls svgo.optimize once per CSS file. Both svgo copies run because extractCSS is set, and the refresh moves them to 2.8.4 and 3.3.5.",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "svgo 2.8.4 and 3.3.5 swap the xml parser to sax and harden script removal. postcss-svgo only calls optimize, so the emitted stylesheets should not change, and the CSS diff gate checks it.",
+        "files": [
+          {
+            "path": "nuxt.config.js",
+            "change": "unchanged",
+            "detail": "Lines 305-312 set extractCSS, which runs both cssnano steps."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-4043#C1"
+        ],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d1-both-svgo-copies",
+            "status": "settled",
+            "summary": "Both svgo copies, 2.8.4 and 3.3.5, are refreshed with no pin (V1)."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "gate 7c (manual)",
+            "scenario": "Compare baseline and branch client CSS under .nuxt/dist/client/.",
+            "oracle": "No difference, or each difference is explained."
+          }
+        ],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "svgo runs only in the build"
+          },
+          {
+            "section": "9",
+            "note": "CSS diff gate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "server-loads-launch-editor-middleware",
+      "title": "Nuxt server loads launch-editor-middleware at start",
+      "outcome": "@nuxt/server requires launch-editor-middleware when its server file loads, in production too, and mounts the editor route only when debug is true.",
+      "order": 3,
+      "category": "application",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "nuxt.config.js sets debug to NODE_ENV not equal to production, so a plain nuxt start without NODE_ENV also mounts /__open-in-editor. The production boot gate sets NODE_ENV=production.",
+        "files": [
+          {
+            "path": "node_modules/@nuxt/server/dist/server.js",
+            "change": "unchanged",
+            "detail": "Line 11 requires the middleware; lines 495-501 mount the route in the debug branch."
+          },
+          {
+            "path": "nuxt.config.js",
+            "change": "unchanged",
+            "detail": "Line 285 sets debug from NODE_ENV."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "server-js-editor-route",
+            "kind": "verified",
+            "language": "javascript",
+            "title": "Where the editor route is mounted",
+            "code": "// brompton-vsf/node_modules/@nuxt/server/dist/server.js (local copy)\nconst launchMiddleware = require('launch-editor-middleware');          // :11, runs at server load, also in production\n...\nif (this.options.debug) {                                              // :495, inside the dev branch\n  this.useMiddleware({ path: \"__open-in-editor\", handler: launchMiddleware(this.options.editor) });\n}",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d6-refresh-middleware",
+            "status": "settled",
+            "summary": "launch-editor-middleware is refreshed too, so the lock enforces the launch-editor floor (V4)."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "gate 7a (manual)",
+            "scenario": "yarn start with NODE_ENV=production, then request the home page and a product page.",
+            "oracle": "No module-load error and status 200 on both."
+          }
+        ],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "launch-editor loaded in production, route dev only"
+          },
+          {
+            "section": "4",
+            "note": "Server file excerpt"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dev-server-runs-concurrently",
+      "title": "Developer runs yarn dev and opens a file from the error overlay",
+      "outcome": "yarn dev starts nuxt and middleware.js through concurrently, and the overlay calls /__open-in-editor, which launch-editor 2.14.2 answers using shell-quote 1.12.0.",
+      "order": 4,
+      "category": "interface",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "concurrently calls shell-quote.quote only when extra arguments are passed, which yarn dev never does, so the gate has to call the editor route with LAUNCH_EDITOR set, once for an existing file and once for a missing one, to exercise shell-quote.",
+        "files": [
+          {
+            "path": "package.json",
+            "change": "unchanged",
+            "detail": "Line 16 defines the dev script; no change."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d3-shell-quote-forced",
+            "status": "settled",
+            "summary": "shell-quote moves 1.8.1 to 1.12.0 as a forced side effect (V3)."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "gate 7b (manual)",
+            "scenario": "yarn dev, then /__open-in-editor?file=nuxt.config.js with LAUNCH_EDITOR set, then a path that does not exist.",
+            "oracle": "Both processes start; the first call answers; the missing file returns an error response and no crash."
+          }
+        ],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "LAUNCH_EDITOR is set on the command line for the gate only and is not added to any config file.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Dev boot gate"
+          },
+          {
+            "section": "2",
+            "note": "shell-quote shared entry"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lock-refresh-writes-versions",
+      "title": "Five lock entries are deleted and yarn install rewrites them",
+      "outcome": "Deleting the two svgo entries, launch-editor, launch-editor-middleware and shell-quote lets yarn install resolve 2.8.4, 3.3.5, 2.14.2, 2.14.2 and 1.12.0, adding sax and a second picocolors entry.",
+      "order": 5,
+      "category": "application",
+      "status": "depends_on",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Every parent range already allows the fixed version, so no pin and no package.json change is needed. Expected lock diff: svgo (two), sax 1.6.1 added, @trysound/sax removed, launch-editor, launch-editor-middleware, shell-quote, and picocolors 1.1.1 beside 1.0.0. Any other moved package halts the work.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Delete the five entries and let yarn install rewrite them; keep every sibling contract version."
+          },
+          {
+            "path": "package.json",
+            "change": "unchanged",
+            "detail": "No pin and no resolutions change."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "worktree-and-change",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Worktree, baseline and the change",
+            "code": "# from the brompton-vsf clone, once BS-4037 is on dev; the agent creates the branch and commits nothing\ngit fetch --all --prune\ngit worktree add ../brompton-vsf-bs4043 -b feature/BS-4043-svgo-launch-editor-upgrade origin/dev\ncd ../brompton-vsf-bs4043\nyarn install && yarn build && yarn test && yarn lint     # baseline: build warnings, Jest count, lint\ncp -r .nuxt/dist/client/ ../bs4043-css-before            # keep the emitted client files for the CSS diff\n\n# the change: delete these five yarn.lock entries (header line plus its indented block)\n#   svgo@^2.7.0                              (:13762 @ 4ba14bd7)\n#   svgo@^3.2.0                              (:13775)\n#   launch-editor@^2.6.1                     (:9696)\n#   launch-editor-middleware@^2.6.1          (:9689)\n#   shell-quote@^1.7.3, shell-quote@^1.8.1   (:13151)\nyarn install\ngit diff --stat\ngit diff yarn.lock                                        # gate 2: only the names in section 2 point 7\nyarn install --frozen-lockfile                            # gate: the lock is consistent",
+            "sourceSection": "3"
+          },
+          {
+            "id": "lock-entries-before",
+            "kind": "verified",
+            "language": "text",
+            "title": "Current lock entries at 4ba14bd7",
+            "code": "2613   @nuxt/server 2.17.3:        launch-editor-middleware \"^2.6.1\"\n5476   concurrently 7.6.0:         shell-quote \"^1.7.3\"\n9689   launch-editor-middleware (key ^2.6.1):  version \"2.6.1\"   -> launch-editor \"^2.6.1\"   (:9694)\n9696   launch-editor (key ^2.6.1):             version \"2.6.1\"   -> picocolors \"^1.0.0\", shell-quote \"^1.8.1\"\n11245  picocolors (key ^1.0.0):                version \"1.0.0\"\n12020  postcss-svgo 5.1.0:         svgo \"^2.7.0\"\n12028  postcss-svgo 6.0.2:         svgo \"^3.2.0\"\n13151  shell-quote (keys ^1.7.3, ^1.8.1):      version \"1.8.1\"\n13762  svgo (key ^2.7.0):                      version \"2.8.0\"   -> \"@trysound/sax\" \"0.2.0\"\n13775  svgo (key ^3.2.0):                      version \"3.2.0\"   -> \"@trysound/sax\" \"0.2.0\"",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [
+          "BS-4043#C1",
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1"
+        ],
+        "dependencies": [
+          "BS-4037 merged to dev (PR #1835, open)"
+        ],
+        "decisions": [
+          {
+            "id": "d4-merge-order",
+            "status": "settled",
+            "summary": "The branch is cut from dev after BS-4037 merges; no forced order among siblings."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "Packages come from registry.yarnpkg.com, the host the lockfile already uses.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach and commands"
+          },
+          {
+            "section": "4",
+            "note": "Lock row and entries"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registry-serves-new-packages",
+      "title": "registry.yarnpkg.com serves the refreshed packages",
+      "outcome": "The registry returns svgo, launch-editor, launch-editor-middleware, shell-quote, sax and picocolors, none with an install script, and DevOps is told because yarn.lock is a shared path.",
+      "order": 6,
+      "category": "external",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "None of the four target packages declares an install, preinstall or postinstall script, and their engines sit below the repository's Node 22. DevOps is told when the PR opens and does not approve first.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "DevOps informed when the PR opens"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "No install scripts"
+          },
+          {
+            "section": "5",
+            "note": "DevOps row"
+          }
+        ]
+      }
+    },
+    {
+      "id": "customers-see-no-change",
+      "title": "Storefront builds and behaves as before",
+      "outcome": "The build, the production start, the dev server and the storefront pages work as before, and the next scan lists the svgo, launch-editor and shell-quote units as fixed.",
+      "order": 7,
+      "category": "result",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "product"
+      ],
+      "evidence": {
+        "narrative": "Nothing customer-visible is meant to change. Product gets a note on the three accepted differences and the middleware refresh through decisions-fyi.md.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d5-severity-estimate",
+            "status": "settled",
+            "summary": "Severity MEDIUM, priority Must as Jira records it, estimate 2.5 SP."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "1",
+            "note": "One-sentence outcome"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gates-prove-scan-and-boot",
+      "title": "Gates prove the lock, the scan and the boots",
+      "outcome": "Frozen-lockfile install, build, Jest, lint, re-scan, production boot, dev boot, CSS diff and a browser pass give the evidence, because no unit test can fail on a lockfile change.",
+      "order": 8,
+      "category": "verification",
+      "status": "ready",
+      "roles": [
+        "overview",
+        "qa",
+        "developer"
+      ],
+      "evidence": {
+        "narrative": "A baseline of build warnings, Jest count and client CSS is taken on untouched dev first. The Opus review added the frozen-lockfile gate and the LAUNCH_EDITOR dev-boot call.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "BS-4043#C1",
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "yarn.lock (gates 2 to 7)",
+            "scenario": "Lock diff, frozen install, build, Jest, lint, re-scan, boots, CSS diff, browser pass.",
+            "oracle": "Each gate in section 9 passes as stated; AC1 and AC2 hold."
+          }
+        ],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates and QA smoke"
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "e-shopper-to-build",
+      "from": "shopper-loads-storefront-page",
+      "to": "build-runs-svgo-in-css",
+      "label": "Pages ship CSS the build produced",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "e-build-to-server",
+      "from": "build-runs-svgo-in-css",
+      "to": "server-loads-launch-editor-middleware",
+      "label": "Built output is started by nuxt start",
+      "roles": [
+        "overview",
+        "developer"
+      ]
+    },
+    {
+      "id": "e-server-to-dev",
+      "from": "server-loads-launch-editor-middleware",
+      "to": "dev-server-runs-concurrently",
+      "label": "Same server file in dev mounts the route",
+      "roles": [
+        "developer"
+      ]
+    },
+    {
+      "id": "e-dev-to-lock",
+      "from": "dev-server-runs-concurrently",
+      "to": "lock-refresh-writes-versions",
+      "label": "All three libraries come from one lock",
+      "roles": [
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "e-lock-to-registry",
+      "from": "lock-refresh-writes-versions",
+      "to": "registry-serves-new-packages",
+      "label": "yarn install fetches new versions",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "e-registry-to-gates",
+      "from": "registry-serves-new-packages",
+      "to": "gates-prove-scan-and-boot",
+      "label": "Gates run on the new install",
+      "roles": [
+        "qa",
+        "developer"
+      ]
+    },
+    {
+      "id": "e-gates-to-result",
+      "from": "gates-prove-scan-and-boot",
+      "to": "customers-see-no-change",
+      "label": "Passing gates mean no visible change",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-worktree-and-baseline",
+      "number": 1,
+      "title": "Cut the worktree after BS-4037 and record a baseline",
+      "outcome": "A separate worktree on feature/BS-4043 holds the baseline build warnings, Jest count, lint result and client CSS to compare against.",
+      "status": "depends_on",
+      "runtimeNodeIds": [
+        "lock-refresh-writes-versions",
+        "gates-prove-scan-and-boot"
+      ],
+      "roles": [
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "The agent creates the branch and commits nothing. If deasync stops yarn from saving the lock on Windows, rerun with --ignore-scripts and say so in the handover.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [
+          "BS-4037 merged to dev (PR #1835, open)"
+        ],
+        "decisions": [
+          {
+            "id": "d4-merge-order",
+            "status": "settled",
+            "summary": "Branch cut after BS-4037 merges."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Commands and Windows note"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-delete-and-install",
+      "number": 2,
+      "title": "Delete five lock entries and run yarn install",
+      "outcome": "yarn.lock resolves the fixed versions with no pin, and the lock diff matches the expected shape with no other moved package.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "lock-refresh-writes-versions",
+        "registry-serves-new-packages"
+      ],
+      "roles": [
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Delete the two svgo entries, launch-editor, launch-editor-middleware and shell-quote, run yarn install, and read git diff yarn.lock against the allowlist.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Five entries deleted and rewritten."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-4043#C1",
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Modify row"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-run-the-gates",
+      "number": 3,
+      "title": "Run the frozen install, build, Jest, lint and re-scan",
+      "outcome": "The branch builds, passes Jest and lint with the baseline counts, installs with a frozen lock, and the re-scan lists the three units as fixed.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "gates-prove-scan-and-boot"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Gates 3 to 6 in section 9.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "yarn.lock (gates 3 to 6)",
+            "scenario": "yarn install --frozen-lockfile, yarn build, yarn test, yarn lint, sec-baseline scan.",
+            "oracle": "Exit 0, baseline counts, units fixed."
+          }
+        ],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-boot-and-browser-checks",
+      "number": 4,
+      "title": "Run the production boot, dev boot, CSS diff and browser pass",
+      "outcome": "Production start serves 200, the dev server starts and answers the editor route, the CSS diff is clean and the storefront pages render.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "server-loads-launch-editor-middleware",
+        "dev-server-runs-concurrently",
+        "build-runs-svgo-in-css",
+        "customers-see-no-change"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Gates 7a to 7d in section 9.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "gates 7a to 7d (manual)",
+            "scenario": "Production boot, dev boot with LAUNCH_EDITOR, CSS diff, browser pass on UK and one other market.",
+            "oracle": "As stated in section 9."
+          }
+        ],
+        "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
+        "security": "No customer data reaches svgo, launch-editor or shell-quote.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Smoke gates"
+          }
+        ]
+      }
+    }
+  ]
+}

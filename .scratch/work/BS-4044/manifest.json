@@ -1,0 +1,143 @@
+{
+  "ticketId": "BS-4044",
+  "parentEpicId": null,
+  "title": "[Security] - [brompton-vsf] Upgrade compression, tmp under @lhci/cli (P1)",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-4044",
+  "ticketType": "SECURITY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf origin/dev @ 4ba14bd7",
+  "requirementsSummary": {
+    "total": 2,
+    "green": 2,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "bugTriage": {
+    "failureCategory": "Runtime / Dependency version",
+    "defectType": "Security / PII / GDPR",
+    "severity": "MEDIUM",
+    "priority": "UNKNOWN",
+    "rcaConfidence": "MEDIUM",
+    "disposition": "Schedule in Sprint",
+    "duplicateOf": null
+  },
+  "dependsOn": [
+    "BS-4037"
+  ],
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "Problem: \"`tmp` 0.0.33 → 0.2.6 (P1, 1 finding)\"",
+      "built": "Both tmp copies in yarn.lock (0.0.33 requested by external-editor, 0.1.0 requested by @lhci/cli) move to 0.2.7 through one global resolutions pin, \"tmp\": \"0.2.7\", leaving one lock entry. 0.2.6 leaves GHSA-7c78-jf6q-g5cm (CVE-2026-49982) open (fixed from 0.2.7), and the 0.1.0 copy is outside the ticket text.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D1",
+      "decidedOn": "2026-12-08",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    }
+  ],
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-vsf",
+        "path": "yarn.lock",
+        "rule": "yarn.lock",
+        "level": "shared"
+      }
+    ],
+    "reason": "The lockfile moves compression to 1.8.2 and tmp to 0.2.7, both from registry.yarnpkg.com, the host the lockfile already uses, and adds no package; under the registry-host rule DevOps is told, not asked.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  },
+  "lastUpdated": "2026-12-08",
+  "artifacts": {
+    "brief": ".scratch/work/BS-4044/brief.md",
+    "poQuestions": ".scratch/work/BS-4044/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-4044/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-4044/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-4044/implementation-plan.json",
+    "prAndQaHandover": null,
+    "postmanCollection": null,
+    "manualTestChecklist": null,
+    "reviewFindings": null
+  },
+  "consumes": [
+    {
+      "contract": "BS-4037#C1",
+      "hash": "3108470894c2",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4038#C1",
+      "hash": "ce5a407cab0f",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4040#C1",
+      "hash": "4d1d27626031",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4042#C1",
+      "hash": "158716e60d6c",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4043#C1",
+      "hash": "f06df98f15d6",
+      "ackedAt": "2026-12-08"
+    }
+  ],
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-12-08T09:12:00+0000",
+    "parentEpicUpdated": null,
+    "commentCount": 1,
+    "lastCommentId": "473982",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-11-17T08:58:00+0000",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "ad889834ad08",
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": "7bc4c5471298",
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-12-09T05:47:34.304Z",
+    "lastCheckedAt": "2026-12-09T05:47:33.262Z",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "devStoryPoints": {
+    "total": 2,
+    "tier": "M",
+    "baseScopeSp": 1.5,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "Two files change: three deleted lock entries that yarn install rewrites and one global resolutions line in package.json. No unit test can fail on a lockfile change, so the seven gates (worktree baseline of build, Jest and lint, lock diff review, re-scan, and a local nuxt start gzip check) carry most of the time. compression runs on every page response, which adds the blast-radius half point.",
+    "referenceTickets": [
+      "BS-4042 (2.0 SP — brace-expansion and minimatch lockfile and pin upgrade with sandbox gates)",
+      "BS-4040 (1.5 SP — node-forge and sharp lockfile change with an image smoke)"
+    ]
+  }
+}
