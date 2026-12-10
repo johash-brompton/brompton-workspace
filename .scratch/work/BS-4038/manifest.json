@@ -41,17 +41,32 @@
       "contract": "BS-4040#C1",
       "hash": "4d1d27626031",
       "ackedAt": "2026-12-02"
+    },
+    {
+      "contract": "BS-4042#C1",
+      "hash": "158716e60d6c",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4043#C1",
+      "hash": "f06df98f15d6",
+      "ackedAt": "2026-12-10"
+    },
+    {
+      "contract": "BS-4044#C1",
+      "hash": "f71b15079ea6",
+      "ackedAt": "2026-12-10"
     }
   ],
   "acDeviations": [],
   "devStoryPoints": {
-    "total": 2.5,
-    "tier": "M",
-    "baseScopeSp": 2,
+    "total": 1,
+    "tier": "S",
+    "baseScopeSp": 1,
     "uiAndSdkSp": 0,
     "cmsAndExternalSp": 0,
-    "ssrAndBlastRadiusSp": 0.5,
-    "rationale": "Two files change: the body-parser pin at package.json:111 moves to 1.20.9, a path-to-regexp 0.1.13 pin is added, and three yarn.lock entries are refreshed so proxy-addr reaches 2.0.8. The code runs in the live API middleware on every route match and JSON POST, so the seven grill D4 gates add the 22 integrations supertest suites and a running middleware check (healthz, JSON POST, both route forms, CORS allowed and refused) to the build, root Jest, storefront check and re-scan. Factors rebalanced from the refinement (SSR 1.0 is outside the rubric) with the total unchanged.",
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "Two files change: the body-parser pin at package.json:111 moves to 1.20.9, a path-to-regexp 0.1.13 pin is added, and three yarn.lock entries are refreshed so proxy-addr reaches 2.0.8. The developer aligned the estimate to the 1 SP Jira records (Story Points and Dev Total SPs, set 2026-12-08), so the base scope carries the whole size and the SSR factor is 0. The seven grill D4 gates (build, root Jest, the 22 integrations supertest suites, a running middleware check, storefront check, re-scan, lock diff) still apply in full; the cost of running them is absorbed in the 1 SP.",
     "referenceTickets": [
       "BS-4037 (2.0 SP — crypto-browserify lockfile upgrade with six sandbox gates)",
       "BS-1189 (1.0 SP — adding high fetch priority to the checkout logo)"
@@ -74,7 +89,7 @@
     "approvedBy": null,
     "approvedOn": null
   },
-  "lastUpdated": "2026-12-02",
+  "lastUpdated": "2026-12-10",
   "artifacts": {
     "brief": ".scratch/work/BS-4038/brief.md",
     "poQuestions": ".scratch/work/BS-4038/po-questions.md",
@@ -86,25 +101,11 @@
     "postmanCollection": null
   },
   "siblingSync": {
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "SIBLING_CONTRACT_ADDED",
-        "from": "BS-4042",
-        "contract": "C1",
-        "timestamp": "2026-12-07",
-        "summary": "BS-4042 now lists this story as a consumer of C1: The patched brace-expansion and minimatch versions in brompton-vsf/yarn.lock, and the pos….",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": []
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-02T07:46+0000",
+    "issueUpdated": "2026-12-08T11:39+0000",
     "parentEpicUpdated": null,
     "commentCount": 1,
     "lastCommentId": "473955",
@@ -118,8 +119,8 @@
       "storyNotes": "82f78df82373",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-12-07T05:13:07.780Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.699Z",
+    "lastSyncedAt": "2026-12-10T07:26:54.345Z",
+    "lastCheckedAt": "2026-12-10T07:26:54.345Z",
     "stale": false,
     "pendingChanges": []
   }

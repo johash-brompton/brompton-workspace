@@ -136,12 +136,71 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-12-07T08:55:13.588Z",
-    "lastCheckedAt": "2026-12-07T08:57:25.737Z",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-12-09T05:47:33.258Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-08T11:40:00+0000",
+        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-08T11:40:00+0000",
+      "parentEpicUpdated": null,
+      "commentCount": 1,
+      "lastCommentId": "473978",
+      "lastCommentAuthor": "Johash Perera",
+      "lastCommentUpdated": "2026-11-17T08:55:00+0000",
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "5fe85426bf82",
+        "description": null,
+        "acceptanceCriteria": null,
+        "storyNotes": "d07cf55cf293",
+        "epicFeatureDescriptions": null
+      },
+      "lastSyncedAt": "2026-12-09T05:47:33.258Z",
+      "lastCheckedAt": "2026-12-09T05:47:33.258Z"
+    }
   },
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-4043",
+        "contract": "C1",
+        "timestamp": "2026-12-08",
+        "summary": "BS-4043 now lists this story as a consumer of C1: The patched svgo, launch-editor, launch-editor-middleware and shell-quote versions in bro….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      },
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-4044",
+        "contract": "C1",
+        "timestamp": "2026-12-08",
+        "summary": "BS-4044 now lists this story as a consumer of C1: The patched compression and tmp versions in brompton-vsf/yarn.lock, and the tmp pin in br….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   }
 }

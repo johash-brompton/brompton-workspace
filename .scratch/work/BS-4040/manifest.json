@@ -78,7 +78,7 @@
     "approvedBy": null,
     "approvedOn": null
   },
-  "lastUpdated": "2026-12-02",
+  "lastUpdated": "2026-12-08",
   "artifacts": {
     "brief": ".scratch/work/BS-4040/brief.md",
     "poQuestions": ".scratch/work/BS-4040/po-questions.md",
@@ -100,6 +100,11 @@
       "contract": "BS-4038#C1",
       "hash": "ce5a407cab0f",
       "ackedAt": "2026-12-02"
+    },
+    {
+      "contract": "BS-4042#C1",
+      "hash": "158716e60d6c",
+      "ackedAt": "2026-12-08"
     }
   ],
   "siblingSync": {
@@ -107,10 +112,23 @@
     "pendingChanges": [
       {
         "type": "SIBLING_CONTRACT_ADDED",
-        "from": "BS-4042",
+        "from": "BS-4043",
         "contract": "C1",
-        "timestamp": "2026-12-07",
-        "summary": "BS-4042 now lists this story as a consumer of C1: The patched brace-expansion and minimatch versions in brompton-vsf/yarn.lock, and the pos….",
+        "timestamp": "2026-12-08",
+        "summary": "BS-4043 now lists this story as a consumer of C1: The patched svgo, launch-editor, launch-editor-middleware and shell-quote versions in bro….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      },
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-4044",
+        "contract": "C1",
+        "timestamp": "2026-12-08",
+        "summary": "BS-4044 now lists this story as a consumer of C1: The patched compression and tmp versions in brompton-vsf/yarn.lock, and the tmp pin in br….",
         "recommendedTargets": [
           "agent-tech-spec.md",
           "implementation-plan.json",
@@ -136,9 +154,41 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-12-07T05:13:07.782Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.701Z",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-12-09T05:47:33.257Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-08T11:39:00+0000",
+        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-08T11:39:00+0000",
+      "parentEpicUpdated": null,
+      "commentCount": 1,
+      "lastCommentId": "473957",
+      "lastCommentAuthor": "Johash Perera",
+      "lastCommentUpdated": "2026-11-17T07:58:00+0000",
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "9b8f7e70af0c",
+        "description": null,
+        "acceptanceCriteria": null,
+        "storyNotes": "fb700720ea27",
+        "epicFeatureDescriptions": null
+      },
+      "lastSyncedAt": "2026-12-09T05:47:33.257Z",
+      "lastCheckedAt": "2026-12-09T05:47:33.257Z"
+    }
   },
   "devStoryPoints": {
     "total": 1.5,
