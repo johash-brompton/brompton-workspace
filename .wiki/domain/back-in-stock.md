@@ -3,8 +3,8 @@ category: domain
 repos:
   - brompton-integrations
 verifiedCommit:
-  - brompton-integrations@a09f3b2b
-verifiedOn: 2026-11-09
+  - brompton-integrations@43eb1f18
+verifiedOn: 2026-12-10
 status: current
 tickets:
   - "[[SEC-1]]"
@@ -40,7 +40,7 @@ Paths under `src/` are relative to `backinstock/functions/back-in-stock/`.
 - `Runtime: nodejs22.x` on all three functions and both layers (`backinstock/template.yaml:139,191,247,290-304`); `engines.node >=22.0.0` (`package.json`).
 - Prod deps only `axios ^1.6.4` and `p-limit ^2.3.0`; AWS SDK v3 is a devDependency (the Lambda runtime supplies it). Lockfile is npm `lockfileVersion: 2`; axios resolves `1.6.4` and `form-data` `4.0.0` (`package-lock.json:4351-4360,5912-5924,13948-13957,14987-14996`). axios is the only package requiring `form-data` in this lockfile.
 - Prod node_modules ship as `BackInStockNodeModulesLayer`, built by `npm i --production --ignore-scripts` (`package.json` `buildModulesLayer`; `template.yaml:297-305`).
-- CI: `.github/workflows/back_in_stock_on_push.yaml` (`npm install`, `npm test`, integ tests on dev) and `back_in_stock_on_merge.yaml` (`npm run build`, `npm test`, `sam build --use-container`, `sam deploy` to `eu-west-2`). Neither workflow runs `actions/setup-node`, so unit tests use the runner's default Node; the deployed code runs on `nodejs22.x`.
+- CI: `.github/workflows/back_in_stock_on_push.yaml` (`npm install`, `npm test`, integ tests on dev) and `back_in_stock_on_merge.yaml` (`npm run build`, `npm test`, `sam build --use-container`, `sam deploy` to `eu-west-2`). Since BS-3994 the merge workflow first runs the shared Trivy scan in report-only mode (`halt: 'false'`), so a finding posts a Teams card but never stops the deploy, and a "Brompton Pipelines" card follows a successful run (`back_in_stock_on_merge.yaml:52-67` and `:114-116` on `origin/dev` @ `43eb1f18`). Neither workflow runs `actions/setup-node`, so unit tests use the runner's default Node; the deployed code runs on `nodejs22.x`.
 
 ## Tests
 

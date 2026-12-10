@@ -3,8 +3,8 @@ category: architecture
 repos:
   - brompton-integrations
 verifiedCommit:
-  - brompton-integrations@edfdf56
-verifiedOn: 2026-11-12
+  - brompton-integrations@43eb1f18
+verifiedOn: 2026-12-10
 status: current
 tickets:
   - "[[BS-3892]]"

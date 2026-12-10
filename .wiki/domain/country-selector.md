@@ -3,8 +3,8 @@ category: domain
 repos:
   - brompton-vsf
 verifiedCommit:
-  - brompton-vsf@7d296d1e
-verifiedOn: 2026-11-26
+  - brompton-vsf@9d3af1fe
+verifiedOn: 2026-12-10
 status: current
 tickets:
   - "[[BS-3622]]"

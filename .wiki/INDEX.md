@@ -22,9 +22,9 @@
 
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [brompton-vsf.md](architecture/brompton-vsf.md) | architecture | `2026-12-01` (vsf `0a068e28`; §2.1 `0a1b0d17`) | Alokai/VSF 2 + Nuxt 2 SSR storefront: state, composables, 11 storefronts, Express middleware server, Bloomreach, Randem Retail, and Salesforce. |
+| [brompton-vsf.md](architecture/brompton-vsf.md) | architecture | `2026-12-10` (vsf `9d3af1fe`) | Alokai/VSF 2 + Nuxt 2 SSR storefront: state, composables, 11 storefronts, Express middleware server, Bloomreach, Randem Retail, and Salesforce. |
 | [brompton-cornerstone.md](architecture/brompton-cornerstone.md) | architecture | `2026-11-10` (cornerstone `25dff781`, **drifted**) | BigCommerce Stencil checkout: CycleScheme, JobRad, shipping-country allow-list, subscription address fill, GTM, and the BS-1189 logo boundary. |
-| [brompton-integrations.md](architecture/brompton-integrations.md) | architecture | `2026-11-12` (integrations `edfdf56`) | SAM/Lambda domains, the enquiry counter, Terraform, and the Onfido address metafield. |
+| [brompton-integrations.md](architecture/brompton-integrations.md) | architecture | `2026-12-10` (integrations `43eb1f18`) | SAM/Lambda domains, the enquiry counter, Terraform, and the Onfido address metafield. |
 | [dashboard-robot.md](architecture/dashboard-robot.md) | architecture | `2026-10-29` (workspace) | Brommie render tiers, the local Three.js vendor route, materials, fold transitions, and the draw-call budget. Also the separate Dashboard V2 Brommie: file map, canvas visor, gestures. |
 | [dashboard-chat-panels.md](architecture/dashboard-chat-panels.md) | architecture | `2026-11-16` (workspace `8994b93`) | Agent Office chat panels: the Agent SDK engine, the chat service and routes, approvals and their limits, the Office link, keyboard reach, long-transcript windowing, and the context ring, hook output and rewind, and the Agent SDK traps. |
 | `systems.json` | system map | `2026-11-06` (vsf `81ca1423`, cornerstone `8f8f586d`, integrations `a09f3b2`) | Hand-checked systems, cited data flows (some `verified: false`) and domains for the Galaxy view; build with `npm run galaxy`. |
@@ -39,8 +39,8 @@
 
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-12-01` (rows vary, see page) | Node line per component, every place compressed HTTP data is decoded, vsf yarn resolutions, the crypto-browserify chain in the client bundle, sharp/IPX request-time exposure, and the Windows install trap. |
-| [cross-system-contracts.md](invariants/cross-system-contracts.md) | invariant | `2026-11-11` (vsf `0a068e28`) | Nine cross-system invariants: Randem vs Salesforce, 300-mile radius, store levels, `sf_results`, `NUXT_ENV_*` traps, per-channel config, GTM PII, the enquiry ceiling, and BigCommerce SDK value imports bundling crypto into the browser. |
+| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-12-10` (vsf `9d3af1fe`; other rows vary, see page) | Node line per component, the report-only Trivy step, every place compressed HTTP data is decoded, vsf yarn resolutions, the crypto-browserify chain in the client bundle, sharp/IPX request-time exposure, and the Windows install trap. |
+| [cross-system-contracts.md](invariants/cross-system-contracts.md) | invariant | `2026-12-10` (vsf `9d3af1fe`) | Nine cross-system invariants: Randem vs Salesforce, 300-mile radius, store levels, `sf_results`, `NUXT_ENV_*` traps, per-channel config, GTM PII, the enquiry ceiling, and BigCommerce SDK value imports bundling crypto into the browser. |
 | [devops-ownership.md](invariants/devops-ownership.md) | invariant | `2026-11-11` (**provisional**) | DevOps-owned and shared paths per repo, mirrored by `scripts/devops-ownership.json` and enforced by the write guard. |
 
 ---
@@ -50,14 +50,14 @@
 
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [find-a-store.md](domain/find-a-store.md) | domain | `2026-11-11` (vsf `0a068e28`, parts on `5c262cf7`) | Store locator routes, search, filters, sort, translations, map and list layout, and the booking overlay boundary. |
-| [book-a-test-ride.md](domain/book-a-test-ride.md) | domain | `2026-11-10` (vsf `0a068e28`, integrations `edfdf56`; BS-3803 note on `243cf204`) | Product page to Find a Store to the Book a Test Ride overlay, the dealer email, the enquiry number, GTM, and the new test ride request page: its `testRideFormConfig` group, phone and desktop layout (BS-3801, BS-3901), and its Closest store section (BS-3803). |
-| [page-surfaces.md](domain/page-surfaces.md) | domain | `2026-10-27` (vsf `0a068e28`) | Home, PLP, blog, and article chrome: routes, layouts, hero banner, page-width shells, and bottom-of-page overlays. |
-| [back-in-stock.md](domain/back-in-stock.md) | domain | `2026-11-09` (integrations `a09f3b2b`) | The `backinstock` SAM stack: register, two-hourly stock check, and the Bloomreach Engage email. |
+| [find-a-store.md](domain/find-a-store.md) | domain | `2026-12-10` (vsf `9d3af1fe`) | Store locator routes, search, filters, sort, translations, map and list layout, and the booking overlay boundary. |
+| [book-a-test-ride.md](domain/book-a-test-ride.md) | domain | `2026-12-10` (vsf `9d3af1fe`, integrations `43eb1f18`) | Product page to Find a Store to the Book a Test Ride overlay, the dealer email, the enquiry number, GTM, and the new test ride request page: its `testRideFormConfig` group, phone and desktop layout (BS-3801, BS-3901), its Closest store section (BS-3803), and its contact form and submit (BS-3804). |
+| [page-surfaces.md](domain/page-surfaces.md) | domain | `2026-12-10` (vsf `9d3af1fe`) | Home, PLP, blog, and article chrome: routes, layouts, hero banner, page-width shells, and bottom-of-page overlays. |
+| [back-in-stock.md](domain/back-in-stock.md) | domain | `2026-12-10` (integrations `43eb1f18`) | The `backinstock` SAM stack: register, two-hourly stock check, and the Bloomreach Engage email. |
 | [new-integration-and-page-pattern.md](domain/new-integration-and-page-pattern.md) | domain | `2026-11-26` (vsf `5ab9b7b6`, integrations `43eb1f18`, **provisional**) | How a Bloomreach page, vsf config group, middleware integration and Lambda are added today (BS-4055 recon). |
 | [product-indexing.md](domain/product-indexing.md) | domain | `2026-11-18` (integrations `43eb1f1`, stage `004e0e1`, main `6564d40`) | The `product-indexing` SAM stack: resources, event sources, and what blocks a clean decommission (BS-4081). |
 | [GLOSSARY.md](domain/GLOSSARY.md) | domain | `2026-11-10` (**provisional**, seeded from wiki pages) | One name per concept, with names to avoid; artifacts take first-use definitions from here. |
-| [country-selector.md](domain/country-selector.md) | domain | `2026-11-26` (vsf `7d296d1e`) | The header country dropdown of ten shopping storefronts with its chevron (BS-3622, shipped), and the Global row deferred to a follow-up ticket. |
+| [country-selector.md](domain/country-selector.md) | domain | `2026-12-10` (vsf `9d3af1fe`) | The header country dropdown of ten shopping storefronts with its chevron (BS-3622, shipped), and the Global row deferred to a follow-up ticket. |
 
 ---
 
@@ -66,8 +66,8 @@
 
 | ADR | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [ADR-001-nearest-store-order.md](decisions/ADR-001-nearest-store-order.md) | decision | `2026-11-11` (accepted by Product, partly on `origin/dev`) | BS-3800: sort by distance then shop name, no Junction pinning, Junction cards labelled Brompton Junction Store. |
-| [ADR-002-find-a-store-sheet-phrases.md](decisions/ADR-002-find-a-store-sheet-phrases.md) | decision | `2026-11-10` (developer scope, merged in `524ef2c5`) | BS-1461: sheet phrases on six shops, with English filter ids and booking values. |
+| [ADR-001-nearest-store-order.md](decisions/ADR-001-nearest-store-order.md) | decision | `2026-12-10` (accepted by Product; vsf `9d3af1fe`: decisions 1 and 4 contradicted) | BS-3800: sort by distance then shop name, no Junction pinning, Junction cards labelled Brompton Junction Store. |
+| [ADR-002-find-a-store-sheet-phrases.md](decisions/ADR-002-find-a-store-sheet-phrases.md) | decision | `2026-12-10` (developer scope; vsf `9d3af1fe`: decisions 4 and 5 contradicted) | BS-1461: sheet phrases on six shops, with English filter ids and booking values. |
 
 ---
 
