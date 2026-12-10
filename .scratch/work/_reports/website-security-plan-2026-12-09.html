@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Website security plan</title>
+<meta name="claude:search" content="A one-page status report and sprint plan for fixing security vulnerabilities in an online shop's code. It shows which fixes are in the current two-week sprint, the order they run in with fixes for the live site first, proof from a finished fix, and a ranked queue of what comes next. Dark, Apple-style dashboard look with status pills and a lane board.">
+<style>
+/* VOICE: a calm engineering status report for a CTO; facts, order and evidence, no pleading.
+   IDEA: a sprint board card from the team's own Dashboard V2, read as a plan.
+   PICTURE: a lane board (live site, infrastructure, build tooling) across week 1, week 2 and after the sprint.
+   COLOUR and TYPE: Dashboard V2 tokens (graphite surfaces, system blue accent, green/amber/red/grey status), SF system stack.
+   LAYOUT: title and four figures, the board, proof, the ticket table, the next queue, the Alokai note, sources. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f5f5f7,#161617);--surface:light-dark(#ffffff,#232325);--surface-2:light-dark(#f5f5f7,#2c2c2e);--surface-3:light-dark(#e5e5ea,#3a3a3c);
+  --line:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08));--line-strong:light-dark(rgba(0,0,0,.15),rgba(255,255,255,.16));
+  --text:light-dark(#1d1d1f,#f5f5f7);--muted:light-dark(#6e6e73,#a1a1a6);--faint:light-dark(#7c7c80,#86868b);
+  --accent:light-dark(#007aff,#0a84ff);--accent-text:light-dark(#0066cc,#2997ff);
+  --green:light-dark(#248a3d,#30d158);--amber:light-dark(#b35c00,#ff9f0a);--red:light-dark(#d70015,#ff453a);--blue:light-dark(#0071a4,#64d2ff);--violet:light-dark(#8944ab,#bf5af2);--grey:light-dark(#6e6e73,#98989d);
+  --fill:light-dark(rgba(120,120,128,.14),rgba(120,120,128,.24));
+  --edge:0 0 0 .5px var(--line-strong),0 6px 22px rgba(0,0,0,.10);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,"Cascadia Code",Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);letter-spacing:-.006em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(55% 50% at 0% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),
+             radial-gradient(40% 45% at 0% 100%,color-mix(in srgb,var(--violet) 16%,transparent),transparent 70%)}
+h1,h2,h3,p{margin:0}
+a{color:var(--accent-text);text-decoration:none}a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:.9em;overflow-wrap:anywhere}
+.num{font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,16px) 56px;display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--surface);border-radius:14px;box-shadow:var(--edge);padding:18px 20px}
+.inset{background:var(--surface-2);border-radius:10px}
+.muted{color:var(--muted)}.small{font-size:13px}
+header{display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+.crumb{font-size:13px;color:var(--muted)}
+h1{font-size:clamp(26px,3.6vw,38px);line-height:1.1;font-weight:700;letter-spacing:-.02em;text-wrap:balance;max-width:28ch}
+.lede{color:var(--muted);max-width:72ch;font-size:16px}
+h2{font-size:18px;font-weight:650;letter-spacing:-.01em}
+.h2row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{padding:14px 16px}
+.kpi b{display:block;font-size:clamp(26px,3vw,32px);line-height:1.1;font-weight:700;letter-spacing:-.02em}
+.kpi span{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap;background:var(--fill);color:var(--muted)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.p-green{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+.p-amber{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
+.p-red{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
+.p-blue{color:var(--accent-text);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.p-grey{color:var(--grey)}
+.pri{font:600 11px/1 var(--mono);padding:3px 6px;border-radius:6px;background:var(--fill);color:var(--muted)}
+.pri.p0{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.pri.p1{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
+/* board */
+.board{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:8px}
+.col-h{font-size:13px;font-weight:600;color:var(--muted);padding:2px 4px}
+.col-h small{display:block;font-weight:400;color:var(--faint)}
+.lane-h{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 12px;border-radius:10px;background:var(--surface-2);border-left:3px solid var(--c)}
+.lane-h b{font-size:14px}.lane-h span{font-size:12px;color:var(--muted)}
+.cell{background:var(--surface-2);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:64px}
+.cell.later{background:transparent;border:1px dashed var(--line-strong)}
+.card{background:var(--surface);border-radius:8px;box-shadow:0 0 0 .5px var(--line-strong);padding:8px 10px;border-left:3px solid var(--c)}
+.card .t{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.card .t a{font-weight:650;font-family:var(--mono);font-size:12px}
+.card p{font-size:13px;margin-top:3px;line-height:1.4}
+.l-live{--c:var(--red)}.l-infra{--c:var(--accent)}.l-build{--c:var(--grey)}
+.board-note{margin-top:12px;font-size:13px;color:var(--muted)}
+/* proof */
+.proof{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.bars{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.bar-row{display:grid;grid-template-columns:96px minmax(0,1fr) 52px;gap:10px;align-items:center;font-size:13px}
+.track{height:14px;border-radius:99px;background:var(--fill);overflow:hidden;display:flex}
+.track i{display:block;height:100%}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.checks li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px}
+.checks li::before{content:"✓";color:var(--green);font-weight:700}
+.checks li.watch::before{content:"→";color:var(--accent-text)}
+/* tables */
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+td .k{font-family:var(--mono);font-weight:650;font-size:13px;white-space:nowrap}
+td .sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.where{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.where::before{content:"";width:8px;height:8px;border-radius:3px;background:var(--c)}
+tfoot td{font-weight:650;border-top:1px solid var(--line-strong)}
+.rank{font:700 13px var(--mono);color:var(--faint)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.note p+p{margin-top:8px}
+.note p{font-size:14.5px;max-width:70ch}
+footer{font-size:12.5px;color:var(--faint);display:flex;flex-direction:column;gap:4px;padding:4px 4px 0}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:1px;border-radius:4px}
+@media(max-width:900px){.proof,.two{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+  .board{grid-template-columns:minmax(0,1fr)}
+  .col-h{display:none}
+  .cell::before{content:attr(data-w);font-size:12px;font-weight:600;color:var(--muted)}
+  .cell:empty{display:none}
+  .lane-h{margin-top:8px}
+}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:12px}.stack td:empty{display:none}.stack tfoot tr{border:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="crumb">Website (B2C) · Security · Website dev sprint 45, 8–22 December 2026 · Status on 9 December</p>
+  <h1>Fixes that face the live site go first, and the legacy Lambdas are switched off this sprint</h1>
+  <p class="lede">Seven security tickets are in the current sprint. They run in risk order: code that runs in customers' browsers and on the live storefront server, then the unused Lambda stack that still runs in UAT and Production, then build and developer tooling. The first fix is already in review, and its re-scan shows the approach clears the findings it targets.</p>
+</header>
+
+<section class="kpis" aria-label="Key figures">
+  <div class="panel kpi"><b class="num">7</b><span>tickets in sprint 45</span></div>
+  <div class="panel kpi"><b class="num">4</b><span>face the live site or production (3 storefront, 1 AWS)</span></div>
+  <div class="panel kpi"><b class="num">5 → 0</b><span>P0 findings in the first fix's re-scan (BS-4037, PR open)</span></div>
+  <div class="panel kpi"><b class="num">9</b><span>queued for next sprint, ranked the same way (3 are P0)</span></div>
+</section>
+
+<section class="panel" aria-labelledby="board-h">
+  <div class="h2row"><h2 id="board-h">The sprint, in the order the work runs</h2><span class="small muted">Planned order, not fixed dates</span></div>
+  <div class="board" id="board"></div>
+  <p class="board-note">Every sprint ticket has its technical analysis done and is in "Ready for Dev". Progress shows on the sprint board as each ticket moves to in progress, pull request and done, and a security re-scan after each merge records which findings closed.</p>
+</section>
+
+<section class="panel" aria-labelledby="proof-h">
+  <div class="h2row"><h2 id="proof-h">Proof from the first fix · BS-4037</h2><span class="pill p-blue">Pull request open · review passed</span></div>
+  <div class="proof">
+    <div>
+      <p class="small muted">BS-4037 upgrades four cryptography libraries (pbkdf2, cipher-base, elliptic, sha.js) that the storefront ships to every visitor's browser. Findings for those libraries in the security scan, before and after the change:</p>
+      <div class="bars" id="bars"></div>
+      <p class="small muted" style="margin-top:12px">The one finding left is a low-rated elliptic advisory with no fixed release published yet. It is recorded as accepted residual risk, and the version moves when a fix ships.</p>
+    </div>
+    <ul class="checks">
+      <li>Build output unchanged, with the same warnings before and after.</li>
+      <li>All 184 unit test suites (1,581 tests) pass, and lint is clean.</li>
+      <li>UK and German storefronts compared side by side with an untouched build, 14 pages each: same status, titles, prices, product counts and cart behaviour.</li>
+      <li>Every new package resolves from the same public registry. DevOps are told about the lockfile change.</li>
+      <li class="watch">Found along the way: the crypto code reaches the browser because two cart helpers import values from the server-side BigCommerce client. Moving those imports would take the whole crypto stack out of the browser bundle, and becomes its own ticket.</li>
+      <li class="watch">The re-scan also lists newly published node-forge advisories. BS-4040, already in this sprint, upgrades node-forge.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="sprint-h">
+  <div class="h2row"><h2 id="sprint-h">Sprint tickets</h2><a class="small" href="https://brompton.atlassian.net/issues/?jql=labels%20%3D%20%22Sec%22%20AND%20sprint%20in%20openSprints()">Open in Jira</a></div>
+  <div class="scroll"><table class="stack" id="sprint"></table></div>
+</section>
+
+<div class="two">
+  <section class="panel" aria-labelledby="next-h">
+    <div class="h2row"><h2 id="next-h">Next sprint queue</h2><span class="small muted">Parking Lot today</span></div>
+    <p class="small muted" style="margin-bottom:10px">Ranked by the same rule: code that runs for customers or in production first. The checkout theme and integrations tickets get their technical analysis before they start.</p>
+    <div class="scroll"><table class="stack" id="next"></table></div>
+  </section>
+
+  <section class="panel note" aria-labelledby="alokai-h">
+    <div class="h2row"><h2 id="alokai-h">How this fits the Alokai exit</h2></div>
+    <p>The storefront is built on Alokai, the paid framework and cloud hosting the Brompton shop runs on today. The plan to leave Alokai Cloud for Brompton's own Azure hosting keeps today's code live until at least early March 2027, and until about August 2027 if the shop has to be rebuilt.</p>
+    <p>Runtime fixes protect customers for that whole period, and they move to Azure with the code if the current shop moves unchanged. Fixes to build and developer tools would be thrown away by a rebuild, so they sit last in the sprint.</p>
+    <p>The Lambda switch-off and the integrations fixes live outside the storefront, so the exit does not change them.</p>
+  </section>
+</div>
+
+<footer>
+  <span>Sources: Jira, read on 9 December 2026 (label "Sec"); company security scans of 8 November 2026; BS-4037 re-scan of 1 December 2026; each ticket's technical analysis.</span>
+  <span>P0 and P1 are the scan's own priority ratings.</span>
+</footer>
+</main>
+
+<script>
+{
+const J='https://brompton.atlassian.net/browse/';
+const LANES=[
+  {id:'live',cls:'l-live',name:'Live site',sub:'Browser and storefront server'},
+  {id:'infra',cls:'l-infra',name:'Production AWS',sub:'Unused Lambda stack'},
+  {id:'build',cls:'l-build',name:'Build tooling',sub:'Developer and CI only'}];
+const WEEKS=[['w1','Week 1','8–14 Dec'],['w2','Week 2','15–22 Dec'],['after','After the sprint','January 2027']];
+const BOARD={
+  live:{w1:[
+    ['BS-4037','P0','PR open','Crypto libraries in the browser bundle. Merge and release.','p-blue'],
+    ['BS-4038','P0','Ready','Express middleware that handles every API request on the live server.'],
+    ['BS-4040','P1','Ready','Image proxy on the storefront server (sharp, node-forge).']],
+    w2:[],after:[]},
+  infra:{w1:[['BS-4081','Must','Ready','DevOps sign-off, then switch all six functions off in UAT. Instant rollback.']],
+    w2:[['BS-4081','Must','','Switch off in Production after 24 quiet hours in UAT. Alarms catch any unknown caller.']],
+    after:[['BS-4081','Must','','After 30 days with no unexplained alarm: delete the stack in UAT, then Production (mid-January at the earliest), then remove the code.']]},
+  build:{w1:[],w2:[
+    ['BS-4048','P1','Ready','picomatch in the test and build chain.'],
+    ['BS-4042','P1','Ready','brace-expansion and minimatch under eslint.'],
+    ['BS-4043','P1','Ready','svgo and launch-editor in the Nuxt build.']],after:[]}
+};
+const card=(c,l)=>`<div class="card ${l}"><div class="t"><a href="${J+c[0]}">${c[0]}</a><span class="pri ${c[1].toLowerCase()}">${c[1]}</span>${c[2]?`<span class="pill ${c[4]||'p-grey'}">${c[2]}</span>`:''}</div><p>${c[3]}</p></div>`;
+let b='<div></div>'+WEEKS.map(w=>`<div class="col-h">${w[1]}<small>${w[2]}</small></div>`).join('');
+LANES.forEach(l=>{
+  b+=`<div class="lane-h ${l.cls}"><b>${l.name}</b><span>${l.sub}</span></div>`;
+  WEEKS.forEach(w=>{const items=BOARD[l.id][w[0]];b+=`<div class="cell${w[0]==='after'?' later':''}" data-w="${w[1]} · ${w[2]}">${items.map(c=>card(c,l.cls)).join('')}</div>`});
+});
+document.getElementById('board').innerHTML=b;
+
+const BARS=[['Before',[[5,'var(--red)','P0'],[1,'var(--amber)','P2'],[2,'var(--grey)','P3']],8],['After',[[1,'var(--grey)','P3']],1]];
+document.getElementById('bars').innerHTML=BARS.map(r=>`<div class="bar-row"><span>${r[0]}</span><div class="track" role="img" aria-label="${r[0]}: ${r[2]} findings, ${r[1].map(s=>s[0]+' '+s[2]).join(', ')}">${r[1].map(s=>`<i style="width:${s[0]/8*100}%;background:${s[1]}" title="${s[0]} × ${s[2]}"></i>`).join('')}</div><span class="num r">${r[2]} total</span></div>`).join('')+
+  `<div class="small muted" style="display:flex;gap:14px;flex-wrap:wrap"><span><span class="pill p-red">P0</span></span><span><span class="pill p-amber">P2</span></span><span><span class="pill p-grey">P3</span></span></div>`;
+
+const W={live:['var(--red)','Live site'],aws:['var(--accent)','Production AWS'],build:['var(--grey)','Build tooling'],theme:['var(--red)','Checkout theme'],lambda:['var(--accent)','AWS Lambda']};
+const where=k=>`<span class="where" style="--c:${W[k][0]}">${W[k][1]}</span>`;
+const SPRINT=[
+  ['BS-4037','P0','Crypto libraries shipped to every visitor\'s browser','live',2,'PR open, review passed','p-blue'],
+  ['BS-4038','P0','Express middleware: request body parsing, route matching, proxy address checks','live',2.5,'Ready for Dev','p-grey'],
+  ['BS-4040','P1','Image proxy on the storefront server (sharp, node-forge)','live',1.5,'Ready for Dev','p-grey'],
+  ['BS-4081','Must','Six product-indexing Lambdas on Node.js 18 (end of life). One ran about 24.6M times in 90 days, 99.85% failing, writing to a search index nothing reads','aws',3,'Ready, needs DevOps sign-off','p-amber'],
+  ['BS-4048','P1','picomatch in the test and build chain','build',1,'Ready for Dev','p-grey'],
+  ['BS-4042','P1','brace-expansion and minimatch under eslint','build',2,'Ready for Dev','p-grey'],
+  ['BS-4043','P1','svgo and launch-editor in the Nuxt build','build',2.5,'Ready for Dev','p-grey']];
+document.getElementById('sprint').innerHTML='<thead><tr><th>Ticket</th><th>What it fixes</th><th>Where it runs</th><th>Status</th></tr></thead><tbody>'+
+  SPRINT.map(r=>`<tr><td><a class="k" href="${J+r[0]}">${r[0]}</a> <span class="pri ${r[1].toLowerCase()}">${r[1]}</span></td><td>${r[2]}</td><td>${where(r[3])}</td><td><span class="pill ${r[6]}">${r[5]}</span></td></tr>`).join('')+
+  `</tbody><tfoot><tr><td>7 tickets</td><td></td><td></td><td></td></tr></tfoot>`;
+
+const NEXT=[
+  ['BS-4045','P0','form-data in the back-in-stock service','lambda'],
+  ['BS-4036','P0','form-data in the checkout theme','theme'],
+  ['BS-4044','P1','compression and tmp (compression serves every page)','live'],
+  ['BS-4046','P1','axios in the back-in-stock service','lambda'],
+  ['BS-4047','P1','axios in the inventory product-change service','lambda'],
+  ['BS-4039','P1','axios in the checkout theme','theme'],
+  ['BS-4041','P1','lodash in the checkout theme','theme'],
+  ['BS-4049','P0','tar in the storefront build (major version change)','build']];
+document.getElementById('next').innerHTML='<thead><tr><th>#</th><th>Ticket</th><th>What it fixes</th><th>Where it runs</th></tr></thead><tbody>'+
+  NEXT.map((r,i)=>`<tr><td class="rank">${i+1}</td><td><a class="k" href="${J+r[0]}">${r[0]}</a> <span class="pri ${r[1].toLowerCase()}">${r[1]}</span></td><td>${r[2]}</td><td>${where(r[3])}</td></tr>`).join('')+
+  `<tr><td class="rank">9</td><td><a class="k" href="${J}BS-4021">BS-4021</a></td><td>Umbrella ticket for the checkout theme fixes above; closes when they ship</td><td>${where('theme')}</td></tr></tbody>`;
+}
+</script>
+</body>
+</html>
