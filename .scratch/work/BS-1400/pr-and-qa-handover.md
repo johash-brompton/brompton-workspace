@@ -97,3 +97,42 @@ This is the opposite of native Japanese order (東京都世田谷区). It is the
 3. **Edge Case / Empty Prefecture**: Open a Japan shop with no prefecture. Row 2 shows the city alone, with no stray comma.
 4. **Regression Check (Untouched Flows)**: Open a UK or German shop. The rows still read street, city, postcode, state, country. Order confirmation on the Japan site still shows the prefecture first.
 ````
+
+---
+
+## Stage (UAT) promotion PR (2026-12-10)
+
+Title follows the team's stage PR pattern (`[BS-XXXX] - <Jira summary> - Stage`, as in #1827, #1824, #1820). Branch `feature/BS-1400-stage`, base `stage`.
+
+```text
+Title: [BS-1400] - Change Address format on Store Page - Stage
+Base:  stage   Head: feature/BS-1400-stage
+```
+
+````markdown
+## Summary (BS-1400)
+- **Jira Ticket**: [https://brompton.atlassian.net/browse/BS-1400](https://brompton.atlassian.net/browse/BS-1400)
+- **Parent Epic**: [https://brompton.atlassian.net/browse/BS-1443](https://brompton.atlassian.net/browse/BS-1443)
+- **What Changed**:
+  - Promotes BS-1400 from `dev` to `stage` for UAT. QA (Udana Rathnayaka) passed it on DEV on 2026-12-02 and asked for the UAT merge.
+  - Cherry-picks the three BS-1400 commits from `dev`, oldest first: `d06bc739` → `49aa1b02` (#1828), `3460ed3c` → `49f4dea4` (#1829), `52e00de4` → `947fb712` (#1834).
+  - Store page address (`StoreFinderDetails.vue`) now renders one row per comma-separated part instead of one long line. Outside Japan the state shows after the postcode unless it repeats the city. On the Japan website (`ja-JP`) the order is postcode, city and prefecture, street, country.
+  - Conflict resolved on `stage`: `stage` did not have `useContext` in this component, so the import and `const context = useContext()` are added here. The BS-1400 code is now identical to `dev`.
+  - Not carried over: the `test_ride_cta_click` GTM event and its test, which belong to another ticket and are not on `stage` yet.
+- **AC deviations**: None.
+
+## System Invariants & Shared Callers Verified
+- [x] Untouched callers (`/find-a-store`, `StoreFinderResults`, `getStoreAddress`) unchanged: only the three `StoreFinderDetails` files differ from `stage`.
+- [x] Multi-market behavior: every storefront takes the comma-split rows; only `ja-JP` takes the Japanese order.
+- [x] Zero raw or hashed customer PII added to GTM `dataLayer`.
+
+## Merge Danger
+- **Door**: `Two-way`. Reverting this PR restores the single-line address. No CMS, config, env, data, or external-system change ships with it.
+- **Blast radius**: The individual store page (`/find-a-store/stores/:id`) on all 11 storefronts. The Randem store record is read, not changed.
+
+## Verifier Loop Results (Unit Tests & Linters)
+- [x] `StoreFinderDetails.spec.ts` 25/25 on `feature/BS-1400-stage` (26 on `dev`; the difference is the test-ride GTM test that is not on `stage`).
+- [x] Diff against `origin/dev` for the three files shows only the test-ride GTM lines.
+- [x] Lint: `eslint` on `components/brompton/molecules/StoreFinderDetails/` is clean.
+- [x] Browser check: QA passed the same code on DEV on 2026-12-02 (GB and JP stores). It was not re-smoked locally on `stage`.
+````
