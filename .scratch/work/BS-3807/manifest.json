@@ -27,12 +27,12 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-12-07",
+  "lastUpdated": "2026-12-09",
   "acDeviations": [
     {
       "id": "V1",
-      "ac": "AC1: the confirmation shows \"Request sent!\" and that [store] will contact me shortly",
-      "built": "Translations sheet v1.9 rows 38 to 41 (control \"Language file/hardcode\") are $t keys in lang/*.js with the sheet values: heading \"Request sent\", body \"{store_name} will contact you shortly to arrange an appointment.\", and the summary lines. Only the What to expect heading and list stay VSF config (BS-3812 C6).",
+      "ac": "AC2: the copy can be edited via the VSF config file (9 Dec 2026 criteria; replaces the 9 Oct AC1 wording \"Request sent!\")",
+      "built": "Still pending the developer (grill-log P2). BS-3812 C6 and the 3 Dec decision make the heading and body $t keys from translations sheet v1.9 rows 38 to 41. The 9 Dec criteria name the VSF config. The spec builds against a config field with an inline English fallback until P2 is settled.",
       "direction": "different",
       "decidedBy": "Developer (Johash Perera) in the BS-3812 grill, G1 and G2",
       "decidedOn": "2026-12-03",
@@ -45,16 +45,16 @@
     }
   ],
   "devStoryPoints": {
-    "total": 3,
-    "tier": "M",
-    "baseScopeSp": 2,
-    "uiAndSdkSp": 0.5,
-    "cmsAndExternalSp": 0.5,
+    "total": 1,
+    "tier": "S",
+    "baseScopeSp": 0.5,
+    "uiAndSdkSp": 0.25,
+    "cmsAndExternalSp": 0.25,
     "ssrAndBlastRadiusSp": 0,
-    "rationale": "One confirmation sheet, an in-memory flag, and a return to the previous Brompton page. The sheet styling and the market sentences add half a point each. The form page is BS-3801 and the shop email is BS-3805.",
+    "rationale": "One flag, one small bottom modal on an installed component, a config read with an inline fallback, and a scroll to the top on close. The page is BS-3801 and the shop email is BS-3805.",
     "referenceTickets": [
-      "BS-3662 (2.5 SP — converting Login from a popup into its own page)",
       "BS-3431 (2.0 SP — logic for list page component display)",
+      "BS-3662 (2.5 SP — converting Login from a popup into its own page)",
       "BS-3801 (3.0 SP — test-ride request page shell)"
     ]
   },
@@ -67,21 +67,21 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-04T09:52+0000",
-    "parentEpicUpdated": "2026-12-04T15:52+0000",
-    "commentCount": 4,
-    "lastCommentId": "471981",
+    "issueUpdated": "2026-12-09T05:17:00+0000",
+    "parentEpicUpdated": "2026-12-07T13:27:00+0000",
+    "commentCount": 6,
+    "lastCommentId": "477260",
     "lastCommentAuthor": "David Tidy",
-    "lastCommentUpdated": "2026-11-04T08:39+0000",
+    "lastCommentUpdated": "2026-12-08T11:28:00+0000",
     "fieldsHash": {
       "summary": "ac1b19a4c3d3",
       "description": null,
-      "acceptanceCriteria": "928801dd3c9a",
+      "acceptanceCriteria": "1ce256bf4207",
       "storyNotes": "70c376521126",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-12-07T05:18:17.693Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.675Z",
+    "lastSyncedAt": "2026-12-09T05:53:10.426Z",
+    "lastCheckedAt": "2026-12-09T05:47:33.239Z",
     "stale": false,
     "pendingChanges": [],
     "fieldsHashVersion": 2,

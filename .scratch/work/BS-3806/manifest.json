@@ -63,7 +63,7 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-05T10:38:36.559Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.674Z",
+    "lastCheckedAt": "2026-12-09T05:47:33.237Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -143,15 +143,119 @@
           "agent-tech-spec.md",
           "implementation-plan.json"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:36+0000",
+        "summary": "New comment by David Tidy: (reply to 476486) I have completed my investigation: we are currently sending an event to Bloomreach Engage on a current test ride enquiry ...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:37+0000",
+        "summary": "New comment by David Tidy: (reply to 476486) [screenshot attached]",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T04:52:00.000+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy can we know if this can be done via Bloomreach, since we need this for the initial launch of Test Rides",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:36:00.000+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne I have completed my investigation into this and we are currently sending an event to Bloomreach Engage on a current test ...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:37:00.000+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne (screenshot attached)",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-02T04:52:00+0000",
+        "summary": "New comment by Asitha Navaratne: @David Tidy can we know if this can be done via Bloomreach, since we need this for the initial launch of Test Rides",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:36:00+0000",
+        "summary": "New comment by David Tidy: Investigation complete: we currently send an event to Bloomreach Engage on a test ride enquiry called \"Test_Ride_Enquiry\", which triggers a...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:37:00+0000",
+        "summary": "New comment by David Tidy: (image attachment only: image-20261202-143717.png)",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
       }
     ],
     "pendingLive": {
-      "issueUpdated": "2026-12-02T14:38+0000",
-      "parentEpicUpdated": "2026-12-04T15:52+0000",
+      "issueUpdated": "2026-12-07T13:06:00+0000",
+      "parentEpicUpdated": "2026-12-07T13:27:00+0000",
       "commentCount": 4,
       "lastCommentId": "476637",
       "lastCommentAuthor": "David Tidy",
-      "lastCommentUpdated": "2026-12-02T14:38+0000",
+      "lastCommentUpdated": "2026-12-02T14:37:00+0000",
       "epicPrototypeUrls": [
         "https://bitmassive.github.io/mockups/online-booking-1.4.html",
         "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -161,11 +265,11 @@
         "summary": "0fa4e0696a47",
         "description": null,
         "acceptanceCriteria": "2cf4e7a68bdd",
-        "storyNotes": "86635792294c",
+        "storyNotes": "01410d5e6525",
         "epicFeatureDescriptions": "65055dff38be"
       },
-      "lastSyncedAt": "2026-12-07T05:13:06.674Z",
-      "lastCheckedAt": "2026-12-07T05:13:06.674Z"
+      "lastSyncedAt": "2026-12-09T05:47:33.237Z",
+      "lastCheckedAt": "2026-12-09T05:47:33.237Z"
     }
   },
   "proposedAnswers": [

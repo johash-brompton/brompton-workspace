@@ -57,12 +57,12 @@
     "reviewFindings": ".scratch/work/BS-3901/review-findings.md"
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-04T12:41+0000",
-    "parentEpicUpdated": "2026-12-04T15:52+0000",
+    "issueUpdated": "2026-12-08T10:16:00+0000",
+    "parentEpicUpdated": "2026-12-07T13:27:00+0000",
     "commentCount": 5,
     "lastCommentId": "476906",
     "lastCommentAuthor": "Udana Rathnayaka",
-    "lastCommentUpdated": "2026-12-04T09:49+0000",
+    "lastCommentUpdated": "2026-12-04T09:49:00+0000",
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -75,8 +75,8 @@
       "storyNotes": "edcdd0f69c44",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-12-07T05:20:01.966Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.693Z",
+    "lastSyncedAt": "2026-12-09T05:47:34.302Z",
+    "lastCheckedAt": "2026-12-09T05:47:33.251Z",
     "stale": false,
     "pendingChanges": []
   },

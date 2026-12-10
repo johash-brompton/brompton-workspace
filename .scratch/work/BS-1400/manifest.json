@@ -39,12 +39,12 @@
     "liveDataCheck": ".scratch/work/BS-1400/live-data-check.md"
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-07T04:48+0000",
-    "parentEpicUpdated": "2026-11-03T09:18+0000",
+    "issueUpdated": "2026-12-08T10:25:00+0000",
+    "parentEpicUpdated": "2026-11-03T09:18:00+0000",
     "commentCount": 16,
     "lastCommentId": "476518",
     "lastCommentAuthor": "Udana Rathnayaka",
-    "lastCommentUpdated": "2026-12-02T08:51+0000",
+    "lastCommentUpdated": "2026-12-02T08:51:00+0000",
     "epicPrototypeUrls": [],
     "fieldsHashVersion": 2,
     "fieldsHash": {
@@ -54,8 +54,8 @@
       "storyNotes": "1e59ac843392",
       "epicFeatureDescriptions": "a019e5b9058b"
     },
-    "lastSyncedAt": "2026-12-07T05:13:07.771Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.652Z",
+    "lastSyncedAt": "2026-12-09T05:47:34.290Z",
+    "lastCheckedAt": "2026-12-09T05:47:33.220Z",
     "stale": false,
     "pendingChanges": []
   },

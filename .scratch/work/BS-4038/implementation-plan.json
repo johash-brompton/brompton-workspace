@@ -6,8 +6,8 @@
   "specificationBasis": "FINAL",
   "verifiedCommit": "brompton-vsf origin/dev @ 0a1b0d17",
   "estimate": {
-    "total": 2.5,
-    "tier": "M"
+    "total": 1,
+    "tier": "S"
   },
   "runtimeNodes": [
     {

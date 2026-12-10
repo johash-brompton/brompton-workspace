@@ -7,14 +7,7 @@
 ## Copy-Ready Block for Jira / Product Owner
 
 ````markdown
-**Q1. Where should the terms sheet text live, now that Bloomreach has no field for it?**
-
-The acceptance criteria say the terms link opens a sheet whose copy comes from the storefront configuration in Bloomreach, including the security-hold clause and a Privacy Policy link. The field list agreed for the test ride request page (22 Nov 2026) has one terms entry only: the sentence beside the checkbox. There is no field for the sheet's body, and the other labels and error messages are planned as fixed website text. Legal has also not written the sheet yet.
-
-- **Option A (recommended): add one more Bloomreach field for the sheet body.** Asitha adds it, Legal publishes the text per market, and the website shows it. This matches the acceptance criteria and lets each market carry its own wording.
-- **Option B: keep the sheet text in the website code.** We would need Legal's final wording and a release for every wording change.
-
-**Why we need a decision:** the two options put the text in different places and need different people to act. Until it is answered, the terms link opens an empty sheet and the checkbox can still be ticked.
+No product decision is open on BS-3804. Legal still owns the final terms and privacy wording.
 ````
 
 ---
@@ -36,9 +29,9 @@ The acceptance criteria say the terms link opens a sheet whose copy comes from t
 - **No new analytics**: Leave `book_a_test_ride_form` (`StoreFinderBTRF.vue:242-253`) on the overlay. BS-3813 owns the new event.
 - **No duplicate check**: Story note, unchanged since 11:42 on 9 Oct.
 
-- **Proposed answer, not applied (7 Dec 2026)**: David Tidy, comment `476528`, says AC3 should only open the T&Cs page. It stays proposed until the developer confirms it; Q1 above is unchanged.
+- **Q1 closed (developer confirmed 10 Dec 2026)**: David Tidy, comment `476528` (2 Dec 2026 09:22 UTC), said AC3 should only open the T&Cs page. The earlier Q1 asked where the sheet body text should live. That question no longer applies, because the acceptance criteria no longer ask for sheet copy from the VSF config. Asitha Navaratne's merged build (PR 1837, 3 Dec) is a Bloomreach RTE modal; the developer decided the criteria win and the modal is an interim (`grill-log.md` P2).
 
 ### Technical Mapping for Each Open Question
 
-- **Q1 (AC3, terms sheet body, 26 Nov 2026 sync)**: `BS-3812#C5` lists only `testRideFormConfig.crmSignup` for this section and says the terms sheet body has no field and stays code text in BS-3804. AC3 asks for the copy to come from the VSF config. Working Fallback: `SfModal` opens with an empty body and the tick still works; no stand-in legal sentence goes into code. Option A moves nothing in this story beyond reading one more optional field. 
+- **No open question.** Q1 (AC3, terms sheet body, 26 Nov 2026 sync) is answered by the amended AC3. Where the T&Cs page lives, and whether the interim modal is replaced by a link to it, is for the developer and QA; it is not a Product decision.
 - Everything else: Add a contact section on the BS-3801 page, element id `test-ride-contact`. It reads the BS-3802 model string and the BS-3803 selected shop. Send Request validates in the browser, scrolls with `getElementScrollPosition` (`helpers/ui-helpers.ts:31-38`), and calls the existing send methods only when the section is valid. Allow empty `testRideDate` and `testRideTime` in both Joi schemas. Add `bike_type` to the customer properties command. Unit-test the required empty-start phone, the required terms tick, scroll-without-submit, autocomplete attributes, the comma-space profile value, and an empty terms body. Do not edit `StoreFinderBTRF.vue` field rules, `StoreFinderContactFormField.vue`, `Register.vue`, or `getFilteredStores`. Do not reorder `getNextEnquiryId` in this story.

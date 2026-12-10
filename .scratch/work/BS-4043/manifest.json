@@ -1,0 +1,227 @@
+{
+  "ticketId": "BS-4043",
+  "parentEpicId": null,
+  "title": "[Security] - [brompton-vsf] Upgrade svgo, launch-editor under nuxt (P1)",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-4043",
+  "ticketType": "SECURITY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf origin/dev @ 4ba14bd7",
+  "requirementsSummary": {
+    "total": 2,
+    "green": 2,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "bugTriage": {
+    "failureCategory": "Runtime / Dependency version",
+    "defectType": "Security / PII / GDPR",
+    "severity": "MEDIUM",
+    "priority": "UNKNOWN",
+    "rcaConfidence": "MEDIUM",
+    "disposition": "Schedule in Sprint",
+    "duplicateOf": null
+  },
+  "dependsOn": [
+    "BS-4037"
+  ],
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "Problem: \"`svgo` 2.8.0 → 2.8.4 (P1, 3 findings)\"",
+      "built": "Both svgo copies in yarn.lock are refreshed to the newest version their parent ranges allow, 2.8.4 and 3.3.5, with no pin. The 3.2.0 copy is outside the ticket text and carries the same advisories, and the lock gains a sax entry.",
+      "direction": "broader",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D1",
+      "decidedOn": "2026-12-08",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    },
+    {
+      "id": "V2",
+      "ac": "AC2: \"The brompton-vsf build and unit tests pass.\"",
+      "built": "Besides build, Jest and lint, the work passes a re-scan and four smoke checks before the PR: production boot, dev boot, a CSS before and after diff, and storefront pages in a browser. This restores the smoke test the ticket's per-unit scan text asked for and the combined ticket dropped.",
+      "direction": "broader",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D2",
+      "decidedOn": "2026-12-08",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    },
+    {
+      "id": "V3",
+      "ac": "Problem: \"reports vulnerable versions of 2 packages that all reach the project through `nuxt`\"",
+      "built": "A third library, shell-quote, also moves, from 1.8.1 to its newest 1.x (1.12.0), because launch-editor 2.14.2 requires 1.10.0 or newer and the lock shares one entry with concurrently. This closes the scan's separate P0 shell-quote unit.",
+      "direction": "broader",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D3",
+      "decidedOn": "2026-12-08",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    },
+    {
+      "id": "V4",
+      "ac": "Problem: \"Upgrade svgo, launch-editor under nuxt\" (the ticket names svgo and launch-editor only)",
+      "built": "launch-editor-middleware, the wrapper that asks for launch-editor, is refreshed to 2.14.2 as well, so the lock itself refuses a launch-editor older than 2.14.2. One more package moves, and it has no dependencies beyond launch-editor.",
+      "direction": "broader",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D6",
+      "decidedOn": "2026-12-08",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    }
+  ],
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-vsf",
+        "path": "yarn.lock",
+        "rule": "yarn.lock",
+        "level": "shared"
+      }
+    ],
+    "reason": "The lockfile moves svgo to 2.8.4 and 3.3.5, launch-editor and launch-editor-middleware to 2.14.2 and shell-quote to about 1.12.0, all from registry.yarnpkg.com, the host the lockfile already uses, and adds one package (sax); under the registry-host rule DevOps is told, not asked.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  },
+  "lastUpdated": "2026-12-08",
+  "artifacts": {
+    "brief": ".scratch/work/BS-4043/brief.md",
+    "poQuestions": ".scratch/work/BS-4043/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-4043/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-4043/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-4043/implementation-plan.json",
+    "prAndQaHandover": null,
+    "postmanCollection": null,
+    "manualTestChecklist": null,
+    "reviewFindings": null
+  },
+  "consumes": [
+    {
+      "contract": "BS-4037#C1",
+      "hash": "3108470894c2",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4038#C1",
+      "hash": "ce5a407cab0f",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4040#C1",
+      "hash": "4d1d27626031",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4042#C1",
+      "hash": "158716e60d6c",
+      "ackedAt": "2026-12-08"
+    }
+  ],
+  "siblingSync": {
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_ADDED",
+        "from": "BS-4044",
+        "contract": "C1",
+        "timestamp": "2026-12-08",
+        "summary": "BS-4044 now lists this story as a consumer of C1: The patched compression and tmp versions in brompton-vsf/yarn.lock, and the tmp pin in br….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-11-23T10:37+0000",
+    "parentEpicUpdated": null,
+    "commentCount": 1,
+    "lastCommentId": "473980",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-11-17T08:56+0000",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "a478a331dcbe",
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": "92a4053b0289",
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-12-08T07:22:01.628Z",
+    "lastCheckedAt": "2026-12-09T05:47:33.260Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "ISSUE_UPDATED",
+        "author": null,
+        "timestamp": "2026-12-08T11:40:00+0000",
+        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-08T11:40:00+0000",
+      "parentEpicUpdated": null,
+      "commentCount": 1,
+      "lastCommentId": "473980",
+      "lastCommentAuthor": "Johash Perera",
+      "lastCommentUpdated": "2026-11-17T08:56:00+0000",
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "a478a331dcbe",
+        "description": null,
+        "acceptanceCriteria": null,
+        "storyNotes": "92a4053b0289",
+        "epicFeatureDescriptions": null
+      },
+      "lastSyncedAt": "2026-12-09T05:47:33.260Z",
+      "lastCheckedAt": "2026-12-09T05:47:33.260Z"
+    }
+  },
+  "devStoryPoints": {
+    "total": 2.5,
+    "tier": "M",
+    "baseScopeSp": 1.5,
+    "uiAndSdkSp": 0.5,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0.5,
+    "rationale": "One file changes, but five lock entries across four package families are deleted and the lock diff has a known extra shape (sax, a second picocolors). No unit test can fail on a lockfile change, so the gates carry the time: baseline build and Jest on a worktree, two builds for the CSS diff, lock diff review, frozen-lockfile install, production and dev boots, a browser pass and a re-scan. The developer settled 2.5 SP in grill D5. The Opus review puts it at 2.0 SP, and the rubric only reaches 2.5 by counting the CSS diff and browser pass as UI work, so the evidence points to 2.0 to 2.5.",
+    "referenceTickets": [
+      "BS-4040 (1.5 SP — node-forge and sharp lockfile change with an image smoke)",
+      "BS-4042 (2.0 SP — brace-expansion and minimatch lockfile and pin upgrade with sandbox gates)",
+      "BS-4037 (2.0 SP — crypto-browserify lockfile upgrade with sandbox gates)"
+    ]
+  }
+}

@@ -18,7 +18,7 @@
   },
   "openPoQuestionsCount": 0,
   "wikiStowed": true,
-  "lastUpdated": "2026-12-01",
+  "lastUpdated": "2026-12-10",
   "artifacts": {
     "brief": ".scratch/work/BS-4037/brief.md",
     "poQuestions": ".scratch/work/BS-4037/po-questions.md",
@@ -109,69 +109,24 @@
     "approvedOn": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-23T10:37:46.260+0000",
+    "issueUpdated": "2026-12-10T06:28+0000",
     "parentEpicUpdated": null,
-    "commentCount": 1,
-    "lastCommentId": "473954",
+    "commentCount": 3,
+    "lastCommentId": "478693",
     "lastCommentAuthor": "Johash Perera",
-    "lastCommentUpdated": "2026-11-17T07:51:24.538+0000",
+    "lastCommentUpdated": "2026-12-10T06:28+0000",
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "708aa7672b9b",
       "description": null,
       "acceptanceCriteria": null,
-      "storyNotes": "552f8d0a76e3",
+      "storyNotes": "014c3b352a22",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-12-01T06:40:22.870Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.697Z",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "NEW_COMMENT",
-        "author": "Johash Perera",
-        "timestamp": "2026-12-01T11:07:46.327+0000",
-        "summary": "New comment by Johash Perera: PR raised against dev. [BS-4037] - upgrade elliptic, pbkdf2, cipher-base and sha.js under crypto-browserify by johash-brompton · Pull Reque...",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      },
-      {
-        "type": "NEW_COMMENT",
-        "author": "Johash Perera",
-        "timestamp": "2026-12-01T11:07+0000",
-        "summary": "New comment by Johash Perera: PR raised against dev. [BS-4037] - upgrade elliptic, pbkdf2, cipher-base and sha.js under crypto-browserify (PR #1835) https://github.com/B...",
-        "recommendedTargets": [
-          "brief.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "po-questions.md"
-        ]
-      }
-    ],
-    "pendingLive": {
-      "issueUpdated": "2026-12-02T07:46+0000",
-      "parentEpicUpdated": null,
-      "commentCount": 2,
-      "lastCommentId": "476331",
-      "lastCommentAuthor": "Johash Perera",
-      "lastCommentUpdated": "2026-12-01T11:07+0000",
-      "fieldsHashVersion": 2,
-      "fieldsHash": {
-        "summary": "708aa7672b9b",
-        "description": null,
-        "acceptanceCriteria": null,
-        "storyNotes": "552f8d0a76e3",
-        "epicFeatureDescriptions": null
-      },
-      "lastSyncedAt": "2026-12-07T05:13:06.697Z",
-      "lastCheckedAt": "2026-12-07T05:13:06.697Z"
-    }
+    "lastSyncedAt": "2026-12-10T07:21:26.477Z",
+    "lastCheckedAt": "2026-12-10T07:21:26.477Z",
+    "stale": false,
+    "pendingChanges": []
   },
   "seniorReview": {
     "verdict": "PASSED",
@@ -179,21 +134,25 @@
     "blockerCount": 0
   },
   "siblingSync": {
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "SIBLING_CONTRACT_ADDED",
-        "from": "BS-4042",
-        "contract": "C1",
-        "timestamp": "2026-12-07",
-        "summary": "BS-4042 now lists this story as a consumer of C1: The patched brace-expansion and minimatch versions in brompton-vsf/yarn.lock, and the pos….",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      }
-    ]
-  }
+    "stale": false,
+    "pendingChanges": []
+  },
+  "consumes": [
+    {
+      "contract": "BS-4042#C1",
+      "hash": "158716e60d6c",
+      "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4043#C1",
+      "hash": "f06df98f15d6",
+      "ackedAt": "2026-12-10"
+    },
+    {
+      "contract": "BS-4044#C1",
+      "hash": "f71b15079ea6",
+      "ackedAt": "2026-12-10"
+    }
+  ],
+  "shippedTo": "dev @ 9d3af1fe (brompton-vsf #1835)"
 }

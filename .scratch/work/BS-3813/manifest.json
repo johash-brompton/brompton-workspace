@@ -68,12 +68,12 @@
     "implementationPlan": ".scratch/work/BS-3813/implementation-plan.json"
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-03T12:34+0000",
-    "parentEpicUpdated": "2026-12-04T15:52+0000",
-    "commentCount": 6,
-    "lastCommentId": "475386",
-    "lastCommentAuthor": "Kamil Stepien",
-    "lastCommentUpdated": "2026-11-25T07:42+0000",
+    "issueUpdated": "2026-12-08T10:27:00+0000",
+    "parentEpicUpdated": "2026-12-07T13:27:00+0000",
+    "commentCount": 8,
+    "lastCommentId": "477065",
+    "lastCommentAuthor": "Udana Rathnayaka",
+    "lastCommentUpdated": "2026-12-07T11:05:00+0000",
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "ca91ba61c018",
@@ -82,8 +82,8 @@
       "storyNotes": "8621f30e6236",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-12-07T05:13:07.778Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.690Z",
+    "lastSyncedAt": "2026-12-09T05:47:34.300Z",
+    "lastCheckedAt": "2026-12-09T05:47:33.249Z",
     "stale": false,
     "pendingChanges": [],
     "epicPrototypeUrls": [

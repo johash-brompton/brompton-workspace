@@ -1,98 +1,20 @@
 {
   "version": 2,
   "ticketId": "BS-3807",
-  "title": "Show the request-sent confirmation sheet",
-  "summary": "After the shop email succeeds, the customer returns to the previous Brompton page, or stays on the form when that visit had no earlier Brompton page, and a confirmation sheet is open until they close it or refresh.",
+  "title": "Show the request-sent confirmation modal",
+  "summary": "After the shop email succeeds, a confirmation modal slides up on the test ride page with text from the VSF config, and its X closes it and scrolls the customer to the top of that page.",
   "specificationBasis": "FINAL",
   "verifiedCommit": "brompton-vsf dev @ 0a068e28",
   "estimate": {
-    "total": 3,
-    "tier": "M"
+    "total": 1,
+    "tier": "S"
   },
   "runtimeNodes": [
-    {
-      "id": "form-records-previous-page",
-      "title": "Form page records the previous Brompton page",
-      "outcome": "Opening the form from another Brompton page stores that path in this tab. A direct visit, or a visit that started outside the site, stores no return path.",
-      "order": 1,
-      "category": "application",
-      "status": "depends_on",
-      "roles": [
-        "overview",
-        "product",
-        "developer",
-        "risks"
-      ],
-      "evidence": {
-        "narrative": "BS-3801 creates the request page. This story adds beforeRouteEnter and writes the path only when process.client is true, so a server render does not store one visitor's previous page on the shared UI state.",
-        "files": [
-          {
-            "path": "pages/TestRide/TestRide.vue",
-            "change": "modify",
-            "detail": "Record the previous in-app route from beforeRouteEnter when process.client is true."
-          },
-          {
-            "path": "composables/useUiState/index.ts",
-            "change": "modify",
-            "detail": "Add rememberTestRideConfirmationReturn on the existing reactive UI state."
-          },
-          {
-            "path": "composables/useUiState/types/index.ts",
-            "change": "modify",
-            "detail": "Declare the payload type and the remember, present, and hide methods."
-          }
-        ],
-        "snippets": [
-          {
-            "id": "fence-6",
-            "kind": "proposed",
-            "language": "typescript",
-            "title": "Record the previous page and open the sheet",
-            "code": "beforeRouteEnter(to, from, next) {\n  if (process.client) {\n    rememberTestRideConfirmationReturn(\n      { name: from.name, path: from.path, fullPath: from.fullPath },\n      to.path,\n    );\n  }\n  next();\n}\n\nconst onRequestSent = () => {\n  const returnPath = presentTestRideConfirmation(confirmationPayload());\n  if (returnPath) router.push(returnPath);\n};",
-            "sourceSection": "4"
-          }
-        ],
-        "contracts": [
-          "remember stores from.fullPath only when from.name is set and from.path is not the form path.",
-          "The write runs only when process.client is true."
-        ],
-        "dependencies": [
-          "BS-3801 creates pages/TestRide/TestRide.vue."
-        ],
-        "decisions": [
-          {
-            "id": "return-page",
-            "status": "settled",
-            "summary": "An earlier Brompton page is where the sheet opens. A direct visit keeps the sheet on the form page."
-          }
-        ],
-        "tests": [
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "process.client is false and the previous route is named store-finder.",
-            "oracle": "A later present returns null, so the server render did not keep a return path."
-          },
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "process.client is true, the previous path is /find-a-store, and the contact section emits request-sent.",
-            "oracle": "router.push is called with /find-a-store and the confirmation flag is true."
-          }
-        ],
-        "markets": "The stored path is the page the customer was already on, on whichever regional shop they are using.",
-        "security": "The stored value is a path on this site. It does not include the customer name, email, or phone.",
-        "sources": [
-          {
-            "section": "4",
-            "note": "Page guard and UI-state remember function"
-          }
-        ]
-      }
-    },
     {
       "id": "shop-email-succeeds",
       "title": "Shop email succeeds on the request page",
       "outcome": "The contact section emits request-sent only after the shop email method returns is_valid true. A failed send leaves the customer on the form.",
-      "order": 2,
+      "order": 1,
       "category": "customer",
       "status": "depends_on",
       "roles": [
@@ -146,281 +68,193 @@
             "specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts",
             "scenario": "The shop-email method resolves is_valid false.",
             "oracle": "The component does not emit request-sent."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
+            "scenario": "The existing directions case.",
+            "oracle": "The suite stays green because the store card is not edited."
+          },
+          {
+            "specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts",
+            "scenario": "The existing suite.",
+            "oracle": "The suite stays green because the store-page panel is not edited."
           }
         ],
         "markets": "",
         "security": "The emit carries no customer payload. The page builds the shop summary from the shop already chosen.",
         "sources": [
           {
-            "section": "5",
-            "note": "Success signal owned by BS-3805"
+            "section": "4",
+            "note": "Emit on a valid shop send"
           }
         ]
       }
     },
     {
-      "id": "confirmation-held-in-tab",
-      "title": "This tab holds the shop summary",
-      "outcome": "Success stores the shop name, address, phone, email, coordinates, and models, opens the flag, and returns the stored path once.",
-      "order": 3,
+      "id": "confirmation-flag-opens",
+      "title": "Page opens the confirmation flag",
+      "outcome": "The page listens for request-sent and calls presentTestRideConfirmation, which sets an in-memory flag. The customer stays on the test ride page.",
+      "order": 2,
       "category": "application",
-      "status": "ready",
+      "status": "depends_on",
       "roles": [
         "overview",
+        "product",
         "developer",
-        "qa",
-        "risks"
+        "qa"
       ],
       "evidence": {
-        "narrative": "The summary sits on the existing in-memory UI state. A full page load builds that object again, so the sheet starts closed. The second present in the same visit returns no path.",
+        "narrative": "The flag lives on the module-level reactive object in useUiState, so a full load starts closed. The page hosts the modal, so the default layout is not edited. BS-3813 follows presentTestRideConfirmation in the same handler, so the name stays.",
         "files": [
           {
             "path": "composables/useUiState/index.ts",
             "change": "modify",
-            "detail": "presentTestRideConfirmation opens the flag and returns the path once. hideTestRideConfirmation clears the summary."
+            "detail": "Add the flag and the present and hide functions."
+          },
+          {
+            "path": "composables/useUiState/types/index.ts",
+            "change": "modify",
+            "detail": "Declare the flag and the two methods on the UI-state interface."
+          },
+          {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "Mount the modal and call present on request-sent."
           }
         ],
         "snippets": [
           {
-            "id": "fence-5",
+            "id": "fence-ui-state",
             "kind": "proposed",
             "language": "typescript",
-            "title": "Confirmation payload and tab memory",
-            "code": "export interface TestRideConfirmationPayload {\n  storeName: string;\n  street: string;\n  city: string;\n  zipCode: string;\n  country: string;\n  phone: string;\n  emailAddress: string;\n  latitude: number | null;\n  longitude: number | null;\n  models: string;\n}\n\nexport function rememberTestRideConfirmationReturn(\n  from: { name?: string | null; path: string; fullPath: string },\n  formPath: string,\n): void {\n  const inApp = Boolean(from.name) && from.path !== formPath;\n  state.testRideConfirmationReturnPath = inApp ? from.fullPath : null;\n}\n\nexport function presentTestRideConfirmation(payload: TestRideConfirmationPayload): string | null {\n  state.testRideConfirmation = payload;\n  state.isTestRideConfirmationOpen = true;\n  const returnPath = state.testRideConfirmationReturnPath;\n  state.testRideConfirmationReturnPath = null;\n  return returnPath;\n}\n\nexport function hideTestRideConfirmation(): void {\n  state.isTestRideConfirmationOpen = false;\n  state.testRideConfirmation = null;\n}",
+            "title": "Present and hide the confirmation",
+            "code": "export function presentTestRideConfirmation(): void {\n  state.isTestRideConfirmationOpen = true;\n}\n\nexport function hideTestRideConfirmation(): void {\n  state.isTestRideConfirmationOpen = false;\n}",
             "sourceSection": "4"
           }
         ],
         "contracts": [
-          "The payload has no customer name, customer email, or customer phone.",
-          "hide sets the flag false and the payload null."
+          "present takes no argument and sets the flag to true.",
+          "hide sets it to false and writes no storage."
         ],
-        "dependencies": [],
-        "decisions": [
-          {
-            "id": "this-visit-only",
-            "status": "settled",
-            "summary": "The 22 October strike and the 27 October feature text leave a remembered request out of this phase. Close and refresh both end the sheet."
-          }
+        "dependencies": [
+          "BS-3801 creates pages/TestRide/TestRide.vue."
         ],
+        "decisions": [],
         "tests": [
           {
             "specFile": "tests/unit/composables/useUiState/confirmation.spec.ts",
-            "scenario": "The previous route has no name, then present runs with models Any model.",
-            "oracle": "The return value is null and the confirmation flag is true."
+            "scenario": "Call present, then hide.",
+            "oracle": "The flag is true after present and false after hide."
           },
           {
-            "specFile": "tests/unit/composables/useUiState/confirmation.spec.ts",
-            "scenario": "The previous full path is /find-a-store?view=map, then present runs twice.",
-            "oracle": "The first return is that path. The second return is null."
-          },
-          {
-            "specFile": "tests/unit/composables/useUiState/confirmation.spec.ts",
-            "scenario": "Present a payload, then hide.",
-            "oracle": "The flag is false and the payload is null."
+            "specFile": "pages/TestRide/TestRide.spec.ts",
+            "scenario": "The contact stub emits request-sent.",
+            "oracle": "The flag is true and router.push is not called."
           }
         ],
-        "markets": "",
-        "security": "Shop phone and shop email stay in tab memory for the buttons. They are not written to storage.",
+        "markets": "The flag is the same on every regional shop.",
+        "security": "The flag holds no customer or shop data.",
         "sources": [
           {
-            "section": "4",
-            "note": "UI-state functions"
-          },
-          {
-            "section": "8",
-            "note": "Payload fields"
+            "section": "3",
+            "note": "Chosen approach"
           }
         ]
       }
     },
     {
-      "id": "return-or-stay",
-      "title": "Customer returns or stays on the form",
-      "outcome": "A stored path sends the customer back to that Brompton page. An empty path leaves them on the form, and the sheet opens in either case.",
-      "order": 4,
-      "category": "application",
+      "id": "modal-shows-config-copy",
+      "title": "Modal slides up with copy from the VSF config",
+      "outcome": "A bottom modal opens with the text an editor set for that shop, and shows an English sentence when the field is empty. It has no store name.",
+      "order": 3,
+      "category": "customer",
       "status": "depends_on",
       "roles": [
         "overview",
         "product",
         "developer",
-        "qa"
+        "qa",
+        "risks"
       ],
       "evidence": {
-        "narrative": "The sheet is mounted on the normal page layout, so the flag is still set after router.push. The error layout is the only other layout, and a normal Find a Store or form page uses the default layout.",
-        "files": [
-          {
-            "path": "pages/TestRide/TestRide.vue",
-            "change": "modify",
-            "detail": "On request-sent, call present and router.push only when a return path comes back."
-          }
-        ],
-        "snippets": [],
-        "contracts": [
-          "router.push runs only when present returns a path."
-        ],
-        "dependencies": [
-          "BS-3801 page shell."
-        ],
-        "decisions": [],
-        "tests": [
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "process.client is true and the previous route has no name, then request-sent fires.",
-            "oracle": "router.push is not called and the confirmation flag is true."
-          }
-        ],
-        "markets": "The return is a client-side move on the same regional shop. It does not switch shops.",
-        "security": "",
-        "sources": [
-          {
-            "section": "3",
-            "note": "Chosen return approach"
-          }
-        ]
-      }
-    },
-    {
-      "id": "confirmation-sheet-opens",
-      "title": "Confirmation sheet opens on the page",
-      "outcome": "The customer sees Request sent, the shop name and address, the models they chose, and three preparation lines, in a sheet at most 80% of the screen height.",
-      "order": 5,
-      "category": "interface",
-      "status": "ready",
-      "roles": [
-        "overview",
-        "product",
-        "developer",
-        "qa"
-      ],
-      "evidence": {
-        "narrative": "The sheet uses the existing bottom sheet. Its close cross stays at the top right at every width, the mobile Cancel slot is empty, and the words inside the sheet scroll. The sheet root uses z-index 4 so the close control sits above the sticky header. The override stays on the sheet class, so the country picker is unchanged.",
+        "narrative": "SfBottomModal is already used by the country picker. Its cross is hidden below 1024px, so this modal shows the cross at every width and leaves the mobile close slot empty. The config field name is pending the developer (grill P2), and the modal component choice is pending (P3). Bloomreach CMS holds the per-shop text in the testRideFormConfig group.",
         "files": [
           {
             "path": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.vue",
             "change": "create",
-            "detail": "Render the sheet, bind the 80vh token, and scroll the body under a pinned close control."
-          },
-          {
-            "path": "layouts/default.vue",
-            "change": "modify",
-            "detail": "Mount the sheet beside the existing cart-details modal on the normal layout."
+            "detail": "SfBottomModal bound to the flag, with the config text and an inline fallback."
           }
         ],
         "snippets": [
           {
-            "id": "fence-3",
+            "id": "fence-sfui-close",
             "kind": "verified",
             "language": "scss",
-            "title": "Installed close control is desktop-only",
+            "title": "Storefront UI close and cancel rules",
             "code": "&__close {\n  --button-display: none;\n  position: absolute;\n  top: var(--spacer-xs);\n  right: var(--spacer-xs);\n  @include for-desktop {\n    --button-display: flex;\n  }\n}\n&__cancel {\n  --button-display: flex;\n  --button-background: var(--_c-light-primary);\n  --button-color: var(--c-text-muted);\n  @include for-desktop {\n    --button-display: none;\n  }\n}",
             "sourceSection": "4"
           },
           {
-            "id": "fence-9",
-            "kind": "proposed",
-            "language": "scss",
-            "title": "Cap the sheet and pin the close control",
-            "code": ".test-ride-confirmation {\n  z-index: 4;\n\n  .sf-bottom-modal__container {\n    max-height: var(--confirmation-max-height, 80vh);\n    overflow: hidden;\n    display: flex;\n    flex-direction: column;\n  }\n\n  .sf-bottom-modal__close {\n    --button-display: flex;\n    z-index: 1;\n  }\n\n  &__body {\n    overflow-y: auto;\n  }\n}",
-            "sourceSection": "4"
-          },
-          {
-            "id": "fence-10",
+            "id": "fence-modal-html",
             "kind": "proposed",
             "language": "html",
-            "title": "Sheet shell with an empty Cancel slot",
-            "code": "<SfBottomModal\n  class=\"test-ride-confirmation\"\n  :is-open=\"isTestRideConfirmationOpen\"\n  :style=\"{ '--confirmation-max-height': CONFIRMATION_MAX_HEIGHT }\"\n  @click:close=\"hideTestRideConfirmation\"\n>\n  <template #close-mobile></template>\n  <div class=\"test-ride-confirmation__body\">\n  </div>\n</SfBottomModal>",
+            "title": "The modal",
+            "code": "<SfBottomModal\n  class=\"test-ride-confirmation\"\n  :is-open=\"isTestRideConfirmationOpen\"\n  @click:close=\"onClose\"\n>\n  <template #close-mobile></template>\n  <div v-if=\"copyHtml\" v-html=\"copyHtml\" />\n  <p v-else>{{ fallbackCopy }}</p>\n</SfBottomModal>",
+            "sourceSection": "4"
+          },
+          {
+            "id": "fence-modal-scss",
+            "kind": "proposed",
+            "language": "scss",
+            "title": "Show the cross at every width",
+            "code": ".test-ride-confirmation {\n  .sf-bottom-modal__close {\n    --button-display: flex;\n  }\n}",
             "sourceSection": "4"
           }
         ],
         "contracts": [
-          "Root class is test-ride-confirmation.",
-          "CONFIRMATION_MAX_HEIGHT is 80vh, bound as --confirmation-max-height.",
-          "While the sheet is open it adds no-scroll, and it removes that class on close only when the country picker is closed."
-        ],
-        "dependencies": [],
-        "decisions": [],
-        "tests": [
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.spec.ts",
-            "scenario": "The flag is open.",
-            "oracle": "The root style contains 80vh, the text Cancel is absent, and the close control exists."
-          },
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.spec.ts",
-            "scenario": "The customer clicks the close control.",
-            "oracle": "The confirmation flag is false."
-          }
-        ],
-        "markets": "",
-        "security": "",
-        "sources": [
-          {
-            "section": "4",
-            "note": "Sheet chrome"
-          }
-        ]
-      }
-    },
-    {
-      "id": "market-sentences",
-      "title": "Shop settings supply the sheet sentences",
-      "outcome": "Each shop's settings fill the title, the contact line, the availability sentence, the button labels, and the three preparation lines. A blank sentence shows the English wording.",
-      "order": 6,
-      "category": "external",
-      "status": "depends_on",
-      "roles": [
-        "overview",
-        "product",
-        "qa",
-        "risks"
-      ],
-      "evidence": {
-        "narrative": "Bloomreach holds each shop's settings. The sheet reads confirmBodyHeading and whatToExpectItems from testRideFormConfig with inline fallbacks, and takes the confirmation heading, body and summary lines from language-file keys (BS-3812 C6, 3 Dec 2026; helper shape pending, grill-log P1). The availability sentence and button labels stay code text. This story replaces the first [store] marker with the shop name and does not change the settings loader.",
-        "files": [],
-        "snippets": [],
-        "contracts": [
-          "Fields read: testRideFormConfig.confirmBodyHeading and whatToExpectItems (BS-3812 C6; the list is sanitized by the loader with sanitize-html defaults, BS-3801 D15, so p and headings can arrive), with inline fallbacks. Language-file keys (sheet v1.9 rows 38 to 41): confirmationHeading, confirmationBody, summary lines. Code text: availabilityMessage, callStoreLabel, emailStoreLabel, directionsLabel.",
-          "showAvailabilityMessage is true only for a non-empty model string other than Any model."
+          "A missing testRideFormConfig group shows the code sentence without throwing.",
+          "The cross shows at every width and no Cancel button shows."
         ],
         "dependencies": [
-          "BS-3801 wires testRideFormConfig into the loader before this sheet reads it."
+          "BS-3801 wires testRideFormConfig into the loader.",
+          "BS-3812 would add the copy field once P2 is decided."
         ],
-        "decisions": [],
-        "tests": [
+        "decisions": [
           {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/links.spec.ts",
-            "scenario": "confirmationBody receives the template with a [store] marker and the shop name Covent Garden.",
-            "oracle": "The sentence reads Covent Garden will contact you shortly."
+            "id": "config-field",
+            "status": "open",
+            "summary": "Which testRideFormConfig field holds the copy is pending the developer (grill-log P2). The working name is confirmationModalContent."
           },
           {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.spec.ts",
-            "scenario": "Models are C Line and the reader returns the availability sentence from the acceptance criteria.",
-            "oracle": "That sentence is visible, and the contact line includes the shop name."
-          },
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.spec.ts",
-            "scenario": "Models are Any model.",
-            "oracle": "The availability sentence is absent and Any model is still listed."
+            "id": "modal-component",
+            "status": "open",
+            "summary": "SfBottomModal or a new BottomModal atom on SfModal is pending the developer (grill-log P3)."
           }
         ],
-        "markets": "Every regional shop uses this sheet. A blank sentence on a shop such as France shows the English wording shipped with the reader.",
-        "security": "The missing-key log names the key and does not include a customer name, email, or phone.",
+        "tests": [
+          {
+            "specFile": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.spec.ts",
+            "scenario": "Config is null, then config holds a paragraph.",
+            "oracle": "The fallback sentence shows, then the paragraph text shows."
+          }
+        ],
+        "markets": "Each shop reads its own settings document, and a blank field shows English.",
+        "security": "v-html is safe only because the loader sanitizes the field. The fallback is plain text.",
         "sources": [
           {
-            "section": "7",
-            "note": "Copy keys and fallback"
+            "section": "2",
+            "note": "Copy and close invariants"
           }
         ]
       }
     },
     {
-      "id": "call-email-directions",
-      "title": "Call, email, and directions sit on the sheet",
-      "outcome": "Below 1024 pixels Call store dials the shop. From 1024 pixels Email store opens a blank message to the shop. Directions opens Google Maps for that shop at both widths.",
-      "order": 7,
-      "category": "result",
-      "status": "ready",
+      "id": "close-scrolls-top",
+      "title": "Close returns the customer to the top of the page",
+      "outcome": "The X hides the modal and scrolls the window to the top of the test ride page. A refresh leaves the modal closed.",
+      "order": 4,
+      "category": "customer",
+      "status": "depends_on",
       "roles": [
         "overview",
         "product",
@@ -428,154 +262,33 @@
         "qa"
       ],
       "evidence": {
-        "narrative": "Call store and Email store reuse the store card's phone and directions shapes. The email href is mailto plus the shop email and has no query, so the message stays blank. Clicks go to Google Tag Manager as cta_click with a click name only.",
+        "narrative": "No route change runs, so the page stays where it is and only the scroll position moves. Close pushes no analytics event.",
         "files": [
           {
-            "path": "components/brompton/organisms/TestRideConfirmation/links.ts",
+            "path": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.vue",
             "change": "create",
-            "detail": "Build the phone href, the mailto href, the directions href, and the availability check."
+            "detail": "Close handler that calls hide and then window.scrollTo on the client only."
           }
         ],
-        "snippets": [
-          {
-            "id": "fence-0",
-            "kind": "verified",
-            "language": "typescript",
-            "title": "Store card directions href",
-            "code": "const getDirectionsLink = (store: RandemLocationInformation) => {\n  return encodeURI(`https://www.google.com/maps/dir/?api=1&destination=${store.latitude},${store.longitude}`);\n};",
-            "sourceSection": "4"
-          },
-          {
-            "id": "fence-1",
-            "kind": "verified",
-            "language": "html",
-            "title": "Store card phone href",
-            "code": ":link=\"`tel:${selectedStore.phone.replaceAll(' ', '')}`\"",
-            "sourceSection": "4"
-          },
-          {
-            "id": "fence-2",
-            "kind": "verified",
-            "language": "typescript",
-            "title": "Existing click event",
-            "code": "export const buildCtaClickEvent = (clickName: string, componentTitle?: string) => {\n  return {\n    event: 'cta_click',\n    click_name: clickName?.toLowerCase() || '',\n    ...(componentTitle ? { component_title: componentTitle.toLowerCase() } : {})\n  };\n};",
-            "sourceSection": "4"
-          },
-          {
-            "id": "fence-4",
-            "kind": "proposed",
-            "language": "typescript",
-            "title": "Sheet link helpers",
-            "code": "export const ANY_MODEL_LABEL = 'Any model';\nexport const CONFIRMATION_MAX_HEIGHT = '80vh';\n\nexport function showAvailabilityMessage(models: string): boolean {\n  const value = models.trim();\n  return value.length > 0 && value !== ANY_MODEL_LABEL;\n}\n\nexport function testRidePhoneLink(phone: string): string | null {\n  if (!phone || !phone.trim()) return null;\n  return `tel:${phone.replaceAll(' ', '')}`;\n}\n\nexport function testRideEmailLink(emailAddress: string): string | null {\n  if (!emailAddress || !emailAddress.trim()) return null;\n  return `mailto:${emailAddress}`;\n}\n\nexport function testRideDirectionsUrl(shop: {\n  latitude: number | null;\n  longitude: number | null;\n  street: string;\n  city: string;\n  zipCode: string;\n  country: string;\n}): string {\n  const hasCoordinates = Number.isFinite(shop.latitude) && Number.isFinite(shop.longitude);\n  const destination = hasCoordinates\n    ? `${shop.latitude},${shop.longitude}`\n    : `${shop.street}, ${shop.city}, ${shop.zipCode}, ${shop.country}`;\n  return encodeURI(`https://www.google.com/maps/dir/?api=1&destination=${destination}`);\n}\n\nexport function confirmationBody(template: string, storeName: string): string {\n  return template.replace('[store]', storeName);\n}",
-            "sourceSection": "4"
-          },
-          {
-            "id": "fence-8",
-            "kind": "proposed",
-            "language": "html",
-            "title": "Call, email, and directions actions",
-            "code": "<BrLink\n  v-if=\"phoneLink\"\n  class=\"test-ride-confirmation__call smartphone-only\"\n  :link=\"phoneLink\"\n  @link-click=\"onCall\"\n>{{ callLabel }}</BrLink>\n<BrLink\n  v-if=\"emailLink\"\n  class=\"test-ride-confirmation__email desktop-only\"\n  :link=\"emailLink\"\n  @link-click=\"onEmail\"\n>{{ emailLabel }}</BrLink>\n<BrLink\n  class=\"test-ride-confirmation__directions\"\n  :link=\"directionsUrl\"\n  target=\"_blank\"\n  @link-click=\"onDirections\"\n>{{ directionsLabel }}</BrLink>",
-            "sourceSection": "4"
-          }
-        ],
-        "contracts": [
-          "Call uses smartphone-only. Email uses desktop-only.",
-          "An empty phone omits Call store. An empty email omits Email store.",
-          "A missing coordinate pair puts the address line in the Google Maps destination. Zero is a real coordinate."
-        ],
-        "dependencies": [],
-        "decisions": [
-          {
-            "id": "desktop-email",
-            "status": "settled",
-            "summary": "The 16:57 criteria replace Call store with Email store from 1024 pixels and leave the availability sentence in place on both widths."
-          }
-        ],
-        "tests": [
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/links.spec.ts",
-            "scenario": "Phone is 020 7946 0958.",
-            "oracle": "The href is tel:02079460958."
-          },
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/links.spec.ts",
-            "scenario": "A non-empty shop email is passed to the email helper.",
-            "oracle": "The result starts with mailto: and contains no question mark."
-          },
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/links.spec.ts",
-            "scenario": "Latitude is 51.5 and longitude is -0.12.",
-            "oracle": "The directions result contains destination=51.5,-0.12."
-          },
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/links.spec.ts",
-            "scenario": "Both coordinates are null and the address is High, London, E1, UK.",
-            "oracle": "The directions result contains that address and does not contain null."
-          },
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.spec.ts",
-            "scenario": "The customer clicks Call store.",
-            "oracle": "The pushed event is cta_click with click name call store, and it has no dealer email or hashed customer fields."
-          },
-          {
-            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
-            "scenario": "Existing directions case with latitude 1.1 and longitude -1.1.",
-            "oracle": "The store card href is unchanged."
-          }
-        ],
-        "markets": "The 1024 pixel switch is the same on every regional shop.",
-        "security": "Google Tag Manager receives a click name only. The mailto href has no message body, so the customer's details are not copied into the mail app.",
-        "sources": [
-          {
-            "section": "4",
-            "note": "Link helpers and button markup"
-          },
-          {
-            "section": "8",
-            "note": "Click event and mailto"
-          }
-        ]
-      }
-    },
-    {
-      "id": "close-clears-sheet",
-      "title": "Close clears the sheet for this visit",
-      "outcome": "The close control dismisses the sheet and drops the shop summary. A refresh starts with the sheet closed, and this story stores no requested-ride marker.",
-      "order": 8,
-      "category": "result",
-      "status": "ready",
-      "roles": [
-        "overview",
-        "product",
-        "qa",
-        "risks"
-      ],
-      "evidence": {
-        "narrative": "Close calls hide. Nothing is written to the customer account, to local storage, or to a request table. The store-page Book a Test Ride panel still closes on its own and does not open this sheet.",
-        "files": [],
         "snippets": [],
         "contracts": [
-          "StoreFinderBTRF closeHandler stays byte-for-byte."
+          "Close calls hide and scrollTo with top 0."
         ],
         "dependencies": [],
         "decisions": [],
         "tests": [
           {
-            "specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts",
-            "scenario": "The existing store-page panel suite.",
-            "oracle": "The suite stays green and that panel still has no confirmation sheet."
+            "specFile": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.spec.ts",
+            "scenario": "Click the close cross with scrollTo mocked.",
+            "oracle": "The flag is false and scrollTo was called with top 0."
           }
         ],
         "markets": "",
-        "security": "Close writes no cookie and no customer record.",
+        "security": "Google Tag Manager gets no event from the close, and the modal holds no customer data.",
         "sources": [
           {
-            "section": "2",
-            "note": "Store-page panel stays on its close path"
-          },
-          {
-            "section": "8",
-            "note": "No new storage"
+            "section": "9",
+            "note": "Modal verifier rows"
           }
         ]
       }
@@ -583,91 +296,45 @@
   ],
   "runtimeEdges": [
     {
-      "id": "arrive-then-send",
-      "from": "form-records-previous-page",
-      "to": "shop-email-succeeds",
-      "label": "Customer sends the request",
-      "roles": [
-        "overview",
-        "product"
-      ]
-    },
-    {
-      "id": "valid-send-stores-summary",
+      "id": "valid-send-opens-flag",
       "from": "shop-email-succeeds",
-      "to": "confirmation-held-in-tab",
-      "label": "Shop email is valid",
-      "roles": [
-        "overview",
-        "developer",
-        "qa"
-      ]
-    },
-    {
-      "id": "summary-chooses-page",
-      "from": "confirmation-held-in-tab",
-      "to": "return-or-stay",
-      "label": "Path returned once",
-      "roles": [
-        "overview",
-        "developer"
-      ]
-    },
-    {
-      "id": "page-shows-sheet",
-      "from": "return-or-stay",
-      "to": "confirmation-sheet-opens",
-      "label": "Layout keeps the sheet mounted",
-      "roles": [
-        "overview",
-        "product",
-        "qa"
-      ]
-    },
-    {
-      "id": "sentences-fill-sheet",
-      "from": "market-sentences",
-      "to": "confirmation-sheet-opens",
-      "label": "Market sentences fill the sheet",
+      "to": "confirmation-flag-opens",
+      "label": "Shop email succeeds",
       "roles": [
         "overview",
         "product"
       ]
     },
     {
-      "id": "customer-uses-action",
-      "from": "confirmation-sheet-opens",
-      "to": "call-email-directions",
-      "label": "Customer uses call, email, or directions",
+      "id": "flag-shows-modal",
+      "from": "confirmation-flag-opens",
+      "to": "modal-shows-config-copy",
+      "label": "Flag opens the modal",
       "roles": [
         "overview",
-        "product",
-        "qa"
+        "product"
       ]
     },
     {
-      "id": "customer-closes-sheet",
-      "from": "confirmation-sheet-opens",
-      "to": "close-clears-sheet",
-      "label": "Customer presses close",
+      "id": "customer-closes-modal",
+      "from": "modal-shows-config-copy",
+      "to": "close-scrolls-top",
+      "label": "Customer taps the X",
       "roles": [
         "overview",
-        "product",
-        "qa"
+        "product"
       ]
     }
   ],
   "buildSteps": [
     {
-      "id": "step-1-hold-confirmation",
+      "id": "step-1-hold-flag",
       "number": 1,
-      "title": "Hold the confirmation in this tab",
-      "outcome": "The UI state can remember a return path, open the sheet with a shop summary, and clear that summary on close.",
+      "title": "Hold the confirmation flag",
+      "outcome": "The UI state can open and close the confirmation in this tab.",
       "status": "ready",
       "runtimeNodeIds": [
-        "form-records-previous-page",
-        "confirmation-held-in-tab",
-        "close-clears-sheet"
+        "confirmation-flag-opens"
       ],
       "roles": [
         "overview",
@@ -675,17 +342,17 @@
         "qa"
       ],
       "evidence": {
-        "narrative": "Add the payload and the three functions on the existing UI state. Tests reset that module state before each case because it survives between tests.",
+        "narrative": "The UI state can open and close the confirmation in this tab.",
         "files": [
           {
             "path": "composables/useUiState/index.ts",
             "change": "modify",
-            "detail": "Add the flag, the payload, the return path, and the three functions."
+            "detail": "Add the flag and the two functions."
           },
           {
             "path": "composables/useUiState/types/index.ts",
             "change": "modify",
-            "detail": "Export the payload type and the new methods on the UI-state interface."
+            "detail": "Declare them on the interface."
           }
         ],
         "snippets": [],
@@ -695,8 +362,8 @@
         "tests": [
           {
             "specFile": "tests/unit/composables/useUiState/confirmation.spec.ts",
-            "scenario": "Remember an in-app path, present twice, then hide.",
-            "oracle": "The first present returns the path, the second returns null, and hide clears the payload."
+            "scenario": "Present, then hide.",
+            "oracle": "The flag is true, then false."
           }
         ],
         "markets": "",
@@ -704,146 +371,102 @@
         "sources": [
           {
             "section": "9",
-            "note": "UI-state verifier rows"
+            "note": "Verifier loop"
           }
         ]
       }
     },
     {
-      "id": "step-2-build-sheet",
+      "id": "step-2-build-modal",
       "number": 2,
-      "title": "Build the sheet, the links, and the layout mount",
-      "outcome": "The sheet renders the sentences, the 80 percent cap, and Call, Email, and Directions from the shop summary, on every normal page.",
+      "title": "Build the modal",
+      "outcome": "A bottom modal shows the configured text or the English fallback, and its X closes it and scrolls to the top.",
       "status": "ready",
       "runtimeNodeIds": [
-        "confirmation-sheet-opens",
-        "market-sentences",
-        "call-email-directions"
+        "modal-shows-config-copy",
+        "close-scrolls-top"
       ],
       "roles": [
         "overview",
         "developer",
-        "qa",
-        "product"
+        "qa"
       ],
       "evidence": {
-        "narrative": "Create the helpers and the sheet, then mount the sheet on the normal layout beside the cart-details modal. Mock the copy reader in the sheet tests.",
+        "narrative": "A bottom modal shows the configured text or the English fallback, and its X closes it and scrolls to the top.",
         "files": [
-          {
-            "path": "components/brompton/organisms/TestRideConfirmation/links.ts",
-            "change": "create",
-            "detail": "Pure helpers for the availability check and the three hrefs."
-          },
           {
             "path": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.vue",
             "change": "create",
-            "detail": "The confirmation sheet, including the pinned close control and the scrolling body."
-          },
-          {
-            "path": "layouts/default.vue",
-            "change": "modify",
-            "detail": "Mount the sheet next to the cart-details modal."
+            "detail": "SfBottomModal with the config copy, the fallback, and the close handler."
           }
         ],
         "snippets": [],
         "contracts": [],
-        "dependencies": [
-          "testRideFormConfig ref, set directly in unit tests until BS-3801 has wired it."
-        ],
+        "dependencies": [],
         "decisions": [],
         "tests": [
-          {
-            "specFile": "components/brompton/organisms/TestRideConfirmation/links.spec.ts",
-            "scenario": "Named models, Any model, a phone with spaces, a shop email, and coordinates present or missing.",
-            "oracle": "The availability check, tel href, mailto without a query, and directions destination match the acceptance criteria."
-          },
           {
             "specFile": "components/brompton/organisms/TestRideConfirmation/TestRideConfirmation.spec.ts",
-            "scenario": "Mount with a named model and with Any model, then click close and Call store.",
-            "oracle": "The sentence, the breakpoint classes, the 80vh token, and the click event match the sheet contract."
-          }
-        ],
-        "markets": "",
-        "security": "The click event has a click name only.",
-        "sources": [
-          {
-            "section": "9",
-            "note": "Sheet and link verifier rows"
-          }
-        ]
-      }
-    },
-    {
-      "id": "step-3-wire-return",
-      "number": 3,
-      "title": "Open the sheet after the shop email",
-      "outcome": "A successful shop email returns the customer to the remembered Brompton page when there is one, and a direct visit stays on the form with the sheet open.",
-      "status": "depends_on",
-      "runtimeNodeIds": [
-        "shop-email-succeeds",
-        "return-or-stay",
-        "form-records-previous-page"
-      ],
-      "roles": [
-        "overview",
-        "developer",
-        "qa",
-        "risks"
-      ],
-      "evidence": {
-        "narrative": "Once the request page and the contact section exist, record the previous page in the browser and emit request-sent only after a valid shop email. Re-run the store-card and store-panel suites so those screens stay as they are.",
-        "files": [
-          {
-            "path": "pages/TestRide/TestRide.vue",
-            "change": "modify",
-            "detail": "Listen for request-sent, present the summary, and push the return path when there is one."
-          },
-          {
-            "path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue",
-            "change": "modify",
-            "detail": "Emit request-sent inside the is_valid branch, after the existing profile event."
-          }
-        ],
-        "snippets": [],
-        "contracts": [],
-        "dependencies": [
-          "BS-3801 page.",
-          "BS-3804 contact section.",
-          "BS-3805 is_valid result."
-        ],
-        "decisions": [],
-        "tests": [
-          {
-            "specFile": "pages/TestRide/TestRide.spec.ts",
-            "scenario": "A named previous page, a nameless previous page, and process.client false.",
-            "oracle": "Only the named in-app page is pushed, and the server guard writes nothing."
-          },
-          {
-            "specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts",
-            "scenario": "is_valid true and is_valid false.",
-            "oracle": "The emit happens only after a valid shop email."
-          },
-          {
-            "specFile": "components/brompton/molecules/StoreFinderBTRF/StoreFinderBTRF.spec.ts",
-            "scenario": "Existing store-page panel suite.",
-            "oracle": "The suite stays green."
-          },
-          {
-            "specFile": "components/brompton/molecules/StoreFinderDetails/StoreFinderDetails.spec.ts",
-            "scenario": "Existing directions assertion.",
-            "oracle": "The store card directions href stays the same."
+            "scenario": "Null config, a paragraph config, and the close click.",
+            "oracle": "Fallback shows, paragraph shows, and close hides and scrolls to the top."
           }
         ],
         "markets": "",
         "security": "",
         "sources": [
           {
-            "section": "5",
-            "note": "Story dependencies for the call site"
+            "section": "9",
+            "note": "Verifier loop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-wire-send",
+      "number": 3,
+      "title": "Wire the valid send",
+      "outcome": "A valid shop send emits request-sent, and the page opens the modal.",
+      "status": "ready",
+      "runtimeNodeIds": [
+        "shop-email-succeeds",
+        "confirmation-flag-opens"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "A valid shop send emits request-sent, and the page opens the modal.",
+        "files": [
+          {
+            "path": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.vue",
+            "change": "modify",
+            "detail": "Emit request-sent inside the is_valid branch."
           },
           {
+            "path": "pages/TestRide/TestRide.vue",
+            "change": "modify",
+            "detail": "Mount the modal and call present on request-sent."
+          }
+        ],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "components/brompton/molecules/TestRideRequestContact/TestRideRequestContact.spec.ts",
+            "scenario": "is_valid true, then false.",
+            "oracle": "request-sent is emitted only for true."
+          }
+        ],
+        "markets": "",
+        "security": "",
+        "sources": [
+          {
             "section": "9",
-            "note": "Page, emit, and locking rows"
+            "note": "Verifier loop"
           }
         ]
       }
