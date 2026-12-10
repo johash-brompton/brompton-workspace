@@ -4,7 +4,7 @@
   "title": "Send test ride request email to the store",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-3805",
   "ticketType": "STORY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "BLOCKED_ON_PO",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "frontierEscalationReason": null,
@@ -28,7 +28,7 @@
     "BS-3804"
   ],
   "umlLayer": "integrations",
-  "lastUpdated": "2026-11-26",
+  "lastUpdated": "2026-12-08",
   "devStoryPoints": {
     "total": 2,
     "tier": "M",
@@ -53,21 +53,21 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-04T05:11+0000",
-    "parentEpicUpdated": "2026-12-04T15:52+0000",
-    "commentCount": 8,
-    "lastCommentId": "476880",
-    "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-12-04T05:10+0000",
+    "issueUpdated": "2026-12-08T10:16:00+0000",
+    "parentEpicUpdated": "2026-12-07T13:27:00+0000",
+    "commentCount": 10,
+    "lastCommentId": "477046",
+    "lastCommentAuthor": "Udana Rathnayaka",
+    "lastCommentUpdated": "2026-12-07T10:04:00+0000",
     "fieldsHash": {
       "summary": "9839bb1ea2e1",
       "description": null,
-      "acceptanceCriteria": "f6dfcf88f396",
-      "storyNotes": "6f3120891bdf",
+      "acceptanceCriteria": "18f2b041a134",
+      "storyNotes": "81a0b8a40965",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-12-07T05:14:05.632Z",
-    "lastCheckedAt": "2026-12-07T05:13:06.672Z",
+    "lastSyncedAt": "2026-12-09T05:48:04.211Z",
+    "lastCheckedAt": "2026-12-09T05:47:33.235Z",
     "stale": false,
     "pendingChanges": [],
     "fieldsHashVersion": 2,
@@ -77,24 +77,15 @@
     ]
   },
   "siblingSync": {
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "SIBLING_CONTRACT_ADDED",
-        "from": "BS-1461",
-        "contract": "C1",
-        "timestamp": "2026-12-07",
-        "summary": "BS-1461 now lists this story as a consumer of C1: As soon as possible value in lang/de.js, fr.js, es.js, it.js, nl.js, ja.js, en.js, en-US.….",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": []
   },
   "consumes": [
+    {
+      "contract": "BS-1461#C1",
+      "hash": "77217578d89c",
+      "ackedAt": "2026-12-08"
+    },
     {
       "contract": "BS-3803#C3",
       "hash": "4d5419d19c82",
