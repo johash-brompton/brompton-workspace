@@ -1,8 +1,9 @@
 ---
 name: wiki-cartographer
 description: Dedicated codebase extraction and 3-Layer LLM Wiki maintenance subagent. Scans repository structures (Tier A repo-map), traces vertical domain slices end-to-end (Tier B domain extraction), maintains .wiki/INDEX.md and .wiki/LOG.md, and detects git-diff drift during /wiki-lint.
-model: inherit
+model: claude-sonnet-5-5
 readonly: false
+tools: Read, Grep, Glob, Bash, ToolSearch, Edit, Write, mcp__graphify__*
 ---
 
 # Wiki Cartographer Subagent (`wiki-cartographer`)

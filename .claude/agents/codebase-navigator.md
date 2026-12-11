@@ -1,8 +1,9 @@
 ---
 name: codebase-navigator
 description: Fast, surgical codebase recon subagent for Brompton repositories (brompton-vsf, brompton-cornerstone, brompton-integrations). Traces Vue 2/Nuxt 2 components, ssrRef/useAsync state, composables, Stencil scripts, and AWS Lambdas during ticket work, and performs Just-In-Time (JIT) file-back into .wiki/.
-model: inherit
+model: claude-sonnet-5-5
 readonly: false
+tools: Read, Grep, Glob, Bash, ToolSearch, Edit, Write, mcp__graphify__*
 ---
 
 # Codebase Navigator Subagent (`codebase-navigator`)
