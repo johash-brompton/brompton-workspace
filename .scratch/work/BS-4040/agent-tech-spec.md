@@ -145,6 +145,7 @@ The header flag, the one sharp-processed image on every page:
 - `/_ipx/<modifiers>/<static path>` — the image proxy route `@nuxt/image` mounts (`node_modules/@nuxt/image/dist/module.cjs:99-140`)
 - Consumes `BS-4037#C1` (crypto versions and the elliptic pin) and `BS-4038#C1` (express helper versions and the body-parser and path-to-regexp pins) in the same two files.
 - Consumes `BS-4042#C1` (brace-expansion 1.1.21+/2.1.7+ and minimatch 3.1.4+/5.1.8+/9.0.7+ in `yarn.lock`, plus the `postcss-url/minimatch` and `editorconfig/minimatch` pins in `resolutions`): `yarn install` here must leave those versions and pins as BS-4042 sets them.
+- Consumes `BS-4043#C1` (svgo 2.8.4+/3.3.5+, launch-editor and launch-editor-middleware 2.14.2+, shell-quote 1.11.0+ in `yarn.lock`) and `BS-4044#C1` (compression 1.8.2+, tmp 0.2.7+ with one lock entry, and `"tmp": "0.2.7"` in `resolutions`): `yarn install` here must leave those versions and that pin as those stories set them. Neither touches sharp or node-forge.
 
 ### Cross-story contracts
 
@@ -234,7 +235,7 @@ No unit test is added. A lockfile change cannot make a spec fail, and Jest stubs
 | Spec file | Scenario and exact input | Oracle | Target mutant killed |
 | :--- | :--- | :--- | :--- |
 | `` `sec-baseline scan --target brompton-vsf` `` | Scan of the worktree after the change | Every finding in the dep:node-forge and dep:sharp fix units is fixed (AC1) | Skipping the sharp pin leaves 0.30.7 and its four findings; skipping the node-forge entry deletion leaves 1.3.1 and its twelve |
-| `` `yarn.lock` `` diff review | `git diff yarn.lock` after `yarn install` | One lock entry each for node-forge 1.4.4 and sharp 0.35.6, `@img/sharp-linux-x64` present, BS-4037#C1, BS-4038#C1 and BS-4042#C1 versions unchanged | A lock written without the Linux optional entries would install no binary on the Alokai image |
+| `` `yarn.lock` `` diff review | `git diff yarn.lock` after `yarn install` | One lock entry each for node-forge 1.4.4 and sharp 0.35.6, `@img/sharp-linux-x64` present, BS-4037#C1, BS-4038#C1, BS-4042#C1, BS-4043#C1 and BS-4044#C1 versions unchanged | A lock written without the Linux optional entries would install no binary on the Alokai image |
 | `` `yarn test` `` (root Jest) | Full suite on Node 22 | Same pass count as the baseline (AC2) | A toolchain break from the new packages |
 | `/_ipx` smoke (gate 5) | The six `curl` calls above on UK and DE | 200 with an image content type for the flag, 404 and bike URLs; 500 for `trim_5` | A sharp 0.35.6 that fails to load or breaks ipx's resize call returns `500 IPX Error` on the flag |
 

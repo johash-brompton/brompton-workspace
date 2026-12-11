@@ -138,33 +138,24 @@
       "contract": "BS-4042#C1",
       "hash": "158716e60d6c",
       "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4044#C1",
+      "hash": "f71b15079ea6",
+      "ackedAt": "2026-12-10"
     }
   ],
   "siblingSync": {
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "SIBLING_CONTRACT_ADDED",
-        "from": "BS-4044",
-        "contract": "C1",
-        "timestamp": "2026-12-08",
-        "summary": "BS-4044 now lists this story as a consumer of C1: The patched compression and tmp versions in brompton-vsf/yarn.lock, and the tmp pin in br….",
-        "recommendedTargets": [
-          "agent-tech-spec.md",
-          "implementation-plan.json",
-          "jira-tech-analysis.md",
-          "brief.md"
-        ]
-      }
-    ]
+    "stale": false,
+    "pendingChanges": []
   },
   "jiraSync": {
-    "issueUpdated": "2026-11-23T10:37+0000",
+    "issueUpdated": "2026-12-08T11:40:00+0000",
     "parentEpicUpdated": null,
     "commentCount": 1,
     "lastCommentId": "473980",
     "lastCommentAuthor": "Johash Perera",
-    "lastCommentUpdated": "2026-11-17T08:56+0000",
+    "lastCommentUpdated": "2026-11-17T08:56:00+0000",
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "a478a331dcbe",
@@ -173,42 +164,10 @@
       "storyNotes": "92a4053b0289",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-12-08T07:22:01.628Z",
-    "lastCheckedAt": "2026-12-09T05:47:33.260Z",
-    "stale": true,
-    "pendingChanges": [
-      {
-        "type": "ISSUE_UPDATED",
-        "author": null,
-        "timestamp": "2026-12-08T11:40:00+0000",
-        "summary": "Jira updated the issue and none of the hashed fields explain it. Review the ticket history.",
-        "recommendedTargets": [
-          "brief.md",
-          "po-questions.md",
-          "jira-tech-analysis.md",
-          "agent-tech-spec.md",
-          "implementation-plan.json"
-        ]
-      }
-    ],
-    "pendingLive": {
-      "issueUpdated": "2026-12-08T11:40:00+0000",
-      "parentEpicUpdated": null,
-      "commentCount": 1,
-      "lastCommentId": "473980",
-      "lastCommentAuthor": "Johash Perera",
-      "lastCommentUpdated": "2026-11-17T08:56:00+0000",
-      "fieldsHashVersion": 2,
-      "fieldsHash": {
-        "summary": "a478a331dcbe",
-        "description": null,
-        "acceptanceCriteria": null,
-        "storyNotes": "92a4053b0289",
-        "epicFeatureDescriptions": null
-      },
-      "lastSyncedAt": "2026-12-09T05:47:33.260Z",
-      "lastCheckedAt": "2026-12-09T05:47:33.260Z"
-    }
+    "lastSyncedAt": "2026-12-10T11:26:42.980Z",
+    "lastCheckedAt": "2026-12-10T11:25:01.005Z",
+    "stale": false,
+    "pendingChanges": []
   },
   "devStoryPoints": {
     "total": 2.5,
