@@ -5,7 +5,7 @@
   "description": "Human-in-the-loop Agentic Engineering Workspace for Brompton Bicycle E-Commerce (Cursor & Claude Code)",
   "type": "module",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "setup": "node scripts/setup-workspace.mjs",

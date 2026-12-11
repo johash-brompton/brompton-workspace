@@ -554,6 +554,7 @@ async function runLiveBotChecks() {
     'scripts/sec-baseline.test.mjs',
     'scripts/sec-units.test.mjs',
     'scripts/workspace-batches.test.mjs',
+    'scripts/token-ledger.test.mjs',
     'dashboard/agent-runner.test.mjs',
     'dashboard/request-guard.test.mjs',
     'dashboard/chat-service.test.mjs',
