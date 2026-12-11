@@ -1480,7 +1480,10 @@ test('Office chats run every subagent on Sonnet 5.5 at medium, except the two /s
   // A read-only agent stays without write tools; a tools line is kept; the shared files are untouched.
   // spec-reviewer and blast-radius-auditor carry a read-only `tools` allowlist, which the loader prefers over `readonly`.
   for (const name of ['spec-reviewer', 'blast-radius-auditor']) assert.deepEqual(review[name].tools, ['Read', 'Grep', 'Glob', 'Bash'], name);
-  assert.deepEqual(review['ba-refinement-analyst'].disallowedTools, ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+  // ba-refinement-analyst and the three write-capable helpers now carry an allowlist too (Q7); the loader prefers `tools`, so the BA analyst stays read-only by having no Write or Edit in it.
+  const baTools = review['ba-refinement-analyst'].tools;
+  assert.ok(baTools.includes('mcp__atlassian__executeRead') && !baTools.some((t) => /^(Write|Edit|MultiEdit|NotebookEdit)$|execute(Write|Destructive)/.test(t)), 'ba-refinement-analyst allowlist is read-only');
+  for (const name of ['codebase-navigator', 'colleague-teacher', 'wiki-cartographer']) assert.deepEqual(review[name].tools, ['Read', 'Grep', 'Glob', 'Bash', 'ToolSearch', 'Edit', 'Write', 'mcp__graphify__*'], name);
   assert.deepEqual(opts('default').agents['sparring-researcher'].tools, ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'Write']);
   for (const name of agentNames) assert.doesNotMatch(fs.readFileSync(path.join(REAL_ROOT, '.cursor', 'agents', `${name}.md`), 'utf8'), /effort:/);
   // A profile's own subagent of the same name wins.

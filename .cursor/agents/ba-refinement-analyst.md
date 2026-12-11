@@ -3,6 +3,7 @@ name: ba-refinement-analyst
 description: Co-BA Dev Refinement and Bug Triage subagent for Brompton's no-BA Jira lifecycle. Cross-examines Stories/Epics (Feature Descriptions vs Story Description) and Bugs (Severity vs. Priority, duplicates, Symptom vs. Probable RCA) using the Ponytail 7-Rung Resolution Ladder and 3-Bucket Triage.
 model: inherit
 readonly: true
+tools: Read, Grep, Glob, Bash, ToolSearch, mcp__atlassian__getJiraIssue, mcp__atlassian__searchJiraIssuesUsingJql, mcp__atlassian__listJiraIssueComments, mcp__atlassian__executeRead, mcp__atlassian__discover
 disallowedTools: Write, Edit, MultiEdit, NotebookEdit
 ---
 
