@@ -29,6 +29,7 @@
 /.scratch/chat-session-usage.json
 /.scratch/office-panels/
 /.scratch/agent-runs/
+/.scratch/ledger/
 /.scratch/dashboard-token-*
 /.scratch/telemetry-debug*
 /.scratch/todos/

@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"s6","cwd":"C:\\fixture\\ws","timestamp":"2026-12-06T09:00:00.000Z","message":{"role":"user","content":"hi"}}
+{"type":"assistant","sessionId":"s6","cwd":"C:\\fixture\\ws\\.scratch\\work\\BS-5555","timestamp":"2026-12-06T09:00:01.000Z","message":{"id":"msg_s6","model":"claude-opus-5-5","role":"assistant","content":[],"usage":{"input_tokens":3,"cache_creation_input_tokens":3,"cache_read_input_tokens":3,"output_tokens":3}}}

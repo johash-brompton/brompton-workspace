@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"s3","cwd":"C:\\elsewhere","timestamp":"2026-12-03T09:00:00.000Z","message":{"role":"user","content":"hi"}}
+{"type":"assistant","sessionId":"s3","cwd":"C:\\elsewhere","timestamp":"2026-12-03T09:00:01.000Z","message":{"id":"msg_s3","model":"claude-opus-5-5","role":"assistant","content":[],"usage":{"input_tokens":9,"cache_creation_input_tokens":9,"cache_read_input_tokens":9,"output_tokens":9}}}

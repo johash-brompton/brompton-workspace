@@ -1,0 +1,3 @@
+{"type":"user","sessionId":"s4","cwd":"C:\\fixture\\ws","timestamp":"2026-12-04T09:00:00.000Z","message":{"role":"user","content":"<command-name>/sparring</command-name>\n<command-args>token ledger</command-args>"}}
+{"type":"user","sessionId":"s4","cwd":"C:\\fixture\\ws","timestamp":"2026-12-04T09:00:00.500Z","message":{"role":"user","content":[{"type":"text","text":"see .scratch/work/_discussions/2026-12-11-some-idea/notes.md"}]}}
+{"type":"assistant","sessionId":"s4","cwd":"C:\\fixture\\ws","timestamp":"2026-12-04T09:00:01.000Z","message":{"id":"msg_s4","model":"claude-opus-5-5","role":"assistant","content":[],"usage":{"input_tokens":1,"cache_creation_input_tokens":1,"cache_read_input_tokens":1,"output_tokens":1}}}
