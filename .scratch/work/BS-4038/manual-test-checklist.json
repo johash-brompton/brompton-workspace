@@ -1,0 +1,205 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
+  "ticket": "BS-4038",
+  "generatedOn": "2026-12-10",
+  "items": [
+    {
+      "id": "ac1-scan-fixed",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "AC1: sec-baseline scan --target brompton-vsf lists every finding of dep:proxy-addr, dep:path-to-regexp, dep:body-parser as fixed.",
+      "title": "Scan on the merged branch shows the three fix units fixed",
+      "steps": [
+        "Run sec-baseline scan --target brompton-vsf on the merged branch",
+        "Open report.json and look for findings on proxy-addr, path-to-regexp and body-parser"
+      ],
+      "expected": "No finding remains in dep:proxy-addr, dep:path-to-regexp or dep:body-parser.",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Scan run 20261210T091013Z on the worktree: SB-099eea0c3605, SB-542926b017af, SB-f81c0078159a, SB-a2045cb0bbc8, SB-67e5f1a83b98 and SB-5f5061998f17 absent; zero findings mention the three packages (checked in report.json). Not a browser check."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac2-build-and-tests",
+      "kind": "regression",
+      "source": "ac",
+      "acQuote": "AC2: The brompton-vsf build and unit tests pass.",
+      "title": "PR build and test workflows pass and the UAT deploy builds both images",
+      "steps": [
+        "Open the PR checks",
+        "Confirm Jest and middleware-tests pass",
+        "Confirm the UAT deploy builds the storefront and API images"
+      ],
+      "expected": "All checks green, both images built.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Local: yarn build passes with the baseline's 26 warning lines; root Jest 192/192 suites, 1789/1789 tests; integrations 58/58 suites, 528/528 tests. CI and the UAT image build were not run."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "uat-happy-path",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Login, cart, checkout start and store finder work on UK and DE",
+      "steps": [
+        "On UAT after the deploy, log in",
+        "Add a product to the cart",
+        "Start checkout",
+        "Open the store finder",
+        "Repeat on UK and DE"
+      ],
+      "expected": "Every step works as before the change.",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": null,
+        "localeKey": null,
+        "seen": "Local partial run on GB and DE against the dev settings: cart add and checkout start worked (see local-cart-checkout-gb-de). A real login was not run, and the store finder showed no results. Full journey left for UAT."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "uat-wrong-password",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Wrong password on UAT login still shows the usual error",
+      "steps": [
+        "On UAT, log in with a wrong password"
+      ],
+      "expected": "The usual error message appears, so error bodies still parse.",
+      "specRef": "agent-tech-spec.md QA smoke, item 4",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not run: the credentials would be sent to the dev identity service, so no login was typed. Related and run: bad JSON and an oversized body return the same errors on old and new versions."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "uat-checkout-uk",
+      "kind": "regression",
+      "source": "spec",
+      "title": "Checkout start on UK still reaches the payment step",
+      "steps": [
+        "On UAT, add a product to the cart on UK",
+        "Start checkout and continue to payment"
+      ],
+      "expected": "The payment step loads. Do not place an order.",
+      "specRef": "agent-tech-spec.md QA smoke, item 5",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": null,
+        "localeKey": null,
+        "seen": "Local GB run reached /checkout-login (guest checkout form, order summary) and stopped there. The payment step was not run: it touches checkout and payment, which stay human checks."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "middleware-starts-and-cors",
+      "kind": "edge",
+      "source": "edge",
+      "title": "API middleware starts and CORS still works with the new versions",
+      "steps": [
+        "Start node middleware.js with MIDDLEWARE_ALLOWED_ORIGINS set",
+        "GET /healthz",
+        "Send OPTIONS from an allowed and a disallowed origin"
+      ],
+      "expected": "Server starts, /healthz returns ok, the allowed origin is echoed, the disallowed origin gets no access-control-allow-origin header.",
+      "specRef": "agent-tech-spec.md section 9, gate 5",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:8181/healthz",
+        "localeKey": null,
+        "seen": "Old (1.20.3 / 0.1.7 / 2.0.7) and new (1.20.9 / 0.1.13 / 2.0.8) gave identical results for healthz, both CORS cases, the unknown-route 404, bad JSON and an oversized body. With the dev .env, /bigcommerce/config also returned HTTP 200 and the same 669-byte config JSON on both (identical checksum). Not a browser check."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "local-cart-checkout-gb-de",
+      "kind": "market",
+      "source": "edge",
+      "title": "Cart and checkout start work on UK and DE against the upgraded local middleware",
+      "steps": [
+        "Start yarn dev with LOCALHOST_ISO_CODE=GB, open /p/312/brake-pads-1, Add to cart, Go to checkout",
+        "Restart with LOCALHOST_ISO_CODE=DE, open /p/387/lighting-set-compl-brom-elec, add to cart, go to checkout"
+      ],
+      "expected": "The item is in the cart at the right price and checkout opens the guest-checkout step, with German labels on DE.",
+      "specRef": "agent-tech-spec.md section 9, gate 6",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/checkout-login",
+        "localeKey": "GB, then DE (en-GB, de-DE)",
+        "seen": "GB: brake pads 25.00 in the cart, guest checkout shown with order summary. DE: German labels, 2 items, subtotal 40.04, guest checkout shown. No new errors in the middleware log or browser console. Dev carts were left behind on the dev store."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "local-store-finder-gb-de",
+      "kind": "regression",
+      "source": "edge",
+      "title": "Store finder page loads on UK and DE",
+      "steps": [
+        "Open /find-a-store on GB and on DE",
+        "Search for London"
+      ],
+      "expected": "Page, filters and map controls render (German on DE). Results depend on a Maps key that can geocode.",
+      "specRef": "agent-tech-spec.md section 9, gate 6",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/find-a-store",
+        "localeKey": "GB, then DE (en-GB, de-DE)",
+        "seen": "Page, filters and map controls rendered on both (DE heading Finde ein Geschaeft). A London search showed no stores and the map stayed on New York: the dev Maps key cannot geocode, so results were not seen."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    }
+  ]
+}
