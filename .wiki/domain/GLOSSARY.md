@@ -24,6 +24,8 @@ systems:
   - "[[Randem Retail]]"
 decisions:
   - "[[ADR-001-nearest-store-order]]"
+  - "[[ADR-003-always-on-routing-rule]]"
+  - "[[ADR-004-handoffs-through-the-contractor]]"
 aliases:
   - Glossary
 ---
@@ -94,3 +96,15 @@ _Avoid_: store selector, location section (both used in early BS-3803 notes for 
 _Avoid_: `testRideConfig`, `testRidePageConfig` (names from earlier BS-3812 and BS-3801 plans that were never built)
 
 **Enquiry number**: The six-digit reference a test ride booking receives from the `testride` Lambda counter before the dealer email is sent. Source: [brompton-integrations.md](../architecture/brompton-integrations.md) (`testRideService.ts:41-54`).
+
+## Workflow
+
+**Contractor**: The main chat acting as the single front door for any work request. It decides where a request goes and how deep, answers questions itself, does small in-scope edits itself, hands the rest to helpers, and comes back to the developer for gated work and change orders. Source: `AGENTS.md` §1.4; [ADR-003](../decisions/ADR-003-always-on-routing-rule.md).
+_Avoid_: orchestrator agent (it is not a separate program), supervisor, dispatcher
+
+**Go-ahead**: The developer's reply to a short plan for gated work (what will run, in what order, on which tier, what it will write). One go-ahead covers the stages named in the plan and nothing outside it. Ungated read-only work needs none. Source: `AGENTS.md` §1.4.
+
+**Change order**: A stop in the middle of a job that comes back to the developer: two guard denials on one target, a test assertion failing twice, a stale ticket, a second handoff, or a fourth helper. Source: `AGENTS.md` §1.4.
+
+**Capability map**: The record of which helper holds which tools, read only when a helper hands work on. Today it is each helper's `tools:` frontmatter line in `.cursor/agents/`. Source: `AGENTS.md` §1.4; [ADR-004](../decisions/ADR-004-handoffs-through-the-contractor.md).
+_Avoid_: tool registry

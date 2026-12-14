@@ -1818,3 +1818,12 @@ Unattended `/sync-ticket` over 4 tickets. BS-3798 had only a Jira title edit (ne
 - **Kept always-on**: the stale-ticket stop (verbatim), prototype heads-up, RED never turned GREEN by a Jira comment, `CLOSED` only from Jira evidence, DevOps write denial and `/implement-ticket` stop, developer-only approval fields, AWS read-only and no terraform/sam deploy, bot write scope and authorisation, IDE refusal of product edits.
 - **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (30/75), unchanged.
 - **Guards**: unchanged.
+
+## [2026-12-14] evolve | Add the always-on routing rule (the Contractor) to `AGENTS.md` §1.4 (token budget step 4)
+- **Mode**: `feature`
+- **Why**: token budget discussion `.scratch/work/_discussions/2026-12-11-agent-orchestration-and-token-budget/notes.md`, Q1, Q2, Q2b, Q3, Q4, Q8, Q11. Section text approved by the developer on 2026-12-14 as drafted; plan and five dry-runs in `.scratch/work/DASH-8/plan.md`.
+- **Layer 3 Files Updated**: `AGENTS.md` (new §1.4, 12 lines, 1,560 bytes with its leading blank line). No skill, agent, rule, guard, hook or dashboard file changed, so nothing was mirrored.
+- **Wiki**: four glossary entries (Contractor, Go-ahead, Change order, Capability map) under a new `## Workflow` heading in `domain/GLOSSARY.md`; `decisions/ADR-003-always-on-routing-rule.md` and `decisions/ADR-004-handoffs-through-the-contractor.md`, each approved by the developer, with `INDEX.md` rows. Two proposed `_Avoid_` aliases were left out, "approval" and "escalation", because both are valid names elsewhere and the prose audit would flag them wrongly.
+- **Size**: `AGENTS.md` 31,187 → 32,747 bytes (+1,560). Net since before step 3: 38,275 → 32,747 (−5,528).
+- **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (30/75), unchanged.
+- **Guards**: unchanged. The rule only picks between existing skills; `/implement-ticket` still needs the developer's explicit invoke, and the §5 guards and stale-ticket stop are untouched.
