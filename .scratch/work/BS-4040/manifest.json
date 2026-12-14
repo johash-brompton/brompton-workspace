@@ -4,7 +4,7 @@
   "title": "[Security] - [brompton-vsf] Upgrade node-forge, sharp under ipx (P1)",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-4040",
   "ticketType": "SECURITY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "DONE",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "targetRepositories": [
@@ -18,7 +18,7 @@
   },
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
-  "wikiStowed": false,
+  "wikiStowed": true,
   "bugTriage": {
     "failureCategory": "Runtime / Dependency version",
     "defectType": "Security / PII / GDPR",
@@ -44,7 +44,11 @@
         "by": null,
         "on": null
       },
-      "riskAcceptedBy": null
+      "riskAcceptedBy": {
+        "by": "Johash Perera",
+        "on": "2026-12-14",
+        "reason": "Developer accepts installing node-forge 1.4.4 instead of the 1.4.1 the ticket names: it fixes the same twelve advisories plus CVE-2026-125332 to 125335 and GHSA-w73w-hhm4-q25p, and nothing in production loads node-forge (grill D1, D1a). Security task, so not routed to Product; recorded in the PR and QA handover. Accepted in chat on 2026-12-14: \"I accept the risks for V1 and V3.\""
+      }
     },
     {
       "id": "V3",
@@ -58,7 +62,11 @@
         "by": null,
         "on": null
       },
-      "riskAcceptedBy": null
+      "riskAcceptedBy": {
+        "by": "Johash Perera",
+        "on": "2026-12-14",
+        "reason": "Developer accepts pinning sharp 0.35.6 instead of the 0.35.5 the ticket names: a bug-fix release that clears the same four advisories and fixes the 0.35.x PNG decode regression (grill D2). Security task, so not routed to Product; recorded in the PR and QA handover. Accepted in chat on 2026-12-14: \"I accept the risks for V1 and V3.\""
+      }
     }
   ],
   "devops": {
@@ -78,16 +86,16 @@
     "approvedBy": null,
     "approvedOn": null
   },
-  "lastUpdated": "2026-12-08",
+  "lastUpdated": "2026-12-14",
   "artifacts": {
     "brief": ".scratch/work/BS-4040/brief.md",
     "poQuestions": ".scratch/work/BS-4040/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-4040/jira-tech-analysis.md",
     "agentTechSpec": ".scratch/work/BS-4040/agent-tech-spec.md",
     "implementationPlan": ".scratch/work/BS-4040/implementation-plan.json",
-    "prAndQaHandover": null,
+    "prAndQaHandover": ".scratch/work/BS-4040/pr-and-qa-handover.md",
     "postmanCollection": null,
-    "manualTestChecklist": null,
+    "manualTestChecklist": ".scratch/work/BS-4040/manual-test-checklist.json",
     "reviewFindings": null
   },
   "consumes": [
@@ -122,12 +130,12 @@
     "pendingChanges": []
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-08T11:39:00+0000",
+    "issueUpdated": "2026-12-14T06:32+0000",
     "parentEpicUpdated": null,
     "commentCount": 1,
     "lastCommentId": "473957",
     "lastCommentAuthor": "Johash Perera",
-    "lastCommentUpdated": "2026-11-17T07:58:00+0000",
+    "lastCommentUpdated": "2026-11-17T07:58+0000",
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "9b8f7e70af0c",
@@ -136,8 +144,8 @@
       "storyNotes": "fb700720ea27",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-12-10T11:25:49.222Z",
-    "lastCheckedAt": "2026-12-10T11:25:01.003Z",
+    "lastSyncedAt": "2026-12-14T07:49:12.423Z",
+    "lastCheckedAt": "2026-12-14T08:30:03.771Z",
     "stale": false,
     "pendingChanges": []
   },
@@ -153,5 +161,10 @@
       "BS-4037 (2.0 SP — crypto-browserify lockfile upgrade with six sandbox gates)",
       "BS-1189 (1.0 SP — adding high fetch priority to the checkout logo)"
     ]
+  },
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-12-14",
+    "blockerCount": 0
   }
 }
