@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { importLedger, readReport } from './token-ledger.mjs';
+import { importLedger, readReport, formatReport, readMultiplier } from './token-ledger.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectsDir = path.join(here, 'fixtures', 'token-ledger', 'projects');
@@ -118,4 +118,76 @@ test('no stored value holds prompt, tool or thinking text', () => {
       assert.ok(!JSON.stringify(row).includes('SECRET-PROMPT-MARKER'), `${name} leaks fixture text`);
     }
   }
+});
+
+// ---- Slice 1b: workflow job, cost-weighted tokens, --since split (fixtures in projects-1b) ----
+// Weighted by hand (base-input equivalents; read 0.05x on Opus/Sonnet 5.5, 0.1x on Haiku 5.5):
+//   msg_s8  opus   10 + 40*1.25 + 60*2 + 1000*0.05 + 20*5 = 330
+//   msg_h8  sonnet  5 +  0       + 10*2 +    0      +  1*5 =  30
+//   msg_s9  haiku   1 +  8*1.25  +  0   +   10*0.1  +  2*5 =  22   (no split: all writes are 5-minute)
+//   msg_s10 sonnet  2 + 100*0.05 + 4*5 = 27;  msg_s10b sonnet 1 + 200*0.05 + 1*5 = 16
+//   s11 is resumed from s10 (msg_s10 copied, counted once in s10) plus msg_s11 sonnet 3 = 3
+const projects1b = path.join(here, 'fixtures', 'token-ledger', 'projects-1b');
+function load1b() {
+  const dbPath = freshDb();
+  importLedger({ projectsDir: projects1b, dbPath, workspace });
+  return { dbPath, db: new DatabaseSync(dbPath) };
+}
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+
+test('a workflow-skill session with no ticket gets job workflow, and its helpers follow', () => {
+  const { db } = load1b();
+  const s8 = db.prepare("select job, job_source from sessions where id = 's8'").get();
+  assert.deepEqual({ ...s8 }, { job: 'workflow', job_source: 'workflow-skill' });
+  assert.equal(db.prepare("select job from sessions where id = 's8/agent-h8'").get().job, 'workflow');
+  assert.equal(db.prepare("select job from sessions where id = 's10'").get().job, 'unassigned');
+});
+
+test('a workflow-skill session that names a ticket keeps the ticket (the workflow rule is last)', () => {
+  const { db } = load1b();
+  const s9 = db.prepare("select job, job_source from sessions where id = 's9'").get();
+  assert.deepEqual({ ...s9 }, { job: 'BS-7777', job_source: 'command-args' });
+});
+
+test('cache writes are stored split into five-minute and one-hour, with no split counting as five-minute', () => {
+  const { db } = load1b();
+  const row = (id) => ({ ...db.prepare('select cache_creation_input_tokens cw, cache_write_5m w5, cache_write_1h w1 from messages where message_id = ?').get(id) });
+  assert.deepEqual(row('msg_s8'), { cw: 100, w5: 40, w1: 60 });
+  assert.deepEqual(row('msg_s9'), { cw: 8, w5: 8, w1: 0 });
+  for (const { name } of db.prepare("select name from sqlite_master where type = 'table'").all()) {
+    for (const r of db.prepare(`select * from ${name}`).all()) assert.ok(!JSON.stringify(r).includes('SECRET-PROMPT-MARKER'));
+  }
+});
+
+test('cache-read multiplier follows the model', () => {
+  assert.equal(readMultiplier('claude-opus-5-5'), 0.05);
+  assert.equal(readMultiplier('claude-sonnet-5-5'), 0.05);
+  assert.equal(readMultiplier('claude-fable-5-2'), 0.025);
+  assert.equal(readMultiplier('claude-haiku-5-5'), 0.1);
+  assert.equal(readMultiplier(null), 0.1);
+});
+
+test('weighted tokens per message, per session (helpers included) and in total match the hand sums', () => {
+  const { db, dbPath } = load1b();
+  const w = Object.fromEntries(db.prepare('select message_id, weighted from messages').all().map((r) => [r.message_id, r.weighted]));
+  near(w.msg_s8, 330); near(w.msg_h8, 30); near(w.msg_s9, 22); near(w.msg_s10, 27); near(w.msg_s10b, 16);
+  const r = readReport(dbPath);
+  near(r.sessions.find((s) => s.id === 's8').weighted, 360);
+  near(r.sessions.find((s) => s.id === 's10').weighted, 43);
+  near(r.baseline.weighted, 428);
+  near(r.byJob.find((j) => j.job === 'workflow').weighted, 360);
+  near(r.bySkill.find((s) => s.skill === 'evolve-workflow').weighted, 360);
+});
+
+test('--since splits top-level sessions on start date; resumed sessions count for weighted but not first-message load', () => {
+  const { dbPath } = load1b();
+  const { split } = readReport(dbPath, { since: '2026-12-14' });
+  assert.deepEqual(split, {
+    since: '2026-12-14',
+    before: { fresh: { n: 1, median: 102, mean: 102 }, weighted: { n: 1, median: 43, mean: 43 } },
+    after: { fresh: { n: 2, median: 565, mean: 565 }, weighted: { n: 3, median: 22, mean: 128 } },
+  });
+  const text = formatReport(readReport(dbPath, { since: '2026-12-14' }));
+  assert.match(text, /from 2026-12-14/);
+  assert.match(text, /too small/i);
 });

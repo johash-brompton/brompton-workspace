@@ -72,3 +72,79 @@ Raise `package.json` `engines.node` from `>=18.0.0` to `>=22.13.0`? The alternat
 - Ledger (`import` then `report`, 396 sessions, 231 helpers, 18,317 messages): fresh-session first-message prompt, 391 non-resumed sessions, median 93,425 tokens, mean 85,599, min 27,061, max 110,922.
 - Always-on files at `main` @ `54d7a4f`: `AGENTS.md` 38,275 bytes; `00-core` 3,988, `01-arch` 6,394, `02-triage` 4,508 (rules 14,890); `CLAUDE.md` 548. Total 53,713 bytes.
 - After the trim (uncommitted): `AGENTS.md` 31,187 bytes (−7,088), total 46,625. Estimated saving about 1,800-2,000 tokens per fresh session (bytes ÷ 3.5-4). Not yet measured: the ledger shows it only once fresh sessions start from a `main` that holds the change; compare the median then, against 93,425.
+
+---
+
+# Slice 1b — ledger fixes (planned 2026-12-14, not built)
+
+Branch `workflow/token-ledger-v0b`, cut from `main` @ `5079724` on 2026-12-14. Only `scripts/token-ledger.mjs`, `scripts/token-ledger.test.mjs`, new fixtures under `scripts/fixtures/token-ledger/` and this plan change. No skill, rule, agent, guard, hook, `AGENTS.md`, Dashboard view or product repository change. Nothing committed or pushed.
+
+The 2026-12-14 06:54Z import (374 sessions, 227 helpers, 601 files) showed three weaknesses: 140 sessions (37.4%) have no job, raw totals are 97% cache reads and mislead as cost, and 18 sessions and 21 files went missing since 2026-12-11.
+
+## 1. A `workflow` job (last rule)
+
+`pickJob` gains a sixth rule after the existing five: a top-level session whose session skill (`firstSkill`, the same value stored in `sessions.skill`) is one of `evolve-workflow`, `wiki-lint`, `ship-workspace`, `extract-architecture`, `stow-knowledge`, `bearings`, `daily-update`, `capture`, `security-scan` gets job `workflow`, `job_source` `workflow-skill`. Because it runs last, no session that has a job today changes. Helpers keep inheriting the parent's job, so a workflow session's helpers move with it.
+
+Then a read-only query lists the 15 largest still-unassigned sessions with no skill: id, total tokens, first `cwd` and git branch only. I report which further rule (if any) would catch them, and add none without your go-ahead.
+
+## 2. A `weighted` column
+
+`weighted = input × 1 + cache write × 1.25 + cache read × 0.1 + output × M`, in base-input-token equivalents of each message's own model (not dollars; it does not price Opus against Sonnet). Sources go in a code comment: Anthropic prompt-caching docs for 0.1× read and 1.25× five-minute write; `M` only after I read Anthropic's current pricing page in this session. If I cannot read it, output is left out of `weighted` and the report header says so. Raw columns stay as they are; `weighted` is added to the baseline, per-skill, per-job and per-session tables and to `--session`.
+
+**Decision for you (D1).** One-hour cache writes cost 2× base input, not 1.25× (the five-minute rate). Checked 2026-12-14 in the raw files: all 15,386 distinct top-level messages carry the `usage.cache_creation` split, and all 49,862,687 cache-write tokens are `ephemeral_1h_input_tokens`; the five-minute count is 0. So 1.25× would under-weight every write here by 37.5%. Recommendation: store two extra numeric columns, `cache_write_5m` and `cache_write_1h` (taken from the split, with the total treated as five-minute when a record has no split), and weight them 1.25× and 2×. The raw `cache write` column is unchanged. Alternative: your formula exactly, all writes 1.25×, with the under-count stated in the header. The 2× figure is checked against the caching docs in this session before it goes into the comment.
+
+## 3. `report --since <YYYY-MM-DD>`
+
+Adds a before/after block: for top-level non-resumed sessions started before the date and from the date, the fresh-session first-message prompt (count, median, mean) and weighted tokens per session (count, median, mean). Run at `2026-12-14`, the day the `AGENTS.md` trim (#125) and the routing rule (#127) merged. The after group today is about 4 sessions, and some of those started before #127 merged, so the split is printed with a plain warning that it is too small to judge yet.
+
+## 4. Why 392 → 374 sessions and 622 → 601 files
+
+Evidence so far (counts and ids only):
+- The 2026-12-11 database no longer exists; each import rebuilds the one file. The comparison is against the counts recorded in this plan.
+- Every file the current ledger points at still exists. 375 top-level files are on disk now (one written after the import).
+- The ledger has sessions starting every day from 2026-11-05, so old files were not removed by age: 2026-11-05 to 11-13 still hold 109 sessions. Claude Code's age cleanup (`cleanupPeriodDays`, default 30) would have taken files before about 2026-11-14 first; it is not set in either settings file.
+- ~~The gap is at the recent end~~ Withdrawn during the build: 2026-12-12 and 12-13 were a weekend, and the desktop session store holds no workspace session created on those days either.
+- The Claude desktop session store (`%APPDATA%\Claude\claude-code-sessions`) lists 8 workspace sessions whose transcripts are gone, one created 2026-12-11 and last touched today. Its 10 `deleted_` markers date from 2026-11-06 and 11-27, so they do not explain this.
+- File modification dates are unreliable as evidence: 233 of 375 files carry 2026-12-07.
+
+Not yet known: what removed recent transcripts. Next checks in the build: list which desktop-store sessions created 2026-12-11 to 12-14 have no transcript, check whether those were run in a worktree (`gitAnchors`, `folderPlace`) whose project folder differs, and ask the claude-code-guide helper what removes transcripts. I report the cause as fact only with evidence, otherwise as unknown. Nothing is changed to hide it.
+
+## Tests (Red first; the existing 10 must stay green)
+
+New fixtures: `s8` (evolve-workflow command, no ticket anywhere → `workflow|workflow-skill`), `s9` (a ticket id in its first message and a workflow skill → keeps the ticket, proves the rule is last), and timestamps that place sessions on both sides of a `--since` date.
+1. A workflow-skill session with no ticket gets job `workflow`.
+2. A workflow-skill session with a ticket keeps the ticket.
+3. Weighted per message and per session equals the hand-computed formula on fixture numbers.
+4. `--since` splits sessions on the start date and returns the right counts, medians and means.
+5. Existing job-order test updated only by adding the new fixture rows; unassigned share recomputed.
+
+## Done means
+
+- Unassigned share before and after, with the 15-largest evidence.
+- A separate throwaway script re-computes `weighted` for two real sessions from the raw files and matches the report.
+- `npm test` passes, except the known `BS-4055` and `BS-4081` manifest checks (untracked folders without `manifest.json`).
+
+## Slice 1b session log
+
+**2026-12-14 — slice 1b built (uncommitted on `workflow/token-ledger-v0b`).** The developer chose the five-minute/one-hour split for D1.
+- Changed `scripts/token-ledger.mjs` and `scripts/token-ledger.test.mjs`. Added fixtures in `scripts/fixtures/token-ledger/projects-1b/` (`s8` evolve-workflow with a helper, `s9` wiki-lint naming a ticket, `s10` plain, `s11` resumed from `s10`). The slice 1 fixtures are untouched, so the first 10 tests are unchanged.
+- `messages` gains `cache_write_5m`, `cache_write_1h` and `weighted` (numbers only). `pickJob` gains the `workflow` rule last. `report --since YYYY-MM-DD` prints the before/after block and warns when a group has fewer than 30 sessions. A bad `--since` value exits with code 2.
+- **Deviation from the brief (cache-read rate).** The brief gave cache read 0.1×. Anthropic's current prompt-caching page (read 2026-12-14) says 0.1× "on most models", 0.05× on Opus 5.5 and Sonnet 5.5, and 0.025× on Fable and Mythos 5.1 and 5.2. In this ledger 99.6% of cache-read tokens are on Opus 5.5 or Sonnet 5.5, so a flat 0.1× would double the largest term. The code uses the per-model rate (`readMultiplier`). Reverting to a flat 0.1× is one function.
+- Output 5×: verified on the pricing page; every listed model has output = 5 × input. One-hour write 2× and five-minute write 1.25×: verified on the caching page.
+- Red first: 5 of 6 new tests failed against a stub. The sixth, "a workflow-skill session that names a ticket keeps the ticket", passed before the code because it locks the rule order. Mutant check: 15 mutants, all killed after the resumed fixture `s11` was added (the first run left "split counts resumed sessions in first-message load" alive).
+- `npm test`: the ledger tests pass in the unit section. The run exits 1 on the 4 known checks for the untracked `BS-4055` and `BS-4081` folders, which have no `manifest.json`.
+- Re-import (07:23Z): 375 sessions, 228 helpers, 18,363 messages, 603 files. Raw total 3,132,860,747 tokens, weighted 351,867,763.
+- Unassigned, same import (before = `unassigned` + `workflow`):
+
+  | | sessions | share of sessions | share of raw tokens | share of weighted |
+  | --- | --- | --- | --- | --- |
+  | before | 140 of 375 | 37.3% | 24.9% | 25.8% |
+  | after | 82 of 375 | 21.9% | 7.9% | 9.7% |
+  | `workflow` job | 58 | 15.5% | 17.0% | 16.1% |
+
+  The 58 workflow sessions by skill: evolve-workflow 25, bearings 14, ship-workspace 12, security-scan 3, wiki-lint 2, daily-update 1, stow-knowledge 1.
+- Remaining unassigned: 76 have no skill; 6 have a non-workflow skill and no ticket (skill-creator 2, sparring 2, implement-ticket 1, triage-bug 1). Of the 15 largest with no skill, 11 ran on a `workflow/<slug>` branch (galaxy, harness, hook parity, workspace-sync), 1 wrote into `.scratch/work/SEC-CVE-2026-111497/` (an id the ticket pattern `SEC-\d+` misses), and 3 sat on `main` with no ticket id. Candidate rules, NOT added: (a) ever on a `workflow/` branch → `workflow`, which catches 38 of 82 (64.5% of unassigned tokens); (b) Write/Edit into `.scratch/work/<ID>/` → that id, which catches 8 (11.6%), with an over-attribution risk for sync sessions; together 42 (72.5%), leaving 40.
+- `--since 2026-12-14`: before, 365 fresh sessions with a first-message median of 94,336 (mean 87,955), weighted per session median 562,949 (mean 944,322). From 12-14, 5 sessions, first-message median 93,974 (mean 93,153), weighted median 612,937. Only 5 sessions, and some started before #127 merged, so this proves nothing yet.
+- Hand-check (independent Python, `python -I`, its own multiplier table): `07fb43ab` (6 helpers, Opus + Haiku) raw 67,142,006, weighted 6,946,732; `1a8831fb` (11 helpers, Sonnet + Haiku) raw 26,623,368, weighted 3,490,925. Both match `report --session` exactly.
+- **Missing sessions (392 → 374): cause unknown.** Established from the import lines Claude Code kept in the transcripts (counts and timestamps only): 2026-12-11 09:07Z 392 sessions / 230 helpers / 622 files; 2026-12-14 05:16Z 396 / 231 / 627; 2026-12-14 06:40Z 374 / 227 / 601. So 22 sessions and 4 helper files disappeared from the projects folder on 2026-12-14 between 05:16Z and 06:40Z. The fall in distinct messages (18,317 → 18,299) is a net figure, because active sessions added messages in that window too, so it says nothing about how big the removed sessions were. Ruled out: (1) the ledger: every file it points at still exists, and no import deleted anything; (2) the desktop app's deleted-session markers, dated 2026-11-06 and 11-27; (3) the documented 30-day sweep (`cleanupPeriodDays`, https://code.claude.com/docs/en/claude-directory.md), because seven sessions with no desktop record whose last activity was before 2026-11-14 are still on disk, three of them last active 2026-11-06. The sweep would have taken those first. Not documented anywhere read: deletion of short, spare or sidebar-removed transcripts. The changelog shows `cleanupPeriodDays` handling changed on 2026-12-09 (2.1.341) and was reverted on 2026-12-10 (2.1.345); not linked to this window. The removed ids cannot be listed because the earlier database was rebuilt in place. Next time: keep a copy of the database before each import, or add an `import_runs` list of file names (numbers and labels only) so a later drop can be diffed. Nothing was changed to hide the drop.
+- **Decision (developer, 2026-12-14):** the `workflow/` branch rule and the ticket-folder rule are left out of slice 1b. Slice 1b ships as is; either rule can come back as a slice 1c item with its own Red test, placed after the workflow-skill rule.
