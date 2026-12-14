@@ -63,7 +63,7 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-05T10:38:36.559Z",
-    "lastCheckedAt": "2026-12-14T05:07:10.362Z",
+    "lastCheckedAt": "2026-12-14T07:49:11.297Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -299,15 +299,41 @@
           "agent-tech-spec.md",
           "implementation-plan.json"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:36+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne I have completed my investigation into this and we are currently sending an event to bloomreach Engage on a current test ...",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:37+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne [image: image-20261202-143717.png]",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
       }
     ],
     "pendingLive": {
-      "issueUpdated": "2026-12-07T13:06:00.000+0000",
-      "parentEpicUpdated": "2026-12-07T13:27:00.000+0000",
+      "issueUpdated": "2026-12-07T13:06+0000",
+      "parentEpicUpdated": "2026-12-07T13:27+0000",
       "commentCount": 4,
       "lastCommentId": "476637",
       "lastCommentAuthor": "David Tidy",
-      "lastCommentUpdated": "2026-12-02T14:37:00.000+0000",
+      "lastCommentUpdated": "2026-12-02T14:37+0000",
       "epicPrototypeUrls": [
         "https://bitmassive.github.io/mockups/online-booking-1.4.html",
         "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -316,12 +342,12 @@
       "fieldsHash": {
         "summary": "0fa4e0696a47",
         "description": null,
-        "acceptanceCriteria": "2cf4e7a68bdd",
+        "acceptanceCriteria": "e4e87de5b2f2",
         "storyNotes": "01410d5e6525",
-        "epicFeatureDescriptions": "980cea4b4593"
+        "epicFeatureDescriptions": "65055dff38be"
       },
-      "lastSyncedAt": "2026-12-14T05:07:10.362Z",
-      "lastCheckedAt": "2026-12-14T05:07:10.362Z"
+      "lastSyncedAt": "2026-12-14T07:49:11.297Z",
+      "lastCheckedAt": "2026-12-14T07:49:11.297Z"
     }
   },
   "proposedAnswers": [

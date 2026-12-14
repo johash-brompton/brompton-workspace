@@ -121,7 +121,7 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-12-10T07:26:54.345Z",
-    "lastCheckedAt": "2026-12-14T05:07:10.374Z",
+    "lastCheckedAt": "2026-12-14T07:49:11.302Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -162,15 +162,41 @@
           "implementation-plan.json",
           "po-questions.md"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-12-10T10:01+0000",
+        "summary": "New comment by Johash Perera: PR raised against Dev. [BS-4038] - upgrade proxy-addr, path-to-regexp and body-parser under express by johash-brompton · Pull Request #1850...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-12-14T05:22+0000",
+        "summary": "New comment by Johash Perera: Merged and deployed to Dev. Merge pull request #1850 from Brompton-Bicycle/feature/BS-4038-expres… · Brompton-Bicycle/brompton-vsf@f3c5678",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
       }
     ],
     "pendingLive": {
-      "issueUpdated": "2026-12-10T10:01:00.000+0000",
+      "issueUpdated": "2026-12-14T05:22+0000",
       "parentEpicUpdated": null,
-      "commentCount": 2,
-      "lastCommentId": "478767",
+      "commentCount": 3,
+      "lastCommentId": "479045",
       "lastCommentAuthor": "Johash Perera",
-      "lastCommentUpdated": "2026-12-10T10:01:00.000+0000",
+      "lastCommentUpdated": "2026-12-14T05:22+0000",
       "fieldsHashVersion": 2,
       "fieldsHash": {
         "summary": "6fcdc3b106e2",
@@ -179,8 +205,8 @@
         "storyNotes": "82f78df82373",
         "epicFeatureDescriptions": null
       },
-      "lastSyncedAt": "2026-12-14T05:07:10.374Z",
-      "lastCheckedAt": "2026-12-14T05:07:10.374Z"
+      "lastSyncedAt": "2026-12-14T07:49:11.302Z",
+      "lastCheckedAt": "2026-12-14T07:49:11.302Z"
     }
   }
 }

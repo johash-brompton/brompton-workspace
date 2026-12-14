@@ -150,12 +150,12 @@
     "pendingChanges": []
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-08T11:40:00+0000",
+    "issueUpdated": "2026-12-14T06:32+0000",
     "parentEpicUpdated": null,
     "commentCount": 1,
     "lastCommentId": "473980",
     "lastCommentAuthor": "Johash Perera",
-    "lastCommentUpdated": "2026-11-17T08:56:00+0000",
+    "lastCommentUpdated": "2026-11-17T08:56+0000",
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "a478a331dcbe",
@@ -164,8 +164,8 @@
       "storyNotes": "92a4053b0289",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-12-10T11:26:42.980Z",
-    "lastCheckedAt": "2026-12-10T11:25:01.005Z",
+    "lastSyncedAt": "2026-12-14T07:49:12.427Z",
+    "lastCheckedAt": "2026-12-14T07:49:11.306Z",
     "stale": false,
     "pendingChanges": []
   },
