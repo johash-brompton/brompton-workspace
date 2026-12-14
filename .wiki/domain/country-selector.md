@@ -8,6 +8,7 @@ verifiedOn: 2026-12-10
 status: current
 tickets:
   - "[[BS-3622]]"
+  - "[[BS-4040]]"
 ---
 # Header Country (Storefront) Selector
 
@@ -16,6 +17,8 @@ tickets:
 ## How it works
 
 The header flag button is `CountrySelector` (`components/brompton/organisms/CountrySelector/CountrySelector.vue`, rendered at `Header.vue:38`). The button shows `/icons/flags/<storefront-name>.webp` followed by a downward chevron, an `InlineSvg` of `static/icons/chevron-down.svg` marked `aria-hidden` (`CountrySelector.vue:11-22`). `vue-inline-svg` was already a dependency (`package.json:88`). To fit the chevron, the button changed from a fixed `--brom-spacer-base` width to an `inline-flex` row of automatic width (`CountrySelector.scss:4-25`), and on mobile the header's right-hand icon group tightened its gap to `--brom-spacer-xs` (`Header.scss:87`).
+
+The flag is a `<nuxt-img>` at 24×24 (`CountrySelector.vue:11-16`, re-read on `origin/dev` @ `f3c56780` on `2026-12-14`), so the server resizes it through the IPX image proxy and its native library sharp on every page of every storefront. If sharp fails to load on the server, the flag breaks on all markets at once while the page still renders, and Jest cannot catch it because `jest.setup.js:19` stubs `NuxtImg` as a plain `<img />`. That makes the header flag the release check for any sharp or ipx upgrade (BS-4040; [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 10).
 
 Clicking the button calls `useUiState.toggleCountrySelectorModal` (`composables/useUiState/index.ts:86-92`), which closes the mobile menu and the search dropdown before it flips the open flag, and pushes the GTM header click `country picker` (`CountrySelector.vue:77-80`). The list is an inline panel, `div#country-selector-panel` with `role="dialog"`, rendered only while `isCountrySelectorModalOpen` is true (`CountrySelector.vue:25-50`). It sits absolutely under the button, 15rem wide, at `z-index: 2` (`CountrySelector.scss:28-37`). The button carries `aria-controls`, `aria-haspopup="dialog"` and `aria-expanded` (`:6-8`).
 

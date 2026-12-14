@@ -1836,3 +1836,10 @@ Unattended `/sync-ticket` over 4 tickets. BS-3798 had only a Jira title edit (ne
 - **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (30/75), unchanged.
 - **Guards**: unchanged. `/implement-ticket` still needs the developer's explicit invoke.
 - **Not done**: no skill changed, so no `.claude` mirror was needed. Real-use behaviour of the new sentence is not yet tried.
+
+## [2026-12-14] stow | BS-4040 — sharp pinned to 0.35.6 under ipx, node-forge held at 1.4.4 (draft PR #1852, not shipped)
+- **Pages Updated**: `invariants/runtime-versions.md` (invariant 4: the BS-4040 change bullet with lock lines from commit `47578e7d` (draft PR #1852), the "newest in range can move on the day" trap from grill D1a, and a pin-under-an-old-parent line in the implication), `invariants/cross-system-contracts.md` (new invariant 10: the header flag depends on sharp's Linux binary in the Alokai image), `domain/GLOSSARY.md` (new entry: IPX, the `/_ipx` image proxy), `domain/country-selector.md` (the flag is the sharp/ipx release check), `INDEX.md` (two rows).
+- **Key Knowledge Compounded**: When a parent's range cannot reach a fix, only a Yarn `resolutions` pin moves the package (sharp under ipx `^0.30.7`). sharp 0.33+ installs its native binary from `@img/sharp-*` optional packages, so the lock must keep the Linux x64 entries and only a UAT check of the header flag proves the binary loads; Jest stubs `NuxtImg`. A lock refresh takes whatever was published that day (node-forge 1.4.5, hours old); a hand-written lock entry with the registry hash, checked by `yarn install --frozen-lockfile`, holds the reviewed version without a pin.
+- **ADR test**: Not admitted. The pin and the hand-held lock entry are a two-way door (one revert restores both), so the decisions stay as domain and invariant notes.
+- **Shipped**: No. `47578e7d` is pushed as draft PR brompton-vsf #1852 into `dev` (open, not merged on 2026-12-14), so `shippedTo` stays unset. Replace the local-commit citations with the merge SHA when it lands on `dev`.
+- **Unverified**: the sharp 0.35.6 Linux binary loading in the Alokai image (callouts on both invariant pages).
