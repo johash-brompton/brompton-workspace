@@ -1827,3 +1827,12 @@ Unattended `/sync-ticket` over 4 tickets. BS-3798 had only a Jira title edit (ne
 - **Size**: `AGENTS.md` 31,187 → 32,747 bytes (+1,560). Net since before step 3: 38,275 → 32,747 (−5,528).
 - **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (30/75), unchanged.
 - **Guards**: unchanged. The rule only picks between existing skills; `/implement-ticket` still needs the developer's explicit invoke, and the §5 guards and stale-ticket stop are untouched.
+
+## [2026-12-14] evolve | Plan first even when gated work is asked for by name
+- **Mode**: `feature`
+- **Why**: In a real run, "Implement ticket BS-4040" started the skill at once. The routing rule said gated work needs a short plan and a go-ahead, but did not say that naming the skill in the request does not skip the plan.
+- **Layer 3 Files Updated**: `AGENTS.md` §1.4, one sentence: asking for gated work by name, in a command or in words, does not skip the plan; show it and wait for "go". Wording approved by the developer (the first draft's example was dropped because it named one ticket and one skill).
+- **Size**: `AGENTS.md` 32,747 → 32,855 bytes (+108); §1.4 about 1,672 bytes, a little over the agreed 1.5 KB cap, accepted by the developer. Net since before the §5 trim: 38,275 → 32,855 (−5,420).
+- **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (30/75), unchanged.
+- **Guards**: unchanged. `/implement-ticket` still needs the developer's explicit invoke.
+- **Not done**: no skill changed, so no `.claude` mirror was needed. Real-use behaviour of the new sentence is not yet tried.

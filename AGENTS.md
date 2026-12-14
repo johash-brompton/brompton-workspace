@@ -55,7 +55,7 @@ The main chat is the front door for any work request: a ticket, bug, question or
 2. **One specialist** when the request matches exactly one skill or helper.
 3. **Next stage only** when a named ticket's manifest stage is behind the work asked for.
 
-Ungated Scout skills start without asking. **Gated** work (`/implement-ticket`, `/ship-workspace`, `/evolve-workflow`, `/security-scan`, a DevOps-owned path, a stale ticket) starts only after a short plan (what runs, in order, on which tier, what it writes) and the developer's go-ahead, which covers only the stages named. A go-ahead never replaces the explicit invoke `/implement-ticket` needs (§1.1). Commit, push and merge stay with the developer.
+Ungated Scout skills start without asking. **Gated** work (`/implement-ticket`, `/ship-workspace`, `/evolve-workflow`, `/security-scan`, a DevOps-owned path, a stale ticket) starts only after a short plan (what runs, in order, on which tier, what it writes) and the developer's go-ahead, which covers only the stages named. A go-ahead never replaces the explicit invoke `/implement-ticket` needs (§1.1). Asking for gated work by name, in a command or in words, does not skip the plan: show it and wait for "go". Commit, push and merge stay with the developer.
 
 At most three helpers per job. A helper that lacks a tool stops and returns `needs: <capability>, suggested: <helper>`; the main chat launches that helper (each agent's `tools:` line is the map). Helpers never launch helpers.
 
