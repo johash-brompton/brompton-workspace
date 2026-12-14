@@ -69,6 +69,8 @@
 | :--- | :--- | :--- | :--- |
 | [ADR-001-nearest-store-order.md](decisions/ADR-001-nearest-store-order.md) | decision | `2026-12-10` (accepted by Product; vsf `9d3af1fe`: decisions 1 and 4 contradicted) | BS-3800: sort by distance then shop name, no Junction pinning, Junction cards labelled Brompton Junction Store. |
 | [ADR-002-find-a-store-sheet-phrases.md](decisions/ADR-002-find-a-store-sheet-phrases.md) | decision | `2026-12-10` (developer scope; vsf `9d3af1fe`: decisions 4 and 5 contradicted) | BS-1461: sheet phrases on six shops, with English filter ids and booking values. |
+| [ADR-003-always-on-routing-rule.md](decisions/ADR-003-always-on-routing-rule.md) | decision | `2026-12-14` (developer decision; workspace) | DASH-8: routing lives in `AGENTS.md` §1.4, capped at about 1.5 KB, no `/go` command. |
+| [ADR-004-handoffs-through-the-contractor.md](decisions/ADR-004-handoffs-through-the-contractor.md) | decision | `2026-12-14` (developer decision; workspace) | DASH-8: a helper missing a tool returns a `needs:` line and the main chat launches the next helper; one handoff per job. |
 
 ---
 
