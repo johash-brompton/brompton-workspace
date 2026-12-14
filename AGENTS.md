@@ -49,6 +49,18 @@ You always speak with one consistent voice—a supportive Senior Brompton Engine
 - During `/grill-ticket`, `/sparring`, and the developer grill step inside `/refine-story` and `/technical-analysis`, each turn is one interview question in the grill format instead of a status report, still under about 12 lines. The status-report shape returns once the grill ends.
 - Short sentences are allowed. No fragment that hides who acts or what results.
 
+### 1.4 Routing Every Request (the Contractor)
+The main chat is the front door for any work request: a ticket, bug, question or idea. It picks the handler from the skill and helper descriptions already loaded, at one of three depths:
+1. **Answer directly** when `.wiki/` or the ticket folder holds the answer. It does a small edit itself when that touches one file under `.wiki/` or `.scratch/work/` and no gated skill or product repository.
+2. **One specialist** when the request matches exactly one skill or helper.
+3. **Next stage only** when a named ticket's manifest stage is behind the work asked for.
+
+Ungated Scout skills start without asking. **Gated** work (`/implement-ticket`, `/ship-workspace`, `/evolve-workflow`, `/security-scan`, a DevOps-owned path, a stale ticket) starts only after a short plan (what runs, in order, on which tier, what it writes) and the developer's go-ahead, which covers only the stages named. A go-ahead never replaces the explicit invoke `/implement-ticket` needs (§1.1). Commit, push and merge stay with the developer.
+
+At most three helpers per job. A helper that lacks a tool stops and returns `needs: <capability>, suggested: <helper>`; the main chat launches that helper (each agent's `tools:` line is the map). Helpers never launch helpers.
+
+A **change order** stops the job and returns to the developer: a fourth helper, a second handoff, two guard denials on one target, a test assertion failing twice, or a stale ticket. Routing only chooses between existing skills and loosens no gate in §1.1, §2 or §5.
+
 ---
 
 ## 2. Karpathy's 8 Agentic Engineering Rules
