@@ -4,7 +4,7 @@
   "title": "[Security] - [brompton-vsf] Upgrade proxy-addr, path-to-regexp, body-parser under express (P0)",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-4038",
   "ticketType": "SECURITY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "IN_REVIEW",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "targetRepositories": [
@@ -97,8 +97,9 @@
     "jiraTechAnalysis": ".scratch/work/BS-4038/jira-tech-analysis.md",
     "agentTechSpec": ".scratch/work/BS-4038/agent-tech-spec.md",
     "implementationPlan": ".scratch/work/BS-4038/implementation-plan.json",
-    "prAndQaHandover": null,
-    "postmanCollection": null
+    "prAndQaHandover": ".scratch/work/BS-4038/pr-and-qa-handover.md",
+    "postmanCollection": null,
+    "manualTestChecklist": ".scratch/work/BS-4038/manual-test-checklist.json"
   },
   "siblingSync": {
     "stale": false,
@@ -120,8 +121,53 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-12-10T07:26:54.345Z",
-    "lastCheckedAt": "2026-12-10T07:26:54.345Z",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-12-11T06:11:26.082Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-12-10T10:01:00+0000",
+        "summary": "New comment by Johash Perera: PR raised against Dev. [BS-4038] - upgrade proxy-addr, path-to-regexp and body-parser under express by johash-brompton · Pull Request #1850...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-12-10T10:01:00.000+0000",
+        "summary": "New comment by Johash Perera: PR raised against Dev. [BS-4038] - upgrade proxy-addr, path-to-regexp and body-parser under express by johash-brompton · Pull Request #1850...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-10T10:01:00.000+0000",
+      "parentEpicUpdated": null,
+      "commentCount": 2,
+      "lastCommentId": "478767",
+      "lastCommentAuthor": "Johash Perera",
+      "lastCommentUpdated": "2026-12-10T10:01:00.000+0000",
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "6fcdc3b106e2",
+        "description": null,
+        "acceptanceCriteria": null,
+        "storyNotes": "82f78df82373",
+        "epicFeatureDescriptions": null
+      },
+      "lastSyncedAt": "2026-12-11T06:11:26.082Z",
+      "lastCheckedAt": "2026-12-11T06:11:26.082Z"
+    }
   }
 }

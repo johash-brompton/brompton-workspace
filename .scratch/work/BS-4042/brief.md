@@ -129,6 +129,7 @@ brace-expansion@^2.0.1:           # :4770   version "2.0.1"
 - **Grill Decision D3**: Six gates before the PR: a separate worktree on `feature/BS-4042-*`, a lock diff limited to `brace-expansion`, `minimatch`, `balanced-match` and `concat-map` plus two `package.json` pins, `yarn build`, a Jest baseline, `yarn lint` clean, and a re-scan. No runtime smoke. Decided by developer in grill, 2026-12-07.
 - **Grill Decision D4**: The branch is cut from `dev` after BS-4037 merges. BS-4042 consumes `BS-4037#C1`, `BS-4038#C1` and `BS-4040#C1` and provides its own C1 to BS-4037, BS-4038, BS-4040 and BS-4055. Decided by developer in grill, 2026-12-07.
 - **Grill Decision D5**: Severity MEDIUM, Priority "Must" as recorded, estimate stays 2 SP. Decided by developer in grill, 2026-12-07.
+- **Sync 2026-12-10 (Jira and siblings)**: Jira's only edits since the last sync are planning moves on 2026-12-08 by Kamil Stepien (status to "30. Ready for Dev", Sprint 45, Story Points and Dev Total SPs set to 1) and the developer pasting this story's Technical Analysis into Jira. No acceptance criterion or description changed. Jira's 1 SP differs from the 2 SP in D5; this sync leaves D5 as decided. BS-4043 and BS-4044 now name BS-4042 as a consumer of their C1 rows (svgo, launch-editor, shell-quote, compression, tmp). Neither touches `brace-expansion` or `minimatch`, so no requirement here moves.
 
 ### Bucket B: Technical Feasibility Mismatches (Escalated in `po-questions.md`)
 - None
