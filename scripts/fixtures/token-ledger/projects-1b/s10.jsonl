@@ -1,0 +1,3 @@
+{"type":"user","sessionId":"s10","cwd":"C:\\fixture\\ws","timestamp":"2026-12-13T09:00:00.000Z","message":{"role":"user","content":"just a question"}}
+{"type":"assistant","sessionId":"s10","cwd":"C:\\fixture\\ws","timestamp":"2026-12-13T09:00:01.000Z","message":{"id":"msg_s10","model":"claude-sonnet-5-5","role":"assistant","content":[],"usage":{"input_tokens":2,"cache_creation_input_tokens":0,"cache_read_input_tokens":100,"output_tokens":4}}}
+{"type":"assistant","sessionId":"s10","cwd":"C:\\fixture\\ws","timestamp":"2026-12-13T09:00:05.000Z","message":{"id":"msg_s10b","model":"claude-sonnet-5-5","role":"assistant","content":[],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":200,"output_tokens":1}}}

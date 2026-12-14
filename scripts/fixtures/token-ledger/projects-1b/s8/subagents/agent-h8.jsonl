@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"s8","cwd":"C:\\fixture\\ws","timestamp":"2026-12-14T09:00:02.000Z","message":{"role":"user","content":"SECRET-PROMPT-MARKER look around"}}
+{"type":"assistant","sessionId":"s8","cwd":"C:\\fixture\\ws","timestamp":"2026-12-14T09:00:03.000Z","message":{"id":"msg_h8","model":"claude-sonnet-5-5","role":"assistant","content":[],"usage":{"input_tokens":5,"cache_creation_input_tokens":10,"cache_read_input_tokens":0,"output_tokens":1,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":10}}}}
