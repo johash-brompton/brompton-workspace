@@ -27,7 +27,7 @@
 
 1. **ipx's range cannot reach a fixed sharp.** ipx 0.9.11 asks for `sharp ^0.30.7`, so only a Yarn 1 `resolutions` entry can move sharp to 0.35.x. Yarn 1 then hands ipx a sharp five minor versions newer than it declared.
    - Evidence: `brompton-vsf` @ `d685695f` — `yarn.lock:8272-8286` (ipx 0.9.11, `sharp "^0.30.7"` at `:8285`), `:13113-13125` (sharp 0.30.7)
-2. **node-forge moves without a pin.** selfsigned 2.4.1 is the only requester and asks for `node-forge ^1`, so deleting the lock entry lets Yarn pick 1.4.4.
+2. **node-forge moves without a pin.** selfsigned 2.4.1 is the only requester and asks for `node-forge ^1`, so the lock entry moves to 1.4.4 with no pin. Since 1.4.5 was published on 2026-12-14, deleting the entry makes Yarn pick 1.4.5, so the entry is written as 1.4.4 by hand with the registry's integrity hash (grill D1a).
    - Evidence: `brompton-vsf` @ `d685695f` — `yarn.lock:12958-12964`, `:10629-10632`
 3. **sharp runs on the live storefront server, not only at build.** `@nuxt/image` is registered in `modules` with no `image:` block, so the default ipx provider mounts `/_ipx` as server middleware in production. ipx imports sharp lazily on each image request, so a broken sharp never stops the server from starting or rendering pages; only `/_ipx` image requests fail.
    - Evidence: `brompton-vsf` @ `d685695f` — `nuxt.config.js:116`; local `node_modules/@nuxt/image/dist/module.cjs:99-140`, `node_modules/ipx/dist/shared/ipx.72b0591f.mjs:453-455`
@@ -49,7 +49,7 @@
 | 1. History & Sibling Check | BS-4037 (PR #1835, open) moves the elliptic pin and rewrites the same lockfile, and BS-4038 adds a path-to-regexp pin after micromatch. This story consumes `BS-4037#C1` and `BS-4038#C1`, lands after BS-4037 (grill D6), and provides C1 for BS-4038 and BS-4055. BS-4037's worktree, gate and scan routine is reused. |
 | 2. Wiki → Graph → Code | No wiki page maps the `@nuxt/image` subtree. Graphify does not see `yarn.lock`, `resolutions` or Vue templates, so all three were read directly at `d685695f` by `codebase-navigator` and `blast-radius-auditor`. |
 | 3. Existing Composable / Service | Not applicable. No application code changes. |
-| 4. Platform Native | Yarn 1 resolves a deleted lock entry to the newest version its range allows, which moves node-forge to 1.4.4 with no override. |
+| 4. Platform Native | Yarn 1 resolves a deleted lock entry to the newest version its range allows, which moved node-forge to 1.4.4 with no override until 1.4.5 appeared on 2026-12-14; the entry is now held at 1.4.4 by hand, still with no override (grill D1a). |
 | 5. Installed Package | The existing `resolutions` block already uses exact-version pins. |
 | 6. Minimal Extension | One new flat `resolutions` key, `"sharp": "0.35.6"`, as the ticket's proposed fix suggests (grill D2). |
 | 7. New Logic (only if needed) | None. A newer ipx, an ipx patch and a `/_ipx` allow-list were rejected or deferred in grill D3. |

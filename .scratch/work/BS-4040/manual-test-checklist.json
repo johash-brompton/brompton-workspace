@@ -1,0 +1,105 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
+  "ticket": "BS-4040",
+  "generatedOn": "2026-12-14",
+  "items": [
+    {
+      "id": "ac1-rescan",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "AC1: \"`sec-baseline scan --target brompton-vsf` lists every finding of dep:node-forge, dep:sharp as fixed.\"",
+      "title": "Security re-scan lists every node-forge and sharp finding as fixed",
+      "steps": ["After merge, run `sec-baseline scan --target brompton-vsf` on the merged branch", "Look for findings on node-forge and sharp"],
+      "expected": "No node-forge or sharp finding is listed; the dep:node-forge and dep:sharp fix units show as fixed.",
+      "specRef": "agent-tech-spec.md QA smoke, AC1",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Worktree re-scan `--only trivy,yarn-audit`, run 20261214T090024Z: 0 node-forge or sharp findings (23 in run 20261108T162432Z: 12 P1 node-forge, 4 P1 sharp, 7 P2/P3 node-forge). Not a browser check."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "ac2-build-tests",
+      "kind": "regression",
+      "source": "ac",
+      "acQuote": "AC2: \"The brompton-vsf build and unit tests pass.\"",
+      "title": "Build and unit tests pass",
+      "steps": ["Check the PR's Jest workflow", "Check the UAT deploy builds the storefront image"],
+      "expected": "Jest passes and the UAT image builds.",
+      "specRef": "agent-tech-spec.md QA smoke, AC2",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Local worktree on Node 22: `yarn build` exit 0 with the baseline warning set, `yarn test` 192 suites / 1794 tests (same as baseline), `yarn lint` exit 0. CI and the UAT build not run by the agent."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "header-flag-uk-de",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Header flag shows on the UK and DE home pages",
+      "steps": ["On UAT, open the UK home page", "Check the country flag in the header", "Repeat on the DE home page"],
+      "expected": "The market's flag shows in the header on both.",
+      "specRef": "agent-tech-spec.md QA smoke, Happy path",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/",
+        "localeKey": "GB",
+        "seen": "Header flag loaded at 24x24 on GB and DE runs (US flag, as localhost is pinned to the United States shop). /_ipx/s_24x24/icons/flags/united-kingdom.webp and germany.webp returned 200 image/webp. DE page server-rendered lang=de but switched to en after load with the API middleware not running. The Linux binary on UAT is unproven."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "404-image",
+      "kind": "edge",
+      "source": "spec",
+      "title": "404 image shows at desktop and mobile widths",
+      "steps": ["On UAT UK, open a URL that does not exist", "Check the 404 image at desktop width", "Check it at mobile width"],
+      "expected": "The 404 image shows at both widths.",
+      "specRef": "agent-tech-spec.md QA smoke, Negative / edge",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/this-page-does-not-exist-bs4040",
+        "localeKey": "GB",
+        "seen": "Page served 404; /_ipx/_/404.jpg loaded at 1921x847 and /_ipx/_/404-mobile.jpg at 750x750."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "product-images-and-bike-photo",
+      "kind": "regression",
+      "source": "spec",
+      "title": "Product images and the registered-bike photo still show",
+      "steps": ["On UAT UK, open a product page and check its images", "Sign in with a test account", "Open My Account > Registered bikes and check the bike photo"],
+      "expected": "Product images and the registered-bike photo show as before.",
+      "specRef": "agent-tech-spec.md QA smoke, Untouched regression",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "No browser check: needs the API middleware and a signed-in test account. /_ipx/_/registered-bike.jpg returned 200 image/jpeg and /_ipx/w_200/registered-bike.jpg returned a 200x150 JPEG."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    },
+    {
+      "id": "trim-modifier-500",
+      "kind": "edge",
+      "source": "edge",
+      "title": "Hand-typed trim_N image URL returns 500 (accepted)",
+      "steps": ["Open /_ipx/trim_5/404.jpg on UAT"],
+      "expected": "500, the accepted residual behaviour from refinement (grill D3). The site never builds this URL.",
+      "specRef": "agent-tech-spec.md section 9 gate 5",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/_ipx/trim_5/404.jpg",
+        "localeKey": "GB",
+        "seen": "200 image/jpeg on the baseline, 500 after the change, as the spec expects."
+      },
+      "verified": { "checked": false, "by": null, "on": null, "note": "" }
+    }
+  ]
+}

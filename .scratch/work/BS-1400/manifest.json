@@ -55,7 +55,7 @@
       "epicFeatureDescriptions": "a019e5b9058b"
     },
     "lastSyncedAt": "2026-12-09T05:47:34.290Z",
-    "lastCheckedAt": "2026-12-14T05:07:10.356Z",
+    "lastCheckedAt": "2026-12-14T07:49:11.294Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -83,15 +83,41 @@
           "implementation-plan.json",
           "po-questions.md"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-12-10T07:15+0000",
+        "summary": "New comment by Johash Perera: PR raised against stage. [BS-1400] - Change Address format on Store Page - Stage by johash-brompton · Pull Request #1849 · Brompton-Bicycle...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-12-14T07:23+0000",
+        "summary": "New comment by Johash Perera: Merged and deployed to UAT. Merge pull request #1849 from Brompton-Bicycle/feature/BS-1400-stage · Brompton-Bicycle/brompton-vsf@debc17a CC...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
       }
     ],
     "pendingLive": {
-      "issueUpdated": "2026-12-10T07:15:00.000+0000",
-      "parentEpicUpdated": "2026-11-03T09:18:00.000+0000",
-      "commentCount": 17,
-      "lastCommentId": "478723",
+      "issueUpdated": "2026-12-14T07:24+0000",
+      "parentEpicUpdated": "2026-11-03T09:18+0000",
+      "commentCount": 18,
+      "lastCommentId": "479051",
       "lastCommentAuthor": "Johash Perera",
-      "lastCommentUpdated": "2026-12-10T07:15:00.000+0000",
+      "lastCommentUpdated": "2026-12-14T07:23+0000",
       "epicPrototypeUrls": [],
       "fieldsHashVersion": 2,
       "fieldsHash": {
@@ -99,10 +125,10 @@
         "description": null,
         "acceptanceCriteria": "ff4230f203a0",
         "storyNotes": "1e59ac843392",
-        "epicFeatureDescriptions": "6ba0b81cc9c1"
+        "epicFeatureDescriptions": "a019e5b9058b"
       },
-      "lastSyncedAt": "2026-12-14T05:07:10.356Z",
-      "lastCheckedAt": "2026-12-14T05:07:10.356Z"
+      "lastSyncedAt": "2026-12-14T07:49:11.294Z",
+      "lastCheckedAt": "2026-12-14T07:49:11.294Z"
     }
   },
   "devStoryPoints": {

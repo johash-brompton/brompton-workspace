@@ -36,6 +36,8 @@
 
 - **/technical-analysis developer grill, 2026-12-02**: nothing left to ask. Recon by `codebase-navigator` and `blast-radius-auditor` at `d685695f` confirmed the brief's citations and left no approach choice open. C1 (provided to BS-4038 and BS-4055) and the consumed BS-4037#C1 and BS-4038#C1 rows were settled in D6, and there is no prototype. The spec carries D1 to D8 unchanged.
 
+- **D1a (node-forge 1.4.5 appeared)**, asked by `/implement-ticket` on 2026-12-14. After the D1 recipe (delete the `node-forge@^1` entry, run `yarn install`), Yarn resolved node-forge 1.4.5, published on npm at 2026-12-14T04:02Z, a few hours before the run. `research-node-forge.md` reviewed 1.3.1 → 1.4.4 only. Question: hold 1.4.4 as D1 decided, or accept 1.4.5. The developer asked what each choice breaks and whether any sibling ticket disagrees (none does: every consumer of C1 needs node-forge 1.4.4 or later). Developer's answer: "Hold 1.4.4". Confirmed reading: the `node-forge@^1` lock entry is written by hand as version 1.4.4, with the registry's `resolved` URL and `integrity` hash, and no `resolutions` pin; `yarn install --frozen-lockfile` accepts it and installs 1.4.4. D1, V1, `decisions-fyi.md` and C1 stay as written. A later lock refresh may move node-forge to 1.4.5, which C1 allows.
+
 ## Routed to Product
 
 None.

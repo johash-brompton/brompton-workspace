@@ -14,6 +14,7 @@ tickets:
   - "[[BS-3803]]"
   - "[[BS-3813]]"
   - "[[BS-4037]]"
+  - "[[BS-4040]]"
 systems:
   - "[[BigCommerce]]"
   - "[[Bloomreach CMS]]"
@@ -137,6 +138,21 @@ Found on `brompton-vsf` `origin/dev` @ `0a1b0d17` on `2026-12-01`; the two value
 - **Implication for Tickets**:
   - A CVE in any package under `jsonwebtoken` or `crypto-browserify` reaches customers' browsers on all 11 storefronts, so rate its severity as client-side code, not build-time tooling. Details and versions: [runtime-versions.md](runtime-versions.md) invariant 4.
   - New client code should import only types from `@vsf-enterprise/bigcommerce-api`, or copy the constant it needs. Moving the two existing values out would drop the crypto stack from the browser bundle; that is a separate, unticketed change.
+
+---
+
+## Invariant 10: The Header Flag Depends on a Native Image Binary in the Alokai Linux Image (BS-4040)
+
+Found on `brompton-vsf` `origin/dev` @ `d685695f` on `2026-12-02` and re-read on `f3c56780` on `2026-12-14`; the sharp 0.35.6 lines come from commit `47578e7d` (draft PR brompton-vsf #1852, not merged).
+
+- **Contract**:
+  - `@nuxt/image` sits in `modules` (`nuxt.config.js:116`), so the live storefront server mounts the IPX image proxy at `/_ipx`, and the proxy loads sharp, a native library, on the first image request. The header flag `<nuxt-img :src="/icons/flags/<storefront>.webp" width="24" height="24">` (`CountrySelector.vue:11-16` on `f3c56780`) goes through it on every page of all 11 storefronts, as do the 404 images and the registered-bike photo. BigCommerce and Bloomreach images use full URLs and bypass it, because the module's `domains` list is empty.
+  - From sharp 0.33 on (0.35.6 after BS-4040), the native binary is not downloaded by an install script. It arrives as optional packages chosen by `os`, `cpu` and `libc`, so `yarn.lock` must hold `@img/sharp-linux-x64` and `@img/sharp-libvips-linux-x64` even when the lock was written on Windows or macOS. The Alokai image's plain `yarn install` (`.vuestorefrontcloud/docker/Dockerfile:168`) keeps optional packages.
+- **Implication for Tickets**:
+  - If the Linux binary is missing or fails to load, every `/_ipx` image returns 500 while pages still render, so the header flag disappears on all markets at once. No unit test sees it (Jest stubs `NuxtImg`) and a local Windows or macOS smoke cannot prove the Linux binary. A UAT check of the header flag is the release gate for any change to sharp, ipx, `@nuxt/image` or the Docker base image.
+  - A lockfile conflict settled by taking one side can drop those `@img/sharp-*` entries; BS-4040 contract C1 asks whoever merges second to check them. Versions and history: [runtime-versions.md](runtime-versions.md) invariant 4.
+
+> [!unverified] The sharp 0.35.6 Linux binary has not yet run in the Alokai image (2026-12-14)
 
 ---
 
