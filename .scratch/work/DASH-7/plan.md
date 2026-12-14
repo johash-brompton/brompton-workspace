@@ -67,3 +67,8 @@ Raise `package.json` `engines.node` from `>=18.0.0` to `>=22.13.0`? The alternat
 - Hand-sum: an independent Python script (distinct ids per file, summed usage) matches `report --session` exactly for `b44cdfc0` (7 helpers, 75,999,633), `3143959e` (no helpers, 49,871,095) and `4c616415` (3 helpers, 36,749,272).
 - `npm test`: the unit section passes. The run exits 1 on 4 checks for the untracked `BS-4055` and `BS-4081` folders, which have no `manifest.json` yet. Those folders are unrelated to this change.
 - Next: the Dashboard Usage view (Q7), then guard-denial capture (`PreToolUse:<Tool> hook error:` tool results).
+
+**2026-12-14 — baseline before the `AGENTS.md` §5 trim (token-budget step 3, branch `workflow/trim-agents-section-5`).**
+- Ledger (`import` then `report`, 396 sessions, 231 helpers, 18,317 messages): fresh-session first-message prompt, 391 non-resumed sessions, median 93,425 tokens, mean 85,599, min 27,061, max 110,922.
+- Always-on files at `main` @ `54d7a4f`: `AGENTS.md` 38,275 bytes; `00-core` 3,988, `01-arch` 6,394, `02-triage` 4,508 (rules 14,890); `CLAUDE.md` 548. Total 53,713 bytes.
+- After the trim (uncommitted): `AGENTS.md` 31,187 bytes (−7,088), total 46,625. Estimated saving about 1,800-2,000 tokens per fresh session (bytes ÷ 3.5-4). Not yet measured: the ledger shows it only once fresh sessions start from a `main` that holds the change; compare the median then, against 93,425.

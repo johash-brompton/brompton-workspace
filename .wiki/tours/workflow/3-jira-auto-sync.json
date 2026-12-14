@@ -15,7 +15,7 @@
       "title": "The unattended sync",
       "caption": "At startup and when you click Sync now, auto-sync clears status-only changes for free. It then runs one ticket-syncer subagent per ticket that really changed.",
       "edge": { "from": "service.auto-sync", "to": "agent.ticket-syncer" },
-      "cite": { "path": "AGENTS.md", "match": "A headless lead then runs one `ticket-syncer` subagent per remaining ticket" }
+      "cite": { "path": ".wiki/invariants/workflow-guardrails.md", "match": "A headless lead then runs one `ticket-syncer` subagent per remaining ticket" }
     },
     {
       "node": "skill.sync-ticket#step-3",

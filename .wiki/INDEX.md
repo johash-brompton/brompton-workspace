@@ -41,6 +41,7 @@
 | :--- | :--- | :--- | :--- |
 | [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-12-10` (vsf `9d3af1fe`; other rows vary, see page) | Node line per component, the report-only Trivy step, every place compressed HTTP data is decoded, vsf yarn resolutions, the crypto-browserify chain in the client bundle, sharp/IPX request-time exposure, and the Windows install trap. |
 | [cross-system-contracts.md](invariants/cross-system-contracts.md) | invariant | `2026-12-10` (vsf `9d3af1fe`) | Nine cross-system invariants: Randem vs Salesforce, 300-mile radius, store levels, `sf_results`, `NUXT_ENV_*` traps, per-channel config, GTM PII, the enquiry ceiling, and BigCommerce SDK value imports bundling crypto into the browser. |
+| [workflow-guardrails.md](invariants/workflow-guardrails.md) | invariant | `2026-12-14` (workspace `54d7a4f`) | Full text of the hook fail modes, DevOps Ownership Boundary, Jira Drift Alerts and Dashboard bot runs, moved from `AGENTS.md` §5, which keeps a short rule for each. |
 | [devops-ownership.md](invariants/devops-ownership.md) | invariant | `2026-11-11` (**provisional**) | DevOps-owned and shared paths per repo, mirrored by `scripts/devops-ownership.json` and enforced by the write guard. |
 
 ---
