@@ -1808,3 +1808,13 @@ Unattended `/sync-ticket` over 4 tickets. BS-3798 had only a Jira title edit (ne
 - **Open risk**: Q6 says Cursor should pin only after a test shows it accepts the model name. The canonical file is shared, so no per-tool split is possible. No record shows Cursor was tested with `claude-sonnet-5-5` (the earlier `sparring-researcher` pin, 2026-11-16, did not test it). The developer checks the model name in Cursor.
 - **Measure**: `node scripts/token-ledger.mjs report` will show the effect; keep the pin only if tokens for these helpers fall at least 10% with no rise in review findings (Q9).
 - **Guards**: unchanged.
+
+## [2026-12-14] evolve | Trim `AGENTS.md` §5: hook intro, DevOps, Jira drift and bot-run detail moved to a wiki page (token budget step 3)
+- **Mode**: `feature`
+- **Why**: token budget discussion `.scratch/work/_discussions/2026-12-11-agent-orchestration-and-token-budget/notes.md`, Q3 and Q5 (pay for the later routing rule by trimming §5). Approved by the developer on 2026-12-14 against `.scratch/work/_evolve/trim-agents-section-5-proposal.md`.
+- **Layer 3 Files Updated**: `AGENTS.md` §5 (line 157 and the three bullets at 176-196 replaced by short rules), `.cursor/skills/refine-story`, `sync-ticket`, `technical-analysis`, `triage-bug` (the `CLOSED` pointer now names the new page), mirrored by `scripts/setup-workspace.ps1`; `scripts/verify-workspace.mjs` (one comment).
+- **Wiki**: new `.wiki/invariants/workflow-guardrails.md` holds the moved text byte for byte (19 lines, each checked present), plus an `INDEX.md` row. Two Galaxy cites that quoted the moved auto-sync lines (`.wiki/workflow.json` edges 21-22, tour `3-jira-auto-sync.json` stop 2) now cite the new page.
+- **Size**: `AGENTS.md` 38,275 → 31,187 bytes (−7,088). Ledger baseline before: fresh-session first-message median 93,425 tokens (391 sessions); the after figure needs new sessions (`.scratch/work/DASH-7/plan.md`).
+- **Kept always-on**: the stale-ticket stop (verbatim), prototype heads-up, RED never turned GREEN by a Jira comment, `CLOSED` only from Jira evidence, DevOps write denial and `/implement-ticket` stop, developer-only approval fields, AWS read-only and no terraform/sam deploy, bot write scope and authorisation, IDE refusal of product edits.
+- **Rule Line Budgets**: `00-core` (34/75), `01-arch` (45/75), `02-triage` (30/75), unchanged.
+- **Guards**: unchanged.

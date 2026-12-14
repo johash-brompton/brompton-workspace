@@ -102,7 +102,7 @@ Follow the same dual-output contract as `/technical-analysis` (see that skill fo
 4. **`implementation-plan.json`** — Author the adaptive runtime flow and numbered fix sequence from the finished bug `agent-tech-spec.md` using `/technical-analysis` Section 4D. The evidence states the Probable cause, its Confidence, and the Next Verification Step until that step has passed. Write a confirmed cause only for a Bucket A bug. Run `node scripts/audit-implementation-blueprint.mjs <TICKET-ID>` and resolve every error.
 
 ### Stage 8 — Human Review Gate & Dashboard Sync
-- Set `manifest.ticketType` = `"BUG"`, fill `bugTriage` and `devStoryPoints`, set `workflowStage` (`BLOCKED_ON_PO` if Bucket B/C open; `READY_FOR_TECH_SPEC` or `READY_TO_IMPLEMENT` if Bucket A and Fix Plan complete; `CLOSED` with `closed` per `AGENTS.md` §5 when Jira shows the bug archived, closed as Won't Do, or resolved without a fix).
+- Set `manifest.ticketType` = `"BUG"`, fill `bugTriage` and `devStoryPoints`, set `workflowStage` (`BLOCKED_ON_PO` if Bucket B/C open; `READY_FOR_TECH_SPEC` or `READY_TO_IMPLEMENT` if Bucket A and Fix Plan complete; `CLOSED` with `closed` per `.wiki/invariants/workflow-guardrails.md` (Jira Drift Alerts) when Jira shows the bug archived, closed as Won't Do, or resolved without a fix).
 - High/Critical severity or Low RCA confidence → recommend human review before `/implement-ticket`.
 - Do **not** mutate Jira; only write copy-ready blocks under `.scratch/work/<TICKET-ID>/`.
 
