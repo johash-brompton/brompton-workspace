@@ -63,7 +63,7 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-05T10:38:36.559Z",
-    "lastCheckedAt": "2026-12-11T06:11:26.080Z",
+    "lastCheckedAt": "2026-12-14T05:07:10.362Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -286,6 +286,19 @@
           "agent-tech-spec.md",
           "implementation-plan.json"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:37:00.000+0000",
+        "summary": "New comment by David Tidy: (screenshot image-20261202-143717.png attached, no text)",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
       }
     ],
     "pendingLive": {
@@ -305,10 +318,10 @@
         "description": null,
         "acceptanceCriteria": "2cf4e7a68bdd",
         "storyNotes": "01410d5e6525",
-        "epicFeatureDescriptions": "adb82e303ca9"
+        "epicFeatureDescriptions": "980cea4b4593"
       },
-      "lastSyncedAt": "2026-12-11T06:11:26.080Z",
-      "lastCheckedAt": "2026-12-11T06:11:26.080Z"
+      "lastSyncedAt": "2026-12-14T05:07:10.362Z",
+      "lastCheckedAt": "2026-12-14T05:07:10.362Z"
     }
   },
   "proposedAnswers": [
