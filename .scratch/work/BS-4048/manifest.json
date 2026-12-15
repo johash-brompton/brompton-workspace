@@ -1,0 +1,146 @@
+{
+  "ticketId": "BS-4048",
+  "parentEpicId": null,
+  "title": "[Security] - [brompton-vsf] Upgrade picomatch 2.3.1 to 2.3.2 (P1)",
+  "jiraUrl": "https://brompton.atlassian.net/browse/BS-4048",
+  "ticketType": "SECURITY",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "targetRepositories": [
+    "brompton-vsf"
+  ],
+  "verifiedCommit": "brompton-vsf origin/dev @ f3c56780",
+  "requirementsSummary": {
+    "total": 3,
+    "green": 3,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": true,
+  "wikiStowed": false,
+  "bugTriage": {
+    "failureCategory": "Runtime / Dependency version",
+    "defectType": "Security / PII / GDPR",
+    "severity": "LOW",
+    "priority": "UNKNOWN",
+    "rcaConfidence": "MEDIUM",
+    "disposition": "Schedule in Sprint",
+    "duplicateOf": null
+  },
+  "dependsOn": [],
+  "acDeviations": [
+    {
+      "id": "V1",
+      "ac": "AC3: \"A smoke test of the affected pages or endpoints shows no change in behaviour.\"",
+      "built": "No page or endpoint uses picomatch, so the smoke starts yarn dev, saves a component to confirm the chokidar file watcher still rebuilds, and loads the home page once, instead of a walk-through of storefront pages.",
+      "direction": "different",
+      "decidedBy": "Developer (Johash Perera) in the grill, grill-log.md D2",
+      "decidedOn": "2026-12-15",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": null
+    }
+  ],
+  "devops": {
+    "owned": "shared",
+    "handoff": false,
+    "paths": [
+      {
+        "repo": "brompton-vsf",
+        "path": "yarn.lock",
+        "rule": "yarn.lock",
+        "level": "shared"
+      }
+    ],
+    "reason": "The lockfile moves picomatch from 2.3.1 to 2.3.2 from registry.yarnpkg.com, the host the lockfile already uses, and adds no package; DevOps is told, not asked.",
+    "mapConfirmed": false,
+    "askedOn": null,
+    "approvedBy": null,
+    "approvedOn": null
+  },
+  "lastUpdated": "2026-12-15",
+  "artifacts": {
+    "brief": ".scratch/work/BS-4048/brief.md",
+    "poQuestions": ".scratch/work/BS-4048/po-questions.md",
+    "jiraTechAnalysis": ".scratch/work/BS-4048/jira-tech-analysis.md",
+    "agentTechSpec": ".scratch/work/BS-4048/agent-tech-spec.md",
+    "implementationPlan": ".scratch/work/BS-4048/implementation-plan.json",
+    "prAndQaHandover": null,
+    "postmanCollection": null,
+    "manualTestChecklist": null,
+    "reviewFindings": null
+  },
+  "consumes": [
+    {
+      "contract": "BS-4037#C1",
+      "hash": "3108470894c2",
+      "ackedAt": "2026-12-15"
+    },
+    {
+      "contract": "BS-4038#C1",
+      "hash": "ce5a407cab0f",
+      "ackedAt": "2026-12-15"
+    },
+    {
+      "contract": "BS-4040#C1",
+      "hash": "4d1d27626031",
+      "ackedAt": "2026-12-15"
+    },
+    {
+      "contract": "BS-4042#C1",
+      "hash": "ce0a27007184",
+      "ackedAt": "2026-12-15"
+    },
+    {
+      "contract": "BS-4043#C1",
+      "hash": "f06df98f15d6",
+      "ackedAt": "2026-12-15"
+    },
+    {
+      "contract": "BS-4044#C1",
+      "hash": "f71b15079ea6",
+      "ackedAt": "2026-12-15"
+    }
+  ],
+  "siblingSync": {
+    "stale": false,
+    "pendingChanges": []
+  },
+  "jiraSync": {
+    "issueUpdated": "2026-12-15T07:46+0000",
+    "parentEpicUpdated": null,
+    "commentCount": 2,
+    "lastCommentId": "479413",
+    "lastCommentAuthor": "Johash Perera",
+    "lastCommentUpdated": "2026-12-15T07:46+0000",
+    "fieldsHashVersion": 2,
+    "fieldsHash": {
+      "summary": "c7104f415520",
+      "description": null,
+      "acceptanceCriteria": null,
+      "storyNotes": "aac966ddd826",
+      "epicFeatureDescriptions": null
+    },
+    "lastSyncedAt": "2026-12-15T07:54:17.593Z",
+    "lastCheckedAt": "2026-12-15T07:55:54.499Z",
+    "stale": false,
+    "pendingChanges": []
+  },
+  "devStoryPoints": {
+    "total": 1,
+    "tier": "S",
+    "baseScopeSp": 1,
+    "uiAndSdkSp": 0,
+    "cmsAndExternalSp": 0,
+    "ssrAndBlastRadiusSp": 0,
+    "rationale": "One lock entry deleted and rewritten by yarn install, no pin and no application code. The time goes on the six worktree gates (baseline and after runs of build, Jest and lint, lock diff review, re-scan) and the dev watcher check.",
+    "referenceTickets": [
+      "BS-4040 (1.5 SP — node-forge and sharp lockfile change with a sharp pin and an image smoke)",
+      "BS-4042 (2.0 SP — brace-expansion and minimatch lockfile and scoped pin upgrade with sandbox gates)"
+    ]
+  }
+}
