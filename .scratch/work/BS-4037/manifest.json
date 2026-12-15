@@ -134,8 +134,22 @@
     "blockerCount": 0
   },
   "siblingSync": {
-    "stale": false,
-    "pendingChanges": []
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "SIBLING_CONTRACT_CHANGED",
+        "from": "BS-4042",
+        "contract": "C1",
+        "timestamp": "2026-12-15",
+        "summary": "BS-4042 changed contract C1: The patched brace-expansion and minimatch versions in brompton-vsf/yarn.lock, and the **/….",
+        "recommendedTargets": [
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "jira-tech-analysis.md",
+          "brief.md"
+        ]
+      }
+    ]
   },
   "consumes": [
     {

@@ -41,8 +41,8 @@
    - Evidence: `brompton-vsf` @ `4ba14bd7` — `package.json:5-7`; npm registry read 2026-12-08
 9. **One registry host.** Every new tarball resolves from `registry.yarnpkg.com`, the host the lock already uses (`yarn.lock:5441`, `:13997`); only the `@vsf-enterprise` scope uses `registrynpm.storefrontcloud.io`.
    - Evidence: `brompton-vsf` @ `4ba14bd7` — `yarn.lock:5441`, `:13997`
-10. **Sibling contracts stay.** BS-4037, BS-4038, BS-4040, BS-4042 and BS-4043 each move other lock entries and `resolutions` lines. This story consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1` and `BS-4043#C1`, and none of their rows names `compression` or `tmp`.
-    - Evidence: `.scratch/work/BS-4037/agent-tech-spec.md:133`, `BS-4038/…:160`, `BS-4040/…:153`, `BS-4042/…:136`, `BS-4043/…:150`
+10. **Sibling contracts stay.** BS-4037, BS-4038, BS-4040, BS-4042, BS-4043 and BS-4048 each move other lock entries and `resolutions` lines. This story consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1`, `BS-4043#C1` and `BS-4048#C1`, and none of their rows names `compression` or `tmp`.
+    - Evidence: `.scratch/work/BS-4037/agent-tech-spec.md:133`, `BS-4038/…:160`, `BS-4040/…:153`, `BS-4042/…:136`, `BS-4043/…:150`, `BS-4048/…:109`
 
 ---
 
@@ -130,9 +130,9 @@ Current lock entries at `origin/dev` (header lines and versions):
 
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
-| C1 | The patched `compression` and `tmp` versions in `brompton-vsf/yarn.lock`, and the `tmp` pin in `brompton-vsf/package.json` `resolutions` | BS-4037, BS-4038, BS-4040, BS-4042, BS-4043 | After BS-4044 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `compression` at 1.8.2 or later, keeps `tmp` at 0.2.7 or later with one lock entry, and keeps `"tmp": "0.2.7"` in `resolutions`. A branch that settles a lock conflict by taking its own side brings back the P1 findings in the dep:compression and dep:tmp fix units. Whoever merges second reruns `yarn install` and checks those versions. |
+| C1 | The patched `compression` and `tmp` versions in `brompton-vsf/yarn.lock`, and the `tmp` pin in `brompton-vsf/package.json` `resolutions` | BS-4037, BS-4038, BS-4040, BS-4042, BS-4043, BS-4048 | After BS-4044 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `compression` at 1.8.2 or later, keeps `tmp` at 0.2.7 or later with one lock entry, and keeps `"tmp": "0.2.7"` in `resolutions`. A branch that settles a lock conflict by taking its own side brings back the P1 findings in the dep:compression and dep:tmp fix units. Whoever merges second reruns `yarn install` and checks those versions. |
 
-Consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1` and `BS-4043#C1`: the crypto versions and the `elliptic` pin, the `body-parser`, `path-to-regexp` and `proxy-addr` versions, the `sharp` and `node-forge` versions, the `brace-expansion` and `minimatch` versions with their two scoped pins, and the `svgo`, `launch-editor` and `shell-quote` versions all stay as the sibling contracts set them.
+Consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1`, `BS-4043#C1` and `BS-4048#C1`: the crypto versions and the `elliptic` pin, the `body-parser`, `path-to-regexp` and `proxy-addr` versions, the `sharp` and `node-forge` versions, the `brace-expansion` and `minimatch` versions with their two scoped pins, the `svgo`, `launch-editor` and `shell-quote` versions, and the `picomatch` version all stay as the sibling contracts set them.
 
 ---
 
@@ -140,7 +140,7 @@ Consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1` and `BS-4043#C1`
 | Item | Status | Impact |
 | :--- | :--- | :--- |
 | BS-4037 on `dev` | Not merged (`dependsOn`) | The worktree is cut from `dev` after it merges (grill D3). Lines in Sections 3 and 4 shift, so re-read them first. |
-| BS-4038, BS-4040, BS-4042, BS-4043 | Not merged, no forced order | None of them touches `compression` or `tmp`. Whoever merges second reruns `yarn install` and checks the other's versions through their contracts. |
+| BS-4038, BS-4040, BS-4042, BS-4043, BS-4048 | Not merged, no forced order | None of them touches `compression` or `tmp`. Whoever merges second reruns `yarn install` and checks the other's versions through their contracts. |
 | Sign-off on V1 | Accepted by the developer; not routed to Product | The Jira note in `decisions-fyi.md` records the difference and asks for no reply. |
 | DevOps told about the `yarn.lock` change | Due when the PR opens | `yarn.lock` is a shared path under the provisional ownership map and every package stays on `registry.yarnpkg.com`, so DevOps is told, not asked (Section 7). |
 | Proxy in front of `nuxt start` in production | Not traced | Decides how exposed 1.7.4 really is, so Severity stays MEDIUM (grill D4). It does not change the fix or the gates. |
@@ -194,7 +194,7 @@ A dependency refresh has no behaviour to write a failing unit test against, so t
 6. **Scan**: `sec-baseline scan --target brompton-vsf` on the worktree shows `dep:compression` and `dep:tmp` as fixed. A remaining `on-headers` 1.0.2 finding is not a failure (Section 2, invariant 6).
 7. **Runtime smoke**: start the built site with `yarn start` (`nuxt start --modern=client`), request the home page with `curl -sS -D - -o body.bin -H "Accept-Encoding: gzip" http://localhost:3000/`, and confirm the headers carry `Content-Encoding: gzip` and that `gzip -dc body.bin` yields HTML starting with `<!doctype html` (case-insensitive). Run the same request on the baseline build first, so a page that was never compressed there is noticed before the change. Then repeat the request with `-H "Accept-Encoding: gzip, deflate, br"` on the baseline and on the change: the baseline is expected to answer `Content-Encoding: gzip` and the change `Content-Encoding: br`, with a body that a Brotli decoder turns into the same HTML. That difference is expected (Section 2, invariant 3); any other answer stops the work. Record both answers on the handover, so a CDN or proxy that rewrites the header is noticed.
 
-After BS-4037, BS-4038, BS-4040, BS-4042 or BS-4043 merges, rebase, rerun `yarn install` and check the contract versions in Section 4.
+After BS-4037, BS-4038, BS-4040, BS-4042, BS-4043 or BS-4048 merges, rebase, rerun `yarn install` and check the contract versions in Section 4.
 
 ### Unit test cases to add or update
 

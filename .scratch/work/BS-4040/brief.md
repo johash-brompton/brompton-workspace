@@ -140,6 +140,7 @@ Object.assign(sharp.options, options.sharp);
 
 ### Bucket A: Straightforward & Settled
 - **Sync 2026-12-10, siblings and Jira**: BS-4043 and BS-4044 now name this story as a consumer of their `C1` rows (svgo, launch-editor, shell-quote; compression, tmp). Neither touches sharp or node-forge, so this story only keeps those versions and the `tmp` pin unchanged after `yarn install` (spec Section 4 and gate 2). Jira's 2026-12-08 changes (Ready for Dev, sprint 45, developer Johash Perera, Dev Total SPs 1) change no requirement; the local estimate stays 1.5 SP.
+- **Sync 2026-12-15, sibling**: BS-4048 now names this story as a consumer of `BS-4048#C1` (the `picomatch` lock entry). This story does not touch `picomatch`, so it only keeps that entry unchanged after `yarn install` (spec Section 4 and gate 2).
 - **Scope is the two fix units**: The Story Description is the only edit (2026-11-23 10:37) and names only dep:node-forge and dep:sharp. With no epic and no prototype, nothing else can override it.
 - **node-forge moves without a pin**: selfsigned 2.4.1 asks for `node-forge ^1` (`yarn.lock:12964` @ `d685695f`), which allows 1.4.4. This matches the ticket's Proposed fix ("refresh the entries whose parent ranges already allow the fixed version").
 - **sharp needs a pin**: ipx asks for `sharp ^0.30.7` (`yarn.lock:8285` @ `d685695f`), so only a `resolutions` entry can move it, as the Proposed fix's second branch says. The block at `package.json:94-114` uses exact versions.
