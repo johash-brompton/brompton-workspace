@@ -94,13 +94,18 @@
     },
     {
       "contract": "BS-4042#C1",
-      "hash": "158716e60d6c",
-      "ackedAt": "2026-12-08"
+      "hash": "ce0a27007184",
+      "ackedAt": "2026-12-15"
     },
     {
       "contract": "BS-4043#C1",
       "hash": "f06df98f15d6",
       "ackedAt": "2026-12-08"
+    },
+    {
+      "contract": "BS-4048#C1",
+      "hash": "5574effc373d",
+      "ackedAt": "2026-12-15"
     }
   ],
   "siblingSync": {

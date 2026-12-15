@@ -1843,3 +1843,16 @@ Unattended `/sync-ticket` over 4 tickets. BS-3798 had only a Jira title edit (ne
 - **ADR test**: Not admitted. The pin and the hand-held lock entry are a two-way door (one revert restores both), so the decisions stay as domain and invariant notes.
 - **Shipped**: No. `47578e7d` is pushed as draft PR brompton-vsf #1852 into `dev` (open, not merged on 2026-12-14), so `shippedTo` stays unset. Replace the local-commit citations with the merge SHA when it lands on `dev`.
 - **Unverified**: the sharp 0.35.6 Linux binary loading in the Alokai image (callouts on both invariant pages).
+
+## [2026-12-15] sync | Auto-Sync BS-4038, BS-4040, BS-4043, BS-4044
+- **Tickets**: all four synced, no document needed a rewrite. BS-4038 and BS-4040 had only developer PR-status comments on Jira (PRs #1850 and #1852). All four acknowledged the reworded `BS-4042#C1` contract row (pin names now carry a `**/` prefix; versions and consumers unchanged; BS-4055 added as a consumer).
+- **Files Changed**: BS-4044 `brief.md` (one Bucket A note); the four manifests (baseline resets only).
+- **Pages Updated**: none. The subagents reported no wiki notes.
+
+## [2026-12-15] stow | BS-4042 — brace-expansion and minimatch fixed in every lock copy, `**/` scoped pins (draft PR #1854, not shipped)
+- **Pages Updated**: `invariants/runtime-versions.md` (invariant 4: four bullets on one lock copy per version range, the `**/parent/child` scoped-pin trap with lock lines from commit `e00d2ea8`, the two `minimatch` 9.x advisories only 11 fixes (V3), and `sec-baseline` now reading `integrations/package-lock.json` (V4); one `[!unverified]` callout on the old `webpack-bundle-analyzer/ws` pin), `domain/GLOSSARY.md` (new entry: Scoped resolutions pin), `INDEX.md` (runtime-versions row).
+- **Key Knowledge Compounded**: A scan line names one version, but `yarn.lock` keeps one copy per parent range (7 here, not 2), so fix every copy at the newest version inside its own major. In Yarn 1 a bare `parent/child` resolution does nothing when the parent is nested; `**/parent/child` is needed, which the BS-4042 run proved when the bare pins left 3.0.8 and 9.0.1 in place.
+- **Cross-system contracts**: no new invariant. The trap is inside one repository's tooling and no customer path loads either library; the `BS-4042#C1` row already carries the version floor for siblings.
+- **ADR test**: Not admitted. Both pins and the lock refresh are a two-way door (reverting two files restores them), so the decisions stay as invariant notes.
+- **Shipped**: No. `e00d2ea8` is pushed as draft PR brompton-vsf #1854 into `dev` (open, not merged on 2026-12-15), so `shippedTo` stays unset. Replace the branch-commit citations with the merge SHA when it lands.
+- **Follow-up owed**: the `integrations/package-lock.json` ticket that V4 and `decisions-fyi.md` point 4 promise has not been raised.

@@ -55,7 +55,7 @@
       "epicFeatureDescriptions": "a019e5b9058b"
     },
     "lastSyncedAt": "2026-12-09T05:47:34.290Z",
-    "lastCheckedAt": "2026-12-14T07:49:11.294Z",
+    "lastCheckedAt": "2026-12-15T05:13:41.957Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -127,8 +127,8 @@
         "storyNotes": "1e59ac843392",
         "epicFeatureDescriptions": "a019e5b9058b"
       },
-      "lastSyncedAt": "2026-12-14T07:49:11.294Z",
-      "lastCheckedAt": "2026-12-14T07:49:11.294Z"
+      "lastSyncedAt": "2026-12-15T05:13:41.957Z",
+      "lastCheckedAt": "2026-12-15T05:13:41.957Z"
     }
   },
   "devStoryPoints": {

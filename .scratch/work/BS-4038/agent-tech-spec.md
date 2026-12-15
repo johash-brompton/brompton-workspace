@@ -157,7 +157,7 @@ app.get("/healthz", (_req, res) => {
 
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
-| C1 | The patched express dependencies in `brompton-vsf/yarn.lock` and the body-parser and path-to-regexp pins in `brompton-vsf/package.json` `resolutions` | BS-4055, BS-4040, BS-4042, BS-4043, BS-4044 | After BS-4038 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `resolutions["body-parser"]` at 1.20.9 or later and `resolutions["path-to-regexp"]` at 0.1.13 or later (0.1.x line), and resolves proxy-addr at 2.0.8 or later, each with one lock entry. A branch that settles a lock conflict by taking its own side brings back the P0 and P1 findings in the dep:proxy-addr, dep:path-to-regexp and dep:body-parser fix units. Whoever merges second reruns `yarn install` and checks those three versions. |
+| C1 | The patched express dependencies in `brompton-vsf/yarn.lock` and the body-parser and path-to-regexp pins in `brompton-vsf/package.json` `resolutions` | BS-4055, BS-4040, BS-4042, BS-4043, BS-4044, BS-4048 | After BS-4038 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `resolutions["body-parser"]` at 1.20.9 or later and `resolutions["path-to-regexp"]` at 0.1.13 or later (0.1.x line), and resolves proxy-addr at 2.0.8 or later, each with one lock entry. A branch that settles a lock conflict by taking its own side brings back the P0 and P1 findings in the dep:proxy-addr, dep:path-to-regexp and dep:body-parser fix units. Whoever merges second reruns `yarn install` and checks those three versions. |
 
 ---
 

@@ -204,7 +204,8 @@
         "contracts": [
           "BS-4040#C1",
           "BS-4037#C1",
-          "BS-4038#C1"
+          "BS-4038#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [
           "BS-4037 merged to dev (PR #1835, open)"
@@ -590,7 +591,8 @@
         "contracts": [
           "BS-4040#C1",
           "BS-4037#C1",
-          "BS-4038#C1"
+          "BS-4038#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [],
         "decisions": [

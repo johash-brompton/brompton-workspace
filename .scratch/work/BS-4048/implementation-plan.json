@@ -1,0 +1,447 @@
+{
+  "version": 2,
+  "ticketId": "BS-4048",
+  "title": "Upgrade picomatch to 2.3.2 in the brompton-vsf lockfile",
+  "summary": "The build, the dev file watcher and Jest load picomatch 2.3.1, which carries two advisories. Deleting its one lock entry lets yarn install write 2.3.2 inside the ranges every requester already allows, so the scan lists SB-c7eb042d879d as fixed and customers see no change.",
+  "specificationBasis": "FINAL",
+  "verifiedCommit": "brompton-vsf origin/dev @ f3c56780",
+  "estimate": {
+    "total": 1,
+    "tier": "S"
+  },
+  "runtimeNodes": [
+    {
+      "id": "tools-load-picomatch",
+      "title": "Build, dev watcher and Jest load picomatch 2.3.1",
+      "order": 1,
+      "category": "application",
+      "status": "ready",
+      "outcome": "Six lock entries request picomatch: the composition-api build plugin, chokidar through anymatch and readdirp, jest-util 27 and 29, and micromatch. No application code imports it.",
+      "roles": [
+        "overview",
+        "product",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Every requester asks for a caret 2.x range, and package.json resolutions has no picomatch line, so a lock refresh reaches 2.3.2 without a pin. The micromatch 4.0.8 pin asks for picomatch ^2.3.1 and stays valid. No customer request reaches picomatch, so Severity is LOW.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "picomatch entry at lines 11383 to 11386; requesters at lines 2903, 4263, 9414, 9426, 10324 and 12687."
+          },
+          {
+            "path": "package.json",
+            "change": "unchanged",
+            "detail": "No picomatch line in resolutions; micromatch pinned at line 113."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "current-lock-entry",
+            "kind": "verified",
+            "language": "text",
+            "title": "Current picomatch lock entry",
+            "code": "picomatch@^2.0.4, picomatch@^2.2.1, picomatch@^2.2.2, picomatch@^2.2.3, picomatch@^2.3.1:\n  version \"2.3.1\"\n  resolved \"https://registry.yarnpkg.com/picomatch/-/picomatch-2.3.1.tgz#3ba3833733646d9d3e4995946c1365a67fb07a42\"\n  integrity sha512-JU3teHTNjmE2VCGFzuY8EXzCDVwEqB2a8fsIvwaStHhAWJEeVd1o1QD80CU6+ZdEXXSLbSsuLwJjkCBWqRQUVA==",
+            "sourceSection": "4"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d4-severity",
+            "status": "settled",
+            "summary": "Severity LOW, Priority Must as Jira records it, estimate 1 SP confirmed by this analysis."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, and picomatch never runs while a customer request is served, so no market behaves differently.",
+        "security": "GHSA-c2c7-rcm5-vvqj (CVE-2026-33671, slow matching on a crafted pattern) and GHSA-3v7f-55p6-f55p (CVE-2026-33672, wrong matches on some character classes) are both fixed in 2.3.2. Both need an attacker-controlled pattern, and every pattern here comes from project config.",
+        "sources": [
+          {
+            "section": "2",
+            "note": "Invariants 1 to 4."
+          },
+          {
+            "section": "8",
+            "note": "Advisories and exposure."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lock-entry-rewritten",
+      "title": "One picomatch lock entry is deleted and rewritten at 2.3.2",
+      "order": 2,
+      "category": "application",
+      "status": "ready",
+      "outcome": "yarn install --ignore-scripts writes one picomatch entry at 2.3.2 whose header still lists the five ranges, and nothing else in the lockfile moves.",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Five sibling stories move other entries in the same lockfile with no forced merge order. BS-4043 changes the picocolors entry directly above, so a conflict is settled by rerunning yarn install on the rebased branch. The API layer copy in integrations/package-lock.json waits for the BS-4042 follow-up ticket.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "Delete lines 11383 to 11386, then run yarn install --ignore-scripts."
+          }
+        ],
+        "snippets": [],
+        "contracts": [
+          "BS-4048#C1: later changes to brompton-vsf yarn.lock and package.json keep picomatch at 2.3.2 or later in 2.x as one lock entry with no resolutions pin (consumers BS-4040, BS-4042, BS-4043, BS-4044, BS-4055).",
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1",
+          "BS-4043#C1",
+          "BS-4044#C1"
+        ],
+        "dependencies": [
+          "registry.yarnpkg.com",
+          "registrynpm.storefrontcloud.io credentials for the install"
+        ],
+        "decisions": [
+          {
+            "id": "d1-lockfile-scope",
+            "status": "settled",
+            "summary": "Only yarn.lock changes; the integrations/package-lock.json copy joins the BS-4042 V4 follow-up ticket."
+          },
+          {
+            "id": "d3-merge-order",
+            "status": "settled",
+            "summary": "Branch cut from dev now with no forced order; BS-4048 consumes six sibling C1 rows and provides C1 to five stories."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, and picomatch never runs while a customer request is served, so no market behaves differently.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "4",
+            "note": "Modify row and contract C1."
+          },
+          {
+            "section": "5",
+            "note": "Blockers table."
+          }
+        ]
+      }
+    },
+    {
+      "id": "gates-and-watcher-check",
+      "title": "Six gates and the dev watcher check prove the refresh",
+      "order": 3,
+      "category": "verification",
+      "status": "ready",
+      "outcome": "The lock diff, build, Jest, lint and re-scan match or beat the baseline, and yarn dev still rebuilds after a saved component change.",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "CI installs without a frozen lockfile, so only the local gates prove the committed lock. Jest matches its spec files through picomatch, so its pass count exercises the new version; the watcher check covers chokidar, the one place it runs outside the build and Jest.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d2-gates-and-smoke",
+            "status": "settled",
+            "summary": "Six gates in a worktree, and AC3 read as a dev watcher check (V1)."
+          }
+        ],
+        "tests": [
+          {
+            "specFile": "yarn.lock diff review",
+            "scenario": "git diff yarn.lock after yarn install --ignore-scripts",
+            "oracle": "One picomatch entry at 2.3.2 carries all five ranges, and nothing else moves (AC1, grill D2)."
+          },
+          {
+            "specFile": "yarn build, yarn test, yarn lint",
+            "scenario": "Run on Node 22 in the worktree before and after the change",
+            "oracle": "Build passes with no new warnings; Jest pass count equals the baseline; lint is clean (AC2)."
+          },
+          {
+            "specFile": "yarn dev watcher check",
+            "scenario": "Whitespace edit saved in a component, then GET /",
+            "oracle": "The dev server rebuilds and the home page renders (AC3, V1)."
+          }
+        ],
+        "markets": "All 11 storefronts share one install and one build, and picomatch never runs while a customer request is served, so no market behaves differently.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates and dev watcher check."
+          }
+        ]
+      }
+    },
+    {
+      "id": "rescan-shows-fixed",
+      "title": "Next scan lists SB-c7eb042d879d as fixed",
+      "order": 4,
+      "category": "result",
+      "status": "ready",
+      "outcome": "The re-scan of the worktree shows the dep:picomatch finding in yarn.lock fixed, so AC1 is met.",
+      "roles": [
+        "overview",
+        "product",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "A remaining finding for the picomatch copy in integrations/package-lock.json is expected and belongs to the BS-4042 follow-up ticket.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [
+          {
+            "specFile": "sec-baseline scan --only npm-audit,osv,trivy,yarn-audit --target brompton-vsf",
+            "scenario": "Scan of the worktree after the change",
+            "oracle": "SB-c7eb042d879d is listed as fixed (AC1)."
+          }
+        ],
+        "markets": "All 11 storefronts share one install and one build, and picomatch never runs while a customer request is served, so no market behaves differently.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "1",
+            "note": "Executive summary and V1."
+          }
+        ]
+      }
+    }
+  ],
+  "runtimeEdges": [
+    {
+      "id": "tools-to-lock",
+      "from": "tools-load-picomatch",
+      "to": "lock-entry-rewritten",
+      "label": "refresh needs no pin",
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ]
+    },
+    {
+      "id": "lock-to-gates",
+      "from": "lock-entry-rewritten",
+      "to": "gates-and-watcher-check",
+      "label": "gates compare with baseline",
+      "roles": [
+        "overview",
+        "qa",
+        "risks"
+      ]
+    },
+    {
+      "id": "gates-to-scan",
+      "from": "gates-and-watcher-check",
+      "to": "rescan-shows-fixed",
+      "label": "scan confirms the fix",
+      "roles": [
+        "overview",
+        "qa",
+        "product"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "id": "step-1-baseline-worktree",
+      "number": 1,
+      "title": "Cut the worktree and record the baseline",
+      "status": "ready",
+      "outcome": "A separate worktree from dev holds baseline results for build, Jest and lint.",
+      "runtimeNodeIds": [
+        "tools-load-picomatch",
+        "gates-and-watcher-check"
+      ],
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "evidence": {
+        "narrative": "Nothing is committed by the agent. The baseline gives the pass count and warnings that gates 3 to 5 compare with.",
+        "files": [],
+        "snippets": [
+          {
+            "id": "worktree-baseline",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Worktree and baseline run",
+            "code": "# from the brompton-vsf clone; the agent creates the branch and commits nothing\ngit fetch --all --prune\ngit worktree add ../brompton-vsf-bs4048 -b feature/BS-4048-picomatch-upgrade origin/dev\ncd ../brompton-vsf-bs4048\nyarn install --ignore-scripts           # baseline install on untouched origin/dev (Node 22)\nyarn build && yarn test && yarn lint    # baseline: record warnings, the Jest pass count and the lint result",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, and picomatch never runs while a customer request is served, so no market behaves differently.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Worktree commands."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-2-refresh-lock",
+      "number": 2,
+      "title": "Delete the picomatch lock entry and reinstall",
+      "status": "ready",
+      "outcome": "yarn install --ignore-scripts rewrites one picomatch entry at 2.3.2 and the diff touches only that block.",
+      "runtimeNodeIds": [
+        "lock-entry-rewritten"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Re-read the entry lines on the rebased base before deleting, because sibling stories shift them.",
+        "files": [
+          {
+            "path": "yarn.lock",
+            "change": "modify",
+            "detail": "One entry deleted and rewritten by yarn install."
+          }
+        ],
+        "snippets": [
+          {
+            "id": "lock-change-steps",
+            "kind": "proposed",
+            "language": "bash",
+            "title": "Lock entry to delete and the reinstall",
+            "code": "# delete the picomatch entry (header line plus its indented block); re-read its lines on the rebased base:\n#    picomatch, ranges ^2.0.4 ^2.2.1 ^2.2.2 ^2.2.3 ^2.3.1   (:11383-11386)\nyarn install --ignore-scripts\ngit diff --stat                         # only yarn.lock\ngit diff yarn.lock                      # only the picomatch block: version, resolved, integrity",
+            "sourceSection": "3"
+          }
+        ],
+        "contracts": [
+          "BS-4048#C1: later changes to brompton-vsf yarn.lock and package.json keep picomatch at 2.3.2 or later in 2.x as one lock entry with no resolutions pin (consumers BS-4040, BS-4042, BS-4043, BS-4044, BS-4055).",
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1",
+          "BS-4043#C1",
+          "BS-4044#C1"
+        ],
+        "dependencies": [],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, and picomatch never runs while a customer request is served, so no market behaves differently.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "3",
+            "note": "Chosen approach and commands."
+          },
+          {
+            "section": "4",
+            "note": "Modify row."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-3-run-gates",
+      "number": 3,
+      "title": "Run the lock diff, build, Jest, lint, scan and watcher checks",
+      "status": "ready",
+      "outcome": "All six gates and the dev watcher check pass in the worktree before the developer opens the pull request.",
+      "runtimeNodeIds": [
+        "gates-and-watcher-check",
+        "rescan-shows-fixed"
+      ],
+      "roles": [
+        "developer",
+        "qa",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "Any gate failure stops the work before a PR exists. The agent commits nothing.",
+        "files": [],
+        "snippets": [],
+        "contracts": [],
+        "dependencies": [],
+        "decisions": [
+          {
+            "id": "d2-gates-and-smoke",
+            "status": "settled",
+            "summary": "Six gates in a worktree, and AC3 read as a dev watcher check (V1)."
+          }
+        ],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, and picomatch never runs while a customer request is served, so no market behaves differently.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "9",
+            "note": "Gates 2 to 6 and the watcher check."
+          }
+        ]
+      }
+    },
+    {
+      "id": "step-4-tell-devops-and-rebase",
+      "number": 4,
+      "title": "Tell DevOps and recheck contracts after sibling merges",
+      "status": "depends_on",
+      "outcome": "DevOps hears about the yarn.lock change when the PR opens, and whoever merges second reruns yarn install and checks the contract versions.",
+      "runtimeNodeIds": [
+        "lock-entry-rewritten"
+      ],
+      "roles": [
+        "overview",
+        "developer",
+        "risks"
+      ],
+      "evidence": {
+        "narrative": "yarn.lock is a shared path under the provisional ownership map and the tarball stays on registry.yarnpkg.com, so DevOps is told, not asked.",
+        "files": [],
+        "snippets": [],
+        "contracts": [
+          "BS-4048#C1: later changes to brompton-vsf yarn.lock and package.json keep picomatch at 2.3.2 or later in 2.x as one lock entry with no resolutions pin (consumers BS-4040, BS-4042, BS-4043, BS-4044, BS-4055).",
+          "BS-4037#C1",
+          "BS-4038#C1",
+          "BS-4040#C1",
+          "BS-4042#C1",
+          "BS-4043#C1",
+          "BS-4044#C1"
+        ],
+        "dependencies": [
+          "Sibling stories merged"
+        ],
+        "decisions": [],
+        "tests": [],
+        "markets": "All 11 storefronts share one install and one build, and picomatch never runs while a customer request is served, so no market behaves differently.",
+        "security": "No application code or customer data is touched.",
+        "sources": [
+          {
+            "section": "7",
+            "note": "DevOps row."
+          },
+          {
+            "section": "5",
+            "note": "Blockers table."
+          }
+        ]
+      }
+    }
+  ]
+}

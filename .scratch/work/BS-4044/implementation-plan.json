@@ -155,7 +155,8 @@
           "BS-4038#C1",
           "BS-4040#C1",
           "BS-4042#C1",
-          "BS-4043#C1"
+          "BS-4043#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [
           "BS-4037 merged to dev",
@@ -406,7 +407,8 @@
           "BS-4038#C1",
           "BS-4040#C1",
           "BS-4042#C1",
-          "BS-4043#C1"
+          "BS-4043#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [],
         "decisions": [],
@@ -494,7 +496,8 @@
           "BS-4038#C1",
           "BS-4040#C1",
           "BS-4042#C1",
-          "BS-4043#C1"
+          "BS-4043#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [
           "Sibling stories merged"

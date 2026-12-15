@@ -196,7 +196,7 @@
           {
             "specFile": "gate 7b (manual)",
             "scenario": "yarn dev, then /__open-in-editor?file=nuxt.config.js with LAUNCH_EDITOR set, then a path that does not exist.",
-            "oracle": "Both processes start; the first call answers; the missing file returns an error response and no crash."
+            "oracle": "Both processes start; the first call answers; the missing file answers without a crash (an empty 200 on launch-editor 2.14.2). shell-quote 1.12.0 is checked by a direct call to parse, quote and guessEditor, because the route does not reach it."
           }
         ],
         "markets": "All 11 storefronts share one build and one storefront image made from one yarn install, so a broken build or server start would hit every market at once. UK and one other market are sampled in the browser pass.",
@@ -255,6 +255,14 @@
             "title": "Current lock entries at 4ba14bd7",
             "code": "2613   @nuxt/server 2.17.3:        launch-editor-middleware \"^2.6.1\"\n5476   concurrently 7.6.0:         shell-quote \"^1.7.3\"\n9689   launch-editor-middleware (key ^2.6.1):  version \"2.6.1\"   -> launch-editor \"^2.6.1\"   (:9694)\n9696   launch-editor (key ^2.6.1):             version \"2.6.1\"   -> picocolors \"^1.0.0\", shell-quote \"^1.8.1\"\n11245  picocolors (key ^1.0.0):                version \"1.0.0\"\n12020  postcss-svgo 5.1.0:         svgo \"^2.7.0\"\n12028  postcss-svgo 6.0.2:         svgo \"^3.2.0\"\n13151  shell-quote (keys ^1.7.3, ^1.8.1):      version \"1.8.1\"\n13762  svgo (key ^2.7.0):                      version \"2.8.0\"   -> \"@trysound/sax\" \"0.2.0\"\n13775  svgo (key ^3.2.0):                      version \"3.2.0\"   -> \"@trysound/sax\" \"0.2.0\"",
             "sourceSection": "4"
+          },
+          {
+            "id": "lock-entries-after",
+            "kind": "verified",
+            "language": "text",
+            "title": "Lock entries re-cited at a10b9952",
+            "code": "2598   @nuxt/server 2.17.3 (header)\n5489   concurrently (key ^7.6.0):              shell-quote \"^1.7.3\"\n9799   launch-editor-middleware (key ^2.6.1):  version \"2.14.2\"  -> launch-editor \"^2.14.2\"\n9806   launch-editor (key ^2.14.2):            version \"2.14.2\"  -> picocolors \"^1.1.1\", shell-quote \"^1.10.0\"\n11373  picocolors (key ^1.0.0):                version \"1.0.0\"\n11378  picocolors (key ^1.1.1):                version \"1.1.1\"\n12147  postcss-svgo (key ^5.1.0)\n12155  postcss-svgo (key ^6.0.2)\n13029  sax (key ^1.5.0):                       version \"1.6.1\"\n13303  shell-quote (keys ^1.10.0, ^1.7.3):     version \"1.12.0\"\n13949  svgo (key ^2.7.0):                      version \"2.8.4\"   -> sax \"^1.5.0\"\n13962  svgo (key ^3.2.0):                      version \"3.3.5\"   -> sax \"^1.5.0\"",
+            "sourceSection": "4"
           }
         ],
         "contracts": [
@@ -262,7 +270,8 @@
           "BS-4037#C1",
           "BS-4038#C1",
           "BS-4040#C1",
-          "BS-4042#C1"
+          "BS-4042#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [
           "BS-4037 merged to dev (PR #1835, open)"
@@ -380,7 +389,8 @@
           "BS-4037#C1",
           "BS-4038#C1",
           "BS-4040#C1",
-          "BS-4042#C1"
+          "BS-4042#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [],
         "decisions": [],
@@ -545,7 +555,8 @@
           "BS-4037#C1",
           "BS-4038#C1",
           "BS-4040#C1",
-          "BS-4042#C1"
+          "BS-4042#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [],
         "decisions": [],

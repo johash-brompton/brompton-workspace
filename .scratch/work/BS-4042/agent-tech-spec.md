@@ -38,7 +38,7 @@
    - Evidence: `brompton-vsf` @ `8d9d049a` — `package.json:5-7`, `.vuestorefrontcloud/docker/Dockerfile:1`; npm registry read 2026-12-07
 7. **One registry host.** Every new tarball resolves from `registry.yarnpkg.com`, the host the lock already uses; only the `@vsf-enterprise` scope uses `registrynpm.storefrontcloud.io` (`.npmrc:1`).
    - Evidence: `brompton-vsf` @ `8d9d049a` — `yarn.lock:6516`, `:12046`, `.npmrc:1`
-8. **Sibling pins stay.** `resolutions` already carries `micromatch` (a different package from `minimatch`) and `braces`, and BS-4037, BS-4038 and BS-4040 add or move the `elliptic`, `body-parser`, `path-to-regexp` and `sharp` pins. This story consumes their contracts (`BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`).
+8. **Sibling pins stay.** `resolutions` already carries `micromatch` (a different package from `minimatch`) and `braces`, and BS-4037, BS-4038 and BS-4040 add or move the `elliptic`, `body-parser`, `path-to-regexp` and `sharp` pins. This story consumes their contracts (`BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`) and `BS-4048#C1` for the `picomatch` lock entry.
    - Evidence: `brompton-vsf` @ `8d9d049a` — `package.json:109-113`; PR #1835 changes `package.json:107` and many lock hunks that do not touch the `brace-expansion` or `minimatch` blocks
 
 ---
@@ -92,7 +92,7 @@ git diff yarn.lock
 ### Modify
 | File | Change | Preserve |
 | :--- | :--- | :--- |
-| `` `package.json` `` | In `resolutions` (`:94-114`), add `"editorconfig/minimatch": "9.0.9"` and `"postcss-url/minimatch": "3.1.5"` directly under `"webpack-bundle-analyzer/ws": "7.5.10"` (`:108`). Do not append after `"micromatch": "4.0.8"` (`:113`), the last entry, where BS-4038 and BS-4040 also append and a comma change would conflict. | Every existing `resolutions` entry (`braces`, `elliptic`, `body-parser`, `axios`, `micromatch` and the rest), `engines` (`:5-7`), the `build` (`:14`), `lint` (`:18`) and `test` (`:22`) scripts, `dependencies` and `devDependencies`. |
+| `` `package.json` `` | In `resolutions` (`:94-114`), add `"**/editorconfig/minimatch": "9.0.9"` and `"**/postcss-url/minimatch": "3.1.5"` directly under `"webpack-bundle-analyzer/ws": "7.5.10"` (`:108`). Use the `**/` prefix: Yarn 1 applies a bare `parent/child` pin only when the parent is a top-level dependency, and both parents are nested (`@nuxt/webpack` → `postcss-url`, `js-beautify` → `editorconfig`), so the bare form left `minimatch@~3.0.4` and `minimatch@9.0.1` at 3.0.8 and 9.0.1 (found by `/implement-ticket` on 2026-12-14). Do not append after `"micromatch": "4.0.8"` (`:113`), the last entry, where BS-4038 and BS-4040 also append and a comma change would conflict. | Every existing `resolutions` entry (`braces`, `elliptic`, `body-parser`, `axios`, `micromatch` and the rest), `engines` (`:5-7`), the `build` (`:14`), `lint` (`:18`) and `test` (`:22`) scripts, `dependencies` and `devDependencies`. |
 | `` `yarn.lock` `` | Delete the seven entries listed in Section 3, then let `yarn install` rewrite them as brace-expansion 1.1.22 and 2.1.8 and minimatch 3.1.5, 5.1.9 and 9.0.9. The `minimatch@~3.0.4` header merges into the `^3.x` group and `minimatch@9.0.1` into the `^9.0.1` group. `minimatch` 9.0.9 asks for `brace-expansion ^2.0.2`, so the 2.x header may gain that range. | `balanced-match` 1.0.2 (`:4649`) and `concat-map` 0.0.1 (`:5452`), which stay, every other lock entry, the crypto versions from `BS-4037#C1`, and the `registrynpm.storefrontcloud.io` entries (`:3618`, `:3636`). |
 
 Current pin block at `origin/dev` (`package.json:94-114`, trimmed):
@@ -133,9 +133,9 @@ Current lock entries at `origin/dev` (header lines and versions):
 
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
-| C1 | The patched brace-expansion and minimatch versions in `brompton-vsf/yarn.lock`, and the `postcss-url/minimatch` and `editorconfig/minimatch` pins in `brompton-vsf/package.json` `resolutions` | BS-4037, BS-4038, BS-4040, BS-4055, BS-4043, BS-4044 | After BS-4042 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps brace-expansion at 1.1.21 or later in the 1.x range and 2.1.7 or later in the 2.x range, keeps minimatch at 3.1.4 or later in 3.x, 5.1.8 or later in 5.x and 9.0.7 or later in 9.x, and keeps both scoped pins. A branch that settles a lock conflict by taking its own side brings back the P1 findings in the dep:brace-expansion and dep:minimatch fix units. Whoever merges second reruns `yarn install` and checks those versions. |
+| C1 | The patched brace-expansion and minimatch versions in `brompton-vsf/yarn.lock`, and the `**/postcss-url/minimatch` and `**/editorconfig/minimatch` pins in `brompton-vsf/package.json` `resolutions` | BS-4037, BS-4038, BS-4040, BS-4055, BS-4043, BS-4044, BS-4048 | After BS-4042 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps brace-expansion at 1.1.21 or later in the 1.x range and 2.1.7 or later in the 2.x range, keeps minimatch at 3.1.4 or later in 3.x, 5.1.8 or later in 5.x and 9.0.7 or later in 9.x, and keeps both scoped pins. A branch that settles a lock conflict by taking its own side brings back the P1 findings in the dep:brace-expansion and dep:minimatch fix units. Whoever merges second reruns `yarn install` and checks those versions. |
 
-Consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4043#C1` and `BS-4044#C1`: the crypto versions and the `elliptic` pin, the `body-parser`, `path-to-regexp` and `proxy-addr` versions, the `sharp` and `node-forge` versions plus the `@img/sharp-*` entries, the `svgo`, `launch-editor`, `launch-editor-middleware` and `shell-quote` versions, and the `compression` and `tmp` versions with the `tmp` pin all stay as the sibling contracts set them. BS-4043 and BS-4044 touch no `brace-expansion` or `minimatch` entry, so expect textual lock conflicts only.
+Consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4043#C1`, `BS-4044#C1` and `BS-4048#C1`: the crypto versions and the `elliptic` pin, the `body-parser`, `path-to-regexp` and `proxy-addr` versions, the `sharp` and `node-forge` versions plus the `@img/sharp-*` entries, the `svgo`, `launch-editor`, `launch-editor-middleware` and `shell-quote` versions, and the `compression` and `tmp` versions with the `tmp` pin, and the `picomatch` version (`BS-4048#C1`), all stay as the sibling contracts set them. BS-4043, BS-4044 and BS-4048 touch no `brace-expansion` or `minimatch` entry, so expect textual lock conflicts only.
 
 ---
 
@@ -143,7 +143,7 @@ Consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4043#C1` and `BS-4044#C1`
 | Item | Status | Impact |
 | :--- | :--- | :--- |
 | BS-4037 on `dev` | Open (PR #1835) | The worktree is cut from `dev` after it merges (grill D4). Lines in Sections 3 and 4 shift, so re-read them first. |
-| BS-4038 and BS-4040 | Not merged, no forced order | Whichever merges second reruns `yarn install` and checks the other's versions (their contracts). |
+| BS-4038, BS-4040 and BS-4048 | Not merged, no forced order | Whichever merges second reruns `yarn install` and checks the other's versions (their contracts, `BS-4048#C1` included). |
 | BS-4055 jsPDF dependency in the same lockfile | Not started in code | Possible text conflict in `yarn.lock`. Contract C1 tells BS-4055 what to keep. |
 | Sign-off on V1 and V2 | Accepted by the developer; not routed to Product | The Jira note in `decisions-fyi.md` records the differences and asks for no reply. |
 | DevOps told about the `yarn.lock` change | Due when the PR opens | `yarn.lock` is a shared path under the provisional ownership map and every package stays on `registry.yarnpkg.com`, so DevOps is told, not asked (Section 7). |
@@ -195,7 +195,7 @@ A dependency refresh has no behaviour to write a failing unit test against, so t
 3. **Jest**: `yarn test` passes with the same pass count as the baseline.
 4. **Lint**: `yarn lint` runs clean and still lints the same files as the baseline, because `eslint` and `@eslint/eslintrc` are the tools whose `minimatch` moves and lint is the only command gates 2 and 3 do not exercise.
 5. **Scan**: `sec-baseline scan --target brompton-vsf` on the worktree lists every dep:brace-expansion and dep:minimatch finding as fixed. If CVE-2026-140006 and CVE-2026-118764 still show, `/implement-ticket` adds V3 (Section 5). A listed finding that has a fix inside a 3.x, 5.x, 9.x or brace-expansion range is not V3: the upgrade goes further.
-6. **Merge order**: after BS-4037, BS-4038 or BS-4040 merges, rebase, rerun `yarn install` and check the contract versions in Section 4.
+6. **Merge order**: after BS-4037, BS-4038, BS-4040 or BS-4048 merges, rebase, rerun `yarn install` and check the contract versions in Section 4.
 
 ### Unit test cases to add or update
 

@@ -16,6 +16,7 @@ tickets:
   - "[[BS-3813]]"
   - "[[BS-4037]]"
   - "[[BS-4040]]"
+  - "[[BS-4042]]"
 systems:
   - "[[BigCommerce]]"
   - "[[Bloomreach CMS]]"
@@ -70,6 +71,8 @@ _Avoid_: Exponea (the older product name the code still uses in many places)
 **crypto-browserify**: The browser stand-in for Node's `crypto` module that webpack 4, Nuxt 2's bundler, swaps in when browser code requires `crypto`. It carries the small cryptography libraries `elliptic`, `pbkdf2`, `sha.js` and `cipher-base`, and on the Brompton website it ships in every page's client bundle because the BigCommerce SDK is imported into client code. Wiki pages also call it "the browser crypto polyfill"; both names mean this package. Source: [runtime-versions.md](../invariants/runtime-versions.md) invariant 4; [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 9 (BS-4037, `brompton-vsf` `origin/dev` @ `0a1b0d17`).
 
 **IPX (`/_ipx` image proxy)**: The image-resizing server that `@nuxt/image`, the module behind the `<nuxt-img>` tag, mounts at `/_ipx` on the live storefront server. It resizes the website's own `static/` images on request, such as the header flag, the 404 images and the registered-bike photo, using sharp, a native image library. BigCommerce and Bloomreach images bypass it. Wiki pages also say "the image proxy"; both names mean this server. Source: [runtime-versions.md](../invariants/runtime-versions.md) invariant 4; [cross-system-contracts.md](../invariants/cross-system-contracts.md) invariant 10 (BS-4040, `brompton-vsf` `origin/dev` @ `f3c56780`).
+
+**Scoped resolutions pin**: A line in the `resolutions` block of `brompton-vsf/package.json` that forces one version of a package only where a named parent depends on it, such as `"**/postcss-url/minimatch": "3.1.5"`, leaving every other copy of that package free to follow its own range. Yarn 1, the package manager the website uses, applies it only with the `**/` prefix when the parent is itself an indirect dependency. Wiki pages and tickets also say "scoped pin"; both names mean this line. Source: [runtime-versions.md](../invariants/runtime-versions.md) invariant 4 (BS-4042, `brompton-vsf` @ `e00d2ea8`, `package.json:109-110`).
 
 ## Markets
 
