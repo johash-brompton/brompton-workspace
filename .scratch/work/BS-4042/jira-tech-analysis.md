@@ -13,7 +13,7 @@
 ````markdown
 ### package.json
 - These changes land once BS-4037 is merged, because that story edits the same **resolutions** block and the same lockfile
-- Currently the **resolutions** block holds one scoped pin, `"webpack-bundle-analyzer/ws": "7.5.10"` in line 108, so `"editorconfig/minimatch": "9.0.9"` and `"postcss-url/minimatch": "3.1.5"` can be added directly below it
+- Currently the **resolutions** block holds one scoped pin, `"webpack-bundle-analyzer/ws": "7.5.10"` in line 108, so `"**/editorconfig/minimatch": "9.0.9"` and `"**/postcss-url/minimatch": "3.1.5"` can be added directly below it (the `**/` prefix is needed because both parents are nested dependencies)
   - Currently postcss-url asks for minimatch `~3.0.4` and editorconfig asks for exactly `9.0.1`, so a lock refresh alone can never reach a fixed version for these two
   - The new lines should not be added after `"micromatch": "4.0.8"` in line 113, because BS-4038 and BS-4040 append there too
 - Every other **resolutions** entry, the scripts and the dependencies will have to be maintained as-is

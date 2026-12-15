@@ -82,7 +82,7 @@
           {
             "path": "package.json",
             "change": "modify",
-            "detail": "Add \"editorconfig/minimatch\": \"9.0.9\" and \"postcss-url/minimatch\": \"3.1.5\" under line 108. Keep every other resolutions entry, engines, scripts and dependencies."
+            "detail": "Add \"**/editorconfig/minimatch\": \"9.0.9\" and \"**/postcss-url/minimatch\": \"3.1.5\" under line 108. Keep every other resolutions entry, engines, scripts and dependencies."
           }
         ],
         "snippets": [
@@ -155,7 +155,8 @@
         "contracts": [
           "BS-4037#C1",
           "BS-4038#C1",
-          "BS-4040#C1"
+          "BS-4040#C1",
+          "BS-4048#C1"
         ],
         "dependencies": [
           "BS-4037 merged to dev",

@@ -1,0 +1,128 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
+  "ticket": "BS-4042",
+  "generatedOn": "2026-12-14",
+  "items": [
+    {
+      "id": "ac1-scan",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "AC1: \"`sec-baseline scan --target brompton-vsf` lists every finding of dep:brace-expansion, dep:minimatch as fixed.\"",
+      "title": "Re-scan shows the brace-expansion and minimatch findings fixed, apart from V3 and V4",
+      "steps": [
+        "Run sec-baseline scan --target brompton-vsf on the merged branch",
+        "Filter the report to brace-expansion and minimatch"
+      ],
+      "expected": "In yarn.lock only CVE-2026-118764 and CVE-2026-140006 on minimatch 9.0.9 remain (V3); findings on integrations/package-lock.json are expected (V4).",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not a browser check. The agent ran sec-baseline on the worktree (run 20261214T104745Z): every November yarn.lock finding is fixed except the V3 pair; 11 integrations/package-lock.json findings remain (V4)."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac2-build-tests",
+      "kind": "regression",
+      "source": "ac",
+      "acQuote": "AC2: \"The brompton-vsf build and unit tests pass.\"",
+      "title": "PR Jest and ESLint workflows pass and the UAT deploy builds",
+      "steps": [
+        "Open the PR checks",
+        "Watch the UAT deploy"
+      ],
+      "expected": "Jest and ESLint workflows green; the UAT build succeeds.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not a browser check. Locally: yarn build passes with the same 27 warning lines as baseline, Jest 192/192 suites and 1794/1794 tests, yarn lint clean."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "happy-styles",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Home and product page on UK load with the same styles",
+      "steps": [
+        "On UAT, open the UK home page",
+        "Open a product page"
+      ],
+      "expected": "Styles, fonts and background images look as before.",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not on the local site: a UAT or merged-branch check."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "edge-asset-404",
+      "kind": "edge",
+      "source": "spec",
+      "title": "No new asset 404 for stylesheet-referenced fonts or images",
+      "steps": [
+        "Open the browser console on the home and product page"
+      ],
+      "expected": "No new 404 for a font or image referenced from a stylesheet.",
+      "specRef": "agent-tech-spec.md QA smoke, item 4",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not on the local site: a UAT or merged-branch check."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "regression-checkout",
+      "kind": "regression",
+      "source": "spec",
+      "title": "Checkout start on UK still reaches the payment step",
+      "steps": [
+        "Add a product to the cart on UK",
+        "Start checkout"
+      ],
+      "expected": "The payment step is reached as before.",
+      "specRef": "agent-tech-spec.md QA smoke, item 5",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not on the local site: a UAT or merged-branch check."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    }
+  ]
+}
