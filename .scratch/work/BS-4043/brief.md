@@ -78,7 +78,7 @@ if (this.options.debug) {                                              // :495, 
 ### 2.2 Why This Design Is the Simplest Surgical Path (Ponytail Ladder)
 - **What we reuse**: Yarn's own refresh, which re-resolves a deleted lock entry to the newest version its parent range allows. Every parent range here already allows the fixed version, so there is nothing to pin. The method and gates follow BS-4037, BS-4040 and BS-4042 (grill D4).
 - **Alternative we rejected & why**: Doing exactly what the ticket says (fix `svgo` 2.8.0 only) would leave `svgo` 3.2.0 flagged and fail AC1 (grill D1). Holding `launch-editor` back so `shell-quote` stays 1.8.1 would run `launch-editor` on a version it does not declare and keep the P0 `shell-quote` findings open (grill D3). A global `shell-quote` pin adds a `package.json` line for no gain, because the refresh already lands on 1.12.0.
-- **System invariants protected**: `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1` and `BS-4042#C1` (the crypto, express, `sharp`, `node-forge`, `brace-expansion` and `minimatch` versions and pins) stay intact with one lock entry each. The `resolutions` block is unchanged.
+- **System invariants protected**: `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1` and `BS-4048#C1` (the crypto, express, `sharp`, `node-forge`, `brace-expansion`, `minimatch` and `picomatch` versions and pins) stay intact with one lock entry each. The `resolutions` block is unchanged.
 
 ### 2.3 Likely Questions in Refinement & Your Ready Answers
 1. **Q: *"Why two svgo copies when the ticket names one?"***
@@ -119,6 +119,7 @@ if (this.options.debug) {                                              // :495, 
 - **Grill Decision D3**: `shell-quote` moves 1.8.1 to 1.12.0 as a forced side effect of `launch-editor` 2.14.2. It is allowed in the lock diff and covered by the dev-boot check, and it closes the scan's P0 `shell-quote` unit (V3). Decided by developer in grill, 2026-12-08.
 - **Grill Decision D4**: The branch is cut from `dev` after BS-4037 merges. BS-4043 consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1` and `BS-4042#C1` and provides its own C1 (written by `/technical-analysis`). Decided by developer in grill, 2026-12-08.
 - **Grill Decision D5**: Severity MEDIUM, Priority "Must" as recorded, estimate 2.5 SP instead of the ticket's 1.5 SP. Decided by developer in grill, 2026-12-08.
+- **Sibling contract added (2026-12-15)**: BS-4048 now lists this story as a consumer of `BS-4048#C1` (the patched `picomatch` version). Its entry sits directly below this story's `picocolors` entry, so a textual lock conflict is likely and is settled by rerunning `yarn install` on the rebased branch. No acceptance criterion changes.
 
 ### Bucket B: Technical Feasibility Mismatches (Escalated in `po-questions.md`)
 - None

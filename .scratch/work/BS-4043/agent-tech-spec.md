@@ -47,7 +47,7 @@
 
 | Rung | Finding |
 | :--- | :--- |
-| 1. History & Sibling Check | BS-4037 (PR #1835, open), BS-4038, BS-4040 and BS-4042 edit the same lockfile. This story consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1` and `BS-4042#C1`, lands after BS-4037 (grill D4) and provides `BS-4043#C1`. None of their specs touches svgo, sax, launch-editor, shell-quote or picocolors, so expect textual conflicts only. |
+| 1. History & Sibling Check | BS-4037 (PR #1835, open), BS-4038, BS-4040, BS-4042 and BS-4048 edit the same lockfile. This story consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1` and `BS-4048#C1`, lands after BS-4037 (grill D4) and provides `BS-4043#C1`. None of their specs touches svgo, sax, launch-editor, shell-quote or picocolors, so expect textual conflicts only. |
 | 2. Wiki → Graph → Code | Graphify does not see `yarn.lock` or `package.json`, so the lock, `nuxt.config.js` and the nuxt server file were read directly at `4ba14bd7`. The recon was done in the main chat and the Opus review below; no codebase-navigator run was needed for a one-file lock change. |
 | 3. Existing Composable / Service | Not applicable. No application code changes. |
 | 4. Platform Native | Yarn 1 resolves a deleted lock entry to the newest version its range allows, so no override is needed. |
@@ -92,11 +92,11 @@ The developer asked for an Opus subagent to review this plan on 2026-12-08, befo
 | 3 | Each parent range resolves as claimed, and `shell-quote` needs its entry deleted or Yarn keeps 1.8.1 beside a second entry. | **Adopted**; the shell-quote entry is on the delete list. | Matches `yarn.lock:5476`, `:9702`, `:13151`. |
 | 4, 5 | No install scripts, no engine problems, and osv.dev shows no advisories against any target. | **Adopted** as a gate: the re-scan decides, and the osv result is not copied into the spec as proof. | osv.dev data changes, so the scan is the proof, not a reading from today. |
 | 6 | Both svgo copies run in production builds because `extractCSS` is set, so keep the CSS diff gate. | **Adopted**; gate 7c stays. | It is the only check that would show a change to emitted CSS. |
-| 7 | `yarn dev` never calls `shell-quote.quote`, so a plain dev boot does not exercise the moved library. | **Adopted**: the dev-boot gate calls `/__open-in-editor?file=nuxt.config.js` with `LAUNCH_EDITOR` set, then once with a file that does not exist. | Without that, the forced shell-quote move (V3) has no test at all. |
+| 7 | `yarn dev` never calls `shell-quote.quote`, so a plain dev boot does not exercise the moved library. | **Adopted**: the dev-boot gate calls `/__open-in-editor?file=nuxt.config.js` with `LAUNCH_EDITOR` set, then once with a file that does not exist. | Without that, the forced shell-quote move (V3) has no test at all. **Corrected 2026-12-15**: the call does not reach shell-quote either (launch-editor parses only when Nuxt's `editor` option is set, and `nuxt.config.js` does not set it), so shell-quote 1.12.0 is checked by a direct call to `parse`, `quote` and `guessEditor`, as recorded in `pr-and-qa-handover.md`. |
 | 8 | CI and Docker use `--update-checksums`, not `--frozen-lockfile`, so an inconsistent lock is fixed silently at deploy time. | **Adopted** as a gate: `yarn install --frozen-lockfile` on the branch. | Cheap, and it is the only proof the committed lock stands on its own. |
 | 9 | The Windows `deasync` install failure from BS-4037 may recur. | **Adopted** as the note above. | |
 | 10 | No repository file imports svgo, shell-quote, launch-editor or cssnano. | **Adopted** as section 2 point 3. | |
-| 11 | BS-4038, BS-4040 and BS-4042 touch none of these packages, so expect textual conflicts only. BS-4044, BS-4048 and BS-4049 have no workspace folder to check. | **Adopted in part**: the merge-order row in section 5. The three unfolded stories get a "check lock scope before merge" row, not a verdict. | I could not read them either. |
+| 11 | BS-4038, BS-4040 and BS-4042 touch none of these packages, so expect textual conflicts only. BS-4044 and BS-4048 now have folders and each moves other lock entries (BS-4044 `compression` and `tmp`; BS-4048 one `picomatch` entry, which sits directly below this story's `picocolors` entry, so a textual lock conflict is likely there and is settled by rerunning `yarn install`, per `BS-4048#C1`). BS-4049 has no workspace folder to check. | **Adopted in part**: the merge-order row in section 5. BS-4049 still gets a "check lock scope before merge" row, not a verdict. | I could not read it either. **Updated 2026-12-15**: BS-4044 and BS-4048 specs were read for their lock scope. |
 | 12 | Also delete `launch-editor-middleware` so the lock enforces the BS-4043#C1 floor. | **Adopted** after the developer said "yes, refresh it too" in grill D6. It is the `V4` row. | A reviewer-held floor can be undone silently by a lock conflict; the middleware 2.14.2 requires `launch-editor ^2.14.2`. |
 | SP | 2.0 SP, not 2.5: no pin, no `package.json`, nothing on a live request path, comparable to BS-4040 (1.5) and BS-4042 (2.0). | **Not adopted; flagged loudly** in the SP table below. | The developer settled 2.5 in grill D5. This spec's factor arithmetic reaches 2.5 only by counting the CSS diff and browser pass as UI work, so the evidence points to 2.0 to 2.5. |
 
@@ -107,7 +107,7 @@ The developer asked for an Opus subagent to review this plan on 2026-12-08, befo
 ### Modify
 | File | Change | Preserve |
 | :--- | :--- | :--- |
-| `` `yarn.lock` `` | Delete the five entries listed above, then let `yarn install` write: `svgo` 2.8.4 (key `^2.7.0`) and 3.3.5 (key `^3.2.0`), `launch-editor` 2.14.2, `launch-editor-middleware` 2.14.2, `shell-quote` 1.12.0 as one entry carrying all three keys (`^1.7.3`, `^1.8.1`, `^1.10.0`), `sax@^1.5.0` at 1.6.1, and `picocolors@^1.1.1` at 1.1.1. Accept the removal of `@trysound/sax@0.2.0` (`:3067`), whose only requesters are the two svgo entries (`:13767`, `:13780`). | `picocolors@^1.0.0` at 1.0.0 (`:11245`), `picocolors@^0.2.1`, `postcss-svgo@5.1.0` (`:12015`) and `postcss-svgo@6.0.2`, `cssnano-preset-default`, `@nuxt/server@2.17.3` (`:2598`), `concurrently@7.6.0` (`:5470`), `saxes@5.0.1` (`:12895`, an unrelated package), and every version set by `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1` and `BS-4042#C1`. |
+| `` `yarn.lock` `` | Delete the five entries listed above, then let `yarn install` write: `svgo` 2.8.4 (key `^2.7.0`) and 3.3.5 (key `^3.2.0`), `launch-editor` 2.14.2, `launch-editor-middleware` 2.14.2, `shell-quote` 1.12.0 as one entry carrying two keys (`^1.10.0`, `^1.7.3`; nothing asks for `^1.8.1` once launch-editor 2.6.1 is gone), `sax@^1.5.0` at 1.6.1, and `picocolors@^1.1.1` at 1.1.1. Accept the removal of `@trysound/sax@0.2.0` (`:3067`), whose only requesters are the two svgo entries (`:13767`, `:13780`). | `picocolors@^1.0.0` at 1.0.0 (`:11245`), `picocolors@^0.2.1`, `postcss-svgo@5.1.0` (`:12015`) and `postcss-svgo@6.0.2`, `cssnano-preset-default`, `@nuxt/server@2.17.3` (`:2598`), `concurrently@7.6.0` (`:5470`), `saxes@5.0.1` (`:12895`, an unrelated package), and every version set by `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1` and `BS-4042#C1`. |
 
 Current lock entries at `origin/dev` `4ba14bd7` (header keys, versions and the lines that request them):
 
@@ -122,6 +122,23 @@ Current lock entries at `origin/dev` `4ba14bd7` (header keys, versions and the l
 13151  shell-quote (keys ^1.7.3, ^1.8.1):      version "1.8.1"
 13762  svgo (key ^2.7.0):                      version "2.8.0"   -> "@trysound/sax" "0.2.0"
 13775  svgo (key ^3.2.0):                      version "3.2.0"   -> "@trysound/sax" "0.2.0"
+```
+
+Re-cited on the built branch, `feature/BS-4043-svgo-launch-editor-upgrade` @ `a10b9952` (base `origin/dev` `f3c56780`), as section 5 asks. The line numbers above are at `4ba14bd7`.
+
+```text
+2598   @nuxt/server 2.17.3 (header)
+5489   concurrently (key ^7.6.0):              shell-quote "^1.7.3"
+9799   launch-editor-middleware (key ^2.6.1):  version "2.14.2"  -> launch-editor "^2.14.2"
+9806   launch-editor (key ^2.14.2):            version "2.14.2"  -> picocolors "^1.1.1", shell-quote "^1.10.0"
+11373  picocolors (key ^1.0.0):                version "1.0.0"
+11378  picocolors (key ^1.1.1):                version "1.1.1"
+12147  postcss-svgo (key ^5.1.0)
+12155  postcss-svgo (key ^6.0.2)
+13029  sax (key ^1.5.0):                       version "1.6.1"
+13303  shell-quote (keys ^1.10.0, ^1.7.3):     version "1.12.0"
+13949  svgo (key ^2.7.0):                      version "2.8.4"   -> sax "^1.5.0"
+13962  svgo (key ^3.2.0):                      version "3.3.5"   -> sax "^1.5.0"
 ```
 
 Where the dev route is mounted, the only place launch-editor is reached:
@@ -141,13 +158,13 @@ if (this.options.debug) {                                              // :495, 
 ### Key contracts (interfaces, `ssrRef` keys, env mappings)
 - `/__open-in-editor?file=<path>` — the dev route `@nuxt/server` mounts when `debug` is true; the dev-boot gate calls it.
 - `LAUNCH_EDITOR` — the environment variable launch-editor reads to choose the editor command, set only for the gate.
-- Consumes `BS-4037#C1` (crypto versions and the elliptic pin), `BS-4038#C1` (express helper versions and the body-parser and path-to-regexp pins), `BS-4040#C1` (sharp and node-forge versions and the `@img/sharp-*` entries) and `BS-4042#C1` (brace-expansion and minimatch versions and scoped pins) in the same lockfile.
+- Consumes `BS-4037#C1` (crypto versions and the elliptic pin), `BS-4038#C1` (express helper versions and the body-parser and path-to-regexp pins), `BS-4040#C1` (sharp and node-forge versions and the `@img/sharp-*` entries), `BS-4042#C1` (brace-expansion and minimatch versions and scoped pins) and `BS-4048#C1` (the patched picomatch version) in the same lockfile.
 
 ### Cross-story contracts
 
 | ID | Provides | Consumers | Contract |
 | :--- | :--- | :--- | :--- |
-| C1 | The patched svgo, launch-editor, launch-editor-middleware and shell-quote versions in `brompton-vsf/yarn.lock` | BS-4037, BS-4038, BS-4040, BS-4042, BS-4044 | After BS-4043 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps svgo at 2.8.4 or later in the 2.x range and 3.3.5 or later in the 3.x range, keeps launch-editor and launch-editor-middleware at 2.14.2 or later, and keeps shell-quote at 1.11.0 or later, each with one lock entry per range. A branch that settles a lock conflict by taking its own side brings back the findings in the dep:svgo, dep:launch-editor and dep:shell-quote fix units. Whoever merges second reruns `yarn install` and checks those versions. |
+| C1 | The patched svgo, launch-editor, launch-editor-middleware and shell-quote versions in `brompton-vsf/yarn.lock` | BS-4037, BS-4038, BS-4040, BS-4042, BS-4044, BS-4048 | After BS-4043 merges, every later change to `brompton-vsf/yarn.lock` or `package.json` keeps svgo at 2.8.4 or later in the 2.x range and 3.3.5 or later in the 3.x range, keeps launch-editor and launch-editor-middleware at 2.14.2 or later, and keeps shell-quote at 1.11.0 or later, each with one lock entry per range. A branch that settles a lock conflict by taking its own side brings back the findings in the dep:svgo, dep:launch-editor and dep:shell-quote fix units. Whoever merges second reruns `yarn install` and checks those versions. |
 
 ---
 
@@ -156,7 +173,8 @@ if (this.options.debug) {                                              // :495, 
 | :--- | :--- | :--- |
 | BS-4037 (PR #1835) not yet on `origin/dev` | Open (`dependsOn`) | The branch is cut after it merges, so line numbers shift. Re-cite the lock lines on the rebased base before editing. |
 | BS-4038, BS-4040, BS-4042 lock edits | Open, not merged | None of them touches these packages. Whoever merges second reruns `yarn install` and checks the other's versions through `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1`. |
-| BS-4044, BS-4048, BS-4049 lock edits | Not read | They have no workspace folder. Check their lock scope before merging; BS-4044 is a named consumer of `BS-4043#C1`. |
+| BS-4044, BS-4048 lock edits | Read 2026-12-15 | BS-4044 moves `compression` and `tmp` and consumes `BS-4043#C1`. BS-4048 moves only the `picomatch` entry (`BS-4048#C1`); its entry sits directly below this story's `picocolors` entry, so a textual lock conflict is likely, settled by rerunning `yarn install` on the rebased branch, never by hand-merging lock text. |
+| BS-4049 lock edits | Not read | It has no workspace folder. Check its lock scope before merging. |
 | DevOps | Shared path `yarn.lock` | Told when the PR opens, no approval needed (`manifest.devops`). |
 | Product | None | Nothing is open. Product gets the `decisions-fyi.md` note. |
 
@@ -207,7 +225,7 @@ A lockfile change cannot be Red in a unit test, so the gates give the evidence, 
 | 5. Jest and lint | `yarn test`, `yarn lint` | Jest count equals the baseline, lint exits 0 | Collateral change |
 | 6. Re-scan | `sec-baseline scan --target brompton-vsf` | Every dep:svgo and dep:launch-editor finding, and the dep:shell-quote unit, is fixed | AC1 |
 | 7a. Production boot | `yarn start` (`nuxt start`) with `NODE_ENV=production` | Starts with no module-load error; home and one product page return 200 | `launch-editor-middleware` failing at `server.js:11` |
-| 7b. Dev boot | `yarn dev`; with `LAUNCH_EDITOR` set, call `/__open-in-editor?file=nuxt.config.js`, then a path that does not exist | `nuxt` and `middleware.js` both start under `concurrently`; the first call answers without a crash; the missing file produces an error response, not a crash | The forced shell-quote move and the new missing-file callback |
+| 7b. Dev boot | `yarn dev`; with `LAUNCH_EDITOR` set, call `/__open-in-editor?file=nuxt.config.js`, then a path that does not exist | `nuxt` and `middleware.js` both start under `concurrently`; the first call answers without a crash; the missing file answers without a crash (launch-editor 2.14.2 returns quietly, so the middleware sends an empty 200) | A module-load or route failure in launch-editor 2.14.2. It does not reach shell-quote: launch-editor calls `shellQuote.parse` only when Nuxt's `editor` option is set, and `nuxt.config.js` does not set it. The shell-quote move is checked by calling `parse`, `quote` and launch-editor's `guessEditor('code --wait')` directly on the branch |
 | 7c. CSS diff | Compare the baseline and branch client CSS under `.nuxt/dist/client/` | No differences, or each difference explained | svgo changing inline SVG in emitted CSS |
 | 7d. Browser pass | Home, product list, product page and cart, on UK and one other market | Icons and images render, no console error | Visible regressions |
 
@@ -221,7 +239,7 @@ None. No spec file changes, because no application line changes and no test can 
 - [ ] AC1 (`source: ac`): "`sec-baseline scan --target brompton-vsf` lists every finding of dep:svgo, dep:launch-editor as fixed." Run the re-scan on the branch; the svgo and launch-editor units, and the shell-quote unit, show fixed.
 - [ ] AC2 (`source: ac`): "The brompton-vsf build and unit tests pass." `yarn build` and `yarn test` pass with the baseline's warnings and Jest count.
 - [ ] Production boot (`source: spec`): start the built output with `NODE_ENV=production`; home and a product page return 200.
-- [ ] Dev boot (`source: spec`): `yarn dev`; `/__open-in-editor?file=nuxt.config.js` with `LAUNCH_EDITOR` set answers; a missing file returns an error, not a crash.
+- [ ] Dev boot (`source: spec`): `yarn dev`; `/__open-in-editor?file=nuxt.config.js` with `LAUNCH_EDITOR` set answers; a missing file answers without a crash (an empty 200 on launch-editor 2.14.2). Then check shell-quote 1.12.0 directly: `parse`, `quote` and `guessEditor('code --wait')` return the expected values.
 - [ ] CSS diff (`source: spec`): baseline and branch client CSS are identical, or each difference is explained.
 - [ ] Storefront pages (`source: spec`): home, list, product page and cart render icons and images on UK and one other market.
 - [ ] Untouched regression (`source: spec`): after the merge of any sibling lock story, `yarn install` leaves every `C1` version intact.
@@ -234,4 +252,4 @@ Not applicable. No endpoint or payload changes.
 ## How to Defend This in Refinement
 - **Why this approach**: Every parent range already allows the fixed versions, so deleting five lock entries is the smallest change that closes the scan units, with no pin and no `package.json` edit.
 - **Alternatives rejected**: Fixing only svgo 2.8.0 (fails AC1 on the 3.2.0 copy, D1); holding launch-editor back to keep shell-quote 1.8.1 (runs launch-editor on a version it does not declare and leaves the P0 shell-quote unit open, D3); a global shell-quote pin (it adds a `package.json` line, and the refresh already lands on 1.12.0); leaving `launch-editor-middleware` alone (the floor would rest on review, D6).
-- **Invariants protected**: `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1` and `BS-4042#C1` versions and pins (section 2 points 1 to 7, gate 2), one lock entry per range, and no change to production customers.
+- **Invariants protected**: `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1` and `BS-4048#C1` versions and pins (section 2 points 1 to 7, gate 2), one lock entry per range, and no change to production customers.

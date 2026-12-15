@@ -1,0 +1,197 @@
+{
+  "ticket": "BS-4043",
+  "generatedOn": "2026-12-15",
+  "items": [
+    {
+      "id": "ac1-rescan",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "AC1: \"`sec-baseline scan --target brompton-vsf` lists every finding of dep:svgo, dep:launch-editor as fixed.\"",
+      "title": "Re-scan shows the svgo, launch-editor and shell-quote units fixed",
+      "steps": [
+        "On the merged branch run sec-baseline scan --target brompton-vsf",
+        "Search the report for svgo, launch-editor and shell-quote"
+      ],
+      "expected": "No finding remains on svgo, launch-editor or shell-quote",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not a browser check. sec-baseline run 20261215T055247Z on the branch: all 11 svgo 2.8.0, launch-editor 2.6.1 and shell-quote 1.8.1 findings from run 20261214T104745Z are gone, none new on these packages."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac2-build-tests",
+      "kind": "regression",
+      "source": "ac",
+      "acQuote": "AC2: \"The brompton-vsf build and unit tests pass.\"",
+      "title": "Build and unit tests pass",
+      "steps": [
+        "Check the PR Jest and ESLint workflows",
+        "Check the UAT deploy builds"
+      ],
+      "expected": "All pass",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not a browser check. yarn build exit 0 with the baseline 13 warning lines; Jest 192/192 suites, 1794/1794 tests; yarn lint clean."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "prod-boot",
+      "kind": "regression",
+      "source": "spec",
+      "title": "Production server starts and serves pages",
+      "steps": [
+        "Start the built site with NODE_ENV=production",
+        "Open home and a product page"
+      ],
+      "expected": "Both return 200; /__open-in-editor is not served",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/",
+        "localeKey": "GB",
+        "seen": "nuxt start plus middleware.js started with no module-load error; /, /c/bikes and /p/259/c-line-explore returned 200; /__open-in-editor returned 404."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "dev-boot",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Dev server and the open-in-editor route",
+      "steps": [
+        "Run yarn dev with LAUNCH_EDITOR set",
+        "Call /__open-in-editor?file=nuxt.config.js, then a missing file"
+      ],
+      "expected": "Both processes start; the route answers without a crash",
+      "specRef": "agent-tech-spec.md QA smoke, item 4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/__open-in-editor?file=nuxt.config.js",
+        "localeKey": "DE",
+        "seen": "nuxt and middleware.js both running under concurrently; real file 200, missing file empty 200 (launch-editor 2.14.2 returns quietly), no file 500 with the middleware message; nothing crashed."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "css-diff",
+      "kind": "regression",
+      "source": "spec",
+      "title": "Client CSS unchanged",
+      "steps": [
+        "Compare .nuxt/dist/client CSS from dev and from the branch"
+      ],
+      "expected": "Identical, or each difference explained",
+      "specRef": "agent-tech-spec.md QA smoke, item 5",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": "GB",
+        "seen": "52 CSS files on both sides, byte-identical with the same file names."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "pages-uk",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Storefront pages render icons and images on UK",
+      "steps": [
+        "Open home, /c/bikes, a product page and the basket panel on UK"
+      ],
+      "expected": "Icons and images render, no new console error",
+      "specRef": "agent-tech-spec.md QA smoke, item 6",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:3000/p/259/c-line-explore",
+        "localeKey": "GB",
+        "seen": "Home, 20 cards on /c/bikes, C Line Explore with gallery, swatches and Add to Cart, empty basket panel. All localhost requests 200 (icons, _ipx, fonts). Broken images only from dam-dev.brompton.com; console errors only Salesforce sandbox CORS."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "pages-second-market",
+      "kind": "market",
+      "source": "spec",
+      "title": "Storefront pages render on one non-UK market",
+      "steps": [
+        "On UAT open home and a product page on Germany"
+      ],
+      "expected": "Icons and images render in the German page",
+      "specRef": "agent-tech-spec.md QA smoke, item 6",
+      "smoke": {
+        "status": "SKIPPED",
+        "url": "http://localhost:3000/",
+        "localeKey": "DE",
+        "seen": "Server rendered lang=de but the page hydrated to en-GB with the UK title under yarn dev, nuxt start and a DE build; no German page was on screen, so this is not a pass. Johash Perera accepted this skip on 2026-12-15 (UK pass plus byte-identical CSS as the evidence); QA checks Germany on UAT."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "sibling-merge",
+      "kind": "regression",
+      "source": "spec",
+      "title": "C1 versions survive a sibling lock merge",
+      "steps": [
+        "After any sibling lock story merges, run yarn install",
+        "Check svgo, launch-editor, launch-editor-middleware and shell-quote versions in yarn.lock"
+      ],
+      "expected": "svgo 2.8.4+ and 3.3.5+, launch-editor and middleware 2.14.2+, shell-quote 1.11.0+",
+      "specRef": "agent-tech-spec.md QA smoke, item 7",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "No browser check covers this item."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    }
+  ]
+}
