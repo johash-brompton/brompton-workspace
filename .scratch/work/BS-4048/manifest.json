@@ -4,7 +4,7 @@
   "title": "[Security] - [brompton-vsf] Upgrade picomatch 2.3.1 to 2.3.2 (P1)",
   "jiraUrl": "https://brompton.atlassian.net/browse/BS-4048",
   "ticketType": "SECURITY",
-  "workflowStage": "READY_TO_IMPLEMENT",
+  "workflowStage": "DONE",
   "recommendedModel": "Tier Standard",
   "frontierEscalationRecommended": false,
   "targetRepositories": [
@@ -18,7 +18,7 @@
   },
   "openPoQuestionsCount": 0,
   "workingFallbackAvailable": true,
-  "wikiStowed": false,
+  "wikiStowed": true,
   "bugTriage": {
     "failureCategory": "Runtime / Dependency version",
     "defectType": "Security / PII / GDPR",
@@ -42,7 +42,29 @@
         "by": null,
         "on": null
       },
-      "riskAcceptedBy": null
+      "riskAcceptedBy": {
+        "by": "Johash Perera (developer)",
+        "on": "2026-12-16",
+        "reason": "Developer accepted the risk in the /implement-ticket chat on 2026-12-16 (\"I accept the risk. Move to review.\") without Product confirmation: no page or endpoint uses picomatch, so the dev watcher check (PASS on GB) is the meaningful smoke for AC3."
+      }
+    },
+    {
+      "id": "V2",
+      "ac": "AC1: \"sec-baseline scan --only npm-audit,osv,trivy,yarn-audit --target brompton-vsf lists SB-c7eb042d879d as fixed.\"",
+      "built": "picomatch in yarn.lock moves to 2.3.2 and the re-scan lists no picomatch finding on yarn.lock, but SB-c7eb042d879d stays listed against the development-only copy in integrations/package-lock.json (P3), because the scan names findings by package and advisory, so the finding closes only when the BS-4042 V4 follow-up fixes that lockfile.",
+      "direction": "narrower",
+      "decidedBy": "Developer (Johash Perera) in chat during /implement-ticket, after the re-scan (grill-log.md D5)",
+      "decidedOn": "2026-12-16",
+      "productConfirmation": {
+        "ref": null,
+        "by": null,
+        "on": null
+      },
+      "riskAcceptedBy": {
+        "by": "Johash Perera (developer)",
+        "on": "2026-12-16",
+        "reason": "Developer accepted the risk in the /implement-ticket chat on 2026-12-16 (\"Record AC1 as V2 and I'll accept the risk\", then \"I accept the risk. Move to review.\") without Product confirmation: no picomatch finding remains on yarn.lock; SB-c7eb042d879d stays open only on the development-only integrations/package-lock.json copy (P3) until the BS-4042 V4 follow-up."
+      }
     }
   ],
   "devops": {
@@ -62,16 +84,16 @@
     "approvedBy": null,
     "approvedOn": null
   },
-  "lastUpdated": "2026-12-15",
+  "lastUpdated": "2026-12-16",
   "artifacts": {
     "brief": ".scratch/work/BS-4048/brief.md",
     "poQuestions": ".scratch/work/BS-4048/po-questions.md",
     "jiraTechAnalysis": ".scratch/work/BS-4048/jira-tech-analysis.md",
     "agentTechSpec": ".scratch/work/BS-4048/agent-tech-spec.md",
     "implementationPlan": ".scratch/work/BS-4048/implementation-plan.json",
-    "prAndQaHandover": null,
+    "prAndQaHandover": ".scratch/work/BS-4048/pr-and-qa-handover.md",
     "postmanCollection": null,
-    "manualTestChecklist": null,
+    "manualTestChecklist": ".scratch/work/BS-4048/manual-test-checklist.json",
     "reviewFindings": null
   },
   "consumes": [
@@ -111,12 +133,12 @@
     "pendingChanges": []
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-15T07:46+0000",
+    "issueUpdated": "2026-12-16T06:33+00:00",
     "parentEpicUpdated": null,
     "commentCount": 2,
     "lastCommentId": "479413",
     "lastCommentAuthor": "Johash Perera",
-    "lastCommentUpdated": "2026-12-15T07:46+0000",
+    "lastCommentUpdated": "2026-12-15T07:46+00:00",
     "fieldsHashVersion": 2,
     "fieldsHash": {
       "summary": "c7104f415520",
@@ -125,8 +147,8 @@
       "storyNotes": "aac966ddd826",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-12-15T07:54:17.593Z",
-    "lastCheckedAt": "2026-12-15T07:55:54.499Z",
+    "lastSyncedAt": "2026-12-16T07:32:21.357Z",
+    "lastCheckedAt": "2026-12-16T07:32:21.357Z",
     "stale": false,
     "pendingChanges": []
   },
@@ -142,5 +164,10 @@
       "BS-4040 (1.5 SP — node-forge and sharp lockfile change with a sharp pin and an image smoke)",
       "BS-4042 (2.0 SP — brace-expansion and minimatch lockfile and scoped pin upgrade with sandbox gates)"
     ]
+  },
+  "seniorReview": {
+    "verdict": "PASSED",
+    "reviewedAt": "2026-12-16",
+    "blockerCount": 0
   }
 }

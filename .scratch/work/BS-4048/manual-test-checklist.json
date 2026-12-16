@@ -1,0 +1,108 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
+  "ticket": "BS-4048",
+  "generatedOn": "2026-12-16",
+  "items": [
+    {
+      "id": "ac1-scan-fixed",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "AC1: \"sec-baseline scan --only npm-audit,osv,trivy,yarn-audit --target brompton-vsf lists SB-c7eb042d879d as fixed.\"",
+      "title": "Re-scan shows no picomatch finding on yarn.lock (V2)",
+      "steps": [
+        "On the merged branch, run sec-baseline scan --only npm-audit,trivy,yarn-audit,live --target brompton-vsf (the installed CLI has no osv scanner; live runs the OSV lookup)",
+        "Open report.md and search for picomatch"
+      ],
+      "expected": "No picomatch finding points at yarn.lock. SB-c7eb042d879d stays listed against integrations/package-lock.json (dev-only, P3) under V2 until the BS-4042 V4 follow-up fixes that lockfile.",
+      "specRef": "agent-tech-spec.md QA smoke, item 1",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not a browser check. Run 20261216T075002Z on the worktree listed no picomatch finding on yarn.lock; SB-c7eb042d879d remains on integrations/package-lock.json, as V2 records."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac2-build-tests",
+      "kind": "regression",
+      "source": "ac",
+      "acQuote": "AC2: \"The brompton-vsf build and unit tests pass.\"",
+      "title": "Build, Jest and lint pass in CI and the UAT deploy builds",
+      "steps": [
+        "Open the PR and check the Jest and ESLint workflows",
+        "Check that the UAT deploy builds"
+      ],
+      "expected": "Both workflows pass and the UAT deploy builds.",
+      "specRef": "agent-tech-spec.md QA smoke, item 2",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not a browser check. Locally: yarn build passed with the same 26 warning lines as the baseline, Jest 192/192 suites and 1794/1794 tests before and after, yarn lint clean."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ac3-dev-watcher",
+      "kind": "happy",
+      "source": "ac",
+      "acQuote": "AC3: \"A smoke test of the affected pages or endpoints shows no change in behaviour.\"",
+      "title": "Dev file watcher rebuilds and the home page loads (V1)",
+      "steps": [
+        "Start yarn dev and wait for the first compile",
+        "Save a whitespace-only change in one component under components/",
+        "Confirm the terminal shows a rebuild, then revert the change",
+        "Load the home page"
+      ],
+      "expected": "The watcher logs the updated file and recompiles client and server, and the home page renders.",
+      "specRef": "agent-tech-spec.md QA smoke, item 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://uk.localhost:3000/",
+        "localeKey": "GB",
+        "seen": "Watcher logged 'Updated components\\brompton\\atoms\\Accordion\\Accordion.vue', Server and Client compiled successfully, 'No issues found'. After reverting, the UK home page (en-GB) rendered header, hero and CMS blocks. Console had Vue warnings from ScrollingLayers and lifecycle hooks plus one 404 resource, none in code that reaches picomatch; no side-by-side comparison with an untouched dev server."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "uat-untouched-regression",
+      "kind": "regression",
+      "source": "spec",
+      "title": "UK home page and one product page render on UAT as before",
+      "steps": [
+        "After the UAT deploy, open the UK home page",
+        "Open one product page"
+      ],
+      "expected": "Both pages render as before the deploy.",
+      "specRef": "agent-tech-spec.md QA smoke, item 4",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "UAT check, not run locally."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    }
+  ]
+}
