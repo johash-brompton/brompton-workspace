@@ -1,7 +1,7 @@
 # `BS-3807` — Request sent: confirmation panel (Colleague Refinement Brief)
 
 > **🎯 Model Fit**: `Tier Standard` | **Operating Mode**: `Scout (Read-Only Product Code & Jira)`
-> **Status**: `BLOCKED_ON_PO` (`3` GREEN / `0` RED Requirements; developer decisions pending in `grill-log.md` P2 to P4)
+> **Status**: `BLOCKED_ON_PO` (`3` GREEN / `0` RED Requirements; developer decisions pending in `grill-log.md` P2 to P5)
 > **Jira**: [`BS-3807`](https://brompton.atlassian.net/browse/BS-3807) | **Parent Epic**: [`BS-3798`](https://brompton.atlassian.net/browse/BS-3798)
 > **Verified Codebase**: `brompton-vsf` branch `dev` @ `0a068e28` (`2026-10-14`)
 > **Design Source**: The image `Test Ride confirmation modal.jpg` attached by David Tidy on 8 Dec 2026, not opened by the sync run (P4). Epic prototype v1.8 shows a richer sheet and is indicative only.
@@ -112,6 +112,7 @@ const hideBookTestRideForm = () => state.isBookTestRideFormOpen = false;
 - **Close and carry on is withdrawn**: Struck on 22 Oct 2026, with comment 470168 and David's comment of 4 Nov 2026 (471981, "won't be needed"). Close writes nothing.
 - **The shop-card overlay stays**: [`BS-3801`](https://brompton.atlassian.net/browse/BS-3801) says a test-ride action on a shop page or Find a Store continues with the existing UI.
 - **Failed send and analytics**: A failed shop send does not open the modal ([`BS-3805`](https://brompton.atlassian.net/browse/BS-3805)). [`BS-3813`](https://brompton.atlassian.net/browse/BS-3813) owns analytics, and the modal pushes no event.
+- **UAT failure and RTE reply, 15 to 16 Dec 2026**: David Tidy failed UAT (comments 479614 and 479616): the modal works, but its styling and fonts differ from the attached image, it appears as a pop up and does not slide up, and it shows two close buttons. Asitha Navaratne replied (comment 479649) that fonts come from the Bloomreach RTE field. No criterion changed: the Jira changelog shows no acceptance-criteria or notes edit after 8 Dec 2026, so the flagged AC and notes changes carry no new wording. The build defects sit in `grill-log.md` P5 as a pending developer decision with the criteria as the requirement. No Product question is open.
 - **Prototype v1.8 not yet read for this story**: The prototype check still shows "not read". The prototype is indicative, so it changes no requirement until the developer decides in the grill.
 
 ### Bucket B — Technical Feasibility Mismatches (Escalated in `po-questions.md`)
