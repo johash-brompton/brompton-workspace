@@ -6,7 +6,7 @@
 // (backflip, twirl, party spin), the face canvas, the shell colour (theme), the chest light (role or status), the role
 // prop, the holograms (doc, code, tests, terminal, key deck, orb, drone, radar), the packet and visor beam, and confetti.
 // Step 4: helpers (detail 'simple') load brommie-light.glb with standard materials and no studio environment.
-// Opt in with ?robotBody=glb; the code-built RobotMesh stays the default until the developer decides (DASH-9 plan.md).
+// The default body for every robot (DASH-9); ?robotBody=code falls back to the code-built RobotMesh.
 
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
