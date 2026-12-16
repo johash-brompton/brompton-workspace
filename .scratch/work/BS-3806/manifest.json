@@ -63,7 +63,7 @@
       "epicFeatureDescriptions": "0295fb73b89b"
     },
     "lastSyncedAt": "2026-11-05T10:38:36.559Z",
-    "lastCheckedAt": "2026-12-15T05:13:41.959Z",
+    "lastCheckedAt": "2026-12-16T06:25:21.748Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -325,6 +325,19 @@
           "agent-tech-spec.md",
           "implementation-plan.json"
         ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "David Tidy",
+        "timestamp": "2026-12-02T14:37+0000",
+        "summary": "New comment by David Tidy: @Asitha Navaratne [image attached: image-20261202-143717.png]",
+        "recommendedTargets": [
+          "brief.md",
+          "po-questions.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json"
+        ]
       }
     ],
     "pendingLive": {
@@ -342,12 +355,12 @@
       "fieldsHash": {
         "summary": "0fa4e0696a47",
         "description": null,
-        "acceptanceCriteria": "e4e87de5b2f2",
+        "acceptanceCriteria": "2cf4e7a68bdd",
         "storyNotes": "01410d5e6525",
         "epicFeatureDescriptions": "65055dff38be"
       },
-      "lastSyncedAt": "2026-12-15T05:13:41.959Z",
-      "lastCheckedAt": "2026-12-15T05:13:41.959Z"
+      "lastSyncedAt": "2026-12-16T06:25:21.748Z",
+      "lastCheckedAt": "2026-12-16T06:25:21.748Z"
     }
   },
   "proposedAnswers": [
