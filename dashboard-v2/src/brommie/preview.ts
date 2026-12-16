@@ -3,7 +3,8 @@
 //   ?robotPreview=<name>     hold one (for example coding, reading, needs-you, asleep)
 //   ?robotBench=<1..8>       show that many made-up robots (odd ones are helpers) instead of the live ones
 //   ?robotFrozen=1           hold one still frame
-//   ?robotBody=glb           every robot uses the Blender body (DASH-9); helpers get the light file
+//   ?robotBody=code          every robot uses the code-built body instead of the Blender one (DASH-9 fallback);
+//                            the Blender body is the default, helpers get the light file. ?robotBody=glb is a no-op
 // The query string sits before the "#" of the hash router: http://127.0.0.1:5173/?robotPreview=1#/
 // window.__brommiePreview('<name>') switches the held pose from the console.
 
@@ -23,9 +24,9 @@ const BENCH_ROLES = [
   { id: 'colleague-teacher', label: 'Colleague Teacher', shortName: 'Teacher', accent: '#14b8a6', prop: 'holo-pointer' },
 ];
 
-/** Which body full robots use: the Blender export (`?robotBody=glb`) or the code-built mesh (default until DASH-9 step 3). */
+/** Which body every robot uses: the Blender export (default, DASH-9) or the code-built mesh (`?robotBody=code`). */
 export const ROBOT_BODY: 'glb' | 'code' =
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('robotBody') === 'glb' ? 'glb' : 'code';
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('robotBody') === 'code' ? 'code' : 'glb';
 
 export interface PreviewConfig {
   /** `1` cycles; a name holds; empty is off. */

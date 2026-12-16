@@ -154,7 +154,7 @@ const StageInner = forwardRef<StageHandle, StageProps>(function Stage(props, ref
     return () => window.removeEventListener('pointermove', on);
   }, [quiet, control]);
 
-  // DASH-9: the Blender body when opted in (?robotBody=glb); helpers get the light file (step 4).
+  // DASH-9: the Blender body is the default (helpers get the light file); ?robotBody=code brings back the code-built RobotMesh.
   const Body = ROBOT_BODY === 'glb' ? GlbRobotMesh : RobotMesh;
   const dpr = cappedPixelRatio(typeof window === 'undefined' ? 1 : window.devicePixelRatio, tier);
 

@@ -395,13 +395,13 @@
       "steps": [
         "Judge the Blender body in all poses"
       ],
-      "expected": "Your call. Step 4 moved helpers to the Blender body too, so the code-built robot could now go, but only on your yes",
+      "expected": "Decided 2026-12-16: Blender body is the default; the code-built robot stays behind ?robotBody=code",
       "specRef": "plan.md step 3",
       "smoke": {
-        "status": "N/A",
-        "url": null,
+        "status": "PASS",
+        "url": "http://localhost:5173/#/",
         "localeKey": null,
-        "seen": "Not changed. Waiting for the developer (step 4 asked the default and removal questions)."
+        "seen": "No flag: Blender bodies. ?robotBody=code: code-built bodies."
       },
       "verified": {
         "checked": false,
@@ -437,16 +437,16 @@
       "id": "step4-helpers-blender",
       "kind": "spec",
       "source": "spec",
-      "title": "Under ?robotBody=glb, helpers use the light Blender body",
+      "title": "Helpers use the light Blender body by default",
       "steps": [
-        "Open the bench with ?robotBody=glb&robotBench=8",
-        "Compare odd-numbered (small) robots with the code-built ones"
+        "Open ?robotBench=8 with no flag",
+        "Compare odd-numbered (small) robots with ?robotBody=code"
       ],
       "expected": "Same design, role colour and prop; standard materials, no clearcoat",
       "specRef": "plan.md step 4",
       "smoke": {
         "status": "PASS",
-        "url": "http://localhost:5173/?robotBody=glb&robotBench=8#/",
+        "url": "http://localhost:5173/?robotBench=8#/",
         "localeKey": null,
         "seen": "Headless Chrome, dark and light: helpers show the light body with props and role colours. shots/step4-*-bench-*.png"
       },
@@ -485,17 +485,17 @@
       "id": "step4-code-default",
       "kind": "edge",
       "source": "edge",
-      "title": "Without ?robotBody=glb every robot is still the code-built one",
+      "title": "With ?robotBody=code every robot is the code-built one",
       "steps": [
-        "Open ?robotBench=8 without robotBody"
+        "Open ?robotBench=8&robotBody=code"
       ],
-      "expected": "Unchanged",
+      "expected": "Code-built bodies as before",
       "specRef": "plan.md step 4",
       "smoke": {
         "status": "PASS",
-        "url": "http://localhost:5173/?robotBench=8#/",
+        "url": "http://localhost:5173/?robotBench=8&robotBody=code#/",
         "localeKey": null,
-        "seen": "Code-built bodies as before (shots/step4-*-bench-code-built.png)"
+        "seen": "Code-built bodies for all eight robots (helper 54-57 draws, about 10.3k triangles)."
       },
       "verified": {
         "checked": false,
@@ -508,17 +508,18 @@
       "id": "step4-default-decision",
       "kind": "spec",
       "source": "spec",
-      "title": "Decide: Blender body as default for every robot, and removal of the code-built body",
+      "title": "Blender body is the default; ?robotBody=code brings back the code-built body",
       "steps": [
-        "Judge the helpers and the selected robot on the live dashboard"
+        "Open http://localhost:5173/#/ with no flag",
+        "Open http://localhost:5173/?robotBody=code#/"
       ],
-      "expected": "Your call; nothing was changed",
+      "expected": "No flag: Blender body for every robot (helpers light). ?robotBody=code: code-built body for every robot",
       "specRef": "plan.md step 4",
       "smoke": {
-        "status": "N/A",
-        "url": null,
+        "status": "PASS",
+        "url": "http://localhost:5173/#/",
         "localeKey": null,
-        "seen": "Not changed. Waiting for the developer."
+        "seen": "Headless Chrome, bench and plain page: no flag drew Blender bodies (full about 35.8k triangles, helper about 8.2k); ?robotBody=code drew code-built ones (helper about 10.3k)."
       },
       "verified": {
         "checked": false,
