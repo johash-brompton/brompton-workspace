@@ -5,7 +5,7 @@
 
 ## Open decisions
 
-None. D1 to D4 are settled below. `/technical-analysis` (2026-12-15) found no approach choice, contract or prototype difference left open, so its developer grill asked nothing new.
+None. D1 to D5 are settled below. `/technical-analysis` (2026-12-15) found no approach choice, contract or prototype difference left open, so its developer grill asked nothing new.
 
 ## Settled decisions
 
@@ -19,6 +19,8 @@ None. D1 to D4 are settled below. `/technical-analysis` (2026-12-15) found no ap
 - **D3 (merge order and contracts)**, asked by `/refine-story` on 2026-12-15. Evidence: `gh pr list` on `Brompton-Bicycle/brompton-vsf` (2026-12-15) shows BS-4037 (#1835) and BS-4038 (#1850) merged, BS-4040 (#1852), BS-4042 (#1854) and BS-4043 (#1855) open; BS-4044 is `READY_TO_IMPLEMENT`; BS-4055 (jsPDF) has no manifest. `package.json` `resolutions` @ `f3c56780` already holds `elliptic` 6.6.1, `body-parser` 1.20.9 and `path-to-regexp` 0.1.13. No sibling C1 row (`BS-4037/agent-tech-spec.md:133`, `BS-4038/…:160`, `BS-4040/…:154`, `BS-4042/…:136`, `BS-4043/…:167`, `BS-4044/…:133`) names `picomatch`, `anymatch`, `chokidar`, `readdirp` or `jest-util`. Developer's answer: "Yes". Confirmed reading: BS-4048's worktree is cut from `dev` now, with no forced merge order; whoever merges second reruns `yarn install --ignore-scripts` and checks the other ticket's versions. BS-4048 consumes `BS-4037#C1`, `BS-4038#C1`, `BS-4040#C1`, `BS-4042#C1`, `BS-4043#C1` and `BS-4044#C1`. It provides `BS-4048#C1` in its `agent-tech-spec.md` (written by `/technical-analysis`): every later change to `brompton-vsf/yarn.lock` or `package.json` keeps `picomatch` at 2.3.2 or later in the 2.x range as one lock entry with no `resolutions` pin; consumers BS-4040, BS-4042, BS-4043, BS-4044 and BS-4055. On 2026-12-15 BS-4048 was added to the Consumers cell of those six C1 rows (outside the row hash, so no existing consumer is flagged).
 
 - **D4 (Severity, Priority, estimate)**, asked by `/refine-story` on 2026-12-15. Evidence: GHSA-c2c7-rcm5-vvqj (CVE-2026-33671) is a ReDoS triggered by an attacker-supplied extglob pattern; GitHub rates it HIGH. Every `picomatch` caller in `yarn.lock` @ `f3c56780` is build, file-watching or test tooling fed by project config, and no app code passes it a pattern (D2 evidence). Jira records Priority "Must" and 1 SP. Developer's answer: "Yes". Confirmed reading: Severity LOW, stated in the brief as a reading of the code, not a live trace; Priority "Must" as Jira records it (Product's field, repeated, not judged); the estimate stays 1 SP and `/technical-analysis` calibrates it.
+
+- **D5 (AC1 wording after the re-scan)**, asked by `/implement-ticket` on 2026-12-16. Evidence: `sec-baseline` run `20261216T075002Z` on the `brompton-vsf-bs4048` worktree lists no picomatch finding on `yarn.lock`, but still lists `SB-c7eb042d879d` (and `SB-92ac49b6dacb`) with `path: integrations/package-lock.json`, P3, `likely-noise`, because finding IDs are keyed by package and advisory, not by lockfile. D1 assumed the remaining copy would not keep the ID open. Developer's answer: "Record AC1 as V2 and I'll accept the risk". Confirmed reading: AC1 is met as "no picomatch finding on `yarn.lock`"; `SB-c7eb042d879d` stays open until the BS-4042 V4 follow-up fixes `integrations/package-lock.json`. Recorded as `acDeviations` V2 and `decisions-fyi.md` item 2. The developer sets `riskAcceptedBy` themselves.
 
 ## Routed to Product
 

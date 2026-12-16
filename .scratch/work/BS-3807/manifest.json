@@ -27,7 +27,7 @@
     "BS-3812"
   ],
   "umlLayer": "page-form",
-  "lastUpdated": "2026-12-09",
+  "lastUpdated": "2026-12-16",
   "acDeviations": [
     {
       "id": "V1",
@@ -67,12 +67,12 @@
     "prAndQaHandover": null
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-15T04:30+0000",
+    "issueUpdated": "2026-12-16T04:17+0000",
     "parentEpicUpdated": "2026-12-07T13:27+0000",
-    "commentCount": 10,
-    "lastCommentId": "479391",
+    "commentCount": 13,
+    "lastCommentId": "479649",
     "lastCommentAuthor": "Asitha Navaratne",
-    "lastCommentUpdated": "2026-12-15T04:30+0000",
+    "lastCommentUpdated": "2026-12-16T04:17+0000",
     "epicPrototypeUrls": [
       "https://bitmassive.github.io/mockups/online-booking-1.4.html",
       "https://bitmassive.github.io/mockups/online-booking-1.8.html"
@@ -81,12 +81,12 @@
     "fieldsHash": {
       "summary": "ac1b19a4c3d3",
       "description": null,
-      "acceptanceCriteria": "e297eccef8ec",
-      "storyNotes": "9d891e45d0cc",
+      "acceptanceCriteria": "c7ee2442ced3",
+      "storyNotes": "70c376521126",
       "epicFeatureDescriptions": "65055dff38be"
     },
-    "lastSyncedAt": "2026-12-15T07:42:29.104Z",
-    "lastCheckedAt": "2026-12-15T07:42:29.104Z",
+    "lastSyncedAt": "2026-12-16T06:26:01.691Z",
+    "lastCheckedAt": "2026-12-16T06:25:21.750Z",
     "stale": false,
     "pendingChanges": []
   },

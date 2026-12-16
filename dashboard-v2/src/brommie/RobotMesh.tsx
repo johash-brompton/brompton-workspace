@@ -71,7 +71,40 @@ function useDisposable<T>(make: () => T, dispose: (value: T) => void, deps: unkn
 
 const disposeAll = (o: Record<string, { dispose: () => void }>) => Object.values(o).forEach((x) => x.dispose());
 
-function softTexture() {
+/** Studio reflections for full robots; helpers (`simple`) get none. Shared by the code-built and the Blender body. */
+export function useStudioEnvironment(simple: boolean) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (simple) { scene.environment = null; invalidate(); return; }
+    let env: THREE.Texture | null = null;
+    let pm: THREE.PMREMGenerator | null = null;
+    let room: { dispose?: () => void } | null = null;
+    let cancelled = false;
+    import('three/examples/jsm/environments/RoomEnvironment.js')
+      .then(({ RoomEnvironment }) => {
+        if (cancelled) return;
+        pm = new THREE.PMREMGenerator(gl);
+        const r = new RoomEnvironment();
+        room = r as unknown as { dispose?: () => void };
+        env = pm.fromScene(r, 0.04).texture;
+        scene.environment = env;
+        scene.environmentIntensity = 0.5;
+        invalidate();
+      })
+      .catch(() => undefined); // the lights alone still draw the robot
+    return () => {
+      cancelled = true;
+      if (scene.environment === env) scene.environment = null;
+      env?.dispose();
+      pm?.dispose();
+      room?.dispose?.();
+    };
+  }, [gl, scene, simple, invalidate]);
+}
+
+export function softTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
@@ -87,7 +120,7 @@ function softTexture() {
   return t;
 }
 
-function canvasTexture(w: number, h: number) {
+export function canvasTexture(w: number, h: number) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -113,7 +146,7 @@ function roundedRectShape(w: number, h: number, r: number) {
 }
 
 /** A tiny folding bike in the XY plane, one merged geometry (one draw call). */
-function bikeGeometry() {
+export function bikeGeometry() {
   const parts: THREE.BufferGeometry[] = [];
   const tube = (a: [number, number], b: [number, number], r: number) => {
     const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -145,15 +178,15 @@ function bikeGeometry() {
   return merged;
 }
 
-function cubeEdgesGeometry() {
+export function cubeEdgesGeometry() {
   const box = new THREE.BoxGeometry(0.3, 0.3, 0.3);
   const edges = new THREE.EdgesGeometry(box);
   box.dispose();
   return edges;
 }
 
-const easeInOut = (x: number) => x * x * (3 - 2 * x);
-const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
+export const easeInOut = (x: number) => x * x * (3 - 2 * x);
+export const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
 
 const UP = new THREE.Vector3(0, 1, 0);
 const tmpA = new THREE.Vector3();
@@ -161,19 +194,19 @@ const tmpB = new THREE.Vector3();
 const tmpDir = new THREE.Vector3();
 const BLACK = new THREE.Color(0x000000);
 
-const CONFETTI = 44;
-const CHEST_SLOT = new THREE.Vector3(0, 1.0, 0.36);
-const PACKET_FROM = new THREE.Vector3(-0.8, 2.25, 0.4);
-const CODE_SPOT = new THREE.Vector3(0, 1.0, 0.8);
-const ORB_SPOT = new THREE.Vector3(0, 1.24, 0.7);
-const VISOR_AT = new THREE.Vector3(0, 1.8, 0.4);
-const BODY_CENTRE = 1.1;
+export const CONFETTI = 44;
+export const CHEST_SLOT = new THREE.Vector3(0, 1.0, 0.36);
+export const PACKET_FROM = new THREE.Vector3(-0.8, 2.25, 0.4);
+export const CODE_SPOT = new THREE.Vector3(0, 1.0, 0.8);
+export const ORB_SPOT = new THREE.Vector3(0, 1.24, 0.7);
+export const VISOR_AT = new THREE.Vector3(0, 1.8, 0.4);
+export const BODY_CENTRE = 1.1;
 
 /* ------------------------------------------------------------------ role props */
 
-interface PropMats { glass: THREE.Material; glow: THREE.Material; trim: THREE.Material; shell: THREE.Material; line: THREE.Material }
+export interface PropMats { glass: THREE.Material; glow: THREE.Material; trim: THREE.Material; shell: THREE.Material; line: THREE.Material }
 
-function PropMesh({ kind, m, bike, edges, spinner }: { kind: string; m: PropMats; bike: THREE.BufferGeometry; edges: THREE.BufferGeometry; spinner: MutableRefObject<THREE.Group | null> }) {
+export function PropMesh({ kind, m, bike, edges, spinner }: { kind: string; m: PropMats; bike: THREE.BufferGeometry; edges: THREE.BufferGeometry; spinner: MutableRefObject<THREE.Group | null> }) {
   switch (kind) {
     case 'holo-clipboard':
       return (
@@ -237,8 +270,6 @@ function PropMesh({ kind, m, bike, edges, spinner }: { kind: string; m: PropMats
 export function RobotMesh(p: RobotMeshProps) {
   const { agent, theme, detail, colors, quiet } = p;
   const simple = detail === 'simple';
-  const gl = useThree((s) => s.gl);
-  const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
 
   const state = agent.activityState || 'idle';
@@ -277,33 +308,7 @@ export function RobotMesh(p: RobotMeshProps) {
     };
   }, disposeAll, [simple]);
 
-  /* ---- studio reflections for full robots ---- */
-  useEffect(() => {
-    if (simple) { scene.environment = null; invalidate(); return; }
-    let env: THREE.Texture | null = null;
-    let pm: THREE.PMREMGenerator | null = null;
-    let room: { dispose?: () => void } | null = null;
-    let cancelled = false;
-    import('three/examples/jsm/environments/RoomEnvironment.js')
-      .then(({ RoomEnvironment }) => {
-        if (cancelled) return;
-        pm = new THREE.PMREMGenerator(gl);
-        const r = new RoomEnvironment();
-        room = r as unknown as { dispose?: () => void };
-        env = pm.fromScene(r, 0.04).texture;
-        scene.environment = env;
-        scene.environmentIntensity = 0.5;
-        invalidate();
-      })
-      .catch(() => undefined); // the lights alone still draw the robot
-    return () => {
-      cancelled = true;
-      if (scene.environment === env) scene.environment = null;
-      env?.dispose();
-      pm?.dispose();
-      room?.dispose?.();
-    };
-  }, [gl, scene, simple, invalidate]);
+  useStudioEnvironment(simple);
 
   const pal = PALETTE[theme];
   useEffect(() => {
@@ -1031,7 +1036,7 @@ const tmpColorA = new THREE.Color();
 const tmpColorB = new THREE.Color();
 
 /** Key, fill, and a back rim light carrying a tint of the role colour. */
-function Lights({ accent, theme }: { accent: THREE.Color; theme: 'dark' | 'light' }) {
+export function Lights({ accent, theme }: { accent: THREE.Color; theme: 'dark' | 'light' }) {
   const tint = useMemo(() => new THREE.Color(0xffffff).lerp(accent, 0.45), [accent]);
   return (
     <>

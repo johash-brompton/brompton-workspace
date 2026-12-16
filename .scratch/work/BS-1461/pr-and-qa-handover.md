@@ -146,3 +146,68 @@ Merged:   524ef2c5 on dev, 4 November 2026
 - Step 5b for the fix pass: SKIPPED. The pass adds one test file and changes no product file, so nothing new appears on screen; the earlier smoke on `61c051dd` above still describes the page.
 - `origin/dev` moved to `8d9d049a` (BS-3802, #1842) after the review. It touches `lang/en.js` and `pages/TestRide/`, not `pages/StoreFinder/`; the branch was not moved, so expect a small `lang/en.js` merge.
 - No `[DEBUG-BS-1461]` log line is in the diff. No endpoint or payload changed, so there is no Postman file.
+
+## 7. Stage (UAT) promotion PR (prepared 2026-12-15)
+
+**Why now**: QA (Udana Rathnayaka) passed BS-1461 on the DEV shops (FR, DE, IT, JP, NL, ES) and asked for the UAT merge in Jira comment `479179` on 14 December 2026. Jira already shows `80. UAT`, but the code is not on `stage`, so the UAT shops still show the English Store Type list and the old result line.
+
+**What `stage` already has** (verified read-only, `brompton-vsf` `origin/stage` @ `873f76ae`, `origin/dev` @ `f3c56780`): the language-file values from PR #1810 reached `stage` inside Asitha's "Merging to stage" PR #1847 (`e3aec5e0`, 8 December 2026). None of the BS-1461 template or test changes did, and nothing from the defect fix PR #1843 did. A push to `stage` deploys the VSF Cloud `stage` instance (UAT) through `.github/workflows/deploy-vue-storefront-cloud.yml` (`STAGE_BRANCH: stage`).
+
+**What the stage PR must carry**: the whole difference between `origin/stage` and `8381a9f8` (the #1843 merge) on the files below is BS-1461 only. Each file on `stage` equals the version just before BS-1461's change, and no other ticket touched them on `dev` between `b2a1d1b6^` and `8381a9f8`.
+
+| File | From | Change |
+| --- | --- | --- |
+| `components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue` + `.spec.ts` | #1810 | Booking dropdown options shown through `$t(option)`, value stays English |
+| `components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue` + `.spec.ts` | #1810, #1843 | Bike type and Store Type labels shown through `$t(...)`, values stay English |
+| `pages/StoreFinder/StoreFinder.vue` + `pages/StoreFinder/StoreFinder.spec.ts` | #1843 | Result line passes the address as `{location}` in map and grid view |
+| `lang/{de,es,fr,it,ja,nl,en,en-US,en-SG}.js` | #1843 | Store-type keys, reviewed phrases, `available near {location}` |
+| `tests/unit/lang/availableNearPlaceholder.spec.ts` | #1843 | Placeholder lock for all nine files |
+
+**Merge danger**: the language files and `StoreFinder.vue` must ship together. `stage` renders `$t('available near')` followed by the address; if the new values (`available near {location}`) land without the template change, every shop shows a literal `{location}`.
+
+**Recommended route (no conflicts)**: take the 16 files exactly as they were at `8381a9f8`, which adds only BS-1461's changes on top of `stage`. Cherry-picking (`b2a1d1b6 ea69891a 498125ac 89ac964b aee327e4 78775b14`) also works but will conflict in the language files, where #1847 already applied #1810's lines among other tickets' keys, and `89ac964b` deletes a spec that is not on `stage`.
+
+Run in `brompton-vsf`, one at a time:
+
+1. `git fetch --all --prune`
+2. `git switch -c feature/BS-1461-stage origin/stage`
+3. `git checkout 8381a9f8 -- components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.vue components/brompton/molecules/StoreFinderCF/StoreFinderContactFormField.spec.ts components/brompton/molecules/StoreFinderForm/StoreFinderForm.vue components/brompton/molecules/StoreFinderForm/StoreFinderForm.spec.ts pages/StoreFinder/StoreFinder.vue pages/StoreFinder/StoreFinder.spec.ts lang/de.js lang/es.js lang/fr.js lang/it.js lang/ja.js lang/nl.js lang/en.js lang/en-US.js lang/en-SG.js tests/unit/lang/availableNearPlaceholder.spec.ts`
+4. `git diff --cached --stat origin/stage` — expect exactly these 16 files. Stop if any other file appears.
+5. `yarn jest components/brompton/molecules/StoreFinderForm components/brompton/molecules/StoreFinderCF pages/StoreFinder tests/unit/lang tests/unit/composables/useStoreFinder`
+6. Commit, push `feature/BS-1461-stage`, open the PR below into `stage`.
+
+### Copy-ready stage PR
+
+````markdown
+Title: [BS-1461] - Add missing translations to VSF language file for find a store - Stage
+Base:  stage   Head: feature/BS-1461-stage
+
+## Summary (BS-1461)
+- **Jira Ticket**: [https://brompton.atlassian.net/browse/BS-1461](https://brompton.atlassian.net/browse/BS-1461)
+- **Parent Epic**: [https://brompton.atlassian.net/browse/BS-1443](https://brompton.atlassian.net/browse/BS-1443)
+- **What Changed**:
+  - Promotes BS-1461 from `dev` to `stage` for UAT. QA (Udana Rathnayaka) passed it on DEV on 2026-12-14 (FR, DE, IT, JP, NL and ES shops) and asked for the UAT merge.
+  - Carries both BS-1461 PRs from `dev`: #1810 (first build) and #1843 (Store Type defect fix and the reviewed finder phrases). The 16 files are taken as they were at `8381a9f8`, the #1843 merge on `dev`, so the BS-1461 code on `stage` is now identical to `dev`.
+  - Find a Store (`StoreFinderForm.vue`) shows the Bike Type and Store Type dropdown labels through `$t(...)`, and the booking form (`StoreFinderContactFormField.vue`) does the same for its select options. The option values stay English, so filtering and the booking payload do not change.
+  - The result line (`pages/StoreFinder/StoreFinder.vue`, map view and grid view) passes the searched address into `available near` as `{location}`, so each language file decides where the address goes (Japanese puts it first: `{location} 周辺の店舗`).
+  - Language files: the store-type keys and corrected phrases from David Tidy's workbook (Jira, 2026-12-01) in `de`, `es`, `fr`, `it`, `ja` and `nl`, and `available near {location}` in `en`, `en-US` and `en-SG`.
+  - Already on `stage`: #1810's language values arrived with "Merging to stage" #1847 (`e3aec5e0`). Its template and test changes did not, so they ship here.
+- **AC deviations**: Unchanged from `dev`. Labels with no line in the translation sheet stay English (Map, Grid, Store Details, the country list, the Bloomreach article under the map, the marketing tick box).
+
+## System Invariants & Shared Callers Verified
+- [x] Only the 16 BS-1461 files differ from `stage` (`git diff --stat origin/stage origin/feature/BS-1461-stage`: 16 files, +252 / -33), and each matches `dev` at `8381a9f8`.
+- [x] Dropdown values stay English, so `useStoreFinder` filtering by store type and bike type, and the test-ride booking request, receive the same values as before.
+- [x] The language files and the `StoreFinder.vue` template ship together. If the `{location}` values went out without the template change, every shop would show a literal `{location}`.
+- [x] Multi-market behaviour: the six translated shops take the new wording, and the English shops change only from "available near" + address to the same text through the placeholder.
+- [x] Zero raw or hashed customer PII added to GTM `dataLayer`.
+
+## Merge Danger
+- **Door**: `Two-way`. Reverting this PR restores the English dropdown labels and the old result line. No CMS, config, env, data, or external-system change ships with it.
+- **Blast radius**: `/find-a-store` and the test-ride booking form on all 11 storefronts (copy only). The Randem store data is read, not changed.
+
+## Verifier Loop Results (Unit Tests & Linters)
+- [x] `yarn jest` on `StoreFinderForm`, `StoreFinderCF`, `pages/StoreFinder`, `tests/unit/lang` and `tests/unit/composables/useStoreFinder` on `feature/BS-1461-stage`: 11 suites, 119/119 tests pass.
+- [x] New on `stage`: `pages/StoreFinder/StoreFinder.spec.ts` (result line in map and grid view) and `tests/unit/lang/availableNearPlaceholder.spec.ts` (all nine language files keep `{location}`).
+- [ ] Lint: not run on `feature/BS-1461-stage` (it passed on `dev` for #1843; the files are identical).
+- [x] Browser check: QA passed the same code on DEV on 2026-12-14. It was not re-smoked locally on `stage`.
+````
