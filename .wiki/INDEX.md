@@ -39,7 +39,7 @@
 
 | Page | Category | Verified | Summary |
 | :--- | :--- | :--- | :--- |
-| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-12-10` (vsf `9d3af1fe`; other rows vary, see page) | Node line per component, the report-only Trivy step, every place compressed HTTP data is decoded, vsf yarn resolutions, the crypto-browserify chain in the client bundle, sharp/IPX request-time exposure and the BS-4040 sharp pin, holding a reviewed version when "newest in range" moves, one lock copy per range and the `**/` prefix scoped pins need (BS-4042), and the Windows install trap. |
+| [runtime-versions.md](invariants/runtime-versions.md) | invariant | `2026-12-10` (vsf `9d3af1fe`; other rows vary, see page) | Node line per component, the report-only Trivy step, every place compressed HTTP data is decoded, vsf yarn resolutions, the crypto-browserify chain in the client bundle, sharp/IPX request-time exposure and the BS-4040 sharp pin, holding a reviewed version when "newest in range" moves, one lock copy per range and the `**/` prefix scoped pins need (BS-4042), finding IDs shared across lockfiles and the missing `osv` scanner (BS-4048), and the Windows install trap. |
 | [cross-system-contracts.md](invariants/cross-system-contracts.md) | invariant | `2026-12-10` (vsf `9d3af1fe`) | Ten cross-system invariants: Randem vs Salesforce, 300-mile radius, store levels, `sf_results`, `NUXT_ENV_*` traps, per-channel config, GTM PII, the enquiry ceiling, BigCommerce SDK value imports bundling crypto into the browser, and the header flag's dependence on sharp's Linux binary in the Alokai image. |
 | [workflow-guardrails.md](invariants/workflow-guardrails.md) | invariant | `2026-12-14` (workspace `54d7a4f`) | Full text of the hook fail modes, DevOps Ownership Boundary, Jira Drift Alerts and Dashboard bot runs, moved from `AGENTS.md` §5, which keeps a short rule for each. |
 | [devops-ownership.md](invariants/devops-ownership.md) | invariant | `2026-11-11` (**provisional**) | DevOps-owned and shared paths per repo, mirrored by `scripts/devops-ownership.json` and enforced by the write guard. |
@@ -71,6 +71,7 @@
 | [ADR-002-find-a-store-sheet-phrases.md](decisions/ADR-002-find-a-store-sheet-phrases.md) | decision | `2026-12-10` (developer scope; vsf `9d3af1fe`: decisions 4 and 5 contradicted) | BS-1461: sheet phrases on six shops, with English filter ids and booking values. |
 | [ADR-003-always-on-routing-rule.md](decisions/ADR-003-always-on-routing-rule.md) | decision | `2026-12-14` (developer decision; workspace) | DASH-8: routing lives in `AGENTS.md` §1.4, capped at about 1.5 KB, no `/go` command. |
 | [ADR-004-handoffs-through-the-contractor.md](decisions/ADR-004-handoffs-through-the-contractor.md) | decision | `2026-12-14` (developer decision; workspace) | DASH-8: a helper missing a tool returns a `needs:` line and the main chat launches the next helper; one handoff per job. |
+| [ADR-005-brommie-authored-in-blender.md](decisions/ADR-005-brommie-authored-in-blender.md) | decision | `2026-12-15` (developer decision; workspace) | DASH-9: Brommie made in Blender as a `.glb` of rigid named parts, 17 loops and 4 one-shots, a scrubbed fold clip, code keeps clip choice and live layers. |
 
 ---
 

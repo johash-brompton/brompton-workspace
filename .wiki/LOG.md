@@ -1856,3 +1856,28 @@ Unattended `/sync-ticket` over 4 tickets. BS-3798 had only a Jira title edit (ne
 - **ADR test**: Not admitted. Both pins and the lock refresh are a two-way door (reverting two files restores them), so the decisions stay as invariant notes.
 - **Shipped**: No. `e00d2ea8` is pushed as draft PR brompton-vsf #1854 into `dev` (open, not merged on 2026-12-15), so `shippedTo` stays unset. Replace the branch-commit citations with the merge SHA when it lands.
 - **Follow-up owed**: the `integrations/package-lock.json` ticket that V4 and `decisions-fyi.md` point 4 promise has not been raised.
+
+## [2026-12-15] decision | DASH-9 — ADR-005 Brommie authored in Blender (refinement grill)
+- **Pages Added**: `decisions/ADR-005-brommie-authored-in-blender.md`; `INDEX.md` (one row).
+- **Source**: the 2026-12-15 sparring discussion's ADR draft (`proposals.md`), approved by the developer in the DASH-9 grill (G8) with the G1-G7 answers folded in (`.scratch/work/DASH-9/grill-log.md`).
+- **Key Knowledge Compounded**: the V2 pose maths implies 17 loops and 4 one-shots, not the 13 activity names in the first plan; the fold is a 0..1 spring, so it becomes one scrubbed clip; the reading, searching and consulting ritual is a fixed 3.2 s clock that code-drawn packets follow (`dashboard-v2/src/brommie/model.ts`, `RobotMesh.tsx` @ workspace `21e3833`).
+- **Not done**: no `.wiki/architecture/` page for the V2 Brommie yet; `architecture/dashboard-robot.md` still describes the old dashboard.
+
+---
+
+## [2026-12-16] sync | Auto-Sync run: BS-3807
+- **Actor**: Auto-Sync lead (`ticket-syncer`)
+- **Result**: BS-3807 synced. No requirement, PO question or contract changed; no sibling edited.
+- **Change**: David Tidy failed UAT on 2026-12-15 (modal styled off the attached image, pop up instead of slide up, two close buttons). Recorded as pending developer decision P5 in `.scratch/work/BS-3807/grill-log.md`; stage stays `BLOCKED_ON_PO` pending P2-P5.
+- **Wiki pages changed**: none.
+
+## [2026-12-16] query-fileback | BS-4055 standalone-passport feasibility scan
+- **Result**: Read-only scan of the three repos at origin/dev (vsf f3c56780, integrations 43eb1f1, cornerstone 273d9693): no Infor/ION/CSI/EDI/BDAM client, no Entra/MSAL, no standalone web app in code. Findings returned to the caller; no wiki page changed.
+
+## [2026-12-16] stow | BS-4048 — picomatch 2.3.2 refresh, finding IDs span lockfiles
+- **Pages Updated**: `invariants/runtime-versions.md` (four Invariant 4 bullets and one line added to the Windows install bullet), `domain/GLOSSARY.md` (new **Finding ID** entry), `INDEX.md` (runtime-versions row).
+- **Key Knowledge Compounded**: a `sec-baseline` finding ID is keyed by package and advisory, so it stays open while any lockfile in the target, here `integrations/package-lock.json`, holds the old version (V2). The installed scanner has no `osv` scanner, so the AC1 command fails as written and `live` covers OSV. `picomatch` reaches only build, watcher and Jest tooling, so the smoke is a dev-watcher check (V1). The change is commit `9a0cb8fb` (`yarn.lock` +3/−3, no pin). Skipping the `vue-demi` and `sharp` repairs after a Windows `--ignore-scripts` install fails 100 Jest suites and the build.
+- **Cross-system contracts**: none changed (one repository, one lockfile).
+- **ADR test**: Not admitted. The lock refresh and the deferral of the integrations copy are two-way doors.
+- **Shipped**: No. Draft PR brompton-vsf #1857 into `dev` is open (head `9a0cb8fb`), so `shippedTo` stays unset. Replace the branch-commit citation with the merge SHA when it lands.
+- **Follow-up owed**: the BS-4042 V4 `integrations/package-lock.json` ticket, which now also has to fix the `picomatch` copy, has not been raised.

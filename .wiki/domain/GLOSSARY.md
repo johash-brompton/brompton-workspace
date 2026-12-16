@@ -17,6 +17,7 @@ tickets:
   - "[[BS-4037]]"
   - "[[BS-4040]]"
   - "[[BS-4042]]"
+  - "[[BS-4048]]"
 systems:
   - "[[BigCommerce]]"
   - "[[Bloomreach CMS]]"
@@ -114,3 +115,5 @@ _Avoid_: orchestrator agent (it is not a separate program), supervisor, dispatch
 
 **Capability map**: The record of which helper holds which tools, read only when a helper hands work on. Today it is each helper's `tools:` frontmatter line in `.cursor/agents/`. Source: `AGENTS.md` §1.4; [ADR-004](../decisions/ADR-004-handoffs-through-the-contractor.md).
 _Avoid_: tool registry
+
+**Finding ID**: The `SB-…` number the company `sec-baseline` scan gives one vulnerable package and advisory pair. It is shared by every lockfile in the scan target that holds that package, so it is reported fixed only when no lockfile has the old version left. Source: [runtime-versions.md](../invariants/runtime-versions.md) (BS-4048 V2).
