@@ -1,0 +1,37 @@
+{
+  "ticketId": "DASH-9",
+  "parentEpicId": null,
+  "title": "Dashboard V2: author Brommie in Blender and play exported animations",
+  "jiraUrl": null,
+  "ticketType": "TASK",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [],
+  "verifiedCommit": "brompton-workspace main @ 21e3833",
+  "requirementsSummary": {
+    "total": 9,
+    "green": 9,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationPhase": "Step 4 (light version for helpers) built 2026-12-16 behind ?robotBody=glb: brommie-light.glb (8,124 triangles, 32 draw calls, 494,652 bytes, 22 clips) exported from brommie-2026-12-16-step4.blend and passed the name check; GlbRobotMesh loads it for detail 'simple' with standard materials and no studio environment, and Stage uses the Blender body for helpers too. Build passes; helper draw calls 54-57 -> 37-40 and triangles ~10.3k -> ~8.2k in the bench (software GL; real-speed frame time not measured). Waiting for the developer's yes or no on making the Blender body the default and removing the code-built RobotMesh.",
+  "lastUpdated": "2026-12-16",
+  "artifacts": {
+    "brief": ".scratch/work/DASH-9/brief.md",
+    "poQuestions": null,
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": ".scratch/work/DASH-9/plan.md",
+    "prAndQaHandover": ".scratch/work/DASH-9/pr-and-qa-handover.md",
+    "reviewFindings": null,
+    "devopsHandoff": null,
+    "postmanCollection": null,
+    "manualTestChecklist": ".scratch/work/DASH-9/manual-test-checklist.json"
+  },
+  "source": ".scratch/work/_discussions/2026-12-15-brommie-in-blender/notes.md",
+  "acDeviations": []
+}

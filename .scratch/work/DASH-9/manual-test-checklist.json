@@ -1,0 +1,531 @@
+{
+  "_contract": "Written by /implement-ticket Step 6. Agents write 'smoke'; only the developer, through the dashboard, writes 'verified'. A re-run keeps every verified value whose id still exists and never sets verified to true. Optional per item: source (ac = one item per acceptance-criteria line, listed first; spec = from the QA smoke list; edge = added by the diff) and acQuote.",
+  "ticket": "DASH-9",
+  "generatedOn": "2026-12-16",
+  "items": [
+    {
+      "id": "step1-looks-better",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Step 1 done: the Blender body looks better than today's, and the selected Brommie runs smoothly",
+      "steps": [
+        "Open http://127.0.0.1:5173/?robotBody=glb#/ in dark mode and look at the dock Brommie",
+        "Compare with .scratch/work/DASH-9/shots/step1-dark-code-built.png",
+        "Switch to light mode and compare with shots/step1-light-code-built.png"
+      ],
+      "expected": "Your call (G7): it looks better than the code-built robot and moves smoothly",
+      "specRef": "plan.md step 1 done line",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://127.0.0.1:5173/?robotBody=glb#/",
+        "localeKey": null,
+        "seen": "Blender body renders in dark and light (shots/step1-dark-blender.png, step1-light-blender.png). Whether it looks better is the developer's judgement and is not claimed here."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "theme-colours",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Shell follows the theme; chest light, rings and face take the role colour",
+      "steps": [
+        "Open the glb URL",
+        "Toggle the theme"
+      ],
+      "expected": "Pearl shell in dark, cooler satin in light; blue (lead role) eyes, chest lamp, ear rings, cuffs and glow ring",
+      "specRef": "brief.md R7",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://127.0.0.1:5173/?robotBody=glb#/",
+        "localeKey": null,
+        "seen": "Both themes rendered with the expected shell and blue role colour"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "mouse-follow",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Head and eyes follow the mouse on top of the idle clip",
+      "steps": [
+        "Open the glb URL",
+        "Move the mouse to the upper left of the robot"
+      ],
+      "expected": "Head turns and eyes look toward the pointer; antenna wobbles as the head turns",
+      "specRef": "brief.md R6",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://127.0.0.1:5173/?robotBody=glb#/",
+        "localeKey": null,
+        "seen": "Synthetic pointer at upper left: head turned and eyes moved left and up. Antenna wobble not observed in a still capture."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "export-name-check",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Export refuses a .glb with a missing name",
+      "steps": [
+        "In Blender rename a listed node (for example antenna)",
+        "Run brommie-source/export_glb.py",
+        "Rename it back"
+      ],
+      "expected": "BROMMIE EXPORT REFUSED naming the missing node; dashboard-v2/public/brommie/brommie-full.glb unchanged",
+      "specRef": "grill-log.md G4",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Renaming antenna gave exit 1 and 'missing node antenna'; no file was written. Renamed back, the export wrote the file"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "code-built-default",
+      "kind": "regression",
+      "source": "edge",
+      "title": "Without ?robotBody=glb the code-built robot is unchanged",
+      "steps": [
+        "Open http://127.0.0.1:5173/#/",
+        "Check dark and light",
+        "Try a wave, a trick and a drag"
+      ],
+      "expected": "Code-built Brommie with its prop and gestures, as before",
+      "specRef": "plan.md: code-built Brommie stays until step 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://127.0.0.1:5173/#/",
+        "localeKey": null,
+        "seen": "Code-built robot with blueprint-cube prop in dark and light. Gestures not exercised."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step2-looks-better",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Step 2 done: thinking, waiting, reading and searching read well, and the cross-fade is smooth",
+      "steps": [
+        "Open http://localhost:5173/?robotBody=glb&robotPreview=1#/ (cycles every pose, 4 s each)",
+        "Watch the dock Brommie change pose",
+        "Compare with .scratch/work/DASH-9/shots/step2-dark-*.png and step2-light-*.png"
+      ],
+      "expected": "Your call (G7): the poses look right and the changes between them are smooth",
+      "specRef": "plan.md step 2 done line",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:5173/?robotBody=glb&robotPreview=thinking#/",
+        "localeKey": null,
+        "seen": "Dark and light shots for thinking, waiting, reading and searching (shots/step2-*.png). The pane drew about 1 frame a second, so speed and smoothness are not judged here."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step2-fold",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Fold: a finished or leaving robot folds smoothly and unfolds when it wakes",
+      "steps": [
+        "http://localhost:5173/?robotBody=glb&robotPreview=parked#/",
+        "Watch the robot fold, then run window.__brommiePreview('idle') in the console"
+      ],
+      "expected": "Head drops and tips down, body lowers, wheel base shrinks to 0.62, arms tuck in; unfolding reverses it with no jump",
+      "specRef": "grill-log.md G2",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:5173/?robotBody=glb&robotPreview=parked#/",
+        "localeKey": null,
+        "seen": "Folded to the resting fold in dark and light (shots/step2-*-fold.png). The unfold was not captured at speed."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step2-ritual",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Reading and searching run the 3.2 s routine",
+      "steps": [
+        "http://localhost:5173/?robotBody=glb&robotPreview=reading#/",
+        "Watch two or three cycles, then try searching"
+      ],
+      "expected": "Reach (0.5 s), inspect (1.8 s), file (0.55 s), rest (0.35 s); the head turns left for reading and right for searching",
+      "specRef": "grill-log.md G3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:5173/?robotBody=glb&robotPreview=reading#/",
+        "localeKey": null,
+        "seen": "Left hand up and head turned for reading; right hand reaching for searching (shots/step2-*-reading.png, step2-*-searching.png). Beat timing was checked in the exported clip (3.2 s) but not watched at speed."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step2-shake",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Error: the head shakes once and the lamp goes red",
+      "steps": [
+        "http://localhost:5173/?robotBody=glb&robotPreview=idle#/",
+        "Run window.__brommiePreview('error') in the console"
+      ],
+      "expected": "One quick head shake of about 0.7 s, then the head settles; the lamp and eyes are red",
+      "specRef": "grill-log.md G1",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:5173/?robotBody=glb&robotPreview=error#/",
+        "localeKey": null,
+        "seen": "Red lamp and eyes, head at different angles across frames (shots/step2-*-error-shake.png). Shake speed not judged."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step2-follow-fold",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Mouse follow still works on top of the clips and pauses while folded",
+      "steps": [
+        "http://localhost:5173/?robotBody=glb&robotPreview=thinking#/",
+        "Move the mouse near the robot, then repeat on the parked pose"
+      ],
+      "expected": "Head follows the pointer (less while thinking); a folded robot does not follow",
+      "specRef": "brief.md R6",
+      "smoke": {
+        "status": "NOT_RUN",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not exercised in this run; follow code is unchanged from step 1 apart from the folded pause."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step2-export-names",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Export check lists the six new clips",
+      "steps": [
+        "Run brommie-source/export_glb.py in Blender"
+      ],
+      "expected": "BROMMIE EXPORT OK with animations fold, idle, reading, searching, shake, thinking, waiting; refuses when one is missing",
+      "specRef": "grill-log.md G4",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Export wrote 794,704 bytes with all seven animations. The refusal was shown in step 1 and again at the start of step 2, before the clips were exported."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step3-activities",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Every state and action has its own Blender pose",
+      "steps": [
+        "Open the preview cycle URL",
+        "Watch each action and state for 4 s"
+      ],
+      "expected": "Each pose matches the code-built one (compare shots/step3-*) and moves smoothly; editing looks like coding",
+      "specRef": "plan.md step 3",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:5173/?robotBody=glb&robotPreview=1#/",
+        "localeKey": null,
+        "seen": "Shots in dark and light show a distinct pose for each of the 12 new clips, the key deck while coding, the terminal screen, the drone and the orb. Real-speed motion not judged."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step3-consulting-ritual",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Consulting runs the 3.2 s ritual with the orb unfolding",
+      "steps": [
+        "Open ?robotBody=glb&robotPreview=consulting#/"
+      ],
+      "expected": "Head turns to the packet, inspects the orb, files it into the chest, in step with the packet and beam",
+      "specRef": "plan.md step 3",
+      "smoke": {
+        "status": "PARTIAL",
+        "url": "http://localhost:5173/?robotBody=glb&robotPreview=1#/",
+        "localeKey": null,
+        "seen": "Orb and held prop seen in shots/step3-*-consulting.png. The packet is code-driven and meets the clip beats by design; not seen in motion."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step3-gestures",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Wave, cheer and dizzy play from their triggers",
+      "steps": [
+        "On ?robotBody=glb#/ click the robot, trigger the trick, pet it, spin it hard",
+        "Preview pet and dizzy with ?robotPreview=pet or dizzy"
+      ],
+      "expected": "Wave about 1.9 s, cheer arms up (backflip or twirl for a trick), dizzy wobble about 2.6 s after a spin of over 9 rad",
+      "specRef": "plan.md step 3",
+      "smoke": {
+        "status": "PARTIAL",
+        "url": "http://localhost:5173/?robotBody=glb&robotPreview=1#/",
+        "localeKey": null,
+        "seen": "Pet (cheer clip with heart eyes) and dizzy previews captured. The wave and the real triggers were not exercised in this run."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step3-spins-props-holograms",
+      "kind": "happy",
+      "source": "spec",
+      "title": "Code-owned spins, props, holograms and confetti work on the Blender body",
+      "steps": [
+        "Preview celebrating, coding, terminal, delegating, searching, reading"
+      ],
+      "expected": "Party spin and confetti on celebrating, key deck on coding, screens beside the hands, drone, radar, role prop holstered while the hands work",
+      "specRef": "plan.md step 3",
+      "smoke": {
+        "status": "PARTIAL",
+        "url": "http://localhost:5173/?robotBody=glb&robotPreview=1#/",
+        "localeKey": null,
+        "seen": "Confetti and party pose, key deck, terminal screen, drone and orb seen in shots; radar, the doc screen and the spins in motion not individually reviewed."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step3-export-names",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Export check lists the 15 new clips",
+      "steps": [
+        "Run brommie-source/export_glb.py in Blender"
+      ],
+      "expected": "BROMMIE EXPORT OK with 22 animations; refuses when one is missing",
+      "specRef": "plan.md step 3",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "Export wrote 992,780 bytes; the glb JSON was read back and lists all 22 animations."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step3-default-decision",
+      "kind": "edge",
+      "source": "spec",
+      "title": "Decide: Blender body as default, and removal of the code-built robot",
+      "steps": [
+        "Judge the Blender body in all poses"
+      ],
+      "expected": "Your call. Step 4 moved helpers to the Blender body too, so the code-built robot could now go, but only on your yes",
+      "specRef": "plan.md step 3",
+      "smoke": {
+        "status": "N/A",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not changed. Waiting for the developer (step 4 asked the default and removal questions)."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step4-light-export",
+      "kind": "spec",
+      "source": "spec",
+      "title": "brommie-light.glb exports and passes the name check",
+      "steps": [
+        "Run export_glb.py with -- light on brommie-2026-12-16-step4.blend"
+      ],
+      "expected": "Export prints BROMMIE EXPORT OK; all 22 clips and every README name present",
+      "specRef": "plan.md step 4",
+      "smoke": {
+        "status": "PASS",
+        "url": null,
+        "localeKey": null,
+        "seen": "8,124 triangles, 32 draw calls, 494,652 bytes, 22 clips; full file re-exported at 992,700 bytes. Name check passed for both."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step4-helpers-blender",
+      "kind": "spec",
+      "source": "spec",
+      "title": "Under ?robotBody=glb, helpers use the light Blender body",
+      "steps": [
+        "Open the bench with ?robotBody=glb&robotBench=8",
+        "Compare odd-numbered (small) robots with the code-built ones"
+      ],
+      "expected": "Same design, role colour and prop; standard materials, no clearcoat",
+      "specRef": "plan.md step 4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:5173/?robotBody=glb&robotBench=8#/",
+        "localeKey": null,
+        "seen": "Headless Chrome, dark and light: helpers show the light body with props and role colours. shots/step4-*-bench-*.png"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step4-no-slower",
+      "kind": "spec",
+      "source": "spec",
+      "title": "Several helpers run no slower than today",
+      "steps": [
+        "Open ?robotBench=8 with and without ?robotBody=glb on a real GPU",
+        "Watch the small robots"
+      ],
+      "expected": "Helpers hold 24 fps; the frame is no heavier than the code-built helper",
+      "specRef": "plan.md step 4",
+      "smoke": {
+        "status": "PARTIAL",
+        "url": "http://localhost:5173/?robotBody=glb&robotBench=8#/",
+        "localeKey": null,
+        "seen": "Per helper canvas the draw calls fell from 54-57 to 37-40 and triangles from about 10.3k to about 8.2k. Real-speed frame time was not measured: the pane was hidden and headless Chrome used software GL (about 2 fps). Developer to judge live."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step4-code-default",
+      "kind": "edge",
+      "source": "edge",
+      "title": "Without ?robotBody=glb every robot is still the code-built one",
+      "steps": [
+        "Open ?robotBench=8 without robotBody"
+      ],
+      "expected": "Unchanged",
+      "specRef": "plan.md step 4",
+      "smoke": {
+        "status": "PASS",
+        "url": "http://localhost:5173/?robotBench=8#/",
+        "localeKey": null,
+        "seen": "Code-built bodies as before (shots/step4-*-bench-code-built.png)"
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "step4-default-decision",
+      "kind": "spec",
+      "source": "spec",
+      "title": "Decide: Blender body as default for every robot, and removal of the code-built body",
+      "steps": [
+        "Judge the helpers and the selected robot on the live dashboard"
+      ],
+      "expected": "Your call; nothing was changed",
+      "specRef": "plan.md step 4",
+      "smoke": {
+        "status": "N/A",
+        "url": null,
+        "localeKey": null,
+        "seen": "Not changed. Waiting for the developer."
+      },
+      "verified": {
+        "checked": false,
+        "by": null,
+        "on": null,
+        "note": ""
+      }
+    }
+  ]
+}

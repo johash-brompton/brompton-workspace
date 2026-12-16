@@ -3,6 +3,8 @@ import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PALETTE, RENDER_TIERS, cappedPixelRatio, pointerNearness, type Agent, type TierName } from './model';
 import { RobotMesh, type Control } from './RobotMesh';
+import { GlbRobotMesh } from './GlbRobotMesh';
+import { ROBOT_BODY } from './preview';
 
 export interface StageProps {
   agent: Agent;
@@ -152,6 +154,8 @@ const StageInner = forwardRef<StageHandle, StageProps>(function Stage(props, ref
     return () => window.removeEventListener('pointermove', on);
   }, [quiet, control]);
 
+  // DASH-9: the Blender body when opted in (?robotBody=glb); helpers get the light file (step 4).
+  const Body = ROBOT_BODY === 'glb' ? GlbRobotMesh : RobotMesh;
   const dpr = cappedPixelRatio(typeof window === 'undefined' ? 1 : window.devicePixelRatio, tier);
 
   return (
@@ -171,7 +175,7 @@ const StageInner = forwardRef<StageHandle, StageProps>(function Stage(props, ref
         >
           <Exposure theme={theme} />
           <Driver tier={tier} bridge={bridge} />
-          <RobotMesh
+          <Body
             agent={agent}
             prop={props.prop}
             theme={theme}
