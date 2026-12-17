@@ -86,9 +86,71 @@
       "epicFeatureDescriptions": "65055dff38be"
     },
     "lastSyncedAt": "2026-12-16T06:26:01.691Z",
-    "lastCheckedAt": "2026-12-16T06:25:21.750Z",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-12-17T06:02:25.158Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-16T11:11+0000",
+        "summary": "New comment by Asitha Navaratne: Dev PR: https://github.com/Brompton-Bicycle/brompton-vsf/pull/1860",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Udana Rathnayaka",
+        "timestamp": "2026-12-16T11:38+0000",
+        "summary": "New comment by Udana Rathnayaka: Desktop: [screenshot] Mobile: [screenshot] Tested in DEV. Please merge to UAT. @Asitha Navaratne @David Tidy",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      },
+      {
+        "type": "NEW_COMMENT",
+        "author": "Asitha Navaratne",
+        "timestamp": "2026-12-16T11:49+0000",
+        "summary": "New comment by Asitha Navaratne: UAT PR: https://github.com/Brompton-Bicycle/brompton-vsf/pull/1861",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-16T12:07+0000",
+      "parentEpicUpdated": "2026-12-07T13:27+0000",
+      "commentCount": 16,
+      "lastCommentId": "479772",
+      "lastCommentAuthor": "Asitha Navaratne",
+      "lastCommentUpdated": "2026-12-16T11:49+0000",
+      "epicPrototypeUrls": [
+        "https://bitmassive.github.io/mockups/online-booking-1.4.html",
+        "https://bitmassive.github.io/mockups/online-booking-1.8.html"
+      ],
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "ac1b19a4c3d3",
+        "description": null,
+        "acceptanceCriteria": "c7ee2442ced3",
+        "storyNotes": "70c376521126",
+        "epicFeatureDescriptions": "65055dff38be"
+      },
+      "lastSyncedAt": "2026-12-17T06:02:25.158Z",
+      "lastCheckedAt": "2026-12-17T06:02:25.158Z"
+    }
   },
   "siblingSync": {
     "stale": false,
