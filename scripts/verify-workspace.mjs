@@ -573,6 +573,7 @@ async function runLiveBotChecks() {
     'dashboard/pr-local-ticket.test.mjs',
     'dashboard/prs-model.test.mjs',
     'dashboard-v2/src/prs/model.test.mjs',
+    'dashboard-v2/src/tickets/model.test.mjs',
     'dashboard/pane-resize.test.mjs',
     'dashboard/security-baseline.test.mjs',
     'dashboard/security-fix-dialog.test.mjs',
