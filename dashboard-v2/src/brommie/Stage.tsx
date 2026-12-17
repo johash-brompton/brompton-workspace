@@ -156,6 +156,8 @@ const StageInner = forwardRef<StageHandle, StageProps>(function Stage(props, ref
 
   // DASH-9: the Blender body is the default (helpers get the light file); ?robotBody=code brings back the code-built RobotMesh.
   const Body = ROBOT_BODY === 'glb' ? GlbRobotMesh : RobotMesh;
+  // The Blender body (2026-12-17 redesign) stands about 2.65 tall with its antenna, so its camera sits a little further back and higher.
+  const view = ROBOT_BODY === 'glb' ? { at: [0, 1.22, 5.6] as const, look: 1.2 } : { at: [0, 1.12, 5.15] as const, look: 1.08 };
   const dpr = cappedPixelRatio(typeof window === 'undefined' ? 1 : window.devicePixelRatio, tier);
 
   return (
@@ -166,9 +168,9 @@ const StageInner = forwardRef<StageHandle, StageProps>(function Stage(props, ref
           dpr={dpr}
           resize={{ scroll: false }}
           gl={{ alpha: true, antialias: true, powerPreference: 'low-power', preserveDrawingBuffer: false }}
-          camera={{ position: [0, 1.12, 5.15], fov: 32, near: 1, far: 14 }}
+          camera={{ position: [...view.at], fov: 32, near: 1, far: 14 }}
           onCreated={({ camera, gl }) => {
-            camera.lookAt(0, 1.08, 0);
+            camera.lookAt(0, view.look, 0);
             gl.setClearColor(0x000000, 0);
           }}
           style={{ background: 'transparent', pointerEvents: 'none' }}

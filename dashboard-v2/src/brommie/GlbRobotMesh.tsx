@@ -5,10 +5,11 @@
 // Code keeps what reacts live: the head and eye follow, the antenna spring, the user spin, drag bank, whole-body spins
 // (backflip, twirl, party spin), the face canvas, the shell colour (theme), the chest light (role or status), the role
 // prop, the holograms (doc, code, tests, terminal, key deck, orb, drone, radar), the packet and visor beam, and confetti.
+// The Brompton hologram cube (the default role prop) is modelled in Blender too: holo-bike.glb, see HoloBike.
 // Step 4: helpers (detail 'simple') load brommie-light.glb with standard materials and no studio environment.
 // The default body for every robot (DASH-9); ?robotBody=code falls back to the code-built RobotMesh.
 
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -20,13 +21,18 @@ import {
   restingFold, ritualPhase, showsKeyDeck, springStep, type Holo,
 } from './model';
 import {
-  BODY_CENTRE, CHEST_SLOT, CODE_SPOT, CONFETTI, Lights, ORB_SPOT, PACKET_FROM, PropMesh, VISOR_AT, bikeGeometry, canvasTexture,
+  BODY_CENTRE, CODE_SPOT, CONFETTI, Lights, ORB_SPOT, PACKET_FROM, PropMesh, bikeGeometry, canvasTexture,
   cubeEdgesGeometry, easeInOut, easeOut, softTexture, useStudioEnvironment, type PropMats, type RobotMeshProps,
 } from './RobotMesh';
 
 export const BROMMIE_GLB = `${import.meta.env.BASE_URL}brommie/brommie-full.glb`;
 /** Helpers (`detail: 'simple'`): the same design with fewer triangles and draw calls (DASH-9 step 4). */
 export const BROMMIE_GLB_LIGHT = `${import.meta.env.BASE_URL}brommie/brommie-light.glb`;
+
+/** The Brompton hologram cube, modelled in Blender by brommie-source/author_holo_bike.py. */
+export const HOLO_BIKE_GLB = `${import.meta.env.BASE_URL}brommie/holo-bike.glb`;
+/** Role props PropMesh builds itself; every other role (blueprint-cube, the default) holds the Blender hologram. */
+const CODE_PROPS = new Set(['holo-clipboard', 'scanner-loupe', 'hex-shield', 'knowledge-tome', 'holo-pointer']);
 
 /** Nodes code drives or reads (a subset of the README contract; the rest are checked at export). */
 const NODES = ['brommie', 'head', 'antenna', 'face_screen', 'hand_l', 'hand_r'] as const;
@@ -38,6 +44,10 @@ const ARM_TRACK = /^(shoulder|elbow)_[lr]\./;
 const FADE = 0.3; // seconds to cross-fade between loops
 const FADE_GESTURE = 0.12;
 const DIZZY_LENGTH = 2.6;
+/** Where filed packets land: the chest light strip of the Blender body (chest_core at z 1.20, front y -0.23 in Blender). */
+const CHEST_SLOT = new THREE.Vector3(0, 1.2, 0.26);
+/** Where the visor beam starts: the visor centre of the Blender body (head pivot 1.49, visor front 0.53). */
+const VISOR_AT = new THREE.Vector3(0, 1.89, 0.55);
 
 const approachLinear = (v: number, target: number, maxStep: number) =>
   v < target ? Math.min(target, v + maxStep) : Math.max(target, v - maxStep);
@@ -159,6 +169,32 @@ function useKit(theme: 'dark' | 'light') {
   return kit;
 }
 
+/**
+ * The Brompton hologram: a glass cube with a Brompton turning inside, from holo-bike.glb. Blender owns the shape;
+ * code recolours it with the role accent (holo_glow solid, holo_glass see-through, holo_line the cube edges),
+ * spins `holo_bike` and sweeps `holo_scan` up and down.
+ */
+function HoloBike({ m, spinner, scan }: { m: PropMats; spinner: MutableRefObject<THREE.Group | null>; scan: MutableRefObject<THREE.Object3D | null> }) {
+  const gltf = useGLTF(HOLO_BIKE_GLB, false, false);
+  const root = useMemo(() => {
+    const r = gltf.scene.clone(true);
+    r.traverse((o) => {
+      if ((o as THREE.LineSegments).isLineSegments || (o as THREE.Line).isLine) { (o as THREE.Line).material = m.line; return; }
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.material = (mesh.material as THREE.Material).name === 'holo_glass' ? m.glass : m.glow;
+    });
+    return r;
+  }, [gltf, m]);
+  useEffect(() => {
+    spinner.current = (root.getObjectByName('holo_bike') as THREE.Group) ?? null;
+    scan.current = root.getObjectByName('holo_scan') ?? null;
+    return () => { spinner.current = null; scan.current = null; };
+  }, [root, spinner, scan]);
+  // A third larger than the code-built cube so the Brompton reads at dashboard size; lifted so it clears the palm.
+  return <primitive object={root} scale={1.35} position={[0, 0.05, 0]} />;
+}
+
 function GlbRobotInner(p: RobotMeshProps) {
   const { agent, theme, colors, quiet } = p;
   const invalidate = useThree((s) => s.invalidate);
@@ -208,6 +244,7 @@ function GlbRobotInner(p: RobotMeshProps) {
   const beam = useRef<THREE.Mesh>(null!);
   const propG = useRef<THREE.Group>(null!);
   const bikeSpin = useRef<THREE.Group | null>(null);
+  const holoScan = useRef<THREE.Object3D | null>(null);
   const confetti = useRef<THREE.Points>(null!);
 
   const rt = useRef({
@@ -611,6 +648,7 @@ function GlbRobotInner(p: RobotMeshProps) {
     if (!quiet) {
       propG.current.rotation.y = holstered ? t * 0.9 : Math.sin(t * 0.8) * 0.5;
       if (bikeSpin.current) bikeSpin.current.rotation.y += step * 1.1;
+      if (holoScan.current) holoScan.current.position.y = Math.sin(t * 1.7) * 0.13;
     }
 
     /* ---- confetti ---- */
@@ -675,7 +713,9 @@ function GlbRobotInner(p: RobotMeshProps) {
             <mesh ref={packet} visible={false} material={m.packet}><planeGeometry args={[0.15, 0.19]} /></mesh>
             <mesh ref={beam} visible={false} material={m.beam}><cylinderGeometry args={[0.012, 0.03, 1, 8, 1, true]} /></mesh>
             <group ref={propG}>
-              <PropMesh kind={p.prop} m={kit.propMats} bike={kit.geo.bike} edges={kit.geo.cubeEdges} spinner={bikeSpin} />
+              {CODE_PROPS.has(p.prop)
+                ? <PropMesh kind={p.prop} m={kit.propMats} bike={kit.geo.bike} edges={kit.geo.cubeEdges} spinner={bikeSpin} />
+                : <Suspense fallback={null}><HoloBike m={kit.propMats} spinner={bikeSpin} scan={holoScan} /></Suspense>}
             </group>
             <points ref={confetti} visible={false} geometry={kit.geo.confetti} material={m.confetti} frustumCulled={false} />
           </group>
