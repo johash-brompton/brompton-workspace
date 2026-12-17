@@ -72,6 +72,7 @@
 | [ADR-003-always-on-routing-rule.md](decisions/ADR-003-always-on-routing-rule.md) | decision | `2026-12-14` (developer decision; workspace) | DASH-8: routing lives in `AGENTS.md` §1.4, capped at about 1.5 KB, no `/go` command. |
 | [ADR-004-handoffs-through-the-contractor.md](decisions/ADR-004-handoffs-through-the-contractor.md) | decision | `2026-12-14` (developer decision; workspace) | DASH-8: a helper missing a tool returns a `needs:` line and the main chat launches the next helper; one handoff per job. |
 | [ADR-005-brommie-authored-in-blender.md](decisions/ADR-005-brommie-authored-in-blender.md) | decision | `2026-12-15` (developer decision; workspace) | DASH-9: Brommie made in Blender as a `.glb` of rigid named parts, 17 loops and 4 one-shots, a scrubbed fold clip, code keeps clip choice and live layers. |
+| [ADR-006-galaxy-pieces-from-blender-layout-from-data.md](decisions/ADR-006-galaxy-pieces-from-blender-layout-from-data.md) | decision | `2026-12-17` (developer decision; workspace) | DASH-10: Galaxy stage tools, gate, baked shading and sky come from Blender; positions, focus, halo and tours stay in data and code; tools picked by stage id, shaded with the Galaxy's fake-light shader. |
 
 ---
 

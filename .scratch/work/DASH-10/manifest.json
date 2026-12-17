@@ -1,0 +1,37 @@
+{
+  "ticketId": "DASH-10",
+  "parentEpicId": null,
+  "title": "Dashboard V2 Galaxy: stage tools, gates, baked shading and sky made in Blender",
+  "jiraUrl": null,
+  "ticketType": "TASK",
+  "workflowStage": "READY_TO_IMPLEMENT",
+  "recommendedModel": "Tier Standard",
+  "frontierEscalationRecommended": false,
+  "frontierEscalationReason": null,
+  "targetRepositories": [],
+  "verifiedCommit": "brompton-workspace main @ ab6b381",
+  "requirementsSummary": {
+    "total": 8,
+    "green": 8,
+    "red": 0
+  },
+  "openPoQuestionsCount": 0,
+  "workingFallbackAvailable": false,
+  "wikiStowed": false,
+  "implementationPhase": "Refined 2026-12-17. D1-D6 settled in chat (workshop-bench tools, halo kept, master in Galaxy-Blender, mockup done, tours in code, planets later). Mockups in mockup/ are not to a budget. Next: /implement-ticket DASH-10 step 1 (stage tools behind ?galaxyAssets=code).",
+  "lastUpdated": "2026-12-17",
+  "artifacts": {
+    "brief": ".scratch/work/DASH-10/brief.md",
+    "poQuestions": null,
+    "jiraTechAnalysis": null,
+    "agentTechSpec": null,
+    "implementationPlan": ".scratch/work/DASH-10/plan.md",
+    "prAndQaHandover": null,
+    "reviewFindings": null,
+    "devopsHandoff": null,
+    "postmanCollection": null,
+    "manualTestChecklist": null
+  },
+  "source": ".scratch/work/DASH-10/grill-log.md",
+  "acDeviations": []
+}
