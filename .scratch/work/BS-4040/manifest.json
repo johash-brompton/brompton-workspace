@@ -135,7 +135,7 @@
     "pendingChanges": []
   },
   "jiraSync": {
-    "issueUpdated": "2026-12-14T09:42+0000",
+    "issueUpdated": "2026-12-16T10:49+0000",
     "parentEpicUpdated": null,
     "commentCount": 2,
     "lastCommentId": "479204",
@@ -149,8 +149,8 @@
       "storyNotes": "fb700720ea27",
       "epicFeatureDescriptions": null
     },
-    "lastSyncedAt": "2026-12-15T05:14:24.193Z",
-    "lastCheckedAt": "2026-12-15T08:02:05.900Z",
+    "lastSyncedAt": "2026-12-17T06:02:26.039Z",
+    "lastCheckedAt": "2026-12-17T06:02:25.160Z",
     "stale": false,
     "pendingChanges": []
   },

@@ -148,9 +148,41 @@
       "epicFeatureDescriptions": null
     },
     "lastSyncedAt": "2026-12-16T07:32:21.357Z",
-    "lastCheckedAt": "2026-12-16T07:32:21.357Z",
-    "stale": false,
-    "pendingChanges": []
+    "lastCheckedAt": "2026-12-17T06:02:25.162Z",
+    "stale": true,
+    "pendingChanges": [
+      {
+        "type": "NEW_COMMENT",
+        "author": "Johash Perera",
+        "timestamp": "2026-12-16T08:45+0000",
+        "summary": "New comment by Johash Perera: PR opened as a draft. [BS-4048] - upgrade picomatch to 2.3.2 in yarn.lock by johash-brompton · Pull Request #1857 · Brompton-Bicycle/brompt...",
+        "recommendedTargets": [
+          "brief.md",
+          "jira-tech-analysis.md",
+          "agent-tech-spec.md",
+          "implementation-plan.json",
+          "po-questions.md"
+        ]
+      }
+    ],
+    "pendingLive": {
+      "issueUpdated": "2026-12-16T08:45+0000",
+      "parentEpicUpdated": null,
+      "commentCount": 3,
+      "lastCommentId": "479694",
+      "lastCommentAuthor": "Johash Perera",
+      "lastCommentUpdated": "2026-12-16T08:45+0000",
+      "fieldsHashVersion": 2,
+      "fieldsHash": {
+        "summary": "c7104f415520",
+        "description": null,
+        "acceptanceCriteria": null,
+        "storyNotes": "aac966ddd826",
+        "epicFeatureDescriptions": null
+      },
+      "lastSyncedAt": "2026-12-17T06:02:25.162Z",
+      "lastCheckedAt": "2026-12-17T06:02:25.162Z"
+    }
   },
   "devStoryPoints": {
     "total": 1,

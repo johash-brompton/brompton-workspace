@@ -55,7 +55,7 @@
       "epicFeatureDescriptions": "a019e5b9058b"
     },
     "lastSyncedAt": "2026-12-09T05:47:34.290Z",
-    "lastCheckedAt": "2026-12-16T06:25:21.745Z",
+    "lastCheckedAt": "2026-12-17T06:02:25.153Z",
     "stale": true,
     "pendingChanges": [
       {
@@ -125,7 +125,7 @@
       }
     ],
     "pendingLive": {
-      "issueUpdated": "2026-12-14T07:24+0000",
+      "issueUpdated": "2026-12-17T04:39+0000",
       "parentEpicUpdated": "2026-11-03T09:18+0000",
       "commentCount": 18,
       "lastCommentId": "479051",
@@ -140,8 +140,8 @@
         "storyNotes": "1e59ac843392",
         "epicFeatureDescriptions": "a019e5b9058b"
       },
-      "lastSyncedAt": "2026-12-16T06:25:21.745Z",
-      "lastCheckedAt": "2026-12-16T06:25:21.745Z"
+      "lastSyncedAt": "2026-12-17T06:02:25.153Z",
+      "lastCheckedAt": "2026-12-17T06:02:25.153Z"
     }
   },
   "devStoryPoints": {

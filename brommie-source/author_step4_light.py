@@ -1,17 +1,18 @@
 """Make the light Brommie (DASH-9 step 4) from the open master, for helpers.
 
 Run: blender -b brommie-master.blend --python brommie-source/author_step4_light.py
-It reduces the open file in place and saves it as brommie-2026-12-16-step4.blend next to the master
-(the master itself is never overwritten). Same design, same node, material and clip names; only the mesh is lighter:
+It reduces the open file in place and saves it as brommie-<today>-light.blend next to the master
+(the master itself is never overwritten, and earlier dated copies are kept). Same design, same node, material and clip names; only the mesh is lighter:
   1. drop parts that are too small to see at helper size (tread, the second seam)
   2. apply each mesh's modifiers, then collapse-decimate by a ratio per part
   3. join static meshes that share a parent pivot and a material into one object
 Pivots (empties), the clips and every name in brommie-source/README.md are left alone.
 """
+import datetime
 import os
 import bpy
 
-OUT = os.path.join(os.path.dirname(bpy.data.filepath), 'brommie-2026-12-16-step4.blend')
+OUT = os.path.join(os.path.dirname(bpy.data.filepath), f'brommie-{datetime.date.today().isoformat()}-light.blend')
 KEEP = {'visor', 'face_screen'}  # named in the README contract: never merged or removed
 DROP = {'tyre_tread', 'seam_upper'}
 # collapse ratio per part (1.0 = keep); anything not listed uses DEFAULT
