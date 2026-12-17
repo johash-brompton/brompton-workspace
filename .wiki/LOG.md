@@ -1881,3 +1881,9 @@ Unattended `/sync-ticket` over 4 tickets. BS-3798 had only a Jira title edit (ne
 - **ADR test**: Not admitted. The lock refresh and the deferral of the integrations copy are two-way doors.
 - **Shipped**: No. Draft PR brompton-vsf #1857 into `dev` is open (head `9a0cb8fb`), so `shippedTo` stays unset. Replace the branch-commit citation with the merge SHA when it lands.
 - **Follow-up owed**: the BS-4042 V4 `integrations/package-lock.json` ticket, which now also has to fix the `picomatch` copy, has not been raised.
+
+## [2026-12-17] decision | DASH-10 — ADR-006 Galaxy pieces from Blender, layout from data (refinement)
+- **Pages Added**: `decisions/ADR-006-galaxy-pieces-from-blender-layout-from-data.md`; `INDEX.md` (one row).
+- **Source**: D1-D6, settled one at a time in chat on 2026-12-17 (`.scratch/work/DASH-10/grill-log.md`); stage shapes from `.scratch/work/DASH-10/research/stage-shapes.md`.
+- **Key Knowledge Compounded**: the V2 Galaxy draws each node as its own `Body` group (glow sprite, core sphere, hit mesh), not an instanced mesh, and it has no scene lights: every body uses the fake-light `BODY_FRAG` shader (`dashboard-v2/src/galaxy/Scene.tsx:483-505`, `:796-869` @ workspace `ab6b381`). Guardrail fences are DOM rings on the `jira` and `repos` stations in the Safety layer only.
+- **Not done**: no `.wiki/architecture/` page for the V2 Galaxy.

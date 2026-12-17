@@ -334,6 +334,10 @@ export interface StageCount {
 export interface WaveGroup {
   key: string;
   name: string;
+  /** Wave number for the rail: "Wave 2: …" gives 2, otherwise its position; null for Unphased. */
+  n: number | null;
+  /** The name without its "Wave N:" prefix. */
+  label: string;
   /** all rows in the wave, ignoring filters (for counts) */
   all: Row[];
   rows: Row[];
@@ -341,6 +345,8 @@ export interface WaveGroup {
 export interface TicketGroup {
   key: string;
   epicId: string | null;
+  /** epic = one Jira epic; security | workspace | website = tickets with no epic, grouped by kind */
+  kind: 'epic' | TicketKind;
   title: string;
   epicRow: Row | null;
   /** all non-epic rows, ignoring filters (for counts and progress) */
@@ -350,6 +356,54 @@ export interface TicketGroup {
   /** shown rows when the group has no waves or wave grouping is off */
   flat: Row[];
 }
+
+export type TicketKind = 'security' | 'workspace' | 'website';
+export const KIND_TITLES: Record<TicketKind, string> = {
+  security: 'Security',
+  workspace: 'Dashboard and workflow',
+  website: 'Website and platform',
+};
+/** Tickets with no epic: security tickets, workspace tickets (DASH-, QA-), and the rest. */
+export function ticketKind(r: Pick<Row, 'id' | 'type'>): TicketKind {
+  if (r.type === 'SECURITY' || /^SEC-/i.test(r.id)) return 'security';
+  if (/^(DASH|QA)-/i.test(r.id)) return 'workspace';
+  return 'website';
+}
+
+/** The list title: drops the "[Security] - [repo]" prefix the type and repo already say. */
+export function listTitle(title: string): string {
+  return title.replace(/^\s*\[Security\]\s*-\s*\[[^\]]*\]\s*/i, '').trim();
+}
+
+/** "Wave 2: Core Request Route" -> { n: 2, label: "Core Request Route" }; other names keep their position. */
+export function waveParts(name: string, position: number): { n: number | null; label: string } {
+  if (name === 'Unphased') return { n: null, label: 'Unphased' };
+  const m = name.match(/^\s*wave\s*(\d+)\s*[:.\-–—]?\s*(.*)$/i);
+  if (m) return { n: Number(m[1]), label: m[2] || name };
+  return { n: position, label: name };
+}
+
+export type SignalTone = 'red' | 'amber' | 'violet';
+/** The one warning a row shows: Jira changed, then a sibling contract changed, then open PO questions. */
+export function rowSignal(r: Pick<Row, 'jiraStale' | 'siblingStale' | 'po'>): { text: string; tone: SignalTone; why: string } | null {
+  if (r.jiraStale) return { text: 'Jira changed', tone: 'red', why: 'Jira changed after refinement. Run /sync-ticket.' };
+  if (r.siblingStale) return { text: 'Contract', tone: 'amber', why: "A sibling story's contract changed. Run /sync-ticket." };
+  if (r.po > 0) return { text: `${r.po} PO`, tone: 'violet', why: `${r.po} open product owner ${r.po === 1 ? 'question' : 'questions'}` };
+  return null;
+}
+
+export type PipState = 'past' | 'now' | 'next';
+/** Six pips, one per stepper stage. DONE fills them all; CLOSED and no stage leave them all empty. */
+export function stagePips(stage: string | null): PipState[] {
+  const at = STEPPER_STAGES.indexOf(stage || '');
+  return STEPPER_STAGES.map((_, i) => {
+    if (stage === 'DONE') return 'past';
+    if (at < 0) return 'next';
+    return i < at ? 'past' : i === at ? 'now' : 'next';
+  });
+}
+
+export const isFinished = (r: Pick<Row, 'stage'>) => r.stage === 'DONE' || r.stage === 'CLOSED';
 
 export function stageCounts(rows: Row[]): StageCount[] {
   return STAGE_ORDER.map((stage) => ({ stage, n: rows.filter((r) => (r.stage || 'REFINING') === stage).length })).filter((c) => c.n > 0);
@@ -376,33 +430,47 @@ export function buildGroups(o: Overview | null, f: Filters): { groups: TicketGro
   const groups: TicketGroup[] = [];
   let visible = 0;
 
-  const makeGroup = (key: string, epicId: string | null, title: string, epicRow: Row | null, kids: Row[]): TicketGroup | null => {
+  const makeGroup = (
+    key: string,
+    epicId: string | null,
+    kind: TicketGroup['kind'],
+    title: string,
+    epicRow: Row | null,
+    kids: Row[],
+  ): TicketGroup | null => {
     const shown = kids.filter((r) => rowMatches(r, f));
     const epicShown = epicRow && rowMatches(epicRow, f) ? epicRow : null;
     if (!shown.length && !epicShown) return null;
     const waveNames: string[] = [];
     for (const r of kids) if (r.wave && !waveNames.includes(r.wave)) waveNames.push(r.wave);
     const useWaves = f.wave && waveNames.length > 1;
+    // Inside a wave the rail reads in implementation order, so rows keep the roadmap order.
+    const byOrder = (rs: Row[]) => rs.map((r, i) => ({ r, i })).sort((a, b) => (a.r.order ?? 999) - (b.r.order ?? 999) || a.i - b.i).map((x) => x.r);
     const waves: WaveGroup[] = useWaves
       ? [...waveNames, ...(kids.some((r) => !r.wave) ? ['Unphased'] : [])]
-          .map((name) => {
+          .map((name, i) => {
             const all = kids.filter((r) => (r.wave || 'Unphased') === name);
-            return { key: `${key}::${name}`, name, all, rows: sortRows(shown.filter((r) => (r.wave || 'Unphased') === name)) };
+            return { key: `${key}::${name}`, name, ...waveParts(name, i + 1), all, rows: byOrder(shown.filter((r) => (r.wave || 'Unphased') === name)) };
           })
+          .sort((a, b) => (a.n ?? 999) - (b.n ?? 999))
           .filter((w) => w.rows.length)
       : [];
     visible += shown.length + (epicShown ? 1 : 0);
-    return { key, epicId, title, epicRow: epicShown, all: kids, shown, waves, flat: useWaves ? [] : sortRows(shown) };
+    return { key, epicId, kind, title, epicRow: epicShown, all: kids, shown, waves, flat: useWaves ? [] : sortRows(shown) };
   };
 
+  // Epics with open work first, most open stories first; finished epics last; then by ID.
+  const openIn = (id: string) => (byEpic.get(id) || []).filter((r) => r.stage !== 'DONE' && r.stage !== 'CLOSED').length;
   [...epicIds]
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .sort((a, b) => openIn(b) - openIn(a) || a.localeCompare(b, undefined, { numeric: true }))
     .forEach((id) => {
-      const g = makeGroup(id, id, hierarchies[id]?.title || epicRows.get(id)?.title || '', epicRows.get(id) || null, byEpic.get(id) || []);
+      const g = makeGroup(id, id, 'epic', hierarchies[id]?.title || epicRows.get(id)?.title || '', epicRows.get(id) || null, byEpic.get(id) || []);
       if (g) groups.push(g);
     });
-  const sg = makeGroup('__standalone', null, 'Standalone', null, standalone);
-  if (sg) groups.push(sg);
+  (Object.keys(KIND_TITLES) as TicketKind[]).forEach((kind) => {
+    const g = makeGroup(`__kind:${kind}`, null, kind, KIND_TITLES[kind], null, standalone.filter((r) => ticketKind(r) === kind));
+    if (g) groups.push(g);
+  });
   return { groups, visible };
 }
 
